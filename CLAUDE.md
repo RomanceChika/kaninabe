@@ -34,6 +34,7 @@
 | テーブル仕様(data_table)の追加・変更 | [ARCH-SP-BE-0001 §テーブル仕様](docs/rules/architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md) + [テンプレート](docs/specs/backend/data/template.data_table.md) |
 | 日時・タイムゾーンの扱い | [datetime.md](docs/rules/process/backend/system/standards/conventions/datetime.md) |
 | 画面のスタイルを書く | [styling.md](docs/rules/process/frontend/system/standards/conventions/styling.md)(生値の色や余白は書けない。トークンを仕様に足してから `generate`) |
+| 手書きのリポジトリが、実行者つきで RPC を呼ぶ(`p_actor_*` を渡す) | [server-actions.md §実行者の識別を DB に運ぶ口](docs/rules/process/backend/system/standards/conventions/server-actions.md)(**`p_actor_*` は書かない**。定型から受けた `WireIdentity` を `callWithIdentity` に渡す。書いてよいのは `@kaninabe/adapter-postgrest` だけで、`layer/no-wire-identity-keys` と実行時の拒否が見る) |
 | 実装の層構造・依存 | [ARCH-BE-0001](docs/rules/architecture/system/backend/ARCH-BE-0001-app-layer-structure.md) |
 | Server Action・操作の実装 | **手で書かない**。仕様を書いて `generate` する([server-actions.md](docs/rules/process/backend/system/standards/conventions/server-actions.md) / [ARCH-BE-0013](docs/rules/architecture/system/backend/ARCH-BE-0013-server-action-structure.md))。手書きは `runner: manual` の宣言がある操作だけ |
 | ユニットテストを書く | [testing/unit.md](docs/rules/process/backend/system/standards/conventions/testing/unit.md)(計画で走る操作のテストは生成物) |

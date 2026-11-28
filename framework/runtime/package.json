@@ -14,6 +14,16 @@
       "types": "./dist/domain/engine/types.d.ts",
       "default": "./dist/domain/engine/types.js"
     },
+    "./actor": {
+      "test": "./src/operation/actor/index.ts",
+      "types": "./dist/operation/actor/index.d.ts",
+      "default": "./dist/operation/actor/index.js"
+    },
+    "./actor/wire": {
+      "test": "./src/operation/actor/wire.ts",
+      "types": "./dist/operation/actor/wire.d.ts",
+      "default": "./dist/operation/actor/wire.js"
+    },
     "./plan": {
       "test": "./src/plan/types.ts",
       "types": "./dist/plan/types.d.ts",
@@ -269,6 +279,11 @@
     "./testing/http/next-async-context": "./testing/http/next-async-context.mts",
     "./testing/http/paid-gate": "./testing/http/paid-gate.mts",
     "./testing/http/route-isolation": "./testing/http/route-isolation.mts",
+    "./testing/identity": {
+      "test": "./src/operation/actor/testing-seal.ts",
+      "types": "./dist/operation/actor/testing-seal.d.ts",
+      "default": "./dist/operation/actor/testing-seal.js"
+    },
     "./testing/local/db-lock": "./testing/local/db-lock.mts",
     "./testing/local/docker-alive": "./testing/local/docker-alive.mts",
     "./testing/local/expected-project": "./testing/local/expected-project.mts",

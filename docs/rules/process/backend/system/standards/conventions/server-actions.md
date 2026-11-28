@@ -173,6 +173,8 @@ composition は、`npm run generate` が書く**（`app/src/app/_actions/usecase
   (表は生成物の束から来て、解決の本体は `@kaninabe/runtime/template/actor-roles` にある。下の
   「手書きアダプタ」)。
   **文脈ロール(`binding`)は渡さなくてよい** —— 対象の行との関係は DB が行を見て立てる。
+  **ロールは `WireIdentity` の中だけで運ばれ、`p_actor_*` のキーを書くのは `@kaninabe/adapter-postgrest` だけである**
+  (下の「実行者の識別を DB に運ぶ口(1 つだけ)」)。
 - **書けなかった理由は errcode で 3 つに分かれる**(`legacy/spec-tools/lib/sql/refusal-codes.ts` が語の
   1 か所)。`UC403` = ロール違い / `UC409` = 状態違い(判断時の前提が崩れた) / `UC412` = ガード違い。
   **判定の順は engine と同じ 状態 → ロール → ガード**である —— 順が違うと、同じ 1 つの拒否に対して
@@ -375,6 +377,74 @@ composition は、`npm run generate` が書く**（`app/src/app/_actions/usecase
 
 - **すべきこと:** 認証済みユーザーの取得は composition 経由で行い、`actor` として operation に渡す。未ログインは `anonymous` ロールとして明示的に扱う（暗黙のエラーにしない）。
 - **してはいけないこと:** クライアントから渡された ID を実行者として信用する。actor はサーバー側のセッションからのみ導く（PRIN-0009）。
+
+#### 実行者の識別を DB に運ぶ口(1 つだけ)
+
+DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、**1 つの口だけが書く**。口が複数あると、
+どこか 1 か所の書き間違い(ロールに `system` を足す・`p_actor_id` を `null` に固定する)が、そのまま権限の
+昇格になる。口は 2 つの部品でできている。
+
+- **`WireIdentity`**(`@kaninabe/runtime/actor`)。DB に運んでよい識別(実行者 ID・ロール・`assurance`)を
+  封じた値である。**手書きのリポジトリの口へ渡す識別**を本番で作れるのは定型(`src/operation/_template/`)と
+  受信口(`src/inbound/`)だけで、構造が同じ別の値・`{}`・型の断言は、**実行時にも**開けない(型だけの封ではなく、
+  値そのものが封を持つ)。`JSON.stringify` は `{}` を返すので、ログに識別が漏れない。製品の `infrastructure` が
+  名指してよい型は `@kaninabe/runtime/ports` の再輸出だけで、値を開く口(`@kaninabe/runtime/actor/wire`)を
+  import してよいのは adapter の識別の口のファイルだけである(下の規則 `layer/no-wire-identity-keys` が、静的な
+  import・動的 import・再輸出・型の import のどれも止める)。
+  **テストのためだけの封じる口が 1 つある**(`@kaninabe/runtime/testing/identity` の `testIdentity`)。これは型では
+  守れない。守るのは自作規則 `layer/no-wire-identity-keys` だけである(本番のコードが `@kaninabe/runtime/testing/identity` や
+  最後の 2 区切りが `actor/testing-seal` の相対の指定を import しても赤。免除は無く、adapter の 2 ファイルも書けない。テストのファイルには規則が掛からない)。
+  口の実体が `src/operation/` の下に在り、フォルダで分ける境界のプラグインでは本番の operation と区別できないので、境界の規則には頼らない。口の実体は、
+  テストでは `test` 条件でソース、利用側の実行と型検査では配布物を指す(1 つの世界に実体は 1 つ)。
+- **`callWithIdentity`**(`@kaninabe/adapter-postgrest`)。`WireIdentity` を受け、関数の引数の表(生成物の
+  `rpcSignatures`)が `p_actor_*` を持つ関数にだけ、それを足して RPC を呼ぶ。呼び出し側の引数の型
+  (`ParamsWithoutIdentity`)には `p_actor_*` が載らない。
+
+**すべきこと**
+
+- 定型の `persist` が受け取る `identity`(`WireIdentity`)を、手書きのリポジトリまでそのまま渡す。
+- 手書きのリポジトリは `rpc.callWithIdentity(関数名, 宣言された引数(p_actor_* を除く), identity)` で呼ぶ。
+- 製品の接続の組み立て(`createDbPorts`)は `createHandwrittenRpc(source, invariants, { signatures: rpcSignatures })` と書く。
+- リポジトリの単体テストは `@kaninabe/runtime/testing/identity` の `testIdentity` で識別を作る(本番のコードからは import できない。上の規則が止める)。
+
+**してはいけないこと**
+
+- `p_actor_*` を `@kaninabe/adapter-postgrest` の識別の口の 2 ファイル(`src/rpc/identity-args.ts` と
+  `src/usecase/usecase.repository.ts`)の外で書く。オブジェクトのキー・引用符つきのキー・計算キーの字面・
+  メンバー参照・分割代入・型リテラル・型のテンプレートリテラル・JSX の属性名のどれも同じである(リンタ規則 `layer/no-wire-identity-keys`)。
+- `@kaninabe/runtime/actor/wire` をその 2 ファイルの外で import する(同じ規則が止める)。
+- `Actor` や `WireIdentity` への型の断言。断言した値は実行時に開けず `WireIdentityError` で止まるので害は無い
+  (専用の検査は置かない。実行時の拒否が受け持つ)。
+- 識別を持つ関数を、識別なしの口(`rpc` / `rpcOrThrow`)で呼ぶ。
+
+**閉じ方(fail-closed)。** `identityArgs` は、I/O の前に `WireIdentityError` を投げる。
+
+1. 関数名が引数の表に無い(自前のキーでない名前を含む。`toString` など)。
+2. 呼び出し側の引数が `p_actor_` で始まるキーを持つ。
+3. 呼び出し側の引数が、表の載せていないキーを持つ。
+4. 表が `p_actor_*` を載せているのに、`identityArgs` が対応を持たない(新しい識別の引数は、先に対応を足す)。
+5. 表が `p_actor_roles` を載せているのに、開いたロールが空である。
+6. 識別が封じられていない。
+
+引数の表を渡していない口の `callWithIdentity*` は、常に投げる。表を渡した口の `rpc` / `rpcOrThrow` は、表が
+`p_actor_*` を載せる関数に対して投げる(表に無い名前 —— ジョブの取り出しなど —— は通す)。字面を連結して作ったキーや、
+外から受けた引数の展開はリンタが見えないので、この実行時の拒否が受け持つ。識別の引数を持たない関数を
+`callWithIdentity` で呼ぶことは許す(足すものが無いだけである。その関数の DB 側の確かめは別の検査の仕事)。
+`params` は書き換えない。
+
+```ts
+// operation: persist が identity を受け、リポジトリへそのまま渡す
+persist: (deps, facts, decision, _actorId, _roles, identity) =>
+  deps.loans.applyTransition(facts.loan, decision, identity),
+
+// infrastructure/loan/loan.repository.ts
+const r = await rpc.callWithIdentity('apply_loan_transition', { p_loan_id: loan.id, p_expected_status: loan.status }, identity);
+```
+
+実行計画の実行器と、adapter の `UsecaseRepository`(`src/usecase/usecase.repository.ts`)は、この口を通らずに
+同じ 2 つの値を埋める(後者は上の規則の例外の 2 ファイルの 1 つ)。ここに寄せるのは次の段で、いまは
+[known-gaps](../../../../../../known-gaps.md) に残してある。引数の表(`signatures`)は省略できるので、表を渡さない口の
+識別なしの `rpc` は検査されない(これも known-gaps に残してある)。
 
 #### 拒否に載せるロールは「判断に使った解決結果」から作る
 

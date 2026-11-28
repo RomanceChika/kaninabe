@@ -5,6 +5,12 @@
     "toDeleteActionError",
     "toWriteActionError"
   ],
+  "@kaninabe/runtime/actor": [
+    "WireIdentityError"
+  ],
+  "@kaninabe/runtime/actor/wire": [
+    "openIdentity"
+  ],
   "@kaninabe/runtime/bindings": [],
   "@kaninabe/runtime/datetime": [
     "formatAnnouncementDateTime",
@@ -243,6 +249,9 @@
   ],
   "@kaninabe/runtime/template/update-fields": [
     "updateFieldsOperation"
+  ],
+  "@kaninabe/runtime/testing/identity": [
+    "testIdentity"
   ],
   "@kaninabe/runtime/text-input": [
     "CONTROL_CHARACTER_MESSAGE",

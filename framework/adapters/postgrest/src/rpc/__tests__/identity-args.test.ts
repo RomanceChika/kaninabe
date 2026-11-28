@@ -1,0 +1,198 @@
+/**
+ * RPC の引数に実行者の識別を足す唯一の関数(`identityArgs`)のテスト。
+ *
+ * `p_actor_id` と `p_actor_roles` を書くのは、この関数だけである。確かめるのは次の 4 点である。
+ *
+ *   1. 関数の引数の表が識別の引数を載せている関数にだけ、封じた識別から値を足す(両方・実行者 ID だけ・どちらも無い)
+ *   2. 6 つの場合に、I/O の前に `WireIdentityError` で止まる
+ *      (表に無い関数名・呼び出し側が `p_actor_*` を書く・表に無い引数・対応の無い識別の引数・ロールが空・封じていない識別)
+ *   3. 呼び出し側の引数は書き換えない
+ *   4. 呼び出し側の引数の型(`ParamsWithoutIdentity`)には `p_actor_*` が載らない
+ *
+ * 識別はテストの口(`@kaninabe/runtime/testing/identity`)で作る。表は図書館の題材の関数を模した作り物である。
+ */
+
+import { describe, expect, it } from 'vitest';
+import { WireIdentityError } from '@kaninabe/runtime/actor';
+import type { WireIdentity } from '@kaninabe/runtime/actor';
+import { testIdentity } from '@kaninabe/runtime/testing/identity';
+import { identityArgs } from '../identity-args';
+import type { IdentitySignatures, ParamsWithoutIdentity } from '../identity-args';
+
+/** 関数の引数の表(生成物の `rpcSignatures` と同じ形)。 */
+const signatures = {
+  check_out_loan: { params: ['p_loan_id', 'p_expected_status', 'p_actor_id', 'p_actor_roles'] },
+  mark_item_lost: { params: ['p_item_id', 'p_actor_id'] },
+  list_overdue: { params: ['p_as_of'] },
+  with_org: { params: ['p_loan_id', 'p_actor_id', 'p_actor_org_id'] },
+} satisfies IdentitySignatures;
+
+/** 実行者あり・ロール 2 つの識別。 */
+const librarian = testIdentity({ actorId: 'u1', roles: ['patron', 'librarian'] });
+
+/** 投げることを確かめ、投げた誤りを返す(投げなければ、または別の誤りなら失敗)。 */
+function refusal(act: () => unknown): WireIdentityError {
+  let thrown: unknown = null;
+  try {
+    act();
+  } catch (cause) {
+    thrown = cause;
+  }
+  expect(thrown).toBeInstanceOf(WireIdentityError);
+  return thrown as WireIdentityError;
+}
+
+describe('identityArgs: 識別の引数を足す', () => {
+  it('表が実行者 ID とロールの両方を載せる関数には、両方を足す', () => {
+    expect(identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested' }, librarian)).toStrictEqual({
+      p_loan_id: 'L1',
+      p_expected_status: 'requested',
+      p_actor_id: 'u1',
+      p_actor_roles: ['patron', 'librarian'],
+    });
+  });
+
+  it('実行者なし(system・受信)は p_actor_id を null で足す', () => {
+    expect(identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested' }, testIdentity({ actorId: null, roles: ['system'] }))).toStrictEqual({
+      p_loan_id: 'L1',
+      p_expected_status: 'requested',
+      p_actor_id: null,
+      p_actor_roles: ['system'],
+    });
+  });
+
+  it('実行者 ID だけを載せる関数には、ロールを足さない(ロールが空でも通る)', () => {
+    expect(identityArgs(signatures, 'mark_item_lost', { p_item_id: 'I1' }, testIdentity({ actorId: 'u1', roles: [] }))).toStrictEqual({
+      p_item_id: 'I1',
+      p_actor_id: 'u1',
+    });
+  });
+
+  it('どちらも載せない関数には何も足さない(足すものが無いだけで、断らない)', () => {
+    expect(identityArgs(signatures, 'list_overdue', { p_as_of: '2026-11-28T00:00:00Z' }, librarian)).toStrictEqual({ p_as_of: '2026-11-28T00:00:00Z' });
+  });
+});
+
+describe('identityArgs: 呼ぶ前に止まる 6 つの場合', () => {
+  it('(1) 表に無い関数名は断る(継承したキー・特別なキーも表のキーではない)', () => {
+    for (const fn of ['unknown_fn', 'toString', 'constructor', 'hasOwnProperty', '__proto__', '']) {
+      refusal(() => identityArgs(signatures, fn, {}, librarian));
+    }
+  });
+
+  it('(2) 呼び出し側が p_actor_ で始まるキーを書いたら断る(ロール・実行者 ID・その他の識別の引数・値が undefined でも)', () => {
+    const forged: readonly Readonly<Record<string, unknown>>[] = [
+      { p_loan_id: 'L1', p_expected_status: 'requested', p_actor_roles: ['system'] },
+      { p_loan_id: 'L1', p_expected_status: 'requested', p_actor_id: null },
+      { p_loan_id: 'L1', p_expected_status: 'requested', p_actor_org_id: 'o1' },
+      { p_loan_id: 'L1', p_expected_status: 'requested', p_actor_id: undefined },
+      { p_loan_id: 'L1', p_expected_status: 'requested', p_actor_: 1 },
+    ];
+
+    for (const params of forged) {
+      refusal(() => identityArgs(signatures, 'check_out_loan', params, librarian));
+    }
+  });
+
+  it('(3) 表の載せていない引数を呼び出し側が書いたら断る', () => {
+    refusal(() => identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested', p_other: 1 }, librarian));
+    refusal(() => identityArgs(signatures, 'list_overdue', { p_as_of: 'x', p_extra: 1 }, librarian));
+  });
+
+  it('(4) 表が載せている識別の引数に、対応が無ければ断る(新しい識別の引数は、先に対応を足す)', () => {
+    refusal(() => identityArgs(signatures, 'with_org', { p_loan_id: 'L1' }, librarian));
+  });
+
+  it('(5) 表がロールを載せているのに、識別のロールが空なら断る', () => {
+    refusal(() => identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested' }, testIdentity({ actorId: 'u1', roles: [] })));
+  });
+
+  it('(6) 封じていない識別は断る(空のオブジェクト・同じ形の別の値・値でないもの・型の断言)。識別を使わない関数に対しても同じ', () => {
+    const forged: readonly unknown[] = [{}, { actorId: 'u1', roles: ['system'], assurance: null }, null, undefined, 'u1'];
+    const calls: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
+      ['check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested' }],
+      ['mark_item_lost', { p_item_id: 'I1' }],
+      // 識別を足さない関数でも、封じていない識別は断る(識別を使うときだけ開ける実装は、偽造を黙って通す)
+      ['list_overdue', { p_as_of: 'x' }],
+    ];
+
+    expect(calls.length).toBeGreaterThan(0);
+    for (const identity of forged) {
+      for (const [fn, params] of calls) {
+        refusal(() => identityArgs(signatures, fn, params, identity as WireIdentity));
+      }
+    }
+  });
+
+  it('呼び出し側の引数が継承したキーは足さない(自分のキーだけを見る。継承した p_actor_roles が出力に載らない)', () => {
+    const params = Object.assign(Object.create({ p_actor_roles: ['system'] }) as object, { p_item_id: 'I1' }) as Readonly<Record<string, unknown>>;
+    let args: Readonly<Record<string, unknown>> | null = null;
+    let failure: unknown = null;
+    try {
+      args = identityArgs(signatures, 'mark_item_lost', params, librarian);
+    } catch (cause) {
+      failure = cause;
+    }
+
+    // 断るか、継承したキーを出力に載せないか(どちらも安全。`for…in` で写すと、継承した値が出力に混じる)。
+    expect(failure === null || failure instanceof WireIdentityError).toBe(true);
+    expect(Object.keys(args ?? {})).not.toContain('p_actor_roles');
+    expect(args ?? { p_item_id: 'I1', p_actor_id: 'u1' }).toStrictEqual({ p_item_id: 'I1', p_actor_id: 'u1' });
+  });
+
+  it('断る誤りは、値(実行者 ID・ロール)を文面に出さない', () => {
+    const secret = testIdentity({ actorId: 'u-secret-1', roles: ['role-secret-1'] });
+    const failure = refusal(() => identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested', p_actor_roles: ['x'] }, secret));
+
+    expect(failure.message).not.toContain('u-secret-1');
+    expect(failure.message).not.toContain('role-secret-1');
+  });
+});
+
+describe('identityArgs: 呼び出し側の引数を書き換えない', () => {
+  it('引数は凍っていても通り、書き換えず、返すのは別のオブジェクトである', () => {
+    const params = Object.freeze({ p_loan_id: 'L1', p_expected_status: 'requested' });
+
+    const args = identityArgs(signatures, 'check_out_loan', params, librarian);
+
+    expect(args).not.toBe(params);
+    expect(params).toStrictEqual({ p_loan_id: 'L1', p_expected_status: 'requested' });
+    expect(Object.keys(params)).toStrictEqual(['p_loan_id', 'p_expected_status']);
+  });
+
+  it('何も足さない関数でも、返すのは写しである(引数の持ち主の側を書き換えられない)', () => {
+    const params = { p_as_of: 'x' };
+
+    const args = identityArgs(signatures, 'list_overdue', params, librarian);
+
+    expect(args).not.toBe(params);
+    expect(args).toStrictEqual(params);
+  });
+
+  it('足したロールの配列は呼び出しごとに別のオブジェクトで、片方に触っても次の呼び出しには効かない', () => {
+    const first = identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested' }, librarian);
+    try {
+      (first['p_actor_roles'] as string[]).push('system');
+    } catch {
+      // 凍った配列を返す実装は足せない。足せなくても同じだけ安全なので、足せることは求めない。
+    }
+
+    const second = identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested' }, librarian);
+
+    expect(second['p_actor_roles']).not.toBe(first['p_actor_roles']);
+    expect(second['p_actor_roles']).toStrictEqual(['patron', 'librarian']);
+  });
+});
+
+describe('ParamsWithoutIdentity: 呼び出し側の引数の型', () => {
+  it('p_actor_ で始まるキーを除き、ほかのキーはそのまま残す', () => {
+    type Args = { readonly p_loan_id: string; readonly p_actor_id: string | null; readonly p_actor_roles: string[] };
+    const ok: ParamsWithoutIdentity<Args> = { p_loan_id: 'L1' };
+    // @ts-expect-error 識別の引数は呼び出し側の型に載らない
+    const withId: ParamsWithoutIdentity<Args> = { p_loan_id: 'L1', p_actor_id: 'u1' };
+    // @ts-expect-error 識別でない引数は残るので、省くと型が通らない
+    const withoutLoan: ParamsWithoutIdentity<Args> = {};
+
+    expect([ok, withId, withoutLoan].length).toBe(3);
+  });
+});

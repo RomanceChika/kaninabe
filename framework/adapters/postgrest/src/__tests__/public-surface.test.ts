@@ -33,6 +33,10 @@ export interface PublicSurface {
     createRpcCaller: typeof Root.createRpcCaller;
     createHandwrittenRpc: typeof Root.createHandwrittenRpc;
     invariantResolverOf: typeof Root.invariantResolverOf;
+    identityArgs: typeof Root.identityArgs;
+    IdentitySignature: Root.IdentitySignature;
+    IdentitySignatures: Root.IdentitySignatures;
+    ParamsWithoutIdentity: Root.ParamsWithoutIdentity<{ readonly p_id: string; readonly p_actor_id: string | null }>;
     HandwrittenCall: Root.HandwrittenCall<number>;
     HandwrittenFunctionShape: Root.HandwrittenFunctionShape;
     HandwrittenRpc: Root.HandwrittenRpc<Fns>;

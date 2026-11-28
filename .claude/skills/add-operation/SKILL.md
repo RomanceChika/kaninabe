@@ -246,6 +246,9 @@ RPC 側の役割は「規則の執行」「原子性」「監査ログ」の 3 �
 
 - 定型 5 形は `p_actor_roles text[]` を受け取る(`params` / `args` に宣言する)。渡すのは
   セッションから立つロールの `implies` 閉包だけ —— 文脈ロール(`binding`)は DB が行から立てる。
+  **手書きのリポジトリが RPC を呼ぶときは、`p_actor_*` を自分では書かず、`persist` が受け取った
+  `identity`(`WireIdentity`)を `rpc.callWithIdentity(関数名, 識別を除いた引数, identity)` に渡す**
+  ([server-actions.md §実行者の識別を DB に運ぶ口](../../../docs/rules/process/backend/system/standards/conventions/server-actions.md))。
 - 書けなかった理由は errcode で分かれる: `UC403`(ロール)/ `UC409`(状態)/ `UC412`(ガード)。
   判定の順は engine と同じ **状態 → ロール → ガード**(**順の正は engine の `canFire` / `canCreate`。
   SQL はその写し**)。作成・削除・編集に状態の段は無く、その位置に入るのは競合である

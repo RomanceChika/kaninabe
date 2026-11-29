@@ -58,8 +58,9 @@ export function inScopedTree(file: string, roots: GenerationRoots): boolean {
 /** 印の形(持ち主の集合・使う側の鍵の集合まで含めた比較用の署名)。 */
 function signatureOf(scope: GeneratedScope | undefined): string {
   if (scope === undefined) return 'none';
-  if ('owned' in scope) return `owned:${scope.owned.map(ownerKey).sort().join('|')}`;
-  if ('supports' in scope) return `supports:${scope.supports.map((key) => `${key.kind}/${key.id ?? ''}`).sort().join('|')}`;
+  const requires = (owners: readonly ScopeOwner[] | undefined): string => (owners ?? []).map(ownerKey).sort().join('|');
+  if ('owned' in scope) return `owned:${scope.owned.map(ownerKey).sort().join('|')};requires:${requires(scope.requires)}`;
+  if ('supports' in scope) return `supports:${scope.supports.map((key) => `${key.kind}/${key.id ?? ''}`).sort().join('|')};requires:${requires(scope.requires)}`;
   return 'ownerless';
 }
 

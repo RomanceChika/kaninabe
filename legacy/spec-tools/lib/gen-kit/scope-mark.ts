@@ -6,7 +6,7 @@
  * 別の欄で、書き出し(`apply-sections`)は読まない。この段階の印は読む側が無い(働きは変えない)。
  *
  * 印は 3 つの形のどれか 1 つ:
- * - `owned`: 持ち主(1 つ以上)のもの。`requires` は、その生成物が前提にする別の持ち主(範囲に入っていなければ出せない)
+ * - `owned`: 持ち主(1 つ以上)のもの。`requires` は、その生成物が前提にする別の持ち主(範囲に入っていなければ出せない)。`supports` も同じ `requires` を持てる(手書きの入口を import する支え)
  * - `supports`: 自分の持ち主を持たず、**使う側**の種類(または特定のカタログ)が範囲に入るときだけ要る支え
  * - `ownerless`: 仕様の側に持ち主を引けない 1 件ごとの生成物。範囲では外さず常に出すので、**自己完結**でなければならない(常に出す file と framework の
  *   package しか import しない)。支えを import する section は `ownerless` ではなく、それ自身が `supportFor`
@@ -65,16 +65,16 @@ export function ownerless<S extends Markable>(section: S): S {
 }
 
 /**
- * 持ち主の印つきのセクションに、前提にする別の持ち主を足す。
+ * 持ち主の印か支えの印のセクションに、前提にする別の持ち主を足す(手書きの入口を import するセクションは、どちらの印でも前提を宣言する)。
  *
  * @param required 前提にする持ち主
- * @param section `ownedBy` で印を付けたセクション(持ち主の印が無いものに付けるのは生成器の誤りで throw する)
+ * @param section `ownedBy` か `supportFor` で印を付けたセクション(印の無いもの・`ownerless` に付けるのは生成器の誤りで throw する)
  * @returns 前提つきのセクション(元は変えない)
  */
 export function requiring<S extends Markable>(required: readonly ScopeOwner[], section: S): S {
   const scope = section.scope;
-  if (scope === undefined || !('owned' in scope)) {
-    throw new Error('requiring は ownedBy で印を付けたセクションにだけ付けられます');
-  }
-  return { ...section, scope: { owned: scope.owned, requires: required.map(({ kind, id }) => ({ kind, id })) } };
+  const requires = required.map(({ kind, id }) => ({ kind, id }));
+  if (scope !== undefined && 'owned' in scope) return { ...section, scope: { owned: scope.owned, requires } };
+  if (scope !== undefined && 'supports' in scope) return { ...section, scope: { supports: scope.supports, requires } };
+  throw new Error('requiring は ownedBy か supportFor で印を付けたセクションにだけ付けられます');
 }

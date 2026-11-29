@@ -67,3 +67,18 @@ export function partitionByScope(findings: readonly Finding[], scope: ProductImp
 }
 
 const key = (owner: ScopeOwner): string => `${owner.kind}\u0000${owner.id}`;
+
+/**
+ * 範囲の外の持ち主の不在の error を外した指摘の並び(ビルドの関所用。`partitionByScope(...).kept` と同じ答え)。
+ *
+ * 関所は verify と同じ**全部の仕様から作った持ち主の一覧**で仕分ける(部分的な一覧を自作すると、同じ `implemented` に対して
+ * 「何が範囲の中か」が verify と食い違う)。報告は要らないので、残る指摘だけを返す。
+ *
+ * @param findings 関所の指摘
+ * @param scope 製品の宣言
+ * @param universe 持ち主の一覧(verify と同じ源)
+ * @returns 残る指摘
+ */
+export function findingsInScope(findings: readonly Finding[], scope: ProductImplemented, universe: readonly ScopeOwner[]): Finding[] {
+  return [...partitionByScope(findings, scope, universe).kept];
+}

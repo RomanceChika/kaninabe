@@ -43,9 +43,10 @@ export interface OwnedScope {
   readonly requires?: readonly ScopeOwner[];
 }
 
-/** 生成セクションの印: 使う側が範囲に入るときだけ要る支え。 */
+/** 生成セクションの印: 使う側が範囲に入るときだけ要る支え。`requires` は、手書きの入口を import する支えが前提にする持ち主(持ち主の印と同じ意味)。 */
 export interface SupportScope {
   readonly supports: readonly ConsumerKey[];
+  readonly requires?: readonly ScopeOwner[];
 }
 
 /** 生成セクションの印: 持ち主を引けない 1 件ごとの生成物(範囲では外さず、常に出す)。自己完結でなければならない(開発の流れ「生成と範囲」)。 */

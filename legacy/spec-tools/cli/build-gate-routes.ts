@@ -31,9 +31,8 @@ import { gateOrderProblem, loadAppRoutes } from '../lib/screen/app-loader.js';
 import { implementationRouteFindings } from '../lib/screen/verifiers/s7-implementation-routes.js';
 import { loadScopeOwners } from '../lib/compose/scope-universe-load.js';
 import { REQUEST_GATE_CONSUMERS } from '../lib/targets/nextjs/generate/code-browser-defense.js';
-import { scopeOwners } from '../lib/scope/owners.js';
 import { supportNeeded } from '../lib/scope/generation.js';
-import { partitionByScope } from '../lib/scope/partition.js';
+import { findingsInScope } from '../lib/scope/partition.js';
 import { requiredGuardsOf } from '../lib/semantics/required-guards.js';
 import { NEXTJS_LAYOUT } from '../lib/targets/nextjs/layout.js';
 import { verifyHostJ2 } from '../lib/targets/vercel/job/j2-host.js';
@@ -97,25 +96,10 @@ if (authErrors.length > 0) stop(['認証フローの仕様を読めません', .
 const gates = auth.model.flow?.gates ?? [];
 if (gates.length === 0) stop(['認証フローの仕様の関門が 0 件です。読めないまま通しません']);
 
-// 実装の範囲(`implemented`): verify と同じ仕分けの関数を呼ぶ。範囲の外の画面の「実ルートが無い」だけが外れ、宣言していない実ルートや範囲の中の不在は赤のまま。
-// 持ち主の一覧はここで読めた仕様の分だけ(読めなかった種類の持ち主は載らない = 外さない側)。
-type EntryCatalogs = { readonly jobs: boolean; readonly auth: boolean; readonly external: boolean };
-const inScopeOnly = (findings: readonly Finding[], catalogs: EntryCatalogs): Finding[] => {
-  const owners = scopeOwners({
-    uses,
-    actionIds: [],
-    scanEvents: [],
-    queryIds: [],
-    screenIds: loaded.model.screens.map((screen) => screen.id),
-    tableIds: [],
-    usecaseIds: [],
-    invariantIds: [],
-    catalogs: { ...catalogs, guarantees: false, config: false, designTokens: false },
-  });
-  return [...partitionByScope(findings, implemented, owners).kept];
-};
-const catalogsLoaded = { jobs: false, auth: auth.model.flow !== null, external: false };
-const errors = inScopeOnly(implementationRouteFindings(loaded.model.screens, app, { roots, layout }, gates), catalogsLoaded).filter((finding) => finding.severity === 'error');
+// 実装の範囲(`implemented`): verify と同じ仕分けを、verify と同じ持ち主の一覧(上の `universe`。全部の仕様から読んだもの)で行う。範囲の外の持ち主の「無い」だけが外れ、
+// 宣言していない実ルートや範囲の中の不在は赤のまま。関所は持ち主の一覧を自作しない(部分的な一覧は、同じ宣言に対して verify と答えが食い違う)。
+const inScopeOnly = (findings: readonly Finding[]): Finding[] => findingsInScope(findings, implemented, universe);
+const errors = inScopeOnly(implementationRouteFindings(loaded.model.screens, app, { roots, layout }, gates)).filter((finding) => finding.severity === 'error');
 if (errors.length > 0) stop(['宣言していない画面、または実ルートの無い画面があります。ビルドを止めます', ...errors.map(lineOf)]);
 
 // HTTP の入口の閉世界(点検 15 回目 C15-3・O15-1)。verify の J2 と同じ本体を呼ぶ: `route.ts` の宣言との突き合わせ・綴りと export の形・出口の関所・メタデータのルートの動的な形・
@@ -128,7 +112,7 @@ const entrySpecProblems = [...[jobsInput, externalInput].flatMap((input) => (inp
 if (entrySpecProblems.length > 0) stop(['HTTP の入口の宣言を読めません。読めないまま通しません', ...entrySpecProblems]);
 const entries = verifyEntryClosedWorld({ jobs: jobsLoad.model, external: externalInput, auth: auth.model, repoRoot, roots, layout });
 if (entries.status !== 'ran' || entries.withheld.length > 0 || entries.unreadable.length > 0) stop([`HTTP の入口を確かめ切れていません(${entries.status}・読めない場所 ${entries.unreadable.join(' ') || 'なし'})。読めないまま通しません`]);
-const entryErrors = inScopeOnly(entries.findings, { jobs: jobsLoad.model.catalog !== null, auth: auth.model.flow !== null, external: externalLoad.model.catalog !== null }).filter((finding) => finding.severity === 'error');
+const entryErrors = inScopeOnly(entries.findings).filter((finding) => finding.severity === 'error');
 if (entryErrors.length > 0) stop(['HTTP の入口の閉世界が破れています。ビルドを止めます', ...entryErrors.map(lineOf)]);
 
 // ホストの J2(Cron の登録の突合と `vercel.json` の鍵の許可表・不在。点検 16 回目 C16-3)。verify のホストの後段と同じ 1 本(`verifyHostJ2`)を呼ぶ。

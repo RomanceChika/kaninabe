@@ -393,10 +393,12 @@ export const browserDefenseTestsGenerator: DocGenerator = {
     if (place === null) return [];
     const file = place('');
     const section = { file, content: renderFile(ctx, file), wholeFile: true };
+    // このテストは手書きの口(cookie の口・出口の関所の口)を `import()` で読むので、どちらの印でも、その口を持つカタログを前提にする(式は 1 つ)。
+    const required = loadedEntryCatalogs(ctx);
     // 保証台帳の無い製品: 持ち主にする台帳が無いが、このテストはリクエスト前段(支え)を import する。持ち主の無い section は常に出る(自己完結でなければならない)ので、
     // それ自身が支えで、前段と同じ使う側が範囲に入るときだけ出す。
-    if (ctx.guarantees?.catalog == null) return [supportFor(REQUEST_GATE_CONSUMERS, section)];
+    if (ctx.guarantees?.catalog == null) return [requiring(required, supportFor(REQUEST_GATE_CONSUMERS, section))];
     // 持ち主 = 保証台帳(`@spec guarantee-catalog`。Z1 と同じ id)。読み込む口を持つカタログは先に範囲に入っている必要がある。
-    return [requiring(loadedEntryCatalogs(ctx), ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, section))];
+    return [requiring(required, ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, section))];
   },
 };

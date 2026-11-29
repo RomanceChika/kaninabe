@@ -142,6 +142,15 @@ export function filterGeneratedByScope<S extends ScopedSection>(
 /** 持ち主の一覧(`種類 id` を ` / ` でつなぐ)。 */
 const namesOf = (owners: readonly ScopeOwner[]): string => owners.map((owner) => `${owner.kind} ${owner.id}`).join(' / ');
 
+/** 支えの section の呼び名(使う側の鍵を `種類 id` で ` / ` でつなぐ。id の無い鍵は種類だけ)。 */
+function supportNamesOf(sections: readonly ScopedSection[]): string {
+  const keys = new Set<string>();
+  for (const section of sections) {
+    if (section.scope !== undefined && 'supports' in section.scope) for (const key of section.scope.supports) keys.add(key.id === undefined ? key.kind : `${key.kind} ${key.id}`);
+  }
+  return keys.size === 0 ? '支え' : `支え(使う側 ${[...keys].join(' / ')})`;
+}
+
 /**
  * 出す section が前提にする持ち主(`requires`)が範囲の外にある辺を探す。一覧に無い持ち主は範囲の外とは扱わない。
  *
@@ -158,16 +167,18 @@ export function generationDependencyFindings(kept: ByFile<ScopedSection>, scope:
   for (const [file, sections] of kept) {
     const required = new Map<string, ScopeOwner>();
     for (const section of sections) {
-      if (section.scope !== undefined && 'owned' in section.scope) for (const owner of section.scope.requires ?? []) required.set(ownerKey(owner), owner);
+      const scope = section.scope;
+      if (scope !== undefined && ('owned' in scope || 'supports' in scope)) for (const owner of scope.requires ?? []) required.set(ownerKey(owner), owner);
     }
     const owners = ownersOfSections(sections);
+    const who = owners.length > 0 ? namesOf(owners) : supportNamesOf(sections);
     for (const owner of required.values()) {
       if (!known.has(ownerKey(owner)) || ids.has(owner.id)) continue;
       findings.push(
         makeFinding(VERIFIER, {
-          message: `${namesOf(owners)} の生成物 ${file} は ${owner.kind} ${owner.id} を前提にしますが、${owner.id} は実装の範囲の外です`,
+          message: `${who} の生成物 ${file} は ${owner.kind} ${owner.id} を前提にしますが、${owner.id} は実装の範囲の外です`,
           location: { file },
-          suggestion: `${owner.id} を implemented に入れてから、${owners.map((candidate) => candidate.id).join(' / ')} を入れる`,
+          suggestion: `${owner.id} を implemented に入れてから、${owners.length > 0 ? owners.map((candidate) => candidate.id).join(' / ') : 'この支えを使う側'} を入れる`,
         }),
       );
     }
@@ -188,7 +199,7 @@ export function outOfScopePresent(full: ByFile<ScopedSection>, kept: ByFile<Scop
   for (const [file, sections] of full) {
     if (kept.has(file) || !exists(file)) continue;
     const owners = ownersOfSections(sections);
-    const who = owners.length > 0 ? namesOf(owners) : '支え(使う側が範囲に無い)';
+    const who = owners.length > 0 ? namesOf(owners) : supportNamesOf(sections);
     findings.push(
       makeFinding(VERIFIER, {
         message: `範囲の外の ${who} の生成物 ${file} が木にあります`,

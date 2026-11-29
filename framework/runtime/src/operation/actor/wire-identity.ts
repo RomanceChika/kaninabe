@@ -74,16 +74,16 @@ function createSealing(): Sealing {
     readonly #assurance: Assurance | null;
 
     /**
-     * 検査を通った中身を封じる(ロールは写して凍らせ、封じた値そのものも凍らせる)。
+     * 検査を通った中身を封じる(ロールは検査のときに写して凍らせてあり、封じた値そのものも凍らせる)。
      *
      * @param given - 封じる口だけが持つ印(違えば止まる)
-     * @param opened - 検査を通った中身
+     * @param opened - 検査を通った中身(ロールは `checked` が添字で写して凍らせた配列)
      * @throws {WireIdentityError} 印が違うとき(封じる口の外から作ろうとしたとき)
      */
     constructor(given: symbol, opened: OpenedIdentity) {
       if (given !== proof) throw new WireIdentityError('a sealed identity is made only by the sealing entry');
       this.#actorId = opened.actorId;
-      this.#roles = Object.freeze([...opened.roles]);
+      this.#roles = opened.roles;
       this.#assurance = opened.assurance;
       Object.freeze(this);
     }
@@ -93,7 +93,7 @@ function createSealing(): Sealing {
         if (typeof value !== 'object' || value === null || !(#actorId in value)) {
           throw new WireIdentityError('the value is not a sealed identity');
         }
-        return Object.freeze({ actorId: value.#actorId, roles: Object.freeze([...value.#roles]), assurance: value.#assurance });
+        return Object.freeze({ actorId: value.#actorId, roles: copyFrozen(value.#roles), assurance: value.#assurance });
       };
     }
   }
@@ -106,13 +106,28 @@ function createSealing(): Sealing {
   };
 }
 
+/**
+ * 内部の凍ったロールを、添字で 1 つずつ別の凍った配列へ写す(開くたびに別の配列を返す)。
+ *
+ * 展開構文も反復子も使わない(`Array.prototype[Symbol.iterator]` を書き換えられても、開く値は変わらない)。
+ *
+ * @param source - 封じた値の中の、検査済みの凍ったロール
+ * @returns 凍った写し
+ */
+function copyFrozen(source: readonly string[]): readonly string[] {
+  const copy: string[] = [];
+  for (let index = 0; index < source.length; index += 1) copy.push(source[index] as string);
+  return Object.freeze(copy);
+}
+
 /** このモジュールの封じる口と開ける口(外へは `sealIdentity` と `openSealed` だけを出す)。 */
 const sealing = createSealing();
 
 /**
  * 封じる前の値の検査(実行者 ID は `null` か空でない文字列・ロールは空でない文字列の配列・認証の強さは決まった 3 通り)。
  *
- * **各欄は 1 度だけ読む**。ロールは 1 度の `Array.from` で写し、**写しを**添字で検査する(穴は `undefined` になって落ちる。読むたびに答えが変わる
+ * **各欄は 1 度だけ読む**。ロールは `length` を 1 度、各添字を 1 度ずつ読んで写しへ入れ、読んだ値をその場で検査し(穴は `undefined` になって
+ * 落ちる)、その写しを凍らせて返す。展開構文も反復子も使わない(`Array.prototype[Symbol.iterator]` を書き換えられても、読むたびに答えが変わる
  * 値でも、検査した値だけが封じられる)。
  *
  * @param value - 検査する値
@@ -124,10 +139,15 @@ function checked(value: unknown): OpenedIdentity {
   const { actorId, roles, assurance } = value as Record<string, unknown>;
   if (actorId !== null && (typeof actorId !== 'string' || actorId === '')) throw new WireIdentityError('the actor id is neither null nor a non-empty string');
   if (!Array.isArray(roles)) throw new WireIdentityError('the roles are not an array');
-  const copied: unknown[] = Array.from(roles as ArrayLike<unknown>);
-  if (copied.some((role) => typeof role !== 'string' || role === '')) throw new WireIdentityError('the roles are not non-empty strings');
+  const length = (roles as unknown[]).length;
+  const copied: string[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const role = (roles as unknown[])[index];
+    if (typeof role !== 'string' || role === '') throw new WireIdentityError('the roles are not non-empty strings');
+    copied.push(role);
+  }
   if (assurance !== null && assurance !== 'single' && assurance !== 'multi') throw new WireIdentityError('the assurance is not single, multi or null');
-  return { actorId, roles: copied as string[], assurance };
+  return { actorId, roles: Object.freeze(copied), assurance };
 }
 
 /**

@@ -10,6 +10,9 @@ import type { WireIdentity } from '@kaninabe/runtime/ports';
  * といった書き間違いは、この関数の 1 か所の問題になる。書く場所は規則 `layer/no-wire-identity-keys`(S23)が閉じる。
  *
  * 引数の表(生成物の `rpcSignatures`)が識別の引数を載せている関数にだけ、識別から値を足す。失敗は、I/O の前に `WireIdentityError` で止まる。
+ *
+ * 呼び出し側の引数は、**自分の列挙できる欄と値を 1 度だけ写した写し**を検査し、送る引数もその写しだけから作る(元の引数は、
+ * もう列挙も読みもしない)。列挙のたびに答えが変わる引数(`Proxy`・getter)でも、検査していない欄は送らない。
  */
 
 /** 識別の引数の名前(`p_actor_` で始まる)。 */
@@ -79,11 +82,11 @@ export function identityArgs(
 ): Readonly<Record<string, unknown>> {
   if (!Object.hasOwn(signatures, fn)) throw new WireIdentityError('the function is not in the signature table');
   const listed = (signatures[fn] as IdentitySignature).params;
-  const given = Object.keys(params);
-  if (given.some(isIdentityParam)) throw new WireIdentityError('the caller wrote an identity parameter');
-  if (given.some((name) => !listed.includes(name))) throw new WireIdentityError('the caller wrote a parameter the function does not list');
+  const given = Object.entries(params);
+  if (given.some(([name]) => isIdentityParam(name))) throw new WireIdentityError('the caller wrote an identity parameter');
+  if (given.some(([name]) => !listed.includes(name))) throw new WireIdentityError('the caller wrote a parameter the function does not list');
   // 識別は、足すものが無い関数でも先に開く(封じていない識別は、どの関数でも断る)。
   openIdentity(identity);
   const added = listed.filter(isIdentityParam).map((name) => [name, identityValue(name, identity)] as const);
-  return { ...params, ...Object.fromEntries(added) };
+  return Object.fromEntries([...given, ...added]);
 }

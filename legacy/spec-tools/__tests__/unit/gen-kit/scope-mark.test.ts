@@ -1,7 +1,7 @@
 /**
  * 生成セクションに付ける実装の範囲の印(`gen-kit/scope-mark.ts`)の 4 つの関数。
  *
- * 印は 3 つの形(`owned` / `supports` / `ownerless`)のどれか 1 つで、`requiring` だけが `owned` に前提の持ち主を足す。
+ * 印は 3 つの形(`owned` / `supports` / `ownerless`)のどれか 1 つで、`requiring` だけが `owned` と `supports` の印に前提の持ち主(`requires`)を足す。
  * どの関数も元のセクションを変えず、内容(`content`)にも触れない。
  */
 
@@ -91,12 +91,26 @@ describe('requiring', () => {
   });
 
   it('印の無いセクションには付けられず throw する', () => {
-    expect(() => requiring([JOBS], BASE)).toThrow('requiring は ownedBy で印を付けたセクションにだけ付けられます');
+    expect(() => requiring([JOBS], BASE)).toThrow('requiring は ownedBy か supportFor で印を付けたセクションにだけ付けられます');
   });
 
-  it('supports の印・ownerless の印のセクションにも付けられず throw する', () => {
-    expect(() => requiring([JOBS], supportFor([{ kind: 'screen' }], BASE))).toThrow('requiring');
+  it('ownerless の印のセクションには付けられず throw する(自己完結の印に前提は付かない)', () => {
     expect(() => requiring([JOBS], ownerless(BASE))).toThrow('requiring');
+  });
+
+  it('supportFor のセクションにも付けられ、使う側の鍵はそのまま保つ(支えも手書きの入口を import する)', () => {
+    const marked = requiring([JOBS], supportFor([{ kind: 'screen' }], BASE));
+
+    expect(marked.scope).toEqual({ supports: [{ kind: 'screen' }], requires: [JOBS] });
+    expect(marked).toMatchObject(BASE);
+  });
+
+  it('支えの前提も足し直すと置き換える(足し重ねない)。元のセクションは変えない', () => {
+    const support = supportFor([{ kind: 'screen' }], BASE);
+    const once = requiring([JOBS], support);
+
+    expect(requiring([SCREEN], once).scope).toEqual({ supports: [{ kind: 'screen' }], requires: [SCREEN] });
+    expect(support.scope).toEqual({ supports: [{ kind: 'screen' }] });
   });
 });
 

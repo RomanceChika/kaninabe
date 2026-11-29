@@ -544,6 +544,62 @@ describe('生成が頼る辺(generationDependencyFindings)', () => {
   });
 });
 
+describe('生成が頼る辺: 支えの section の前提(requires は印の形に依らない)', () => {
+  /** 範囲の外のカタログを前提にする支え(保証台帳の無い製品の browser-defense のテストの形)。 */
+  const supportRequiring = (...required: readonly ScopeOwner[]): Map<string, readonly FileSection[]> =>
+    filesOf([BROWSER_DEFENSE, [requiring(required, supportFor([{ kind: 'screen' }], plain()))]]);
+
+  it('出す支えの前提が範囲の外なら error(C33)。使う側の鍵と前提の id・file を名指す', () => {
+    const byFile = supportRequiring(AUTH);
+
+    const findings = generationDependencyFindings(byFile, only('item-list'), UNIVERSE);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ verifier: 'C33', severity: 'error', location: { file: BROWSER_DEFENSE } });
+    expect(findings[0]?.message).toContain('auth-flow');
+    expect(findings[0]?.message).toContain('screen');
+    expect(findings[0]?.message).toContain(BROWSER_DEFENSE);
+    expect(findings[0]?.suggestion).toContain('auth-flow');
+  });
+
+  it('前提の持ち主が範囲の中なら出ない', () => {
+    expect(generationDependencyFindings(supportRequiring(AUTH, EXTERNAL), only('item-list', 'auth-flow', 'external-catalog'), UNIVERSE)).toEqual([]);
+  });
+
+  it('前提が複数で範囲の外が 2 つなら、範囲の外の前提ごとに 1 件', () => {
+    const findings = generationDependencyFindings(supportRequiring(AUTH, EXTERNAL, JOBS), only('item-list', 'job-catalog'), UNIVERSE);
+
+    expect(findings.map((finding) => finding.message).join('\n')).toMatch(/auth-flow[\s\S]*external-catalog|external-catalog[\s\S]*auth-flow/u);
+    expect(findings).toHaveLength(2);
+  });
+
+  it('落とした支え(使う側が範囲に無い)の前提は数えない', () => {
+    const filtered = filterGeneratedByScope(supportRequiring(AUTH), only('table-items'), UNIVERSE, ROOTS).kept;
+
+    expect(filtered.has(BROWSER_DEFENSE)).toBe(false);
+    expect(generationDependencyFindings(filtered, only('table-items'), UNIVERSE)).toEqual([]);
+  });
+
+  it('前提の持ち主が一覧に無ければ、支えでも error にしない', () => {
+    expect(generationDependencyFindings(supportRequiring(GHOST), only('item-list'), UNIVERSE)).toEqual([]);
+  });
+
+  it('宣言が無ければ見ない', () => {
+    expect(generationDependencyFindings(supportRequiring(AUTH), NOT_DECLARED, UNIVERSE)).toEqual([]);
+  });
+
+  it('composeGenerationScope の入口も、出す支えの前提が範囲の外なら GenerationDependencyError で止める(C33)', () => {
+    expect(() => composeGenerationScope(supportRequiring(AUTH), only('item-list'), UNIVERSE, ROOTS)).toThrow(GenerationDependencyError);
+    expect(() => composeGenerationScope(supportRequiring(AUTH), only('item-list', 'auth-flow'), UNIVERSE, ROOTS)).not.toThrow();
+  });
+
+  it('前提の違う支えが 1 つの file に混ざるのは印の契約の誤り(印の形の署名に前提を含める)', () => {
+    const mixed = filesOf([BROWSER_DEFENSE, [requiring([AUTH], supportFor([{ kind: 'screen' }], plain())), requiring([JOBS], supportFor([{ kind: 'screen' }], plain()))]]);
+
+    expect(() => filterGeneratedByScope(mixed, NOT_DECLARED, UNIVERSE, ROOTS)).toThrow(GeneratorMarkError);
+  });
+});
+
 describe('木にある範囲の外の生成物(outOfScopePresent)', () => {
   const full = (): Map<string, readonly FileSection[]> =>
     filesOf(

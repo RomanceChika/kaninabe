@@ -57,7 +57,7 @@ repo/
 |----|------|----------------------|--------|
 | `src/domain` | ドメインの型・状態遷移の判定・純粋関数。**依存は zod と `@kaninabe/runtime` だけ** | 生成物（`generated/`）と、DSL 外に漏れた純粋制約関数。汎用エンジンは `@kaninabe/runtime/engine`（ADR-0013） | unit（仕様網羅 100%） |
 | `src/operation` | 1 業務操作の手順。Repository IF・外部連携 IF を**引数で受ける**関数 | 永続化と副作用の順序、DSL 外の制約の適用点 | unit（IF モック注入、仕様網羅 100%） |
-| `src/infrastructure` | Supabase クライアント実装、外部 SDK のアダプタ、outbox ジョブの読み書き、読み取りクエリの写像 | SQL・SDK 呼び出し・スキーマ変換 | integration（ローカル Supabase の実 DB） |
+| `src/infrastructure` | Supabase クライアント実装、外部 SDK のアダプタ、outbox ジョブの読み書き、読み取りクエリの写像 | SQL・SDK 呼び出し・スキーマ変換(RPC の実行者の識別は `WireIdentity` を受けて `callWithIdentity` に渡すだけで、`p_actor_*` は書かない) | integration（ローカル Supabase の実 DB） |
 | `src/composition` | Composition Root。IF と実装を配線するファクトリ関数と、読み取りの入口となるクエリ関数 | 具象の生成（`new` / クライアント初期化） | 配線の存在確認のみ（読み取りのクエリ関数は integration） |
 | `src/app` | Next.js のルート（RSC）、Server Actions、Route Handlers | ルーティング・リクエスト境界の受け渡し | integration（Server Action 単位） |
 | `src/components` | UI。表示とユーザー操作の受け取り | 表示ロジック・フォーム | UI テスト（後続フェーズ） |
@@ -120,6 +120,7 @@ repo/
 - **MUST**: DB アクセスはサーバー（Server Action / RSC / Route Handler）経由に限る。ブラウザから Supabase に直接アクセスしない（PRIN-0009）。
 - **MUST NOT**: `src/app` に業務ロジックを書かない。Server Action は ARCH-BE-0013 の定型に従う薄い層とする。
 - **MUST NOT**: `src/components` から `src/operation` / `src/infrastructure` / Supabase クライアントを import しない。参照してよいのは `src/domain` の型と zod スキーマ、および `src/app` が渡す Server Action だけとする。
+- **MUST NOT**: `src/infrastructure` で `p_actor_*` を書かない。識別は定型から `WireIdentity` として受け取り、`@kaninabe/adapter-postgrest` の `callWithIdentity` に渡す(`@kaninabe/runtime/actor/wire` は import しない)。
 - **MUST NOT**: `src/domain/generated/` を手で編集しない（次回生成で上書きされる。PRIN-0007）。
 - **MUST NOT**: モジュール差し替え（`vi.mock` 等）でテスト対象の依存を置き換えない。注入点は IF と DI に限る（PRIN-0003）。
 - **SHOULD**: 層をまたぐ型は `src/domain` の型を使う。層ごとに同じ概念の型を再定義しない（PRIN-0007）。

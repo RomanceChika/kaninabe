@@ -31,14 +31,16 @@
  *     とおり）。範囲を広げるのは規則の流用であって、執行の強化ではない。
  */
 
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import jsdoc from "eslint-plugin-jsdoc";
 import tseslint from "typescript-eslint";
 import { PROCESS_ENV_SELECTORS, RESTRICTED_SYNTAX } from "./policies-syntax.mjs";
 import { createFrameworkLayerPlugin } from "./rules/index.mjs";
-import { FRAMEWORK_MODULE_STATE_ROWS } from "./rules/module-state-table.mjs";
+import { FRAMEWORK_TEST_FILES, stateAndIdentityBlocks } from "./framework-identity-blocks.mjs";
 import { SAFE_REDIRECT_PARTS } from "./rules/require-safe-redirect.mjs";
+
+export { moduleStateRows, wireIdentityExemptions } from "./framework-identity-blocks.mjs";
 
 /** JSDoc を要求する型宣言の文脈（製品側と同じ 3 つ）。 */
 const DOCUMENTED_CONTEXTS = [
@@ -61,9 +63,6 @@ const DOCUMENTED_CONTEXTS = [
  */
 const FRAMEWORK_FILES = ["**/*.{ts,tsx,mts,cts,js,mjs,cjs}"];
 
-/** テスト本体（行数上限と JSDoc 必須の対象外。製品側と同じ線）。 */
-const FRAMEWORK_TEST_FILES = ["src/**/*.test.ts", "src/**/__tests__/**"];
-
 /**
  * 設定を当てるパッケージの根(設定ファイルの置き場)から、転送の規則の例外にするファイル(そのパッケージの行だけ)を求める。
  * 行の `package` は**リポジトリルートからのパッケージの根**で、置き場の末尾がそれに一致する行だけを取る(点検 10 回目 B10-6。
@@ -77,39 +76,6 @@ export function safeRedirectExemptions(configUrl, parts = SAFE_REDIRECT_PARTS) {
   if (configUrl === undefined) return [];
   const root = dirname(fileURLToPath(configUrl)).split("\\").join("/");
   return parts.filter((part) => root === part.package || root.endsWith(`/${part.package}`)).map((part) => part.file);
-}
-
-/**
- * 設定を当てるパッケージの根から、`layer/no-module-state` の行(そのパッケージの行だけ。`file` は絶対パス)を求める。
- *
- * @param {string | URL | undefined} configUrl - パッケージの `eslint.config.mjs` の `import.meta.url`
- * @param {readonly { package: string, file: string, name: string, why: string }[]} rows - 行の表
- * @returns {{ file: string, name: string, why: string }[]} 規則の `allow` に渡す行
- */
-export function moduleStateRows(configUrl, rows = FRAMEWORK_MODULE_STATE_ROWS) {
-  if (configUrl === undefined) return [];
-  const root = dirname(fileURLToPath(configUrl));
-  const posix = root.split("\\").join("/");
-  return rows
-    .filter((row) => posix === row.package || posix.endsWith(`/${row.package}`))
-    .map((row) => ({ file: join(root, row.file), name: row.name, why: row.why }));
-}
-
-/**
- * **サーバーのモジュールの最上位に可変の値を置かない**(`layer/no-module-state`。点検 13 回目 B13-2)のブロック。実行時に要求を受ける `src` に掛ける。例外は表の行だけ。
- * 検査の道具 `@kaninabe/lint-config` の表(`src/*.mjs`・`src/rules/**`)は要求を受けないので外す。
- *
- * @param {object} layer - 規則のプラグイン
- * @param {string | URL | undefined} configUrl - パッケージの `eslint.config.mjs` の `import.meta.url`
- * @returns ESLint のフラット config の 1 ブロック
- */
-function moduleStateBlock(layer, configUrl) {
-  return {
-    files: ["src/**/*.{ts,tsx,mts,cts,js,mjs,cjs}"],
-    ignores: [...FRAMEWORK_TEST_FILES, "src/*.mjs", "src/rules/**"],
-    plugins: { layer },
-    rules: { "layer/no-module-state": ["error", { allow: moduleStateRows(configUrl) }] },
-  };
 }
 
 /**
@@ -225,7 +191,7 @@ export function frameworkSourceConfig(configUrl) {
       plugins: { layer },
       rules: { "layer/require-safe-redirect": "error" },
     },
-    moduleStateBlock(layer, configUrl),
+    ...stateAndIdentityBlocks(layer, configUrl),
     {
       // **危ない API を出荷物(`src`)に書かせない**(ASVS V1.2.5・V1.2.9・V1.3.2・V3.5.5・V14.3.3・V13.4.2。
       // 6 本の正は各規則の注記)。製品側の設定と同じ 6 本 + `no-debugger` を `src` に掛け、

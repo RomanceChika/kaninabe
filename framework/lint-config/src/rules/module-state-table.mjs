@@ -80,6 +80,7 @@ export const FRAMEWORK_MODULE_STATE_ROWS = [
   { package: "framework/runtime", file: "src/domain/markdown.ts", name: "toTree", why: "同上(構文解析の手順だけ)" },
   { package: "framework/runtime", file: "src/domain/markdown.ts", name: "PHRASING_PARENTS", why: "節の型の名前の固定の表。初期化の後に書かない" },
   { package: "framework/runtime", file: "src/domain/url.ts", name: "LOOPBACK_HOSTS", why: "固定の表。初期化の後に書かない" },
+  { package: "framework/runtime", file: "src/operation/actor/wire-identity.ts", name: "sealing", why: "封じる口と開ける口の組(関数 2 つ)。印と開ける手は閉じ込めてあり、外から値を足せず、呼び出しごとの入力を持たない。この組が 1 つであることが封の前提(封じた値は、同じ組でしか開けない)" },
   { package: "framework/runtime", file: "src/http/request-origin.ts", name: "SAFE_METHODS", why: "固定の表。初期化の後に書かない" },
   { package: "framework/runtime", file: "src/http/request-origin.ts", name: "WEB_SCHEMES", why: "固定の表。初期化の後に書かない" },
   { package: "framework/adapters/postgrest", file: "src/rpc/rpc-outcome.ts", name: "NOT_CONNECTED", why: "接続の失敗のコードの固定の表。初期化の後に書かない" },

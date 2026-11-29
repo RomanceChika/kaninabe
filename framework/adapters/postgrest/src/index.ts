@@ -19,6 +19,8 @@ export type { RowSource } from './facts/fact.reader';
 export { createRpcCaller } from './rpc/rpc.caller';
 export { createHandwrittenRpc, invariantResolverOf } from './rpc/handwritten-rpc';
 export type { HandwrittenCall, HandwrittenFunctionShape, HandwrittenRpc } from './rpc/handwritten-rpc';
+export { identityArgs } from './rpc/identity-args';
+export type { IdentitySignature, IdentitySignatures, ParamsWithoutIdentity } from './rpc/identity-args';
 export { dbFailure, refusalOrThrow, toOutcome } from './rpc/rpc-outcome';
 export type { HandwrittenRefusal } from './rpc/rpc-outcome';
 export { ROLLBACK_ATTEMPT_LIMIT, ROLLBACK_SQLSTATES, isCertainRollback, retryRollbacks, retryTableWrites } from './rpc/rollback-retry';

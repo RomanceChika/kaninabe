@@ -76,6 +76,7 @@ Server Action を「ドメインイベントを 1 つ処理するハンドラ」
 - **MUST**: 結果は `Result` 型で返す。ドメイン上の拒否で例外を throw しない。
 - **MUST**: ドメイン上の拒否は 3 分類（`guard_unsatisfied` / `forbidden` / `invariant_violated`）のいずれかに落とす。分類不能な拒否を追加する場合は、この文書と共通規約を先に更新する。
 - **MUST**: 5 形の定型（`_template/{transition,create,delete,update,update-fields}.ts`）の内部結果型（Outcome）は判別共用体とし、非成功枝（`conflict` / `invariant_violated`）を形ごとにブランドする。集約のリポジトリが返す生の結果を素通しで返さない —— `seal(form, raw)` を通してブランド付きへ変換する（この 3 分類とは別の層の話で、「対外的にどの分類を返すか」ではなく「テンプレート内部でどの形の結果として扱うか」を型で区別する。詳細は [server-actions.md](../../../process/backend/system/standards/conventions/server-actions.md)「5 形の定型はテンプレート関数として 1 つずつ存在する」)。
+- **MUST**: 実行者の識別(`p_actor_id` / `p_actor_roles`)は、`WireIdentity` として定型(と、受信口 `src/inbound/`)が封じ、`@kaninabe/adapter-postgrest` の `callWithIdentity` だけが DB の引数に書く。手書きのリポジトリが書くのは、識別を除いた引数だけである([server-actions.md](../../../process/backend/system/standards/conventions/server-actions.md)「実行者の識別を DB に運ぶ口(1 つだけ)」)。
 - **MUST**: `effects` の積み込みはドメイン書き込みと同一トランザクションで行う（配達保証を outbox に寄せるため）。
 - **MUST NOT**: Server Action で状態・権限を `if` で判定しない。エンジンへの照会に置き換える。
 - **MUST NOT**: 読み取り専用の操作を Server Action にしない。

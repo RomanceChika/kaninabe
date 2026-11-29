@@ -199,9 +199,14 @@ describe('受信口と配線の生成', () => {
     expect(wiring).toContain('const { rpc } = createDbPorts();');
     expect(wiring).not.toMatch(/createServiceRoleClient|rpcSourceOf|createRpcCaller|runtimeBindings/);
     // 効果は RPC の本体にあり引数に載らない —— 要求した効果を追わない(`null`)と宣言して呼ぶ。
+    // 実行者の識別(`p_actor_*`)は配線に書かない。受信口が封じた識別を、引数の表を引く識別の口(`identityArgs`)に渡すだけである。
+    expect(wiring).toContain("import { identityArgs } from '@kaninabe/adapter-postgrest';");
+    expect(wiring).toContain("import { rpcSignatures } from '@/domain/generated/rpc-signatures';");
+    expect(wiring).toContain('apply: (eventId, payload, identity) =>');
     expect(wiring).toContain(
-      "rpc.call('inbound_billing_hook', { p_event_id: eventId, p_actor_id: null, p_payload: payload }, { tracksEffects: false })",
+      "rpc.call('inbound_billing_hook', identityArgs(rpcSignatures, 'inbound_billing_hook', { p_event_id: eventId, p_payload: payload }, identity), { tracksEffects: false })",
     );
+    expect(wiring).not.toContain('p_actor_');
     expect(wiring).toContain("emits: 'invoice.settle'");
     expect(wiring).toContain("onConflict: 'retry'");
     // 記録だけを実行する口も、実行計画を経由する口も生成物のどこにも無い

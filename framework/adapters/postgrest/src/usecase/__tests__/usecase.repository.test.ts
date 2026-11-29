@@ -7,6 +7,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { createUsecaseRepository } from '../usecase.repository';
+import type { RpcSource } from '../../rpc/rpc-outcome';
+import { HOSTILE_PATCHES, underHostileGlobals } from '../../__tests__/fakes/hostile-globals';
 import { invariantOf, pgError, receiptOfSaved, sourceOf } from '../../__tests__/fakes/rpc-source';
 
 describe('createUsecaseRepository（複合 RPC の口）', () => {
@@ -46,5 +48,25 @@ describe('createUsecaseRepository（複合 RPC の口）', () => {
 
     expect(conflict).toEqual({ kind: 'conflict', op: 'w.x' });
     expect(down).toMatchObject({ kind: 'transport_failed', commit: 'unknown' });
+  });
+
+  it(`差し替え(${HOSTILE_PATCHES.join('・')})の下でも、送る関数が受け取る引数は同じで、ロールは新しい配列である`, async () => {
+    let received: Readonly<Record<string, unknown>> | null = null;
+    const source = {
+      rpc: (_name: string, args: Readonly<Record<string, unknown>>) => {
+        received = args;
+        return Promise.resolve({ data: { 'widget.create': { id: 'a' } }, error: null });
+      },
+    } as unknown as RpcSource;
+    const roles = ['member', 'admin'];
+    let pending: Promise<unknown> | null = null;
+    underHostileGlobals(() => {
+      pending = createUsecaseRepository(source, invariantOf).call('f', { id: 'a', actorId: 'actor-1', actorRoles: roles, expected: {}, input: {} });
+    });
+    await pending;
+
+    expect(Object.keys(received as unknown as object)).toStrictEqual(['p_id', 'p_actor_id', 'p_actor_roles', 'p_expected', 'p_input']);
+    expect((received as unknown as Record<string, unknown>)['p_actor_roles']).toStrictEqual(['member', 'admin']);
+    expect((received as unknown as Record<string, unknown>)['p_actor_roles']).not.toBe(roles);
   });
 });

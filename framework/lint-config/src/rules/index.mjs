@@ -29,6 +29,7 @@ import { noMessageListener } from "./no-message-listener.mjs";
 import { noModuleState } from "./no-module-state.mjs";
 import { nodeBuiltinClosed } from "./node-builtin-closed.mjs";
 import { rootLayoutClosed } from "./root-layout-closed.mjs";
+import { noWireIdentityKeys } from "./no-wire-identity-keys.mjs";
 import { noOsCommand } from "./no-os-command.mjs";
 import { noOpaqueModuleSpecifier } from "./no-opaque-module-specifier.mjs";
 import { noEslintDisableComment } from "./no-eslint-disable-comment.mjs";
@@ -96,6 +97,7 @@ export function createLayerPlugin(frameworkStructure) {
       "no-module-state": noModuleState,
       "node-builtin-closed": nodeBuiltinClosed,
       "root-layout-closed": rootLayoutClosed,
+      "no-wire-identity-keys": noWireIdentityKeys,
       "no-os-command": noOsCommand,
       "no-opaque-module-specifier": noOpaqueModuleSpecifier,
       "no-raw-control-char": noRawControlChar,
@@ -130,6 +132,7 @@ export function createFrameworkLayerPlugin() {
   return {
     meta: { name: "layer", version: "1.0.0" },
     rules: {
+      "no-wire-identity-keys": noWireIdentityKeys,
       "no-eslint-disable-comment": noEslintDisableComment,
       "no-external-network": noExternalNetwork,
       "outbound-primitive-home": outboundPrimitiveHome,

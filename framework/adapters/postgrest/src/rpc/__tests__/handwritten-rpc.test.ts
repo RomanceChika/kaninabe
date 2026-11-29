@@ -291,3 +291,66 @@ describe('createHandwrittenRpc: 送る引数の組み立てが、配列の反復
     expect(received).toStrictEqual({ p_loan_id: 'L1', p_actor_id: 'u1', p_actor_roles: ['patron', 'librarian'] });
   });
 });
+
+describe('createHandwrittenRpc: 識別の 6 つの断りは、値を読む前・送る前に決まる(callWithIdentity)', () => {
+  const sigs = { ...signatures, with_unmapped: { params: ['p_loan_id', 'p_actor_org_id'] } } satisfies IdentitySignatures;
+  const forged = { actorId: 'u1', roles: ['patron'], assurance: null } as unknown as WireIdentity;
+  const noRoles = testIdentity({ actorId: 'u1', roles: [] });
+
+  /** 読むと投げる getter を持つ引数(読んだ回数を数える)。 */
+  function throwingParams(order: readonly string[]): { readonly params: Record<string, unknown>; readonly reads: () => number } {
+    let reads = 0;
+    const params: Record<string, unknown> = {};
+    for (const name of order) {
+      Object.defineProperty(params, name, {
+        enumerable: true,
+        get() {
+          reads += 1;
+          throw new Error('getter boom');
+        },
+      });
+    }
+    return { params, reads: () => reads };
+  }
+
+  const cases: readonly (readonly [string, string, readonly string[], WireIdentity])[] = [
+    ['1 関数名が表に無い', 'not_in_table', ['p_loan_id'], librarian],
+    ['2 識別の引数を書いた', 'check_out_loan', ['p_loan_id', 'p_actor_id'], librarian],
+    ['3 表に無い引数', 'check_out_loan', ['p_loan_id', 'p_unknown'], librarian],
+    ['4 対応の無い識別の引数を表が載せる', 'with_unmapped', ['p_loan_id'], librarian],
+    ['5 ロールが空', 'check_out_loan', ['p_loan_id'], noRoles],
+    ['6 封じていない識別', 'check_out_loan', ['p_loan_id'], forged],
+  ];
+
+  it.each(cases.flatMap((row) => [[...row, 'callWithIdentity'] as const, [...row, 'callWithIdentityOrThrow'] as const]))(
+    '%s(%#): WireIdentityError の拒否された Promise で止まり、値は読まれず、送られない [%s 側]',
+    async (_label, fn, order, identity, method) => {
+      const { source, calls } = sourceOf({ data: [{ id: 'L1' }], error: null });
+      const rpc = createHandwrittenRpc<LoanFunctions>(source, resolver, { signatures: sigs });
+      const { params, reads } = throwingParams(order);
+
+      await wireRefusal(() => rpc[method](fn as 'check_out_loan', params as { p_loan_id: string }, identity));
+
+      expect(reads()).toBe(0);
+      expect(calls).toStrictEqual([]);
+    },
+  );
+
+  it.each(['callWithIdentity', 'callWithIdentityOrThrow'] as const)('%s: 断りが無いときは、getter 自身の誤りが拒否として出る(送らない)', async (method) => {
+    const { source, calls } = sourceOf({ data: [{ id: 'L1' }], error: null });
+    const rpc = createHandwrittenRpc<LoanFunctions>(source, resolver, { signatures: sigs });
+    const { params } = throwingParams(['p_loan_id']);
+    let rejected: unknown = null;
+    try {
+      await rpc[method]('check_out_loan', params as { p_loan_id: string }, librarian);
+    } catch (cause) {
+      rejected = cause;
+    }
+
+    expect(rejected).toBeInstanceOf(Error);
+    expect(rejected).not.toBeInstanceOf(WireIdentityError);
+    expect((rejected as Error).message).toBe('getter boom');
+    expect(calls).toStrictEqual([]);
+  });
+});
+

@@ -417,7 +417,7 @@ DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、*
   (専用の検査は置かない。実行時の拒否が受け持つ)。
 - 識別を持つ関数を、識別なしの口(`rpc` / `rpcOrThrow`)で呼ぶ。
 
-**閉じ方(fail-closed)。** `identityArgs` は、I/O の前に `WireIdentityError` を投げる。
+**閉じ方(fail-closed)。** `identityArgs` は、I/O の前に、しかも呼び出し側の引数の値を 1 つも読む前に、`WireIdentityError` を投げる(読むと投げる getter があっても、断りが先に決まる)。
 
 1. 関数名が引数の表に無い(自前のキーでない名前を含む。`toString` など)。
 2. 呼び出し側の引数が `p_actor_` で始まるキーを持つ。

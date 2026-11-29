@@ -225,6 +225,73 @@ describe('identityArgs: 送る欄は検査した欄と同じである', () => {
   });
 });
 
+/** 欄を `order` の順に持つ引数。`throwing` に含む欄は読むと投げる getter(どの欄も読んだ回数を数える)。 */
+function withGetters(order: readonly string[], throwing: readonly string[]): { readonly params: Record<string, unknown>; readonly reads: () => number } {
+  let reads = 0;
+  const params: Record<string, unknown> = {};
+  for (const name of order) {
+    Object.defineProperty(params, name, {
+      enumerable: true,
+      get() {
+        reads += 1;
+        if (throwing.includes(name)) throw new Error('getter boom');
+        return 'x';
+      },
+    });
+  }
+  return { params, reads: () => reads };
+}
+
+describe('identityArgs: 6 つの断りは、呼び出し側の値を 1 つも読む前に決まる', () => {
+  const forged = { actorId: 'u1', roles: ['patron'], assurance: null } as unknown as WireIdentity;
+  const noRoles = testIdentity({ actorId: 'u1', roles: [] });
+  const withUnmapped = { ...signatures, with_unmapped: { params: ['p_loan_id', 'p_actor_org_id'] } } satisfies IdentitySignatures;
+
+  /** 6 つの断り(各 1 つ以上)。欄は全部、読むと投げる getter にする。 */
+  const cases: readonly (readonly [string, string, readonly string[], WireIdentity])[] = [
+    ['1 関数名が表に無い', 'not_in_table', ['p_loan_id'], librarian],
+    ['2 識別の引数を書いた(欄の順 前)', 'check_out_loan', ['p_actor_id', 'p_loan_id'], librarian],
+    ['2 識別の引数を書いた(欄の順 後)', 'check_out_loan', ['p_loan_id', 'p_actor_roles'], librarian],
+    ['3 表に無い引数(欄の順 前)', 'check_out_loan', ['p_unknown', 'p_loan_id'], librarian],
+    ['3 表に無い引数(欄の順 後)', 'check_out_loan', ['p_loan_id', 'p_unknown'], librarian],
+    ['4 対応の無い識別の引数を表が載せる', 'with_unmapped', ['p_loan_id'], librarian],
+    ['5 ロールを載せる関数なのにロールが空', 'check_out_loan', ['p_loan_id', 'p_expected_status'], noRoles],
+    ['6 封じていない識別(識別の引数を載せる関数)', 'check_out_loan', ['p_loan_id'], forged],
+    ['6 封じていない識別(識別を使わない関数)', 'list_overdue', ['p_as_of'], forged],
+  ];
+
+  it.each(cases)('%s: getter の誤りではなく WireIdentityError で止まり、値は 1 つも読まれない', (_label, fn, order, identity) => {
+    const { params, reads } = withGetters(order, order);
+
+    refusal(() => identityArgs(withUnmapped, fn, params, identity));
+
+    expect(reads()).toBe(0);
+  });
+
+  it('断りが無いときは、投げる getter の誤りがそのまま出る(欄の順に 1 度ずつ読み、投げる欄で止まる)', () => {
+    const { params, reads } = withGetters(['p_expected_status', 'p_loan_id'], ['p_loan_id']);
+    let thrown: unknown = null;
+    try {
+      identityArgs(signatures, 'check_out_loan', params, librarian);
+    } catch (cause) {
+      thrown = cause;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(WireIdentityError);
+    expect((thrown as Error).message).toBe('getter boom');
+    expect(reads()).toBe(2);
+  });
+
+  it('断りが無く getter が投げないときは、どの欄も 1 度だけ読まれる', () => {
+    const { params, reads } = withGetters(['p_expected_status', 'p_loan_id'], []);
+
+    identityArgs(signatures, 'check_out_loan', params, librarian);
+
+    expect(reads()).toBe(2);
+  });
+});
+
 describe('identityArgs: 送る引数の組み立てが、配列の反復と組み込みの差し替えに頼らない', () => {
   const callerParams = { p_loan_id: 'L1', p_expected_status: 'requested' };
   const wireKeys = ['p_loan_id', 'p_expected_status', 'p_actor_id', 'p_actor_roles'];

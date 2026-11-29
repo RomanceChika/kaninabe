@@ -14,7 +14,7 @@ import type { ActionSpec, ActionSpecModel } from '../../model/trace/types.js';
 import { computeExampleSets, type ComputeExampleSet } from '../../semantics/compute-examples.js';
 
 /** 操作(`{machine}.{event}`)の持ち主(その操作の action_spec の id)。仕様が無い・操作に当たる仕様が無いときは `undefined`。 */
-function actionOwnerOfOp(actions: ActionSpecModel | undefined, op: string): ScopeOwner | undefined {
+export function actionOwnerOfOp(actions: ActionSpecModel | undefined, op: string): ScopeOwner | undefined {
   const action = (actions?.actions ?? []).find((candidate) => candidate.handles.raw === op);
   return action === undefined ? undefined : { kind: 'action', id: action.id };
 }

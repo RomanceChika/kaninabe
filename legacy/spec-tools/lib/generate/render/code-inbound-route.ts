@@ -231,8 +231,8 @@ function renderComposition(
     `    maxBodyBytes: ${String(integration.maxBodyBytes)},`,
     ...verifyExpression(integration, variables),
     '    receiver,',
-    // 受信口に人のセッションは無い。実行者は system であり、その口を叩けることの根拠は
-    // 署名検証だけである(`by` に system を並べていることは X5 が仕様側で見ている)。
+    // 受信口に人のセッションは無い。受信口が封じる識別は実行者なし(`actorId` は null)・ロールなしで、その口を叩けることの根拠は
+    // 署名検証だけである(`by` に system を並べていることは X5 が仕様側で見ている)。識別は `identityArgs` が引数に変える。
     // 効果(通知など)は生成された RPC の本体にあり、引数に載らない。要求した効果を追わない(`null`)と宣言する
     // (既定のまま呼ぶと受領が「効果を要求しなかった」空の配列になり、「積まなかった」と読めてしまう)。
     '    apply: (eventId, payload, identity) =>',

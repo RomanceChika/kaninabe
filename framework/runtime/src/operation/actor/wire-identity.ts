@@ -47,41 +47,73 @@ export class WireIdentityError extends Error {
   }
 }
 
-/** 封じた値の実体(`#` 欄が封である。外からは名前も型も届かない)。 */
-class Sealed {
-  readonly #actorId: string | null;
-  readonly #roles: readonly string[];
-  readonly #assurance: Assurance | null;
-
-  /**
-   * 検査を通った中身を封じる(ロールは写して凍らせ、封じた値そのものも凍らせる)。
-   *
-   * @param opened - 検査を通った中身
-   */
-  constructor(opened: OpenedIdentity) {
-    this.#actorId = opened.actorId;
-    this.#roles = Object.freeze([...opened.roles]);
-    this.#assurance = opened.assurance;
-    Object.freeze(this);
-  }
-
-  /**
-   * 封じた値から中身を取り出す(凍った写しを返す)。
-   *
-   * @param value - 開ける値
-   * @returns 中身
-   * @throws {WireIdentityError} 封じた値でないとき
-   */
-  static open(value: unknown): OpenedIdentity {
-    if (typeof value !== 'object' || value === null || !(#actorId in value)) {
-      throw new WireIdentityError('the value is not a sealed identity');
-    }
-    return Object.freeze({ actorId: value.#actorId, roles: Object.freeze([...value.#roles]), assurance: value.#assurance });
-  }
+/** 封じる口と開ける口の組。 */
+interface Sealing {
+  /** 検査を通った中身を封じる。 */
+  readonly seal: (opened: OpenedIdentity) => WireIdentity;
+  /** 封じた値から中身を取り出す(封じた値でなければ止まる)。 */
+  readonly open: (value: unknown) => OpenedIdentity;
 }
 
 /**
+ * 封じた値の実体(`#` 欄が封である)を閉じ込めて、封じる口と開ける口だけを返す。
+ *
+ * **実体のクラスは、この関数の外から作れも開けもしない。** 構築子は、この関数だけが持つ印(`proof`)を渡さないと止まる
+ * (`prototype.constructor` を直に呼ぶ・`Reflect.construct`・継承は、印を持たない)。開ける手は静的な欄ではなく、クラスの内側の
+ * 静的ブロックでだけ作られる(構築子にも prototype にも届く場所に無い)。prototype と構築子は凍らせ、手を入れて挙動を変えられない。
+ *
+ * @returns 封じる口と開ける口
+ */
+function createSealing(): Sealing {
+  const proof = Symbol('wire-identity-seal');
+  let read: ((value: unknown) => OpenedIdentity) | null = null;
+
+  class Sealed {
+    readonly #actorId: string | null;
+    readonly #roles: readonly string[];
+    readonly #assurance: Assurance | null;
+
+    /**
+     * 検査を通った中身を封じる(ロールは写して凍らせ、封じた値そのものも凍らせる)。
+     *
+     * @param given - 封じる口だけが持つ印(違えば止まる)
+     * @param opened - 検査を通った中身
+     * @throws {WireIdentityError} 印が違うとき(封じる口の外から作ろうとしたとき)
+     */
+    constructor(given: symbol, opened: OpenedIdentity) {
+      if (given !== proof) throw new WireIdentityError('a sealed identity is made only by the sealing entry');
+      this.#actorId = opened.actorId;
+      this.#roles = Object.freeze([...opened.roles]);
+      this.#assurance = opened.assurance;
+      Object.freeze(this);
+    }
+
+    static {
+      read = (value) => {
+        if (typeof value !== 'object' || value === null || !(#actorId in value)) {
+          throw new WireIdentityError('the value is not a sealed identity');
+        }
+        return Object.freeze({ actorId: value.#actorId, roles: Object.freeze([...value.#roles]), assurance: value.#assurance });
+      };
+    }
+  }
+  Object.freeze(Sealed.prototype);
+  Object.freeze(Sealed);
+
+  return {
+    seal: (opened) => new Sealed(proof, opened) as unknown as WireIdentity,
+    open: (value) => (read as (value: unknown) => OpenedIdentity)(value),
+  };
+}
+
+/** このモジュールの封じる口と開ける口(外へは `sealIdentity` と `openSealed` だけを出す)。 */
+const sealing = createSealing();
+
+/**
  * 封じる前の値の検査(実行者 ID は `null` か空でない文字列・ロールは空でない文字列の配列・認証の強さは決まった 3 通り)。
+ *
+ * **各欄は 1 度だけ読む**。ロールは 1 度の `Array.from` で写し、**写しを**添字で検査する(穴は `undefined` になって落ちる。読むたびに答えが変わる
+ * 値でも、検査した値だけが封じられる)。
  *
  * @param value - 検査する値
  * @returns 検査を通った中身
@@ -91,9 +123,11 @@ function checked(value: unknown): OpenedIdentity {
   if (typeof value !== 'object' || value === null) throw new WireIdentityError('the identity is not an object');
   const { actorId, roles, assurance } = value as Record<string, unknown>;
   if (actorId !== null && (typeof actorId !== 'string' || actorId === '')) throw new WireIdentityError('the actor id is neither null nor a non-empty string');
-  if (!Array.isArray(roles) || roles.some((role) => typeof role !== 'string' || role === '')) throw new WireIdentityError('the roles are not an array of non-empty strings');
+  if (!Array.isArray(roles)) throw new WireIdentityError('the roles are not an array');
+  const copied: unknown[] = Array.from(roles as ArrayLike<unknown>);
+  if (copied.some((role) => typeof role !== 'string' || role === '')) throw new WireIdentityError('the roles are not non-empty strings');
   if (assurance !== null && assurance !== 'single' && assurance !== 'multi') throw new WireIdentityError('the assurance is not single, multi or null');
-  return { actorId, roles: roles as readonly string[], assurance };
+  return { actorId, roles: copied as string[], assurance };
 }
 
 /**
@@ -104,7 +138,7 @@ function checked(value: unknown): OpenedIdentity {
  * @throws {WireIdentityError} 値の形が違うとき
  */
 export function sealIdentity(opened: OpenedIdentity): WireIdentity {
-  return new Sealed(checked(opened)) as unknown as WireIdentity;
+  return sealing.seal(checked(opened));
 }
 
 /**
@@ -115,5 +149,5 @@ export function sealIdentity(opened: OpenedIdentity): WireIdentity {
  * @throws {WireIdentityError} 封じた値でないとき
  */
 export function openSealed(value: unknown): OpenedIdentity {
-  return Sealed.open(value);
+  return sealing.open(value);
 }

@@ -84,6 +84,20 @@ export function unexpectedRefusal(where: string, read: HandwrittenRefusalRead): 
 }
 
 /**
+ * 呼び出しの手前で投げた失敗(識別の関門)も、**拒否された Promise** で返す。口は同期に投げない(呼び手は `await` / `.catch` で 1 通りに受ける)。
+ *
+ * @param run - 手前の関門を通って Promise を返す関数
+ * @returns `run` の Promise。`run` が同期に投げたときは、その失敗で拒否された Promise
+ */
+function rejecting<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return run();
+  } catch (cause) {
+    return Promise.reject(cause as Error);
+  }
+}
+
+/**
  * 手書きのリポジトリの口を作る。
  *
  * @param source - 関数名を実行時に決める最小の口(製品の接続層が適合させる)
@@ -134,17 +148,20 @@ export function createHandwrittenRpc<Fns extends Readonly<Record<string, Handwri
     return result.data;
   }
   const port: Omit<HandwrittenRpc<Fns>, keyof Retried> = {
-    rpc(name, args) {
-      refuseWithoutIdentity(name);
-      return call(name, args);
-    },
-    rpcOrThrow(name, args) {
-      refuseWithoutIdentity(name);
-      return callOrThrow(name, args) as Promise<Fns[typeof name]['Returns']>;
-    },
-    callWithIdentity: (name, params, identity) => call(name, withIdentity(name, params, identity) as Fns[typeof name]['Args']),
+    rpc: (name, args) =>
+      rejecting(() => {
+        refuseWithoutIdentity(name);
+        return call(name, args);
+      }),
+    rpcOrThrow: (name, args) =>
+      rejecting(() => {
+        refuseWithoutIdentity(name);
+        return callOrThrow(name, args) as Promise<Fns[typeof name]['Returns']>;
+      }),
+    callWithIdentity: (name, params, identity) =>
+      rejecting(() => call(name, withIdentity(name, params, identity) as Fns[typeof name]['Args'])),
     callWithIdentityOrThrow: (name, params, identity) =>
-      callOrThrow(name, withIdentity(name, params, identity)) as Promise<Fns[typeof name]['Returns']>,
+      rejecting(() => callOrThrow(name, withIdentity(name, params, identity)) as Promise<Fns[typeof name]['Returns']>),
   };
   // 型の印(実行時の値は持たない)。包むのはやり直しの口を通った `source` だけである。
   return port as HandwrittenRpc<Fns>;

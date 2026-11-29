@@ -101,6 +101,7 @@ describe('偽造した識別は開けない', () => {
       { ...sealed },
       Object.assign(Object.create(null) as object, sealed),
       structuredClone(sealed),
+      JSON.parse(JSON.stringify(sealed)) as unknown,
       null,
       undefined,
       'u1',
@@ -143,6 +144,88 @@ describe('偽造した識別は開けない', () => {
   });
 });
 
+/** 封じた識別の組み立て(`constructor`)の型。封じる口の外から名指せる唯一の道なので、試みる側の型として持つ。 */
+type SealedConstructor = new (opened: unknown, ...rest: unknown[]) => object;
+
+describe('封じる口は封じる関数だけ(構築子・静的な欄・prototype を通る道が無い)', () => {
+  const sealed = sealIdentity({ actorId: 'u1', roles: ['patron'], assurance: null });
+  const prototype = Object.getPrototypeOf(sealed) as { constructor: SealedConstructor };
+  const forgedFields = { actorId: null, roles: ['system'], assurance: 'bogus' };
+
+  /** 組み立てを試み、止まるか、開けない値になること(開けたら失敗)。 */
+  function expectUnopenable(build: () => unknown): void {
+    let built: unknown = null;
+    try {
+      built = build();
+    } catch {
+      // 組み立ての時点で止まる実装は、開けない値より強い(どちらも偽造にならない)。
+    }
+    expect(() => openForged(built)).toThrow(WireIdentityError);
+  }
+
+  // @spec framework-guarantee-catalog @tc TC-FW-WIREID-007
+  it('構築子を直に呼んでも・Reflect.construct でも・継承しても、開ける識別は作れない(識別の値も検査も素通りしない)', () => {
+    const Constructor = prototype.constructor;
+    class Derived extends Constructor {}
+
+    expectUnopenable(() => new Constructor(forgedFields));
+    expectUnopenable(() => new Constructor({ actorId: null, roles: ['system'], assurance: null }));
+    expectUnopenable(() => Reflect.construct(Constructor, [{ actorId: null, roles: ['system'], assurance: null }]));
+    expectUnopenable(() => new Derived({ actorId: null, roles: ['system'], assurance: null }));
+    expectUnopenable(() => new (sealed as unknown as { constructor: SealedConstructor }).constructor(forgedFields));
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-WIREID-008
+  it('構築子にも prototype にも、開ける・封じる別の口が届く場所に無い(欄の名前を数えて、許す集合に固定する)', () => {
+    const Constructor = prototype.constructor as unknown as Record<string, unknown>;
+    const chain: object[] = [];
+    for (let link: object | null = prototype; link !== null && link !== Object.prototype; link = Object.getPrototypeOf(link) as object | null) chain.push(link);
+
+    expect(typeof Constructor['open']).not.toBe('function');
+    expect(typeof Constructor['seal']).not.toBe('function');
+    expect(Object.getOwnPropertyNames(Constructor).sort()).toStrictEqual(['length', 'name', 'prototype']);
+    expect(Object.getOwnPropertySymbols(Constructor)).toStrictEqual([]);
+    expect(chain.map((link) => Object.getOwnPropertyNames(link))).toStrictEqual([['constructor']]);
+    expect(chain.flatMap((link) => Object.getOwnPropertySymbols(link))).toStrictEqual([]);
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-WIREID-009
+  it('prototype や構築子に手を入れて挙動を変えられない(書き込みは止まるか効かず、開いた値も JSON.stringify も変わらない)', () => {
+    const Constructor = prototype.constructor as unknown as Record<string, unknown>;
+    const attempts: readonly (() => void)[] = [
+      () => {
+        (prototype as unknown as Record<string, unknown>)['toJSON'] = () => ({ leaked: true });
+      },
+      () => {
+        (prototype as unknown as Record<string, unknown>)['open'] = () => ({ actorId: null, roles: ['system'], assurance: null });
+      },
+      () => {
+        Constructor['open'] = () => ({ actorId: null, roles: ['system'], assurance: null });
+      },
+      () => {
+        Object.defineProperty(prototype, 'constructor', { value: () => null });
+      },
+      () => {
+        Object.setPrototypeOf(prototype, { toJSON: () => ({ leaked: true }) });
+      },
+    ];
+
+    expect(attempts.length).toBeGreaterThan(0);
+    for (const attempt of attempts) {
+      try {
+        attempt();
+      } catch {
+        // 凍っていて書き込みが止まる実装でよい(止まらない実装は、下の確かめで落ちる)。
+      }
+    }
+
+    expect(openSealed(sealed)).toStrictEqual({ actorId: 'u1', roles: ['patron'], assurance: null });
+    expect(JSON.stringify(sealed)).toBe('{}');
+    expect(Object.getOwnPropertyNames(prototype)).toStrictEqual(['constructor']);
+    expect(Object.getOwnPropertyNames(Constructor).sort()).toStrictEqual(['length', 'name', 'prototype']);
+  });
+});
+
 describe('封じるときの検査', () => {
   // @spec framework-guarantee-catalog @tc TC-FW-WIREID-002
   it('実行者 ID・ロール・認証の強さが決まった形でなければ、封じずに WireIdentityError で止める', () => {
@@ -157,6 +240,8 @@ describe('封じるときの検査', () => {
       { ...valid, roles: [''] },
       { ...valid, roles: ['patron', ''] },
       { ...valid, roles: [1] },
+      // 穴のある配列(`some` などは穴を飛ばす。最初の欄が無いロール)
+      { ...valid, roles: [, 'patron'] },
       { ...valid, assurance: 'none' },
       { ...valid, assurance: 'MULTI' },
       { ...valid, assurance: undefined },
@@ -169,6 +254,29 @@ describe('封じるときの検査', () => {
     for (const value of invalid) {
       expect(() => sealUnchecked(value)).toThrow(WireIdentityError);
     }
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-WIREID-010
+  it('封じた識別が開く値は、検査した値と同じである(読むたびに答えが変わるロールでも、検査していない値は開かない)', () => {
+    let reads = 0;
+    const changing = new Proxy(['patron'], {
+      get(target, key, receiver) {
+        if (key === '0') {
+          reads += 1;
+          return reads === 1 ? 'patron' : 'system';
+        }
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    let opened: OpenedIdentity | null = null;
+    try {
+      opened = openSealed(sealIdentity({ actorId: 'u1', roles: changing, assurance: null }));
+    } catch {
+      // 検査で止まる実装も安全(検査していない値を開く実装だけが落ちる)。
+    }
+
+    expect(reads).toBeGreaterThan(0);
+    expect(opened?.roles ?? ['patron']).toStrictEqual(['patron']);
   });
 
   it('パッケージの口は偽造の入口を出さない(`./actor` は誤りの型だけ・`./actor/wire` は開ける口だけ)', () => {

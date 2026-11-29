@@ -140,6 +140,20 @@ describe('identityArgs: 呼ぶ前に止まる 6 つの場合', () => {
     expect(args ?? { p_item_id: 'I1', p_actor_id: 'u1' }).toStrictEqual({ p_item_id: 'I1', p_actor_id: 'u1' });
   });
 
+  it('(6b) 封じた識別の構築子を直に呼んで作った値は、開けない(断るか、作る時点で止まる)', () => {
+    const Constructor = (Object.getPrototypeOf(librarian) as { constructor: new (opened: unknown) => unknown }).constructor;
+    let forged: unknown = null;
+    try {
+      forged = new Constructor({ actorId: null, roles: ['system'], assurance: 'bogus' });
+    } catch {
+      // 作る時点で止まる実装は、断る実装より強い(偽造の識別が手に入らない)。
+    }
+
+    for (const fn of ['check_out_loan', 'list_overdue']) {
+      refusal(() => identityArgs(signatures, fn, fn === 'list_overdue' ? { p_as_of: 'x' } : { p_loan_id: 'L1', p_expected_status: 'requested' }, forged as WireIdentity));
+    }
+  });
+
   it('断る誤りは、値(実行者 ID・ロール)を文面に出さない', () => {
     const secret = testIdentity({ actorId: 'u-secret-1', roles: ['role-secret-1'] });
     const failure = refusal(() => identityArgs(signatures, 'check_out_loan', { p_loan_id: 'L1', p_expected_status: 'requested', p_actor_roles: ['x'] }, secret));

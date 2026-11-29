@@ -96,6 +96,10 @@ const WIRE_IMPORT_RED: Readonly<Record<string, string>> = {
   '名前つきの再輸出': "export { openIdentity } from '@kaninabe/runtime/actor/wire';",
   'すべての再輸出': "export * from '@kaninabe/runtime/actor/wire';",
   '型の位置の import 型': "type Opened = import('@kaninabe/runtime/actor/wire').OpenedIdentity;",
+  '式の無いテンプレートの動的 import': 'const wire = await import(`@kaninabe/runtime/actor/wire`);',
+  'require(字面)': "const wire = require('@kaninabe/runtime/actor/wire');",
+  'require(式の無いテンプレート)': 'const wire = require(`@kaninabe/runtime/actor/wire`);',
+  'import = require': "import wire = require('@kaninabe/runtime/actor/wire');",
 };
 
 /**
@@ -115,6 +119,13 @@ const TEST_DOOR_RED: Readonly<Record<string, string>> = {
   '相対 import(.ts)': "import { testIdentity } from '../actor/testing-seal.ts';",
   '相対の動的 import': "const door = await import('../actor/testing-seal');",
   '相対の再輸出': "export { testIdentity } from '../actor/testing-seal';",
+  '式の無いテンプレートの動的 import': 'const door = await import(`@kaninabe/runtime/testing/identity`);',
+  '式の無いテンプレートの相対の動的 import': 'const door = await import(`../actor/testing-seal`);',
+  'require(字面)': "const door = require('@kaninabe/runtime/testing/identity');",
+  'require(式の無いテンプレート)': 'const door = require(`@kaninabe/runtime/testing/identity`);',
+  'require(相対)': "const door = require('../actor/testing-seal');",
+  'import = require': "import door = require('@kaninabe/runtime/testing/identity');",
+  'import = require(相対)': "import door = require('../actor/testing-seal.js');",
 };
 
 /** テストの口に見えて、この規則の関わらないもの(別のテスト基盤の口・綴りが似た別の指定)。 */
@@ -156,6 +167,13 @@ const FLOOR: Readonly<Record<string, string>> = {
   '文字列の中の JSON': `const body = '{"p_actor_id":1}';`,
   // 式を持つテンプレートリテラルの型は TSTemplateLiteralType という別の節。式を持つテンプレート(上)と同じく見ない
   '式を持つテンプレートリテラルの型': 'type K = `p_actor_${string}`;',
+  // import の指定を組み立てる形は見ない(パスや文字列の解決はしない)
+  '連結した指定の動的 import': "const wire = await import('@kaninabe/runtime/' + 'actor/wire');",
+  '式を持つテンプレートの指定の動的 import': 'const door = await import(`@kaninabe/runtime/testing/${name}`);',
+  'createRequire の別名で呼ぶ': "const load = createRequire(import.meta.url); const wire = load('@kaninabe/runtime/actor/wire');",
+  'createRequire の戻りを直に呼ぶ': "const door = createRequire(import.meta.url)('@kaninabe/runtime/testing/identity');",
+  '正規化していない相対の指定(./ を挟む)': "import { x } from '../actor/./testing-seal';",
+  '正規化していない相対の指定(// を挟む)': "import { x } from '../actor//testing-seal';",
 };
 
 describe('layer/no-wire-identity-keys(ESLint に載せた実測)', () => {

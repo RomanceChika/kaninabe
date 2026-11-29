@@ -386,8 +386,8 @@ DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、*
 
 - **`WireIdentity`**(`@kaninabe/runtime/actor`)。DB に運んでよい識別(実行者 ID・ロール・`assurance`)を
   封じた値である。**手書きのリポジトリの口へ渡す識別**を本番で作れるのは定型(`src/operation/_template/`)と
-  受信口(`src/inbound/`)だけで、構造が同じ別の値・`{}`・型の断言は、**実行時にも**開けない(型だけの封ではなく、
-  値そのものが封を持つ)。`JSON.stringify` は `{}` を返すので、ログに識別が漏れない。製品の `infrastructure` が
+  受信口(`src/inbound/`)だけで、構造が同じ別の値・`{}`・複製・`Proxy`・構築子を直に呼んだ値・継承で作った値・型の断言は、
+  **実行時にも**開けない(型だけの封ではなく、値そのものが封を持つ。構築子は封じる関数の外から使えない)。`JSON.stringify` は `{}` を返すので、ログに識別が漏れない。製品の `infrastructure` が
   名指してよい型は `@kaninabe/runtime/ports` の再輸出だけで、値を開く口(`@kaninabe/runtime/actor/wire`)を
   import してよいのは adapter の識別の口のファイルだけである(下の規則 `layer/no-wire-identity-keys` が、静的な
   import・動的 import・再輸出・型の import のどれも止める)。
@@ -430,7 +430,8 @@ DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、*
 `p_actor_*` を載せる関数に対して投げる(表に無い名前 —— ジョブの取り出しなど —— は通す)。字面を連結して作ったキーや、
 外から受けた引数の展開はリンタが見えないので、この実行時の拒否が受け持つ。識別の引数を持たない関数を
 `callWithIdentity` で呼ぶことは許す(足すものが無いだけである。その関数の DB 側の確かめは別の検査の仕事)。
-`params` は書き換えない。
+`params` は書き換えない。これらの断りは、**同期に投げず、拒否された Promise で返る**(`rpc` / `rpcOrThrow` /
+`callWithIdentity` / `callWithIdentityOrThrow` のどれも同じ)。
 
 ```ts
 // operation: persist が identity を受け、リポジトリへそのまま渡す

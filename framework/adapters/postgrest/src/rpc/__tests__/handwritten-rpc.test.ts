@@ -101,16 +101,30 @@ const signatures = {
 
 const librarian = testIdentity({ actorId: 'u1', roles: ['patron', 'librarian'] });
 
-/** 投げることを確かめ、投げた誤りを返す(同期でも非同期でも、`WireIdentityError` で止まること)。 */
+/**
+ * 断りは**拒否された Promise** で返ることを確かめ、その誤りを返す(同期に投げたら失敗。送らずに `WireIdentityError` で止まること)。
+ *
+ * @param act - 口を呼ぶ関数(返した Promise が拒否される)
+ * @returns 拒否の理由
+ */
 async function wireRefusal(act: () => Promise<unknown>): Promise<unknown> {
-  let thrown: unknown = null;
+  let promise: Promise<unknown> | null = null;
+  let thrownSynchronously: unknown = null;
   try {
-    await act();
+    promise = act();
   } catch (cause) {
-    thrown = cause;
+    thrownSynchronously = cause;
   }
-  expect(thrown).toBeInstanceOf(WireIdentityError);
-  return thrown;
+  expect(thrownSynchronously).toBeNull();
+  expect(promise).toBeInstanceOf(Promise);
+  let rejected: unknown = null;
+  try {
+    await promise;
+  } catch (cause) {
+    rejected = cause;
+  }
+  expect(rejected).toBeInstanceOf(WireIdentityError);
+  return rejected;
 }
 
 describe('createHandwrittenRpc: 識別の口(callWithIdentity)', () => {

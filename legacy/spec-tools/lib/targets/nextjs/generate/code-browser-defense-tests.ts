@@ -47,7 +47,8 @@ import { testPlacerOf } from '../../../generate/render/test-placement.js';
 import { entryDeclarationsOf, isCookieAuthenticatedOrigin, isMalformedEndpoint } from '../../../job/entry-declarations.js';
 import type { EntryDeclaration } from '../../../job/entry-declarations.js';
 import { BROWSER_DEFENSE_WORDING } from '../../../messages/messages-browser-defense.js';
-import { ownedBy, requiring } from '../../../gen-kit/scope-mark.js';
+import { ownedBy, requiring, supportFor } from '../../../gen-kit/scope-mark.js';
+import { REQUEST_GATE_CONSUMERS } from './code-browser-defense.js';
 import type { ScopeOwner } from '../../../kernel/scope-owner.js';
 import { AUTH_FLOW_ID } from '../../../model/auth/parse-auth.js';
 import { EXTERNAL_CATALOG_ID } from '../../../model/external/parse-external.js';
@@ -391,7 +392,11 @@ export const browserDefenseTestsGenerator: DocGenerator = {
     const place = testPlacerOf(ctx.layout, ctx.roots, 'browser-defense-test', { what: 'ブラウザ側の守りの見張りテスト', location: PROFILE_LOCATION });
     if (place === null) return [];
     const file = place('');
+    const section = { file, content: renderFile(ctx, file), wholeFile: true };
+    // 保証台帳の無い製品: 持ち主にする台帳が無いが、このテストはリクエスト前段(支え)を import する。持ち主の無い section は常に出る(自己完結でなければならない)ので、
+    // それ自身が支えで、前段と同じ使う側が範囲に入るときだけ出す。
+    if (ctx.guarantees?.catalog == null) return [supportFor(REQUEST_GATE_CONSUMERS, section)];
     // 持ち主 = 保証台帳(`@spec guarantee-catalog`。Z1 と同じ id)。読み込む口を持つカタログは先に範囲に入っている必要がある。
-    return [requiring(loadedEntryCatalogs(ctx), ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, { file, content: renderFile(ctx, file), wholeFile: true }))];
+    return [requiring(loadedEntryCatalogs(ctx), ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, section))];
   },
 };

@@ -14,6 +14,7 @@
  * フロントマター(YAML)が正であり、本文の生成ブロックはこのコマンドの出力で常に上書きされる。
  */
 
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { loadSpecModel } from '../lib/model/loader.js';
@@ -49,6 +50,10 @@ import { longIdentifierRefusals } from '../lib/sql/identifier-length.js';
 import { unfrozenConstantRefusals } from '../lib/gen-kit/frozen-constants.js';
 import { writableTreesOf } from '../lib/generate/write-gate.js';
 import { frameworkLedgerOf } from '../lib/generate/framework-ledger-context.js';
+import { composeGenerationScope, GenerationDependencyError, GeneratorMarkError, outOfScopePresent, type ByFile, type FilteredGeneration, type GenerationRoots, type ScopedSection } from '../lib/scope/generation.js';
+import type { ProductImplemented } from '../lib/model/product/implemented.js';
+import type { ScopeOwner } from '../lib/kernel/scope-owner.js';
+import { formatGenerationScopeSummary } from '../lib/scope/summary.js';
 
 /** 引数から `--key value` を 1 つ読む。無ければ undefined。 */
 function option(args: readonly string[], key: string): string | undefined {
@@ -56,6 +61,16 @@ function option(args: readonly string[], key: string): string | undefined {
   if (index === -1) return undefined;
   const value = args[index + 1];
   return value === undefined || value.startsWith('--') ? undefined : value;
+}
+
+/** 範囲の絞り込み。印の誤り・頼る辺の誤りは、書く前に止める文面にする(それ以外の例外は握らない)。 */
+function composeOrMessage<S extends ScopedSection>(byFile: ByFile<S>, scope: ProductImplemented, universe: readonly ScopeOwner[], roots: GenerationRoots): FilteredGeneration<S> | string {
+  try {
+    return composeGenerationScope(byFile, scope, universe, roots);
+  } catch (error) {
+    if (error instanceof GeneratorMarkError || error instanceof GenerationDependencyError) return error.message;
+    throw error;
+  }
 }
 
 async function main(): Promise<number> {
@@ -67,6 +82,7 @@ async function main(): Promise<number> {
   const rootsResult = loadProductRoots(repoRoot);
   const roots = rootsResult.model.roots;
   const uses = rootsResult.uses;
+  const implemented = rootsResult.implemented;
   if (roots === null || uses === null) {
     console.error('製品の根の宣言(product.md)を読めないため生成を中止します。npm run verify の P 群を先に通してください:');
     for (const finding of rootsResult.findings) console.error(formatFinding(finding, { color: true }));
@@ -197,9 +213,19 @@ async function main(): Promise<number> {
 
   console.log(exemptionSummary(ctx));
 
+  // 実装の範囲(`implemented`): 印の契約 → 絞り込み → 頼る辺の確認を、通し実行と同じ 1 本の入口で行う。キーが無ければ何も外れず、行も増えない。
+  // 置き場・識別子・凍結の検査(上)と取り残しの検出(下)は絞る前の全体に対して行う(範囲の外の生成物も、名前の規約を破れば止める)。
+  const composed = composeOrMessage(byFile, implemented, verified.scopeOwners, { app: roots.app, generated: roots.generated });
+  if (typeof composed === 'string') {
+    console.error(composed);
+    return 1;
+  }
+  const filtered = composed;
+  if (filtered.report !== null) console.log(formatGenerationScopeSummary(filtered.report));
+
   // 書いてよい木は製品が宣言した根だけ(仕組みの保証台帳は、生成の対象が仕組みの木そのもののときだけ)。関所が拒否したら何も書かない。
   const trees = writableTreesOf(roots, { ownFrameworkTree: frameworkLedgerOf(ctx)?.ownTree === true });
-  const result = applyGeneratedSections(byFile, repoRoot, { check, trees }, (line) => {
+  const result = applyGeneratedSections(filtered.kept, repoRoot, { check, trees }, (line) => {
     if (line.startsWith('警告:')) console.warn(line);
     else if (line.startsWith('鮮度エラー:')) console.error(line);
     else console.log(line);
@@ -237,10 +263,14 @@ async function main(): Promise<number> {
     ),
   ];
   for (const line of orphans) console.error(`余分エラー: ${line}。削除するか、宣言をそのファイル名に戻す`);
+  // 範囲の外の生成物が木に残っている(消さない。範囲に入れるか、人が消す)。書き込みの後でも前でも結果は同じ: 両方のモードで赤。
+  const present = outOfScopePresent(byFile, filtered.kept, (file) => existsSync(path.join(repoRoot, file)));
+  for (const finding of present) console.error(`余分エラー: ${finding.verifier} ${finding.message}。${finding.suggestion ?? ''}`);
 
   if (check && (result.stale.length > 0 || orphans.length > 0)) return 1;
-  if (!check && byFile.size === 0) console.log('生成対象がありませんでした');
-  if (!check && byFile.size > 0) console.log(`✓ ${byFile.size} ファイルを generate しました`);
+  if (present.length > 0) return 1;
+  if (!check && filtered.kept.size === 0) console.log('生成対象がありませんでした');
+  if (!check && filtered.kept.size > 0) console.log(`✓ ${filtered.kept.size} ファイルを generate しました`);
   return 0;
 }
 

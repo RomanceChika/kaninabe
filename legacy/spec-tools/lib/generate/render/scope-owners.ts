@@ -7,6 +7,7 @@
 
 import type { GeneratedSection } from '../../gen-kit/generator.js';
 import { ownedBy } from '../../gen-kit/scope-mark.js';
+import { preconditionFailure } from '../../kernel/generator-precondition.js';
 import type { ScopeOwner } from '../../kernel/scope-owner.js';
 import type { DataTableSpec, DataTableSpecModel } from '../../model/data/types.js';
 import type { ActionSpec, ActionSpecModel } from '../../model/trace/types.js';
@@ -21,16 +22,27 @@ function actionOwnerOfOp(actions: ActionSpecModel | undefined, op: string): Scop
 /**
  * 操作の生成物のセクションに、その操作の action_spec の持ち主の印を付ける。
  *
- * 操作に当たる仕様が無いのは起こらないはずの場合で、いまは throw せず印を付けないまま出す(働きは変えない)。
- * 次の変更で、この場合を生成器の前提の失敗(`preconditionFailure`)にする。
+ * 操作に当たる仕様が無いのは起こらないはずの場合で、印を付けずに出さず、生成器の前提の失敗(`preconditionFailure`)で止める
+ * (付け忘れを黙って通さない。action_spec の読み込みが無いときも同じ)。
  *
  * @param actions action_spec のモデル
  * @param op 操作(`{machine}.{event}`)
  * @param section 操作の生成物のセクション
+ * @returns 持ち主の印つきのセクション
  */
 export function ownedByOp(actions: ActionSpecModel | undefined, op: string, section: GeneratedSection): GeneratedSection {
   const owner = actionOwnerOfOp(actions, op);
-  return owner === undefined ? section : ownedBy(owner, section);
+  if (owner === undefined) {
+    return preconditionFailure('A2', [
+      {
+        message: `操作 ${op} の生成物に、持ち主にする action_spec が見つかりません(handles が ${op} の action_spec がありません)`,
+        suggestion: `action_spec の handles に ${op} を宣言する(操作の生成物の持ち主は、その操作の action_spec)`,
+        counterexample: { op },
+        location: { file: section.file },
+      },
+    ]);
+  }
+  return ownedBy(owner, section);
 }
 
 /**
@@ -46,14 +58,24 @@ export function tablesByEntity(dataTables: DataTableSpecModel | undefined): Read
 /**
  * 画面の部品のセクションに、その画面の持ち主の印を付ける。
  *
- * 画面が仕様に見つからないのは起こらないはずの場合で、いまは throw せず印を付けないまま出す(働きは変えない)。
- * 次の変更で、この場合を生成器の前提の失敗(`preconditionFailure`)にする。
+ * 画面が仕様に見つからないのは起こらないはずの場合で、印を付けずに出さず、生成器の前提の失敗(`preconditionFailure`)で止める。
  *
  * @param screen 部品の画面の仕様
  * @param section 画面の部品のセクション
+ * @returns 持ち主の印つきのセクション
  */
 export function ownedByScreen(screen: { readonly id: string } | undefined, section: GeneratedSection): GeneratedSection {
-  return screen === undefined ? section : ownedBy({ kind: 'screen', id: screen.id }, section);
+  if (screen === undefined) {
+    return preconditionFailure('S0', [
+      {
+        message: '画面の部品の生成物に、持ち主にする画面の仕様が見つかりません',
+        suggestion: '画面の部品は画面の仕様(screen_spec)から出す。仕様の読み込みが落ちていないかを先に確かめる',
+        counterexample: {},
+        location: { file: section.file },
+      },
+    ]);
+  }
+  return ownedBy({ kind: 'screen', id: screen.id }, section);
 }
 
 /** 計算値の例の表を持つ action_spec と、その例の表(操作の並び → 宣言順。通し番号は操作の中で振られる)。 */

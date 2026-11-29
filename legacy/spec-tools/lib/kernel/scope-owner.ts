@@ -30,3 +30,28 @@ export interface ScopeOwner {
 export function absentFor(owner: ScopeOwner, finding: Finding): Finding {
   return { ...finding, absentFor: { kind: owner.kind, id: owner.id } };
 }
+
+/** 支えを使う側の鍵。`id` が無ければその種類の持ち主ならどれでも、あれば特定の持ち主(カタログ 1 枚など)だけ。 */
+export interface ConsumerKey {
+  readonly kind: ScopeOwnerKind;
+  readonly id?: string;
+}
+
+/** 生成セクションの印: 持ち主(1 つ以上)のもの。`requires` は、その生成物が前提にする別の持ち主(範囲に入っていなければ出せない)。 */
+export interface OwnedScope {
+  readonly owned: readonly ScopeOwner[];
+  readonly requires?: readonly ScopeOwner[];
+}
+
+/** 生成セクションの印: 使う側が範囲に入るときだけ要る支え。 */
+export interface SupportScope {
+  readonly supports: readonly ConsumerKey[];
+}
+
+/** 生成セクションの印: 持ち主を引けない 1 件ごとの生成物(範囲では外さず、常に出す)。自己完結でなければならない(開発の流れ「生成と範囲」)。 */
+export interface OwnerlessScope {
+  readonly ownerless: true;
+}
+
+/** 生成セクションの範囲の印(生成器が付け、`lib/scope/generation.ts` が読む。型は kernel に置き、どちらの層からも同じ形を読む)。 */
+export type GeneratedScope = OwnedScope | SupportScope | OwnerlessScope;

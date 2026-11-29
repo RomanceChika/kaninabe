@@ -29,7 +29,10 @@ import { selectionOf } from '../lib/model/product/uses.js';
 import { loadScreenSpecModel } from '../lib/model/screen/loader.js';
 import { gateOrderProblem, loadAppRoutes } from '../lib/screen/app-loader.js';
 import { implementationRouteFindings } from '../lib/screen/verifiers/s7-implementation-routes.js';
+import { loadScopeOwners } from '../lib/compose/scope-universe-load.js';
+import { REQUEST_GATE_CONSUMERS } from '../lib/targets/nextjs/generate/code-browser-defense.js';
 import { scopeOwners } from '../lib/scope/owners.js';
+import { supportNeeded } from '../lib/scope/generation.js';
 import { partitionByScope } from '../lib/scope/partition.js';
 import { requiredGuardsOf } from '../lib/semantics/required-guards.js';
 import { NEXTJS_LAYOUT } from '../lib/targets/nextjs/layout.js';
@@ -75,10 +78,17 @@ const loadErrors = loaded.findings.filter((finding) => finding.severity === 'err
 if (loadErrors.length > 0) stop(['画面の仕様を読めません', ...loadErrors.map(lineOf)]);
 if (loaded.model.screens.length === 0) stop(['画面の仕様が 0 件です。読めないまま通しません']);
 
+// 持ち主の一覧は verify と同じ源(全種類・`loadScopeOwners`)。画面しか知らない一覧を自作すると、生成が出す支えとここの要否が食い違う。
+const universe = loadScopeOwners(path.join(repoRoot, specPath(roots, 'domain')), repoRoot, roots, uses, layout);
+if (universe === null) stop(['ドメイン仕様を読めないため、範囲の持ち主の一覧を作れません。読めないまま通しません']);
+// 実ルートが要るのは画面が範囲に入るときだけ。リクエスト前段が要るかは、生成が出す支えと同じ 1 つの関数で決める(宣言が無ければ従来どおり両方要る)。
+const screensInScope = supportNeeded([{ kind: 'screen' }], implemented, universe);
+const requestGateNeeded = supportNeeded(REQUEST_GATE_CONSUMERS, implemented, universe);
+
 const app = loadAppRoutes(path.join(repoRoot, roots.app), { repoRoot, roots, layout });
-if (!app.available && app.placementProblem === undefined) stop(['実装の木の画面の器を読めません。読めないまま通しません']);
-if (app.routes.length === 0 && app.placementProblem === undefined) stop(['実ルートが 0 本です。読めないまま通しません']);
-if (!app.proxy.available) stop([`リクエスト前段(${app.proxy.file})を読めません。読めないまま通しません`]);
+if (!app.available && app.placementProblem === undefined && screensInScope) stop(['実装の木の画面の器を読めません。読めないまま通しません']);
+if (app.routes.length === 0 && app.placementProblem === undefined && screensInScope) stop(['実ルートが 0 本です。読めないまま通しません']);
+if (!app.proxy.available && requestGateNeeded) stop([`リクエスト前段(${app.proxy.file})を読めません。読めないまま通しません`]);
 
 const auth = loadAuthSpecModel(path.join(repoRoot, specPath(roots, 'backend/auth.md')), { repoRoot });
 const authErrors = auth.findings.filter((finding) => finding.severity === 'error');

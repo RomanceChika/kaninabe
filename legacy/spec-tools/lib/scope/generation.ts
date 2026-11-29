@@ -4,7 +4,7 @@
  * (`partition.ts`)と同じものを使う。
  *
  *   - キーが無ければ、入力と同じ map を返し、報告も無い(出力は 1 byte も変わらない)。印の契約は、それでも見る
- *   - 絞るのは、実装の木のうち `roots.generated` の外の file だけ。仕様の側・`roots.generated`・migration は全部残る
+ *   - 絞るのは、実装の木のうち、絞らない木(`roots.generated`・仕様の側・本・migration ほか宣言した根。実装の木の中に置いても役割が先に決まる。順序は `generation-marks.ts`)の外の file だけ。絞らない木は全部残る
  *   - 持ち主の全部が持ち主の一覧にあって範囲の外のときだけ落とす(一覧に無い id は残す・複数の持ち主は 1 つでも範囲の中なら残す)。
  *     範囲の中かは宣言した id との一致だけで決める(種類は一覧との照合にだけ使う)
  *   - `ownerless` は常に残す(自己完結であること。開発の流れ「生成と範囲」)。支えは、使う側の鍵に合う持ち主が範囲の中にあるときだけ残す
@@ -15,11 +15,11 @@
 import type { ConsumerKey, ScopeOwner, ScopeOwnerKind } from '../kernel/scope-owner.js';
 import { makeFinding, type Finding } from '../kernel/finding.js';
 import type { ProductImplemented } from '../model/product/implemented.js';
-import { assertMarkContract, inScopedTree, ownerKey } from './generation-marks.js';
-import type { GenerationRoots, ScopedSection } from './generation-marks.js';
+import { assertMarkContract, generationRootsOf, inScopedTree, ownerKey } from './generation-marks.js';
+import type { DeclaredRoots, GenerationRoots, ScopedSection } from './generation-marks.js';
 
 export { GeneratorMarkError } from './generation-marks.js';
-export type { GenerationRoots, MarkProblem, ScopedSection } from './generation-marks.js';
+export type { DeclaredRoots, GenerationRoots, MarkProblem, ScopedSection } from './generation-marks.js';
 
 /** 絞る前後の file → section の並び。 */
 export type ByFile<S extends ScopedSection> = ReadonlyMap<string, readonly S[]>;
@@ -217,7 +217,7 @@ export function outOfScopePresent(full: ByFile<ScopedSection>, kept: ByFile<Scop
  * @param byFile 全 section(file → section の並び)
  * @param scope 製品の宣言
  * @param universe 持ち主の一覧
- * @param roots 根
+ * @param roots 製品の宣言の根(絞る側が知る根は、ここで `generationRootsOf` が作る。呼び手は作れない)
  * @returns 出す section・落とした file・報告
  * @throws {GeneratorMarkError} 印の契約を破った section があるとき(キーが無くても)
  * @throws {GenerationDependencyError} 出す section の前提が範囲の外にあるとき
@@ -226,9 +226,9 @@ export function composeGenerationScope<S extends ScopedSection>(
   byFile: ByFile<S>,
   scope: ProductImplemented,
   universe: readonly ScopeOwner[],
-  roots: GenerationRoots,
+  roots: DeclaredRoots,
 ): FilteredGeneration<S> {
-  const filtered = filterGeneratedByScope(byFile, scope, universe, roots);
+  const filtered = filterGeneratedByScope(byFile, scope, universe, generationRootsOf(roots));
   const dependency = generationDependencyFindings(filtered.kept, scope, universe);
   if (dependency.length > 0) throw new GenerationDependencyError(dependency);
   return filtered;

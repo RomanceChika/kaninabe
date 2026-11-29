@@ -50,7 +50,7 @@ import { longIdentifierRefusals } from '../lib/sql/identifier-length.js';
 import { unfrozenConstantRefusals } from '../lib/gen-kit/frozen-constants.js';
 import { writableTreesOf } from '../lib/generate/write-gate.js';
 import { frameworkLedgerOf } from '../lib/generate/framework-ledger-context.js';
-import { composeGenerationScope, GenerationDependencyError, GeneratorMarkError, outOfScopePresent, type ByFile, type FilteredGeneration, type GenerationRoots, type ScopedSection } from '../lib/scope/generation.js';
+import { composeGenerationScope, GenerationDependencyError, GeneratorMarkError, outOfScopePresent, type ByFile, type DeclaredRoots, type FilteredGeneration, type ScopedSection } from '../lib/scope/generation.js';
 import type { ProductImplemented } from '../lib/model/product/implemented.js';
 import type { ScopeOwner } from '../lib/kernel/scope-owner.js';
 import { formatGenerationScopeSummary } from '../lib/scope/summary.js';
@@ -64,7 +64,7 @@ function option(args: readonly string[], key: string): string | undefined {
 }
 
 /** 範囲の絞り込み。印の誤り・頼る辺の誤りは、書く前に止める文面にする(それ以外の例外は握らない)。 */
-function composeOrMessage<S extends ScopedSection>(byFile: ByFile<S>, scope: ProductImplemented, universe: readonly ScopeOwner[], roots: GenerationRoots): FilteredGeneration<S> | string {
+function composeOrMessage<S extends ScopedSection>(byFile: ByFile<S>, scope: ProductImplemented, universe: readonly ScopeOwner[], roots: DeclaredRoots): FilteredGeneration<S> | string {
   try {
     return composeGenerationScope(byFile, scope, universe, roots);
   } catch (error) {
@@ -215,7 +215,7 @@ async function main(): Promise<number> {
 
   // 実装の範囲(`implemented`): 印の契約 → 絞り込み → 頼る辺の確認を、通し実行と同じ 1 本の入口で行う。キーが無ければ何も外れず、行も増えない。
   // 置き場・識別子・凍結の検査(上)と取り残しの検出(下)は絞る前の全体に対して行う(範囲の外の生成物も、名前の規約を破れば止める)。
-  const composed = composeOrMessage(byFile, implemented, verified.scopeOwners, { app: roots.app, generated: roots.generated });
+  const composed = composeOrMessage(byFile, implemented, verified.scopeOwners, roots);
   if (typeof composed === 'string') {
     console.error(composed);
     return 1;

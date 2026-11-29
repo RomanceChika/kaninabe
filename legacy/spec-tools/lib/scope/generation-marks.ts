@@ -3,13 +3,18 @@
  *
  * 守らせるのは次の形である。違反は**生成器の誤り**で、検査器の判定の不足(`GeneratorPreconditionError`。「検査 N が先に止めるはず」と言う)とは
  * 別の種類(`GeneratorMarkError`)として、file を名指して止める。
- *   - 実装の木(`roots.app`)のうち `roots.generated` の外の file: 全部の section が印を持つ。持ち主が空の `owned` は無い。
+ *   - 実装の木(`roots.app`)のうち、絞らない木の外の file: 全部の section が印を持つ。持ち主が空の `owned` は無い。
  *     1 つの file の section は、同じ印の形・同じ持ち主の集合を持つ(並びは問わない)
- *   - 実装の木の外(仕様の側・`roots.generated`・migration)の file: 印を持たない(絞らない木に、絞る印を付けない)
+ *   - 絞らない木(仕様の側・本・`roots.generated`・migration ほか、製品が宣言した根)の file: 印を持たない(絞らない木に、絞る印を付けない)
  *   - 実装の木を持たない製品(`roots.app` が無い): 何も見ない
+ *
+ * **分類の順序(1 か所)**: file の扱いは**置き場ではなく役割**で決める。宣言した絞らない木の根の下の file は、その根が実装の木の中にあっても、先に
+ * その役割の file(全部残す・印を持たない)と決まり、実装の木の規則(全 section に印)は**その残りだけ**に当てる。`roots.generated` が実装の木の中にあって
+ * 絞らないのと同じ順序で、migration の根・仕様の根などを実装の木の中に宣言した製品も同じに扱う。
  */
 
 import type { GeneratedScope, ScopeOwner } from '../kernel/scope-owner.js';
+import { UNTOUCHED_ROOT_NAMES } from '../model/product/types.js';
 
 /** 印を持てる section(`FileSection` の `scope` 欄だけを見る)。 */
 export interface ScopedSection {
@@ -22,6 +27,32 @@ export interface GenerationRoots {
   readonly app: string | null;
   /** 生成物の根(実装の木の中にあっても絞らない)。 */
   readonly generated: string;
+  /**
+   * そのほかの絞らない木の根(仕様の側・本・migration など。実装の木の中にあっても、その役割が先に決まり、絞らず、印を持たない)。
+   * 省略できない(省略を許すと、位置だけで決める古い規則に戻る呼び手が作れる)。作る口は `generationRootsOf` だけで、呼ぶのは `composeGenerationScope`(唯一の入口)。
+   */
+  readonly untouched: readonly string[];
+}
+
+/** `generationRootsOf` が読む、製品の宣言の根。 */
+export interface DeclaredRoots {
+  readonly app: string | null;
+  readonly generated: string;
+  readonly specs: string;
+  readonly book: string;
+  readonly migrations: string;
+  readonly knowledge: string | null;
+  readonly previews: string | null;
+}
+
+/**
+ * 製品の宣言の根から、絞る側が知る根を作る(`generate` の CLI の 1 か所。絞らない木は、宣言された根の全部)。
+ *
+ * @param roots 製品の宣言の根
+ */
+export function generationRootsOf(roots: DeclaredRoots): GenerationRoots {
+  const untouched = UNTOUCHED_ROOT_NAMES.map((name) => roots[name]).filter((root): root is string => root !== null);
+  return { app: roots.app, generated: roots.generated, untouched };
 }
 
 /** 印の誤り 1 件(どの file の、何が)。 */
@@ -50,9 +81,10 @@ export const ownerKey = (owner: ScopeOwner): string => `${owner.kind}\u0000${own
 
 const within = (file: string, dir: string): boolean => file.startsWith(`${dir}/`);
 
-/** その file が、絞る対象の木(実装の木のうち `roots.generated` の外)か。 */
+/** その file が、絞る対象の木(実装の木のうち、絞らない木の根の外)か。絞らない木かどうかを先に決める(ヘッダの順序)。 */
 export function inScopedTree(file: string, roots: GenerationRoots): boolean {
-  return roots.app !== null && within(file, roots.app) && !within(file, roots.generated);
+  if (roots.app === null || !within(file, roots.app)) return false;
+  return ![roots.generated, ...roots.untouched].some((root) => within(file, root));
 }
 
 /** 印の形(持ち主の集合・使う側の鍵の集合まで含めた比較用の署名)。 */
@@ -77,7 +109,7 @@ export function assertMarkContract(byFile: ReadonlyMap<string, readonly ScopedSe
   for (const [file, sections] of byFile) {
     if (!inScopedTree(file, roots)) {
       if (sections.some((section) => section.scope !== undefined)) {
-        problems.push({ file, reason: '絞らない木(仕様の側・生成物の根・migration)の file に範囲の印が付いています' });
+        problems.push({ file, reason: '絞らない木(仕様の側・本・生成物の根・migration ほか宣言した根)の file に範囲の印が付いています' });
       }
       continue;
     }

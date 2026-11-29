@@ -163,6 +163,65 @@ describe('identityArgs: 呼ぶ前に止まる 6 つの場合', () => {
   });
 });
 
+describe('identityArgs: 送る欄は検査した欄と同じである', () => {
+  const checkedKeys = ['p_actor_id', 'p_actor_roles', 'p_expected_status', 'p_loan_id'];
+
+  /** 引数を渡し、断られたか・送る引数を返す(断りは `WireIdentityError` でなければ失敗)。 */
+  function attempt(params: Record<string, unknown>): { readonly sent: Readonly<Record<string, unknown>> | null; readonly refused: boolean } {
+    let sent: Readonly<Record<string, unknown>> | null = null;
+    let refusedBy: unknown = null;
+    try {
+      sent = identityArgs(signatures, 'check_out_loan', params, librarian);
+    } catch (cause) {
+      refusedBy = cause;
+    }
+    expect(refusedBy === null || refusedBy instanceof WireIdentityError).toBe(true);
+    return { sent, refused: refusedBy !== null };
+  }
+
+  it('列挙のたびに欄が変わる引数(Proxy の ownKeys と記述が 2 度目から別の答え)でも、検査していない欄は送らない', () => {
+    let enumerations = 0;
+    const shifting = new Proxy<Record<string, unknown>>(
+      { p_loan_id: 'L1', p_expected_status: 'requested' },
+      {
+        ownKeys(target) {
+          enumerations += 1;
+          return enumerations === 1 ? Reflect.ownKeys(target) : [...Reflect.ownKeys(target), 'p_actor_org_id', 'p_unchecked'];
+        },
+        getOwnPropertyDescriptor(target, key) {
+          return Reflect.getOwnPropertyDescriptor(target, key) ?? { value: 'smuggled', enumerable: true, configurable: true, writable: true };
+        },
+        get(target, key, receiver) {
+          return typeof key === 'string' && !Object.hasOwn(target, key) ? 'smuggled' : (Reflect.get(target, key, receiver) as unknown);
+        },
+      },
+    );
+
+    const { sent, refused } = attempt(shifting);
+
+    expect(enumerations).toBeGreaterThan(0);
+    // 断られるか、送るのが検査した欄そのものである(識別でない未検査の欄も、呼び出し側が書いた `p_actor_` の欄も無い)。
+    expect(refused ? checkedKeys : Object.keys(sent as object).sort()).toStrictEqual(checkedKeys);
+  });
+
+  it('読むたびに値が変わる欄(getter)でも、送る値は検査のときに読んだ 1 度きりの値である', () => {
+    let reads = 0;
+    const params: Record<string, unknown> = { p_expected_status: 'requested' };
+    Object.defineProperty(params, 'p_loan_id', {
+      enumerable: true,
+      get() {
+        reads += 1;
+        return `L${String(reads)}`;
+      },
+    });
+
+    const { sent, refused } = attempt(params);
+
+    expect(reads).toBeLessThanOrEqual(1);
+    expect(refused ? 'L1' : (sent as Record<string, unknown>)['p_loan_id']).toBe('L1');
+  });
+});
+
 describe('identityArgs: 呼び出し側の引数を書き換えない', () => {
   it('引数は凍っていても通り、書き換えず、返すのは別のオブジェクトである', () => {
     const params = Object.freeze({ p_loan_id: 'L1', p_expected_status: 'requested' });

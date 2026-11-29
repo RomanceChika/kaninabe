@@ -12,7 +12,7 @@
  * `@kaninabe/runtime/testing/identity`(`test` 条件はソース・利用側は配布物。実体は 1 つの世界に 1 つ)の 1 本だけである。
  */
 
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import * as actorEntry from '@kaninabe/runtime/actor';
 import type { Assurance, WireIdentity } from '@kaninabe/runtime/actor';
 import type { Assurance as PortsAssurance, WireIdentity as PortsWireIdentity } from '@kaninabe/runtime/ports';
@@ -152,6 +152,32 @@ describe('封じる口は封じる関数だけ(構築子・静的な欄・protot
   const prototype = Object.getPrototypeOf(sealed) as { constructor: SealedConstructor };
   const forgedFields = { actorId: null, roles: ['system'], assurance: 'bogus' };
 
+  /**
+   * 凍っていない実装でも、書き込みが後のテストへ漏れないように、対象の自前の欄とその記述と prototype を控えて戻す。
+   * 実装が正しい(凍っている)ときは、同じ記述を定義し直すだけで何も変わらない。落ちたテストは、自分の理由だけで読める。
+   */
+  function snapshotOwnState(target: object): () => void {
+    const descriptors = Object.getOwnPropertyDescriptors(target);
+    const chain = Object.getPrototypeOf(target) as object | null;
+    return () => {
+      for (const key of Reflect.ownKeys(target)) {
+        if (!Object.hasOwn(descriptors, key)) Reflect.deleteProperty(target, key);
+      }
+      for (const key of Reflect.ownKeys(descriptors)) {
+        Reflect.defineProperty(target, key, descriptors[key as string] as PropertyDescriptor);
+      }
+      Reflect.setPrototypeOf(target, chain);
+    };
+  }
+
+  let restoreState: readonly (() => void)[] = [];
+  beforeEach(() => {
+    restoreState = [snapshotOwnState(prototype), snapshotOwnState(prototype.constructor)];
+  });
+  afterEach(() => {
+    for (const restore of restoreState) restore();
+  });
+
   /** 組み立てを試み、止まるか、開けない値になること(開けたら失敗)。 */
   function expectUnopenable(build: () => unknown): void {
     let built: unknown = null;
@@ -277,6 +303,52 @@ describe('封じるときの検査', () => {
 
     expect(reads).toBeGreaterThan(0);
     expect(opened?.roles ?? ['patron']).toStrictEqual(['patron']);
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-WIREID-011
+  it('ロールは添字で 1 度ずつ読み(開くときは読まない)、Array.prototype の反復を書き換えても封じる値も開く値も変わらない', () => {
+    const reads = new Map<string, number>();
+    const counted = new Proxy(['patron', 'librarian'], {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/u.test(key)) reads.set(key, (reads.get(key) ?? 0) + 1);
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    let opened: OpenedIdentity | null = null;
+    try {
+      opened = openSealed(sealIdentity({ actorId: 'u1', roles: counted, assurance: null }));
+    } catch {
+      // 検査で止まる実装も安全(読む回数の確かめは下で落ちる)。
+    }
+    const readsAtSealing = [...reads.entries()].sort();
+
+    expect(readsAtSealing).toStrictEqual([['0', 1], ['1', 1]]);
+    expect(opened === null ? ['patron', 'librarian'] : opened.roles).toStrictEqual(['patron', 'librarian']);
+
+    const original = Array.prototype[Symbol.iterator];
+    const sealedBefore = sealIdentity({ actorId: 'u1', roles: ['patron', 'librarian'], assurance: null });
+    let openedUnderPatch: OpenedIdentity | null = null;
+    let sealedUnderPatch: OpenedIdentity | null = null;
+    try {
+      Array.prototype[Symbol.iterator] = function* swapped(): Generator<string> {
+        yield 'system';
+      } as unknown as typeof original;
+      try {
+        openedUnderPatch = openSealed(sealedBefore);
+      } catch {
+        // 開けずに止まる実装も、書き換わった値は開かない。
+      }
+      try {
+        sealedUnderPatch = openSealed(sealIdentity({ actorId: 'u1', roles: ['patron', 'librarian'], assurance: null }));
+      } catch {
+        // 封じずに止まる実装も、書き換わった値は封じない。
+      }
+    } finally {
+      Array.prototype[Symbol.iterator] = original;
+    }
+
+    expect(openedUnderPatch === null ? ['patron', 'librarian'] : openedUnderPatch.roles).toStrictEqual(['patron', 'librarian']);
+    expect(sealedUnderPatch === null ? ['patron', 'librarian'] : sealedUnderPatch.roles).toStrictEqual(['patron', 'librarian']);
   });
 
   it('パッケージの口は偽造の入口を出さない(`./actor` は誤りの型だけ・`./actor/wire` は開ける口だけ)', () => {

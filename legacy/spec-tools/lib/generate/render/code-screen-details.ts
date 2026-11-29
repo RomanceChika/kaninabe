@@ -16,6 +16,7 @@ import { specPath } from '../../model/product/paths.js';
 import { screenPartFile, screenPartOriginOf } from './screen-part-placement.js';
 import { renderScreenDetailBody } from './screen-detail-body.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedByScreen } from './scope-owners.js';
 import { buildScreenReads } from './screen-read-plan.js';
 
 /**
@@ -36,7 +37,7 @@ export const screenDetailsGenerator: DocGenerator = {
       const file = screenPartFile(ctx, plan.file, origin);
       if (file === null) continue;
       const spec = specPath(ctx.roots, `frontend/screens/${screen?.relPath ?? ''}`);
-      sections.push({ file, content: renderScreenDetailBody(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true });
+      sections.push(ownedByScreen(screen, { file, content: renderScreenDetailBody(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true }));
     }
     return sections;
   },

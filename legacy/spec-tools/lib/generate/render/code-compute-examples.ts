@@ -24,7 +24,9 @@
 import type { SpecModel } from '../../model/types.js';
 import { COMPUTE_EXAMPLE_TITLES } from '../../messages/messages.js';
 import { specPath } from '../../model/product/paths.js';
-import { computeExampleSets, computeExampleSpecIds, type ComputeExampleSet } from '../../semantics/compute-examples.js';
+import { computeExampleSpecIds, type ComputeExampleSet } from '../../semantics/compute-examples.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
+import { computeExamplesByAction } from './scope-owners.js';
 import type { DocGenerator, GenerateContext, GeneratedSection } from '../../gen-kit/generator.js';
 import { computeExampleTcIdOf } from './compute-examples-names.js';
 import { generatedHeader, renderLiteral, tsString, type LiteralValue } from '../../gen-kit/code-emit.js';
@@ -38,11 +40,19 @@ export const computeExamplesGenerator: DocGenerator = {
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
     const place = computeExampleTestPlacerOf(ctx);
     if (place === null) return [];
-    return computeExampleSets(ctx.actions?.actions ?? []).map((set) => ({
-      file: place(set.decl.ref),
-      content: renderTestFile(model, ctx, set),
-      wholeFile: true,
-    }));
+    // 持ち主 = その例の表を持つ action_spec(テストケースが載る仕様。`action-compute-example-cases` と同じ束ね)。
+    return computeExamplesByAction(ctx.actions?.actions ?? []).flatMap(({ action, sets }) =>
+      sets.map((set) =>
+        ownedBy(
+          { kind: 'action', id: action.id },
+          {
+            file: place(set.decl.ref),
+            content: renderTestFile(model, ctx, set),
+            wholeFile: true,
+          },
+        ),
+      ),
+    );
   },
 };
 

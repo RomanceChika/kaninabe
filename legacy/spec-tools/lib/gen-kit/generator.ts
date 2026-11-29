@@ -36,6 +36,7 @@ import type { ReadingBase } from '../semantics/reading-change.js';
 import type { MutationOutcome } from '../kernel/mutation-report.js';
 import type { PlatformProfile } from '../model/product/platform-profile.js';
 import type { ProductLayout } from '../model/product/layout-types.js';
+import type { GeneratedScope } from './scope-mark.js';
 
 /** ジェネレーターに注入される共有サービス(検証器の VerifyContext と同じ流儀)。 */
 export interface GenerateContext {
@@ -67,10 +68,9 @@ export interface GenerateContext {
   /**
    * 読み込み済みの query_spec(読み取りクエリ仕様)。
    *
-   * ドメイン仕様(SpecModel)の外側にある入力なので、モデルではなく文脈として渡す。
-   * `available: false` は「specs/backend/queries がまだ無い」、`available: true` で
-   * `queries` が空なら「置き場はあるがまだ 1 件も書いていない」を意味する。
-   * 省略時は前者と同じ扱いになる。
+   * ドメイン仕様(SpecModel)の外側にある入力なので、モデルではなく文脈として渡す。`available: false` は
+   * 「specs/backend/queries がまだ無い」、`available: true` で `queries` が空なら「置き場はあるがまだ 1 件も書いていない」
+   * を意味する。省略時は前者と同じ扱いになる。
    */
   readonly queries?: QuerySpecModel;
   /**
@@ -100,9 +100,8 @@ export interface GenerateContext {
   /**
    * 読み込み済みの data_table(テーブル仕様)。
    *
-   * query_spec / screen_spec と同じくドメイン仕様(SpecModel)の外側にある入力なので、
-   * 文脈として渡す。`available: false` は「specs/backend/data/tables がまだ無い」を意味し、
-   * その場合 data-table-expectations.ts と本文ブロックは生成されない。
+   * query_spec / screen_spec と同じくドメイン仕様(SpecModel)の外側にある入力なので、文脈として渡す。
+   * `available: false` は「specs/backend/data/tables がまだ無い」を意味し、その場合 data-table-expectations.ts と本文ブロックは生成されない。
    */
   readonly dataTables?: DataTableSpecModel;
   /**
@@ -276,9 +275,8 @@ export const FACE_CHAPTERS: number | 'all' = 'all';
 /**
  * 生成された 1 件。2 つのモードがある:
  * - マーカー差し込み(既定): file 内の `<!-- AUTO-GENERATED:{marker} -->` ブロックに content を差し込む
- * - ファイル全体(wholeFile: true): file が存在しなければ新規作成、存在すれば全置換。
- *   実装側コード生成(app/src/domain/generated/)用。手書き部分は持てないため、
- *   content の先頭に「AUTO-GENERATED・編集禁止」のヘッダコメントを含めること。
+ * - ファイル全体(wholeFile: true): file が存在しなければ新規作成、存在すれば全置換。実装側コード生成
+ *   (app/src/domain/generated/)用。手書き部分は持てないため、content の先頭に「AUTO-GENERATED・編集禁止」のヘッダを含めること。
  */
 export interface GeneratedSection {
   /** 出力先ファイル(リポジトリルート相対)。 */
@@ -289,6 +287,8 @@ export interface GeneratedSection {
   readonly content: string;
   /** true = ファイル全体を生成物として全置換する。 */
   readonly wholeFile?: boolean;
+  /** 実装の範囲の印(生成の根の外の実装の木へ書くセクションが付ける。`scope-mark.ts` の関数だけが書く。内容には書かない)。 */
+  readonly scope?: GeneratedScope;
 }
 
 /** 全ジェネレーターが実装するインターフェース。 */

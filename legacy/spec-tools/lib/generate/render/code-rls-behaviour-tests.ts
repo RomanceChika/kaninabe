@@ -31,6 +31,7 @@ import { findAccessSpec } from '../../semantics/domain-lookup.js';
 import { RLS_TEST_WORDS, tenantCanaryTestName } from '../../messages/messages-rls.js';
 import { tsString } from '../../gen-kit/code-emit.js';
 import { rlsTestPlacerOf } from './test-placement.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
 import { bodyModulesOf } from '../body-modules.js';
 import type { BodyModules } from '../body-modules.js';
 import { TEST_TO_ADAPTER_DIR } from '../../model/product/layout-body-imports.js';
@@ -96,12 +97,16 @@ export const rlsBehaviourTestsGenerator: DocGenerator = {
     return catalog.flatMap((entry) => {
       const suite = suites.get(entry.table.table);
       if (!entry.result.ok || suite === undefined) return [];
+      // 持ち主 = その表(テストケースが載る仕様。T3 と同じ id)。
       return [
-        {
-          file: place(entry.table.table),
-          content: renderTestFile(suite, entry.table.location.file, bodyModulesOf(ctx, { what: `表 ${entry.table.table} の RLS の挙動テスト`, location: entry.table.location })),
-          wholeFile: true,
-        },
+        ownedBy(
+          { kind: 'table', id: entry.table.id },
+          {
+            file: place(entry.table.table),
+            content: renderTestFile(suite, entry.table.location.file, bodyModulesOf(ctx, { what: `表 ${entry.table.table} の RLS の挙動テスト`, location: entry.table.location })),
+            wholeFile: true,
+          },
+        ),
       ];
     });
   },

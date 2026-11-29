@@ -46,6 +46,7 @@ import {
 import { hooksExportOf } from './operation-hooks-names.js';
 import { computeRefsOf } from './operation-computes-names.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedByOp } from './scope-owners.js';
 import type { BodyModules } from '../body-modules.js';
 import { specPath } from '../../model/product/paths.js';
 import type { ProductRoots } from '../../model/product/types.js';
@@ -82,6 +83,8 @@ export const operationAppGenerator: DocGenerator = {
     const mfa = enforcedMfaScope(ctx.auth?.flow?.mfa);
     return built.operations.flatMap((operation) => {
       const location = { file: specFileOf(operation, ctx.roots) };
+      // 持ち主 = その操作の action_spec(A2・A6 と同じ id)。
+      const mark = (section: GeneratedSection): GeneratedSection => ownedByOp(ctx.actions, operation.op, section);
       const modules = bodyModulesOf(ctx, { what: `操作 ${operation.op} の入口と組み立ての根`, location });
       return [
         // **システム専用のイベントには Server Action を生成しない**(常に forbidden で終わる
@@ -90,13 +93,13 @@ export const operationAppGenerator: DocGenerator = {
         ...(isSystemOnlyOperation(model, operation.op)
           ? []
           : [
-              {
+              mark({
                 file: actionFileOf(operation.op, ctx.layout, ctx.roots, location),
                 content: renderAction(operation, ctx.roots, compositionModuleOf(operation.op, ctx.layout, location), modules, mfa),
                 wholeFile: true,
-              },
+              }),
             ]),
-        { file: compositionFileOf(operation.op, ctx.layout, ctx.roots, location), content: renderComposition(operation, ctx.roots, modules, mfa), wholeFile: true },
+        mark({ file: compositionFileOf(operation.op, ctx.layout, ctx.roots, location), content: renderComposition(operation, ctx.roots, modules, mfa), wholeFile: true }),
       ];
     });
   },

@@ -24,6 +24,7 @@ import { formFilePathOf, saveKeyOf } from './usecase-app-names.js';
 import type { FormControlKind, FormStep } from './usecase-form-body.js';
 import { renderFormBody } from './usecase-form-body.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
 import type { BodyModules } from '../body-modules.js';
 import { specPath } from '../../model/product/paths.js';
 import type { ProductRoots } from '../../model/product/types.js';
@@ -49,11 +50,12 @@ export const usecaseFormGenerator: DocGenerator = {
     if (ctx.roots.app === null) return [];
     return built.saves.map((save) => {
       const location = { file: specPath(ctx.roots, `frontend/usecases/${save.usecase.relPath}`) };
-      return {
+      // 持ち主 = その保存点のユースケース。
+      return ownedBy({ kind: 'usecase', id: save.usecase.id }, {
         file: formFilePathOf(save, ctx.layout, ctx.roots, location),
         content: renderForm(save, model, ctx.roots, bodyModulesOf(ctx, { what: `保存点 ${saveKeyOf(save)} の 1 画面フォーム`, location })),
         wholeFile: true,
-      };
+      });
     });
   },
 };

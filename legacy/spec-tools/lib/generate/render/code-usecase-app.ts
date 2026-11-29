@@ -26,6 +26,7 @@ import { docComment, generatedHeader, toPascalCase, tsString } from '../../gen-k
 import { hooksExportName, hooksModuleOf, saveActionFileOf, saveBase, saveCompositionFileOf, saveCompositionModuleOf, saveKeyOf, savePascal } from './usecase-app-names.js';
 import { computeRefsOf } from './operation-computes-names.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
 import type { BodyModules } from '../body-modules.js';
 import { specPath } from '../../model/product/paths.js';
 import type { ProductRoots } from '../../model/product/types.js';
@@ -64,13 +65,15 @@ export const usecaseAppGenerator: DocGenerator = {
     return built.saves.flatMap((save) => {
       const location = { file: specPath(ctx.roots, `frontend/usecases/${save.usecase.relPath}`) };
       const modules = bodyModulesOf(ctx, { what: `保存点 ${saveKeyOf(save)} の入口と組み立ての根`, location });
+      // 持ち主 = その保存点のユースケース(Y9 と同じ id)。
+      const owner = { kind: 'usecase', id: save.usecase.id } as const;
       return [
-        {
+        ownedBy(owner, {
           file: saveActionFileOf(save, ctx.layout, ctx.roots, location),
           content: renderAction(save, ctx.roots, saveCompositionModuleOf(save, ctx.layout, location), modules, mfa),
           wholeFile: true,
-        },
-        { file: saveCompositionFileOf(save, ctx.layout, ctx.roots, location), content: renderInteractor(save, ctx.roots, ctx.layout, location, modules, mfa), wholeFile: true },
+        }),
+        ownedBy(owner, { file: saveCompositionFileOf(save, ctx.layout, ctx.roots, location), content: renderInteractor(save, ctx.roots, ctx.layout, location, modules, mfa), wholeFile: true }),
       ];
     });
   },

@@ -34,6 +34,7 @@ import { EQ_WORLD_ADAPTER, eqExpectAdapter } from './harness-adapter-eq.js';
 import { EQ_SAVE_WORLD_ADAPTER, eqSaveExpectAdapter } from './harness-adapter-save.js';
 import { rlsExpectAdapter, rlsWorldAdapter } from './harness-adapter-rls.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { supportFor, type ConsumerKey } from '../../gen-kit/scope-mark.js';
 import type { BodyModules } from '../body-modules.js';
 
 /** アダプタ 1 本の宣言(置き場と本文)。 */
@@ -44,9 +45,16 @@ interface HarnessAdapter {
   readonly name: string;
   /** 何のアダプタか(ヘッダの 1 行)。 */
   readonly role: string;
+  /** このアダプタを使う生成テストの持ち主の種類(実装の範囲の印。いずれかが範囲に入るときだけ要る支え)。 */
+  readonly consumers: readonly ConsumerKey[];
   /** 本文(`import 'server-only';` とヘッダは生成器が付ける)。import する先は置き場の配置から引いた解決を受け取る。 */
   readonly body: (modules: BodyModules) => readonly string[];
 }
+
+/** アダプタを使う側の持ち主の種類(RLS の挙動テストは表、一致の証明は表とユースケース、保存点の一致の証明はユースケース)。 */
+const TABLE_CONSUMERS: readonly ConsumerKey[] = [{ kind: 'table' }];
+const USECASE_CONSUMERS: readonly ConsumerKey[] = [{ kind: 'usecase' }];
+const TABLE_AND_USECASE_CONSUMERS: readonly ConsumerKey[] = [...TABLE_CONSUMERS, ...USECASE_CONSUMERS];
 
 /**
  * 生成するアダプタの全数(**これ以外は無い**)。
@@ -59,36 +67,42 @@ const ADAPTERS: readonly HarnessAdapter[] = [
     placement: 'harness-adapter',
     name: 'rls-world',
     role: 'RLS の挙動テストの**world の作り方**に口を渡すアダプタ',
+    consumers: TABLE_CONSUMERS,
     body: rlsWorldAdapter,
   },
   {
     placement: 'harness-adapter',
     name: 'rls-expect',
     role: 'RLS の挙動テストの**表明**に口とロールの根拠を渡すアダプタ',
+    consumers: TABLE_CONSUMERS,
     body: rlsExpectAdapter,
   },
   {
     placement: 'harness-adapter',
     name: 'eq-world',
     role: 'engine ⇔ RPC の一致の証明の**world の作り方**に口を渡すアダプタ',
+    consumers: TABLE_AND_USECASE_CONSUMERS,
     body: () => EQ_WORLD_ADAPTER,
   },
   {
     placement: 'harness-adapter',
     name: 'eq-expect',
     role: 'engine ⇔ RPC の一致の証明の**表明**に口と実行計画を渡すアダプタ',
+    consumers: TABLE_AND_USECASE_CONSUMERS,
     body: eqExpectAdapter,
   },
   {
     placement: 'save-harness-adapter',
     name: 'eq-save-world',
     role: '保存点の一致の証明の**world の使い方**(作り方は単発と同じ 1 本)',
+    consumers: USECASE_CONSUMERS,
     body: () => EQ_SAVE_WORLD_ADAPTER,
   },
   {
     placement: 'save-harness-adapter',
     name: 'eq-save-expect',
     role: '保存点の一致の証明の**表明**に口と 4 つの宣言を渡すアダプタ',
+    consumers: USECASE_CONSUMERS,
     body: eqSaveExpectAdapter,
   },
 ];
@@ -139,11 +153,11 @@ export function harnessAdapterSections(roots: ProductRoots, layout: ProductLayou
     const place = testPlacerOf(layout, roots, adapter.placement, origin);
     if (place === null) return [];
     return [
-      {
+      supportFor(adapter.consumers, {
         file: place(adapter.name),
         content: [...headerOf(adapter.role), "import 'server-only';", ...adapter.body(bodyModulesOf({ layout, roots }, origin)), ''].join('\n'),
         wholeFile: true,
-      },
+      }),
     ];
   });
 }

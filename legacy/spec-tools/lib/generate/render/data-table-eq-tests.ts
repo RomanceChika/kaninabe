@@ -17,6 +17,7 @@ import { eqTestCaseIdOf } from '../../world/index.js';
 import type { EqTestCase, EqTestSuite } from './code-equivalence-tests.js';
 import { eqTestSuites } from './code-equivalence-tests.js';
 import { eqTestPlacerOf } from './test-placement.js';
+import { tablesByEntity } from './scope-owners.js';
 
 /** 生成ブロックの印の名前。 */
 export const DATA_TABLE_EQ_TESTS_MARKER = 'data-table-eq-tests';
@@ -28,7 +29,7 @@ export const dataTableEqTestsGenerator: DocGenerator = {
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
     const place = eqTestPlacerOf(ctx);
     if (place === null) return [];
-    const tables = new Map((ctx.dataTables?.tables ?? []).map((table) => [table.entity ?? '', table]));
+    const tables = tablesByEntity(ctx.dataTables);
     return eqTestSuites(model, ctx).flatMap((suite) => {
       const table = tables.get(suite.aggregate);
       if (table === undefined) return [];

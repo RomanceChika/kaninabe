@@ -19,6 +19,7 @@ import { renderScreenActionsBody } from './screen-actions-body.js';
 import { renderScreenTableBody } from './screen-table-body.js';
 import { renderScreenTableOpsBody } from './screen-table-ops-body.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedByScreen } from './scope-owners.js';
 import type { BodyModules } from '../body-modules.js';
 import { buildScreenReads } from './screen-read-plan.js';
 import type { ScreenReadPlan } from './screen-read-plan.js';
@@ -41,7 +42,7 @@ export const screenTablesGenerator: DocGenerator = {
       const file = screenPartFile(ctx, plan.file, origin);
       if (file === null) continue;
       const spec = specPath(ctx.roots, `frontend/screens/${screen?.relPath ?? ''}`);
-      sections.push({ file, content: renderPart(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true });
+      sections.push(ownedByScreen(screen, { file, content: renderPart(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true }));
     }
     return sections;
   },

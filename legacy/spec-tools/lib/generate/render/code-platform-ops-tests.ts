@@ -22,6 +22,8 @@ import { docComment, generatedHeader, toCamelCase, tsString } from '../../gen-ki
 import { enforcedMfaScope } from '../../model/auth/mfa.js';
 import { LAYOUT_DEFINITION_CHECK, placedPath } from '../layout-placement.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
+import { AUTH_FLOW_ID } from '../../model/auth/parse-auth.js';
 import { appPlacedPath } from './app-placement.js';
 import { PLATFORM_OPS_MODULE } from './code-platform-ops-app.js';
 import { buildPlatformPlan, callArguments } from './platform-ops-plan.js';
@@ -55,12 +57,13 @@ export const platformOpsTestsGenerator: DocGenerator = {
     const relativeTo = (target: string): string => posix.relative(posix.dirname(file), target);
     const mfa = enforcedMfaScope(flow.mfa) !== null;
     const roles = [...new Set(plan.ops.flatMap((op) => (op.op.actor.kind === 'role' ? [op.op.actor.role] : [])))];
+    // 持ち主 = 認証フローのカタログ(テストケースが載る仕様。H3 と同じ id)。
     return [
-      {
+      ownedBy({ kind: 'catalog', id: AUTH_FLOW_ID }, {
         file,
         content: render({ plan, specFile: location.file, tag: (key: PlatformTestKey) => tagOf(flow, file, key), modules, mfa, roles, secretWords: flow.platformOps?.secretWords ?? [], entryPath: (op) => relativeTo(entryFile(op)), compositionPath: (op) => relativeTo(compositionFile(op)) }),
         wholeFile: true,
-      },
+      }),
     ];
   },
 };

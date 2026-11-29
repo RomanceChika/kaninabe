@@ -116,7 +116,7 @@ function createSealing(): Sealing {
  */
 function copyFrozen(source: readonly string[]): readonly string[] {
   const copy: string[] = [];
-  for (let index = 0; index < source.length; index += 1) copy.push(source[index] as string);
+  for (let index = 0; index < source.length; index += 1) copy[index] = source[index] as string;
   return Object.freeze(copy);
 }
 
@@ -144,7 +144,7 @@ function checked(value: unknown): OpenedIdentity {
   for (let index = 0; index < length; index += 1) {
     const role = (roles as unknown[])[index];
     if (typeof role !== 'string' || role === '') throw new WireIdentityError('the roles are not non-empty strings');
-    copied.push(role);
+    copied[index] = role;
   }
   if (assurance !== null && assurance !== 'single' && assurance !== 'multi') throw new WireIdentityError('the assurance is not single, multi or null');
   return { actorId, roles: Object.freeze(copied), assurance };

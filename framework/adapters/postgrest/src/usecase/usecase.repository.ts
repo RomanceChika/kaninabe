@@ -1,6 +1,7 @@
 import type { InvariantResolver } from '@kaninabe/runtime/bindings';
 import type { UsecaseRepository } from '@kaninabe/runtime/ports';
 import { callRpc } from '../rpc/call-rpc';
+import { copyStrings } from '../rpc/identity-args';
 import type { RpcSource } from '../rpc/rpc-outcome';
 
 /**
@@ -41,7 +42,7 @@ export function createUsecaseRepository(source: RpcSource, invariantOfMessage: I
         {
           p_id: args.id,
           p_actor_id: args.actorId,
-          p_actor_roles: [...args.actorRoles],
+          p_actor_roles: copyStrings(args.actorRoles),
           p_expected: args.expected,
           p_input: args.input,
         },

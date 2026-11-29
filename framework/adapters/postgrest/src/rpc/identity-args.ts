@@ -13,6 +13,8 @@ import type { WireIdentity } from '@kaninabe/runtime/ports';
  *
  * 呼び出し側の引数は、**自分の列挙できる欄と値を 1 度だけ写した写し**を検査し、送る引数もその写しだけから作る(元の引数は、
  * もう列挙も読みもしない)。列挙のたびに答えが変わる引数(`Proxy`・getter)でも、検査していない欄は送らない。
+ * 送る引数は、写した欄(元の順)に識別の欄(表の順)を足して、**欄名と添字の代入だけ**で組み立てる(展開構文・反復子・`Object.entries` /
+ * `Object.fromEntries`・`map` / `concat` / `push` などに頼らない)。ロールは開いた新しい配列をそのまま運ぶ。
  */
 
 /** 識別の引数の名前(`p_actor_` で始まる)。 */
@@ -41,24 +43,60 @@ export function isIdentityParam(name: string): boolean {
 }
 
 /**
- * 表が載せる識別の引数に、識別から値を作る。対応を持たない識別の引数は断る(新しい識別の引数は、先に対応を足す)。
+ * 文字列の並びを、添字で 1 つずつ新しい配列へ写す(展開構文も反復子も `slice` も使わない。送る引数までの道は、配列の反復に頼らない)。
+ *
+ * @param source - 写す並び
+ * @returns 新しい配列
+ */
+export function copyStrings(source: readonly string[]): string[] {
+  const copy: string[] = [];
+  for (let index = 0; index < source.length; index += 1) copy[index] = source[index] as string;
+  return copy;
+}
+
+/**
+ * 表が載せる識別の引数に、開いた識別から値を作る。対応を持たない識別の引数は断る(新しい識別の引数は、先に対応を足す)。
  *
  * @param name - 識別の引数名
- * @param identity - 封じた識別
+ * @param opened - 開いた識別(ロールは開くたびの新しい凍った配列。そのまま運ぶ)
  * @returns 引数の値
  * @throws {WireIdentityError} 対応が無い・ロールが空のとき
  */
-function identityValue(name: string, identity: WireIdentity): unknown {
-  const opened = openIdentity(identity);
+function identityValue(name: string, opened: ReturnType<typeof openIdentity>): unknown {
   switch (name) {
     case 'p_actor_id':
       return opened.actorId;
     case 'p_actor_roles':
       if (opened.roles.length === 0) throw new WireIdentityError('the identity has no roles, but the function requires them');
-      return [...opened.roles];
+      return opened.roles;
     default:
       throw new WireIdentityError('the function lists an identity parameter that has no mapping');
   }
+}
+
+/**
+ * 表が名前を載せているかを、添字で探す(`includes` を使わない)。
+ *
+ * @param listed - 表の引数名
+ * @param name - 探す名前
+ * @returns 載せていれば真
+ */
+function lists(listed: readonly string[], name: string): boolean {
+  for (let index = 0; index < listed.length; index += 1) {
+    if (listed[index] === name) return true;
+  }
+  return false;
+}
+
+/**
+ * 送る引数に 1 つ欄を足す(代入ではなく定義なので、`__proto__` という名前でも prototype を書き換えない)。
+ *
+ * @param target - 送る引数
+ * @param name - 欄名
+ * @param value - 値
+ */
+function put(target: Record<string, unknown>, name: string, value: unknown): void {
+  Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /**
@@ -82,11 +120,21 @@ export function identityArgs(
 ): Readonly<Record<string, unknown>> {
   if (!Object.hasOwn(signatures, fn)) throw new WireIdentityError('the function is not in the signature table');
   const listed = (signatures[fn] as IdentitySignature).params;
-  const given = Object.entries(params);
-  if (given.some(([name]) => isIdentityParam(name))) throw new WireIdentityError('the caller wrote an identity parameter');
-  if (given.some(([name]) => !listed.includes(name))) throw new WireIdentityError('the caller wrote a parameter the function does not list');
+  const names = Object.keys(params);
+  const values: unknown[] = [];
+  for (let index = 0; index < names.length; index += 1) values[index] = params[names[index] as string];
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index] as string;
+    if (isIdentityParam(name)) throw new WireIdentityError('the caller wrote an identity parameter');
+    if (!lists(listed, name)) throw new WireIdentityError('the caller wrote a parameter the function does not list');
+  }
   // 識別は、足すものが無い関数でも先に開く(封じていない識別は、どの関数でも断る)。
-  openIdentity(identity);
-  const added = listed.filter(isIdentityParam).map((name) => [name, identityValue(name, identity)] as const);
-  return Object.fromEntries([...given, ...added]);
+  const opened = openIdentity(identity);
+  const wire: Record<string, unknown> = {};
+  for (let index = 0; index < names.length; index += 1) put(wire, names[index] as string, values[index]);
+  for (let index = 0; index < listed.length; index += 1) {
+    const name = listed[index] as string;
+    if (isIdentityParam(name)) put(wire, name, identityValue(name, opened));
+  }
+  return wire;
 }

@@ -6,6 +6,11 @@
  *   - 範囲の外の画面に実ルートが無くても緑(その画面の「実ルートが無い」だけが範囲で外れる)
  *   - 範囲の中の画面に実ルートが無ければ、範囲を宣言していても赤
  *   - **宣言していない実ルート**は、範囲に依らず赤(範囲が外すのは「無い」ことだけで、「余計にある」ことは外さない)
+ *   - **何も実装していない範囲(`implemented: []`)は、実ルートも `proxy.ts` も無いままビルドできる**(生成が何も出さない木なので、「実ルートが 0 本」「`proxy.ts` が読めない」
+ *     は範囲の外の事実)。範囲を宣言しなければ従来どおり赤
+ *   - 「実ルートが要る」のは画面が範囲に入るときだけ。「`proxy.ts` が要る」かは、生成が出す支え(リクエスト前段)と**同じ 1 つの関数**
+ *     (`supportNeeded(REQUEST_GATE_CONSUMERS, …)`・持ち主の一覧は全部の仕様から)で決める: 画面・操作・ユースケース・認証フロー・保証台帳のどれかが
+ *     範囲に入れば要り、表やジョブ台帳だけなら要らない。関所が別の規則で決めると、生成が出さなかった `proxy.ts` を関所だけが要求する
  * 題材は中立な `library`(認証の関門・画面 6 枚)。実装の木は、`generate` が書く生成物に、画面ごとの最小の page と器を足して組む
  * (手で書く部分の最小形。器の最初の `await` が関門であること・`vercel.json` の許可表・枠の設定まで、緑の側の対照で実測してある)。
  *
@@ -32,6 +37,9 @@ const SCREENS = [
   { id: 'screen-desk-holds', route: '/desk/holds', name: 'DeskHolds', gates: ['requireSession', 'requireLibrarian'] },
   { id: 'screen-my-library', route: '/my', name: 'MyLibrary', gates: ['requireSession'] },
 ] as const;
+
+/** リクエスト前段(`generate` が書く。範囲を狭めると出ない側)。 */
+const PROXY_FILE = 'app/src/proxy.ts';
 
 /** 目録の画面(実ルートを消す側)以外の 5 枚。 */
 const OTHERS = SCREENS.filter((screen) => screen.id !== 'screen-item-list').map((screen) => screen.id);
@@ -66,10 +74,19 @@ beforeAll(() => {
 }, SLOW);
 
 /** 木を写して、ケースごとの形にする。 */
-function caseTree(label: string, options: { readonly implemented?: readonly string[]; readonly implementedRaw?: readonly string[]; readonly withoutItemList?: boolean; readonly undeclaredRoute?: boolean }): string {
+function caseTree(label: string, options: {
+    readonly implemented?: readonly string[];
+    readonly implementedRaw?: readonly string[];
+    readonly withoutItemList?: boolean;
+    readonly undeclaredRoute?: boolean;
+    readonly withoutRoutes?: boolean;
+    readonly withoutProxy?: boolean;
+  }): string {
   const root = temp(`gate-${label}`);
   cpSync(template, root, { recursive: true });
   if (options.withoutItemList === true) rmSync(path.join(root, 'app/src/app/items/page.tsx'));
+  if (options.withoutRoutes === true) for (const screen of SCREENS) rmSync(path.join(root, 'app/src/app', screen.route), { recursive: true, force: true });
+  if (options.withoutProxy === true) rmSync(path.join(root, PROXY_FILE));
   if (options.undeclaredRoute === true) {
     mkdirSync(path.join(root, 'app/src/app/secret'), { recursive: true });
     cpSync(path.join(root, 'app/src/app/mfa/page.tsx'), path.join(root, 'app/src/app/secret/page.tsx'));
@@ -156,5 +173,70 @@ describe('ビルドの関所と実装の範囲', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('/secret を宣言している screen_spec がありません');
     expect(run.stderr).not.toContain('/items に対応する実ルートが');
+  }, SLOW);
+
+  it('`implemented: []` は、実ルートが 1 本も無く proxy.ts も無い木で緑(生成が何も出さない木に、出ていないものを要求しない)', () => {
+    const run = gate(caseTree('empty-tree', { withoutRoutes: true, withoutProxy: true, implemented: [] }));
+
+    expect(run.status, run.stderr).toBe(0);
+  }, SLOW);
+
+  it('対照: 同じ木でも範囲を宣言しなければ赤(実ルートが 0 本。範囲の宣言が無いと、これまでどおり読めないまま通さない)', () => {
+    const run = gate(caseTree('empty-tree-undeclared', { withoutRoutes: true, withoutProxy: true }));
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('実ルートが 0 本です');
+  }, SLOW);
+
+  // リクエスト前段(proxy.ts)を使う側は REQUEST_GATE_CONSUMERS(画面・操作・ユースケース・認証フロー・保証台帳)。ここは宣言の食い違いを見るので、id は題材 library のもの。
+  it.each([
+    ['操作', 'hold-cancel-action'],
+    ['ユースケース', 'usecase-borrow-self'],
+    ['認証フロー', 'auth-flow'],
+    ['保証台帳', 'guarantee-catalog'],
+  ] as const)('%s だけを範囲に入れると、実ルートは要らない(画面が無い)が、proxy.ts が無ければ赤', (_kind, id) => {
+    const run = gate(caseTree(`gate-consumer-${id}`, { withoutRoutes: true, withoutProxy: true, implemented: [id] }));
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('proxy.ts');
+    expect(run.stderr).not.toContain('実ルートが 0 本です');
+  }, SLOW);
+
+  it.each([
+    ['表', 'table-items'],
+    ['ジョブ台帳', 'job-catalog'],
+  ] as const)('%s だけを範囲に入れれば、実ルートも proxy.ts も無くて緑(リクエスト前段を使う側が無い)', (_kind, id) => {
+    const run = gate(caseTree(`gate-nonconsumer-${id}`, { withoutRoutes: true, withoutProxy: true, implemented: [id] }));
+
+    expect(run.status, run.stderr).toBe(0);
+  }, SLOW);
+
+  it('操作だけを範囲に入れ、proxy.ts があれば、実ルートが無くても緑(実ルートを要るのは画面だけ)', () => {
+    const run = gate(caseTree('gate-action-with-proxy', { withoutRoutes: true, implemented: ['hold-cancel-action'] }));
+
+    expect(run.status, run.stderr).toBe(0);
+  }, SLOW);
+
+  it('`implemented: []` でも、proxy.ts が無いだけなら緑。範囲を宣言しなければ赤(proxy.ts を読めないと言う)', () => {
+    const declared = gate(caseTree('no-proxy-empty', { withoutProxy: true, implemented: [] }));
+    const undeclared = gate(caseTree('no-proxy-undeclared', { withoutProxy: true }));
+
+    expect(declared.status, declared.stderr).toBe(0);
+    expect(undeclared.status).toBe(1);
+    expect(undeclared.stderr).toContain('proxy.ts');
+  }, SLOW);
+
+  it('画面を 1 枚でも範囲に入れれば、実ルートが無ければ赤(範囲の中の不在は外れない)', () => {
+    const run = gate(caseTree('one-screen-no-routes', { withoutRoutes: true, withoutProxy: true, implemented: ['screen-item-list'] }));
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('実ルートが 0 本です');
+  }, SLOW);
+
+  it('画面を 1 枚範囲に入れ、実ルートはあるが proxy.ts が無ければ赤(画面は要求をリクエスト前段で受ける)', () => {
+    const run = gate(caseTree('one-screen-no-proxy', { withoutProxy: true, implemented: ['screen-item-list'] }));
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('proxy.ts');
   }, SLOW);
 });

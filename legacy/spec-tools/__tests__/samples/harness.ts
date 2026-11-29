@@ -75,6 +75,11 @@ import type { Finding } from '../../lib/kernel/finding.js';
 import { findVocabularyLeaks, type VocabularyLeak } from './host-vocabulary.js';
 import { findUnexplainedWording, type UnexplainedWording } from './generated-wording.js';
 import { loadedGates } from '../../lib/relations/screen-reachability/index.js';
+import type { ScopeOwner } from '../../lib/kernel/scope-owner.js';
+import type { GeneratedScope } from '../../lib/gen-kit/scope-mark.js';
+import { collectTcEntries } from '../../lib/spec-index/sources.js';
+import type { SpecKind, TcRegistryEntry } from '../../lib/testcase/types.js';
+import type { ProductImplemented } from '../../lib/model/product/implemented.js';
 import { rerunOnGeneratedTree, writeFrameStubs, type GeneratedTreeRun } from './generated-tree.js';
 
 /**
@@ -291,6 +296,33 @@ export interface SampleRunOptions {
    * 負例(宣言の無い口を植えると赤)のための口で、生成物・型検査・SQL の検査には混ざらない(回し直しの直前に書く)。
    */
   readonly plantAfterGenerate?: Readonly<Record<string, string>>;
+  /**
+   * 生成 TS の型検査をしない(既定は検査する)。実装の範囲を絞った生成を何通りも回す test が、時間のかかる `tsc` を要らない回に飛ばすための口。
+   * 飛ばした回の `typecheck` は `ok: true` で診断が空になる(検査していないことは、呼び手がこの指定で知っている)。
+   */
+  readonly skipTypecheck?: boolean;
+  /**
+   * 手書きの継ぎ目の代用(接続層・DB への口の束・ハーネスの口・受信のアダプタ・画面の骨組み)を**置かない**。
+   * 実装の範囲が `[]` の製品の木 —— 手書きが 1 本も無い —— で、出た file だけが型を通ることを見る回の口。
+   * 型検査は `app/src` の下の出た file の全部を対象にする(既定は代用を前提にした限られた木だけを見る)。
+   */
+  readonly withoutStubs?: boolean;
+}
+
+/**
+ * `product.md` の `implemented` を書く書き換え(`SampleRunOptions.rewrite` に渡す)。`uses` の最後の行の後ろに足す。
+ *
+ * @param ids 範囲に入れる仕様の id(空なら `implemented: []`)
+ * @returns `rewrite` に渡す書き換え
+ */
+export function declareImplemented(ids: readonly string[]): Readonly<Record<string, (text: string) => string>> {
+  return {
+    [PRODUCT_DECL_FILE]: (text) => {
+      const end = /(\n {2}- [a-z_]+)\n---/u.exec(text);
+      if (end === null) throw new Error('product.md の uses の最後の行を見つけられません');
+      return text.replace(end[0], `${end[1]}\nimplemented: [${ids.join(', ')}]\n---`);
+    },
+  };
 }
 
 /** 1 つのサンプルシステムを通した結果。 */
@@ -317,6 +349,16 @@ export interface SampleRun {
   readonly buckets: BucketCounts;
   /** 生成物(リポジトリルート相対パス → 内容)。 */
   readonly generatedFiles: ReadonlyMap<string, string>;
+  /** 実装の範囲で絞られて出さなかった file(リポジトリルート相対。宣言が無ければ空)。 */
+  readonly dropped: readonly string[];
+  /** 持ち主の一覧(verify の実行が作ったもの。`implemented` に書ける id の正で、生成の絞りも同じ一覧を読む)。 */
+  readonly scopeOwners: readonly ScopeOwner[];
+  /** 絞る前の全部の出力の、file ごとの範囲の印(file の最初の section の印。印の無い section は undefined)。 */
+  readonly scopeMarks: ReadonlyMap<string, GeneratedScope | undefined>;
+  /** テストケースの台帳のエントリ(仕様に書いてあるものと、この生成が書く生成ブロックの行。仕組み自身の台帳は含まない)。 */
+  readonly tcEntries: readonly TcRegistryEntry[];
+  /** 生成が頼る辺の error(`generationDependencyFindings`)。1 件でもあれば CLI と同じく何も書かず、`generatedFiles` は空で型検査も飛ばす。 */
+  readonly dependencyFindings: readonly Finding[];
   /** 生成物 → それを出した生成器の識別子(複数の生成器が章を差し込むファイルは名前順に `+` で連ねる)。 */
   readonly generatedBy: ReadonlyMap<string, string>;
   /**
@@ -394,15 +436,22 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
     // **検証は app/ を置く前に実行する。** app/ があると A6・A11・A12・S7 等の
     // 「実装との突合」が有効になり、fixture(仕様だけ)には実装が無いので全部落ちる。
     // fixture が見たいのは仕様側の検査であり、実装との突合は本物のリポジトリの仕事である。
-    const { findings, extensionLedger } = await runAllVerifications({ ...TEST_VERIFY_INPUTS, domainRoot });
+    const { findings, extensionLedger, scopeOwners } = await runAllVerifications({ ...TEST_VERIFY_INPUTS, domainRoot });
+    // 実装の範囲は書き換えの後の `product.md` から読む(CLI と同じ読み口)。持ち主の一覧は verify の実行の結果(検査の仕分けと同じ 1 本)。
+    const implemented = loadProductRoots(root).implemented;
+    const tools = await loadScopeTools(implemented.declared);
     prepareApp(root, roots);
-    writeAppStubs(root, roots, domainRoot);
-    writeFrameStubs(root, roots);
+    if (options.withoutStubs !== true) {
+      writeAppStubs(root, roots, domainRoot);
+      writeFrameStubs(root, roots);
+    }
     // **生成の前に verify の指摘を外へ出す道を作っておく。** `findings` は `return` 文でしか
     // 外に出ないので、生成器が前提エラー(`GeneratorPreconditionError`)で throw すると
     // **直前の verify の error が 1 件も画面に出ない** —— 生成器は「検査 N が先に止めるはず」と
     // 示すのに、その検査の指摘が読めない状態になる(束 ㉒ の独立レビュー R-2 が実測)。
-    const { written, placementProblems, generatedBy } = withFindingsOnThrow(findings, () => generate(root, roots, domainRoot, findings, extensionLedger));
+    const { written, placementProblems, generatedBy, dropped, dependencyFindings, scopeMarks, tcEntries } = withFindingsOnThrow(findings, () =>
+      generate(root, roots, domainRoot, findings, extensionLedger, { implemented, owners: scopeOwners, tools }),
+    );
     const generatedFiles = new Map<string, string>();
     for (const file of written) {
       generatedFiles.set(file, readFileSync(path.join(root, file), 'utf-8'));
@@ -419,10 +468,18 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
       warnings: findings.filter((finding) => finding.severity === 'warning'),
       buckets: bucketCounts(findings, extensionLedger.ledger),
       generatedFiles,
+      dropped,
+      scopeOwners,
+      scopeMarks,
+      tcEntries,
+      dependencyFindings,
       generatedBy,
       generatedTree,
       placementProblems,
-      typecheck: typecheckGenerated(root),
+      typecheck:
+        options.skipTypecheck === true || dependencyFindings.length > 0
+          ? { ok: true, diagnostics: [] }
+          : typecheckGenerated(root, options.withoutStubs === true),
       sql: checkSql(generatedFiles),
       vocabularyLeaks: HOST_IS_PRODUCT
         ? findVocabularyLeaks({
@@ -722,30 +779,53 @@ interface GenerateOutcome {
   readonly placementProblems: readonly BlockProblem[];
   /** 生成物 → 出した生成器(`SampleRun.generatedBy`)。 */
   readonly generatedBy: ReadonlyMap<string, string>;
+  /** 範囲で絞られて出さなかった file。 */
+  readonly dropped: readonly string[];
+  readonly scopeMarks: ReadonlyMap<string, GeneratedScope | undefined>;
+  readonly tcEntries: readonly TcRegistryEntry[];
+  /** 生成が頼る辺の error(あれば何も書いていない)。 */
+  readonly dependencyFindings: readonly Finding[];
+}
+
+/** 実装の範囲(`product.md` の宣言)と、検査が使った持ち主の一覧。 */
+interface ScopeInput {
+  readonly implemented: ProductImplemented;
+  readonly owners: readonly ScopeOwner[];
+  /**
+   * 範囲の組み立ての入口(`lib/scope/generation.js` の `composeGenerationScope`。`generate`(CLI)が呼ぶのと同じ 1 本)。**キーの有無に関わらず**
+   * 毎回呼ぶ(印の契約はキーが無くても見る)。null なのは、そのモジュールがまだ無いときだけ(`loadScopeTools`)。
+   */
+  readonly tools: ScopeTools | null;
+}
+
+/** 絞る道具(`lib/scope/generation.js` の公開の面のうち、通し実行が使うもの)。 */
+type ScopeTools = Pick<typeof import('../../lib/scope/generation.js'), 'composeGenerationScope' | 'GenerationDependencyError'>;
+
+/**
+ * 範囲の組み立ての入口を動的に読む。**そのモジュールが無いときだけ**(import の解決の失敗)null を返す: 道具が入るまで、既存の題材の test が
+ * 読み込みで落ちないため。ほかの失敗(道具の中の構文の誤りなど)は握りつぶさずに投げる。範囲を宣言した回は、道具が無ければ止める
+ * (絞られない出力を、絞った出力として検査しない)。
+ */
+async function loadScopeTools(declared: boolean): Promise<ScopeTools | null> {
+  try {
+    return await import('../../lib/scope/generation.js');
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    const missing = /Cannot find (?:module|package)/u.test(text) && text.includes('scope/generation');
+    if (!missing) throw error;
+    if (declared) throw error;
+    return null;
+  }
 }
 
 /**
- * 全生成器を実行して一時ツリーへ書き出す。
- *
- * 入力の作り方は `cli/generate-docs.ts` と同じである(同じ事実の入力口を 1 つに保つため)。
- * ハンドブックが写す「実装の実物」(`book`)だけは、fixture に app の実装が無いので空にする。
+ * 生成の入力(`GenerateInputs`)を、一時ツリーの仕様から読む(`cli/generate-docs.ts` と同じ読み方の 1 本)。
  *
  * @param root 一時ツリーのルート
  * @param roots その題材が宣言した根
- * @param domainRoot ドメイン仕様の木の絶対パス
- * @param findings verify の全 Finding(CLI と同じく警告を章へ配る)
- * @param extensionLedger 拡張候補の台帳(CLI と同じく警告の区分に使う)
- * @returns 書き出したファイル(リポジトリルート相対)と、標識の置き場の問題
+ * @returns 生成の入力
  */
-function generate(
-  root: string,
-  roots: ProductRoots,
-  domainRoot: string,
-  findings: readonly Finding[],
-  extensionLedger: ExtensionLedgerModel,
-): GenerateOutcome {
-  const { model } = loadSpecModel(domainRoot, { repoRoot: root });
-  if (model === null) return { written: [], placementProblems: [], generatedBy: new Map() };
+function readInputs(root: string, roots: ProductRoots): GenerateInputs {
   const specs = path.join(root, roots.specs);
   const at = (relative: string): string => path.join(specs, relative);
   const options = { repoRoot: root } as const;
@@ -773,6 +853,95 @@ function generate(
     ...(actions === null ? {} : { actions }),
     book: {},
   };
+  return inputs;
+}
+
+/** 仕様のファイル → その仕様(台帳の種類と id)。生成する `test_cases` の行の宣言元を引く。 */
+function specsByFile(inputs: GenerateInputs): ReadonlyMap<string, { readonly specKind: SpecKind; readonly specId: string }> {
+  const byFile = new Map<string, { readonly specKind: SpecKind; readonly specId: string }>();
+  const add = (specKind: SpecKind, specId: string, file: string): void => void byFile.set(file, { specKind, specId });
+  for (const action of inputs.actions?.actions ?? []) add('action_spec', action.id, action.location.file);
+  for (const query of inputs.queries?.queries ?? []) add('query_spec', query.id, query.location.file);
+  for (const screen of inputs.screens?.screens ?? []) add('screen_spec', screen.id, screen.location.file);
+  for (const table of inputs.dataTables?.tables ?? []) add('data_table', table.id, table.location.file);
+  for (const usecase of inputs.usecases?.usecases ?? []) add('usecase_spec', usecase.id, usecase.location.file);
+  const catalogs = [
+    ['notification_spec', inputs.notifications?.catalog],
+    ['job_spec', inputs.jobs?.catalog],
+    ['auth_spec', inputs.auth?.flow],
+    ['guarantee_spec', inputs.guarantees?.catalog],
+    ['external_spec', inputs.external?.catalog],
+  ] as const;
+  for (const [specKind, catalog] of catalogs) if (catalog != null) add(specKind, catalog.id, catalog.location.file);
+  return byFile;
+}
+
+/**
+ * テストケースの台帳のエントリ: 仕様の `test_cases` に書いてあるもの(検査と同じ `collectTcEntries`)と、**この生成が書く**生成ブロックの行。
+ *
+ * 題材の仕様は生成ブロックの印を持たないので、生成テストの `@tc` に当たる行は仕様に書かれない。生成が出した行(`- id: TC-…`)を、
+ * その仕様ファイルを持つ仕様の宣言として台帳に足す(製品なら印のある仕様にこの行が書かれ、台帳に載る)。
+ */
+function tcEntriesOf(inputs: GenerateInputs, byFile: ReadonlyMap<string, readonly FileSection[]>): readonly TcRegistryEntry[] {
+  const declared = collectTcEntries({
+    actions: inputs.actions ?? null,
+    queries: inputs.queries ?? null,
+    screens: inputs.screens ?? null,
+    dataTables: inputs.dataTables ?? null,
+    notifications: inputs.notifications ?? null,
+    jobs: inputs.jobs ?? null,
+    auth: inputs.auth ?? null,
+    guarantees: inputs.guarantees ?? null,
+    frameworkGuarantees: null,
+    external: inputs.external ?? null,
+    usecases: inputs.usecases ?? null,
+  });
+  const specs = specsByFile(inputs);
+  const written: TcRegistryEntry[] = [];
+  for (const [file, sections] of byFile) {
+    const spec = specs.get(file);
+    if (spec === undefined) continue;
+    for (const section of sections) {
+      for (const match of section.content.matchAll(/^\s*- id: (TC-[A-Za-z0-9_-]+)/gmu)) {
+        written.push({
+          tcId: match[1] ?? '',
+          ...spec,
+          specIds: [],
+          implementation: { raw: '', file: '', testName: '' },
+          location: { file },
+          specFile: file,
+        });
+      }
+    }
+  }
+  return [...declared, ...written];
+}
+
+/**
+ * 全生成器を実行して一時ツリーへ書き出す。
+ *
+ * 入力の作り方は `cli/generate-docs.ts` と同じである(同じ事実の入力口を 1 つに保つため)。
+ * ハンドブックが写す「実装の実物」(`book`)だけは、fixture に app の実装が無いので空にする。
+ *
+ * @param root 一時ツリーのルート
+ * @param roots その題材が宣言した根
+ * @param domainRoot ドメイン仕様の木の絶対パス
+ * @param findings verify の全 Finding(CLI と同じく警告を章へ配る)
+ * @param extensionLedger 拡張候補の台帳(CLI と同じく警告の区分に使う)
+ * @param scope 実装の範囲の宣言と持ち主の一覧(CLI と同じ絞り方 `filterGeneratedByScope` に渡す)
+ * @returns 書き出したファイル(リポジトリルート相対)と、標識の置き場の問題
+ */
+function generate(
+  root: string,
+  roots: ProductRoots,
+  domainRoot: string,
+  findings: readonly Finding[],
+  extensionLedger: ExtensionLedgerModel,
+  scope: ScopeInput,
+): GenerateOutcome {
+  const { model } = loadSpecModel(domainRoot, { repoRoot: root });
+  if (model === null) return { written: [], placementProblems: [], generatedBy: new Map(), dropped: [], scopeMarks: new Map(), tcEntries: [], dependencyFindings: [] };
+  const inputs = readInputs(root, roots);
   // 章の描き方・仕様の生テキスト・検証の警告の載せ方は CLI と同じ 1 本(completeGenerateContext)。
   // 通し実行が実 CLI と違う章の描き方で緑になる穴を作らないため、2 周回さず 1 周で書き出しと検査の両方を見る。
   const ctx = completeGenerateContext(root, roots, TEST_PLATFORM, TEST_LAYOUT, model, inputs, findings, mutationReportOfContext, undefined, extensionLedger);
@@ -784,12 +953,29 @@ function generate(
   if (unfrozen.length > 0) throw new Error(`凍結の関所: ${unfrozen.map((refusal) => `${refusal.file}: ${refusal.reason}`).join(' / ')}`);
   // 標識の置き場の検査も CLI と同じ 1 本(placementProblemsOf)で、書き出す章そのものに対して回す。
   const placementProblems = placementProblemsOf(byFile, model, ctx);
-  const generatedBy = new Map([...owners].map(([file, ids]) => [file, [...ids].sort().join('+')]));
-  return { written: applyGeneratedSections(byFile, root, { check: false, trees: writableTreesOf(roots, { ownFrameworkTree: false }) }).written, placementProblems, generatedBy };
+  // ここまでは絞る前の全部の出力に回す(CLI と同じ。範囲が生成器の欠陥を隠さない)。絞るのは書き出しの直前で、頼る辺は絞った後の出力に見る。
+  // CLI と同じ 1 本の入口(印の契約・絞り・頼る辺)。頼る辺の error は throw されるので、通し実行は findings に直して持つ(何も書かない)
+  let filtered: { readonly kept: ReadonlyMap<string, readonly FileSection[]>; readonly dropped: readonly string[] } = { kept: byFile, dropped: [] };
+  let dependencyFindings: readonly Finding[] = [];
+  if (scope.tools !== null) {
+    try {
+      filtered = scope.tools.composeGenerationScope(byFile, scope.implemented, scope.owners, roots);
+    } catch (error) {
+      if (!(error instanceof scope.tools.GenerationDependencyError)) throw error;
+      dependencyFindings = error.findings;
+      filtered = { kept: new Map(), dropped: [] };
+    }
+  }
+  const generatedBy = new Map([...owners].filter(([file]) => filtered.kept.has(file)).map(([file, ids]) => [file, [...ids].sort().join('+')]));
+  const scopeMarks = new Map([...byFile].map(([file, sections]) => [file, sections[0]?.scope] as const));
+  const extra = { dropped: filtered.dropped, scopeMarks, tcEntries: tcEntriesOf(inputs, byFile), dependencyFindings };
+  if (dependencyFindings.length > 0) return { written: [], placementProblems, generatedBy, ...extra };
+  const written = applyGeneratedSections(filtered.kept, root, { check: false, trees: writableTreesOf(roots, { ownFrameworkTree: false }) }).written;
+  return { written, placementProblems, generatedBy, ...extra };
 }
 
 /** 生成 TS の型検査に使う tsconfig(app/tsconfig.json の判定を写したもの)。 */
-function tsconfigFor(root: string): string {
+function tsconfigFor(root: string, everything: boolean): string {
   return JSON.stringify(
     {
       compilerOptions: {
@@ -805,6 +991,7 @@ function tsconfigFor(root: string): string {
         forceConsistentCasingInFileNames: true,
         isolatedModules: true,
         verbatimModuleSyntax: true,
+        jsx: 'preserve',
         skipLibCheck: true,
         noEmit: true,
         // 受信の配線は `process.env` から鍵を読む(app/tsconfig.json と同じ土俵に揃える)。
@@ -816,7 +1003,9 @@ function tsconfigFor(root: string): string {
         baseUrl: root,
         paths: { '@/*': ['app/src/*'] },
       },
-      include: [
+      include: everything
+        ? ['app/src/**/*.ts', 'app/src/**/*.tsx', `app/${SERVER_ONLY_DECLARATION}`]
+        : [
         'app/src/domain/generated/**/*.ts',
         // 生成物は `domain/generated/**` の外にも出る。受信口とその配線は**手書きの層を
         // 1 つも参照しない**(アダプタだけが手書きで、その口はここが最小の実装を置く)ので、
@@ -855,9 +1044,9 @@ function tsconfigFor(root: string): string {
  * @param root 一時ツリーのルート
  * @returns 型エラーの有無と `tsc` の出力
  */
-function typecheckGenerated(root: string): TypecheckResult {
+function typecheckGenerated(root: string, everything: boolean): TypecheckResult {
   const configPath = path.join(root, 'tsconfig.samples.json');
-  writeFileSync(configPath, tsconfigFor(root));
+  writeFileSync(configPath, tsconfigFor(root, everything));
   // 型検査の道具は**自分のパッケージの `typescript`**(名前で解く。住所の綴りを持たない)。
   const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
   try {

@@ -45,6 +45,7 @@ norms: [PRIN-0002, PRIN-0003, PRIN-0005, PRIN-0007, PRIN-0008]
   - 生成時に前提が破れていたら、それは**仕様の問題ではなく検査の穴**である。唯一の出口は `lib/kernel/generator-precondition.ts` の `preconditionFailure(検査器ID, 問題[])` で、**その前提を先に見るべき検査器の ID を示して**止める(CLI が verify と同じ字面で印字する)。直し方は「示した検査器に判定を足す」であり、これが読めるようにするための宣言である。
   - 可能なら**型で除く**ほうが上である(例: 複合 RPC に渡せない供給元を `Exclude` で落とし、生成器の switch を網羅にして既定の枝を持たせない)。
   - 執行: `npm run lint`(`legacy/spec-tools/lib/generate/**` の `ThrowStatement` を禁止)。例外は「書き方の例」の章だけで、あれは入力が仕様モデルではなく**リポジトリの実ファイル**であり、失敗は仕様の問題ではなく鮮度エラーである([code-examples.md](./code-examples.md))。
+- **すべきこと: 実装の木の `roots.generated` の外へ書く生成器は、section に持ち主の印を付ける。** 実装の範囲(`implemented`)を宣言した製品で `generate` が出力を絞れるように、`roots.app` の下で `roots.generated` の外へ書く section は `lib/gen-kit/scope-mark.ts` の関数で印を付ける: 仕様の持ち主のものは `ownedBy`(検査の `absentFor` と同じ `ScopeOwner`・同じ id。生成テストでは、検査がその test case の持ち主に使う id と同じにする)、前提にする別の持ち主があれば `requiring`、持ち主を持たず使う側の種類が範囲に入るときだけ要る支えは `supportFor`、仕様の側に持ち主を引けない 1 件ごとの生成物は `ownerless`。印は内容に書かない(section の別の欄で、書き出しは読まない)ので、キーが無い製品の出力は変わらない。**印の無い section は、範囲を宣言していなくても止める**(付け忘れを黙って通さない)。持ち主を引く検索が空振りしたときは `preconditionFailure` で止める(仕様の問題ではなく検査の穴として名指す)。この規約の執行は、絞る関数(`lib/scope/generation.ts`)の契約の検査と、6 題材の生成物が出す file の import の閉包を見る test(`__tests__/helpers/import-closure.ts` の `importClosure`。コメントの中の指定は数えず、知らない裸のパッケージは拒む)が受け持つ。届く範囲は 6 題材と demo が通す生成器の分岐までで、印の無い分岐は製品の `generate` で止まる(known gaps)。
 
 ### 層の表(`lib/**` の依存の向き)
 

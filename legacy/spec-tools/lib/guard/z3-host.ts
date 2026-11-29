@@ -113,12 +113,14 @@ export class Z3Host {
   private admit(rest: Omit<Question, 'deadlineMs'>, deadlineMs: number): Promise<Answer> {
     if (this.ledger.blocked) return Promise.reject(new Error(BARRIER_MESSAGE));
     if (this.dead !== null) return Promise.reject(new Error(`${this.dead}。この問いは確かめていない`));
+    if (this.worker === null && this.ledger.settling) {
+      const epoch = this.epoch;
+      return this.ledger.settled().then(() => (this.epoch === epoch ? this.admit(rest, deadlineMs) : Promise.reject(new Error('Z3 のセッションを閉じた。この問いは確かめていない'))));
+    }
+    // 覚えを引くのは、普通の問いがソルバーへ送られる場所(上の待ちと見直しを通った後)だけ。確認待ちの間に答えを返すと、確認が失敗したとき取り消せない。
     const key = this.options.memo === true ? memoKey(rest) : null;
     const known = key === null ? undefined : this.memo.lookup(key);
-    if (known !== undefined) return Promise.resolve(known);
-    if (this.worker !== null || !this.ledger.settling) return this.submit(rest, deadlineMs, key);
-    const epoch = this.epoch;
-    return this.ledger.settled().then(() => (this.epoch === epoch ? this.admit(rest, deadlineMs) : Promise.reject(new Error('Z3 のセッションを閉じた。この問いは確かめていない'))));
+    return known !== undefined ? Promise.resolve(known) : this.submit(rest, deadlineMs, key);
   }
 
   private submit(rest: Omit<Question, 'deadlineMs'>, deadlineMs: number, key: string | null): Promise<Answer> {

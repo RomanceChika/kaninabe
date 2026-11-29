@@ -438,6 +438,23 @@ describe('宣言した根の役割が先: 実装の木の中に置いた、絞�
       expect(outOfScopePresent(full, kept, () => true).map((finding) => finding.location.file)).toEqual([ACTION_ENTRY]);
     });
 
+    it('生成物の根を包む位置(生成物の根の親)に宣言しても、役割は一致する: 生成物の根の下も、親の下も印を持たず残り、印を付ければどちらも誤りで名指す', () => {
+      const parent = 'app/src/domain';
+      const declared: DeclaredRoots = { ...DECLARED, [name]: parent };
+      const underGenerated = `${DECLARED.generated}/rules.ts`;
+      const underParent = `${parent}/note.ts`;
+
+      const kept = composeGenerationScope(filesOf([underGenerated, [plain()]], [underParent, [plain()]], [ACTION_ENTRY, [ownedBy(CHECKOUT, plain())]]), NOTHING, UNIVERSE, declared).kept;
+      expect(kept.has(underGenerated) && kept.has(underParent)).toBe(true);
+
+      for (const file of [underGenerated, underParent]) {
+        const error = thrown(() => composeGenerationScope(filesOf([file, [ownedBy(CHECKOUT, plain())]]), NOT_DECLARED, UNIVERSE, declared));
+
+        expect(namedFiles(error)).toEqual([file]);
+        expect(error.problems[0]?.reason).toContain('絞らない木');
+      }
+    });
+
     it('名前が前方一致するだけの別の木は、その役割ではなく、実装の木の規則の下にある', () => {
       const other = `${inAppDir(name)}-extra/x.ts`;
       const error = thrown(() => composeGenerationScope(filesOf([other, [plain()]]), NOT_DECLARED, UNIVERSE, onlyInApp(name)));

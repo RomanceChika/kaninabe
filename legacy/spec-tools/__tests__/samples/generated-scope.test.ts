@@ -28,6 +28,7 @@ import { classifyHandWritten, foundationFilesOf, type HandWrittenKeys } from '..
 import { handWrittenKeysOf } from '../../lib/generate/render/hand-written-keys.js';
 import { layoutModule, layoutPath } from '../../lib/model/product/layout.js';
 import { tcOwnerOf } from '../../lib/testcase/owner.js';
+import { z3Stats } from '../../lib/guard/z3.js';
 import { importRefusal } from '../helpers/closed-world.js';
 import { importClosure, matchEmitted, type ImportClosure } from '../helpers/import-closure.js';
 import { TEST_LAYOUT, TEST_VERIFY_INPUTS } from '../helpers/platform.js';
@@ -382,5 +383,15 @@ describe('生成が頼る辺(requires)を、題材の書き換えで通し実行
 
     expect(run.dependencyFindings).toEqual([]);
     expect(cronTest(run)).toBeUndefined();
+  });
+});
+
+// 同じ問いを何十回も流すこの file は、答えの記憶が無いと worker の割当を使い切って入れ替えを繰り返し、入れ替えの後にネイティブの落ち方が出た
+// (known-gaps)。記憶が効いていれば、この file の間に worker の入れ替えは 1 度も起きない。これが file の最後のテスト。
+// 絞り込み(`-t`)で走らせても真である(走った分では入れ替えが起きない)ので、条件は付けない。記憶が既定で効いていること自体は `z3-memo-default.test.ts` が見る
+// (記憶が無ければ、この file の通し実行は worker を入れ替えて、このテストが赤になる)。
+describe('Z3 の worker(この通し実行の全体で 1 つの host)', () => {
+  it('worker の入れ替えは 0 回', () => {
+    expect(z3Stats().replaced).toBe(0);
   });
 });

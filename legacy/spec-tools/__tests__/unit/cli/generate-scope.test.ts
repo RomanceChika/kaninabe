@@ -316,6 +316,26 @@ describe('印の契約の違反は、何も書かずに止める(絞らない木
   }, SLOW);
 });
 
+describe('生成物の根を絞らない木の下に宣言した製品(どちらも印を持たず、役割が一致する)', () => {
+  it.each([{ ids: null }, { ids: [] }] as const)(
+    '範囲 $ids: book: docs/book の下に generated: docs/book/data を置いても、generate は成功し、生成物がそこへ出て、続く --check も緑',
+    ({ ids }) => {
+      const root = tree(`scope-gen-under-book-${ids === null ? 'none' : 'empty'}`, ids);
+      // 実装の木を持たない製品(`app` を宣言しない)では、生成物の根の置き場に配置の制約が無く、book の下に置ける。
+      editFile(root, PRODUCT_DECL_FILE, (text) => text.replace('generated: app/src/domain/generated', 'generated: docs/book/data').replace(/\n  app: app\n/u, '\n'));
+
+      const run = generate(root);
+
+      expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
+      expect(run.stderr).not.toContain('生成器の印の誤りです');
+      expect(filesOf(root).filter((file) => file.startsWith('docs/book/data/')).length).toBeGreaterThan(0);
+      const check = generate(root, '--check');
+      expect(check.status, `${check.stdout}${check.stderr}`).toBe(0);
+    },
+    SLOW,
+  );
+});
+
 describe('取り残しの検出は絞る前の全部の出力に対して行う', () => {
   /** 計算値の例の表を持つ題材(expenses)の写し。例の表のテストは生成テストの置き場 `computes` の下に出る。 */
   function expensesTree(label: string, ids: readonly string[]): string {

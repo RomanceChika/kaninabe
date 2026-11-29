@@ -14,6 +14,7 @@ import type { SpecModel } from '../../model/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import { specPath } from '../../model/product/paths.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedByScreen } from './scope-owners.js';
 import type { BodyModules } from '../body-modules.js';
 import { barLines, rowsLines } from './platform-parts-bar.js';
 import { readLines } from './platform-parts-read.js';
@@ -34,8 +35,9 @@ export const platformPartsGenerator: DocGenerator = {
       const origin = screenPartOriginOf(ctx, byName, plan, '認証基盤の操作の部品', 'S20');
       const file = screenPartFile(ctx, plan.file, origin);
       if (file === null) continue;
-      const spec = specPath(ctx.roots, `frontend/screens/${byName.get(plan.screen)?.relPath ?? ''}`);
-      sections.push({ file, content: render(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true });
+      const screen = byName.get(plan.screen);
+      const spec = specPath(ctx.roots, `frontend/screens/${screen?.relPath ?? ''}`);
+      sections.push(ownedByScreen(screen, { file, content: render(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true }));
     }
     return sections;
   },

@@ -35,6 +35,8 @@ import type { ProductLayout } from '../../model/product/layout.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { placedModule, placedPath } from '../layout-placement.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
+import { EXTERNAL_CATALOG_ID } from '../../model/external/parse-external.js';
 import type { BodyModules } from '../body-modules.js';
 import type { ConfigVariableDecl } from '../../model/config/types.js';
 import { RUNTIME_INBOUND_MODULE, RUNTIME_INBOUND_SIGNATURE_MODULE, RUNTIME_ROUTE_GUARD_MODULE, RUNTIME_SECRET_MODULE } from './runtime-modules.js';
@@ -84,9 +86,11 @@ export const inboundRouteGenerator: DocGenerator = {
         const routeFile = inboundRouteFileOf(integration, ctx.layout, ctx.roots);
         const compositionModule = inboundCompositionModuleOf(integration, ctx.layout);
         const modules = bodyModulesOf(ctx, { what: `外部連携 ${integration.id} の受信の配線`, location: integration.location });
+        // 持ち主 = 外部連携のカタログ(カタログ単位。X4 と同じ id)。
+        const owner = { kind: 'catalog', id: EXTERNAL_CATALOG_ID } as const;
         return [
-          { file: compositionFile, content: renderComposition(integration, catalog.location.file, ctx.platform, modules, ctx.config?.catalog?.variables ?? []), wholeFile: true },
-          { file: routeFile, content: renderRoute(integration, catalog.location.file, compositionModule), wholeFile: true },
+          ownedBy(owner, { file: compositionFile, content: renderComposition(integration, catalog.location.file, ctx.platform, modules, ctx.config?.catalog?.variables ?? []), wholeFile: true }),
+          ownedBy(owner, { file: routeFile, content: renderRoute(integration, catalog.location.file, compositionModule), wholeFile: true }),
         ];
       });
   },

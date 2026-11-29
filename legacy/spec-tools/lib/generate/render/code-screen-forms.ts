@@ -23,6 +23,11 @@ import { renderScreenFormBody } from './screen-form-body.js';
 import { buildScreenForms } from './screen-form-plan.js';
 import { hasGeneratedParts } from './screen-read-plan.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedByScreen } from './scope-owners.js';
+import { supportFor } from '../../gen-kit/scope-mark.js';
+
+/** 共有のファイルを使う側(画面の部品。実装の範囲の印で、画面が範囲に入るときだけ要る支え)。 */
+const SCREEN_CONSUMERS = [{ kind: 'screen' }] as const;
 
 /**
  * 全画面の `kind: form` の部品からフォームを生成するジェネレーター。
@@ -48,15 +53,15 @@ export const screenFormsGenerator: DocGenerator = {
       const file = screenPartFile(ctx, plan.file, origin);
       if (file === null) continue;
       const spec = specPath(ctx.roots, `frontend/screens/${screen?.relPath ?? ''}`);
-      sections.push({ file, content: renderScreenFormBody(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true });
+      sections.push(ownedByScreen(screen, { file, content: renderScreenFormBody(plan, spec, bodyModulesOf(ctx, origin)).join('\n'), wholeFile: true }));
     }
     // 共有のファイル(既定のスタイル・競合の表示の部品)は、特定の画面の持ち物ではない。置き場を決められないときの出どころは先頭の画面に寄せる。
     const sharedOrigin = (what: string): ScreenPartOrigin => ({ what, location: screens.screens[0]?.location ?? { file: 'screens' } });
     const css = screenPartFile(ctx, SCREEN_DEFAULT_CSS_FILE, sharedOrigin('画面の部品の既定のスタイル'));
-    if (css !== null) sections.push({ file: css, content: renderScreenDefaultCss(), wholeFile: true });
+    if (css !== null) sections.push(supportFor(SCREEN_CONSUMERS, { file: css, content: renderScreenDefaultCss(), wholeFile: true }));
     // 競合の表示の部品も、既定のスタイルと同じく 1 枚だけここが書く(編集する表の行・更新フォーム・手書きのフォームが共有する)。
     const conflict = screenPartFile(ctx, FORM_CONFLICT_FILE, sharedOrigin('競合の表示の部品'));
-    if (conflict !== null) sections.push({ file: conflict, content: renderFormConflict(), wholeFile: true });
+    if (conflict !== null) sections.push(supportFor(SCREEN_CONSUMERS, { file: conflict, content: renderFormConflict(), wholeFile: true }));
     return sections;
   },
 };

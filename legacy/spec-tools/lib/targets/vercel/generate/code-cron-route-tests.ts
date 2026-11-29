@@ -39,6 +39,9 @@ import type { JobCatalogSpec, JobDecl } from '../../../model/job/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../../gen-kit/generator.js';
 import { CRON_ROUTE_WORDING } from '../../../messages/messages-cron.js';
 import { generatedHeader, toCamelCase, tsString } from '../../../gen-kit/code-emit.js';
+import { ownedBy, requiring } from '../../../gen-kit/scope-mark.js';
+import { GUARANTEE_CATALOG_ID } from '../../../model/guarantee/namespace.js';
+import { JOB_CATALOG_ID } from '../../../model/job/parse-jobs.js';
 import { placedModule, placedPath } from '../../../generate/layout-placement.js';
 import { testPlacerOf } from '../../../generate/render/test-placement.js';
 import type { Placement } from '../../../generate/layout-placement.js';
@@ -190,6 +193,7 @@ export const cronRouteTestsGenerator: DocGenerator = {
     if (place === null) return [];
     // 起動口の置き場(J2 が先に指す)を決めてから、テストファイル自身の置き場を決める(配置が欠けたとき、先に見るべき検査を先に名指す)。
     const content = renderFile(catalog, ctx, ctx.layout);
-    return [{ file: place(''), content, wholeFile: true }];
+    // 持ち主 = 保証台帳(`@spec guarantee-catalog`。Z1 と同じ id)。読み込む起動口はジョブカタログのものなので、それが先に範囲に入っている必要がある。
+    return [requiring([{ kind: 'catalog', id: JOB_CATALOG_ID }], ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, { file: place(''), content, wholeFile: true }))];
   },
 };

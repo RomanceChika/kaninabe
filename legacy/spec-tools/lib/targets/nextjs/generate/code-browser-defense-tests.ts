@@ -47,6 +47,12 @@ import { testPlacerOf } from '../../../generate/render/test-placement.js';
 import { entryDeclarationsOf, isCookieAuthenticatedOrigin, isMalformedEndpoint } from '../../../job/entry-declarations.js';
 import type { EntryDeclaration } from '../../../job/entry-declarations.js';
 import { BROWSER_DEFENSE_WORDING } from '../../../messages/messages-browser-defense.js';
+import { ownedBy, requiring } from '../../../gen-kit/scope-mark.js';
+import type { ScopeOwner } from '../../../kernel/scope-owner.js';
+import { AUTH_FLOW_ID } from '../../../model/auth/parse-auth.js';
+import { EXTERNAL_CATALOG_ID } from '../../../model/external/parse-external.js';
+import { GUARANTEE_CATALOG_ID } from '../../../model/guarantee/namespace.js';
+import { JOB_CATALOG_ID } from '../../../model/job/parse-jobs.js';
 import { exportedHttpMethods } from '../../../semantics/route-exports.js';
 import { RUNTIME_REQUEST_ORIGIN_MODULE, RUNTIME_ROUTE_GUARD_MODULE, RUNTIME_ROUTE_ISOLATION_MODULE } from '../../../generate/render/runtime-modules.js';
 import type { HttpMethod } from '../../../semantics/route-exports.js';
@@ -117,6 +123,29 @@ function guardedRoutes(ctx: GenerateContext): readonly GuardedRouteRow[] {
       seen.add(route);
       return exportedHttpMethods(route, source).map((method) => ({ decl, module: placedModule(ctx.layout, entryOf(decl)), method }));
     });
+}
+
+/** 口の宣言の出どころ → その宣言を持つカタログ(実装の範囲の印。受信口と送信の連携の口は外部連携、認証の口は認証フロー、Cron の口はジョブ)。 */
+function catalogOwnerOfOrigin(origin: EntryDeclaration['origin']): ScopeOwner {
+  switch (origin) {
+    case 'job':
+      return { kind: 'catalog', id: JOB_CATALOG_ID };
+    case 'inbound':
+    case 'external_endpoint':
+      return { kind: 'catalog', id: EXTERNAL_CATALOG_ID };
+    case 'auth_callback':
+    case 'auth_start':
+    case 'auth_logout':
+      return { kind: 'catalog', id: AUTH_FLOW_ID };
+    default:
+      return origin satisfies never;
+  }
+}
+
+/** このテストが `import()` で読む口(cookie で認証する口と出口の関所の口)の持ち主のカタログ(重複なし・宣言の並び)。 */
+function loadedEntryCatalogs(ctx: GenerateContext): readonly ScopeOwner[] {
+  const owners = [...cookieRoutes(ctx).map((route) => route.decl.origin), ...guardedRoutes(ctx).map((row) => row.decl.origin)].map(catalogOwnerOfOrigin);
+  return owners.filter((owner, index) => owners.findIndex((other) => other.id === owner.id) === index);
 }
 
 /** 口の置き場の主張(配置の `http-entry`)。 */
@@ -362,6 +391,7 @@ export const browserDefenseTestsGenerator: DocGenerator = {
     const place = testPlacerOf(ctx.layout, ctx.roots, 'browser-defense-test', { what: 'ブラウザ側の守りの見張りテスト', location: PROFILE_LOCATION });
     if (place === null) return [];
     const file = place('');
-    return [{ file, content: renderFile(ctx, file), wholeFile: true }];
+    // 持ち主 = 保証台帳(`@spec guarantee-catalog`。Z1 と同じ id)。読み込む口を持つカタログは先に範囲に入っている必要がある。
+    return [requiring(loadedEntryCatalogs(ctx), ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, { file, content: renderFile(ctx, file), wholeFile: true }))];
   },
 };

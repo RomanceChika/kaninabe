@@ -13,7 +13,7 @@
 
 import type { Finding } from '../../kernel/finding.js';
 import type { TcRegistryEntry } from '../../testcase/types.js';
-import { checkTestCaseTrace, groupByTcId } from '../../testcase/index.js';
+import { checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
 import { collectDomainSpecIds } from '../../semantics/domain-spec-ids.js';
 import type { UsecaseInput } from '../derive.js';
 import { usecaseFinding, type UsecaseContext, type UsecaseVerifier } from '../verifier.js';
@@ -45,7 +45,7 @@ export const testTraceVerifier: UsecaseVerifier = {
     const testFiles = new Set(tests.testFiles);
     return [
       ...findings,
-      ...entries.flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, VERIFIER_ID, { kind: 'usecase', id: entry.specId })),
+      ...entries.flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, VERIFIER_ID, tcOwnerOf(entry))),
     ];
   },
 };

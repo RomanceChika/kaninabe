@@ -24,6 +24,7 @@ import { writeGuarded, writeRefusalsOf, type WriteRefusal } from './write-gate.j
 import { sanitizeBookMarkdown } from './book-sanitize.js';
 import { childEnvOutsideRoot } from '../io/safe-path.js';
 import { currentTrusted, type TrustedHtml } from '../kernel/trusted-html.js';
+import type { GeneratedScope } from '../gen-kit/scope-mark.js';
 
 /** 1 ファイルぶんの生成セクション(複数の生成器が同じファイルへ書けるので配列)。 */
 export interface FileSection {
@@ -32,6 +33,8 @@ export interface FileSection {
   readonly wholeFile?: boolean;
   /** このセクションを出した生成器が登録した例外(省略は今の登録簿全体)。 */
   readonly trusted?: TrustedHtml;
+  /** 実装の範囲の印(出した生成器が付けたもの。書き出しは読まない)。 */
+  readonly scope?: GeneratedScope;
 }
 
 /** 適用結果(CLI のサマリ表示・鮮度チェックの終了コード判定に使う)。 */

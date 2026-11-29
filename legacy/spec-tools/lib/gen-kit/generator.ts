@@ -8,6 +8,12 @@
  * 出力形式について: 現在のレンダラーは Markdown + mermaid を出力するが、
  * 「どのファイルのどのマーカーに何を差し込むか」という本インターフェースは形式に依存しない。
  * 将来 HTML 直接生成に切り替える場合もレンダラーの差し替えだけで済む(ARCH-SP-0002)。
+ *
+ * @oversize 生成の文脈(`GenerateContext`)は、どの生成器も同じ 1 つの型から全仕様種の入力と配置の値を受け取る口で、欄ごとの「省略したときの意味」を
+ *   欄の隣に書いて 1 か所で読み通せるようにしている。欄を足す日にここだけを直せば、全生成器の入力が揃う。
+ * @split-review 文脈の欄と、生成された 1 件(`GeneratedSection`)・生成器の契約(`DocGenerator`)を別ファイルに割る案は、`DocGenerator.generate` の引数が文脈で、
+ *   生成器を書く人は 3 つを並べて読むので採らない(割ると契約が 2 枚に分かれ、欄の足し忘れが型の外に出る)。欄ごとに割る案は、欄の省略時の意味が
+ *   どれも「仕様がまだ無い」の同じ読みなので、1 枚で並んでいるほうが食い違いが見える。
  */
 
 import type { SpecModel } from '../model/types.js';
@@ -36,6 +42,7 @@ import type { ReadingBase } from '../semantics/reading-change.js';
 import type { MutationOutcome } from '../kernel/mutation-report.js';
 import type { PlatformProfile } from '../model/product/platform-profile.js';
 import type { ProductLayout } from '../model/product/layout-types.js';
+import type { GeneratedScope } from './scope-mark.js';
 
 /** ジェネレーターに注入される共有サービス(検証器の VerifyContext と同じ流儀)。 */
 export interface GenerateContext {
@@ -289,6 +296,8 @@ export interface GeneratedSection {
   readonly content: string;
   /** true = ファイル全体を生成物として全置換する。 */
   readonly wholeFile?: boolean;
+  /** 実装の範囲の印(生成の根の外の実装の木へ書くセクションが付ける。`scope-mark.ts` の関数だけが書く。内容には書かない)。 */
+  readonly scope?: GeneratedScope;
 }
 
 /** 全ジェネレーターが実装するインターフェース。 */

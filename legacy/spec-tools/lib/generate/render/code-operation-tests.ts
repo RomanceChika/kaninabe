@@ -18,6 +18,12 @@
  * 比べているのではない)。`generate:check` の対象に入れ、先頭に AUTO-GENERATED のヘッダを
  * 置く(実装側の生成物と同じ扱い)。`runner: manual` の操作には計画が無いのでテストも
  * 生成されず、手書きのままである。規約どおりファイル I/O はしない純粋関数。
+ *
+ * @oversize 場面の導出(`operationScenarios`)・生成器・テストファイル 1 本の描画が、同じ「操作 1 本の場面」の型を読み、期待を仕様から導く読みを 1 か所で
+ *   追えるようにしている。場面の形を変える日に、導出と描画の両方を同じファイルで見直せる。
+ * @split-review 導出(`operationScenarios`)を別ファイルに割る案は、`action-test-cases.ts` が導出だけを読むので成り立つが、描画が使う場面の型(`OperationScenarios`)と
+ *   描画の期待の写し(`expectation`)が導出の結果の形に直接依存し、型を片方に置くと値と型が往復するので採らなかった。描画の部品(MFA の行・期待の行)を割る案は、
+ *   どれも場面 1 本を受けて書く関数で、使い手がこのファイルだけなので割る境界にならない。
  */
 
 import type { SpecModel } from '../../model/types.js';
@@ -39,6 +45,7 @@ import { GENERATED_SUITE_SUFFIX, SCENARIO_TITLES } from '../../messages/messages
 import { specPath } from '../../model/product/paths.js';
 import { RUNTIME_TEMPLATE_MODULE } from './runtime-modules.js';
 import { mfaEnforced, scenarioMfaLines } from './mfa-entry.js';
+import { ownedByOp } from './scope-owners.js';
 
 /** 操作 1 本ぶんの場面(生成器と `action-test-cases.ts` が同じ導出を共有する)。 */
 export interface OperationScenarios {
@@ -113,7 +120,7 @@ export const operationTestsGenerator: DocGenerator = {
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
     const place = operationTestPlacerOf(ctx);
     if (place === null) return [];
-    return operationScenarios(model, ctx).filter((entry) => entry.scenarios.length > 0 || entry.property !== null).map((entry) => ({
+    return operationScenarios(model, ctx).filter((entry) => entry.scenarios.length > 0 || entry.property !== null).map((entry) => ownedByOp(ctx.actions, entry.op, {
       file: place(entry.op),
       content: renderTestFile(entry, bodyModulesOf(ctx, { what: `操作 ${entry.op} の生成ユニットテスト`, location: { file: entry.specFile } })),
       wholeFile: true,

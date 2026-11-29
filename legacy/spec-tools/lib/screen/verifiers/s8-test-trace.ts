@@ -19,7 +19,7 @@
 import type { Finding, ScreenContext, ScreenVerifier } from '../verifier.js';
 import { foreignBlocked, screenFinding } from '../verifier.js';
 import type { TcRegistryEntry } from '../../testcase/types.js';
-import { checkTestCaseTrace, groupByTcId } from '../../testcase/index.js';
+import { checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
 import type { ScreenInput } from '../../model/screen/types.js';
 import { collectScreenSpecIds } from '../spec-ids.js';
 
@@ -48,7 +48,7 @@ function matchAnnotations(input: ScreenInput): Finding[] {
   const testFiles = new Set(input.tests.testFiles);
   return input.registry
     .ofKind('screen_spec')
-    .flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'S8', { kind: 'screen', id: entry.specId }));
+    .flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'S8', tcOwnerOf(entry)));
 }
 
 /** spec_ids が実在する仕様を指しているか。 */

@@ -29,6 +29,8 @@ import { SESSION_COOKIE_NAME } from '@kaninabe/adapter-supabase-session/cookie-p
 import type { SpecModel } from '../../../model/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../../gen-kit/generator.js';
 import { generatedHeader, tsString } from '../../../gen-kit/code-emit.js';
+import { ownedBy } from '../../../gen-kit/scope-mark.js';
+import { EXTERNAL_CATALOG_ID } from '../../../model/external/parse-external.js';
 import { bodyModulesOf } from '../../../generate/body-modules.js';
 import { placedModule, placedPath } from '../../../generate/layout-placement.js';
 import { paidEntryUrls } from '../../../generate/render/code-paid-entries.js';
@@ -271,6 +273,7 @@ export const paidEntryTestsGenerator: DocGenerator = {
     const routes = paidRoutes(ctx);
     if (routes.length === 0) return [];
     const file = place('');
-    return [{ file, content: renderFile(ctx, routes), wholeFile: true }];
+    // 持ち主 = 外部連携のカタログ(`@spec external-catalog`。X4 と同じ id)。
+    return [ownedBy({ kind: 'catalog', id: EXTERNAL_CATALOG_ID }, { file, content: renderFile(ctx, routes), wholeFile: true })];
   },
 };

@@ -16,7 +16,7 @@ import type { Finding } from '../../kernel/finding.js';
 import type { SpecModel } from '../../model/types.js';
 import type { TcRegistry, TcRegistryEntry, TestAnnotation } from '../../testcase/types.js';
 import type { ScanWithFramework } from '../../testcase/index.js';
-import { checkTestCaseTrace, groupByTcId, ownerOf } from '../../testcase/index.js';
+import { checkTestCaseTrace, groupByTcId, ownerOf, tcOwnerOf } from '../../testcase/index.js';
 import { isUnderFrameworkTestRoots } from '../../io/framework-paths.js';
 import { collectDomainSpecIds } from '../../semantics/domain-spec-ids.js';
 import { GUARANTEE_CATALOG_ID } from '../../model/guarantee/namespace.js';
@@ -61,7 +61,7 @@ export function verifyGuaranteeTestTrace(
       const underFramework = isUnderFrameworkTestRoots(entry.implementation.file);
       const view = underFramework ? framework : product;
       // 仕組みの見張りテストの置き場の下を指す台帳の行は、仕組み自身の台帳と同じで、範囲では外れない(持ち主 null)。
-      const owner = underFramework ? null : { kind: 'catalog' as const, id: GUARANTEE_CATALOG_ID };
+      const owner = underFramework ? null : tcOwnerOf(entry);
       return view === null ? [] : checkTestCaseTrace(entry, view.byTcId.get(entry.tcId) ?? [], view.files, VERIFIER_ID, owner);
     }),
   ];

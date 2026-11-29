@@ -18,7 +18,7 @@
 import type { Finding, QueryVerifier } from '../verifier.js';
 import { queryFinding } from '../verifier.js';
 import type { TcRegistryEntry } from '../../testcase/types.js';
-import { checkTestCaseTrace, groupByTcId } from '../../testcase/index.js';
+import { checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
 import type { QueryInput, QuerySpec } from '../../model/query/types.js';
 import { collectKnownSpecIds } from '../spec-ids.js';
 
@@ -44,7 +44,7 @@ function matchAnnotations(input: QueryInput): Finding[] {
   const testFiles = new Set(input.tests.testFiles);
   return input.registry
     .ofKind('query_spec')
-    .flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'Q6', { kind: 'query', id: entry.specId }));
+    .flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'Q6', tcOwnerOf(entry)));
 }
 
 /** RLS を通る経路のテストが 1 つ以上あるか。 */

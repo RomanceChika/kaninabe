@@ -12,10 +12,11 @@
 
 import type { SpecModel } from '../../model/types.js';
 import { specPath } from '../../model/product/paths.js';
-import { computeExampleSets, computeExampleSpecIds, type ComputeExampleSet } from '../../semantics/compute-examples.js';
+import { computeExampleSpecIds, type ComputeExampleSet } from '../../semantics/compute-examples.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import { computeExampleTcIdOf } from './compute-examples-names.js';
 import { computeExampleTestPlacerOf } from './test-placement.js';
+import { computeExamplesByAction } from './scope-owners.js';
 
 /** 生成ブロックの印の名前。 */
 export const ACTION_COMPUTE_EXAMPLES_MARKER = 'action-compute-examples';
@@ -27,11 +28,7 @@ export const actionComputeExampleCasesGenerator: DocGenerator = {
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
     const place = computeExampleTestPlacerOf(ctx);
     if (place === null) return [];
-    const byOperation = new Map<string, ComputeExampleSet[]>();
-    for (const set of computeExampleSets(ctx.actions?.actions ?? [])) {
-      byOperation.set(set.op, [...(byOperation.get(set.op) ?? []), set]);
-    }
-    return [...byOperation.values()].flatMap((sets) => {
+    return computeExamplesByAction(ctx.actions?.actions ?? []).flatMap(({ sets }) => {
       const [first] = sets;
       if (first === undefined) return [];
       return [

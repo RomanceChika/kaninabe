@@ -15,6 +15,9 @@
 import type { SpecModel } from '../../../model/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../../gen-kit/generator.js';
 import { frozen } from '../../../gen-kit/frozen-constants.js';
+import { supportFor, type ConsumerKey } from '../../../gen-kit/scope-mark.js';
+import { AUTH_FLOW_ID } from '../../../model/auth/parse-auth.js';
+import { GUARANTEE_CATALOG_ID } from '../../../model/guarantee/namespace.js';
 import { DEEP_FREEZE_HELPER, docComment, generatedFile, generatedHeader, renderLiteral, tsString } from '../../../gen-kit/code-emit.js';
 import { bodyModulesOf } from '../../../generate/body-modules.js';
 import { placedPath } from '../../../generate/layout-placement.js';
@@ -25,6 +28,18 @@ import { NEXTJS_BROWSER_DEFENSE } from '../browser-defense.js';
 
 /** この生成器の ID(置き場の配置の `request-gate` の持ち主と同じ)。 */
 export const BROWSER_DEFENSE_GENERATOR_ID = 'code-browser-defense';
+
+/**
+ * リクエスト前段(`proxy.ts`)を使う側(実装の範囲の印。いずれかが範囲に入るときだけ要る支え)。画面・操作・ユースケースは要求をここで受け、
+ * 認証フローと保証台帳のテストはここを読む。手書きの `session-refresh` を import するので、使う側が 1 つも無い範囲では出さない。
+ */
+export const REQUEST_GATE_CONSUMERS: readonly ConsumerKey[] = [
+  { kind: 'screen' },
+  { kind: 'action' },
+  { kind: 'usecase' },
+  { kind: 'catalog', id: AUTH_FLOW_ID },
+  { kind: 'catalog', id: GUARANTEE_CATALOG_ID },
+];
 
 /** 生成物の置き場の中のファイル名(拡張子なし)。 */
 export const BROWSER_DEFENSE_MODULE_NAME = 'browser-defense';
@@ -165,7 +180,7 @@ export const browserDefenseGenerator: DocGenerator = {
     const gate = placedPath(ctx.layout, ctx.roots, { role: 'request-gate', what: 'リクエスト前段', location: PROFILE_LOCATION, verifier: 'S7' });
     return [
       { file: generatedFile(ctx.roots, `${BROWSER_DEFENSE_MODULE_NAME}.ts`), content: renderPolicy(profile), wholeFile: true },
-      { file: gate, content: renderRequestGate(profile, ctx), wholeFile: true },
+      supportFor(REQUEST_GATE_CONSUMERS, { file: gate, content: renderRequestGate(profile, ctx), wholeFile: true }),
     ];
   },
 };

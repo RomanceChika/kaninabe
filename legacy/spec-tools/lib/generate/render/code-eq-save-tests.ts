@@ -32,6 +32,7 @@ import { tsString } from '../../gen-kit/code-emit.js';
 import { specPath } from '../../model/product/paths.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { eqSaveTestPlacerOf } from './test-placement.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
 import { bodyModulesOf } from '../body-modules.js';
 import type { BodyModules } from '../body-modules.js';
 import { TEST_TO_ADAPTER_DIR } from '../../model/product/layout-body-imports.js';
@@ -110,11 +111,17 @@ export const eqSaveTestsGenerator: DocGenerator = {
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
     const place = eqSaveTestPlacerOf(ctx);
     if (place === null) return [];
-    return eqSaveTestSuites(model, ctx).map((suite) => ({
-      file: place(suite.usecase),
-      content: renderTestFile(suite, bodyModulesOf(ctx, { what: `ユースケース ${suite.usecase} の保存点の一致の証明`, location: { file: suite.specFile } })),
-      wholeFile: true,
-    }));
+    // 持ち主 = そのユースケース(テストケースが載る仕様。Y9 と同じ id)。
+    return eqSaveTestSuites(model, ctx).map((suite) =>
+      ownedBy(
+        { kind: 'usecase', id: suite.specId },
+        {
+          file: place(suite.usecase),
+          content: renderTestFile(suite, bodyModulesOf(ctx, { what: `ユースケース ${suite.usecase} の保存点の一致の証明`, location: { file: suite.specFile } })),
+          wholeFile: true,
+        },
+      ),
+    );
   },
 };
 

@@ -23,6 +23,8 @@ import { docComment, generatedFile, generatedHeader, toCamelCase, tsString } fro
 import { enforcedMfaScope, MFA_GUARD_MODULE, MFA_RESOLVER } from '../../model/auth/mfa.js';
 import type { MfaScope } from '../../model/auth/mfa.js';
 import { bodyModulesOf } from '../body-modules.js';
+import { ownedBy } from '../../gen-kit/scope-mark.js';
+import { AUTH_FLOW_ID } from '../../model/auth/parse-auth.js';
 import { appPlacedPath } from './app-placement.js';
 import { buildPlatformPlan, callArguments, projectionLines, tsTypeOf } from './platform-ops-plan.js';
 import type { PlatformOpPlan, PlatformPlan, PlatformShapePlan } from './platform-ops-plan.js';
@@ -48,17 +50,18 @@ export const platformOpsAppGenerator: DocGenerator = {
     const modules = bodyModulesOf(ctx, { what: '認証基盤の操作の入口と組み立ての根', location });
     return [
       { file: generatedFile(ctx.roots, `${PLATFORM_OPS_MODULE}.ts`), content: renderTypes(plan, location.file), wholeFile: true },
+      // 入口と組み立ての根の持ち主 = 認証フローのカタログ(型・スキーマの束は生成の根の中なので印を付けない)。
       ...plan.ops.flatMap((op): GeneratedSection[] => [
-        {
+        ownedBy({ kind: 'catalog', id: AUTH_FLOW_ID }, {
           file: appPlacedPath(ctx.layout, ctx.roots, { role: 'platform-op-entry', key: op.id, what: `認証基盤の操作 ${op.id} の Server Action`, location }),
           content: renderEntry(op, location.file, modules, mfa),
           wholeFile: true,
-        },
-        {
+        }),
+        ownedBy({ kind: 'catalog', id: AUTH_FLOW_ID }, {
           file: appPlacedPath(ctx.layout, ctx.roots, { role: 'platform-op-composition', key: op.id, what: `認証基盤の操作 ${op.id} の組み立ての根`, location }),
           content: renderComposition(op, location.file, modules, mfa),
           wholeFile: true,
-        },
+        }),
       ]),
     ];
   },

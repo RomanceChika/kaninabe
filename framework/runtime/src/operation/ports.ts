@@ -266,3 +266,4 @@ export interface DbPorts {
   readonly usecases: UsecaseRepository;
   readonly rpc: RpcCaller;
 }
+export type { Assurance, WireIdentity } from './actor/wire-identity';

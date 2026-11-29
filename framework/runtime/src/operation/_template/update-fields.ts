@@ -32,6 +32,8 @@ import type { ActorCommand, ActorProfile, ActorRoles } from './actor';
 import { rejectedRole } from './actor';
 import type { FactsLoaded } from './facts';
 import type { Conflict, InvariantViolated } from './outcome';
+import type { WireIdentity } from '../actor/wire-identity';
+import { sealIdentity } from '../actor/wire-identity';
 
 /**
  * 更新する値の集合。
@@ -142,6 +144,8 @@ export interface UpdateFieldsSpec<
     actorId: string | null,
     command: TCommand,
     effects: readonly string[],
+    /** 封じた実行者の識別(実行者 ID と編集の判断に使ったロール)。手書きのリポジトリの口へそのまま渡す。 */
+    identity: WireIdentity,
   ) => Promise<UpdateFieldsOutcome>;
   /** 判断時に読んだ事実から、後続の表示に必要な最小限の成功値を作る。 */
   readonly toResult: (facts: TFacts) => TResult;
@@ -225,7 +229,8 @@ export function updateFieldsOperation<
       }
     }
 
-    const outcome = await spec.persist(deps, facts, changes, command.actorId, command, effects);
+    const identity = sealIdentity({ actorId: command.actorId, roles: actorRoles, assurance: null });
+    const outcome = await spec.persist(deps, facts, changes, command.actorId, command, effects, identity);
 
     switch (outcome.kind) {
       case 'updated':

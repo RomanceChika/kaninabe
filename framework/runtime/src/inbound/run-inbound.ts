@@ -49,6 +49,8 @@
  */
 
 import type { CommitOutcome, RpcReturn } from '../operation/ports';
+import type { WireIdentity } from '../operation/actor/wire-identity';
+import { sealIdentity } from '../operation/actor/wire-identity';
 import { settle } from '../operation/ports';
 import { jsonResponse } from '../http/response.js';
 
@@ -113,6 +115,8 @@ export interface InboundRoute {
   readonly apply: (
     eventId: string,
     payload: Readonly<Record<string, unknown>>,
+    /** 実行者なし・ロールなしの識別(受信口に人のセッションは無い。署名の検証が通った本文だけがここへ来る)。 */
+    identity: WireIdentity,
   ) => Promise<CommitOutcome<RpcReturn>>;
 }
 
@@ -150,7 +154,8 @@ export async function runInbound(request: Request, route: InboundRoute): Promise
   if (payload === null) {
     return jsonResponse({ error: 'unreadable_body', integration: route.integration }, { status: 400 });
   }
-  const outcome = settle(route.integration, await route.apply(payload.eventId, payload.payload));
+  const identity = sealIdentity({ actorId: null, roles: [], assurance: null });
+  const outcome = settle(route.integration, await route.apply(payload.eventId, payload.payload, identity));
   if (outcome.kind === 'saved') return accepted(route, appliedOf(outcome.receipt.returned));
   if (outcome.kind === 'invariant_violated') {
     return jsonResponse(

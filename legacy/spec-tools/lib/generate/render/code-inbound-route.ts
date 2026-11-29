@@ -201,6 +201,8 @@ function renderComposition(
     ...(hmac ? [`import { verifyInboundSignature } from '${RUNTIME_INBOUND_SIGNATURE_MODULE}';`] : []),
     ...(readsStrongKey ? [`import { readServiceSecret } from '${RUNTIME_SECRET_MODULE}';`] : []),
     `import { createDbPorts } from '${modules.dbPorts()}';`,
+    "import { identityArgs } from '@kaninabe/adapter-postgrest';",
+    `import { rpcSignatures } from '${modules.generated('rpc-signatures')}';`,
     `import { create${integration.port} } from '${modules.sourceFile(integration.adapter)}';`,
     '',
     docComment([
@@ -233,8 +235,8 @@ function renderComposition(
     // 署名検証だけである(`by` に system を並べていることは X5 が仕様側で見ている)。
     // 効果(通知など)は生成された RPC の本体にあり、引数に載らない。要求した効果を追わない(`null`)と宣言する
     // (既定のまま呼ぶと受領が「効果を要求しなかった」空の配列になり、「積まなかった」と読めてしまう)。
-    '    apply: (eventId, payload) =>',
-    `      rpc.call(${tsString(rpc)}, { p_event_id: eventId, p_actor_id: null, p_payload: payload }, { tracksEffects: false }),`,
+    '    apply: (eventId, payload, identity) =>',
+    `      rpc.call(${tsString(rpc)}, identityArgs(rpcSignatures, ${tsString(rpc)}, { p_event_id: eventId, p_payload: payload }, identity), { tracksEffects: false }),`,
     '  };',
     '}',
     '',

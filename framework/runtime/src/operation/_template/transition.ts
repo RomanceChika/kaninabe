@@ -23,6 +23,8 @@ import type { ActorCommand, ActorProfile, ActorRoles } from './actor';
 import { rejectedRole } from './actor';
 import type { FactsLoaded } from './facts';
 import type { Conflict, InvariantViolated } from './outcome';
+import type { WireIdentity } from '../actor/wire-identity';
+import { sealIdentity } from '../actor/wire-identity';
 
 /**
  * 判断から書き込みまでの間に他者が状態を動かしたときの理由文字列。
@@ -108,6 +110,8 @@ export interface TransitionSpec<TDeps, TCommand extends ActorCommand, TFacts, TA
      * 違う答えを出しうる。
      */
     actorRoles: ActorRoles,
+    /** 封じた実行者の識別(実行者 ID と判断に使ったロール)。手書きのリポジトリの口(`callWithIdentity`)へそのまま渡し、`p_actor_*` は自分で書かない。 */
+    identity: WireIdentity,
   ) => Promise<TransitionOutcome<TApplied>>;
   /** 適用結果から、後続の表示に必要な最小限の成功値を作る。 */
   readonly toResult: (applied: TApplied) => TResult;
@@ -151,7 +155,8 @@ export function transitionOperation<TDeps, TCommand extends ActorCommand, TFacts
     }
 
     // ③④判断の結果をそのまま渡す。ここで to や effects を組み立て直さない（できない）。
-    const outcome = await spec.persist(deps, facts, decision, command.actorId, actorRoles);
+    const identity = sealIdentity({ actorId: command.actorId, roles: actorRoles, assurance: null });
+    const outcome = await spec.persist(deps, facts, decision, command.actorId, actorRoles, identity);
 
     switch (outcome.kind) {
       case 'applied':

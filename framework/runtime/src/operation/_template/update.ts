@@ -24,6 +24,8 @@ import { err, ok } from '@kaninabe/runtime/result';
 import type { ActorCommand, ActorProfile, ActorRoles } from './actor';
 import { rejectedRole } from './actor';
 import type { Conflict, InvariantViolated } from './outcome';
+import type { WireIdentity } from '../actor/wire-identity';
+import { sealIdentity } from '../actor/wire-identity';
 
 /**
  * 一括編集の対象の取り出し結果。
@@ -106,6 +108,8 @@ export interface UpdateSpec<TDeps, TCommand extends ActorCommand, TTarget, TCont
     deps: TDeps,
     targets: readonly TTarget[],
     actorId: string | null,
+    /** 封じた実行者の識別。ロールは全対象の解決結果の共通部分(並びは最初の対象のもの)である。 */
+    identity: WireIdentity,
   ) => Promise<UpdateOutcome<TWritten>>;
   /** 適用結果から、後続の表示に必要な最小限の成功値を作る。 */
   readonly toResult: (written: TWritten) => TResult;
@@ -132,6 +136,8 @@ export function updateOperation<TDeps, TCommand extends ActorCommand, TTarget, T
     // 読んだ周辺は鍵ごとに 1 回だけ引く。**読めなかったこと（`null`）も記憶する**ので、
     // 値ではなく「記憶があるか」で判定する（包んでいるのはそのためで、`undefined` は
     // 「まだ読んでいない」だけを意味する）。
+    // 全対象に共通のロール(最初の対象の並びのまま、あとの対象に無いものを落とす)。識別に封じる。
+    let common: readonly string[] | null = null;
     const contexts = new Map<string, { readonly value: TContext }>();
     for (const target of loaded.targets) {
       const key = spec.contextKey(target);
@@ -145,6 +151,7 @@ export function updateOperation<TDeps, TCommand extends ActorCommand, TTarget, T
       // 拒否に載せるロールは**この対象について判断に使った解決結果**から作る
       // （実行者IDから作り直すと、IDを持たない経路＝system の拒否が `anonymous` になる）。
       const actorRoles = spec.actorRoles(command.actorId, target, context, command.actorClaims);
+      common = common === null ? [...actorRoles] : common.filter((r) => actorRoles.includes(r));
       const decision = canWrite(spec.rules, {
         field: spec.field,
         actorRoles,
@@ -155,7 +162,8 @@ export function updateOperation<TDeps, TCommand extends ActorCommand, TTarget, T
       }
     }
 
-    const outcome = await spec.persist(deps, loaded.targets, command.actorId);
+    const identity = sealIdentity({ actorId: command.actorId, roles: common ?? [], assurance: null });
+    const outcome = await spec.persist(deps, loaded.targets, command.actorId, identity);
 
     switch (outcome.kind) {
       case 'updated':

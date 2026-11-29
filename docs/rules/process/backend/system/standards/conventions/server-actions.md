@@ -433,6 +433,14 @@ DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、*
 `params` は書き換えない。これらの断りは、**同期に投げず、拒否された Promise で返る**(`rpc` / `rpcOrThrow` /
 `callWithIdentity` / `callWithIdentityOrThrow` のどれも同じ)。
 
+**検査した値が、送る関数に渡す引数になるまで。** `params` は、自分の列挙できる欄と値を 1 度だけ写した写しを検査し、送る引数もその写しと、封じた識別から
+開いたロールだけから、**添字と欄名の代入で**組み立てる(`p_actor_roles` は開いたときの新しい配列で、封じた値の中の配列とは別物である)。封じてから開き、
+引数を組み立て、送る関数(transport)に渡すまでの道は、展開構文・反復子・`Object.entries` / `Object.fromEntries`・`Array.prototype` の
+`map` / `filter` / `concat` / `push` / `some` / `includes` / `indexOf` / `slice` / `flat` に頼らない。adapter のテストが、これらを敵対的な版
+(`Array.prototype[Symbol.iterator]` を含む)に差し替えた下で `identityArgs` / `callWithIdentity` / `callWithIdentityOrThrow` / 受信口と同じ形の呼び出し /
+`createUsecaseRepository` を走らせ、送る関数が受け取る引数の欄・順序・値が同じであることを確かめる。**これ以外の、同じ realm の組み込みの差し替え
+(`Object.keys`・`Object.defineProperty`・`Reflect` など)は脅威の範囲に入れず、確かめていない。**
+
 ```ts
 // operation: persist が identity を受け、リポジトリへそのまま渡す
 persist: (deps, facts, decision, _actorId, _roles, identity) =>

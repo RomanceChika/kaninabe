@@ -12,10 +12,14 @@
 import { describe, expect, it } from 'vitest';
 import { WireIdentityError } from '@kaninabe/runtime/actor';
 import { DbInfrastructureError } from '@kaninabe/runtime/ports';
+import type { WireIdentity } from '@kaninabe/runtime/ports';
 import { testIdentity } from '@kaninabe/runtime/testing/identity';
 import { createHandwrittenRpc, invariantResolverOf } from '../handwritten-rpc';
+import type { HandwrittenRpc } from '../handwritten-rpc';
 import type { IdentitySignatures } from '../identity-args';
+import { HOSTILE_PATCHES, underHostileGlobals } from '../../__tests__/fakes/hostile-globals';
 import { pgError, sourceOf } from '../../__tests__/fakes/rpc-source';
+import type { RpcSource } from '../rpc-outcome';
 
 // 製品の DB の型と同じく型の別名で書く(interface は添字の署名を持たないので口の制約に合わない)。
 type WidgetFunctions = {
@@ -241,5 +245,49 @@ describe('createHandwrittenRpc: 表を渡した口の rpc / rpcOrThrow', () => {
     await rpc.rpc('check_out_loan', { p_loan_id: 'L1', p_actor_id: 'u1', p_actor_roles: ['patron'] });
 
     expect(calls).toStrictEqual([{ name: 'check_out_loan', args: { p_loan_id: 'L1', p_actor_id: 'u1', p_actor_roles: ['patron'] } }]);
+  });
+});
+
+describe('createHandwrittenRpc: 送る引数の組み立てが、配列の反復と組み込みの差し替えに頼らない', () => {
+  const wireKeys = ['p_loan_id', 'p_actor_id', 'p_actor_roles'];
+
+  /** 差し替えの下で口を呼び、送る関数が受け取った引数と断りを返す(送る関数の呼び出しは、差し替えの下の同期の段で起きる)。 */
+  async function viaTransport(
+    call: (rpc: HandwrittenRpc<LoanFunctions>, identity: WireIdentity) => Promise<unknown>,
+  ): Promise<{ readonly received: Readonly<Record<string, unknown>> | null; readonly refusedBy: unknown }> {
+    let received: Readonly<Record<string, unknown>> | null = null;
+    const source = {
+      rpc: (_name: string, args: Readonly<Record<string, unknown>>) => {
+        received = args;
+        return Promise.resolve({ data: [{ id: 'L1' }], error: null });
+      },
+    } as unknown as RpcSource;
+    const rpc = createHandwrittenRpc<LoanFunctions>(source, resolver, { signatures });
+    let pending: Promise<unknown> | null = null;
+    let refusedBy: unknown = null;
+    underHostileGlobals(() => {
+      try {
+        pending = call(rpc, testIdentity({ actorId: 'u1', roles: ['patron', 'librarian'] }));
+      } catch (cause) {
+        refusedBy = cause;
+      }
+    });
+    try {
+      await pending;
+    } catch (cause) {
+      refusedBy = cause;
+    }
+    return { received, refusedBy };
+  }
+
+  it.each([
+    ['callWithIdentity', (rpc: HandwrittenRpc<LoanFunctions>, identity: WireIdentity) => rpc.callWithIdentity('check_out_loan', { p_loan_id: 'L1' }, identity)],
+    ['callWithIdentityOrThrow', (rpc: HandwrittenRpc<LoanFunctions>, identity: WireIdentity) => rpc.callWithIdentityOrThrow('check_out_loan', { p_loan_id: 'L1' }, identity)],
+  ])(`%s: 差し替え(${HOSTILE_PATCHES.join('・')})の下でも、送る関数が受け取る引数は欄も順序も値も同じである`, async (_name, call) => {
+    const { received, refusedBy } = await viaTransport(call);
+
+    expect(refusedBy).toBeNull();
+    expect(Object.keys(received as unknown as object)).toStrictEqual(wireKeys);
+    expect(received).toStrictEqual({ p_loan_id: 'L1', p_actor_id: 'u1', p_actor_roles: ['patron', 'librarian'] });
   });
 });

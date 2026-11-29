@@ -16,6 +16,9 @@ import { describe, expect, it } from 'vitest';
 import { WireIdentityError } from '@kaninabe/runtime/actor';
 import type { WireIdentity } from '@kaninabe/runtime/actor';
 import { testIdentity } from '@kaninabe/runtime/testing/identity';
+import { HOSTILE_PATCHES, underHostileGlobals } from '../../__tests__/fakes/hostile-globals';
+import { createRpcCaller } from '../rpc.caller';
+import type { RpcSource } from '../rpc-outcome';
 import { identityArgs } from '../identity-args';
 import type { IdentitySignatures, ParamsWithoutIdentity } from '../identity-args';
 
@@ -219,6 +222,69 @@ describe('identityArgs: 送る欄は検査した欄と同じである', () => {
 
     expect(reads).toBeLessThanOrEqual(1);
     expect(refused ? 'L1' : (sent as Record<string, unknown>)['p_loan_id']).toBe('L1');
+  });
+});
+
+describe('identityArgs: 送る引数の組み立てが、配列の反復と組み込みの差し替えに頼らない', () => {
+  const callerParams = { p_loan_id: 'L1', p_expected_status: 'requested' };
+  const wireKeys = ['p_loan_id', 'p_expected_status', 'p_actor_id', 'p_actor_roles'];
+
+  /** 差し替えの下で作った結果(断られたら理由を持つ)。 */
+  function underHostile(identity: WireIdentity | null): { readonly args: Readonly<Record<string, unknown>> | null; readonly refusedBy: unknown } {
+    let args: Readonly<Record<string, unknown>> | null = null;
+    let refusedBy: unknown = null;
+    underHostileGlobals(() => {
+      try {
+        args = identityArgs(signatures, 'check_out_loan', callerParams, identity ?? testIdentity({ actorId: 'u1', roles: ['patron', 'librarian'] }));
+      } catch (cause) {
+        refusedBy = cause;
+      }
+    });
+    return { args, refusedBy };
+  }
+
+  it(`差し替え(${HOSTILE_PATCHES.join('・')})の下でも、封じた識別から作った引数は欄も順序も値も同じである(識別を封じるところも差し替えの下で行う)`, () => {
+    const { args, refusedBy } = underHostile(null);
+
+    expect(refusedBy).toBeNull();
+    expect(Object.keys(args as object)).toStrictEqual(wireKeys);
+    expect(args).toStrictEqual({ ...callerParams, p_actor_id: 'u1', p_actor_roles: ['patron', 'librarian'] });
+  });
+
+  it('差し替えの下で、封じていた識別(差し替えの前に封じた)からも同じ引数になり、ロールは呼び出しごとの新しい配列である', () => {
+    const first = underHostile(librarian);
+    const second = underHostile(librarian);
+
+    expect(first.refusedBy).toBeNull();
+    expect(Object.keys(first.args as object)).toStrictEqual(wireKeys);
+    expect((first.args as Record<string, unknown>)['p_actor_roles']).toStrictEqual(['patron', 'librarian']);
+    expect((first.args as Record<string, unknown>)['p_actor_roles']).not.toBe((second.args as Record<string, unknown>)['p_actor_roles']);
+  });
+
+  it('受信口の配線と同じ形(識別を載せた引数を `createRpcCaller` の口へ渡す)でも、口(送る関数)が受け取る引数は同じである', async () => {
+    let received: Readonly<Record<string, unknown>> | null = null;
+    const source = {
+      rpc: (_name: string, args: Readonly<Record<string, unknown>>) => {
+        received = args;
+        return Promise.resolve({ data: [{ id: 'L1' }], error: null });
+      },
+    } as unknown as RpcSource;
+    const rpc = createRpcCaller(source, () => undefined);
+    const inbound = testIdentity({ actorId: null, roles: ['system'] });
+    let pending: Promise<unknown> | null = null;
+    let refusedBy: unknown = null;
+    underHostileGlobals(() => {
+      try {
+        pending = rpc.call('check_out_loan', identityArgs(signatures, 'check_out_loan', callerParams, inbound), { tracksEffects: false });
+      } catch (cause) {
+        refusedBy = cause;
+      }
+    });
+    await pending;
+
+    expect(refusedBy).toBeNull();
+    expect(Object.keys(received as unknown as object)).toStrictEqual(wireKeys);
+    expect(received).toStrictEqual({ ...callerParams, p_actor_id: null, p_actor_roles: ['system'] });
   });
 });
 

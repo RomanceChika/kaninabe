@@ -179,6 +179,90 @@ describe('Z3Host の答えの記憶(memo)', () => {
   });
 });
 
+/** 覚えた答えを作り、worker を手放す(`terminate()` は保留のまま)。手放したあとは、確認待ちはあるが障壁はまだ立たない窓になる。 */
+async function remembered(how: 'recycle' | 'abort') {
+  const fakes = hostWithFakes({}, { memo: true });
+  const { host, workers } = fakes;
+  const first = host.request(QUESTION);
+  if (workers[0] === undefined) throw new Error('worker が作られていない');
+  workers[0].terminateMode = 'defer';
+  if (how === 'recycle') {
+    workers[0].reply('sat', { values: MODEL, recycle: true, allocBytes: 2000 });
+    await first;
+  } else {
+    workers[0].reply('sat', { values: MODEL });
+    await first;
+    const other = host.request({ ...QUESTION, sources: ['(assert false)'] }).catch(() => undefined);
+    workers[0].fail('Aborted()', { aborted: true });
+    await other;
+  }
+  await flush();
+  return { ...fakes, old: workers[0] };
+}
+
+describe.each(['recycle', 'abort'] as const)('手放した worker の終了の確認を待つ間に来た、覚えのある問い(%s)', (how) => {
+  it('確認が済むまで決着しない(覚えがあっても、普通の問いと同じ待ちを通る)', async () => {
+    const { host, old } = await remembered(how);
+    let settled = false;
+    const again = host.request(QUESTION);
+    again.then(() => (settled = true), () => (settled = true));
+    await flush();
+
+    expect(settled).toBe(false);
+    old.finishTerminate();
+    await again;
+  });
+
+  it('確認できなければ、待っていた問いは障壁の error で終わり、覚えで済んだ数は増えない', async () => {
+    const { host, old } = await remembered(how);
+    const again = host.request(QUESTION);
+    await flush();
+
+    old.failTerminate(new Error('terminate が失敗した'));
+
+    await expect(again).rejects.toThrow(BARRIER);
+    expect(host.stats().remembered).toBe(0);
+  });
+
+  it('確認できれば、新しい worker を作らず覚えた答えが返り、ソルバーへ届いた数は増えない', async () => {
+    const { host, workers, old } = await remembered(how);
+    const solved = host.stats().solved;
+    const again = host.request(QUESTION);
+    await flush();
+
+    old.finishTerminate();
+
+    await expect(again).resolves.toEqual({ status: 'sat', values: MODEL });
+    expect(workers).toHaveLength(1);
+    expect(host.stats().solved).toBe(solved);
+    expect(host.stats().remembered).toBe(1);
+  });
+});
+
+describe('覚えのある問いも、普通の問いと同じ入口の検査を通る', () => {
+  it('範囲外の期限は、覚えがあっても error で、問いとして数えない', async () => {
+    const { host, workers } = hostWithFakes({}, { memo: true });
+    const first = host.request(QUESTION);
+    workers[0]?.reply('sat', { values: MODEL });
+    await first;
+
+    await expect(host.request({ ...QUESTION, deadlineMs: 0 })).rejects.toThrow('範囲外');
+    expect(host.stats()).toEqual({ asked: 1, remembered: 0, solved: 1, replaced: 0 });
+  });
+
+  it('確認待ちの間に shutdown でセッションを閉じたら、待っていた覚えのある問いも「閉じた」error で終わる', async () => {
+    const { host, old } = await remembered('recycle');
+    const again = host.request(QUESTION);
+    await flush();
+    const closing = host.shutdown().catch(() => undefined);
+
+    old.finishTerminate();
+    await closing;
+
+    await expect(again).rejects.toThrow('閉じた');
+  });
+});
+
 describe('Z3Host の統計: worker の入れ替えの数', () => {
   it('静止点の入れ替えと abort の直ちの入れ替えは数え、死亡は数えない', async () => {
     const recycled = hostWithFakes({}, { memo: true });

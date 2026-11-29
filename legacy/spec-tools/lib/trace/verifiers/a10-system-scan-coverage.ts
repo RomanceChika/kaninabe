@@ -25,7 +25,7 @@ import type { Finding, PartialInputTraceVerifier, PartialRun } from '../verifier
 import { traceFinding } from '../verifier.js';
 import { absentFor } from '../../kernel/scope-owner.js';
 import type { ActionTestCase, TcRegistryEntry } from '../../testcase/types.js';
-import { checkTestCaseTrace, groupByTcId } from '../../testcase/index.js';
+import { checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
 import type { ScanDecl, UnscannedDecl } from '../../model/trace/types.js';
 import type { TraceInput } from '../input.js';
 import { inputValue, unusableOf } from '../../kernel/input-state.js';
@@ -120,7 +120,7 @@ function scanTestCaseFindings(input: TraceInput): Finding[] {
   for (const scan of input.actions.scans) {
     for (const testCase of scan.testCases ?? []) {
       const entry = toRegistryEntry(scan, testCase);
-      findings.push(...checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'A10', { kind: 'scan', id: scan.event }));
+      findings.push(...checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'A10', tcOwnerOf(entry)));
     }
   }
   return findings;

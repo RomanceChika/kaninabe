@@ -16,7 +16,7 @@ export { COVERAGE_CLASS_HINTS } from './coverage.js';
 export { buildTcRegistry } from './registry.js';
 export { COVERAGE_CLASSES, SPEC_KIND_LIST, isCoverageClass } from './types.js';
 export { checkTestCaseTrace, groupByTcId } from './test-trace-match.js';
-export { ownerOf } from './owner.js';
+export { ownerOf, tcOwnerOf } from './owner.js';
 export type { LedgerOwner, OwnedTcRegistryEntry } from './owner.js';
 export { notRequestedFrameworkScan } from './types-scan-framework.js';
 export type { FrameworkScan, ScanScopeState, ScanWithFramework } from './types-scan-framework.js';

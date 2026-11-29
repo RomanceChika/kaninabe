@@ -12,7 +12,7 @@
 
 import type { PartialInputTraceVerifier, PartialRun } from '../verifier.js';
 import { dataTablesGap, type TraceInput } from '../input.js';
-import { checkTestCaseTrace, groupByTcId } from '../../testcase/index.js';
+import { checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
 import { checkTestSide } from './a6-orphans.js';
 
 /** A6: 仕様のテストケースとテストコードの `@tc` が双方向に一致するかを検証する。 */
@@ -34,7 +34,7 @@ function testTraceRun(input: TraceInput): PartialRun {
   const testFiles = new Set(input.tests.testFiles);
   const findings = input.registry
     .ofKind('action_spec')
-    .flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'A6', { kind: 'action', id: entry.specId }));
+    .flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, 'A6', tcOwnerOf(entry)));
   const side = checkTestSide(input, byTcId);
   const gap =
     side.unseen.length === 0

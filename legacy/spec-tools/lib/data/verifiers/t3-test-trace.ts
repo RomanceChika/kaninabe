@@ -22,7 +22,7 @@
 import type { Finding } from '../../kernel/finding.js';
 import type { SpecModel } from '../../model/types.js';
 import type { TestScanResult, TcRegistry, TcRegistryEntry } from '../../testcase/types.js';
-import { checkTestCaseTrace, groupByTcId } from '../../testcase/index.js';
+import { checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
 import { collectDomainSpecIds } from '../../semantics/domain-spec-ids.js';
 import type { DataTableSpec, DataTableSpecModel } from '../../model/data/types.js';
 import { layoutBaseDirPath } from '../../model/framework-base-dirs.js';
@@ -152,7 +152,7 @@ export function verifyDataTableTestTrace(
   return [
     ...findings,
     ...entries.flatMap((entry) =>
-      checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, VERIFIER_ID, { kind: 'table', id: entry.specId }),
+      checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], testFiles, VERIFIER_ID, tcOwnerOf(entry)),
     ),
   ];
 }

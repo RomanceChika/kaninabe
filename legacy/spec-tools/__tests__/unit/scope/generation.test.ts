@@ -37,6 +37,9 @@ import {
   outOfScopePresent,
   supportNeeded,
 } from '../../../lib/scope/generation.js';
+import { generationRootsOf } from '../../../lib/scope/generation-marks.js';
+import { UNTOUCHED_ROOT_NAMES } from '../../../lib/model/product/types.js';
+import type { DeclaredRoots } from '../../../lib/scope/generation.js';
 import { formatGenerationScopeSummary } from '../../../lib/scope/summary.js';
 
 const CHECKOUT: ScopeOwner = { kind: 'action', id: 'loan-checkout' };
@@ -52,7 +55,10 @@ const GHOST: ScopeOwner = { kind: 'action', id: 'ghost-action' };
 /** 持ち主の一覧(`scopeOwners` の結果の代わり)。GHOST は一覧に無い。 */
 const UNIVERSE: readonly ScopeOwner[] = [CHECKOUT, RETURN, ITEM_LIST, ITEMS, JOBS, AUTH, EXTERNAL, GUARANTEES];
 
-const ROOTS = { app: 'app', generated: 'app/src/domain/generated' } as const;
+/** 製品の宣言の根(`composeGenerationScope` が受ける。絞る側の根は入口が作る)。 */
+const DECLARED: DeclaredRoots = { app: 'app', generated: 'app/src/domain/generated', specs: 'docs/specs', book: 'docs/book', migrations: 'supabase/migrations', knowledge: null, previews: null };
+/** 絞る側が知る根(`filterGeneratedByScope` を単体で見る test だけが使う。入口と同じ作り口)。 */
+const ROOTS = generationRootsOf(DECLARED);
 
 const NOT_DECLARED: ProductImplemented = { declared: false };
 const NOTHING: ProductImplemented = { declared: true, ids: [] };
@@ -148,7 +154,7 @@ describe('印の無い section は絶対に落とさない', () => {
   it('実装の木を持たない製品(roots.app が null)では、印の無い section も全部残り、止めない', () => {
     const byFile = filesOf([ACTION_ENTRY, [plain()]], [SPEC_FILE, [plain()]]);
 
-    const result = filterGeneratedByScope(byFile, NOTHING, UNIVERSE, { app: null, generated: 'gen' });
+    const result = filterGeneratedByScope(byFile, NOTHING, UNIVERSE, generationRootsOf({ ...DECLARED, app: null, generated: 'gen' }));
 
     expect([...result.kept.keys()]).toEqual([ACTION_ENTRY, SPEC_FILE]);
   });
@@ -390,7 +396,72 @@ describe('実装の木の外(仕様・migration・roots.generated)に付いた�
   it('実装の木を持たない製品(roots.app が null)では、印がどこに付いていても止めない', () => {
     const byFile = filesOf([MIGRATION, [ownedBy(ITEMS, plain())]]);
 
-    expect(() => filterGeneratedByScope(byFile, NOTHING, UNIVERSE, { app: null, generated: 'gen' })).not.toThrow();
+    expect(() => filterGeneratedByScope(byFile, NOTHING, UNIVERSE, generationRootsOf({ ...DECLARED, app: null, generated: 'gen' }))).not.toThrow();
+  });
+});
+
+describe('宣言した根の役割が先: 実装の木の中に置いた、絞らない木の file', () => {
+  // 絞らない木(仕様の側・本・migration・知識・プレビュー)は**役割**で決まり、置き場では決まらない。実装の木の中に置いても、その役割の file が先に決まり、
+  // 実装の木の規則(全 section に印)はその残りにだけ当てる(`roots.generated` が実装の木の中にあっても絞らないのと同じ順序)。
+  // **一覧は唯一の定義 `UNTOUCHED_ROOT_NAMES`**: 表はこの一覧を回すので、根を足せばその根も試され、組み立てが 1 つ落とせば落ちる。
+  const inAppDir = (name: string): string => `app/in-${name}`;
+  /** `name` の根だけを実装の木の中に置いた宣言(ほかの絞らない木は実装の木の外か、持たない)。1 つずつ試すので、組み立てから 1 つ落とせばその根の行が落ちる。 */
+  const onlyInApp = (name: (typeof UNTOUCHED_ROOT_NAMES)[number]): DeclaredRoots => ({ ...DECLARED, [name]: inAppDir(name) });
+  /** 絞らない木の根の全部を実装の木の中に置いた宣言。 */
+  const IN_APP: DeclaredRoots = { ...DECLARED, ...Object.fromEntries(UNTOUCHED_ROOT_NAMES.map((name) => [name, inAppDir(name)])) };
+  const APP_MIGRATION = `${inAppDir('migrations')}/20260101000000_items.sql`;
+  const UNTOUCHED_SCOPES = [NOT_DECLARED, NOTHING, only('item-list'), only('loan-checkout', 'table-items')];
+
+  describe.each(UNTOUCHED_ROOT_NAMES)('根 %s を実装の木の中に宣言する', (name) => {
+    const file = `${inAppDir(name)}/x/file.md`;
+
+    it.each(UNTOUCHED_SCOPES)('印の無い file は、どの範囲でも残り、落ちず、止まらない(範囲 %j)', (scope) => {
+      const byFile = filesOf([file, [plain()]], [ACTION_ENTRY, [ownedBy(CHECKOUT, plain())]]);
+
+      const result = composeGenerationScope(byFile, scope, UNIVERSE, onlyInApp(name));
+
+      expect(result.kept.has(file)).toBe(true);
+      expect(result.dropped).not.toContain(file);
+    });
+
+    it('その木の file に印を付ければ、生成器の誤りで、file を名指す(絞らない木の誤り)', () => {
+      const error = thrown(() => composeGenerationScope(filesOf([file, [ownedBy(CHECKOUT, plain())]]), NOT_DECLARED, UNIVERSE, onlyInApp(name)));
+
+      expect(namedFiles(error)).toEqual([file]);
+      expect(error.problems[0]?.reason).toContain('絞らない木');
+    });
+
+    it('その木の file は、範囲の外の生成物の報告に載らない', () => {
+      const full = filesOf([file, [plain()]], [ACTION_ENTRY, [ownedBy(CHECKOUT, plain())]]);
+      const kept = composeGenerationScope(full, NOTHING, UNIVERSE, onlyInApp(name)).kept;
+
+      expect(outOfScopePresent(full, kept, () => true).map((finding) => finding.location.file)).toEqual([ACTION_ENTRY]);
+    });
+
+    it('名前が前方一致するだけの別の木は、その役割ではなく、実装の木の規則の下にある', () => {
+      const other = `${inAppDir(name)}-extra/x.ts`;
+      const error = thrown(() => composeGenerationScope(filesOf([other, [plain()]]), NOT_DECLARED, UNIVERSE, onlyInApp(name)));
+
+      expect(namedFiles(error)).toEqual([other]);
+    });
+  });
+
+  it('根の全部を実装の木の中に宣言しても、印の無い絞らない木の file は全部残る', () => {
+    const files = UNTOUCHED_ROOT_NAMES.map((name) => `${inAppDir(name)}/x.md`);
+    const byFile = filesOf(...files.map((file): [string, readonly ReturnType<typeof plain>[]] => [file, [plain()]]), [ACTION_ENTRY, [ownedBy(CHECKOUT, plain())]]);
+
+    const result = composeGenerationScope(byFile, NOTHING, UNIVERSE, IN_APP);
+
+    expect(files.every((file) => result.kept.has(file))).toBe(true);
+  });
+
+  it('印の無い section の誤りは、本当に印の無い生成器の section で固定する(実装の木の中・宣言した根の外・生成物の根の外)', () => {
+    for (const scope of [NOT_DECLARED, NOTHING]) {
+      const error = thrown(() => composeGenerationScope(filesOf([ACTION_ENTRY, [plain()]], [APP_MIGRATION, [plain()]]), scope, UNIVERSE, IN_APP));
+
+      expect(namedFiles(error)).toEqual([ACTION_ENTRY]);
+      expect(error.problems[0]?.reason).toContain('印の無い section があります');
+    }
   });
 });
 
@@ -589,8 +660,8 @@ describe('生成が頼る辺: 支えの section の前提(requires は印の形�
   });
 
   it('composeGenerationScope の入口も、出す支えの前提が範囲の外なら GenerationDependencyError で止める(C33)', () => {
-    expect(() => composeGenerationScope(supportRequiring(AUTH), only('item-list'), UNIVERSE, ROOTS)).toThrow(GenerationDependencyError);
-    expect(() => composeGenerationScope(supportRequiring(AUTH), only('item-list', 'auth-flow'), UNIVERSE, ROOTS)).not.toThrow();
+    expect(() => composeGenerationScope(supportRequiring(AUTH), only('item-list'), UNIVERSE, DECLARED)).toThrow(GenerationDependencyError);
+    expect(() => composeGenerationScope(supportRequiring(AUTH), only('item-list', 'auth-flow'), UNIVERSE, DECLARED)).not.toThrow();
   });
 
   it('前提の違う支えが 1 つの file に混ざるのは印の契約の誤り(印の形の署名に前提を含める)', () => {
@@ -686,13 +757,13 @@ describe('組み立ての入口(composeGenerationScope)— generate と通し実
     filesOf([ACTION_ENTRY, [ownedBy(CHECKOUT, plain())]], [BROWSER_DEFENSE, [requiring([JOBS], ownedBy(GUARANTEES, plain()))]], [SPEC_FILE, [plain()]]);
 
   it('キーが無くても印の契約を見る: 印の無い app 木の section は止める', () => {
-    expect(() => composeGenerationScope(filesOf([ACTION_ENTRY, [plain()]]), NOT_DECLARED, UNIVERSE, ROOTS)).toThrow(GeneratorMarkError);
+    expect(() => composeGenerationScope(filesOf([ACTION_ENTRY, [plain()]]), NOT_DECLARED, UNIVERSE, DECLARED)).toThrow(GeneratorMarkError);
   });
 
   it('キーが無くて印が揃っていれば、入力と同じ map・落とした file 無し・報告無し(頼る辺も見ない)', () => {
     const byFile = defense();
 
-    const result = composeGenerationScope(byFile, NOT_DECLARED, UNIVERSE, ROOTS);
+    const result = composeGenerationScope(byFile, NOT_DECLARED, UNIVERSE, DECLARED);
 
     expect(result.kept).toBe(byFile);
     expect(result.dropped).toEqual([]);
@@ -702,7 +773,7 @@ describe('組み立ての入口(composeGenerationScope)— generate と通し実
   it('キーがあれば、絞った出力と報告を返す(絞る関数と同じ結果)', () => {
     const byFile = filesOf([ACTION_ENTRY, [ownedBy(CHECKOUT, plain())]], [SCREEN_PART, [ownedBy(ITEM_LIST, plain())]], [SPEC_FILE, [plain()]]);
 
-    const result = composeGenerationScope(byFile, only('loan-checkout'), UNIVERSE, ROOTS);
+    const result = composeGenerationScope(byFile, only('loan-checkout'), UNIVERSE, DECLARED);
     const direct = filterGeneratedByScope(byFile, only('loan-checkout'), UNIVERSE, ROOTS);
 
     expect([...result.kept.keys()]).toEqual([...direct.kept.keys()]);
@@ -713,7 +784,7 @@ describe('組み立ての入口(composeGenerationScope)— generate と通し実
   it('キーがあって、出す section の前提が範囲の外なら、頼る辺の error(findings つき)で止める', () => {
     const error = (() => {
       try {
-        composeGenerationScope(defense(), only('guarantee-catalog'), UNIVERSE, ROOTS);
+        composeGenerationScope(defense(), only('guarantee-catalog'), UNIVERSE, DECLARED);
       } catch (thrownError) {
         return thrownError;
       }
@@ -728,16 +799,16 @@ describe('組み立ての入口(composeGenerationScope)— generate と通し実
   });
 
   it('頼る辺は絞った後の出力に見る: 持ち主が範囲の外で落ちた section の前提では止めない', () => {
-    expect(() => composeGenerationScope(defense(), only('loan-checkout'), UNIVERSE, ROOTS)).not.toThrow();
+    expect(() => composeGenerationScope(defense(), only('loan-checkout'), UNIVERSE, DECLARED)).not.toThrow();
   });
 
   it('印の誤りと頼る辺の error が両方あるときは、印の誤りが先(頼る辺は壊れた印の上では判定しない)', () => {
     const byFile = filesOf([ACTION_ENTRY, [plain()]], [BROWSER_DEFENSE, [requiring([JOBS], ownedBy(GUARANTEES, plain()))]]);
 
-    expect(() => composeGenerationScope(byFile, only('guarantee-catalog'), UNIVERSE, ROOTS)).toThrow(GeneratorMarkError);
+    expect(() => composeGenerationScope(byFile, only('guarantee-catalog'), UNIVERSE, DECLARED)).toThrow(GeneratorMarkError);
   });
 
   it('頼る辺の error は GeneratorMarkError ではない(別の種類)', () => {
-    expect(() => composeGenerationScope(defense(), only('guarantee-catalog'), UNIVERSE, ROOTS)).not.toThrow(GeneratorMarkError);
+    expect(() => composeGenerationScope(defense(), only('guarantee-catalog'), UNIVERSE, DECLARED)).not.toThrow(GeneratorMarkError);
   });
 });

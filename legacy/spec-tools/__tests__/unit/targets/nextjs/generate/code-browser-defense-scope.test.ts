@@ -38,7 +38,7 @@ const EXTERNAL_OWNER: ScopeOwner = { kind: 'catalog', id: EXTERNAL_CATALOG_ID };
 const GUARANTEES: ScopeOwner = { kind: 'catalog', id: GUARANTEE_CATALOG_ID };
 const JOBS: ScopeOwner = { kind: 'catalog', id: JOB_CATALOG_ID };
 const UNIVERSE: readonly ScopeOwner[] = [SCREEN, AUTH, EXTERNAL_OWNER, GUARANTEES, JOBS];
-const ROOTS = { app: TEST_ROOTS.app, generated: TEST_ROOTS.generated };
+const ROOTS = TEST_ROOTS;
 
 /** 宣言した cookie の口(送信の連携 2 本と、認証の開始・ログアウト)。 */
 const EXTERNAL = externalModel([integration('chat', { service: 'anthropic', effect: 'read', endpoints: ['/api/ai/a', '/api/ai/b'] })]);

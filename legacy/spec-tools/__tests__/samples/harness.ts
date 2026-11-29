@@ -39,6 +39,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCT_DECL_FILE, walkFiles } from '../../lib/io/paths.js';
+import { layoutPath, type LayoutRole } from '../../lib/model/product/layout.js';
 import { loadProductRoots } from '../../lib/model/product/loader.js';
 import { sampleAppRoot } from '../../lib/targets/supabase/samples/db-tree.js';
 import type { ProductRoots } from '../../lib/model/product/types.js';
@@ -307,6 +308,11 @@ export interface SampleRunOptions {
    * 型検査は `app/src` の下の出た file の全部を対象にする(既定は代用を前提にした限られた木だけを見る)。
    */
   readonly withoutStubs?: boolean;
+  /**
+   * 土台の代用(`FOUNDATION_STUBS`)のうち、指した 1 本を**置かない**(土台の宣言名)。生成物が呼ぶ土台のモジュールが無いとき、
+   * 製品の型検査がそのモジュールの名前を挙げて落ちることの負例のための口(型検査の対象にはリクエスト前段が入っている)。
+   */
+  readonly withoutFoundation?: FoundationId;
 }
 
 /**
@@ -444,7 +450,7 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
     const tools = await loadScopeTools(implemented.declared);
     prepareApp(root, roots);
     if (options.withoutStubs !== true) {
-      writeAppStubs(root, roots, domainRoot);
+      writeAppStubs(root, roots, domainRoot, options.withoutFoundation);
       writeFrameStubs(root, roots);
     }
     // **生成の前に verify の指摘を外へ出す道を作っておく。** `findings` は `return` 文でしか
@@ -523,7 +529,10 @@ function copySampleSpecs(
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, after);
   }
-  return { roots, domainRoot: path.join(root, roots.specs, 'domain') };
+  // 書き換えが `product.md` の根を動かしたなら、動かした後の根で通す(CLI は書き換え後の宣言を読むのと同じ。仕様の木の位置は動かさない前提で、上の写しは先の根で済んでいる)。
+  const declared = loadProductRoots(root).model.roots;
+  if (declared === null) throw new Error(`rewrite が ${PRODUCT_DECL_FILE} を読めない宣言にしました(根は書き換え後も読めること)`);
+  return { roots: declared, domainRoot: path.join(root, declared.specs, 'domain') };
 }
 
 /**
@@ -585,7 +594,7 @@ function prepareApp(root: string, roots: ProductRoots): void {
  * @param roots その題材が宣言した根
  * @param domainRoot ドメイン仕様の木の絶対パス
  */
-function writeAppStubs(root: string, roots: ProductRoots, domainRoot: string): void {
+function writeAppStubs(root: string, roots: ProductRoots, domainRoot: string, withoutFoundation?: FoundationId): void {
   const app = sampleAppRoot(roots);
   const clientFile = path.join(root, app, 'src/infrastructure/supabase/client.ts');
   mkdirSync(path.dirname(clientFile), { recursive: true });
@@ -594,6 +603,7 @@ function writeAppStubs(root: string, roots: ProductRoots, domainRoot: string): v
   const bindingsModule = path.relative(path.dirname(clientFile), path.join(root, roots.generated, 'runtime-bindings'));
   writeFileSync(path.join(path.dirname(clientFile), 'db-ports.ts'), dbPortsStub(bindingsModule.startsWith('.') ? bindingsModule : `./${bindingsModule}`).join('\n'));
   writeHarnessPorts(root, roots);
+  writeFoundationStubs(root, roots, withoutFoundation);
   const catalog = loadExternalSpecModel(path.join(domainRoot, '../backend/external.md'), { repoRoot: root }).model
     .catalog;
   for (const integration of catalog?.integrations ?? []) {
@@ -655,6 +665,48 @@ function writeHarnessPorts(root: string, roots: ProductRoots): void {
   // (生成の後の木で J2 を回し直して見つかった。fix27 A2)。
   mkdirSync(path.join(root, app, 'types'), { recursive: true });
   writeFileSync(path.join(root, app, SERVER_ONLY_DECLARATION), SERVER_ONLY_STUB.join('\n'));
+}
+
+/** 土台の代用の宣言名(生成物が import する、そのアプリの手書きの土台)。 */
+type FoundationId = 'session-refresh';
+
+/**
+ * 生成物が import する**手書きの土台**の代用の一覧(ここが唯一の宣言。足すなら 1 行足す)。置き場は置き場の配置の役割から引く(綴りを持たない)。
+ * 型検査の対象に入る生成物(リクエスト前段 `proxy.ts` など)が呼ぶ土台はここに無いと型が付かず、
+ * 1 本外すとそのモジュールの名前を挙げて落ちる(負例の口は `SampleRunOptions.withoutFoundation`)。
+ */
+const FOUNDATION_STUBS: Readonly<Record<FoundationId, { readonly role: LayoutRole; readonly lines: readonly string[] }>> = {
+  'session-refresh': {
+    role: 'session-refresh',
+    lines: [
+      '/** fixture の通し実行が置く最小のセッションの更新(本物は期限切れのアクセストークンを更新する)。 */',
+      '',
+      '/**',
+      ' * 要求を後続へ通す応答を返す。',
+      ' *',
+      ' * @param request - 受け取った要求',
+      ' * @param requestHeaders - 後続へ渡す要求の見出し',
+      ' * @returns 後続へ渡す応答',
+      ' */',
+      'export function refreshSession(request: Request, requestHeaders: Headers): Promise<Response> {',
+      '  return Promise.resolve(new Response(request.method, { headers: requestHeaders }));',
+      '}',
+      '',
+    ],
+  },
+};
+
+/** 土台の代用を置く(`omit` で指した 1 本は置かない)。 */
+function writeFoundationStubs(root: string, roots: ProductRoots, omit: FoundationId | undefined): void {
+  const app = sampleAppRoot(roots);
+  for (const [id, stub] of Object.entries(FOUNDATION_STUBS)) {
+    if (id === omit) continue;
+    const placed = layoutPath(TEST_LAYOUT, app, stub.role);
+    if (placed === null) throw new Error(`土台の代用の置き場を配置の役割 ${stub.role} から引けません`);
+    const file = path.join(root, placed);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, stub.lines.join('\n'));
+  }
 }
 
 /** 行の型(`database.types.ts`)の最小形 —— アプリごとに違う実物なので借りない。 */
@@ -932,7 +984,7 @@ function tcEntriesOf(inputs: GenerateInputs, byFile: ReadonlyMap<string, readonl
  * @param domainRoot ドメイン仕様の木の絶対パス
  * @param findings verify の全 Finding(CLI と同じく警告を章へ配る)
  * @param extensionLedger 拡張候補の台帳(CLI と同じく警告の区分に使う)
- * @param scope 実装の範囲の宣言と持ち主の一覧(CLI と同じ絞り方 `filterGeneratedByScope` に渡す)
+ * @param scope 実装の範囲の宣言と持ち主の一覧(CLI と同じ唯一の入口 `composeGenerationScope` に渡す)
  * @returns 書き出したファイル(リポジトリルート相対)と、標識の置き場の問題
  */
 function generate(
@@ -1027,6 +1079,9 @@ function tsconfigFor(root: string, everything: boolean): string {
         // 実測は実 DB(`infrastructure`)なので、置き場は配線の層である。呼び先のハーネス 4 本を
         // 写してつなぎ、実行器は本物への symlink で借りる。
         'app/src/composition/__tests__/**/*.ts',
+        // **リクエスト前段(`proxy.ts`)も生成物である。** 呼ぶ土台(セッションの更新)は `FOUNDATION_STUBS` が置くので型が付き、
+        // 土台のモジュールが無いときは製品の型検査がその名前を挙げて落ちる(載せないと、土台の欠けが誰にも踏まれない)。
+        'app/src/proxy.ts',
         `app/${SERVER_ONLY_DECLARATION}`,
       ],
     },

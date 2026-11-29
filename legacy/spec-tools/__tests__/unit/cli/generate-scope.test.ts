@@ -252,11 +252,47 @@ describe('生成が頼る辺', () => {
   );
 });
 
-describe('印の契約の違反は、何も書かずに止める', () => {
-  /** 生成 SQL の置き場(`migrations`)を実装の木の中に宣言する。migration は絞らない木(印を付けない)なので、印の無い section として契約に反する。 */
-  function brokenTree(label: string, ids: readonly string[] | null): string {
+describe('migrations を実装の木の中に宣言した製品(絞らない木は置き場ではなく役割で決まる)', () => {
+  /** 生成 SQL の置き場(`migrations`)を実装の木の中に宣言した写し。 */
+  function inAppTree(label: string, ids: readonly string[] | null): string {
     const root = tree(label, ids);
     editFile(root, PRODUCT_DECL_FILE, (text) => text.replace('migrations: supabase/migrations', 'migrations: app/migrations'));
+    return root;
+  }
+
+  /** ある根の下の migration(相対パス → sha256。根からの相対で並べる)。 */
+  const migrationsOf = (root: string, dir: string): Map<string, string> =>
+    new Map([...snapshot(root)].filter(([file]) => file.startsWith(`${dir}/`)).map(([file, hash]) => [file.slice(dir.length + 1), hash]));
+
+  it.each([{ ids: null }, { ids: [] }, { ids: ['table-items'] }] as const)(
+    '範囲 $ids: generate は成功し、migration は全部が既定の置き場の migration と同じ中身(名前ではなく byte)で出て、実装の木の規則(印)の対象にならない',
+    ({ ids }) => {
+      const label = `scope-inapp-${ids === null ? 'none' : ids.length === 0 ? 'empty' : 'some'}`;
+      const reference = tree(`${label}-ref`, ids);
+      expect(generate(reference).status).toBe(0);
+      const inApp = inAppTree(label, ids);
+
+      const run = generate(inApp);
+
+      expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
+      const expected = migrationsOf(reference, 'supabase/migrations');
+      expect(expected.size).toBeGreaterThan(0);
+      expect(migrationsOf(inApp, 'app/migrations')).toEqual(expected);
+      expect(run.stderr).not.toContain('生成器の印の誤りです');
+      // 範囲の外の生成物と数えられず、2 回目と --check も緑
+      expect(generate(inApp).status).toBe(0);
+      const check = generate(inApp, '--check');
+      expect(check.status, `${check.stdout}${check.stderr}`).toBe(0);
+    },
+    SLOW,
+  );
+});
+
+describe('印の契約の違反は、何も書かずに止める(絞らない木に印を持つ生成器が書く)', () => {
+  /** 操作の入口を書く生成器(印を持つ)の書き先を、絞らない木の根(知識の根)に宣言する。印を持つ file が絞らない木に載るので契約に反する。 */
+  function brokenTree(label: string, ids: readonly string[] | null): string {
+    const root = tree(label, ids);
+    editFile(root, PRODUCT_DECL_FILE, (text) => text.replace('\nuses:', '\n  knowledge: app/src/app/_actions\nuses:'));
     return root;
   }
 
@@ -271,10 +307,11 @@ describe('印の契約の違反は、何も書かずに止める', () => {
 
     const run = generate(root, ...args);
 
-    expect(run.status, run.stdout).toBe(1);
+    expect(run.status, `${run.stdout}${run.stderr}`).toBe(1);
     expect(run.stderr).toContain('生成器の印の誤りです');
-    expect(run.stderr).toContain('app/migrations/');
-    expect(run.stderr).toContain('印の無い section があります');
+    expect(run.stderr).toContain('app/src/app/_actions/');
+    expect(run.stderr).toContain('絞らない木');
+    expect(run.stderr).toContain('範囲の印が付いています');
     expect(snapshot(root)).toEqual(before);
   }, SLOW);
 });

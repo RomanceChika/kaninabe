@@ -121,8 +121,6 @@ export function identityArgs(
   if (!Object.hasOwn(signatures, fn)) throw new WireIdentityError('the function is not in the signature table');
   const listed = (signatures[fn] as IdentitySignature).params;
   const names = Object.keys(params);
-  const values: unknown[] = [];
-  for (let index = 0; index < names.length; index += 1) values[index] = params[names[index] as string];
   for (let index = 0; index < names.length; index += 1) {
     const name = names[index] as string;
     if (isIdentityParam(name)) throw new WireIdentityError('the caller wrote an identity parameter');
@@ -130,11 +128,17 @@ export function identityArgs(
   }
   // 識別は、足すものが無い関数でも先に開く(封じていない識別は、どの関数でも断る)。
   const opened = openIdentity(identity);
-  const wire: Record<string, unknown> = {};
-  for (let index = 0; index < names.length; index += 1) put(wire, names[index] as string, values[index]);
+  // 識別の値を全部作ってから(対応が無い・ロールが空はここで断る)、呼び出し側の値を読む。断りは、値を 1 つも読む前に決まる。
+  const identityNames: string[] = [];
+  const identityValues: unknown[] = [];
   for (let index = 0; index < listed.length; index += 1) {
     const name = listed[index] as string;
-    if (isIdentityParam(name)) put(wire, name, identityValue(name, opened));
+    if (!isIdentityParam(name)) continue;
+    identityNames[identityNames.length] = name;
+    identityValues[identityValues.length] = identityValue(name, opened);
   }
+  const wire: Record<string, unknown> = {};
+  for (let index = 0; index < names.length; index += 1) put(wire, names[index] as string, params[names[index] as string]);
+  for (let index = 0; index < identityNames.length; index += 1) put(wire, identityNames[index] as string, identityValues[index]);
   return wire;
 }

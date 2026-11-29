@@ -80,8 +80,9 @@ export function parseProductRoots(
     knowledge: readOptional(reader, reporter, 'knowledge'),
     previews: readOptional(reader, reporter, 'previews'),
   };
-  // 絞らない木(`generate` が全部出し、印を持たせない木)が実装の木や生成物の根を包む宣言は、役割が先に決まる規則(`generation-marks.ts`)で
-  // 実装の木の全部を「絞らない」にしてしまう。包む宣言はここで拒む(読めない宣言として扱う)。
+  // 絞らない木(`generate` が全部出し、印を持たせない木)が実装の木を包む宣言は、役割が先に決まる規則(`generation-marks.ts`)で
+  // 実装の木の全部を「絞らない」にしてしまう。包む宣言はここで拒む(読めない宣言として扱う)。生成物の根を包む宣言は拒まない
+  // (どちらの木の file も印を持たず、役割が一致する。実装の木の外の `book: docs/book` / `generated: docs/book/data` はこれまでも読めた)。
   if (!acceptUntouchedRoots({ ...required, ...optional }, reporter)) return null;
   const summary = parseProductSummary(data, reporter);
   return {
@@ -102,30 +103,25 @@ export function parseProductRoots(
 const containsPath = (a: string, b: string): boolean => a === b || b.startsWith(`${a}/`);
 
 /**
- * 絞らない木の根が、実装の木(`app`)と同じか包む宣言、または生成物の根(`generated`)と同じか包む宣言を拒む。
+ * 絞らない木の根が、実装の木(`app`)と同じか包む宣言を拒む。
  *
  * 実装の木の中に置く(`app/migrations` など)のは正しい。拒むのは**包む向き**で、実装の木のソースの根は実装の木の中にあるので、
  * 実装の木と同じか包む根は、ソースの根も包む(ソースの根の位置は置き場の配置が持つので、ここは綴りを持たない)。
  * 実装の木の中でソースの根を包む根(`app/src` など)は、生成のとき、印を持つ section が絞らない木に載る誤りとして止まる。
+ * 生成物の根との重なりは拒まない(生成物の根も絞らない木なので、どちらの木の file も印を持たず、役割が一致する)。
  *
  * @returns 全部の根が正しければ true。拒んだら P0 を積んで false
  */
 function acceptUntouchedRoots(
-  roots: Readonly<Record<'specs' | 'book' | 'migrations' | 'generated', string> & Record<'app' | 'knowledge' | 'previews', string | null>>,
+  roots: Readonly<Record<'specs' | 'book' | 'migrations', string> & Record<'app' | 'knowledge' | 'previews', string | null>>,
   reporter: SpecReporter,
 ): boolean {
   let accepted = true;
   for (const name of UNTOUCHED_ROOT_NAMES) {
     const value = roots[name];
-    if (value === null) continue;
-    if (roots.app !== null && containsPath(value, roots.app)) {
-      reporter.error(`roots.${name}`, `roots.${name}(${value})が実装の木 roots.app(${roots.app})と同じか、それを包んでいます`, `${name} は実装の木の中(例: ${roots.app}/${name})か、その外に置く。実装の木を包むと、実装の木の全部が絞らない木になる`, { value });
-      accepted = false;
-    }
-    if (containsPath(value, roots.generated)) {
-      reporter.error(`roots.${name}`, `roots.${name}(${value})が生成物の根 roots.generated(${roots.generated})と同じか、それを包んでいます`, `${name} は生成物の根と重ならない位置に置く`, { value });
-      accepted = false;
-    }
+    if (value === null || roots.app === null || !containsPath(value, roots.app)) continue;
+    reporter.error(`roots.${name}`, `roots.${name}(${value})が実装の木 roots.app(${roots.app})と同じか、それを包んでいます`, `${name} は実装の木の中(例: ${roots.app}/${name})か、その外に置く。実装の木を包むと、実装の木の全部が絞らない木になる`, { value });
+    accepted = false;
   }
   return accepted;
 }

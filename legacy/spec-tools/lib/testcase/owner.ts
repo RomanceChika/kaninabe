@@ -31,7 +31,7 @@ export function ownerOf(entry: TcRegistryEntry): LedgerOwner {
 }
 
 /** 台帳の `specId` が system 走査の event を指すときの接頭辞(A10 が `scans[].test_cases` を台帳のエントリに写すときに付ける)。 */
-const SCAN_SPEC_ID_PREFIX = 'scan:';
+export const SCAN_SPEC_ID_PREFIX = 'scan:';
 
 /**
  * テストケースの、実装の範囲(`implemented`)の持ち主。

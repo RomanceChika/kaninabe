@@ -25,7 +25,7 @@ import type { Finding, PartialInputTraceVerifier, PartialRun } from '../verifier
 import { traceFinding } from '../verifier.js';
 import { absentFor } from '../../kernel/scope-owner.js';
 import type { ActionTestCase, TcRegistryEntry } from '../../testcase/types.js';
-import { checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
+import { SCAN_SPEC_ID_PREFIX, checkTestCaseTrace, groupByTcId, tcOwnerOf } from '../../testcase/index.js';
 import type { ScanDecl, UnscannedDecl } from '../../model/trace/types.js';
 import type { TraceInput } from '../input.js';
 import { inputValue, unusableOf } from '../../kernel/input-state.js';
@@ -131,7 +131,7 @@ function toRegistryEntry(scan: ScanDecl, testCase: ActionTestCase): TcRegistryEn
   return {
     tcId: testCase.id,
     specKind: 'action_spec',
-    specId: `scan:${scan.event}`,
+    specId: `${SCAN_SPEC_ID_PREFIX}${scan.event}`,
     specIds: testCase.specIds,
     implementation: testCase.implementation,
     location: testCase.location,

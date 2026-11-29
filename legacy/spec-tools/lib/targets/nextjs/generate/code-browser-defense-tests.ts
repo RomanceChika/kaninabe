@@ -127,8 +127,19 @@ function guardedRoutes(ctx: GenerateContext): readonly GuardedRouteRow[] {
 
 /** 口の宣言の出どころ → その宣言を持つカタログ(実装の範囲の印。受信口と送信の連携の口は外部連携、認証の口は認証フロー、Cron の口はジョブ)。 */
 function catalogOwnerOfOrigin(origin: EntryDeclaration['origin']): ScopeOwner {
-  if (origin === 'job') return { kind: 'catalog', id: JOB_CATALOG_ID };
-  return { kind: 'catalog', id: origin === 'inbound' || origin === 'external_endpoint' ? EXTERNAL_CATALOG_ID : AUTH_FLOW_ID };
+  switch (origin) {
+    case 'job':
+      return { kind: 'catalog', id: JOB_CATALOG_ID };
+    case 'inbound':
+    case 'external_endpoint':
+      return { kind: 'catalog', id: EXTERNAL_CATALOG_ID };
+    case 'auth_callback':
+    case 'auth_start':
+    case 'auth_logout':
+      return { kind: 'catalog', id: AUTH_FLOW_ID };
+    default:
+      return origin satisfies never;
+  }
 }
 
 /** このテストが `import()` で読む口(cookie で認証する口と出口の関所の口)の持ち主のカタログ(重複なし・宣言の並び)。 */

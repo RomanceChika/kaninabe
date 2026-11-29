@@ -8,6 +8,9 @@
  * 印は 3 つの形のどれか 1 つ:
  * - `owned`: 持ち主(1 つ以上)のもの。`requires` は、その生成物が前提にする別の持ち主(範囲に入っていなければ出せない)
  * - `supports`: 自分の持ち主を持たず、**使う側**の種類(または特定のカタログ)が範囲に入るときだけ要る支え
+ * - `ownerless`: 仕様の側に持ち主を引けない 1 件ごとの生成物(例: 表を持たない集約の一致の証明)。範囲では外さず、常に出す
+ *
+ * 印の無いセクションは「付け忘れ」であり、`ownerless` とは別である(後者は持ち主が無いことを生成器が明示した形)。
  *
  * 印を書くのはこのファイルの 3 つの関数だけである。
  */
@@ -31,8 +34,13 @@ export interface SupportScope {
   readonly supports: readonly ConsumerKey[];
 }
 
+/** 持ち主を引けない 1 件ごとの生成物(範囲では外さない)。 */
+export interface OwnerlessScope {
+  readonly ownerless: true;
+}
+
 /** 生成セクションの範囲の印。 */
-export type GeneratedScope = OwnedScope | SupportScope;
+export type GeneratedScope = OwnedScope | SupportScope | OwnerlessScope;
 
 /** 印を持てるセクション(`GeneratedSection` / `FileSection` の `scope` 欄だけを見る)。 */
 interface Markable {
@@ -61,6 +69,16 @@ export function ownedBy<S extends Markable>(owners: ScopeOwner | readonly ScopeO
  */
 export function supportFor<S extends Markable>(consumers: readonly ConsumerKey[], section: S): S {
   return { ...section, scope: { supports: consumers.map((key) => ({ ...key })) } };
+}
+
+/**
+ * セクションに「持ち主を引けない」印を付ける(範囲では外さず、常に出す)。
+ *
+ * @param section 印を付けるセクション
+ * @returns 印つきのセクション(元は変えない)
+ */
+export function ownerless<S extends Markable>(section: S): S {
+  return { ...section, scope: { ownerless: true } };
 }
 
 /**

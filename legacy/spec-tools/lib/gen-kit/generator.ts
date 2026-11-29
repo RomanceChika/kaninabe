@@ -8,6 +8,12 @@
  * 出力形式について: 現在のレンダラーは Markdown + mermaid を出力するが、
  * 「どのファイルのどのマーカーに何を差し込むか」という本インターフェースは形式に依存しない。
  * 将来 HTML 直接生成に切り替える場合もレンダラーの差し替えだけで済む(ARCH-SP-0002)。
+ *
+ * @oversize 生成の文脈(`GenerateContext`)は、どの生成器も同じ 1 つの型から全仕様種の入力と配置の値を受け取る口で、欄ごとの「省略したときの意味」を
+ *   欄の隣に書いて 1 か所で読み通せるようにしている。欄を足す日にここだけを直せば、全生成器の入力が揃う。
+ * @split-review 文脈の欄と、生成された 1 件(`GeneratedSection`)・生成器の契約(`DocGenerator`)を別ファイルに割る案は、`DocGenerator.generate` の引数が文脈で、
+ *   生成器を書く人は 3 つを並べて読むので採らない(割ると契約が 2 枚に分かれ、欄の足し忘れが型の外に出る)。欄ごとに割る案は、欄の省略時の意味が
+ *   どれも「仕様がまだ無い」の同じ読みなので、1 枚で並んでいるほうが食い違いが見える。
  */
 
 import type { SpecModel } from '../model/types.js';
@@ -68,9 +74,10 @@ export interface GenerateContext {
   /**
    * 読み込み済みの query_spec(読み取りクエリ仕様)。
    *
-   * ドメイン仕様(SpecModel)の外側にある入力なので、モデルではなく文脈として渡す。`available: false` は
-   * 「specs/backend/queries がまだ無い」、`available: true` で `queries` が空なら「置き場はあるがまだ 1 件も書いていない」
-   * を意味する。省略時は前者と同じ扱いになる。
+   * ドメイン仕様(SpecModel)の外側にある入力なので、モデルではなく文脈として渡す。
+   * `available: false` は「specs/backend/queries がまだ無い」、`available: true` で
+   * `queries` が空なら「置き場はあるがまだ 1 件も書いていない」を意味する。
+   * 省略時は前者と同じ扱いになる。
    */
   readonly queries?: QuerySpecModel;
   /**
@@ -100,8 +107,9 @@ export interface GenerateContext {
   /**
    * 読み込み済みの data_table(テーブル仕様)。
    *
-   * query_spec / screen_spec と同じくドメイン仕様(SpecModel)の外側にある入力なので、文脈として渡す。
-   * `available: false` は「specs/backend/data/tables がまだ無い」を意味し、その場合 data-table-expectations.ts と本文ブロックは生成されない。
+   * query_spec / screen_spec と同じくドメイン仕様(SpecModel)の外側にある入力なので、
+   * 文脈として渡す。`available: false` は「specs/backend/data/tables がまだ無い」を意味し、
+   * その場合 data-table-expectations.ts と本文ブロックは生成されない。
    */
   readonly dataTables?: DataTableSpecModel;
   /**
@@ -275,8 +283,9 @@ export const FACE_CHAPTERS: number | 'all' = 'all';
 /**
  * 生成された 1 件。2 つのモードがある:
  * - マーカー差し込み(既定): file 内の `<!-- AUTO-GENERATED:{marker} -->` ブロックに content を差し込む
- * - ファイル全体(wholeFile: true): file が存在しなければ新規作成、存在すれば全置換。実装側コード生成
- *   (app/src/domain/generated/)用。手書き部分は持てないため、content の先頭に「AUTO-GENERATED・編集禁止」のヘッダを含めること。
+ * - ファイル全体(wholeFile: true): file が存在しなければ新規作成、存在すれば全置換。
+ *   実装側コード生成(app/src/domain/generated/)用。手書き部分は持てないため、
+ *   content の先頭に「AUTO-GENERATED・編集禁止」のヘッダコメントを含めること。
  */
 export interface GeneratedSection {
   /** 出力先ファイル(リポジトリルート相対)。 */

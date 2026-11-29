@@ -35,7 +35,7 @@ import { findAccessSpec } from '../../semantics/domain-lookup.js';
 import { EQ_TEST_WORDS } from '../../messages/messages-eq.js';
 import { tsString } from '../../gen-kit/code-emit.js';
 import { eqTestPlacerOf } from './test-placement.js';
-import { ownedBy } from '../../gen-kit/scope-mark.js';
+import { ownedBy, ownerless } from '../../gen-kit/scope-mark.js';
 import { tablesByEntity } from './scope-owners.js';
 import { bodyModulesOf } from '../body-modules.js';
 import type { BodyModules } from '../body-modules.js';
@@ -92,7 +92,7 @@ export const equivalenceTestsGenerator: DocGenerator = {
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
     const place = eqTestPlacerOf(ctx);
     if (place === null) return [];
-    // 持ち主 = その集約(entity)を持つ表(`data-table-eq-tests` がテストケースを書く先)。表が無い集約の証明は持ち主を持たない(印なし)。
+    // 持ち主 = その集約(entity)を持つ表(`data-table-eq-tests` がテストケースを書く先)。表が無い集約の証明は持ち主を持たない(`ownerless`。範囲では外さない)。
     const tables = tablesByEntity(ctx.dataTables);
     return eqTestSuites(model, ctx).map((suite) => {
       const section: GeneratedSection = {
@@ -101,7 +101,7 @@ export const equivalenceTestsGenerator: DocGenerator = {
         wholeFile: true,
       };
       const table = tables.get(suite.aggregate);
-      return table === undefined ? section : ownedBy({ kind: 'table', id: table.id }, section);
+      return table === undefined ? ownerless(section) : ownedBy({ kind: 'table', id: table.id }, section);
     });
   },
 };

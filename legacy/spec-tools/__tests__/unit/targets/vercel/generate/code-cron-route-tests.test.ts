@@ -5,6 +5,7 @@
  * (載せ忘れが起きない)②**起動口が export している HTTP メソッド全部**が表に載ること(`GET` だけではない。
  * 一覧は起動口の構文木から取り、本文が読めないときだけ `GET`)③保証台帳が名指すテストケース ID とテスト名が、
  * 生成テストの字面と同じであること(Z1 が突き合わせる綴りの正がここ 1 か所)④カタログも実装の木も無い製品では何も出さないこと。
+ * 範囲の印は、保証台帳の有無に依らず同じ前提(手書きの起動口の持ち主 = ジョブ台帳)を宣言する。
  */
 
 import { describe, expect, it } from 'vitest';
@@ -24,6 +25,7 @@ import { FOREIGN_LAYOUT, leaksNextjsEntrySpelling, TEST_LAYOUT, TEST_PLATFORM } 
 import type { ProductLayout } from '../../../../../lib/model/product/layout.js';
 import type { ProductRoots } from '../../../../../lib/model/product/types.js';
 import { NO_GATES } from '../../../../helpers/generate-context.js';
+import { guaranteeModel } from '../../../../helpers/guarantee-builder.js';
 
 /** 起動口 2 本・起動口の無い時刻起点 1 本・outbox 1 本のカタログ。 */
 const CATALOG = jobModel([
@@ -186,5 +188,33 @@ describe('code-cron-route-tests', () => {
 
   it('実装の木を持たない製品では何も出さない', () => {
     expect(generate(CATALOG, { ...TEST_ROOTS, app: null })).toEqual([]);
+  });
+});
+
+describe('code-cron-route-tests の範囲の印', () => {
+  const withCatalog = (guarantees: boolean) =>
+    cronRouteTestsGenerator.generate(specModel([]), {
+      guards: stubGuards(),
+      roots: TEST_ROOTS,
+      platform: TEST_PLATFORM,
+      layout: TEST_LAYOUT,
+      gates: NO_GATES,
+      jobs: CATALOG,
+      ...(guarantees ? { guarantees: guaranteeModel([]) } : {}),
+    })[0]?.scope;
+  const requiresOf = (scope: ReturnType<typeof withCatalog>): readonly string[] => (scope !== undefined && 'requires' in scope ? (scope.requires ?? []).map((owner) => `${owner.kind}:${owner.id}`) : []);
+
+  it('保証台帳が無ければ支え(起動口の持ち主 = ジョブ台帳)で、手書きの起動口を import するので、ジョブ台帳を前提に宣言する', () => {
+    const scope = withCatalog(false);
+
+    expect(scope).toMatchObject({ supports: [{ kind: 'catalog', id: 'job-catalog' }] });
+    expect(requiresOf(scope)).toEqual(['catalog:job-catalog']);
+  });
+
+  it('保証台帳があれば持ち主 = 保証台帳で、同じ前提(ジョブ台帳)を宣言する(2 つの形で同じ式)', () => {
+    const scope = withCatalog(true);
+
+    expect(scope).toMatchObject({ owned: [{ kind: 'catalog', id: 'guarantee-catalog' }] });
+    expect(requiresOf(scope)).toEqual(requiresOf(withCatalog(false)));
   });
 });

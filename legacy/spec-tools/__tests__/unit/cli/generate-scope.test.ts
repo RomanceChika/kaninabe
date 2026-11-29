@@ -5,13 +5,15 @@
  *   - `implemented: []` なら、`app/` には `roots.generated` の外の file が 1 本も出ない。要約の 1 行は種類と件数だけで、id を含まない。
  *     そのあとの `generate --check` も緑で、同じ行を出す
  *   - 範囲の外の持ち主の生成物がすでに木にあれば、`generate` も `generate --check` も exit 1 で名指し、その file は消さず・書き換えない
- *   - 出す生成物が前提にする持ち主が範囲の外なら、両方のモードで何も書かずに exit 1(生成が頼る辺。検査 ID C33)
+ *   - 出す生成物が前提にする持ち主が範囲の外なら、両方のモードで何も書かずに exit 1(生成が頼る辺。検査 ID C33)。印の契約の違反も同じ(木の全部の file の内容が前と同じ)
+ *   - 範囲の外の file が木にある error は、出す file を書いた後に報告する(出す file は書かれ、範囲の外の file は 1 byte も変わらず、exit 1)
  *   - 取り残しの検出は、絞る前の全部の出力に対して行う(範囲の外の file を「どの仕様からも出ない」と誤って数えず、本物の取り残しは数える)
  *
  * 題材は中立な `library`(認証の関門・ジョブ・保証台帳・画面 6 枚)と、計算値の例の表を足した `expenses`。使い捨ての写しに対して実行する。
  * **子プロセスを起こす**ので重い組に載せる。
  */
 
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +59,11 @@ function generate(root: string, ...args: readonly string[]): ReturnType<typeof r
 
 /** 範囲の行(要約)。 */
 const summaryLines = (text: string): string[] => text.split('\n').filter((line) => line.startsWith('生成の範囲:'));
+
+/** 木の全部の file の内容(相対パス → sha256)。「何も書かない」を、file の一覧だけでなく中身まで見るために使う。 */
+function snapshot(root: string): Map<string, string> {
+  return new Map(filesOf(root).map((file) => [file, createHash('sha256').update(readFileSync(path.join(root, file))).digest('hex')]));
+}
 
 /** 実装の木のうち、生成物の根(`app/src/domain/generated`)の外の file。 */
 const outsideGenerated = (root: string): string[] => filesOf(root).filter((file) => file.startsWith('app/') && !file.startsWith('app/src/domain/generated/'));
@@ -155,6 +162,8 @@ describe('範囲の外の生成物がすでに木にある', () => {
       expect(run.stderr).toContain('範囲に入れるか、削除する');
       expect(existsSync(path.join(root, OUT_ENTRY))).toBe(true);
       expect(readFileSync(path.join(root, OUT_ENTRY), 'utf-8')).toBe(text);
+      // 報告は出す file を書いた後: `generate` は範囲の中の生成物(生成物の根)を書き、`--check` は何も書かない
+      expect(filesOf(root).some((file) => file.startsWith('app/src/domain/generated/'))).toBe(args.length === 0);
     },
     SLOW,
   );
@@ -216,7 +225,7 @@ describe('生成が頼る辺', () => {
     '%j: 保証台帳だけを範囲に入れると、前提のジョブ台帳が範囲の外なので exit 1。両方の id を名指し、何も書かない',
     (args) => {
       const root = sweepTree(`scope-dependency-${args.length}`, ['guarantee-catalog']);
-      const before = filesOf(root);
+      const before = snapshot(root);
 
       const run = generate(root, ...args);
 
@@ -224,7 +233,7 @@ describe('生成が頼る辺', () => {
       expect(run.stderr).toContain('C33');
       expect(run.stderr).toContain('guarantee-catalog');
       expect(run.stderr).toContain('job-catalog');
-      expect(filesOf(root)).toEqual(before);
+      expect(snapshot(root)).toEqual(before);
     },
     SLOW,
   );
@@ -241,6 +250,33 @@ describe('生成が頼る辺', () => {
     },
     SLOW,
   );
+});
+
+describe('印の契約の違反は、何も書かずに止める', () => {
+  /** 生成 SQL の置き場(`migrations`)を実装の木の中に宣言する。migration は絞らない木(印を付けない)なので、印の無い section として契約に反する。 */
+  function brokenTree(label: string, ids: readonly string[] | null): string {
+    const root = tree(label, ids);
+    editFile(root, PRODUCT_DECL_FILE, (text) => text.replace('migrations: supabase/migrations', 'migrations: app/migrations'));
+    return root;
+  }
+
+  it.each([
+    [[], null],
+    [['--check'], null],
+    [[], ['table-items']],
+    [['--check'], ['table-items']],
+  ] as const)('%j(範囲 %j): exit 1 で file を名指し、木の全部の file の内容が前と同じ', (args, ids) => {
+    const root = brokenTree(`scope-mark-${args.length}-${ids === null ? 'none' : 'some'}`, ids);
+    const before = snapshot(root);
+
+    const run = generate(root, ...args);
+
+    expect(run.status, run.stdout).toBe(1);
+    expect(run.stderr).toContain('生成器の印の誤りです');
+    expect(run.stderr).toContain('app/migrations/');
+    expect(run.stderr).toContain('印の無い section があります');
+    expect(snapshot(root)).toEqual(before);
+  }, SLOW);
 });
 
 describe('取り残しの検出は絞る前の全部の出力に対して行う', () => {

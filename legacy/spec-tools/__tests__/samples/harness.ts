@@ -357,6 +357,8 @@ export interface SampleRun {
   readonly scopeMarks: ReadonlyMap<string, GeneratedScope | undefined>;
   /** テストケースの台帳のエントリ(仕様に書いてあるものと、この生成が書く生成ブロックの行。仕組み自身の台帳は含まない)。 */
   readonly tcEntries: readonly TcRegistryEntry[];
+  /** 生成に使った仕様のモデルと文脈(手書きの module の持ち主のキーを、呼び手が仕様から組むための材料。仕様が読めなければ null)。 */
+  readonly generation: { readonly model: SpecModel; readonly ctx: GenerateContext } | null;
   /** 生成が頼る辺の error(`generationDependencyFindings`)。1 件でもあれば CLI と同じく何も書かず、`generatedFiles` は空で型検査も飛ばす。 */
   readonly dependencyFindings: readonly Finding[];
   /** 生成物 → それを出した生成器の識別子(複数の生成器が章を差し込むファイルは名前順に `+` で連ねる)。 */
@@ -449,7 +451,7 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
     // 外に出ないので、生成器が前提エラー(`GeneratorPreconditionError`)で throw すると
     // **直前の verify の error が 1 件も画面に出ない** —— 生成器は「検査 N が先に止めるはず」と
     // 示すのに、その検査の指摘が読めない状態になる(束 ㉒ の独立レビュー R-2 が実測)。
-    const { written, placementProblems, generatedBy, dropped, dependencyFindings, scopeMarks, tcEntries } = withFindingsOnThrow(findings, () =>
+    const { written, placementProblems, generatedBy, dropped, dependencyFindings, scopeMarks, tcEntries, generation } = withFindingsOnThrow(findings, () =>
       generate(root, roots, domainRoot, findings, extensionLedger, { implemented, owners: scopeOwners, tools }),
     );
     const generatedFiles = new Map<string, string>();
@@ -472,6 +474,7 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
       scopeOwners,
       scopeMarks,
       tcEntries,
+      generation,
       dependencyFindings,
       generatedBy,
       generatedTree,
@@ -783,6 +786,7 @@ interface GenerateOutcome {
   readonly dropped: readonly string[];
   readonly scopeMarks: ReadonlyMap<string, GeneratedScope | undefined>;
   readonly tcEntries: readonly TcRegistryEntry[];
+  readonly generation: { readonly model: SpecModel; readonly ctx: GenerateContext } | null;
   /** 生成が頼る辺の error(あれば何も書いていない)。 */
   readonly dependencyFindings: readonly Finding[];
 }
@@ -940,7 +944,7 @@ function generate(
   scope: ScopeInput,
 ): GenerateOutcome {
   const { model } = loadSpecModel(domainRoot, { repoRoot: root });
-  if (model === null) return { written: [], placementProblems: [], generatedBy: new Map(), dropped: [], scopeMarks: new Map(), tcEntries: [], dependencyFindings: [] };
+  if (model === null) return { written: [], placementProblems: [], generatedBy: new Map(), dropped: [], scopeMarks: new Map(), tcEntries: [], generation: null, dependencyFindings: [] };
   const inputs = readInputs(root, roots);
   // 章の描き方・仕様の生テキスト・検証の警告の載せ方は CLI と同じ 1 本(completeGenerateContext)。
   // 通し実行が実 CLI と違う章の描き方で緑になる穴を作らないため、2 周回さず 1 周で書き出しと検査の両方を見る。
@@ -968,7 +972,7 @@ function generate(
   }
   const generatedBy = new Map([...owners].filter(([file]) => filtered.kept.has(file)).map(([file, ids]) => [file, [...ids].sort().join('+')]));
   const scopeMarks = new Map([...byFile].map(([file, sections]) => [file, sections[0]?.scope] as const));
-  const extra = { dropped: filtered.dropped, scopeMarks, tcEntries: tcEntriesOf(inputs, byFile), dependencyFindings };
+  const extra = { dropped: filtered.dropped, scopeMarks, tcEntries: tcEntriesOf(inputs, byFile), generation: { model, ctx }, dependencyFindings };
   if (dependencyFindings.length > 0) return { written: [], placementProblems, generatedBy, ...extra };
   const written = applyGeneratedSections(filtered.kept, root, { check: false, trees: writableTreesOf(roots, { ownFrameworkTree: false }) }).written;
   return { written, placementProblems, generatedBy, ...extra };

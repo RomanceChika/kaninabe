@@ -7,8 +7,8 @@
  *   - `implemented: []`: 出した file の import は、出した file・仕組みの実行時パッケージ・組み込み・閉じた許可表だけに閉じる。
  *     出した file は仕様・本・`roots.generated`・migration のどれかの下にある。手書きの代用を 1 本も置かない木で、出した `app/src` の全部が型を通る
  *   - 持ち主の id を全部列挙すれば、キー無しと同じ byte になる。違うのは、使う側が題材に 1 つも無い支えだけ
- *   - 持ち主の種類ごとの最初の 1 つだけを範囲に入れた出力でも、閉じている: 手書きの import は全部出力(キー無し)にもあるもので、
- *     その持ち主の file か、その持ち主が使う支えから出ている。出していない生成物を指す import は無い(生成が頼る辺の error で止まる場合を除く)
+ *   - 持ち主の種類ごとの最初の 1 つだけを範囲に入れた出力でも、閉じている: 手書きの import は、持ち主のもの・範囲の中の前提(`requires`)・土台(支えだけ)のどれかで、
+ *     出していない生成物を指す import は無い(生成が頼る辺の error で止まる場合を除く)。キー無しの出力に同じ import があるかでは許さない
  *   - 生成テストの持ち主の印は、検査がその file の `@tc` に引く持ち主(`tcOwnerOf`)と同じである
  *   - 実装の木のうち `roots.generated` の外へ書く file は、全部が印を持つ
  *   - 持ち主を範囲で決められないが支えを import する生成物(保証台帳の無い製品の前段のテスト)は、それ自身が支え: 範囲が空なら出ず、閉じる
@@ -24,8 +24,11 @@ import { describe, expect, it } from 'vitest';
 import { runAllVerifications } from '../../lib/compose/verify-pipeline.js';
 import type { ScopeOwner, ScopeOwnerKind } from '../../lib/kernel/scope-owner.js';
 import type { GeneratedScope } from '../../lib/gen-kit/scope-mark.js';
+import { classifyHandWritten, foundationFilesOf, type HandWrittenKeys } from '../../lib/generate/body-modules.js';
+import { handWrittenKeysOf } from '../../lib/generate/render/hand-written-keys.js';
 import { layoutModule, layoutPath } from '../../lib/model/product/layout.js';
 import { tcOwnerOf } from '../../lib/testcase/owner.js';
+import { importRefusal } from '../helpers/closed-world.js';
 import { importClosure, matchEmitted, type ImportClosure } from '../helpers/import-closure.js';
 import { TEST_LAYOUT, TEST_VERIFY_INPUTS } from '../helpers/platform.js';
 import { JOBS_FILE, withSweepJob } from '../helpers/sweep-job.js';
@@ -47,6 +50,15 @@ const RECORDED_BROKEN: ReadonlySet<string> = new Set(['dual_actors']);
 
 /** 記録された 1 本の辺(出す側の file の名前・指定)。 */
 const RECORDED_EDGE = { fromName: 'runtime-bindings', specifier: './constraint-invariants' } as const;
+
+/**
+ * 記録された欠け(`RECORDED_BROKEN`)のもう 1 つの面: 生成物の根の中の module(`@/domain/generated/…`)で、この題材が出さないもの。
+ * 原因: **キー無しでは何も絞らない**(バイトの同一を守る)ので、使う側(表・ユースケース)がこの題材に無い支えの file(テストの部品)も出る。
+ * その支えは、この題材が出さない生成物を import する。**宣言した範囲の下では、その支えは落ちる**(使う側が範囲に居ないため)。
+ * なので、この辺を閉世界の規則の外にするのは**キー無しの回だけ**で、宣言した範囲の回は免除しない(`closedWorldViolations` の `keyless`)。
+ * 土台の一覧には足さない(土台は手書きの module だけ)。ここに挙げた module 以外を指す辺は、同じように規則で見る。
+ */
+const RECORDED_UNEMITTED: ReadonlySet<string> = new Set(['rls-worlds', 'eq-worlds', 'operation-plans', 'usecase-plans', 'constraint-invariants']);
 
 /** キー無しの通し実行(題材ごとに 1 回だけ通して使い回す)。 */
 const baseRuns = new Map<string, Promise<SampleRun>>();
@@ -106,11 +118,49 @@ function belongs(mark: GeneratedScope | undefined, inScope: readonly ScopeOwner[
   return mark.supports.some((key) => inScope.some((owner) => owner.kind === key.kind && (key.id === undefined || key.id === owner.id)));
 }
 
+/**
+ * 閉世界の規則の違反。出した file の手書きの import は、次のどれかでなければならない(キー無しの出力に同じ import があるかどうかでは許さない)。
+ *   (a) 土台の module(持ち主を持たない手書きの接続点。**持ち主の印の section も支えの section も**import してよい)
+ *   (b) 持ち主のある手書きの module — import する section の**持ち主(複数ありうる)か前提(`requires`)のうち、その module の持ち主の指し方に当たるもの**が範囲の中に居る
+ * 手書きの module の分類は `classifyHandWritten`(置き場の配置から引く。テストは綴りを持たない)。どちらにも当たらない module は違反として名指す(一覧に足して通さない)。
+ * 印の無い section・`ownerless` は手書きを import できない(自己完結)。持ち主の印の section は、持ち主のどれかが範囲の中に居なければならない。
+ *
+ * @param name 題材
+ * @param run 通し実行
+ * @param inScopeIds 宣言した範囲(キー無しなら全部の持ち主の id)
+ * @param keyless キー無しの回か(記録された欠けの免除はキー無しの回だけ)
+ */
+function closedWorldViolations(name: string, run: SampleRun, inScopeIds: readonly string[], keyless: boolean): string[] {
+  const ctx = { layout: TEST_LAYOUT, roots: run.roots };
+  const keys = keysOf(run);
+  const inScope = (owner: ScopeOwner): boolean => inScopeIds.includes(owner.id);
+  const violations: string[] = [];
+  for (const edge of withoutRecordedGap(name, run, closureOf(run)).handWritten) {
+    if (keyless && RECORDED_BROKEN.has(name) && edge.specifier.startsWith('@/domain/generated/') && RECORDED_UNEMITTED.has(path.posix.basename(edge.specifier))) continue;
+    const label = `${edge.from} → ${edge.specifier}`;
+    const mark = run.scopeMarks.get(edge.from);
+    if (mark === undefined || 'ownerless' in mark) {
+      violations.push(`${label}: 印が無いか ownerless(自己完結でなければならない)`);
+      continue;
+    }
+    if ('owned' in mark && !mark.owned.some(inScope)) {
+      violations.push(`${label}: 持ち主が範囲の外`);
+      continue;
+    }
+    const refusal = importRefusal(classifyHandWritten(ctx, keys, edge.resolved ?? ''), mark, inScopeIds);
+    if (refusal !== null) violations.push(`${label}: ${refusal}`);
+  }
+  return violations;
+}
+
+/** 手書きの module の持ち主を引くキー(仕様から。仕様が読めなければ空)。 */
+function keysOf(run: SampleRun): HandWrittenKeys {
+  if (run.generation !== null) return handWrittenKeysOf(run.generation.model, run.generation.ctx);
+  return { opOwners: new Map(), adapters: [], entries: [], computeOwners: new Map(), bindingPorts: [] };
+}
+
 /** 持ち主の一覧のうち、宣言した id に当たるもの。 */
 const inScopeOwners = (owners: readonly ScopeOwner[], ids: readonly string[]): ScopeOwner[] => owners.filter((owner) => ids.includes(owner.id));
-
-/** 手書きの import の先(解いた先のパスの集合)。 */
-const handWrittenTargets = (closure: ImportClosure): Set<string> => new Set(closure.handWritten.map((edge) => edge.resolved ?? ''));
 
 describe.each(SAMPLES)('題材 %s', (name) => {
   it('implemented: [] — 出した file は仕様・本・生成物の根・migration の下だけで、import は閉じ、手書きの代用なしで型が通る', async () => {
@@ -125,6 +175,11 @@ describe.each(SAMPLES)('題材 %s', (name) => {
     expect(outside, `仕様・本・生成物の根・migration の外へ出た file: ${outside.join(', ')}`).toEqual([]);
     const handWritten = withoutRecordedGap(name, run, closure).handWritten;
     expect(handWritten, `手書きの module を指す import: ${handWritten.map((edge) => `${edge.from} → ${edge.specifier}`).join(' / ')}`).toEqual([]);
+    // 何も入れない範囲では、出す section は 1 つも土台も持ち主のある手書きの module も import しない(どちらも、使う section が出るときだけ要る)
+    const ctx = { layout: TEST_LAYOUT, roots };
+    const keys = keysOf(run);
+    expect(closure.handWritten.filter((edge) => classifyHandWritten(ctx, keys, edge.resolved ?? '') !== null)).toEqual([]);
+    expect(foundationFilesOf(ctx).length).toBeGreaterThan(0);
     expect(closure.unknownPackages, `許可表に無いパッケージ: ${closure.unknownPackages.map((edge) => `${edge.from} → ${edge.specifier}`).join(' / ')}`).toEqual([]);
     if (broken) {
       // 記録された題材: 型検査は外さずに回す。診断は、キー無しでも出る診断の部分集合(範囲が新しい型エラーを足さない)
@@ -158,6 +213,8 @@ describe.each(SAMPLES)('題材 %s', (name) => {
       .map(([file]) => file);
 
     expect(unmarked).toEqual([]);
+    // 閉世界: 手書きの import は、土台か、持ち主が自分の持ち主・宣言した前提のどれかのもの
+    expect(closedWorldViolations(name, base, base.scopeOwners.map((owner) => owner.id), true)).toEqual([]);
     expect(base.dropped).toEqual([]);
     expect(base.dependencyFindings).toEqual([]);
   });
@@ -206,7 +263,7 @@ describe.each(SAMPLES)('題材 %s', (name) => {
     expect(mismatches).toEqual([]);
   });
 
-  it.each(KINDS)('種類 %s の最初の持ち主だけを範囲に入れる — 出力は閉じ、手書きの import はキー無しの出力のもので、持ち主か使う支えから出ている', async (kind) => {
+  it.each(KINDS)('種類 %s の最初の持ち主だけを範囲に入れる — 出力は閉じ、手書きの import は土台か、持ち主が自分の持ち主・範囲の中の前提のもの', async (kind) => {
     const base = await baseOf(name);
     const first = base.scopeOwners.find((owner) => owner.kind === kind);
     if (first === undefined) {
@@ -225,17 +282,18 @@ describe.each(SAMPLES)('題材 %s', (name) => {
       return;
     }
     const closure = withoutRecordedGap(name, run, closureOf(run));
-    const baseTargets = handWrittenTargets(withoutRecordedGap(name, base, closureOf(base)));
     const fullFiles = new Set(base.generatedFiles.keys());
     const owners = inScopeOwners(base.scopeOwners, [first.id]);
 
     // 出していない生成物を指す import は無い
     const dangling = closure.handWritten.filter((edge) => edge.resolved !== null && matchEmitted(edge.resolved, fullFiles) !== null);
     expect(dangling.map((edge) => `${edge.from} → ${edge.specifier}`)).toEqual([]);
+    // 宣言した範囲の下では、記録された欠け(キー無しで出る支えが、出さない生成物を指す辺)は要らない: そういう辺は 1 本も残らない
+    const unemitted = closure.handWritten.filter((edge) => edge.specifier.startsWith('@/domain/generated/') && RECORDED_UNEMITTED.has(path.posix.basename(edge.specifier)));
+    expect(unemitted.map((edge) => `${edge.from} → ${edge.specifier}`)).toEqual([]);
     expect(closure.unknownPackages).toEqual([]);
-    // 手書きの import は、キー無しの出力にもあるものの部分集合
-    const extra = closure.handWritten.filter((edge) => !baseTargets.has(edge.resolved ?? ''));
-    expect(extra.map((edge) => `${edge.from} → ${edge.specifier}`)).toEqual([]);
+    // 閉世界: 手書きの import は、土台か、持ち主が自分の持ち主・範囲の中の前提(requires)のもの。キー無しの出力に同じ import があるかでは許さない
+    expect(closedWorldViolations(name, run, [first.id], false)).toEqual([]);
     // 手書きを import している file は、その持ち主の file か、その持ち主が使う支え
     const orphaned = closure.handWritten.filter((edge) => !belongs(base.scopeMarks.get(edge.from), owners));
     expect(orphaned.map((edge) => `${edge.from} → ${edge.specifier}`)).toEqual([]);

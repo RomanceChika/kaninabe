@@ -3,14 +3,15 @@
  *
  * 公開スキーマに関数・ビューを作る生成 migration が 1 本でもある系は、土台の宣言を**ちょうど 1 つ**持たなければならない:
  * (a) `surface_base_migration`(土台を生成する)か、(b) `hand_written_base`(土台を手書きの migration が持つ)。
- * 連番の前後は `t12-surface-base.ts`(a・b 共通)、(a) の名前の形は `t12-surface-naming.ts` が見る。ここが見るのは次の 4 つ。
+ * 連番の前後は `t12-surface-base.ts`(a・b 共通)、(a) の名前の形は `t12-surface-naming.ts` が見る。ここが見るのは次の 5 つ。
  *
  * | 何 | なぜ |
  * |---|---|
  * | どちらも宣言が無い(surface_spec のファイルが無い系を含む) | 空の DB に順に当てると、スキーマがまだ無く、最初の `create or replace function {公開スキーマ}.…`(や `{公開スキーマ}.session_alive()` を呼ぶポリシー)がその場で落ちるのに、verify は緑になる。「宣言しないなら何も見ない」と読むと、宣言の無さが免除になる。名指すのは**スキーマを必要とする一番早い**生成 migration で、直し方は (a) と (b) の 2 つ |
  * | (a) と (b) の両方 | どちらが土台か読めない。生成物にするなら (b) を、手書きのままなら (a) を消す |
- * | (b) の `migration` が置き場に無い・生成 migration の名前 | 「手書きの土台はそこにある」という宣言が事実でなければ、宣言が免除の言い訳になる。生成 migration と同じ名前は、同じファイルを生成物と手書きの両方にする宣言である |
- * | (b) の本文が公開スキーマを作らない | 名指したファイルが別物(スキーマを作らない)なら、土台は実際には無い。**読めるのはここまで** —— 関数の綴り・権限など土台の中身は実 DB の突合(`api-parity`)が見る |
+ * | (b) の `migration` が置き場に無い・生成 migration の名前 | 「手書きの土台はそこにある」という宣言が事実でなければ、宣言が免除の言い訳になる。生成 migration と同じ名前は、同じファイルを生成物と手書きの両方にする宣言である。置き場そのものが無い構成(読み手が何も読めない)では、手書きの形は常に error |
+ * | (b) の本文が公開スキーマを**最上位の文として**作らない | 名指したファイルが別物(スキーマを作らない)なら、土台は実際には無い。数えるのは最上位の SQL だけで、文字列リテラル・ドル引用の本体(`do $$ … execute 'create schema api' … $$`)・コメントの中は数えない |
+ * | (b) の本文が土台の関数(`apiBaseFunctions` の全部)を最上位の文として作らない | スキーマだけ作るファイルでは、生成 migration が呼ぶ `actor_id` / `is_end_user` / `session_alive` が無く、空の DB に当てた時点でポリシーや RPC が落ちる。関数の名前の正は `apiBaseFunctions` の 1 か所(ここに綴りを書き写さない)。**読めるのはここまで** —— 関数の本文・権限など土台の中身は実 DB の突合(`api-parity`)が見る。スキーマが無いときは、スキーマの指摘だけを出す(関数はその次の直しで見える) |
  *
  * ## 免除の口を持たない
  *
@@ -18,7 +19,9 @@
  * 宣言しないのではなく (b) で名指す —— 手書きの土台を**持つ**ことを宣言として言わせるのが、この検査の要である。
  * 宣言が無いときの指摘は、surface_spec が読めなかった(阻害)とき以外は、ファイルが無い系でも出す。
  *
- * 純粋関数である。名指したファイルの本文は、呼び手が渡す読み手(`MigrationTextReader`)で引く(ファイルを直に読まない)。
+ * 判定は入力に対して決まる(名指したファイルの本文は、呼び手が渡す読み手(`MigrationTextReader`)で引く。ファイルを直に読まない)。
+ * 出力以外に変わるのは `seen` だけで、手書きの土台の名前を**指摘が無いときに限り**足す(生成 migration の名前を名指した指摘では足さない
+ * —— 同じ原因を、ほかの検査の重複の指摘が重ねて言わないため)。
  */
 
 import type { Finding } from '../../kernel/finding.js';
@@ -26,6 +29,7 @@ import type { SourceLocation } from '../../model/types.js';
 import type { SurfaceSpec } from '../../model/surface/types.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { specPath } from '../../model/product/paths.js';
+import { normalize } from '../../sql/sql-code-view.js';
 import type { SchemaMigration } from './t12-surface-schema-migrations.js';
 import { t12Finding } from './t12-surface-views.js';
 
@@ -49,6 +53,8 @@ export interface BaseDeclarationInput {
   readonly needing: readonly SchemaMigration[];
   /** 外に出すスキーマの名前。 */
   readonly exposedSchema: string;
+  /** 土台の関数の名前(`apiBaseFunctions` の全部。手書きの土台が作るべき関数)。 */
+  readonly baseFunctions: readonly string[];
   /** 製品が宣言した根(surface_spec の置き場と migration の置き場の道案内)。 */
   readonly roots: ProductRoots;
   /** 既に使われている migration 名(出どころつき)。手書きの土台の名前を足す(ほかの生成物が同じ名前を宣言したら重複として見える)。 */
@@ -115,14 +121,13 @@ function bothDeclared(location: SourceLocation): Finding {
   });
 }
 
-/** (b) の `migration` を、読める範囲で接地する(実在・生成 migration の名前でない・本文がスキーマを作る)。 */
+/** (b) の `migration` を、読める範囲で接地する(実在・生成 migration の名前でない・本文が最上位でスキーマと土台の関数を作る)。 */
 function groundHandWritten(spec: SurfaceSpec, input: Grounds): Finding[] {
   const declared = spec.handWrittenBase;
   if (declared === undefined) return [];
   const { migration } = declared;
   const at = { ...declared.location, pointer: 'hand_written_base.migration' };
   const generated = input.seen.get(migration) ?? input.needing.find((entry) => entry.migration === migration)?.origin;
-  input.seen.set(migration, 'surface_spec の hand_written_base');
   if (generated !== undefined) {
     return [
       t12Finding({
@@ -135,6 +140,7 @@ function groundHandWritten(spec: SurfaceSpec, input: Grounds): Finding[] {
       }),
     ];
   }
+  input.seen.set(migration, 'surface_spec の hand_written_base');
   const text = input.read(migration);
   if (text === null) {
     return [
@@ -148,36 +154,66 @@ function groundHandWritten(spec: SurfaceSpec, input: Grounds): Finding[] {
       }),
     ];
   }
-  if (createsSchema(text, input.exposedSchema)) return [];
-  return [
-    t12Finding({
-      message: `hand_written_base の migration ${migration} が公開スキーマ ${input.exposedSchema} を作っていません(create schema … ${input.exposedSchema} がありません)`,
-      location: at,
-      suggestion:
-        `名指したファイルに \`create schema … ${input.exposedSchema}\` が無いと、土台は実際には無い。` +
-        'スキーマを作る手書きの migration の名前に直すか、surface_base_migration を宣言して土台を生成物にする' +
-        '(コメントの中の create schema は数えない)',
-      counterexample: { migration, schema: input.exposedSchema },
-    }),
-  ];
+  // 最上位の文だけを数える(コメント・文字列リテラル・ドル引用の本体は読み飛ばす。`'--'` の文字列が後ろの文を飲まない)。
+  const code = normalize(text);
+  const schema = input.exposedSchema;
+  if (!createsSchema(code, schema)) return [missingSchema(migration, schema, at)];
+  return input.baseFunctions
+    .filter((name) => !createsFunction(code, schema, name))
+    .map((name) =>
+      t12Finding({
+        message: `hand_written_base の migration ${migration} が土台の関数 ${schema}.${name}() を作っていません`,
+        location: at,
+        suggestion:
+          `名指したファイルの最上位に \`create [or replace] function ${schema}.${name}()\` を書く` +
+          `(生成 migration は ${schema}.actor_id() / ${schema}.is_end_user() / ${schema}.session_alive() を呼ぶ。無いと空の DB に当てた時点で落ちる)。` +
+          'ドル引用・文字列・コメントの中の create function は数えない。手書きで持てないなら、surface_base_migration を宣言して土台を生成物にする',
+        counterexample: { migration, function: `${schema}.${name}` },
+      }),
+    );
 }
 
-/** SQL のコメント(行コメント・ブロックコメント)。 */
-const SQL_COMMENT = /--[^\n]*|\/\*[\s\S]*?\*\//g;
+/** 本文が公開スキーマを作っていない。 */
+function missingSchema(migration: string, schema: string, at: SourceLocation): Finding {
+  return t12Finding({
+    message: `hand_written_base の migration ${migration} が公開スキーマ ${schema} を作っていません(create schema … ${schema} がありません)`,
+    location: at,
+    suggestion:
+      `名指したファイルの最上位に \`create schema … ${schema}\` が無いと、土台は実際には無い。` +
+      'スキーマを作る手書きの migration の名前に直すか、surface_base_migration を宣言して土台を生成物にする' +
+      '(最上位の文だけ数える: コメント・文字列・ドル引用の中の create schema は数えない)',
+    counterexample: { migration, schema },
+  });
+}
 
 /** 正規表現の特殊文字を無効にする。 */
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** 識別子 1 つ(引用符は任意)。 */
+function identifier(name: string): string {
+  return `"?${escapeRegExp(name)}"?`;
+}
+
 /**
- * 本文が公開スキーマを作る(`create schema [if not exists] {スキーマ}`。大文字小文字・引用符・空白の揺れは問わない)か。
+ * 正規化済みの本文(`normalize` 済み)が公開スキーマを作る(`create schema [if not exists] {スキーマ}`。大文字小文字・引用符・空白の揺れは問わない)か。
  *
- * @param text 手書きの migration の本文
+ * @param code 手書きの migration の本文を `normalize` したもの
  * @param schema 外に出すスキーマの名前
  */
-function createsSchema(text: string, schema: string): boolean {
-  const name = escapeRegExp(schema);
-  const create = new RegExp(`\\bcreate\\s+schema\\s+(?:if\\s+not\\s+exists\\s+)?"?${name}"?(?![\\w$])`, 'i');
-  return create.test(text.replace(SQL_COMMENT, ' '));
+function createsSchema(code: string, schema: string): boolean {
+  return new RegExp(`\\bcreate\\s+schema\\s+(?:if\\s+not\\s+exists\\s+)?${identifier(schema)}(?![\\w$])`, 'i').test(code);
+}
+
+/**
+ * 正規化済みの本文が公開スキーマに関数を作る(`create [or replace] function {スキーマ}.{名前}(`)か。
+ *
+ * @param code 手書きの migration の本文を `normalize` したもの
+ * @param schema 外に出すスキーマの名前
+ * @param name 関数の名前
+ */
+function createsFunction(code: string, schema: string, name: string): boolean {
+  const create = `\\bcreate\\s+(?:or\\s+replace\\s+)?function\\s+${identifier(schema)}\\s*\\.\\s*${identifier(name)}\\s*\\(`;
+  return new RegExp(create, 'i').test(code);
 }

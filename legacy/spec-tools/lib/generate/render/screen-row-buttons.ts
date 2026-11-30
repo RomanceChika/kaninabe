@@ -10,6 +10,7 @@
 
 import { BUTTON_WORDING } from '../../messages/messages-screen.js';
 import { docComment, toCamelCase, tsString } from '../../gen-kit/code-emit.js';
+import { interfaceLines } from '../../gen-kit/member-list-type.js';
 import { rowKeyOf } from './screen-read-plan.js';
 import type { ScreenReadPlan } from './screen-read-plan.js';
 import { screenLabelsName, screenTestIdsName } from './screen-form-plan.js';
@@ -151,9 +152,7 @@ function inputTypeExpression(plan: ScreenReadPlan, id: string): string {
 export function inputTypeLines(plan: ScreenReadPlan): readonly string[] {
   return [
     docComment(['載せる操作の入力(生成 zod。サーバー側の検証と同じもの。`runner: manual` の操作は対象の識別子だけ)。']),
-    'interface Inputs {',
-    ...operationIds(plan).map((id) => `  readonly ${tsString(id)}: ${inputTypeExpression(plan, id)};`),
-    '}',
+    ...interfaceLines('Inputs', operationIds(plan).map((id) => `  readonly ${tsString(id)}: ${inputTypeExpression(plan, id)};`), { exported: false }),
     '',
   ];
 }

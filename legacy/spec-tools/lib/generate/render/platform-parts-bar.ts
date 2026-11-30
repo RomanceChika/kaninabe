@@ -4,6 +4,7 @@
  */
 
 import { docComment, tsString } from '../../gen-kit/code-emit.js';
+import { interfaceLines } from '../../gen-kit/member-list-type.js';
 import type { BodyModules } from '../body-modules.js';
 import { actionsPropLines, importLines, operationLines } from './platform-parts-common.js';
 import type { PlatformPartPlan } from './platform-parts-plan.js';
@@ -83,9 +84,7 @@ export function rowsLines(part: PlatformPartPlan, spec: string, modules: BodyMod
     `const TESTID = ${testIds}[KEY];`,
     '',
     docComment(['ボタンが行から受ける欄(表の行の型のうち、宣言した `from: row` の欄)。']),
-    `export interface ${rowType} {`,
-    ...part.rowProps.map((prop) => `  readonly ${prop}: string;`),
-    '}',
+    ...interfaceLines(rowType, part.rowProps.map((prop) => `  readonly ${prop}: string;`)),
     '',
     `const Context = createContext<PlatformActions<${rowType}> | null>(null);`,
     '',

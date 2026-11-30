@@ -127,6 +127,7 @@ export function verifyDdlMigration(
       surfaceBlocked,
       needing: [...surfaceSchemaMigrations(dataTables, usecases, external)].sort((a, b) => a.migration.localeCompare(b.migration)),
       exposedSchema: platform.exposedSchema,
+      baseFunctions: platform.baseFunctions,
       roots,
       seen,
       read: readMigration,

@@ -19,8 +19,11 @@
 import type { PlatformProfile } from '../../model/product/platform-profile.js';
 import { MIGRATION_SEQUENCE } from './migration-sequence.js';
 
-/** 公開面の判定が `PlatformProfile` から読む 2 つの値(名前の規則の `exposedSchema` と、公開面を外へ出せるかの能力 `surfaceExposure`)。 */
-export type SurfacePlatform = Pick<PlatformProfile, 'exposedSchema' | 'surfaceExposure'>;
+/**
+ * 公開面の判定が `PlatformProfile` から読む値(名前の規則の `exposedSchema`・公開面を外へ出せるかの能力 `surfaceExposure`・
+ * 手書きの土台が作るべき土台の関数の名前 `baseFunctions`。名前の正は `apiBaseFunctions` の 1 か所)。
+ */
+export type SurfacePlatform = Pick<PlatformProfile, 'exposedSchema' | 'surfaceExposure'> & { readonly baseFunctions: readonly string[] };
 
 /** 名前の判定の結果。 */
 export type NameVerdict = { readonly kind: 'ok' } | { readonly kind: 'bad'; readonly expected: string };

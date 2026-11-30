@@ -14,7 +14,7 @@
 
 /** 宣言の置き方(`export` を付けるか)。 */
 export interface MemberListOptions {
-  /** `export` を付ける(既定 true)。 */
+  /** `export` を付ける(既定 true)。部品の中だけで使う型(export しない宣言)は false にする。 */
   readonly exported?: boolean;
 }
 

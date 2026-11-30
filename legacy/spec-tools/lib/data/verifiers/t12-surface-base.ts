@@ -151,7 +151,10 @@ export function checkSurfaceBaseOrder(
   const key = handWritten === undefined ? 'surface_base_migration' : 'hand_written_base の migration';
   const pointer = handWritten === undefined ? 'surface_base_migration' : 'hand_written_base.migration';
   const base = sequenceOf(declared);
-  const earlier = surfaceSchemaMigrations(dataTables, usecases, external)
+  const needing = surfaceSchemaMigrations(dataTables, usecases, external);
+  // 手書きの土台が生成 migration の名前なら、原因は名前の衝突(`checkBaseDeclaration` が 1 件で言う)。連番の前後を重ねて言わない。
+  if (handWritten !== undefined && needing.some((entry) => entry.migration === declared)) return [];
+  const earlier = needing
     // 連番を持たない名前は並びに位置が無い(名前の形の指摘が 1 つの原因を言うので、順序の相手に数えない)。
     .filter((entry) => hasSequence(entry.migration) && sequenceOf(entry.migration) <= base)
     .sort((a, b) => a.migration.localeCompare(b.migration));

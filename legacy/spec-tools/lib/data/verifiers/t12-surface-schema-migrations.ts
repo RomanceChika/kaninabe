@@ -19,9 +19,11 @@ export interface SchemaMigration {
 /**
  * 公開スキーマに関数・ビューを作る生成 migration の全数。
  *
- * 数えるのは、空の DB に順に当てるとき公開スキーマがまだ無ければその場で落ちるもの: 定型 RPC・RLS 補助関数・ポリシー
- * (`{公開スキーマ}.session_alive()` を呼ぶ)・`surface` のビュー・保存点の複合 RPC・受信の RPC。権限の migration は、公開スキーマを
- * 名指すが `to_regnamespace` の存在ガードの中に出るので数えない(スキーマが無くても落ちない)。
+ * 数えるのは、空の DB に順に当てるとき公開スキーマがまだ無ければその場で落ちるもの(**どれも SQL の組み立てが公開スキーマを直に書く**ことを
+ * 種類ごとに確かめてある): 表の `kind: rpc` の関数(`create or replace function {公開スキーマ}.…`)・ポリシー(`{公開スキーマ}.session_alive()` を呼ぶ)・
+ * `surface` のビュー・保存点の複合 RPC・受信の RPC。数えないもの: 権限の migration(公開スキーマを名指すが `to_regnamespace` の存在ガードの中に
+ * 出るので、スキーマが無くても落ちない)と、`public` に作る関数 —— `kind: trigger` / `helper`(RLS 補助関数) / `send_limit`(送信の上限)。
+ * 後者は公開スキーマを必要としない(`public.…` で作る)ので、「公開スキーマの関数」とは呼ばない。
  *
  * @param dataTables 読み込み済みの data_table
  * @param usecases 読み込み済みの usecase_spec(保存点の複合 RPC。無ければ見ない)
@@ -42,7 +44,7 @@ export function surfaceSchemaMigrations(
         ? []
         : [{ migration: table.surfaceMigration, origin: `table ${table.table} の surface_migration` }]),
       ...table.functions
-        .filter((fn) => fn.migration !== undefined)
+        .filter((fn) => fn.kind === 'rpc' && fn.migration !== undefined)
         .map((fn) => ({ migration: fn.migration ?? '', origin: `function ${fn.name}` })),
     ]),
     ...(usecases?.usecases ?? []).flatMap((usecase) =>

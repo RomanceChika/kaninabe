@@ -103,11 +103,26 @@ async function graphqlServed(): Promise<{ readonly status: number; readonly serv
   return { status: response.status, served: typeof typename === 'string' };
 }
 
+/** GraphQL の答えが期待どおり(答える / 答えない)になるまで待つ(上限つき。読み直しのあとスキーマのキャッシュが新しくなるまでの間は 404 になりうる)。 */
+async function waitForGraphql(served: boolean): Promise<boolean> {
+  const deadline = Date.now() + WAIT_MS;
+  let last = (await graphqlServed()).served;
+  while (last !== served && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    last = (await graphqlServed()).served;
+  }
+  return last;
+}
+
 /** 公開スキーマを明示して試験のビューを読む(公開スキーマが答えるかを見る。応答の状態だけ返す)。 */
-async function probeViewStatus(schema: string): Promise<number> {
-  const response = await fetch(`${apiUrl}/rest/v1/${PROBE_VIEW}`, { headers: { apikey: apiKey, 'Accept-Profile': schema } });
-  await response.arrayBuffer();
-  return response.status;
+async function probeViewStatus(schema: string, expected: number): Promise<number> {
+  const deadline = Date.now() + WAIT_MS;
+  for (;;) {
+    const response = await fetch(`${apiUrl}/rest/v1/${PROBE_VIEW}`, { headers: { apikey: apiKey, 'Accept-Profile': schema } });
+    await response.arrayBuffer();
+    if (response.status === expected || Date.now() >= deadline) return response.status;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 }
 
 /** 接続ロールの設定(`name=value` の並びから設定名の分)をカタログから読む。 */
@@ -133,12 +148,9 @@ beforeAll(async () => {
   originalSetting = await currentSetting();
   extensionWasPresent = (await extensionsPresent()).length > 0;
 
-  // 危ない状態を作る: 別の API の拡張を入れ、公開スキーマと GraphQL の口を外へ出す。公開スキーマ(`api`)は無ければ作り、
-  // 公開スキーマに試験のビューを置く(API のスキーマキャッシュは、公開スキーマが外へ出ていない間はこれを知らない)。
+  // 危ない状態を作る: 別の API の拡張を入れ、公開スキーマと GraphQL の口を外へ出す。公開スキーマ(`api`)は無ければ作る。
   await admin.query('create schema if not exists api');
   await admin.query('grant usage on schema api to anon, authenticated, service_role');
-  await admin.query(`create or replace view api.${PROBE_VIEW} as select 1 as x`);
-  await admin.query(`grant select on api.${PROBE_VIEW} to anon`);
   await admin.query('create extension if not exists pg_graphql');
   await setSchemas(OPEN_SCHEMAS);
 
@@ -146,7 +158,12 @@ beforeAll(async () => {
   const opened = await waitForSchemas(['public', 'graphql_public']);
   expect(opened.schemas, `危ない状態を作れていません(API の答え: ${JSON.stringify(opened)})`).toEqual(expect.arrayContaining(['public', 'graphql_public']));
   expect(await extensionsPresent()).toEqual(['pg_graphql']);
-  expect((await graphqlServed()).served, 'GraphQL が答えていません(試験の前提)').toBe(true);
+  expect(await waitForGraphql(true), 'GraphQL が答えていません(試験の前提)').toBe(true);
+
+  // API が危ない状態のスキーマキャッシュを読み込んだ**後に**、公開スキーマへ試験のビューを置く(移行がビューを作ったあとに節が流れる順と同じ。
+  // 読み直しでスキーマのキャッシュが新しくならなければ、このビューは節のあとも答えない)。
+  await admin.query(`create or replace view api.${PROBE_VIEW} as select 1 as x`);
+  await admin.query(`grant select on api.${PROBE_VIEW} to anon`);
 
   // 流す役ではない一般のログイン役(設定を書き換える権限が無い役)。
   await admin.query("drop role if exists kaninabe_exposure_plain");
@@ -187,13 +204,32 @@ describe('公開面の閉世界の節(実 DB・実際の API)', () => {
     const answered = await waitForSchemas([SUPABASE_PLATFORM_PROFILE.exposedSchema]);
     expect(answered).toEqual({ status: 406, code: 'PGRST106', schemas: [SUPABASE_PLATFORM_PROFILE.exposedSchema] });
 
-    // 公開スキーマ以外を明示して読むと拒まれ、公開スキーマは答える(読み直しでスキーマのキャッシュも新しくなっている)。
-    expect(await probeViewStatus('public')).toBe(406);
-    expect(await probeViewStatus('graphql_public')).toBe(406);
-    expect(await probeViewStatus(SUPABASE_PLATFORM_PROFILE.exposedSchema)).toBe(200);
+    // 公開スキーマ以外を明示して読むと拒まれ、公開スキーマは答える(読み直しでスキーマのキャッシュも新しくなる。新しくなるまでの間は 404 になりうるので、上限つきで待つ)。
+    expect(await probeViewStatus('public', 406)).toBe(406);
+    expect(await probeViewStatus('graphql_public', 406)).toBe(406);
+    expect(await probeViewStatus(SUPABASE_PLATFORM_PROFILE.exposedSchema, 200)).toBe(200);
 
     // GraphQL: 表のデータを返さない(拡張が無い。口が残っていても、データは返らない)。
-    expect((await graphqlServed()).served).toBe(false);
+    expect(await waitForGraphql(false)).toBe(false);
+  });
+
+  it('別の API の拡張が既に無い DB でも、節は設定を公開スキーマだけにし、読み直しで公開スキーマの物が答える(拡張の削除という DDL が読み直しを起こさない場合)', async () => {
+    // 拡張の削除は DDL で、プラットフォームによってはそれだけで API が読み直す。拡張が無いと、その助けが無い(読み直しの文が効くかだけが見える)。
+    await admin.query('drop extension if exists pg_graphql');
+    await setSchemas(OPEN_SCHEMAS);
+    await waitForSchemas(['public', 'graphql_public']);
+    await admin.query(`drop view if exists api.${PROBE_VIEW}`);
+    await admin.query(`create view api.${PROBE_VIEW} as select 2 as x`);
+    await admin.query(`grant select on api.${PROBE_VIEW} to anon`);
+    // API が危ない状態のキャッシュのまま落ち着く間を置く(直後の読み直しがビューの作成と同じ瞬間に起きると、読み直しの文の効きが見えない)。
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    await admin.query(exposureSection(SUPABASE_PLATFORM_PROFILE).join('\n'));
+
+    expect(await currentSetting()).toBe(SUPABASE_PLATFORM_PROFILE.exposedSchema);
+    expect(await waitForSchemas([SUPABASE_PLATFORM_PROFILE.exposedSchema])).toMatchObject({ status: 406, code: 'PGRST106' });
+    expect(await probeViewStatus('public', 406)).toBe(406);
+    expect(await probeViewStatus(SUPABASE_PLATFORM_PROFILE.exposedSchema, 200)).toBe(200);
   });
 
   it('設定を書き換えられない役が流すと止まる(例外を握りつぶさず、何も変えない)', async () => {

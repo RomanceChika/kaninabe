@@ -9,7 +9,7 @@ surface_base_migration: 20260911080000_api_base.sql
 
 # 表の権限(特権ロールの 1 組と、ポリシーを持たない表の `surface` のロールの剥奪)。系に 1 本。
 # 連番と表の DDL の前後関係は無い(表ごとの権限は to_regclass の存在ガードの中に出る)
-grants_migration: 20260912130200_grants.sql
+grants_migration: 20260912130300_grants.sql
 ---
 
 # SQL の公開面 `surface`

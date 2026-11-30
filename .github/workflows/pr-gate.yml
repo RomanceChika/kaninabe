@@ -28,6 +28,12 @@ name: pr-gate
 # `pr-gate: could not run (...)` and exits 2; the passed line is then not printed. Exit 1 is "found something".
 # `base` is the commit whose workflow and scripts this run used: github.sha, the base branch's tip when the run started
 # (the event's base.sha can be older), checked out explicitly.
+# The trailing signature block (the one exact block that a writing service appends to a description and that the author cannot
+# switch off) is set aside by the step after the fork step: the scan, the review record and the basis record read the title and
+# body without it, as files made from the event. The description is not edited and this workflow has no write permission: the
+# block stays visible in the description. The passed line's hash stays over the title and body AS STORED (the file `pr-text`), so
+# AGENTS.md's merge procedure still compares the hash of the title and body it reads from the REST API; only after that
+# comparison does the merger pass a message without the block (the same script), which is the text this gate scanned.
 # The hash is sha256 of jq -r's output below: the title, an empty line and the body, each followed by a line feed.
 # The same bytes: `jq -r '.title, "", (.body // "")'` on the pull request from the REST API, piped straight into
 # sha256sum (capturing it in a shell variable drops the last line feed).
@@ -63,6 +69,29 @@ jobs:
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
           from=$(jq -r '.pull_request.head.repo.full_name // ""' "$GITHUB_EVENT_PATH") || stop "cannot read the head repository"
           [ "$from" = "$GITHUB_REPOSITORY" ] || { echo "pr-gate: a pull request from a fork is not gated here (push the branch to this repository)"; exit 1; }
+      # A writing service appends one trailing signature block to the description and the author cannot switch it off (see
+      # scripts/strip-pr-signature.sh). The description is NOT edited and no write permission is asked for: this step only makes
+      # two files from the event, as data. `pr-text` is the title and body as stored (the passed line's hash is over it, so the
+      # merge procedure of AGENTS.md compares what it always compared). `pr-text-checked` and `pr-body` are the same without that one
+      # exact trailing block (set aside, not trusted: nothing in it is read as record); the scan, the review record and the basis
+      # record read these. The same line anywhere else, a variant spelling, another address or a second block stays in the checked
+      # text, so the scan still finds it.
+      - name: Set aside the trailing signature block (the checked text is made here, the hashed text stays as stored)
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          umask 077
+          real="$RUNNER_TEMP/pr-text"; raw="$RUNNER_TEMP/pr-body-raw"; body="$RUNNER_TEMP/pr-body"; title="$RUNNER_TEMP/pr-title"; checked="$RUNNER_TEMP/pr-text-checked"
+          jq -r '.pull_request.title, "", (.pull_request.body // "")' "$GITHUB_EVENT_PATH" > "$real" || stop "cannot read the title and body"
+          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$raw" || stop "cannot read the body"
+          jq -r '.pull_request.title, ""' "$GITHUB_EVENT_PATH" > "$title" || stop "cannot read the title"
+          rc=0
+          sh scripts/strip-pr-signature.sh "$raw" "$body" || rc=$?
+          case $rc in
+            0|1) ;;
+            2) stop "the signature script could not run" ;;
+            *) stop "the signature script ended with status $rc" ;;
+          esac
+          cat "$title" "$body" > "$checked" || stop "cannot write the checked text"
       # Read from the event file, never from env (the log prints a step's env). The word list is the Actions secret
       # SCAN_WORDS, written to a temp file and never printed; the script prints counts only. The file is removed whether
       # the scan passed or failed; the scan's own status (0 nothing found, 1 found, 2 could not run) is passed on.
@@ -71,13 +100,10 @@ jobs:
           SCAN_WORDS: ${{ secrets.SCAN_WORDS }}
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
-          words="$RUNNER_TEMP/scan-words"; text="$RUNNER_TEMP/pr-text"; umask 077
+          words="$RUNNER_TEMP/scan-words"; text="$RUNNER_TEMP/pr-text-checked"; umask 077
           [ -n "$SCAN_WORDS" ] || stop "the word list secret SCAN_WORDS is not set"
           why=
           printf '%s\n' "$SCAN_WORDS" > "$words" || why="cannot write the word list"
-          if [ -z "$why" ]; then
-            jq -r '.pull_request.title, "", (.pull_request.body // "")' "$GITHUB_EVENT_PATH" > "$text" || why="cannot read the title and body"
-          fi
           rc=0
           if [ -z "$why" ]; then
             SCAN_WORDS_FILE="$words" sh scripts/scan-pr-text.sh "$text" || rc=$?
@@ -94,7 +120,6 @@ jobs:
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
           body="$RUNNER_TEMP/pr-body"
-          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"
           sh scripts/check-review-record.sh "$body" "$HEAD_SHA"
       - name: The basis record matches the commits of the pull request
         env:
@@ -105,7 +130,6 @@ jobs:
           is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"
           is_hex "$GITHUB_SHA" 40 || stop "the base sha is not 40 hex characters"
           body="$RUNNER_TEMP/pr-body"
-          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"
           n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"
           case $n in ''|*[!0-9]*) stop "the pull request number is not a number" ;; esac
           fetchlog="$RUNNER_TEMP/fetch-log"

@@ -92,15 +92,15 @@ describe('parseSurfaceSpec: hand_written_base(土台を手書きの migration �
     expect(parse(good()).value?.handWrittenBase).toBeUndefined();
   });
 
-  it('migration が無ければ error で、宣言はモデルに入らず、落とした行として数える', () => {
+  it('migrations が無ければ error で、宣言はモデルに入らず、落とした行として数える', () => {
     const { value, findings, dropped } = parseWith({ reason: declared.reason });
-    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migration がありません']);
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations がありません']);
     expect(value?.handWrittenBase).toBeUndefined();
     expect(dropped).toBeGreaterThan(0);
   });
 
   it('reason が無ければ error で、宣言はモデルに入らず、落とした行として数える(理由の無い宣言は免除である)', () => {
-    const { value, findings, dropped } = parseWith({ migration: declared.migration });
+    const { value, findings, dropped } = parseWith({ migrations: declared.migrations });
     expect(errorsOf(findings).map((f) => f.message)).toEqual(['reason がありません']);
     expect(value?.handWrittenBase).toBeUndefined();
     expect(dropped).toBeGreaterThan(0);

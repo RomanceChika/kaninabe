@@ -44,15 +44,13 @@ import { generatedHeader, tsString } from '../../../gen-kit/code-emit.js';
 import { bodyModulesOf } from '../../../generate/body-modules.js';
 import { placedModule, placedPath } from '../../../generate/layout-placement.js';
 import { testPlacerOf } from '../../../generate/render/test-placement.js';
-import { entryDeclarationsOf, isCookieAuthenticatedOrigin, isMalformedEndpoint } from '../../../job/entry-declarations.js';
+import { catalogOwnerOfOrigin, entryDeclarationsOf, isCookieAuthenticatedOrigin, isMalformedEndpoint } from '../../../job/entry-declarations.js';
 import type { EntryDeclaration } from '../../../job/entry-declarations.js';
 import { BROWSER_DEFENSE_WORDING } from '../../../messages/messages-browser-defense.js';
-import { ownedBy, requiring } from '../../../gen-kit/scope-mark.js';
+import { ownedBy, requiring, supportFor } from '../../../gen-kit/scope-mark.js';
+import { REQUEST_GATE_CONSUMERS } from './code-browser-defense.js';
 import type { ScopeOwner } from '../../../kernel/scope-owner.js';
-import { AUTH_FLOW_ID } from '../../../model/auth/parse-auth.js';
-import { EXTERNAL_CATALOG_ID } from '../../../model/external/parse-external.js';
 import { GUARANTEE_CATALOG_ID } from '../../../model/guarantee/namespace.js';
-import { JOB_CATALOG_ID } from '../../../model/job/parse-jobs.js';
 import { exportedHttpMethods } from '../../../semantics/route-exports.js';
 import { RUNTIME_REQUEST_ORIGIN_MODULE, RUNTIME_ROUTE_GUARD_MODULE, RUNTIME_ROUTE_ISOLATION_MODULE } from '../../../generate/render/runtime-modules.js';
 import type { HttpMethod } from '../../../semantics/route-exports.js';
@@ -123,23 +121,6 @@ function guardedRoutes(ctx: GenerateContext): readonly GuardedRouteRow[] {
       seen.add(route);
       return exportedHttpMethods(route, source).map((method) => ({ decl, module: placedModule(ctx.layout, entryOf(decl)), method }));
     });
-}
-
-/** 口の宣言の出どころ → その宣言を持つカタログ(実装の範囲の印。受信口と送信の連携の口は外部連携、認証の口は認証フロー、Cron の口はジョブ)。 */
-function catalogOwnerOfOrigin(origin: EntryDeclaration['origin']): ScopeOwner {
-  switch (origin) {
-    case 'job':
-      return { kind: 'catalog', id: JOB_CATALOG_ID };
-    case 'inbound':
-    case 'external_endpoint':
-      return { kind: 'catalog', id: EXTERNAL_CATALOG_ID };
-    case 'auth_callback':
-    case 'auth_start':
-    case 'auth_logout':
-      return { kind: 'catalog', id: AUTH_FLOW_ID };
-    default:
-      return origin satisfies never;
-  }
 }
 
 /** このテストが `import()` で読む口(cookie で認証する口と出口の関所の口)の持ち主のカタログ(重複なし・宣言の並び)。 */
@@ -391,7 +372,13 @@ export const browserDefenseTestsGenerator: DocGenerator = {
     const place = testPlacerOf(ctx.layout, ctx.roots, 'browser-defense-test', { what: 'ブラウザ側の守りの見張りテスト', location: PROFILE_LOCATION });
     if (place === null) return [];
     const file = place('');
+    const section = { file, content: renderFile(ctx, file), wholeFile: true };
+    // このテストは手書きの口(cookie の口・出口の関所の口)を `import()` で読むので、どちらの印でも、その口を持つカタログを前提にする(式は 1 つ)。
+    const required = loadedEntryCatalogs(ctx);
+    // 保証台帳の無い製品: 持ち主にする台帳が無いが、このテストはリクエスト前段(支え)を import する。持ち主の無い section は常に出る(自己完結でなければならない)ので、
+    // それ自身が支えで、前段と同じ使う側が範囲に入るときだけ出す。
+    if (ctx.guarantees?.catalog == null) return [requiring(required, supportFor(REQUEST_GATE_CONSUMERS, section))];
     // 持ち主 = 保証台帳(`@spec guarantee-catalog`。Z1 と同じ id)。読み込む口を持つカタログは先に範囲に入っている必要がある。
-    return [requiring(loadedEntryCatalogs(ctx), ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, { file, content: renderFile(ctx, file), wholeFile: true }))];
+    return [requiring(required, ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, section))];
   },
 };

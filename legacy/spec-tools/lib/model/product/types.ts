@@ -111,5 +111,11 @@ export const REQUIRED_ROOT_NAMES: readonly ProductRootName[] = [
   'migrations',
 ];
 
+/**
+ * 絞らない木の根の名前(`generate` が全部出し、印を持たせない木。**この一覧が唯一の定義**で、絞る側の根の組み立て(`generationRootsOf`)・宣言の拒否(P0)・
+ * それらを見る test が全部これを読む。足すなら、ここに足す)。実装の木(`app`)と生成物の根(`generated`)は含めない(別の扱い)。
+ */
+export const UNTOUCHED_ROOT_NAMES = ['specs', 'book', 'migrations', 'knowledge', 'previews'] as const satisfies readonly ProductRootName[];
+
 /** 省略できる根の名前(持たない製品が正当な形)。 */
 export const OPTIONAL_ROOT_NAMES: readonly ProductRootName[] = ['app', 'knowledge', 'previews'];

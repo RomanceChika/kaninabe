@@ -6,41 +6,24 @@
  * 別の欄で、書き出し(`apply-sections`)は読まない。この段階の印は読む側が無い(働きは変えない)。
  *
  * 印は 3 つの形のどれか 1 つ:
- * - `owned`: 持ち主(1 つ以上)のもの。`requires` は、その生成物が前提にする別の持ち主(範囲に入っていなければ出せない)
+ * - `owned`: 持ち主(1 つ以上)のもの。`requires` は、その生成物が前提にする別の持ち主(範囲に入っていなければ出せない)。`supports` も同じ `requires` を持てる(手書きの入口を import する支え)
  * - `supports`: 自分の持ち主を持たず、**使う側**の種類(または特定のカタログ)が範囲に入るときだけ要る支え
- * - `ownerless`: 仕様の側に持ち主を引けない 1 件ごとの生成物(例: 表を持たない集約の一致の証明)。範囲では外さず、常に出す
+ * - `ownerless`: 仕様の側に持ち主を引けない 1 件ごとの生成物。範囲では外さず常に出すので、**自己完結**でなければならない(常に出す file と framework の
+ *   package しか import しない)。支えを import する section は `ownerless` ではなく、それ自身が `supportFor`
  *
  * 印の無いセクションは「付け忘れ」であり、`ownerless` とは別である(後者は持ち主が無いことを生成器が明示した形)。
  *
- * 印を書くのはこのファイルの 3 つの関数だけである。
+ * 印を書くのはこのファイルの 4 つの関数(`ownedBy` / `supportFor` / `ownerless` / `requiring`)だけである。印の型は kernel(`scope-owner.ts`)にあり、
+ * 読む側(`lib/scope/generation.ts`)も同じ型を読む。
  */
 
-import type { ScopeOwner, ScopeOwnerKind } from '../kernel/scope-owner.js';
+import type { ConsumerKey as KernelConsumerKey, GeneratedScope as KernelGeneratedScope, OwnedScope as KernelOwnedScope, OwnerlessScope as KernelOwnerlessScope, ScopeOwner, SupportScope as KernelSupportScope } from '../kernel/scope-owner.js';
 
-/** 支えを使う側の鍵。`id` が無ければその種類の持ち主ならどれでも、あれば特定の持ち主(カタログ 1 枚など)だけ。 */
-export interface ConsumerKey {
-  readonly kind: ScopeOwnerKind;
-  readonly id?: string;
-}
-
-/** 持ち主のもの(`requires` は前提にする別の持ち主)。 */
-export interface OwnedScope {
-  readonly owned: readonly ScopeOwner[];
-  readonly requires?: readonly ScopeOwner[];
-}
-
-/** 使う側が範囲に入るときだけ要る支え。 */
-export interface SupportScope {
-  readonly supports: readonly ConsumerKey[];
-}
-
-/** 持ち主を引けない 1 件ごとの生成物(範囲では外さない)。 */
-export interface OwnerlessScope {
-  readonly ownerless: true;
-}
-
-/** 生成セクションの範囲の印。 */
-export type GeneratedScope = OwnedScope | SupportScope | OwnerlessScope;
+export type ConsumerKey = KernelConsumerKey;
+export type GeneratedScope = KernelGeneratedScope;
+export type OwnedScope = KernelOwnedScope;
+export type OwnerlessScope = KernelOwnerlessScope;
+export type SupportScope = KernelSupportScope;
 
 /** 印を持てるセクション(`GeneratedSection` / `FileSection` の `scope` 欄だけを見る)。 */
 interface Markable {
@@ -82,16 +65,16 @@ export function ownerless<S extends Markable>(section: S): S {
 }
 
 /**
- * 持ち主の印つきのセクションに、前提にする別の持ち主を足す。
+ * 持ち主の印か支えの印のセクションに、前提にする別の持ち主を足す(手書きの入口を import するセクションは、どちらの印でも前提を宣言する)。
  *
  * @param required 前提にする持ち主
- * @param section `ownedBy` で印を付けたセクション(持ち主の印が無いものに付けるのは生成器の誤りで throw する)
+ * @param section `ownedBy` か `supportFor` で印を付けたセクション(印の無いもの・`ownerless` に付けるのは生成器の誤りで throw する)
  * @returns 前提つきのセクション(元は変えない)
  */
 export function requiring<S extends Markable>(required: readonly ScopeOwner[], section: S): S {
   const scope = section.scope;
-  if (scope === undefined || !('owned' in scope)) {
-    throw new Error('requiring は ownedBy で印を付けたセクションにだけ付けられます');
-  }
-  return { ...section, scope: { owned: scope.owned, requires: required.map(({ kind, id }) => ({ kind, id })) } };
+  const requires = required.map(({ kind, id }) => ({ kind, id }));
+  if (scope !== undefined && 'owned' in scope) return { ...section, scope: { owned: scope.owned, requires } };
+  if (scope !== undefined && 'supports' in scope) return { ...section, scope: { supports: scope.supports, requires } };
+  throw new Error('requiring は ownedBy か supportFor で印を付けたセクションにだけ付けられます');
 }

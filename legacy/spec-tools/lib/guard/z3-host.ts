@@ -34,46 +34,13 @@
  * その時点で状態は整っている — 手放した worker は追跡済みで、待っていた問いも終えてある)。
  */
 
-import type { CheckReply, CheckRequest, WorkerRequest, WorkerResponse } from './z3-protocol.js';
+import { AnswerMemo, memoKey } from './z3-memo.js';
+import type { Answer, HostOptions, HostStats, Question, WorkerLike } from './z3-host-types.js';
+import type { WorkerResponse } from './z3-protocol.js';
+
+export type { Answer, HostOptions, HostStats, Question, WorkerLike } from './z3-host-types.js';
 import { TerminateLedger } from './z3-ledger.js';
 import { MAX_TIMER_MS, START_DEADLINE_MS, TERMINATE_DEADLINE_MS, isTimerRange } from './z3-timing.js';
-
-/** worker の必要な口だけ(`worker_threads` の `Worker` がそのまま満たす)。 */
-export interface WorkerLike {
-  postMessage(message: WorkerRequest): void;
-  on(event: 'message', listener: (message: WorkerResponse) => void): unknown;
-  on(event: 'error', listener: (error: Error) => void): unknown;
-  on(event: 'exit', listener: (code: number) => void): unknown;
-  terminate(): Promise<number>;
-  ref(): void;
-  unref(): void;
-}
-
-/** 親が worker に頼む 1 問(番号と、再生の閾値は親が付ける)。 */
-export type Question = Omit<CheckRequest, 'type' | 'id' | 'recycleAboveBytes'> & {
-  /** host の期限(ミリ秒)。超えたら worker を止めてセッションを死亡にする。 */
-  readonly deadlineMs: number;
-};
-
-/** 1 問の答え(Z3 の答えそのまま)。 */
-export type Answer = Pick<CheckReply, 'status' | 'values'>;
-
-/** 親の組み立て。 */
-export interface HostOptions {
-  /** worker を新しく起動する。 */
-  readonly spawn: () => WorkerLike;
-  /** Z3 の割当の見積りがこの値(バイト)を超えたら、問いの間で worker を入れ替える。 */
-  readonly recycleAboveBytes: number;
-  /** 入れ替え・停止を開発時に気づけるよう残す行の出し先。 */
-  readonly log: (line: string) => void;
-  /**
-   * worker が「問いを始めた」と知らせるまでの待ち(ミリ秒。既定 `START_DEADLINE_MS`)。超えたら worker が死んでいるとみて
-   * 死亡にする。問いの期限(`deadlineMs`)は、この知らせを受けてから数える。
-   */
-  readonly startDeadlineMs?: number;
-  /** 止めた worker の `terminate()` が返るまでの待ち(ミリ秒。既定 `TERMINATE_DEADLINE_MS`)。超えたら失敗として残す。 */
-  readonly terminateDeadlineMs?: number;
-}
 
 interface Waiting {
   readonly resolve: (answer: Answer) => void;
@@ -81,6 +48,8 @@ interface Waiting {
   readonly deadlineMs: number;
   /** worker が処理を始めたと知らせたか。 */
   started: boolean;
+  /** 答えを覚えるときのキー(覚えないなら null)。 */
+  readonly key: string | null;
   /** 先頭の問いにだけ張る(始まるまでの待ち → 始まってからの host の期限)。 */
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -107,6 +76,9 @@ export class Z3Host {
   private readonly ledger: TerminateLedger;
   /** `shutdown()` のたびに進む世代。古い世代で待っていた問いは、閉じた後の worker を作らない。 */
   private epoch = 0;
+  /** 確定した答えの記憶と問いの帳簿(覚えるのは `options.memo` のときだけ)。 */
+  private readonly memo = new AnswerMemo();
+  private replacedCount = 0;
 
   constructor(private readonly options: HostOptions) {
     this.ledger = new TerminateLedger(options.terminateDeadlineMs ?? TERMINATE_DEADLINE_MS, options.log);
@@ -125,7 +97,13 @@ export class Z3Host {
     // 範囲外の期限は呼び手の誤り。丸めて通すと(`setTimeout` は 1 ms にする)全部の問いが即座に死亡になる。
     if (!isTimerRange(deadlineMs))
       return Promise.reject(new Error(`host の期限が範囲外(${deadlineMs} ms。0 より大きく ${MAX_TIMER_MS} ms 以下でなければならない)。この問いは確かめていない`));
+    this.memo.asked();
     return this.admit(rest, deadlineMs);
+  }
+
+  /** 問いの数と、覚えた答えで済んだ数・ソルバーへ届いた数。 */
+  stats(): HostStats {
+    return { ...this.memo.stats(), replaced: this.replacedCount };
   }
 
   /**
@@ -135,17 +113,23 @@ export class Z3Host {
   private admit(rest: Omit<Question, 'deadlineMs'>, deadlineMs: number): Promise<Answer> {
     if (this.ledger.blocked) return Promise.reject(new Error(BARRIER_MESSAGE));
     if (this.dead !== null) return Promise.reject(new Error(`${this.dead}。この問いは確かめていない`));
-    if (this.worker !== null || !this.ledger.settling) return this.submit(rest, deadlineMs);
-    const epoch = this.epoch;
-    return this.ledger.settled().then(() => (this.epoch === epoch ? this.admit(rest, deadlineMs) : Promise.reject(new Error('Z3 のセッションを閉じた。この問いは確かめていない'))));
+    if (this.worker === null && this.ledger.settling) {
+      const epoch = this.epoch;
+      return this.ledger.settled().then(() => (this.epoch === epoch ? this.admit(rest, deadlineMs) : Promise.reject(new Error('Z3 のセッションを閉じた。この問いは確かめていない'))));
+    }
+    // 覚えを引くのは、普通の問いがソルバーへ送られる場所(上の待ちと見直しを通った後)だけ。確認待ちの間に答えを返すと、確認が失敗したとき取り消せない。
+    const key = this.options.memo === true ? memoKey(rest) : null;
+    const known = key === null ? undefined : this.memo.lookup(key);
+    return known !== undefined ? Promise.resolve(known) : this.submit(rest, deadlineMs, key);
   }
 
-  private submit(rest: Omit<Question, 'deadlineMs'>, deadlineMs: number): Promise<Answer> {
+  private submit(rest: Omit<Question, 'deadlineMs'>, deadlineMs: number, key: string | null): Promise<Answer> {
     const worker = this.ensureWorker();
+    this.memo.solved();
     this.nextId += 1;
     const id = this.nextId;
     return new Promise<Answer>((resolve, reject) => {
-      this.waiting.set(id, { resolve, reject, deadlineMs, started: false, timer: null });
+      this.waiting.set(id, { resolve, reject, deadlineMs, started: false, timer: null, key });
       this.armHead(worker);
       worker.ref();
       try {
@@ -205,7 +189,10 @@ export class Z3Host {
     }
     this.forget(message.id);
     if (message.type === 'failure') waiting.reject(new Error(message.message));
-    else waiting.resolve(message.values === undefined ? { status: message.status } : { status: message.status, values: message.values });
+    else {
+      if (waiting.key !== null) this.memo.remember(waiting.key, message);
+      waiting.resolve(message.values === undefined ? { status: message.status } : { status: message.status, values: message.values });
+    }
     if (message.type === 'failure' && message.aborted) {
       this.replaceBroken(worker);
       return;
@@ -246,6 +233,7 @@ export class Z3Host {
     if (!this.recycleRequested || this.waiting.size > 0) return;
     this.recycleRequested = false;
     this.worker = null;
+    this.replacedCount += 1;
     // 手放した直後に追跡する(`log` が同期に throw しても、手放した worker の障壁は立つ)。
     this.ledger.track(worker);
     this.options.log(`z3: worker を入れ替えた(worker が入れ替えを求めた。Z3 の割当の見積り ${Math.round(allocBytes / MIB)} MiB・閾値 ${Math.round(this.options.recycleAboveBytes / MIB)} MiB。問いの間の静止点)`);
@@ -258,6 +246,7 @@ export class Z3Host {
   private replaceBroken(worker: WorkerLike): void {
     this.worker = null;
     this.recycleRequested = false;
+    this.replacedCount += 1;
     this.ledger.track(worker);
     this.rejectAll('Z3 の WASM のモジュールが abort した(同じ worker で待っていた問い)。この問いは確かめていない');
     this.options.log('z3: WASM のモジュールが abort したので worker を直ちに入れ替えた(待っていた問いは error)');

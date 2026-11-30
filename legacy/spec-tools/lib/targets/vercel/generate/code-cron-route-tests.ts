@@ -39,7 +39,8 @@ import type { JobCatalogSpec, JobDecl } from '../../../model/job/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../../gen-kit/generator.js';
 import { CRON_ROUTE_WORDING } from '../../../messages/messages-cron.js';
 import { generatedHeader, toCamelCase, tsString } from '../../../gen-kit/code-emit.js';
-import { ownedBy, requiring } from '../../../gen-kit/scope-mark.js';
+import { ownedBy, requiring, supportFor } from '../../../gen-kit/scope-mark.js';
+import type { ScopeOwner } from '../../../kernel/scope-owner.js';
 import { GUARANTEE_CATALOG_ID } from '../../../model/guarantee/namespace.js';
 import { JOB_CATALOG_ID } from '../../../model/job/parse-jobs.js';
 import { placedModule, placedPath } from '../../../generate/layout-placement.js';
@@ -193,7 +194,13 @@ export const cronRouteTestsGenerator: DocGenerator = {
     if (place === null) return [];
     // 起動口の置き場(J2 が先に指す)を決めてから、テストファイル自身の置き場を決める(配置が欠けたとき、先に見るべき検査を先に名指す)。
     const content = renderFile(catalog, ctx, ctx.layout);
-    // 持ち主 = 保証台帳(`@spec guarantee-catalog`。Z1 と同じ id)。読み込む起動口はジョブカタログのものなので、それが先に範囲に入っている必要がある。
-    return [requiring([{ kind: 'catalog', id: JOB_CATALOG_ID }], ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, { file: place(''), content, wholeFile: true }))];
+    const section = { file: place(''), content, wholeFile: true };
+    // このテストは手書きの起動口(ジョブカタログのもの)を import するので、どちらの印でも、ジョブカタログを前提にする(式は 1 つ)。
+    const required: readonly ScopeOwner[] = [{ kind: 'catalog', id: JOB_CATALOG_ID }];
+    // 保証台帳の無い製品: 持ち主にする台帳が無い。持ち主の無い section は常に出る(自己完結でなければならない)ので、それ自身が支えで、
+    // 起動口の持ち主(ジョブカタログ)が範囲に入るときだけ出す。
+    if (ctx.guarantees?.catalog == null) return [requiring(required, supportFor(required.map(({ kind, id }) => ({ kind, id })), section))];
+    // 持ち主 = 保証台帳(`@spec guarantee-catalog`。Z1 と同じ id)。読む起動口はジョブカタログのものなので、それが先に範囲に入っている必要がある。
+    return [requiring(required, ownedBy({ kind: 'catalog', id: GUARANTEE_CATALOG_ID }, section))];
   },
 };

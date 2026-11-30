@@ -14,7 +14,12 @@
  * 純関数で、実装の木を持たない製品では呼ばれない(呼び手が先に何も出さずに返す)。
  */
 
+import path from 'node:path';
 import type { GenerateContext } from '../gen-kit/generator.js';
+import { PRODUCT_DECL_FILE } from '../io/paths.js';
+import type { ConsumerKey, ScopeOwner } from '../kernel/scope-owner.js';
+import { AUTH_FLOW_ID } from '../model/auth/parse-auth.js';
+import { EXTERNAL_CATALOG_ID } from '../model/external/parse-external.js';
 import type { SourceLocation } from '../kernel/source-location.js';
 import { LAYOUT_DEFINITION_CHECK, placedModule, placedPath } from './layout-placement.js';
 import { preconditionFailure } from '../kernel/generator-precondition.js';
@@ -61,6 +66,100 @@ export interface BodyModules {
 
 /** 文脈のうち、指定子の解決に要る欄(配置と製品の根)。 */
 export type BodyModulesContext = Pick<GenerateContext, 'layout' | 'roots'>;
+
+/** 持ち主の指し方(種類と、省略可の id。支えの `supportFor` が使う消費者の指し方と同じ)。 */
+export type OwnerPattern = ConsumerKey;
+
+/**
+ * 手書きの module の持ち主の分類。
+ *   - `foundation` … 土台(仕様の持ち主を持たず、範囲に入れる id が無い。どの印の section も import してよい)
+ *   - `ownedBy` … 持ち主のある手書きの module。import する section は、**自分の持ち主か前提(`requires`)のうち、この表の持ち主のどれかに当たるもの**が範囲の中に居なければならない
+ */
+export type HandWrittenClass = { readonly foundation: true } | { readonly ownedBy: readonly OwnerPattern[] };
+
+/** 拡張子を落としたパス(`.ts` / `.tsx`)。 */
+const withoutExtension = (file: string): string => file.replace(/\.tsx?$/u, '');
+
+/** 土台の置き場を決められないときに名指す出どころ(配置の定義の検査)。 */
+const FOUNDATION_ORIGIN = { what: '土台の module', location: { file: PRODUCT_DECL_FILE, pointer: 'roots.app' } satisfies SourceLocation, verifier: LAYOUT_DEFINITION_CHECK };
+
+/** 1 つのファイルに決まる土台の役割(キーの無い役割と、キー固定の口)。 */
+const FOUNDATION_FILE_ROLES: readonly { readonly role: LayoutRole; readonly key?: string }[] = [
+  { role: 'auth-composition' },
+  { role: 'system-clock' },
+  { role: 'db-ports' },
+  { role: 'session-refresh' },
+  { role: 'preflight-module' },
+  { role: 'harness-adapter', key: 'harness-ports' },
+];
+
+/**
+ * 生成物が import する手書きの UI 部品(`modules.component(名前)` の名前。拡張子なし)の全数。置き場の根の下の**ほかのファイルは、どの分類にも当たらず**閉世界が落とす。
+ * 生成器が新しい名前を import したら、ここにも足す(足し忘れは、この名前の全数を生成器の本文から数える test が落とす)。
+ */
+export const FOUNDATION_COMPONENTS: readonly string[] = ['action-error-view', 'action-runner', 'form-row', 'platform-actions', 'screen-path'];
+
+/** 探りのキー(置き場の綴りを、持ち主の無い前後の綴りに分ける)。 */
+const PROBE = 'zzprobe';
+
+/**
+ * 土台の module の置き場(リポジトリルート相対・拡張子なし)。
+ *
+ * 土台は、**生成物が import する手書きの module のうち、仕様の持ち主を持たず、範囲(`implemented`)に入れる id が無いもの**(開発の流れ「生成と範囲」)。
+ * 範囲で管理せず、頼る辺(C33)も見ない — 範囲の最初の単位までに製品が用意し、無ければ製品の型検査が落とす(生成は見ない)。一覧は**ここ 1 か所**:
+ * 認証の組み立て・時計・DB への口の束・セッションの更新・入場判定・ハーネスの口の実装(`harness-ports`)・手書きの UI 部品 5 本(`FOUNDATION_COMPONENTS`)と、
+ * 操作の生成ユニットテストが辿る `plan-harness` / `plan-property`(操作のテストの置き場の 1 つ上の `__tests__`)。足すときは理由を添えて開発の流れにも書く。
+ * 閉じた世界: 一覧に無く、持ち主も決まらない手書きの module を import した section は、テストが落とす。
+ *
+ * @param ctx 配置と製品の根
+ * @returns 土台の module のパス(リポジトリルート相対。拡張子なし)
+ */
+export function foundationFilesOf(ctx: BodyModulesContext): readonly string[] {
+  const fixed = FOUNDATION_FILE_ROLES.map(({ role, key }) => withoutExtension(placedPath(ctx.layout, ctx.roots, { role, ...(key === undefined ? {} : { key }), ...FOUNDATION_ORIGIN })));
+  const components = FOUNDATION_COMPONENTS.map((name) => withoutExtension(placedPath(ctx.layout, ctx.roots, { role: 'shared-component', key: name, ...FOUNDATION_ORIGIN })));
+  // 操作の生成ユニットテスト(`__tests__/generated/{集約}/{イベント}.test.ts`)が `../../../__tests__/` から引く 2 本(`code-operation-tests.ts` の `depth` と同じ事実)
+  const testFile = placedPath(ctx.layout, ctx.roots, { role: 'operation-test', key: `${PROBE}.${PROBE}`, ...FOUNDATION_ORIGIN });
+  const testsDir = path.posix.dirname(path.posix.dirname(path.posix.dirname(testFile)));
+  return [...fixed, ...components, `${testsDir}/plan-harness`, `${testsDir}/plan-property`];
+}
+
+/** 手書きの module の持ち主を引くキー(仕様から取る。どれも**仕様が名指したものだけ**で、置き場の綴りの一致では持ち主にしない)。 */
+export interface HandWrittenKeys {
+  /** 操作(`{集約}.{イベント}`)→ その操作を `handles` に宣言する action_spec の持ち主(操作の hooks)。 */
+  readonly opOwners: ReadonlyMap<string, ScopeOwner>;
+  /** 外部連携の `adapter`(リポジトリルート相対のソースのパス)。 */
+  readonly adapters: readonly string[];
+  /** 手書きの口の宣言(URL と出どころ。受信口は生成物なので入れない)。持ち主は出どころのカタログ。 */
+  readonly entries: readonly { readonly url: string; readonly owner: ScopeOwner }[];
+  /** `computes` の純関数の参照 → その参照を計画の手順に宣言する持ち主(操作の action_spec・保存点のユースケース・例の表を持つ action_spec)。 */
+  readonly computeOwners: ReadonlyMap<string, readonly ScopeOwner[]>;
+  /** 認証基盤の配線先のポートの型名(`platform_ops` が宣言したもの)。 */
+  readonly bindingPorts: readonly string[];
+}
+
+/**
+ * 生成物が import する手書きの module の分類(土台か、持ち主のあるものか)。**置き場は、import の指定子を作る役割と同じ配置から引く**
+ * (テストが綴りを持たない)。持ち主は**仕様が名指したキーから**決める(操作 ID・`adapter`・口の URL・`computes` の参照・ポートの型名)。
+ * どれにも当たらなければ `null`(閉じた世界の外 — 呼び手が名指して止める)。
+ *
+ * @param ctx 配置と製品の根
+ * @param keys 持ち主を引くキー
+ * @param target 手書きの module(リポジトリルート相対・拡張子なし)
+ */
+export function classifyHandWritten(ctx: BodyModulesContext, keys: HandWrittenKeys, target: string): HandWrittenClass | null {
+  if (foundationFilesOf(ctx).includes(target)) return { foundation: true };
+  const placed = (role: LayoutRole, key: string): string => withoutExtension(placedPath(ctx.layout, ctx.roots, { role, key, ...FOUNDATION_ORIGIN }));
+  for (const [operation, owner] of keys.opOwners) if (placed('operation-hooks', operation) === target) return { ownedBy: [owner] };
+  // 外部連携のアダプタ(仕様の `adapter` が名指すソースのファイル。`sourceFile` が指定子にするものと同じパス)
+  if (keys.adapters.some((adapter) => withoutExtension(adapter) === target)) return { ownedBy: [{ kind: 'catalog', id: EXTERNAL_CATALOG_ID }] };
+  for (const entry of keys.entries) if (placed('http-entry', entry.url) === target) return { ownedBy: [entry.owner] };
+  for (const [ref, owners] of keys.computeOwners) if (placed('computes-module', ref) === target) return { ownedBy: owners };
+  for (const port of keys.bindingPorts) {
+    const binding = placed('platform-binding', port);
+    if (binding === target || `${binding}.scenario` === target) return { ownedBy: [{ kind: 'catalog', id: AUTH_FLOW_ID }] };
+  }
+  return null;
+}
 
 /** ソースの根の下のファイルの指定を決められないときに名指す検査(受信口のアダプタのパスを見る X 群の閉世界の検査)。 */
 const SOURCE_FILE_CHECK = 'X1';

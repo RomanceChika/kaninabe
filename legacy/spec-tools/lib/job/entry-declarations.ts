@@ -20,7 +20,11 @@
  * 片方の検査にだけ新しい出どころが足されて食い違う、が起きない。URL は宣言のまま持つ(正規化は読み手が配置の規則で行う)。
  */
 
+import type { ScopeOwner } from '../kernel/scope-owner.js';
 import type { SourceLocation } from '../kernel/source-location.js';
+import { AUTH_FLOW_ID } from '../model/auth/parse-auth.js';
+import { EXTERNAL_CATALOG_ID } from '../model/external/parse-external.js';
+import { JOB_CATALOG_ID } from '../model/job/parse-jobs.js';
 import type { AuthSpecModel } from '../model/auth/types.js';
 import type { ExternalCatalogSpec } from '../model/external/types.js';
 import type { JobSpecModel } from '../model/job/types.js';
@@ -77,6 +81,27 @@ export function isHandwrittenOrigin(origin: EntryOrigin): boolean {
  */
 export function isCookieAuthenticatedOrigin(origin: EntryOrigin): boolean {
   return origin === 'external_endpoint' || origin === 'auth_start' || origin === 'auth_logout';
+}
+
+/**
+ * 口の宣言の出どころ → その宣言を持つカタログ(実装の範囲の持ち主。受信口と送信の連携の口は外部連携、認証の口は認証フロー、Cron の口はジョブ)。
+ *
+ * @param origin 宣言の出どころ
+ */
+export function catalogOwnerOfOrigin(origin: EntryOrigin): ScopeOwner {
+  switch (origin) {
+    case 'job':
+      return { kind: 'catalog', id: JOB_CATALOG_ID };
+    case 'inbound':
+    case 'external_endpoint':
+      return { kind: 'catalog', id: EXTERNAL_CATALOG_ID };
+    case 'auth_callback':
+    case 'auth_start':
+    case 'auth_logout':
+      return { kind: 'catalog', id: AUTH_FLOW_ID };
+    default:
+      return origin satisfies never;
+  }
 }
 
 /**

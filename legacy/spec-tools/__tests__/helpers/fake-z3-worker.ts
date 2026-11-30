@@ -134,7 +134,7 @@ export class FakeZ3Worker implements WorkerLike {
 /** 作った偽の worker を記録する親。 */
 export function hostWithFakes(
   behavior: ConstructorParameters<typeof FakeZ3Worker>[0] = {},
-  limits: { readonly startDeadlineMs?: number; readonly terminateDeadlineMs?: number } = {},
+  limits: { readonly startDeadlineMs?: number; readonly terminateDeadlineMs?: number; readonly memo?: boolean } = {},
 ): { readonly host: Z3Host; readonly workers: FakeZ3Worker[]; readonly logs: string[] } {
   const workers: FakeZ3Worker[] = [];
   const logs: string[] = [];

@@ -68,10 +68,21 @@ function logToStderr(line: string): void {
 
 /** Z3 のセッションを持つ worker の持ち主。最初の問いまで作らない。 */
 let host: Z3Host | null = null;
+let memoEnabled = true; // 確定した答えを覚えるか(既定は覚える。中身と理由は `z3-memo.ts`)
 
 function currentHost(): Z3Host {
-  host ??= new Z3Host({ spawn: spawnWorker, recycleAboveBytes: RECYCLE_ABOVE_BYTES, log: logToStderr });
-  return host;
+  return (host ??= new Z3Host({ spawn: spawnWorker, recycleAboveBytes: RECYCLE_ABOVE_BYTES, log: logToStderr, memo: memoEnabled }));
+}
+
+/** このプロセスの Z3 の問いの数(覚えた答えで済んだ数・ソルバーへ届いた数・worker を入れ替えた数を含む。host が無ければ 0)。判定には使わない。 */
+export function z3Stats(): ReturnType<Z3Host['stats']> {
+  return host?.stats() ?? { asked: 0, remembered: 0, solved: 0, replaced: 0 };
+}
+
+/** **テスト専用**: 覚える・覚えないを切り替える(覚えた答えと worker は捨てる)。製品のコードは呼ばない(eslint の `no-restricted-imports` が `lib/` と `cli/` から止める)。 */
+export async function setZ3MemoForTests(enabled: boolean): Promise<void> {
+  await shutdownZ3();
+  [host, memoEnabled] = [null, enabled];
 }
 
 /**

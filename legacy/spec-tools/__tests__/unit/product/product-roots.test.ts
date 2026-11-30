@@ -18,7 +18,7 @@ import { loadProductRoots } from '../../../lib/model/product/loader.js';
 import { verifyDeclaredRoots } from '../../../lib/product/verifiers/p1-declared-roots.js';
 import { detectRepoRoot, PRODUCT_DECL_FILE } from '../../../lib/io/paths.js';
 import { joinPath, specPath, stackConfigPath } from '../../../lib/model/product/paths.js';
-import { NO_TERM_SCAN } from '../../../lib/model/product/types.js';
+import { NO_TERM_SCAN, OPTIONAL_ROOT_NAMES, REQUIRED_ROOT_NAMES, UNTOUCHED_ROOT_NAMES } from '../../../lib/model/product/types.js';
 
 /** 作った一時ツリー(後片付けのため)。 */
 const created: string[] = [];
@@ -166,6 +166,70 @@ describe('製品の根の宣言を読む', () => {
 
     expect(result.model.roots).toBeNull();
     expect(result.findings.map((finding) => finding.verifier)).toContain('P0');
+  });
+
+  describe('絞らない木の根(specs / book / migrations / knowledge / previews)は、実装の木と同じでも、実装の木を包んでもいけない(生成物の根との重なりは拒まない)', () => {
+    it('絞らない木の一覧は、宣言できる根のうち実装の木と生成物の根を除いた全部と一致する(根を足して一覧に足し忘れても、一覧から落としても落ちる)', () => {
+      const declarable = [...REQUIRED_ROOT_NAMES, ...OPTIONAL_ROOT_NAMES].filter((name) => name !== 'app' && name !== 'generated');
+
+      expect([...UNTOUCHED_ROOT_NAMES].sort()).toEqual([...declarable].sort());
+    });
+
+    const APP = ['  app: impl'];
+
+    it.each(UNTOUCHED_ROOT_NAMES)('%s が実装の木(impl)と同じなら P0 がエラーにし、宣言は読めない', (name) => {
+      const result = loadProductRoots(repoWith([...REQUIRED.filter((line) => !line.includes(`${name}:`)), ...APP, `  ${name}: impl`]));
+
+      expect(result.model.roots).toBeNull();
+      const finding = result.findings.find((entry) => entry.location?.pointer === `roots.${name}`);
+      expect(finding?.verifier).toBe('P0');
+      expect(finding?.message).toContain('実装の木');
+    });
+
+    it('実装の木を包む根(app が impl/web のとき impl)も拒む', () => {
+      const result = loadProductRoots(repoWith([...REQUIRED, '  app: impl/web', '  knowledge: impl']));
+
+      expect(result.model.roots).toBeNull();
+      expect(result.findings.find((entry) => entry.location?.pointer === 'roots.knowledge')?.message).toContain('実装の木');
+    });
+
+    it.each(UNTOUCHED_ROOT_NAMES.flatMap((name) => [[name, 'impl/src'], [name, 'impl/src/generated']] as const))(
+      '%s が生成物の根(impl/src/generated)と同じか包む(%s)宣言は、実装の木が無ければ読める(拒まない。どちらの木の file も印を持たない)',
+      (name, value) => {
+        const result = loadProductRoots(repoWith([...REQUIRED.filter((line) => !line.includes(`${name}:`)), `  ${name}: ${value}`]));
+
+        expect(result.findings).toEqual([]);
+        expect(result.model.roots?.[name]).toBe(value);
+        expect(result.model.roots?.generated).toBe('impl/src/generated');
+      },
+    );
+
+    it('book: docs/book の下に generated: docs/book/data を置く、実装の木の外の配置は読める(これまでも読めた形)', () => {
+      const result = loadProductRoots(repoWith(['  specs: spec', '  book: docs/book', '  generated: docs/book/data', '  migrations: db/migrations']));
+
+      expect(result.findings).toEqual([]);
+      expect(result.model.roots).toMatchObject({ book: 'docs/book', generated: 'docs/book/data' });
+    });
+
+    it('実装の木を持つ宣言でも、生成物の根を包む絞らない木の根は拒まない(実装の木を包まない限り)', () => {
+      const result = loadProductRoots(repoWith([...REQUIRED.filter((line) => !line.includes('book:')), '  app: impl', '  book: impl/src']));
+
+      expect(result.findings).toEqual([]);
+      expect(result.model.roots?.book).toBe('impl/src');
+    });
+
+    it('実装の木の中に置く根・生成物の根の兄弟に置く根は読める(包まない向きは正しい)', () => {
+      const result = loadProductRoots(repoWith([...REQUIRED.filter((line) => !line.includes('migrations:')), '  app: impl', '  migrations: impl/migrations', '  previews: impl/src/previews']));
+
+      expect(result.findings).toEqual([]);
+      expect(result.model.roots?.migrations).toBe('impl/migrations');
+    });
+
+    it('名前だけ先頭が同じ別の木(impl2 と impl)は包んでいない', () => {
+      const result = loadProductRoots(repoWith([...REQUIRED.filter((line) => !line.includes('book:')), '  app: impl', '  book: impl2']));
+
+      expect(result.findings).toEqual([]);
+    });
   });
 
   it('roots ごと無ければ読めない', () => {

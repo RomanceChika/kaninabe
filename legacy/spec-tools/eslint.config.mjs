@@ -65,6 +65,26 @@ export default [
     },
   },
   {
+    // **テスト専用の口は製品のコードから読めない。** `setZ3MemoForTests`(Z3 の答えの記憶の切り替え)は測るテストのためだけにある。
+    // 製品のコード(`lib/` と `cli/`)が import / re-export すると、名前空間 import も含めて error(`__tests__/` は対象外)。
+    // 規則名が `no-restricted-syntax` と別なので、後ろのブロックの再定義で消えない。
+    files: ['lib/**/*.ts', 'cli/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/z3.js', '**/z3'],
+              importNames: ['setZ3MemoForTests'],
+              message: 'setZ3MemoForTests はテスト専用(Z3 の答えの記憶の切り替え)。製品のコードは呼ばない',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // **生成器は throw しない。** 決められない入力は検査器が Finding(場所・対処・反例)で
     // 止め、生成器は「検査を通った入力しか来ない」前提で書く。前提が破れたときの最後の砦は
     // `lib/kernel/generator-precondition.ts` の `preconditionFailure()` だけであり、そこは

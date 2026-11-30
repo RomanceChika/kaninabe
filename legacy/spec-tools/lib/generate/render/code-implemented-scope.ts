@@ -24,7 +24,7 @@ import { frozen } from '../../gen-kit/frozen-constants.js';
 import { preconditionFailure } from '../../kernel/generator-precondition.js';
 import { ddlPlanOf } from '../../sql/framework-tables.js';
 import { foreignKeyName } from '../../sql/ddl-placement.js';
-import { foreignKeyGuardTables, grantGuardTables } from '../../sql/presence-guards.js';
+import { foreignKeyGuardTables, grantGuardTables, physicalTableName } from '../../sql/presence-guards.js';
 import { canonicalArgs, compositeFunctionsOf, functionKey, tableDecls, type CompositeFunctionDecl, type FunctionBody } from './code-data-table-functions.js';
 
 /** 表に載る関数 1 本。 */
@@ -131,7 +131,8 @@ export function implementedScopeOf(
     const unwritten = plan === null ? spec.checks.map((check) => check.name) : plan.declaredChecks.filter((check) => check.expression === null).map((check) => check.name);
     for (const name of unwritten) put('check', spec.table, name, tableInScope(spec));
   }
-  for (const table of handWrittenViews) {
+  for (const written of handWrittenViews) {
+    const table = physicalTableName(written);
     const owner = tables.find((spec) => spec.table === table);
     put('view', table, table, owner === undefined ? true : tableInScope(owner));
   }

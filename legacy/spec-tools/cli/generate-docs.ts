@@ -161,7 +161,7 @@ async function main(): Promise<number> {
   // 章の描き方(人向けの表示)・仕様の生テキスト・検証の警告を載せて文脈を完成させる。通し実行も同じ 1 本を呼ぶ。
   // 変異の目録の実測は**ここ(組み立ての根)が起動する**(`mutationReportOfContext`)。生成器の側は結果を受け取るだけ。
   // どのブロックにも属さない標識は下の「標識の置き場」の検査が止める。
-  const ctx = completeGenerateContext(
+  const completed = completeGenerateContext(
     repoRoot,
     roots,
     selection.platform,
@@ -173,6 +173,8 @@ async function main(): Promise<number> {
     readingBase,
     verified.extensionLedger,
   );
+  // 範囲の決定は、生成物 `implemented-scope.ts` に写す(絞り込みと同じ宣言・同じ一覧。下の `composeOrMessage` も同じ 2 つを読む)。
+  const ctx: GenerateContext = { ...completed, implementedScope: { implemented, owners: verified.scopeOwners } };
 
   // ファイルごとに全セクションをまとめて適用する(書き込みの実体は apply-sections.ts)
   const generated = runGenerators(allGenerators(targetGenerators(selection.targets)), model, ctx);

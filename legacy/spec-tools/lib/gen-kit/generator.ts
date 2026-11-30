@@ -43,6 +43,8 @@ import type { MutationOutcome } from '../kernel/mutation-report.js';
 import type { PlatformProfile } from '../model/product/platform-profile.js';
 import type { ProductLayout } from '../model/product/layout-types.js';
 import type { GeneratedScope } from './scope-mark.js';
+import type { ProductImplemented } from '../model/product/implemented.js';
+import type { ScopeOwner } from '../kernel/scope-owner.js';
 
 /** ジェネレーターに注入される共有サービス(検証器の VerifyContext と同じ流儀)。 */
 export interface GenerateContext {
@@ -71,6 +73,13 @@ export interface GenerateContext {
    * (`layout-placement.ts`)。実装の木を持たない製品は空の配置(`EMPTY_LAYOUT`)で、そのときは置き場が無いことが事実なので何も出さない。
    */
   readonly layout: ProductLayout;
+  /**
+   * **実装の範囲の決定**(`product.md` の `implemented` と、検査が使った持ち主の一覧)。
+   *
+   * `generate` が出力を絞るのと**同じ宣言・同じ一覧**を、生成物(`implemented-scope.ts`)に写すために渡す。値を選ぶのは組み立ての根
+   * (CLI と通し実行)だけで、生成器は `product.md` を読み直さない。省略は「キーが無い(全部が範囲)」と同じ扱い。
+   */
+  readonly implementedScope?: { readonly implemented: ProductImplemented; readonly owners: readonly ScopeOwner[] };
   /**
    * 読み込み済みの query_spec(読み取りクエリ仕様)。
    *

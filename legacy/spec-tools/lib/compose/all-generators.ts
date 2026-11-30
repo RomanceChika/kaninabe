@@ -59,6 +59,7 @@ import { tokenTablesGenerator } from '../generate/render/token-tables.js';
 import { dataTableBodyGenerator } from '../generate/render/data-table-body.js';
 import { dataTableListGenerator } from '../generate/render/data-table-list.js';
 import { dataTableExpectationsGenerator } from '../generate/render/code-data-table-expectations.js';
+import { implementedScopeGenerator } from '../generate/render/code-implemented-scope.js';
 import { sendLimitsGenerator } from '../generate/render/code-send-limits.js';
 import { lockExpectationsGenerator } from '../generate/render/code-lock-expectations.js';
 import { indexExpectationsGenerator } from '../generate/render/code-index-expectations.js';
@@ -169,6 +170,7 @@ export const CORE_GENERATORS: readonly DocGenerator[] = [
   queryWindowsGenerator,
   queryFragmentsGenerator,
   dataTableExpectationsGenerator,
+  implementedScopeGenerator,
   sendLimitsGenerator,
   lockExpectationsGenerator,
   indexExpectationsGenerator,

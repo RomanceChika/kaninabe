@@ -11,65 +11,24 @@
  * (scripts-code-quality.md)。
  */
 
-import { createHash } from 'node:crypto';
 import type { SpecModel } from '../../model/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import type { DataFunctionDecl, DataTableSpec } from '../../model/data/types.js';
-import { frameworkFunctionDecls, frameworkTriggerDecls } from '../../world/index.js';
 import { frameworkTriggersOf } from '../../sql/framework-guards.js';
 import { parseFires, updatedColumnsOf } from '../../model/trigger-fires.js';
-import { triggerBodySource } from '../../sql/ddl-guards.js';
 import { generatedTriggers } from '../../sql/ddl-triggers.js';
 import { conditionWordsOf } from '../../sql/trigger-condition-words.js';
-import { sendLimitBody } from '../../sql/send-limit.js';
-import { ceilingDeclsOf } from '../../model/data/ceiling-plan.js';
-import { refCounterpartDeclsOf } from '../../model/data/ref-check-shape.js';
 import { invariantEdgeGapsOf } from '../../sql/ddl-ref-check-edges.js';
-import { usecaseCompositeFunctions } from '../../usecase/composite.js';
-import { inboundRpcFunctions } from '../../inbound/inbound-functions.js';
 import type { LiteralValue } from '../../gen-kit/code-emit.js';
 import { DEEP_FREEZE_HELPER, generatedFile, docComment, generatedHeader, renderLiteral } from '../../gen-kit/code-emit.js';
 import { frozen } from '../../gen-kit/frozen-constants.js';
 import { expectationTypeLines } from './code-data-table-expectation-types.js';
 import { registryLines } from './code-data-table-registries.js';
+import { compositeFunctionsOf, tableDecls } from './code-data-table-functions.js';
 import type { ProductRoots } from '../../model/product/types.js';
 
 /** 期待スキーマ表の出力先(リポジトリルート相対)。 */
 const outputFile = (roots: ProductRoots): string => generatedFile(roots, 'data-table-expectations.ts');
-
-/**
- * **本文が生成物になるトリガ関数**の名前 → その本文の md5。
- *
- * 生成した本文が実 DB に当たっていない(古い migration のまま・手で書き換えた)ことは、関数の
- * 名前の実在だけでは保証できない —— 定型 RPC の本文を `rpc-parity` が見ているのと同じ粒度を、
- * トリガにも与える。手書きと宣言された関数(`functions[].handwritten`)はここに載らない
- * (載せる本文が無いので、突合は実在までである)。
- *
- * @param spec テーブル仕様
- * @param domain ドメイン仕様
- * @param tables 全 data_table(写し元の物理テーブル名を引く)
- * @returns 関数名 → 本文の md5
- */
-function generatedBodyMd5(
-  spec: DataTableSpec,
-  domain: SpecModel,
-  tables: readonly DataTableSpec[],
-): ReadonlyMap<string, string> {
-  const found = new Map<string, string>();
-  // 設計図が持つ執行点(`framework-guards.ts`)の本文も生成物である(製品の隔離の門の見張りが「生成物でない」を md5 の有無で読む。点検 D25s3-2)。
-  for (const trigger of [...generatedTriggers(spec, domain, tables), ...frameworkTriggersOf(spec)]) {
-    found.set(
-      trigger.function.name,
-      createHash('md5').update(triggerBodySource(trigger.function)).digest('hex'),
-    );
-  }
-  // 送信の上限の本文も生成物である(`sql/send-limit.ts`。migration の `$$` の内側 = `prosrc` と同じ字面)。
-  for (const fn of spec.functions) {
-    if (fn.kind !== 'send_limit' || fn.sendLimit === undefined) continue;
-    found.set(fn.name, createHash('md5').update(sendLimitBody(fn.name, fn.sendLimit)).digest('hex'));
-  }
-  return found;
-}
 
 /**
  * **本文が生成物になるトリガ関数**の名前 → 定義者の権限で実行するか。
@@ -140,15 +99,11 @@ function conditionLiteral(words: ReturnType<typeof conditionWordsOf>): LiteralVa
 function tableLiteral(
   spec: DataTableSpec,
   extraFunctions: readonly DataFunctionDecl[],
-  bodies: ReadonlyMap<string, string>,
   security: ReadonlyMap<string, boolean>,
   domain: SpecModel,
   tables: readonly DataTableSpec[],
 ): LiteralValue {
-  // **未ログインの作成の天井**(access_spec の `creates[].abuse` から生成されるトリガと関数)も、宣言されたものと同じ閉世界に載る。
-  const ceiling = ceilingDeclsOf(spec, domain);
-  // **参照の欄が指す行を読む条件の相手の端**(自表の執行点と不変条件の formal から生成されるトリガと関数。fix25s)も同じ。
-  const counterparts = refCounterpartDeclsOf(spec, domain, tables);
+  const decls = tableDecls(spec, extraFunctions, domain, tables);
   return {
     internal: spec.internal,
     indexes: spec.indexes.map((index) => ({
@@ -170,10 +125,8 @@ function tableLiteral(
       references: fk.references,
       onDelete: fk.onDelete,
     })),
-    // **設計図が持つ執行点も同じ閉世界に載る**(束 ③-2 の前提)。仕組みが自分で持つ表の
-    // 追記専用トリガは宣言の正が `world/framework-triggers.ts` にあるだけで、実 DB に在るべき実体としては
-    // 宣言されたトリガと区別が無い —— 載せないと「DB にあって宣言に無い」で落ちる。
-    triggers: [...spec.triggers, ...frameworkTriggerDecls(spec), ...ceiling.triggers, ...counterparts.triggers].map((trigger) => ({
+    // 設計図が持つ執行点・天井・相手の端のトリガも、宣言されたものと同じ閉世界に載る(出どころは `tableDecls`)。
+    triggers: decls.triggers.map((trigger) => ({
       name: trigger.name,
       functionName: trigger.functionName,
       deferred: trigger.deferred,
@@ -184,12 +137,12 @@ function tableLiteral(
       // 宣言した不変条件の前提・条件を本文と `when (…)` で照らす語(`sql/trigger-condition-words.ts`。点検 20 回目の後の P3)。
       conditions: conditionLiteral(conditionWordsOf(trigger, spec, domain)),
     })),
-    functions: [...spec.functions, ...frameworkFunctionDecls(spec), ...ceiling.functions, ...counterparts.functions, ...extraFunctions].map((fn) => ({
+    functions: decls.functions.map(({ decl: fn }) => ({
       name: fn.name,
       args: [...fn.args],
       kind: fn.kind,
       securityDefiner: securityDefinerOf(fn, security),
-      bodyMd5: bodies.get(fn.name) ?? null,
+      bodyMd5: decls.bodies.get(fn.name) ?? null,
       lookup: [...(fn.lookup ?? [])],
     })),
     checks: spec.checks.map((check) => check.name),
@@ -208,7 +161,6 @@ function renderFile(
     byTable[spec.table] = tableLiteral(
       spec,
       composites.filter((composite) => composite.table === spec.table).map((composite) => composite.fn),
-      generatedBodyMd5(spec, domain, tables),
       generatedSecurityDefiner(spec, domain, tables),
       domain,
       tables,
@@ -263,16 +215,7 @@ export const dataTableExpectationsGenerator: DocGenerator = {
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
     const dataTables = ctx.dataTables;
     if (dataTables === undefined || !dataTables.available || dataTables.tables.length === 0) return [];
-    const composites = [
-      ...usecaseCompositeFunctions({
-        domain: model,
-        actions: ctx.actions ?? null,
-        dataTables,
-        usecases: ctx.usecases,
-      }),
-      // 受信の RPC(external_spec の受信の行から生成する関数)も同じ閉世界に載せる。
-      ...inboundRpcFunctions({ domain: model, dataTables, external: ctx.external, roots: ctx.roots }),
-    ];
+    const composites = compositeFunctionsOf(model, ctx, dataTables);
     return [
       { file: outputFile(ctx.roots), content: renderFile(dataTables.tables, composites, model), wholeFile: true },
     ];

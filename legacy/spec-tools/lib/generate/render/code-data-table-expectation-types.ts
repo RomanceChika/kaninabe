@@ -117,6 +117,8 @@ export function expectationTypeLines(): readonly string[] {
     '  readonly vocabulary: readonly string[];',
     '}',
     '',
+    // 下の docComment の文言は生成物に出る(期待表の出力は変えない)。実際の args は**仕様に書かれた綴りのまま**で、`oidvectortypes` の正準名ではない。
+    // 実 DB と鍵で照らすときは `functionKey`(`code-data-table-functions.ts`)が正準名に直す。
     docComment([
       '期待関数 1 本。args は pg_catalog の型名の並び(oidvectortypes と同じ表記)。',
       'trigger は返り値が trigger であることも突合する。',

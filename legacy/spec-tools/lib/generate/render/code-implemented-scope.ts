@@ -1,10 +1,11 @@
 /**
  * 実装の範囲(`implemented`)の表(`app/src/domain/generated/implemented-scope.ts`)の生成器。
  *
- * `generate` は migration(DDL・ポリシー・権限・生成した RPC の本文)を範囲に関係なく全部書くが、**手書きの本文を持つ関数は範囲の中の
- * 持ち主の分だけ**が木にある。実 DB を全表・全関数で見張る構造の突合は、この違いを自分では知らない。この表は**範囲の決定の写し**で、
+ * `generate` は migration(DDL・ポリシー・権限・生成した RPC の本文)を範囲に関係なく全部書くが、**手書きのもの(手書きの本文を持つ関数・
+ * 手書きの CHECK・手書きの DDL の表・手書きのビュー)は範囲の中の持ち主の分だけ**が木にある。実 DB を全表・全関数で見張る構造の突合は、この違いを自分では知らない。この表は**範囲の決定の写し**で、
  * 突合のテストは範囲を `product.md` から読み直さず、ここから読む(範囲の正が 2 つにならない)。
  *
+ *   - 関数・CHECK・表・ビューの持ち主は、どれも**その data_table**(関数は宣言した表・CHECK は `checks[]` の表・ビューは `handWrittenViews` が名指す表)。
  *   - 範囲の中かは `scope/generation.ts` の `ownerScopeTest`(file を落とす判断と同じ 1 本)で決める。表の持ち主は `{ kind: 'table', id }`。
  *   - 関数の集合・鍵・本文の出どころは `code-data-table-functions.ts`(期待スキーマ表と同じ導出)。**期待表の関数の閉世界と同じ集合**になる。
  *
@@ -15,16 +16,20 @@
 import type { SpecModel } from '../../model/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import type { DataTableSpec } from '../../model/data/types.js';
-import { IMPLEMENTED_UNDECLARED, type ProductImplemented } from '../../model/product/implemented.js';
+import type { ProductImplemented } from '../../model/product/implemented.js';
 import type { ScopeOwner } from '../../kernel/scope-owner.js';
 import { ownerScopeTest } from '../../scope/generation.js';
 import { DEEP_FREEZE_HELPER, docComment, generatedFile, generatedHeader, renderLiteral } from '../../gen-kit/code-emit.js';
 import { frozen } from '../../gen-kit/frozen-constants.js';
-import { compositeFunctionsOf, functionKey, tableDecls, type CompositeFunctionDecl, type FunctionBody } from './code-data-table-functions.js';
+import { preconditionFailure } from '../../kernel/generator-precondition.js';
+import { ddlPlanOf } from '../../sql/framework-tables.js';
+import { canonicalArgs, compositeFunctionsOf, functionKey, tableDecls, type CompositeFunctionDecl, type FunctionBody } from './code-data-table-functions.js';
 
 /** 表に載る関数 1 本。 */
 export interface ImplementedFunctionEntry {
   readonly name: string;
+  /** 引数の型の並び(**正準名**。鍵の括弧の中と同じ。`canonicalTypeName`)。 */
+  readonly args: readonly string[];
   /** 帰属する表(期待スキーマ表のキーと同じ綴り)。 */
   readonly table: string;
   readonly body: FunctionBody;
@@ -33,12 +38,31 @@ export interface ImplementedFunctionEntry {
   readonly triggers: readonly string[];
 }
 
+/** 手書きの per-table オブジェクトの種類。 */
+export type HandWrittenKind = 'table' | 'check' | 'view';
+
+/** 手書きの per-table オブジェクト 1 つ(関数以外)。 */
+export interface HandWrittenObjectEntry {
+  readonly kind: HandWrittenKind;
+  /** 帰属する表(物理名)。 */
+  readonly table: string;
+  /** オブジェクトの名前(`table` / `view` は表の名前・`check` は制約名)。 */
+  readonly name: string;
+  readonly inScope: boolean;
+}
+
+/** 手書きの per-table オブジェクトの鍵(`table:{表}` / `check:{表}.{制約名}` / `view:{表}`)。 */
+export function handWrittenKey(kind: HandWrittenKind, table: string, name: string): string {
+  return kind === 'check' ? `check:${table}.${name}` : `${kind}:${table}`;
+}
+
 /** 表の中身。 */
 export interface ImplementedScopeData {
   readonly declared: boolean;
   readonly inScopeTables: readonly string[];
   readonly functions: Readonly<Record<string, ImplementedFunctionEntry>>;
   readonly functionsByName: Readonly<Record<string, readonly string[]>>;
+  readonly handWrittenObjects: Readonly<Record<string, HandWrittenObjectEntry>>;
 }
 
 /** 辞書順(コードポイント順)の比べ。環境の言語に依らない。 */
@@ -52,6 +76,7 @@ const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * @param domain ドメイン仕様
  * @param implemented 製品の宣言(キーが無ければ全部が範囲)
  * @param owners 持ち主の一覧(検査の仕分けと同じ 1 本)
+ * @param handWrittenViews 手書きで残すビューの表(surface の `handWrittenViews` が名指す物理名)
  */
 export function implementedScopeOf(
   tables: readonly DataTableSpec[],
@@ -59,6 +84,7 @@ export function implementedScopeOf(
   domain: SpecModel,
   implemented: ProductImplemented,
   owners: readonly ScopeOwner[],
+  handWrittenViews: readonly string[] = [],
 ): ImplementedScopeData {
   const inScope = ownerScopeTest(implemented, owners);
   const tableInScope = (spec: DataTableSpec): boolean => inScope({ kind: 'table', id: spec.id });
@@ -66,14 +92,33 @@ export function implementedScopeOf(
   for (const spec of tables) {
     const decls = tableDecls(spec, composites.filter((composite) => composite.table === spec.table).map((composite) => composite.fn), domain, tables);
     for (const { decl, body } of decls.functions) {
-      entries.set(functionKey(decl), {
+      const key = functionKey(decl);
+      // 同じ鍵が 2 表にあれば**先に宣言した表を残す**(黙って後勝ちにしない)。宣言された関数の名前の二重は T1 が止める(導出した関数との衝突は見ない)。
+      if (entries.has(key)) continue;
+      entries.set(key, {
         name: decl.name,
+        args: canonicalArgs(decl.args),
         table: spec.table,
         body,
         inScope: tableInScope(spec),
         triggers: decls.triggers.filter((trigger) => trigger.functionName === decl.name).map((trigger) => trigger.name).sort(byCode),
       });
     }
+  }
+  const handWritten = new Map<string, HandWrittenObjectEntry>();
+  const put = (kind: HandWrittenKind, table: string, name: string, flag: boolean): void => {
+    handWritten.set(handWrittenKey(kind, table, name), { kind, table, name, inScope: flag });
+  };
+  for (const spec of tables) {
+    const plan = ddlPlanOf(spec, domain, tables);
+    // 手書きの表 = DDL の設計図を持たない表(アプリ固有の内部テーブル)。手書きの CHECK = DDL が制約を作らないもの(`expression` が null。設計図が無い表は全部)。
+    if (plan === null) put('table', spec.table, spec.table, tableInScope(spec));
+    const unwritten = plan === null ? spec.checks.map((check) => check.name) : plan.declaredChecks.filter((check) => check.expression === null).map((check) => check.name);
+    for (const name of unwritten) put('check', spec.table, name, tableInScope(spec));
+  }
+  for (const table of handWrittenViews) {
+    const owner = tables.find((spec) => spec.table === table);
+    put('view', table, table, owner === undefined ? true : tableInScope(owner));
   }
   const sorted = [...entries].sort(([a], [b]) => byCode(a, b));
   const byName = new Map<string, string[]>();
@@ -83,6 +128,7 @@ export function implementedScopeOf(
     inScopeTables: tables.filter(tableInScope).map((spec) => spec.table).sort(byCode),
     functions: Object.fromEntries(sorted),
     functionsByName: Object.fromEntries([...byName].sort(([a], [b]) => byCode(a, b))),
+    handWrittenObjects: Object.fromEntries([...handWritten].sort(([a], [b]) => byCode(a, b))),
   };
 }
 
@@ -91,6 +137,8 @@ const TYPE_LINES: readonly string[] = [
   docComment(['関数 1 本の範囲の情報。鍵は `name(引数の型)`(期待スキーマ表の関数の閉世界と同じ鍵)。']),
   'export interface ImplementedFunction {',
   '  readonly name: string;',
+  '  /** 引数の型の並び(PostgreSQL の正準名。鍵の括弧の中と同じ)。 */',
+  '  readonly args: readonly string[];',
   '  /** 帰属する表(期待スキーマ表のキーと同じ綴り)。 */',
   '  readonly table: string;',
   "  /** 本文の出どころ。generated = 生成器が書く(範囲に関係なく DB にある)/ hand-written = 製品が手で書く(範囲の中だけが木にある)。 */",
@@ -99,6 +147,16 @@ const TYPE_LINES: readonly string[] = [
   '  readonly inScope: boolean;',
   '  /** この関数を実行するトリガの名前(昇順。無ければ空)。 */',
   '  readonly triggers: readonly string[];',
+  '}',
+  '',
+  docComment(['関数以外の手書きの per-table オブジェクト 1 つ。鍵は `table:{表}` / `check:{表}.{制約名}` / `view:{表}`。']),
+  'export interface HandWrittenObject {',
+  "  readonly kind: 'table' | 'check' | 'view';",
+  '  /** 帰属する表(物理名)。 */',
+  '  readonly table: string;',
+  '  readonly name: string;',
+  '  /** 帰属する表が範囲の中か(手書きのオブジェクトは範囲の中の分だけが DB にある)。 */',
+  '  readonly inScope: boolean;',
   '}',
   '',
   docComment(['実装の範囲の表。']),
@@ -111,6 +169,8 @@ const TYPE_LINES: readonly string[] = [
   '  readonly functions: Readonly<Record<string, ImplementedFunction>>;',
   '  /** 関数名 → 鍵の並び(同じ名前の別の引数の型の関数は複数)。 */',
   '  readonly functionsByName: Readonly<Record<string, readonly string[]>>;',
+  '  /** 手書きの CHECK・手書きの DDL の表・手書きのビュー(鍵で引く)。生成物のオブジェクトは載らない(範囲に関係なく在る)。 */',
+  '  readonly handWrittenObjects: Readonly<Record<string, HandWrittenObject>>;',
   '}',
 ];
 
@@ -130,7 +190,8 @@ function renderFile(tables: readonly DataTableSpec[], data: ImplementedScopeData
       '  1. `body: generated` の関数は、範囲に関係なく DB に在る(生成器が本文を書き、migration は全部出る)',
       '  2. `body: hand-written` で `inScope` の関数は DB に在る',
       '  3. `body: hand-written` で範囲の外の関数は DB に無い(関数も、`triggers` に挙げたトリガも)',
-      '  4. ここに無い関数は DB に無い',
+      '  4. ここに無い関数は DB に無い(この表が持つのは data_table が持つ関数だけ。公開スキーマの土台の関数は API の期待表が持つ)',
+      '手書きの CHECK・手書きの DDL の表・手書きのビューは `handWrittenObjects` に載り、`inScope` が偽ならどれも DB に無い。',
       '`declared: false`(キーが無い)なら、全部の表と関数が範囲の中である。',
     ]),
     `export const implementedScope: ImplementedScope = ${frozen(renderLiteral(data))};`,
@@ -146,11 +207,22 @@ export const implementedScopeGenerator: DocGenerator = {
   id: 'code-implemented-scope',
 
   generate(model: SpecModel, ctx: GenerateContext): GeneratedSection[] {
+    const scope = ctx.implementedScope;
+    if (scope === undefined) {
+      // 配線を忘れた組み立ての根が、黙って「全部が範囲」の表を書かないようにする(範囲を持たない文脈も `{ implemented: { declared: false }, owners: [] }` を明示する)。
+      return preconditionFailure('C33', [
+        {
+          message: '実装の範囲の決定(GenerateContext.implementedScope)が渡されていないため、implemented-scope.ts を生成できません',
+          suggestion: '組み立ての根が、検査が使った `implemented` と持ち主の一覧を文脈に載せる(範囲を持たない入口は `declared: false` を明示する)',
+          counterexample: { missing: 'implementedScope' },
+          location: { file: generatedFile(ctx.roots, 'implemented-scope.ts') },
+        },
+      ]);
+    }
     const dataTables = ctx.dataTables;
     const tables = dataTables === undefined || !dataTables.available ? [] : dataTables.tables;
-    const scope = ctx.implementedScope;
-    const composites = dataTables === undefined || !dataTables.available ? [] : compositeFunctionsOf(model, ctx, dataTables);
-    const data = implementedScopeOf(tables, composites, model, scope?.implemented ?? IMPLEMENTED_UNDECLARED, scope?.owners ?? []);
+        const composites = dataTables === undefined || !dataTables.available ? [] : compositeFunctionsOf(model, ctx, dataTables);
+    const data = implementedScopeOf(tables, composites, model, scope.implemented, scope.owners, (ctx.surface?.spec?.handWrittenViews ?? []).map((view) => view.table));
     return [{ file: generatedFile(ctx.roots, 'implemented-scope.ts'), content: renderFile(tables, data), wholeFile: true }];
   },
 };

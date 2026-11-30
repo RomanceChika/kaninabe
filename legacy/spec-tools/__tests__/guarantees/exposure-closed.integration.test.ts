@@ -98,19 +98,21 @@ async function schemaAnswer(): Promise<SchemaAnswer> {
   };
 }
 
-/** API が出しているスキーマの集合が期待どおりになるまで待つ(上限つき)。 */
+/** API が出しているスキーマの集合が期待どおりになるまで待つ(上限つき。上限を過ぎても期待どおりでなければ、ここで落とす)。 */
 async function waitForSchemas(expected: readonly string[], limitMs = WAIT_MS): Promise<SchemaAnswer> {
   const deadline = Date.now() + limitMs;
   let last = await schemaAnswer();
-  while (JSON.stringify([...(last.schemas ?? [])].sort()) !== JSON.stringify([...expected].sort()) && Date.now() < deadline) {
+  const matches = (answer: SchemaAnswer): boolean => JSON.stringify([...(answer.schemas ?? [])].sort()) === JSON.stringify([...expected].sort());
+  while (!matches(last) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 250));
     last = await schemaAnswer();
   }
+  if (!matches(last)) throw new Error(`待ちの上限(${limitMs} ms)を過ぎても、出ているスキーマが期待になりませんでした。期待: ${JSON.stringify(expected)}。最後の答え: ${JSON.stringify(last)}`);
   return last;
 }
 
 /** GraphQL の入口に、型名だけを聞く(データが返れば、表のデータを別の API で出している)。 */
-async function graphqlServed(): Promise<{ readonly status: number; readonly served: boolean }> {
+async function graphqlServed(): Promise<{ readonly status: number; readonly code: string | null; readonly served: boolean }> {
   const response = await fetch(`${apiUrl}/graphql/v1`, {
     method: 'POST',
     headers: { apikey: apiKey, 'Content-Type': 'application/json' },
@@ -119,27 +121,35 @@ async function graphqlServed(): Promise<{ readonly status: number; readonly serv
   const body: unknown = await response.json().catch(() => null);
   const data = typeof body === 'object' && body !== null ? (body as { data?: unknown }).data : undefined;
   const typename = typeof data === 'object' && data !== null ? (data as { __typename?: unknown }).__typename : undefined;
-  return { status: response.status, served: typeof typename === 'string' };
+  const code = typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : undefined;
+  return { status: response.status, code: typeof code === 'string' ? code : null, served: typeof typename === 'string' };
 }
 
-/** GraphQL の答えが期待どおり(答える / 答えない)になるまで待つ(上限つき。読み直しのあとスキーマのキャッシュが新しくなるまでの間は 404 になりうる)。 */
-async function waitForGraphql(served: boolean): Promise<boolean> {
+/**
+ * GraphQL の答えが期待の状態になるまで待つ(上限つき。上限を過ぎても期待どおりでなければ、ここで落とす)。
+ * 'served' = 200 で型名が返る。'closed' = 406 の PGRST106(GraphQL のスキーマが出ていない = 測った閉じた状態の答え)。
+ * 読み直しのあとスキーマのキャッシュが新しくなるまでの間の 404 などは、どちらでもないので待ちを続ける。
+ */
+async function waitForGraphql(expected: 'served' | 'closed'): Promise<void> {
   const deadline = Date.now() + WAIT_MS;
-  let last = (await graphqlServed()).served;
-  while (last !== served && Date.now() < deadline) {
+  const matches = (answer: { readonly status: number; readonly code: string | null; readonly served: boolean }): boolean =>
+    expected === 'served' ? answer.status === 200 && answer.served : answer.status === 406 && answer.code === 'PGRST106';
+  let last = await graphqlServed();
+  while (!matches(last) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 250));
-    last = (await graphqlServed()).served;
+    last = await graphqlServed();
   }
-  return last;
+  if (!matches(last)) throw new Error(`待ちの上限(${WAIT_MS} ms)を過ぎても、GraphQL の答えが期待(${expected})になりませんでした。最後の答え: ${JSON.stringify(last)}`);
 }
 
-/** 公開スキーマを明示して試験のビューを読む(公開スキーマが答えるかを見る。応答の状態だけ返す)。 */
+/** 公開スキーマを明示して試験のビューを読み、期待の状態になるまで待つ(上限つき。上限を過ぎても期待どおりでなければ、ここで落とす)。 */
 async function probeViewStatus(schema: string, expected: number): Promise<number> {
   const deadline = Date.now() + WAIT_MS;
   for (;;) {
     const response = await fetch(`${apiUrl}/rest/v1/${PROBE_VIEW}`, { headers: { apikey: apiKey, 'Accept-Profile': schema } });
     await response.arrayBuffer();
-    if (response.status === expected || Date.now() >= deadline) return response.status;
+    if (response.status === expected) return response.status;
+    if (Date.now() >= deadline) throw new Error(`待ちの上限(${WAIT_MS} ms)を過ぎても、スキーマ ${schema} のビューの答えが期待(${expected})になりませんでした。最後の状態: ${response.status}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
@@ -197,7 +207,7 @@ beforeAll(async () => {
   const opened = await waitForSchemas(['public', 'graphql_public'], FIRST_WAIT_MS);
   expect(opened.schemas, `危ない状態を作れていません(API の答え: ${JSON.stringify(opened)})`).toEqual(expect.arrayContaining(['public', 'graphql_public']));
   expect(await extensionsPresent()).toEqual(['pg_graphql']);
-  expect(await waitForGraphql(true), 'GraphQL が答えていません(試験の前提)').toBe(true);
+  await waitForGraphql('served'); // 答えていなければここで落ちる(試験の前提)
 
   // API が危ない状態のスキーマキャッシュを読み込んだ**後に**、公開スキーマへ試験のビューを置く(移行がビューを作ったあとに節が流れる順と同じ。
   // 読み直しでスキーマのキャッシュが新しくならなければ、このビューは節のあとも答えない)。
@@ -251,7 +261,7 @@ describe('公開面の閉世界の節(実 DB・実際の API)', () => {
     expect(await probeViewStatus(SUPABASE_PLATFORM_PROFILE.exposedSchema, 200)).toBe(200);
 
     // GraphQL: 表のデータを返さない(拡張が無い。口が残っていても、データは返らない)。
-    expect(await waitForGraphql(false)).toBe(false);
+    await waitForGraphql('closed');
   });
 
   it('別の API の拡張が既に無い DB でも、節は設定を公開スキーマだけにし、読み直しで公開スキーマの物が答える(拡張の削除という DDL が読み直しを起こさない場合)', async () => {

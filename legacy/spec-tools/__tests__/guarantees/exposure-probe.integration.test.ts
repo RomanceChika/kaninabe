@@ -122,6 +122,13 @@ async function probeUntil(expected: Expected): Promise<Run> {
     await new Promise((resolve) => setTimeout(resolve, 500));
     last = await probe();
   }
+  // 上限を過ぎても期待が成り立たなければ、ここで落とす(待ちの条件と合格の条件を同じにする。弱い検査へ進ませない)。出力は鍵と URL を含まない(CLI が伏せる)。
+  if (!satisfies(last, expected)) {
+    throw new Error(
+      `待ちの上限(${WAIT_MS} ms)を過ぎても期待の状態になりませんでした。期待: 終了コード ${expected.status}、出力に ${JSON.stringify(expected.lines)}。` +
+        `最後の答え: 終了コード ${String(last.status)}、出力 ${JSON.stringify(last.stdout)}、標準エラー ${JSON.stringify(last.stderr)}`,
+    );
+  }
   return last;
 }
 

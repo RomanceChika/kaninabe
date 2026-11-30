@@ -6,6 +6,9 @@
  *   - 関数の鍵の集合は、期待スキーマ表の関数の閉世界(全表の関数の和)と同じ
  *   - 本文の出どころは、**出力した SQL**(生成器が書く migration)と食い違わない: `generated` はその migration が `create or replace function` する関数
  *     ちょうど、`hand-written` は書かれない(期待スキーマ表の `bodyMd5` と同じ導出を読み返す循環にしない。rpc / helper も SQL で見る)
+ *   - 結合は生成物の `key` で行う(製品は仕組みを import できず、型名を自分で正規化しない): 期待スキーマ表の関数の `key` の集合 = 範囲の表の鍵の集合・
+ *     RPC の署名表の `key` ⊆ 鍵・関数の実行権限の `public.` の識別 = `public.` + 鍵
+ *   - 手書きの表が在るときだけ流れる生成物(`conditionalObjects`)は、出した SQL の存在ガードと一致する
  *   - 鍵の引数の型は正準名(`oidvectortypes` の綴り)。期待スキーマ表の鍵は `functionKey` を通して比べる
  *   - 表の綴りと関数の帰属は、期待スキーマ表のキーと同じ。トリガの名前は、期待スキーマ表のトリガの名前
  *   - 範囲の宣言(キー無し・空・一部)で動くのは `declared` / `inScopeTables` / `inScope` だけで、関数の集合と本文の出どころは動かない
@@ -17,9 +20,12 @@ import { completeGenerateContext } from '../../lib/generate/generate-context.js'
 import { readGenerateInputs } from '../../lib/generate/generate-inputs.js';
 import { dataTableExpectationsGenerator } from '../../lib/generate/render/code-data-table-expectations.js';
 import { canonicalTypeName, functionKey } from '../../lib/generate/render/code-data-table-functions.js';
+import { grantsGenerator } from '../../lib/generate/render/code-grants.js';
+import { rpcSignaturesGenerator } from '../../lib/generate/render/code-rpc-signatures.js';
 import { implementedScopeGenerator } from '../../lib/generate/render/code-implemented-scope.js';
 import type { GenerateContext } from '../../lib/gen-kit/generator.js';
 import type { ScopeOwner } from '../../lib/kernel/scope-owner.js';
+import { ddlPlanOf } from '../../lib/sql/framework-tables.js';
 import { loadSpecModel } from '../../lib/model/loader.js';
 import type { ProductImplemented } from '../../lib/model/product/implemented.js';
 import { loadProductRoots } from '../../lib/model/product/loader.js';
@@ -27,7 +33,7 @@ import { specPath } from '../../lib/model/product/paths.js';
 import { UNSCOPED } from '../helpers/generate-context.js';
 import { testGenerators } from '../helpers/generators.js';
 import { TEST_LAYOUT, TEST_PLATFORM } from '../helpers/platform.js';
-import { expectationsOf, scopeOf } from '../helpers/implemented-scope-eval.js';
+import { evaluateGenerated, expectationsOf, scopeOf } from '../helpers/implemented-scope-eval.js';
 
 /**
  * migration の本文が作る関数の鍵(`name(正準な引数の型)`)を全部読む。`create or replace function {schema}.{name}({引数})` の引数は
@@ -61,6 +67,20 @@ function createdFunctionKeys(sql: string): string[] {
     keys.push(`${found[1]}(${types.join(', ')})`);
   }
   return keys;
+}
+
+/** 存在ガード(`to_regclass(…) is not null` の `if`)の下の文を 1 つずつ読む: 待つ表と、外部キーか権限かの鍵。 */
+function guardedBlocks(sql: string): { tables: string[]; object: string }[] {
+  const blocks: { tables: string[]; object: string }[] = [];
+  for (const found of sql.matchAll(/if ((?:to_regclass\('public\.[a-z_0-9]+'\) is not null(?: and )?)+) then([\s\S]*?)\n\s*end if;/gu)) {
+    const tables = [...(found[1] ?? '').matchAll(/public\.([a-z_0-9]+)/gu)].map((match) => match[1] ?? '');
+    const body = found[2] ?? '';
+    const fk = /alter table public\.([a-z_0-9]+) add constraint ([a-z_0-9]+)/u.exec(body);
+    const grant = /grant [a-z, ]+ on public\.([a-z_0-9]+) to/u.exec(body);
+    if (fk !== null) blocks.push({ tables, object: `foreign-key:${fk[1] ?? ''}.${fk[2] ?? ''}` });
+    else if (grant !== null) blocks.push({ tables, object: `grant:${grant[1] ?? ''}` });
+  }
+  return blocks;
 }
 
 /** 通す題材(`fixtures/samples/` の 6 つ)。 */
@@ -121,6 +141,45 @@ describe.each(SAMPLES)('題材 %s — 範囲の表は期待スキーマ表と同
     expect(mismatches).toEqual([]);
     expect(Object.keys(scope.functions).length === 0 || created.size > 0).toBe(true);
     // 表に無い関数を作る migration は、データ表が持つ関数の外(公開スキーマの土台・ビューの関数など)の分だけ — ここでは「作るのに表に無い」の名前を固定しない
+  });
+
+  it('結合は key で行う: 期待スキーマ表の関数の key の集合は範囲の表の鍵の集合と等しく、RPC の署名表と関数の実行権限の識別も同じ鍵に結べる', () => {
+    const { model, ctx } = contextOf(name);
+    const { scope, expectations } = worldOf(name);
+    const keys = Object.values(expectations).flatMap((entry) => entry.functions.map((fn) => fn.key));
+
+    expect([...keys].sort()).toEqual(Object.keys(scope.functions));
+    // key は仕様の綴り(args)から functionKey が作るものと同じ
+    expect(Object.values(expectations).flatMap((entry) => entry.functions).filter((fn) => fn.key !== functionKey(fn)).map((fn) => fn.name)).toEqual([]);
+    const signatures = rpcSignaturesGenerator.generate(model, ctx)[0]?.content;
+    if (signatures !== undefined) {
+      const entries = Object.values(evaluateGenerated(signatures)['rpcSignatures'] as Record<string, { key: string }>);
+      expect(entries.filter((entry) => scope.functions[entry.key] === undefined).map((entry) => entry.key)).toEqual([]);
+    }
+    const acl = grantsGenerator.generate(model, ctx).find((section) => section.file.endsWith('acl-expectations.ts'))?.content;
+    if (acl !== undefined) {
+      const executors = Object.keys(evaluateGenerated(acl)['functionExecutors'] as Record<string, unknown>);
+      const helpers = Object.entries(scope.functions).filter(([, fn]) => expectations[fn.table]?.functions.some((decl) => decl.key === `${fn.name}(${fn.args.join(', ')})` && decl.kind === 'helper'));
+      expect(helpers.filter(([key]) => !executors.includes(`public.${key}`)).map(([key]) => key)).toEqual([]);
+      expect(executors.filter((identity) => identity.startsWith('public.') && scope.functions[identity.slice('public.'.length)] === undefined)).toEqual([]);
+    }
+  });
+
+  it('手書きの表が在るときだけ流れる生成物は、出した SQL の存在ガードと一致する(手書きの表が無い題材では空)', () => {
+    const { model, ctx } = contextOf(name);
+    const { scope, tables } = worldOf(name);
+    const handWritten = new Set(tables.filter((table) => ddlPlanOf(table, model, tables) === null).map((table) => table.table));
+    const guarded: { tables: string[]; object: string }[] = [];
+    for (const generator of testGenerators()) {
+      for (const section of generator.generate(model, ctx)) {
+        if (section.file.endsWith('.sql')) guarded.push(...guardedBlocks(section.content));
+      }
+    }
+    const expected = guarded.filter((block) => block.tables.some((table) => handWritten.has(table))).map((block) => block.object).sort();
+
+    expect(Object.keys(scope.conditionalObjects)).toEqual([...new Set(expected)]);
+    // ガードの下に外部キーか権限が出ている題材では、比べる意味がある(出ていなければ空どうしの比べにならないことを確かめる)
+    expect(guarded.length > 0 || tables.length === 0).toBe(true);
   });
 
   it('トリガの名前は期待スキーマ表のトリガの名前', () => {

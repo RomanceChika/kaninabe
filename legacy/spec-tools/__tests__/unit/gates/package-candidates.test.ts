@@ -35,14 +35,17 @@ const MINI: CandidateTable = {
 };
 
 /**
- * gen が db を読む辺(下向き。SQL を書き出さずに、SQL 側の語彙・型の分類を借りる 3 本と、実装の範囲の表が期待スキーマ表と同じ関数の導出と、DDL が作らないもの(設計図の無い表・式の無い CHECK)の判断 `ddlPlanOf` を借りる 2 本)。
+ * gen が db を読む辺(下向き。SQL を書き出さずに、SQL 側の語彙・型の分類を借りる 3 本と、実装の範囲の表が期待スキーマ表と同じ関数の導出と、DDL が作らないもの(設計図の無い表・式の無い CHECK)の判断 `ddlPlanOf`・外部キーの名前 `foreignKeyName`・存在ガードの対象 `presence-guards.ts` を借りる 4 本と、RPC の署名表が鍵 `function-key.ts` を借りる 1 本)。
  * 範囲の表の生成器が db に入らないのは、範囲の中かを決める `lib/scope/generation.ts`(check の候補)を読むため(db は check を読まない)。
  */
 const GEN_TO_DB: readonly string[] = [
   'lib/generate/message-fragments.ts → lib/sql/framework-guards.ts',
   'lib/generate/message-fragments.ts → lib/sql/framework-tables.ts',
   'lib/generate/render/code-implemented-scope.ts → lib/generate/render/code-data-table-functions.ts',
+  'lib/generate/render/code-implemented-scope.ts → lib/sql/ddl-placement.ts',
   'lib/generate/render/code-implemented-scope.ts → lib/sql/framework-tables.ts',
+  'lib/generate/render/code-implemented-scope.ts → lib/sql/presence-guards.ts',
+  'lib/generate/render/code-rpc-signatures.ts → lib/sql/function-key.ts',
   'lib/generate/render/code-zod-field.ts → lib/sql/sql-types.ts',
 ];
 
@@ -85,7 +88,7 @@ describe('lib と cli の実物(パッケージの候補の間の向き)', () =>
     expect(dbGeneratorProblems(sources, DB_GENERATOR_FILES, ['lib/', 'cli/'])).toEqual([]);
   });
 
-  it('名指しの登録漏れは gen → db の辺で見える: gen が lib/sql/** を読む辺は名指しの 4 本だけ(増えたら新しい SQL の生成器を DB_GENERATOR_FILES に載せ忘れていないか確認する。減るのは歓迎)', () => {
+  it('名指しの登録漏れは gen → db の辺で見える: gen が lib/sql/** を読む辺は名指しの 8 本だけ(増えたら新しい SQL の生成器を DB_GENERATOR_FILES に載せ忘れていないか確認する。減るのは歓迎)', () => {
     expect(report.crossingFiles.get('gen → db')).toEqual(GEN_TO_DB);
   });
 

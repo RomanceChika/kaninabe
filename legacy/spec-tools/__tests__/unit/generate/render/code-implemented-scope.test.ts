@@ -12,6 +12,10 @@ import { implementedScopeGenerator, implementedScopeOf } from '../../../../lib/g
 import { bodyOf, canonicalTypeName, functionKey } from '../../../../lib/generate/render/code-data-table-functions.js';
 import { frozenFileOf, unfrozenConstantRefusals } from '../../../../lib/gen-kit/frozen-constants.js';
 import type { GenerateContext } from '../../../../lib/gen-kit/generator.js';
+import type { SpecModel } from '../../../../lib/model/types.js';
+import { buildDdlMigration } from '../../../../lib/sql/ddl-migration.js';
+import { tableDdlPlan } from '../../../../lib/sql/ddl-plan.js';
+import { buildGrantsMigration, grantPlans } from '../../../../lib/sql/grants-migration.js';
 import type { ScopeOwner } from '../../../../lib/kernel/scope-owner.js';
 import type { DataFunctionDecl, DataTableSpec } from '../../../../lib/model/data/types.js';
 import type { ProductImplemented } from '../../../../lib/model/product/implemented.js';
@@ -166,6 +170,17 @@ describe('code-implemented-scope — 関数の鍵と本文の出どころ', () =
       ['uuid', 'uuid'],
       ['jsonb', 'jsonb'],
       ['interval', 'interval'],
+      ['float', 'double precision'],
+      ['float(10)', 'real'],
+      ['float(24)', 'real'],
+      ['float(25)', 'double precision'],
+      ['float(53)', 'double precision'],
+      ['float(24)[]', 'real[]'],
+      ['varbit', 'bit varying'],
+      ['varbit(8)', 'bit varying'],
+      ['bit varying(8)', 'bit varying'],
+      ['interval day to second', 'interval'],
+      ['interval day to second[]', 'interval[]'],
     ];
     for (const [raw, canonical] of cases) expect(canonicalTypeName(raw), raw).toBe(canonical);
     // 正準名は不動点(正準名を入れても変わらない)
@@ -179,6 +194,9 @@ describe('code-implemented-scope — 関数の鍵と本文の出どころ', () =
 
     expect(scope.functions['g(uuid, timestamp with time zone)']?.args).toEqual(['uuid', 'timestamp with time zone']);
     expect(expectations['entries']?.functions[0]?.args).toEqual(['uuid', 'timestamptz']);
+    // 結合は `key` で行う(製品は functionKey を import できない)。期待表の `key` は範囲の表の鍵そのもの
+    expect(expectations['entries']?.functions[0]?.key).toBe('g(uuid, timestamp with time zone)');
+    expect(Object.keys(scope.functions)).toContain(expectations['entries']?.functions[0]?.key);
   });
 
   it('同じ鍵が 2 表にあれば、先に宣言した表が残る(黙って後勝ちにしない)', () => {
@@ -300,6 +318,91 @@ describe('code-implemented-scope — 手書きの per-table オブジェクト(�
   });
 });
 
+/** 手書きの表(設計図の無い内部の表)`ledger` と、それを参照する外部キーを持つ生成物の表 `entries`。 */
+const LEDGER = dataTable('ledger', { internal: true });
+const ENTRIES_FK = dataTable('entries', {
+  entity: 'entry',
+  ddlMigration: '20260101000000_entries.sql',
+  foreignKeys: [{ column: 'ledger_id', references: 'ledger', onDelete: 'restrict' }],
+});
+const FK_MODEL = specModel([aggregate('entry', { entity: entitySpec('entry', { fields: [field('id', { kind: 'uuid' }), field('ledger_id', { kind: 'uuid' })] }) })]);
+const PEER = dataTable('peers', { entity: 'peer', ddlMigration: '20260101000001_peers.sql', foreignKeys: [{ column: 'entry_id', references: 'entries', onDelete: 'cascade' }] });
+const PEER_MODEL = specModel([
+  aggregate('entry', { entity: entitySpec('entry', { fields: [field('id', { kind: 'uuid' })] }) }),
+  aggregate('peer', { entity: entitySpec('peer', { fields: [field('id', { kind: 'uuid' }), field('entry_id', { kind: 'uuid' })] }) }),
+]);
+
+describe('code-implemented-scope — 手書きの表が在るときだけ流れる生成物(conditionalObjects)', () => {
+  const conditionalOf = (model: SpecModel, tables: readonly DataTableSpec[], ids: readonly string[] | null) =>
+    implementedScopeOf(tables, [], model, ids === null ? { declared: false } : { declared: true, ids }, tables.map((t) => ({ kind: 'table', id: t.id })));
+
+  it('手書きの表を参照する外部キーと、手書きの表の権限が載る。手書きの表が範囲の外なら inScope が偽(表自身も偽)', () => {
+    const out = conditionalOf(FK_MODEL, [LEDGER, ENTRIES_FK], ['table-entries']);
+
+    expect(out.handWrittenObjects['table:ledger']).toEqual({ kind: 'table', table: 'ledger', name: 'ledger', inScope: false });
+    expect(out.conditionalObjects['foreign-key:entries.entries_ledger_id_fkey']).toEqual({
+      kind: 'foreign-key',
+      table: 'entries',
+      name: 'entries_ledger_id_fkey',
+      dependsOn: ['ledger'],
+      inScope: false,
+    });
+    expect(out.conditionalObjects['grant:ledger']).toEqual({ kind: 'grant', table: 'ledger', name: 'ledger', dependsOn: ['ledger'], inScope: false });
+    // 生成物の表 entries 自身の権限は、生成物の表を待つので載らない
+    expect(Object.keys(out.conditionalObjects)).toEqual(['foreign-key:entries.entries_ledger_id_fkey', 'grant:ledger']);
+  });
+
+  it('手書きの表が範囲の中なら、表も外部キーも権限も inScope が真', () => {
+    const out = conditionalOf(FK_MODEL, [LEDGER, ENTRIES_FK], ['table-entries', 'table-ledger']);
+
+    expect(out.handWrittenObjects['table:ledger']?.inScope).toBe(true);
+    expect(Object.values(out.conditionalObjects).map((object) => object.inScope)).toEqual([true, true]);
+  });
+
+  it('生成物の表どうしの外部キーは載らない(待つ表が生成物なら常に満たされる)', () => {
+    const out = conditionalOf(PEER_MODEL, [ENTRIES_FK_PLAIN(), PEER], []);
+
+    expect(out.conditionalObjects).toEqual({});
+  });
+
+  it('載せる条件は出した SQL と一致する: 存在ガードの下で出る文のうち、ガードが手書きの表を待つものだけが載る(外部キーも権限も)', () => {
+    const tables = [LEDGER, ENTRIES_FK];
+    const plan = tableDdlPlan(ENTRIES_FK, FK_MODEL, tables);
+    expect(plan).not.toBeNull();
+    const ddl = buildDdlMigration(plan as NonNullable<typeof plan>);
+    const grants = buildGrantsMigration(grantPlans(tables, TEST_PLATFORM));
+    const guarded = [...guardedBlocks(ddl), ...guardedBlocks(grants)];
+    const handWritten = new Set(['ledger']);
+    const fromSql = guarded
+      .filter((block) => block.tables.some((table) => handWritten.has(table)))
+      .map((block) => block.object)
+      .sort();
+
+    expect(fromSql).toEqual(['foreign-key:entries.entries_ledger_id_fkey', 'grant:ledger']);
+    expect(Object.keys(conditionalOf(FK_MODEL, tables, null).conditionalObjects).sort()).toEqual(fromSql);
+    // 生成物の表の権限も存在ガードの下で出るが(ガードの対象は表自身)、載らない
+    expect(guarded.map((block) => block.object)).toContain('grant:entries');
+  });
+});
+
+/** 存在ガード(`to_regclass(…) is not null` の `if`)の下の文を 1 つずつ読む: 待つ表と、外部キーか権限かの鍵。 */
+function guardedBlocks(sql: string): readonly { readonly tables: readonly string[]; readonly object: string }[] {
+  const blocks: { tables: string[]; object: string }[] = [];
+  for (const found of sql.matchAll(/if ((?:to_regclass\('public\.[a-z_]+'\) is not null(?: and )?)+) then([\s\S]*?)\n\s*end if;/gu)) {
+    const tables = [...(found[1] ?? '').matchAll(/public\.([a-z_]+)/gu)].map((match) => match[1] ?? '');
+    const body = found[2] ?? '';
+    const fk = /alter table public\.([a-z_]+) add constraint ([a-z_]+)/u.exec(body);
+    const grant = /grant [a-z, ]+ on public\.([a-z_]+) to/u.exec(body);
+    if (fk !== null) blocks.push({ tables, object: `foreign-key:${fk[1] ?? ''}.${fk[2] ?? ''}` });
+    else if (grant !== null) blocks.push({ tables, object: `grant:${grant[1] ?? ''}` });
+  }
+  return blocks;
+}
+
+function ENTRIES_FK_PLAIN(): DataTableSpec {
+  return dataTable('entries', { entity: 'entry', ddlMigration: '20260101000000_entries.sql' });
+}
+
 describe('code-implemented-scope — 並びと形', () => {
   it('表の並びに依らず同じ表(鍵・関数名・表は昇順。見出しの出どころの並びだけが入力順)', () => {
     const reversed = [...TABLES].reverse();
@@ -329,7 +432,7 @@ describe('code-implemented-scope — 並びと形', () => {
     const content = renderScope([dataTable('entries', { entity: 'entry' })], { declared: true, ids: [] });
     const table = scopeOf(content);
 
-    expect(table).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: { 'table:entries': { kind: 'table', table: 'entries', name: 'entries', inScope: false } } });
+    expect(table).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: { 'table:entries': { kind: 'table', table: 'entries', name: 'entries', inScope: false } }, conditionalObjects: { 'grant:entries': { kind: 'grant', table: 'entries', name: 'entries', dependsOn: ['entries'], inScope: false } } });
     expect(Object.isFrozen(table)).toBe(true);
     expect(Object.isFrozen(table.functions)).toBe(true);
     // 製品の lint の規則(空のオブジェクト型の禁止)を、出力にそのまま当てて 0 件であること。
@@ -354,8 +457,8 @@ describe('code-implemented-scope — 並びと形', () => {
     const none = implementedScopeGenerator.generate(specModel([]), withoutTables);
 
     expect(unavailable).toHaveLength(1);
-    expect(scopeOf(unavailable[0]?.content ?? '')).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {} });
-    expect(scopeOf(none[0]?.content ?? '')).toEqual({ declared: false, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {} });
+    expect(scopeOf(unavailable[0]?.content ?? '')).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {}, conditionalObjects: {} });
+    expect(scopeOf(none[0]?.content ?? '')).toEqual({ declared: false, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {}, conditionalObjects: {} });
     expect(emptyObjectTypesIn('implemented-scope.ts', none[0]?.content ?? '')).toEqual([]);
   });
 });

@@ -91,6 +91,16 @@ describe('関数の実行権限の計画(面のロールから呼んでよい関
     expect(identities).toContain('public.is_staff(uuid)');
     expect(identities).not.toContain('public.is_staff()');
   });
+
+  it('識別の型は PostgreSQL の正準名(`regprocedure` が印字する綴り)で、仕様の別名のままにしない', () => {
+    const aliased = functionAclPlan({
+      model: DOMAIN,
+      tables: [dataTable('members', { functions: [{ name: 'seen_since', args: ['uuid', 'timestamptz', 'int'], params: [], kind: 'helper', alsoWrites: [] }] })],
+      platform: TEST_PLATFORM,
+    });
+
+    expect(aliased.callable.map((fn) => fn.identity)).toContain('public.seen_since(uuid, timestamp with time zone, integer)');
+  });
 });
 
 describe('関数の実行権限の migration の節', () => {

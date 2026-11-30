@@ -15,6 +15,7 @@
     "deps:check": "tsx cli/deps-check.ts",
     "deps:check:offline": "node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts",
     "deps:check:gate": "node --import ./cli/ts-js-resolve.mjs cli/deps-check.ts --ship-gate",
+    "check:exposure": "tsx cli/check-exposure.ts",
     "check:formal": "tsx cli/check-formal.ts",
     "spec:diff": "tsx cli/spec-diff.ts",
     "samples:db": "node ../../framework/runtime/scripts/check-dist-fresh.mjs && tsx cli/samples-db.ts",

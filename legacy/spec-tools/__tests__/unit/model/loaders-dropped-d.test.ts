@@ -229,7 +229,7 @@ const KINDS: readonly Kind[] = [
         data['surface_base_migration'] = 20260911;
       },
       '理由の無い手書きの土台の宣言': (data) => {
-        data['hand_written_base'] = { migration: '20260901000000_api_schema.sql' };
+        data['hand_written_base'] = { migrations: ['20260901000000_api_schema.sql'] };
       },
     },
   },

@@ -71,7 +71,7 @@ describe('parseSurfaceSpec', () => {
 });
 
 describe('parseSurfaceSpec: hand_written_base(土台を手書きの migration が持つという宣言)', () => {
-  const declared = { migration: '20260901000000_api_schema.sql', reason: '適用済みの DB があり、生成の土台より前の連番がもう取れない' };
+  const declared = { migrations: ['20260901000000_api_schema.sql'], reason: '適用済みの DB があり、生成の土台より前の連番がもう取れない' };
 
   /** 宣言を足してパースし、落とした行の数(0 かどうか)も返す。 */
   function parseWith(base: unknown) {
@@ -80,7 +80,7 @@ describe('parseSurfaceSpec: hand_written_base(土台を手書きの migration �
     return { ...result, dropped: reporter.droppedCount() };
   }
 
-  it('migration と reason を読める(surface_base_migration は無いまま)', () => {
+  it('migrations と reason を読める(surface_base_migration は無いまま)', () => {
     const { value, findings, dropped } = parseWith(declared);
     expect(errorsOf(findings)).toEqual([]);
     expect(dropped).toBe(0);
@@ -111,11 +111,45 @@ describe('parseSurfaceSpec: hand_written_base(土台を手書きの migration �
     expect(errorsOf(findings).map((f) => f.message)).toEqual(['hand_written_base に table は書けません']);
   });
 
-  it('migration が migration のファイル名の形でなければ error(ディレクトリや .. は書けない)', () => {
-    const { value, findings, dropped } = parseWith({ ...declared, migration: '../api_schema.sql' });
-    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migration が migration のファイル名の形ではありません']);
+  it('migrations の各ファイル名が migration のファイル名の形でなければ error(ディレクトリや .. は書けない)', () => {
+    const { value, findings, dropped } = parseWith({ ...declared, migrations: ['../api_schema.sql'] });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations が migration のファイル名の形ではありません']);
     expect(value?.handWrittenBase).toBeUndefined();
     expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('複数のファイルを順に読める(土台を分けて持つ構成)', () => {
+    const migrations = ['20260901000000_api_schema.sql', '20260902000000_api_session_alive.sql'];
+    const { value, findings, dropped } = parseWith({ ...declared, migrations });
+    expect(errorsOf(findings)).toEqual([]);
+    expect(dropped).toBe(0);
+    expect(value?.handWrittenBase?.migrations).toEqual(migrations);
+  });
+
+  it('空のリストは error(宣言が無いのと同じ意味になる)', () => {
+    const { value, findings } = parseWith({ ...declared, migrations: [] });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations が空です']);
+    expect(value?.handWrittenBase).toBeUndefined();
+  });
+
+  it('同じファイル名の重複は error', () => {
+    const name = '20260901000000_api_schema.sql';
+    const { value, findings, dropped } = parseWith({ ...declared, migrations: [name, name] });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual([`hand_written_base の migrations に同じファイル名 ${name} が重複しています`]);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('リストでない migrations は error', () => {
+    const { findings, value } = parseWith({ ...declared, migrations: '20260901000000_api_schema.sql' });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations はリストで書きます']);
+    expect(value?.handWrittenBase).toBeUndefined();
+  });
+
+  it('旧い単数のキー migration は、知らないキーとして error(migrations が無いことも言う)', () => {
+    const { value, findings } = parseWith({ migration: '20260901000000_api_schema.sql', reason: '適用済みの DB がある' });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['hand_written_base に migration は書けません', 'migrations がありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
   });
 
   it('マッピングでなければ error で、落とした行として数える', () => {

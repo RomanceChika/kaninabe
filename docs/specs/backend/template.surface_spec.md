@@ -11,10 +11,14 @@ id: surface # 固定(1 プロジェクト 1 枚)
 surface_base_migration: 20260911000000_api_base.sql
 #
 # (b) 土台を手書きの migration が持つ(歴史のあるリポジトリ。適用済みで、生成の土台より前の連番がもう取れない):
-#     (a) の行を消して、次の宣言を書く。T12 は、そのファイルが migration の置き場に実在すること・生成 migration の名前でないこと・
-#     連番が生成 migration のどれよりも前であること・本文が公開スキーマを作ること(create schema)を見る。
+#     (a) の行を消して、次の宣言を書く。migrations は土台を成す手書きの migration のファイル名のリスト(1 本でも、複数に分けても書ける。
+#     適用済みの migration は書き換えられないので、後から足りない関数を新しい migration で足したなら、それも並べる)。
+#     T12 は、各ファイルが migration の置き場に実在すること・生成 migration の名前でないこと・連番が生成 migration のどれよりも前であること・
+#     本文(最上位の文だけ)の和集合が公開スキーマ(create schema)と土台の関数(actor_id / is_end_user / session_alive を
+#     スキーマ修飾した create function で)を作ること・どのファイルもそのどれかを作ることを見る。
 # hand_written_base:
-#   migration: 20260901000000_api_schema.sql
+#   migrations:
+#     - 20260901000000_api_schema.sql
 #   reason: 適用済みの DB が既にあり、生成の土台より前の連番がもう取れない
 
 # 生成物にできず手書きのまま残すビュー。宣言できるのは internal: true の data_table だけである

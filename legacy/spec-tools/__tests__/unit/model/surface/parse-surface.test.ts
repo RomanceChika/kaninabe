@@ -70,6 +70,64 @@ describe('parseSurfaceSpec', () => {
   });
 });
 
+describe('parseSurfaceSpec: hand_written_base(土台を手書きの migration が持つという宣言)', () => {
+  const declared = { migration: '20260901000000_api_schema.sql', reason: '適用済みの DB があり、生成の土台より前の連番がもう取れない' };
+
+  /** 宣言を足してパースし、落とした行の数(0 かどうか)も返す。 */
+  function parseWith(base: unknown) {
+    const reporter = new SpecReporter('docs/specs/backend/surface.md');
+    const result = parseSurfaceSpec({ ...good(), hand_written_base: base }, reporter);
+    return { ...result, dropped: reporter.droppedCount() };
+  }
+
+  it('migration と reason を読める(surface_base_migration は無いまま)', () => {
+    const { value, findings, dropped } = parseWith(declared);
+    expect(errorsOf(findings)).toEqual([]);
+    expect(dropped).toBe(0);
+    expect(value?.handWrittenBase).toMatchObject(declared);
+    expect(value?.surfaceBaseMigration).toBeUndefined();
+  });
+
+  it('書かなければモデルにも無い', () => {
+    expect(parse(good()).value?.handWrittenBase).toBeUndefined();
+  });
+
+  it('migration が無ければ error で、宣言はモデルに入らず、落とした行として数える', () => {
+    const { value, findings, dropped } = parseWith({ reason: declared.reason });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migration がありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('reason が無ければ error で、宣言はモデルに入らず、落とした行として数える(理由の無い宣言は免除である)', () => {
+    const { value, findings, dropped } = parseWith({ migration: declared.migration });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['reason がありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('知らない子のキーは error(hand_written_views と同じく閉じたキー)', () => {
+    const { findings } = parseWith({ ...declared, table: 'jobs' });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['hand_written_base に table は書けません']);
+  });
+
+  it('migration が migration のファイル名の形でなければ error(ディレクトリや .. は書けない)', () => {
+    const { value, findings, dropped } = parseWith({ ...declared, migration: '../api_schema.sql' });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migration が migration のファイル名の形ではありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('マッピングでなければ error で、落とした行として数える', () => {
+    for (const bad of ['20260901000000_api_schema.sql', ['x'], null]) {
+      const { value, findings, dropped } = parseWith(bad);
+      expect(errorsOf(findings).map((f) => f.message)).toEqual(['hand_written_base はマッピングで書きます']);
+      expect(value?.handWrittenBase).toBeUndefined();
+      expect(dropped).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('loadSurfaceSpecModel: 旧い置き場', () => {
   /** 一時の木に surface.md / api.md を置く(os の一時領域。リポジトリの中には置かない)。 */
   function tree(files: Readonly<Record<string, string>>): string {

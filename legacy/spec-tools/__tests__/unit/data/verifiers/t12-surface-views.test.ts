@@ -3,9 +3,10 @@
  *
  * 規約網羅(surface-spec-writing.md / ARCH-SP-BE-0001 §テーブル仕様):
  *   - `surface_base_migration` は surface_spec が `{14 桁}_{公開スキーマ}_base.sql` の名前で宣言する
- *   - **宣言する場合は**、連番が **公開スキーマに関数・ビューを作る生成 migration すべてより前**
+ *   - 宣言する場合は、連番が **公開スキーマに関数・ビューを作る生成 migration すべてより前**
  *     (定型 RPC・補助関数・ポリシー・surface のビュー・保存点の複合 RPC・受信の RPC)。相手は一番早い
- *     1 本だけを名指す。宣言しない構成では 1 つも鳴らない
+ *     1 本だけを名指す。土台の宣言そのものの閉世界(どちらも無い・手書きの土台 `hand_written_base`)は
+ *     t12-surface-base-declared.test.ts が持つ
  *   - surface に出る表(entity_spec と access_spec の両方を持つ)は `surface_migration` が必須で、
  *     名前は `{14 桁}_{公開スキーマ}_view_{テーブル名}.sql`(公開スキーマは `exposedSchema`)、全 migration 名を通して一意
  *   - 名前の規則は置き場の実在に依らず**いつも**効く(適用済みかどうかを機械が推測しない)。食い違いの対処は
@@ -49,9 +50,15 @@ function table(overrides: Partial<DataTableSpec> = {}): DataTableSpec {
   });
 }
 
-/** surface_spec のモデル(既定は宣言なし = surface を手書きの migration が持つ構成)。 */
+/** 既定の土台(どの生成 migration よりも前。公開スキーマ api の綴り)。 */
+const DEFAULT_BASE = '20260901000000_api_base.sql';
+
+/**
+ * surface_spec のモデル。土台は既定で DEFAULT_BASE を宣言する(公開スキーマに生成 migration がある系は土台の宣言が要るので、
+ * ほかの判定を見るテストの前提にする)。`base: null` は土台を宣言しない。
+ */
 function surfaceModel(
-  init: { readonly base?: string; readonly handWritten?: readonly string[] } = {},
+  init: { readonly base?: string | null; readonly handWritten?: readonly string[] } = {},
 ): SurfaceSpecModel {
   const handWrittenViews: readonly HandWrittenViewDecl[] = (init.handWritten ?? []).map((name) => ({
     table: name,
@@ -62,7 +69,7 @@ function surfaceModel(
     available: true,
     spec: {
       id: 'surface',
-      ...(init.base === undefined ? {} : { surfaceBaseMigration: init.base }),
+      ...(init.base === null ? {} : { surfaceBaseMigration: init.base ?? DEFAULT_BASE }),
       // 権限の書き出し先は表を 1 枚でも持つ系では必須なので、surface の判定を見るテストでも
       // 宣言させておく(宣言が無いときの指摘は t12-grants.test.ts が実行する)。
       grantsMigration: '20260912129999_grants.sql',
@@ -163,6 +170,13 @@ describe('T12 SQL の公開面(surface)の出どころ', () => {
     ]);
   });
 
+  it('連番を持たない名前の生成 migration は順序の相手に数えない(名前の形の指摘が 1 つの原因を言う)', () => {
+    const noSequence = table({ surfaceMigration: 'api_view_bookings.sql' });
+    expect(messages(verify([noSequence], surfaceModel({ base: '20260901000000_api_base.sql' })))).toEqual([
+      'surface_migration api_view_bookings.sql が決まった名前になっていません',
+    ]);
+  });
+
   it('surface_base_migration が公開スキーマに関数・ビューを作る生成 migration より後ならエラー', () => {
     // surface のビューも土台より後でなければ当たらないので、順序の相手として数える。
     const host = table({
@@ -194,7 +208,7 @@ describe('T12 SQL の公開面(surface)の出どころ', () => {
     expect(verify([table()], surfaceModel({ base: '20260909000000_api_base.sql' }), usecases)).toEqual([]);
   });
 
-  it('surface_base_migration を宣言しない構成では順序も形も見られない', () => {
+  it('土台を宣言しない構成では、(a) の形・順序の規則は問われず、土台の宣言の閉世界が error を 1 つだけ出す', () => {
     const host = table({
       functions: [
         {
@@ -208,7 +222,10 @@ describe('T12 SQL の公開面(surface)の出どころ', () => {
         },
       ],
     });
-    expect(verify([host], surfaceModel(), usecaseModel('20260911000001_usecase_x.sql'))).toEqual([]);
+    expect(messages(verify([host], surfaceModel({ base: null }), usecaseModel('20260911000001_usecase_x.sql')))).toEqual([
+      '公開スキーマ api に関数・ビューを作る生成 migration が 3 本あるのに、土台の宣言がありません' +
+        '(一番早いのは 20260911000001_usecase_x.sql(usecase usecase-book-room の保存点 reserve))',
+    ]);
   });
 
   it('hand_written_views に宣言できるのは内部テーブルだけ', () => {
@@ -253,8 +270,8 @@ describe('T12 公開面の名前の規則: 公開スキーマは exposedSchema �
 
   it('exposedSchema が違えば、期待する綴りも変わる(固定の api を持たない)', () => {
     const edgeNamed = table({ surfaceMigration: '20260912120301_edge_view_bookings.sql' });
-    expect(verify([edgeNamed], surfaceModel(), undefined, edge)).toEqual([]);
-    expect(messages(verify([table()], surfaceModel(), undefined, edge))).toEqual([
+    expect(verify([edgeNamed], surfaceModel({ base: '20260901000000_edge_base.sql' }), undefined, edge)).toEqual([]);
+    expect(messages(verify([table()], surfaceModel({ base: '20260901000000_edge_base.sql' }), undefined, edge))).toEqual([
       'surface_migration 20260912120301_api_view_bookings.sql が決まった名前になっていません',
     ]);
     expect(verify([edgeNamed], surfaceModel({ base: '20260911000000_edge_base.sql' }), undefined, edge)).toEqual([]);

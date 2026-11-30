@@ -46,7 +46,7 @@ decisions: [ADR-0006, ADR-0012]
 | 隠し列を解く条件(`{公開スキーマ}.can_see_{表}_{列}`) | `fields_hidden[].from` の**外側**にいて、その行を読めるロール(`reads`)の述語の論理和 | 生成 |
 | `security_invoker = true` / 権限 | 方式が決める(決める余地が無い) | 生成 |
 | ビューの書き出し先 | **data_table の `surface_migration`** | 宣言 |
-| 土台の書き出し先 | **surface_spec の `surface_base_migration`** | 宣言 |
+| 土台の書き出し先 | **surface_spec の `surface_base_migration`**(生成する土台)か、**`hand_written_base`**(土台を手書きの migration が持つという宣言)。**ちょうど 1 つ** | 宣言 |
 | **表の権限**の書き出し先 | **surface_spec の `grants_migration`** | 宣言 |
 | 生成物にできないビュー | **surface_spec の `hand_written_views`** | 宣言 |
 
@@ -65,7 +65,10 @@ decisions: [ADR-0006, ADR-0012]
 doc_type: surface_spec
 scope: backend
 id: surface                          # 固定(1 プロジェクト 1 枚)
-surface_base_migration: 20260911000000_api_base.sql   # 任意
+surface_base_migration: 20260911000000_api_base.sql   # 土台を生成する。hand_written_base とどちらか 1 つ(公開スキーマに生成 migration があれば必須)
+# hand_written_base:                                  # 土台を手書きの migration が持つ(歴史のある DB)。surface_base_migration とどちらか 1 つ
+#   migration: 20260901000000_api_schema.sql
+#   reason: 適用済みの DB が既にあり、生成の土台より前の連番がもう取れない
 grants_migration: 20260912130200_grants.sql           # 表が 1 枚でもあれば必須
 hand_written_views:
   - table: tutorial_docs
@@ -74,16 +77,29 @@ hand_written_views:
 ```
 
 - **MUST**: `id` は `surface` 固定である(1 プロジェクト 1 枚なので導出元が無い)。置き場は `docs/specs/backend/surface.md`。
-- **MUST**: `surface_base_migration` を**宣言する場合は**、名前が `{14 桁}_{公開スキーマ}_base.sql` で、連番が
+- **MUST**: 公開スキーマに関数・ビューを作る生成 migration(定型 RPC・RLS 補助関数・ポリシー・`surface` のビュー・保存点の複合 RPC・受信の RPC)が
+  1 本でもある系では、土台の宣言を**ちょうど 1 つ**書く(T12): **(a)** `surface_base_migration`(土台を生成する)か、
+  **(b)** `hand_written_base`(土台を手書きの migration が持つ)。どちらも無い系は、空の DB に順に当てると
+  スキーマがまだ無く、最初の `create or replace function {公開スキーマ}.…`(や `{公開スキーマ}.session_alive()` を呼ぶポリシー)が
+  その場で落ちるのに、verify は緑になる。両方を宣言するのも error である(どちらが土台か読めない)。
+  **宣言しないで済ませる道も、warning で済ませる道も、免除の切り替えも無い。** 宣言が無いときの指摘は、スキーマを必要とする
+  一番早い生成 migration を名指し、(a) と (b) の 2 つを直し方として示す。surface_spec のファイルそのものが無い系も同じである。
+- **MUST**: `surface_base_migration` を宣言する場合は、名前が `{14 桁}_{公開スキーマ}_base.sql` で、連番が
   **公開スキーマに関数・ビューを作るどの生成 migration よりも前**であること(T12)。空の DB に順に
   当てるとき、スキーマがまだ無ければ `create or replace function {公開スキーマ}.…` はその場で落ちる。
   公開スキーマの名前は後段の設定(`exposedSchema`)から導く(いまの後段なら `api`)。
+- **MUST**: `hand_written_base` は `migration`(手書きの土台の migration のファイル名。migration の置き場に実在する)と
+  `reason`(生成物にしない根拠。例: 適用済みの DB があり、生成の土台より前の連番がもう取れない)を持つ。ほかのキーは書けない。
+  仕様が宣言する側は事実を言うだけで、T12 は**読める範囲で接地**する(T12): ①ファイルが migration の置き場に実在する
+  ②その名前が生成 migration の名前でない ③連番が公開スキーマに関数・ビューを作るどの生成 migration よりも前
+  ④本文が公開スキーマを作る(`create schema` が `{公開スキーマ}` を作る。コメントの中は数えない)。
+  **関数の綴りや権限など土台の中身は見ない** —— 中身の正しさは実 DB の突合(`api-parity`)が見る。
 - **MUST**: 表を 1 枚でも持つ系では `grants_migration` を宣言する(**必須**。T12)。名前は
   `{14 桁}_grants.sql` で、**連番はどこでもよい**(表の DDL との前後関係を持たない。2026-09-26)
   —— `grant … on public.{表}` は表が在ってはじめて通るが、それは表ごとの**存在ガード**が持つ
   (番号で保証していたあいだ、表の DDL の再発行ごとにバイト同一の migration が 1 本増えた)。
-  土台と違って「**宣言しない構成」は無い**: 後ろの番号は歴史のある DB でも
-  必ず取れるので、宣言せずに済ませる道を開ければそれは免除リストである。宣言が無ければ誰も
+  土台と同じく**宣言せずに済ませる道は無い**(土台は (a) か (b) のどちらかを書く)。`grants_migration` は後ろの番号でよいので歴史のある DB でも
+  必ず取れ、宣言せずに済ませる道を開ければそれは免除リストである。宣言が無ければ誰も
   `revoke` / `grant` を出さず、**後段の既定権限(`truncate` を含む)のまま全部緑で成立する**。
 - **MUST NOT**: `grants_migration` に「どの表を載せるか」を書かない。載るのは **data_table の
   全数**である —— 形の正が無い内部テーブルにも権限の正はある(仕組みの 1 組)ので、一覧から
@@ -175,7 +191,8 @@ surface_migration: 20260923000338_api_view_items.sql
 | `hand_written_views` にドメインの表を足して急場をしのぐ | 免除リストである。列の正は entity_spec にあるので導ける | `surface_migration` を宣言して `generate` |
 | 列を足したのに `surface_migration` の名前を据え置く | 適用済みの migration の書き換えになる(C23 が止める) | 連番を新しくする |
 | ビューの一覧を仕様書に手で書く | 正が 2 つになる | `surface-views` マーカーに生成させる |
-| 歴史のある DB で `surface_base_migration` を宣言する | 土台より前の連番がもう取れない | 宣言しない(土台は手書きの migration が持つ) |
+| 歴史のある DB で `surface_base_migration` を宣言する | 土台より前の連番がもう取れない | `hand_written_base` で、土台を持つ手書きの migration を名指す(宣言を書かずに済ませる道は無い) |
+| 土台をどちらでも宣言せずに生成 migration だけ足す | 空の DB に当てると最初のスキーマ参照で落ちるのに verify が緑になる | (a) `surface_base_migration` か (b) `hand_written_base` のどちらかを書く(T12 が error) |
 | `exposedSchema` を改名する | 適用済みの migration の名前は動かせず、付け替えの規則も無い(T12 が未対応と赤にする) | 改名しない。要る日はその規則を先に設計する |
 
 ## 関連ドキュメント

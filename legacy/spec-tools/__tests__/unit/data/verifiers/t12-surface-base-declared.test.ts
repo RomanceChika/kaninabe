@@ -602,6 +602,28 @@ describe('T12 公開スキーマの土台: (b) の綴りの読み方', () => {
     expect(verdict(`create schema api;\n${functionsOnly.replace('api.actor_id(', 'api . actor_id(')}`)).toEqual([]);
   });
 
+  it('空白は PostgreSQL の空白だけ(space・\\t・\\n・\\r・\\f・\\v): U+00A0・U+3000 などは識別子の文字で、別の名前になる', () => {
+    const NBSP = '\u00A0';
+    const IDEOGRAPHIC = '\u3000';
+    expect(verdict(`create schema api${NBSP};\n${functionsOnly}`)).toEqual([SCHEMA_MISSING]);
+    expect(verdict(`create schema api${IDEOGRAPHIC};\n${functionsOnly}`)).toEqual([SCHEMA_MISSING]);
+    expect(verdict(`${functionsOnly}\ncreate schema api${NBSP}`)).toEqual([SCHEMA_MISSING]);
+    expect(verdict(`create${NBSP}schema api;\n${functionsOnly}`)).toEqual([SCHEMA_MISSING]);
+    const spaced = functionsOnly.replace('api.actor_id(', `api.actor_id${IDEOGRAPHIC}(`);
+    expect(verdict(`create schema api;\n${spaced}`)).toEqual(['hand_written_base の migrations が土台の関数 api.actor_id() を作っていません']);
+  });
+
+  it('先頭の U+FEFF(BOM)は空白ではない: 作成として読まず、数えない側に倒す', () => {
+    expect(verdict(`\uFEFFcreate schema api;\n${functionsOnly}`)).toEqual([SCHEMA_MISSING]);
+  });
+
+  it('PostgreSQL の空白(タブ・改ページ・垂直タブ・CRLF の行末)は空白として読む', () => {
+    expect(verdict(`create\tschema\tapi;\n${functionsOnly}`)).toEqual([]);
+    expect(verdict(`create\fschema\vapi\f;\n${functionsOnly}`)).toEqual([]);
+    expect(verdict(`create schema api;\n${functionsOnly}`.replace(/\n/g, '\r\n'))).toEqual([]);
+    expect(verdict(`create schema api;\n${functionsOnly.replace('api.actor_id(', 'api\t.\tactor_id\f(')}`)).toEqual([]);
+  });
+
   it('数字を含むタグのドル引用($f1$ … $f1$)の中の create schema は数えない', () => {
     const text = `create function f() returns void language sql as $f1$ create schema api $f1$;\n${functionsOnly}`;
     expect(verdict(text)).toEqual([SCHEMA_MISSING]);

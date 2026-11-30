@@ -128,6 +128,8 @@ hand_written_views:
   最上位の文だけである(文は、文字列・ドル引用・コメント・引用符つき識別子の外の `;` で区切る)。引用符つき識別子の中身
   (`select 1 as "create schema api"`)や、文の途中に現れる `create`(`select create_schema_api()`)は作成ではない。
   `drop`・`alter … rename`・`alter … set schema` は**モデル化しない**(土台が後で壊れる履歴は、実 DB に対する突合の側のテストが見る)。
+  空白は PostgreSQL の空白(space・タブ・改行・復帰・改ページ・垂直タブ)だけで、U+00A0・U+3000 などは識別子の文字である。先頭の U+FEFF(BOM)は
+  空白ではないので作成として読まない(数えない側に倒す)。psql のメタ行(`\i` など)は SQL ではない。
   `create schema authorization {ロール}`(名前を省く形)と、`do` ブロックや `execute` を通した作成は**読まない**(数えない側に倒す。
   足りなければ error になるので、最上位の `create` に書き直す)。
   識別子は**名前の全体**で比べる(引用符なしの識別子は文字・数字・`_`・`$`・非 ASCII の文字が続く限り 1 つの名前で、`apié` / `api$x` / `api_2` / `actor_idé` は `api` / `actor_id` ではない)。

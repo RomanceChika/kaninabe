@@ -478,6 +478,37 @@ describe('T12 公開スキーマの土台: (b) の連番は、各ファイルが
     ]);
   });
 
+  it('後のファイルが先のスキーマ・関数を言い直しても(if not exists / or replace)、最初の作成ではないので順序を縛らない', () => {
+    const maskedDomain = specModel([
+      aggregate('booking', {
+        entity: entitySpec('booking', { fields: [field('id', { kind: 'uuid' }), field('note', { kind: 'string' })] }),
+        access: accessSpec('booking', { fieldsHidden: [fieldHiddenRule('note', ['guest'])] }),
+      }),
+    ]);
+    const table = (): DataTableSpec => ({ ...withPolicies(), surfaceMigration: '20261100000000_api_view_bookings.sql' });
+    const restating = '20261201000000_api_session_alive.sql';
+    const text = [fn(ALIVE), 'create or replace function api.is_end_user() returns boolean language sql as $$ select true $$;', 'create schema if not exists api;'].join('\n');
+    const found = run([table()], surfaceModel({ hand: { migrations: [FIRST, restating] } }), { domain: maskedDomain, read: files({ [FIRST]: oldBase, [restating]: text }) });
+    expect(found).toEqual([]);
+  });
+
+  it('最初に作るファイルが遅れていれば、言い直しがあっても error(関数を最初に作った遅いファイルを名指す 1 件)', () => {
+    const maskedDomain = specModel([
+      aggregate('booking', {
+        entity: entitySpec('booking', { fields: [field('id', { kind: 'uuid' }), field('note', { kind: 'string' })] }),
+        access: accessSpec('booking', { fieldsHidden: [fieldHiddenRule('note', ['guest'])] }),
+      }),
+    ]);
+    const table = (): DataTableSpec => ({ ...withPolicies(), surfaceMigration: '20261100000000_api_view_bookings.sql' });
+    const firstOnly = ['create schema api;', fn(ACTOR)].join('\n');
+    const lateFile = '20261201000000_api_more.sql';
+    const text = [fn(END_USER), fn(ALIVE), 'create schema if not exists api;'].join('\n');
+    const found = run([table()], surfaceModel({ hand: { migrations: [FIRST, lateFile] } }), { domain: maskedDomain, read: files({ [FIRST]: firstOnly, [lateFile]: text }) });
+    expect(messages(found)).toEqual([
+      lateMessage(lateFile, '20261100000000_api_view_bookings.sql', 'table bookings の surface_migration', fnPiece(END_USER), 1, FN_NEED),
+    ]);
+  });
+
   it('隠し列の無い表のビューは土台の関数を作成時に要らないので、関数のファイルがビューより後でも健全', () => {
     const viewFirst = withPolicies();
     expect(late('20261201000000_api_session_alive.sql', fn(ALIVE), [viewFirst])).toEqual([]);

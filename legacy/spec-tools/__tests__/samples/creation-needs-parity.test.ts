@@ -23,16 +23,22 @@ const SAMPLES = ['archive', 'dual_actors', 'expenses', 'library', 'rooms', 'stor
 const SCHEMA = TEST_PLATFORM.exposedSchema;
 const BASE_NAMES = apiBaseFunctions(TEST_PLATFORM).map((fn) => fn.name);
 
-/** 生成 migration の種類(ファイル名の形で決まる)。 */
-type Kind = 'rpc' | 'policies' | 'savePoint' | 'inbound' | 'view';
+/** 生成 migration の種類(ファイル名の形で決まる)。`excluded` は T12 の「公開スキーマを要る」一覧に載せない種類。 */
+type Kind = 'rpc' | 'policies' | 'savePoint' | 'inbound' | 'view' | 'excluded' | 'base';
 
-/** migration のファイル名から種類を引く(生成 migration 以外は null)。 */
-function kindOf(file: string): Kind | null {
+/** 一覧に載せない種類(`public` に作る関数・表の DDL・権限・土台そのもの)のファイル名の接頭辞。 */
+const EXCLUDED_PREFIX = /^\d{14}_((helper|ddl|send_limit|trigger)_|grants\.sql$)/;
+
+/** migration のファイル名から種類を引く(migration でないものは null。どの種類にも入らない migration は 'unknown' として報告する)。 */
+function kindOf(file: string): Kind | 'unknown' | null {
   const name = file.split('/').pop() ?? '';
   if (!file.includes('migrations/')) return null;
   if (new RegExp(`^\\d{14}_${SCHEMA}_view_`).test(name)) return 'view';
+  // 土台そのもの(公開スキーマと土台の関数を作る側。要る側の種類ではない)。
+  if (new RegExp(`^\\d{14}_${SCHEMA}_base\\.sql$`).test(name)) return 'base';
   const prefix = /^\d{14}_(rpc|policies|usecase|inbound)_/.exec(name)?.[1];
-  return prefix === 'rpc' ? 'rpc' : prefix === 'policies' ? 'policies' : prefix === 'usecase' ? 'savePoint' : prefix === 'inbound' ? 'inbound' : null;
+  if (prefix !== undefined) return prefix === 'usecase' ? 'savePoint' : (prefix as Kind);
+  return EXCLUDED_PREFIX.test(name) ? 'excluded' : 'unknown';
 }
 
 /**
@@ -66,6 +72,17 @@ describe('作成時に要る土台の関数の宣言は、6 題材の生成 SQL 
       for (const [file, sql] of run.generatedFiles) {
         const kind = kindOf(file);
         if (kind === null) continue;
+        if (kind === 'unknown') {
+          mismatches.push(`${file}: どの種類にも入らない生成 migration(種類の表に足す)`);
+          continue;
+        }
+        if (kind === 'base') continue;
+        if (kind === 'excluded') {
+          // 一覧に載せない種類は、最上位に公開スキーマの名前を書かない(書けば、作成時に要るものとして一覧に載せる必要がある)。
+          const topLevel = normalize(sql.replace(/\$\w*\$/g, ' ')).toLowerCase();
+          if (new RegExp(`\\b${SCHEMA}\\.`).test(topLevel)) mismatches.push(`${file}: 一覧に載せない種類が ${SCHEMA}. を最上位で参照する`);
+          continue;
+        }
         const refs = creationTimeReferences(sql);
         const masked = /\bcan_see_/.test(sql);
         const declared =
@@ -95,9 +112,9 @@ describe('作成時に要る土台の関数の宣言は、6 題材の生成 SQL 
       const run = await runSampleSystem(name, { skipTypecheck: true });
       for (const file of run.generatedFiles.keys()) {
         const kind = kindOf(file);
-        if (kind !== null) seen.add(kind);
+        if (kind !== null && kind !== 'unknown') seen.add(kind);
       }
     }
-    expect([...seen].sort()).toEqual(['inbound', 'policies', 'rpc', 'savePoint', 'view']);
+    expect([...seen].filter((kind) => kind !== 'excluded' && kind !== 'base').sort()).toEqual(['inbound', 'policies', 'rpc', 'savePoint', 'view']);
   }, 900_000);
 });

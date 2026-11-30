@@ -84,6 +84,13 @@ describe('commands', () => {
     }
   });
 
+  it('check:exposure is a command, and its exit status 2 (could not run: no variable names given) passes through bin', () => {
+    assert.equal(COMMANDS['check:exposure']?.cli, 'check-exposure.ts');
+    const result = spawnSync(process.execPath, [BIN, 'check:exposure'], { encoding: 'utf8', cwd: ROOT });
+    assert.equal(result.status, 2);
+    assert.match(result.stdout + result.stderr, /could not run/);
+  });
+
   it('no command prints usage and exits 1, --help exits 0, an unknown command exits 1 on stderr', () => {
     const run = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' });
 

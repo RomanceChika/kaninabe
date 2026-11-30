@@ -15,6 +15,7 @@
     "build:framework": "npm run build --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom && node framework/runtime/scripts/check-dist-fresh.mjs --write",
     "check:exports": "npm run check:exports --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom",
     "check:exports:write": "npm run check:exports --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom -- --write",
+    "check:exposure": "npm --prefix legacy/spec-tools run check:exposure --",
     "check:fence": "node scripts/check-import-fence.mjs",
     "deps:check": "npm --prefix legacy/spec-tools run deps:check --",
     "deps:check:gate": "npm --prefix legacy/spec-tools run deps:check:gate --",

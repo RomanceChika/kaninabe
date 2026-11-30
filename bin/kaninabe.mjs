@@ -29,6 +29,7 @@ export const COMMANDS = {
   'spec:diff': { cli: 'spec-diff.ts', fresh: false },
   'check:migrations': { cli: 'check-migrations.ts', fresh: false },
   'check:formal': { cli: 'check-formal.ts', fresh: false },
+  'check:exposure': { cli: 'check-exposure.ts', fresh: false },
   'samples:db': { cli: 'samples-db.ts', fresh: true },
 };
 

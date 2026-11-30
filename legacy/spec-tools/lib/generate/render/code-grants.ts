@@ -230,7 +230,7 @@ function exposureExpectation(platform: PlatformProfile): readonly string[] {
       'データ API が出すスキーマの閉世界の期待(D20。製品の parity テストが DB のカタログと突き合わせる)。',
       '',
       '`apiRole` の DB の設定 `setting` の値は、スキーマの一覧 `schemas`(公開スキーマの 1 つ)と等しく、`absentExtensions` の拡張は DB に無い。',
-      '`apiRole` とこの DB の組の設定(ロール全体の設定より優先される行。`pg_db_role_setting` の `setdatabase` が DB の行)は `databaseSpecificSetting` のとおり無い。',
+      '`apiRole` とこの DB の組の行(ロール全体の設定より優先される。`pg_db_role_setting` の `setdatabase` が DB の行)に、`setting` は `databaseSpecificSetting` のとおり無い(行そのものは、ほかの設定のために在ってよい)。',
       '`null` は、後段が SQL の公開面を API として外へ出す能力を持たない構成(期待を発明しない)。',
     ]),
     'export interface ExposureExpectation {',

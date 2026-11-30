@@ -1,7 +1,7 @@
 /**
  * 本物の `generate`(`cli/generate-docs.ts`)が、実装の範囲(`product.md` の `implemented`)に従うことを別プロセスで見る。
  *
- *   - キーが無ければ、新しい行は何も出ず、木も 1 byte も変わらない(持ち主の id を全部列挙した木と、product.md 以外が同じ)
+ *   - キーが無ければ、新しい行は何も出ず、木も 1 byte も変わらない(持ち主の id を全部列挙した木と、product.md と範囲の表(宣言の写し。`declared` だけが違う)以外が同じ)
  *   - `implemented: []` なら、`app/` には `roots.generated` の外の file が 1 本も出ない。要約の 1 行は種類と件数だけで、id を含まない。
  *     そのあとの `generate --check` も緑で、同じ行を出す
  *   - 範囲の外の持ち主の生成物がすでに木にあれば、`generate` も `generate --check` も exit 1 で名指し、その file は消さず・書き換えない
@@ -20,10 +20,14 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PRODUCT_DECL_FILE } from '../../../lib/io/paths.js';
 import { cleanupTemps, cliPath, copiedSample, declareToolWatchTest, editFile, filesOf, SLOW, temp } from '../../helpers/book-entry-fixture.js';
+import { scopeOf } from '../../helpers/implemented-scope-eval.js';
 import { runToolCli, TOOL_TREE } from '../../helpers/run-tool-cli.js';
 import { JOBS_FILE, withSweepJob } from '../../helpers/sweep-job.js';
 
 afterAll(cleanupTemps);
+
+/** 実装の範囲の表(宣言の写しなので、宣言すると変わるのはこの file だけ)。 */
+const SCOPE_TABLE = 'app/src/domain/generated/implemented-scope.ts';
 
 /** 題材 library の持ち主の id(操作・画面・表・use case・カタログ。名前は要約の行に出てはならない側の例)。 */
 const NAMES = ['hold-cancel-action', 'screen-item-list', 'table-items', 'usecase-borrow-self', 'guarantee-catalog', 'job-catalog', 'auth-flow'] as const;
@@ -130,8 +134,16 @@ describe('キーが無い generate', () => {
       expect(listedRun.status, listedRun.stderr).toBe(0);
 
       const withoutDecl = (root: string): Map<string, string> =>
-        new Map(filesOf(root).filter((file) => file !== PRODUCT_DECL_FILE).map((file) => [file, readFileSync(path.join(root, file), 'utf-8')]));
+        new Map(filesOf(root).filter((file) => file !== PRODUCT_DECL_FILE && file !== SCOPE_TABLE).map((file) => [file, readFileSync(path.join(root, file), 'utf-8')]));
       expect(withoutDecl(probe)).toEqual(withoutDecl(plain));
+      // 範囲の表は宣言の写し: キーが無ければ全部が範囲の中。列挙した木では declared が true になり、範囲の中の表は列挙した表だけ
+      // (上の一覧は仕組みの表 domain_events / jobs / resend_digests を含まないので、その 3 表は範囲の外。関数の集合は変わらない)
+      const table = (root: string) => scopeOf(readFileSync(path.join(root, SCOPE_TABLE), 'utf-8'));
+      expect(table(plain).declared).toBe(false);
+      expect(table(plain).inScopeTables).toContain('domain_events');
+      expect(table(probe).declared).toBe(true);
+      expect(table(probe).inScopeTables).toEqual(['holds', 'items', 'loans', 'patrons']);
+      expect(Object.keys(table(probe).functions)).toEqual(Object.keys(table(plain).functions));
       // 行の差は要約の 1 行だけ
       const strip = (text: string): string => text.split('\n').filter((line) => !line.startsWith('生成の範囲:')).join('\n');
       expect(strip(listedRun.stdout)).toBe(plainRun.stdout);

@@ -4,7 +4,7 @@
  * コミットされた生成ブロックを持つ唯一の製品だからである。
  *
  *   - キーが無い `generate` は、新しい行を出さず、コミットされた仕様の生成ブロックを 1 バイトも変えない
- *   - 持ち主の id を全部列挙すると、キーが無いときと出力が同じ(`product.md` の宣言の行を除く。何も絞られない)
+ *   - 持ち主の id を全部列挙すると、キーが無いときと出力が同じ(`product.md` の宣言の行と、宣言の写しである範囲の表の `declared` を除く。何も絞られない)
  *
  * 持ち主の一覧は verify の実行の結果(検査の仕分けと同じ 1 本)から取る。使い捨ての写しに対して実行する(木は触らない)。
  * **子プロセスを起こす**ので重い組に載せる。
@@ -17,6 +17,7 @@ import { runAllVerifications } from '../../../lib/compose/verify-pipeline.js';
 import { PRODUCT_DECL_FILE } from '../../../lib/io/paths.js';
 import { cleanupTemps, cliPath, editFile, filesOf, SLOW, temp } from '../../helpers/book-entry-fixture.js';
 import { TEST_VERIFY_INPUTS } from '../../helpers/platform.js';
+import { scopeOf } from '../../helpers/implemented-scope-eval.js';
 import { runToolCli, TOOL_ROOT, TOOL_TREE } from '../../helpers/run-tool-cli.js';
 
 afterAll(cleanupTemps);
@@ -37,10 +38,16 @@ function generate(root: string): ReturnType<typeof runToolCli> {
 /** 範囲の行(要約)。 */
 const summaryLines = (text: string): string[] => text.split('\n').filter((line) => line.startsWith('生成の範囲:'));
 
-/** 宣言の行を除いた木(相対パス → 本文)。 */
+/** 実装の範囲の表(宣言の写しなので、宣言すると変わるのはこの file だけ)。 */
+const SCOPE_TABLE = 'app/src/domain/generated/implemented-scope.ts';
+
+/** 宣言の行と範囲の表を除いた木(相対パス → 本文)。 */
 function treeOf(root: string): Map<string, string> {
-  return new Map(filesOf(root).filter((file) => file !== PRODUCT_DECL_FILE).map((file) => [file, readFileSync(path.join(root, file), 'utf-8')]));
+  return new Map(filesOf(root).filter((file) => file !== PRODUCT_DECL_FILE && file !== SCOPE_TABLE).map((file) => [file, readFileSync(path.join(root, file), 'utf-8')]));
 }
+
+/** 範囲の表(書いてあるものを評価して取り出す)。 */
+const scopeTableOf = (root: string) => scopeOf(readFileSync(path.join(root, SCOPE_TABLE), 'utf-8'));
 
 describe('デモ製品の generate', () => {
   it(
@@ -66,6 +73,9 @@ describe('デモ製品の generate', () => {
       expect(listedRun.status, listedRun.stderr).toBe(0);
 
       expect(treeOf(listed)).toEqual(treeOf(plain));
+      // 範囲の表は宣言の写し: 全部を列挙しても、違うのは declared だけ(全部の表・全部の関数が範囲の中)
+      expect(scopeTableOf(plain).declared).toBe(false);
+      expect(scopeTableOf(listed)).toEqual({ ...scopeTableOf(plain), declared: true });
       const strip = (text: string): string => text.split('\n').filter((line) => !line.startsWith('生成の範囲:')).join('\n');
       expect(strip(listedRun.stdout)).toBe(plainRun.stdout);
     },

@@ -92,7 +92,7 @@ const EXPECTED_WARNINGS: Readonly<Record<string, number>> = {
 };
 
 /** 生成される `app/src/domain/generated/**` の件数(仕組みが生成物を増減させたら動く)。 */
-const EXPECTED_DOMAIN_GENERATED = 80;  // 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 外部連携の有料の口の定数表 paid-entries.ts が 1 本増えた(外部連携カタログを採る題材だけ)。  ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 入力の状態-e で設定カタログを採るようになり config の生成物が 1 本増えた、束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた、束 画面 3a で FieldLabels が全 entity に出るようになり {entity}.labels.ts が増えた
+const EXPECTED_DOMAIN_GENERATED = 81;  // 実装の範囲の表 implemented-scope.ts が 1 本増えた(題材の全部に常に出る)。 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 外部連携の有料の口の定数表 paid-entries.ts が 1 本増えた(外部連携カタログを採る題材だけ)。  ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 入力の状態-e で設定カタログを採るようになり config の生成物が 1 本増えた、束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた、束 画面 3a で FieldLabels が全 entity に出るようになり {entity}.labels.ts が増えた
 
 /** 受信 Webhook の RPC(1 トランザクションで記録と遷移を起こす生成物)。 */
 function inboundFiles(run: SampleRun): readonly string[] {

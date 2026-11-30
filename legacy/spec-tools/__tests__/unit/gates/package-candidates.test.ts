@@ -34,10 +34,14 @@ const MINI: CandidateTable = {
   rootPrefix: 'lib/',
 };
 
-/** gen が db を読む辺(下向き。SQL を書き出さずに、SQL 側の語彙・型の分類を借りる 3 本)。 */
+/**
+ * gen が db を読む辺(下向き。SQL を書き出さずに、SQL 側の語彙・型の分類を借りる 3 本と、実装の範囲の表が期待スキーマ表と同じ関数の導出を借りる 1 本)。
+ * 範囲の表の生成器が db に入らないのは、範囲の中かを決める `lib/scope/generation.ts`(check の候補)を読むため(db は check を読まない)。
+ */
 const GEN_TO_DB: readonly string[] = [
   'lib/generate/message-fragments.ts → lib/sql/framework-guards.ts',
   'lib/generate/message-fragments.ts → lib/sql/framework-tables.ts',
+  'lib/generate/render/code-implemented-scope.ts → lib/generate/render/code-data-table-functions.ts',
   'lib/generate/render/code-zod-field.ts → lib/sql/sql-types.ts',
 ];
 

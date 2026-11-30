@@ -30,6 +30,7 @@ import { layoutModule, layoutPath } from '../../lib/model/product/layout.js';
 import { tcOwnerOf } from '../../lib/testcase/owner.js';
 import { z3Stats } from '../../lib/guard/z3.js';
 import { importRefusal } from '../helpers/closed-world.js';
+import { scopeOf } from '../helpers/implemented-scope-eval.js';
 import { importClosure, matchEmitted, type ImportClosure } from '../helpers/import-closure.js';
 import { TEST_LAYOUT, TEST_VERIFY_INPUTS } from '../helpers/platform.js';
 import { JOBS_FILE, withSweepJob } from '../helpers/sweep-job.js';
@@ -60,6 +61,15 @@ const RECORDED_EDGE = { fromName: 'runtime-bindings', specifier: './constraint-i
  * 土台の一覧には足さない(土台は手書きの module だけ)。ここに挙げた module 以外を指す辺は、同じように規則で見る。
  */
 const RECORDED_UNEMITTED: ReadonlySet<string> = new Set(['rls-worlds', 'eq-worlds', 'operation-plans', 'usecase-plans', 'constraint-invariants']);
+
+/**
+ * 実装の範囲の表(`implemented-scope.ts`。生成物の根の中の 1 本)。範囲の宣言の写しなので、**宣言すると変わるのはこの file だけ**で、
+ * 絞った出力が「キー無しの出力と byte まで同じ」を見る比べからは外し、中身は別に見る。
+ */
+const scopeFileOf = (run: SampleRun): string => `${run.roots.generated}/implemented-scope.ts`;
+
+/** 通し実行が書いた範囲の表を読む(無ければ空の本文を評価して落ちる = 出ていないことを赤にする)。 */
+const scopeTableOf = (run: SampleRun) => scopeOf(run.generatedFiles.get(scopeFileOf(run)) ?? '');
 
 /** キー無しの通し実行(題材ごとに 1 回だけ通して使い回す)。 */
 const baseRuns = new Map<string, Promise<SampleRun>>();
@@ -201,9 +211,18 @@ describe.each(SAMPLES)('題材 %s', (name) => {
     expect([...run.dropped].sort()).toEqual(missing);
     const appFiles = [...base.generatedFiles.keys()].filter((file) => file.startsWith(`${base.roots.app ?? ''}/`) && !file.startsWith(`${base.roots.generated}/`));
     expect(missing.length > 0 || appFiles.length === 0).toBe(true);
-    // 絞った出力の残りは、キー無しの出力と byte まで同じ(絞るだけで書き換えない)
-    const changed = [...run.generatedFiles].filter(([file, text]) => base.generatedFiles.get(file) !== text).map(([file]) => file);
+    // 絞った出力の残りは、キー無しの出力と byte まで同じ(絞るだけで書き換えない)。違ってよいのは範囲の表だけ(宣言の写し)
+    const changed = [...run.generatedFiles].filter(([file, text]) => file !== scopeFileOf(run) && base.generatedFiles.get(file) !== text).map(([file]) => file);
     expect(changed).toEqual([]);
+    // 範囲の表: 何も範囲に入れない宣言を写し、関数の集合と本文の出どころは変わらない
+    const baseScope = scopeTableOf(base);
+    const scope = scopeTableOf(run);
+    expect(baseScope.declared).toBe(false);
+    expect(scope.declared).toBe(true);
+    expect(scope.inScopeTables).toEqual([]);
+    expect(Object.keys(scope.functions)).toEqual(Object.keys(baseScope.functions));
+    expect(Object.values(scope.functions).every((fn) => !fn.inScope)).toBe(true);
+    expect(Object.values(scope.functions).map((fn) => fn.body)).toEqual(Object.values(baseScope.functions).map((fn) => fn.body));
   });
 
   it('キー無し — 実装の木の `roots.generated` の外の file は全部が範囲の印を持ち、報告も絞りも無い', async () => {
@@ -226,8 +245,10 @@ describe.each(SAMPLES)('題材 %s', (name) => {
     const run = await scoped(name, every);
 
     expect(run.dependencyFindings).toEqual([]);
-    const differing = [...base.generatedFiles].filter(([file, text]) => run.generatedFiles.get(file) !== text).map(([file]) => file);
+    // 違うのは、落とした file と、宣言の写しである範囲の表だけ。範囲の表は、`declared` が true になるほかは同じ(全部の表・全部の関数が範囲の中)
+    const differing = [...base.generatedFiles].filter(([file, text]) => file !== scopeFileOf(run) && run.generatedFiles.get(file) !== text).map(([file]) => file);
     expect(differing.sort()).toEqual([...run.dropped].sort());
+    expect(scopeTableOf(run)).toEqual({ ...scopeTableOf(base), declared: true });
     for (const file of run.dropped) {
       const mark = base.scopeMarks.get(file);
       const supports = mark !== undefined && 'supports' in mark ? mark.supports : null;
@@ -281,6 +302,17 @@ describe.each(SAMPLES)('題材 %s', (name) => {
         expect(finding.message).toContain(first.id);
       }
       return;
+    }
+    if (kind === 'table') {
+      // 範囲の表: その表だけが範囲の中。その表に帰属する関数だけが範囲の中で、関数の集合は変わらない
+      const table = run.generation?.ctx.dataTables?.tables.find((candidate) => candidate.id === first.id);
+      const baseScope = scopeTableOf(base);
+      const scope = scopeTableOf(run);
+      expect(table, `表 ${first.id} が読めている`).toBeDefined();
+      expect(scope.declared).toBe(true);
+      expect(scope.inScopeTables).toEqual([table?.table]);
+      expect(Object.keys(scope.functions)).toEqual(Object.keys(baseScope.functions));
+      expect(Object.values(scope.functions).map((fn) => [fn.table, fn.inScope])).toEqual(Object.values(baseScope.functions).map((fn) => [fn.table, fn.table === table?.table]));
     }
     const closure = withoutRecordedGap(name, run, closureOf(run));
     const fullFiles = new Set(base.generatedFiles.keys());

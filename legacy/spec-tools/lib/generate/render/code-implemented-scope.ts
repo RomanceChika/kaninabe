@@ -66,7 +66,13 @@ export interface ConditionalObjectEntry {
   readonly name: string;
   /** 存在ガードが待つ手書きの表(昇順)。 */
   readonly dependsOn: readonly string[];
-  /** 待つ表が全部範囲の中か(偽なら、この文は DB に無い)。 */
+  /**
+   * この文を持つ生成 migration のファイル名(外部キーは制約を張る表の `ddl_migration`・権限は surface_spec の `grants_migration`)。
+   * 宣言が無ければ null。**存在ガードは、この migration を流した 1 回だけ表の有無を見る** —— `dependsOn` の表を作る migration が
+   * これより前に並んでいるときだけ、文は DB に在る(順序の比べは、消費側か後の検査が `carriedBy` で行う)。
+   */
+  readonly carriedBy: string | null;
+  /** 待つ表が全部範囲の中か。**範囲の情報であって、DB にあることの表明ではない**(在るのは、待つ表の migration が `carriedBy` より前のときだけ)。 */
   readonly inScope: boolean;
 }
 
@@ -92,6 +98,7 @@ const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  * @param implemented 製品の宣言(キーが無ければ全部が範囲)
  * @param owners 持ち主の一覧(検査の仕分けと同じ 1 本)
  * @param handWrittenViews 手書きで残すビューの表(surface の `handWrittenViews` が名指す物理名)
+ * @param grantsMigration 権限の migration のファイル名(surface_spec の `grants_migration`。宣言が無ければ null)
  */
 export function implementedScopeOf(
   tables: readonly DataTableSpec[],
@@ -100,6 +107,7 @@ export function implementedScopeOf(
   implemented: ProductImplemented,
   owners: readonly ScopeOwner[],
   handWrittenViews: readonly string[] = [],
+  grantsMigration: string | null = null,
 ): ImplementedScopeData {
   const inScope = ownerScopeTest(implemented, owners);
   const tableInScope = (spec: DataTableSpec): boolean => inScope({ kind: 'table', id: spec.id });
@@ -140,7 +148,7 @@ export function implementedScopeOf(
   // ガードの対象は SQL を書く側と同じ関数(`presence-guards.ts`)から引く。
   const handWrittenTables = new Map(tables.filter((spec) => ddlPlanOf(spec, domain, tables) === null).map((spec) => [spec.table, spec] as const));
   const conditional = new Map<string, ConditionalObjectEntry>();
-  const putConditional = (kind: ConditionalObjectEntry['kind'], table: string, name: string, guards: readonly string[]): void => {
+  const putConditional = (kind: ConditionalObjectEntry['kind'], table: string, name: string, guards: readonly string[], carriedBy: string | null): void => {
     const waits = guards.flatMap((guard) => handWrittenTables.get(guard) ?? []);
     if (waits.length === 0) return;
     conditional.set(`${kind}:${kind === 'grant' ? table : `${table}.${name}`}`, {
@@ -148,6 +156,7 @@ export function implementedScopeOf(
       table,
       name,
       dependsOn: waits.map((spec) => spec.table).sort(byCode),
+      carriedBy,
       inScope: waits.every(tableInScope),
     });
   };
@@ -155,10 +164,10 @@ export function implementedScopeOf(
     if (source.ddlMigration !== undefined) {
       for (const fk of source.foreignKeys) {
         const name = foreignKeyName(source.table, fk.column);
-        putConditional('foreign-key', source.table, name, foreignKeyGuardTables({ table: source.table, references: fk.references }));
+        putConditional('foreign-key', source.table, name, foreignKeyGuardTables({ table: source.table, references: fk.references }), source.ddlMigration ?? null);
       }
     }
-    putConditional('grant', source.table, source.table, grantGuardTables(source.table));
+    putConditional('grant', source.table, source.table, grantGuardTables(source.table), grantsMigration);
   }
   const sorted = [...entries].sort(([a], [b]) => byCode(a, b));
   const byName = new Map<string, string[]>();
@@ -208,7 +217,9 @@ const TYPE_LINES: readonly string[] = [
   '  readonly name: string;',
   '  /** 存在ガードが待つ手書きの表(昇順)。 */',
   '  readonly dependsOn: readonly string[];',
-  '  /** 待つ表が全部範囲の中か。偽ならこの文は DB に無い(生成物でも、手書きの表が無ければ流れない)。 */',
+  '  /** この文を持つ生成 migration のファイル名(外部キーは制約を張る表の ddl_migration・権限は grants_migration。宣言が無ければ null)。 */',
+  '  readonly carriedBy: string | null;',
+  '  /** 待つ表が全部範囲の中か。範囲の情報であって、DB にあることの表明ではない: 文が在るのは、待つ表を作る migration が carriedBy より前に並ぶときだけ(存在ガードは流した 1 回だけ表を見る)。 */',
   '  readonly inScope: boolean;',
   '}',
   '',
@@ -279,7 +290,7 @@ export const implementedScopeGenerator: DocGenerator = {
     const dataTables = ctx.dataTables;
     const tables = dataTables === undefined || !dataTables.available ? [] : dataTables.tables;
     const composites = dataTables === undefined || !dataTables.available ? [] : compositeFunctionsOf(model, ctx, dataTables);
-    const data = implementedScopeOf(tables, composites, model, scope.implemented, scope.owners, (ctx.surface?.spec?.handWrittenViews ?? []).map((view) => view.table));
+    const data = implementedScopeOf(tables, composites, model, scope.implemented, scope.owners, (ctx.surface?.spec?.handWrittenViews ?? []).map((view) => view.table), ctx.surface?.spec?.grantsMigration ?? null);
     return [{ file: generatedFile(ctx.roots, 'implemented-scope.ts'), content: renderFile(tables, data), wholeFile: true }];
   },
 };

@@ -13,7 +13,7 @@
  * | (b) の本文の**和集合**が公開スキーマを**最上位の文として**作らない | 名指したファイルが別物(スキーマを作らない)なら、土台は実際には無い。数えるのは最上位の SQL だけで、文字列リテラル・ドル引用の本体(`do $$ … execute 'create schema api' … $$`。タグは `$f1$` のように数字も含められる)・コメントの中は数えない。識別子は PostgreSQL に従い、引用符なしを小文字に畳み、引用符つきは区別する(`"API"` は `api` ではない)。スキーマが無いときは、スキーマの指摘だけを出す |
  * | (b) の和集合が土台の関数(`apiBaseFunctions` の全部)を、スキーマ修飾した最上位の文として作らない | スキーマだけ作るファイルでは、生成 migration が呼ぶ `actor_id` / `is_end_user` / `session_alive` が無く、空の DB に当てた時点でポリシーや RPC が落ちる。関数の名前の正は `apiBaseFunctions` の 1 か所(ここに綴りを書き写さない)。`set search_path` のあとの修飾の無い `create function actor_id()` は数えない。**読めるのはここまで** —— 関数の本文・権限など土台の中身は実 DB の突合(`api-parity`)が見る |
  * | (b) のファイルが、作るものに対して遅れている | スキーマを作るファイルは、スキーマを要るどの生成 migration よりも前。土台の関数 F を作るファイルは、**作成時に F を要る**生成 migration(`SchemaMigration.needs`。ビルダーの隣の宣言が正で、`creation-needs-parity` が生成 SQL と突き合わせる)より前。`create policy` と `language sql` は作成時に名前を解決するが、plpgsql の本体は実行時なので、適用済みの RPC を採番し直さずに後から足りない関数のファイルを足せる。作るものごとに**それを最初に作るファイル**(一覧のうち連番が一番早いもの)だけを見る(後のファイルの `create schema if not exists` / `create or replace function` の言い直しは順序を縛らない。言い直しも作成の受け持ちには数える)。指摘は作るものごとに 1 件で、相手は一番早い 1 本を名指す |
- * | (b) の読む範囲(限界) | **文の先頭の語が** `create schema [if not exists] {名前}` / `create [or replace] function {スキーマ}.{名前}(` の最上位の文だけを読む(文は、文字列・ドル引用・コメント・引用符つき識別子の外の `;` で区切る)。引用符つき識別子の中身や文の途中の `create` は作成ではない。`drop`・`alter … rename`・`alter … set schema` はモデル化しない(実 DB に対する突合の側のテストが見る)。`create schema authorization {ロール}`(名前を省く形)と `do` ブロック・`execute` を通した作成は読まない(数えない側に倒す) |
+ * | (b) の読む範囲(限界) | **文の先頭の語が** `create schema [if not exists] {名前}` / `create [or replace] function {スキーマ}.{名前}(` の最上位の文だけを読む(文は、文字列・ドル引用・コメント・引用符つき識別子の外の `;` で区切る)。引用符つき識別子の中身や文の途中の `create` は作成ではない。`drop`・`alter … rename`・`alter … set schema` はモデル化しない(実 DB に対する突合の側のテストが見る)。`create schema authorization {ロール}`(名前を省く形)と `do` ブロック・`execute` を通した作成は読まない(数えない側に倒す)。空白は PostgreSQL のもの(space・タブ・改行・復帰・改ページ・垂直タブ)だけで、先頭の BOM(U+FEFF)は空白ではないので閉じる側に倒れる。psql のメタ行(`\\i` など)は SQL ではない |
  * | (b) のどのファイルも、スキーマも土台の関数も作らない | 一覧は土台を成すファイルだけを並べる場所である。無関係なファイルを置く場所にしない(ファイルを名指す) |
  *
  * ## 免除の口を持たない
@@ -202,6 +202,17 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * PostgreSQL の空白は space・タブ・改行・復帰・改ページ・垂直タブだけである(U+00A0・U+3000・U+FEFF などは識別子の文字や、文字として残る)。
+ * JavaScript の空白(`\\s`・`trim()`)は使わず、読み手の空白の判断はここで 1 度だけ定義したものを通す。
+ */
+const SQL_SPACE = '[ \\t\\n\\r\\f\\v]';
+
+/** 語と語の間(1 文字以上)・記号の前後(0 文字以上)・文の両端。 */
+const GAP = `${SQL_SPACE}+`;
+const OPT_GAP = `${SQL_SPACE}*`;
+const SQL_SPACE_EDGES = new RegExp(`^${GAP}|${GAP}$`, 'g');
+
 /** 引用符なしの識別子の続きの文字(PostgreSQL: 文字・数字・`_`・`$`・非 ASCII の文字)。名前の終わりは「次の文字がこれでない」ことである。 */
 const IDENTIFIER_CONTINUE = '[\\w$\\u0080-\\uFFFF]';
 
@@ -234,7 +245,7 @@ function statementsOf(code: string): readonly string[] {
     }
   }
   statements.push(current);
-  return statements.map((statement) => statement.trim()).filter((statement) => statement !== '');
+  return statements.map((statement) => statement.replace(SQL_SPACE_EDGES, '')).filter((statement) => statement !== '');
 }
 
 /**
@@ -245,7 +256,7 @@ function statementsOf(code: string): readonly string[] {
  * @param schema 外に出すスキーマの名前
  */
 function createsSchema(statements: readonly string[], schema: string): boolean {
-  const create = new RegExp(`^create\\s+schema\\s+(?:if\\s+not\\s+exists\\s+)?${identifier(schema)}`);
+  const create = new RegExp(`^create${GAP}schema${GAP}(?:if${GAP}not${GAP}exists${GAP})?${identifier(schema)}`);
   return statements.some((statement) => create.test(statement));
 }
 
@@ -257,6 +268,6 @@ function createsSchema(statements: readonly string[], schema: string): boolean {
  * @param name 関数の名前
  */
 function createsFunction(statements: readonly string[], schema: string, name: string): boolean {
-  const create = new RegExp(`^create\\s+(?:or\\s+replace\\s+)?function\\s+${identifier(schema)}\\s*\\.\\s*${identifier(name)}\\s*\\(`);
+  const create = new RegExp(`^create${GAP}(?:or${GAP}replace${GAP})?function${GAP}${identifier(schema)}${OPT_GAP}\\.${OPT_GAP}${identifier(name)}${OPT_GAP}\\(`);
   return statements.some((statement) => create.test(statement));
 }

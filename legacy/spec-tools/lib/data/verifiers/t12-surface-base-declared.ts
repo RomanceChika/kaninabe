@@ -202,12 +202,16 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** 引用符なしの識別子の続きの文字(PostgreSQL: 文字・数字・`_`・`$`・非 ASCII の文字)。名前の終わりは「次の文字がこれでない」ことである。 */
+const IDENTIFIER_CONTINUE = '[\\w$\\u0080-\\uFFFF]';
+
 /**
- * 識別子 1 つ(畳んだ本文に当てる。引用符なしは小文字の綴り、引用符つきは完全一致。大文字を含む名前は引用符つきでだけ書ける)。
+ * 識別子 1 つ(畳んだ本文に当てる。引用符なしは小文字の綴りで、**名前の全体**が一致すること(続きの文字があれば別の名前)、
+ * 引用符つきは完全一致。大文字を含む名前は引用符つきでだけ書ける)。スキーマと関数の両方がこの 1 つを通る。
  */
 function identifier(name: string): string {
   const escaped = escapeRegExp(name);
-  return name === name.toLowerCase() ? `(?:"${escaped}"|${escaped})` : `"${escaped}"`;
+  return name === name.toLowerCase() ? `(?:"${escaped}"|${escaped}(?!${IDENTIFIER_CONTINUE}))` : `"${escaped}"`;
 }
 
 /**
@@ -241,7 +245,7 @@ function statementsOf(code: string): readonly string[] {
  * @param schema 外に出すスキーマの名前
  */
 function createsSchema(statements: readonly string[], schema: string): boolean {
-  const create = new RegExp(`^create\\s+schema\\s+(?:if\\s+not\\s+exists\\s+)?${identifier(schema)}(?![\\w$])`);
+  const create = new RegExp(`^create\\s+schema\\s+(?:if\\s+not\\s+exists\\s+)?${identifier(schema)}`);
   return statements.some((statement) => create.test(statement));
 }
 

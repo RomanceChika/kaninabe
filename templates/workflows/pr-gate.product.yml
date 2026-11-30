@@ -25,6 +25,12 @@ name: pr-gate
 # the last step, reached only when everything passed, prints
 # `pr-gate: passed pr <n> head <sha> base <sha> text sha256 <hash>`. Merge only when the newest run that names the pull request
 # concluded success and its passed line names the head and the base you merge on, and the hash of the title and body you merge with.
+# The trailing signature block (the one exact block that a writing service appends to a description and that the author cannot
+# switch off) is set aside by the step after the fork step (as in the framework's gate): the scan, the review record and the basis record read the title and
+# body without it, as files made from the event. The description is not edited and this workflow has no write permission: the
+# block stays visible in the description. The passed line's hash stays over the title and body AS STORED (the file `pr-text`), so
+# AGENTS.md's merge procedure still compares the hash of the title and body it reads from the REST API; only after that
+# comparison does the merger pass a message without the block (the same script), which is the text this gate scanned.
 # The shell is under the same class rule as the scripts it calls (tests/pr-gate/product-template.test.mjs runs it): no pipeline, no
 # `|| true`, every status checked, `pr-gate: could not run (...)` and exit 2 for what cannot be done, the passed line only last.
 # Where the product has no ruleset, this check is not a required check: it detects, and the merge rule is what stops. The `cmp` of the
@@ -63,15 +69,37 @@ jobs:
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
           from=$(jq -r '.pull_request.head.repo.full_name // ""' "$GITHUB_EVENT_PATH") || stop "cannot read the head repository"
           [ "$from" = "$GITHUB_REPOSITORY" ] || { echo "pr-gate: a pull request from a fork is not gated here (push the branch to this repository)"; exit 1; }
+      # A writing service appends one trailing signature block to the description and the author cannot switch it off (see
+      # scripts/strip-pr-signature.sh). The description is NOT edited and no write permission is asked for: this step only makes
+      # two files from the event, as data. `pr-text` is the title and body as stored (the passed line's hash is over it, so the
+      # merge procedure of AGENTS.md compares what it always compared). `pr-text-checked` and `pr-body` are the same without that one
+      # exact trailing block (set aside, not trusted: nothing in it is read as record); the scan, the review record and the basis
+      # record read these. The same line anywhere else, a variant spelling, another address or a second block stays in the checked
+      # text, so the scan still finds it.
+      - name: Set aside the trailing signature block (the checked text is made here, the hashed text stays as stored)
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          for f in strip-pr-signature scan-pr-text check-review-record check-basis-record; do
+            [ -f "kaninabe/scripts/$f.sh" ] || stop "the framework is not in the checkout"
+          done
+          umask 077
+          real="$RUNNER_TEMP/pr-text"; raw="$RUNNER_TEMP/pr-body-raw"; body="$RUNNER_TEMP/pr-body"; title="$RUNNER_TEMP/pr-title"; checked="$RUNNER_TEMP/pr-text-checked"
+          jq -r '.pull_request.title, "", (.pull_request.body // "")' "$GITHUB_EVENT_PATH" > "$real" || stop "cannot read the title and body"
+          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$raw" || stop "cannot read the body"
+          jq -r '.pull_request.title, ""' "$GITHUB_EVENT_PATH" > "$title" || stop "cannot read the title"
+          rc=0
+          sh kaninabe/scripts/strip-pr-signature.sh "$raw" "$body" || rc=$?
+          case $rc in
+            0|1) ;;
+            2) stop "the signature script could not run" ;;
+            *) stop "the signature script ended with status $rc" ;;
+          esac
+          cat "$title" "$body" > "$checked" || stop "cannot write the checked text"
       # Read from the event file, never from env (the log prints a step's env). The script prints counts only.
       - name: Scan the title and body (the squash commit message)
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
-          for f in scan-pr-text check-review-record check-basis-record; do
-            [ -f "kaninabe/scripts/$f.sh" ] || stop "the framework is not in the checkout"
-          done
-          text="$RUNNER_TEMP/pr-text"; umask 077
-          jq -r '.pull_request.title, "", (.pull_request.body // "")' "$GITHUB_EVENT_PATH" > "$text" || stop "cannot read the title and body"
+          text="$RUNNER_TEMP/pr-text-checked"; umask 077
           rc=0
           sh kaninabe/scripts/scan-pr-text.sh "$text" || rc=$?
           case $rc in
@@ -84,7 +112,6 @@ jobs:
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
           body="$RUNNER_TEMP/pr-body"
-          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"
           sh kaninabe/scripts/check-review-record.sh "$body" "$HEAD_SHA"
       - name: The basis record matches the commits of the pull request
         env:
@@ -95,7 +122,6 @@ jobs:
           is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"
           is_hex "$GITHUB_SHA" 40 || stop "the base sha is not 40 hex characters"
           body="$RUNNER_TEMP/pr-body"
-          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"
           n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"
           case $n in ''|*[!0-9]*) stop "the pull request number is not a number" ;; esac
           presence="$RUNNER_TEMP/head-presence"

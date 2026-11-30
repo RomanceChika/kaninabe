@@ -28,14 +28,28 @@ import type { RoleKind } from '../types-role.js';
  * コアの surface_spec は Postgres の SQL の境界(外に出すスキーマ・そこに置く生成ビューと土台の関数・DB ロールへの grants)
  * だけを仕様にする。**API 層がその公開面をどう外に出すか**(認証主体の解決・API 側の権限)は SQL の外で、後段の能力である:
  *
- *   - `sql-is-api` … **SQL の公開面 = API の公開面**(スキーマの GRANT がそのまま API の権限になる構成)。
+ *   - `sql-is-api` … **SQL の公開面 = API の公開面**(スキーマの GRANT がそのまま API の権限になる構成)。出すスキーマの一覧を DB の設定に持たせて閉じる
+ *     ための値(接続ロール・設定名・読み直しの文・別の API の拡張)を持つ。
  *   - `unsupported` … SQL の公開面を API として外へ出す能力を持たない(権限が SQL の外 —— メタデータ等 —— にある API 層など)。
  *     この構成では、surface に依る検査・生成を**未対応**と報告する(黙って緑にしない)。`reason` が報告に出る。
  *
  * 能力を持たない後段の実装は書かない(宣言と未対応の報告の経路だけがある)。
  */
 export type SurfaceExposure =
-  | { readonly kind: 'sql-is-api' }
+  | {
+      readonly kind: 'sql-is-api';
+      /** データ API が接続する DB ロール。**そのロールの DB の設定**が、API の出すスキーマの一覧を決める(管理画面・設定ファイルより優先される)。 */
+      readonly apiRole: string;
+      /** 出すスキーマの一覧を持つ DB の設定の名前(`apiRole` の設定。値は 1 つの文字列)。 */
+      readonly schemasSetting: string;
+      /**
+       * API に設定とスキーマのキャッシュを読み直させる文(`;` を含まない 1 文ずつ・1 つ以上)。設定を書き換えただけでは API は気づかず、
+       * 設定の読み直しだけではスキーマのキャッシュが古いまま(新しく出るスキーマの物が答えない)なので、両方を書く。
+       */
+      readonly reloadStatements: readonly string[];
+      /** 表のデータを別の API で出す拡張の名前(閉世界は「DB に無い」。空なら外すものが無い)。 */
+      readonly otherApiExtensions: readonly string[];
+    }
   | { readonly kind: 'unsupported'; readonly reason: string };
 
 /** プラットフォームの約束(認証・API 層が決める、SQL に現れる名前と式)。 */

@@ -27,7 +27,16 @@ export const SUPABASE_PLATFORM_PROFILE: PlatformProfile = {
   sessionClaimsPath: ['app_metadata', 'profile'],
   exposedSchema: 'api',
   // PostgREST は SQL の公開面をそのまま API として出す(スキーマの GRANT がそのまま API の権限になる)。
-  surfaceExposure: { kind: 'sql-is-api' },
+  // 外へ出すスキーマは DB が決める: PostgREST の接続ロール `authenticator` の設定 `pgrst.db_schemas` が、管理画面と設定ファイルより優先される。
+  // 設定を書き換えたら、設定とスキーマのキャッシュの両方を読み直させる(設定だけでは、新しく出るスキーマの物が答えない)。
+  // `pg_graphql` は表のデータを GraphQL で出す拡張で、入っていれば `public` の基表を隠し列のマスクを通さずに読める。
+  surfaceExposure: {
+    kind: 'sql-is-api',
+    apiRole: 'authenticator',
+    schemasSetting: 'pgrst.db_schemas',
+    reloadStatements: ["notify pgrst, 'reload config'", "notify pgrst, 'reload schema'"],
+    otherApiExtensions: ['pg_graphql'],
+  },
   // 関数を作る役。migration は `postgres`(CLI の `db push` / `migration up` の接続)が流すので、既定を閉じる責務は
   // migration が持つ(実在するのにメンバーでなければ止まる)。`supabase_admin` はプラットフォームが拡張や内部の
   // 関数を作る役で、`postgres` と同じ構えの既定の付与を持つが、migration の接続はそのメンバーではなく書き換えられない。

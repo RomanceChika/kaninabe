@@ -48,6 +48,8 @@ import { endUserRoles, privilegedRole } from './platform-sql.js';
 import type { FunctionAclPlan } from './function-acl.js';
 import { functionExecuteSection } from './function-acl-migration.js';
 import { sequenceSection } from './sequence-acl-migration.js';
+import { exposureSection } from './exposure-section.js';
+import { EXPOSURE_WORDS } from '../messages/messages-exposure.js';
 
 /** 表を置くスキーマ(権限を触る表は全部ここ)。 */
 const SCHEMA = 'public';
@@ -100,17 +102,21 @@ export function grantPlans(tables: readonly DataTableSpec[], profile: PlatformPr
  *
  * @param plans 表ごとの権限の計画
  * @param functions 関数の実行権限の計画(無ければ関数の節は出ない)
+ * @param profile プラットフォームの設定(渡すと、公開面を外へ出す構成では**公開面の閉世界の節**が末尾に付く。`exposure-section.ts`。
+ *   渡さない呼び出しは、表と関数の節だけを見たいテストのためにある。生成器は必ず渡す)
  * @returns SQL 1 枚(末尾に改行を含む)
  */
-export function buildGrantsMigration(plans: readonly TableGrant[], functions?: FunctionAclPlan): string {
+export function buildGrantsMigration(plans: readonly TableGrant[], functions?: FunctionAclPlan, profile?: PlatformProfile): string {
   const privileged = plans.filter((plan) => plan.grant.revokeFrom.length === 0);
   const withEndUsers = plans.filter((plan) => plan.grant.revokeFrom.length > 0);
+  const exposure = profile === undefined ? [] : exposureSection(profile);
   return [
-    ...header(),
+    ...header(exposure.length > 0),
     ...section(DDL_WORDS.privilegedGrants, privileged),
     ...section(DDL_WORDS.grants, withEndUsers),
     ...(functions === undefined ? [] : functionExecuteSection(functions)),
     ...(functions === undefined ? [] : sequenceSection(functions)),
+    ...exposure,
     '',
   ].join('\n');
 }
@@ -145,11 +151,12 @@ function tableGrant(plan: TableGrant): readonly string[] {
 }
 
 /** 先頭の AUTO-GENERATED ヘッダ(SQL コメント)。 */
-function header(): readonly string[] {
+function header(withExposure: boolean): readonly string[] {
   return [
     `-- ${RPC_BODY_WORDS.generatedHeader}`,
     '--',
     ...GRANTS_WORDS.generatedNote.map((line) => `-- ${line}`),
+    ...(withExposure ? EXPOSURE_WORDS.headerNote.map((line) => `-- ${line}`) : []),
     '--',
     ...GRANTS_WORDS.migrationNote.map((line) => `-- ${line}`),
   ];

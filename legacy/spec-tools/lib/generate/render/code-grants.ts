@@ -67,7 +67,7 @@ export const grantsGenerator: DocGenerator = {
         : [
             {
               file: migrationPath(ctx.roots, `${migration}`),
-              content: buildGrantsMigration(grantPlans(tables, ctx.platform), functions),
+              content: buildGrantsMigration(grantPlans(tables, ctx.platform), functions, ctx.platform),
               wholeFile: true,
             },
           ]),
@@ -127,6 +127,7 @@ function renderFile(
     `  ${frozen(renderLiteral(byTable, 1))};`,
     '',
     ...functionExpectations(functions, platform, migration),
+    ...exposureExpectation(platform),
   ].join('\n');
 }
 
@@ -211,4 +212,34 @@ function commentText(text: string): string {
 /** ロールごとの権限を、突合テストが読むリテラルに写す。 */
 function aclLiteral(acl: readonly RoleAcl[]): LiteralValue {
   return acl.map((entry) => ({ role: entry.role, privileges: [...entry.privileges] }));
+}
+
+/**
+ * 公開面の閉世界の期待(`exposureExpectation`)。製品の parity テストが、DB のカタログ(接続ロールの設定・入っている拡張)と突き合わせる。
+ * 値は権限の migration の公開面の節(`lib/sql/exposure-section.ts`)と同じ設定から出る。公開面を外へ出さない構成は `null`(値を発明しない)。
+ * 権限の migration を宣言しない系でも出す(誰も閉じていない状態が突合から消えない)。
+ */
+function exposureExpectation(platform: PlatformProfile): readonly string[] {
+  const exposure = platform.surfaceExposure;
+  const value: LiteralValue | null =
+    exposure.kind === 'sql-is-api'
+      ? { apiRole: exposure.apiRole, setting: exposure.schemasSetting, schemas: [platform.exposedSchema], absentExtensions: [...exposure.otherApiExtensions] }
+      : null;
+  return [
+    docComment([
+      'データ API が出すスキーマの閉世界の期待(D20。製品の parity テストが DB のカタログと突き合わせる)。',
+      '',
+      '`apiRole` の DB の設定 `setting` の値は、スキーマの一覧 `schemas`(公開スキーマの 1 つ)と等しく、`absentExtensions` の拡張は DB に無い。',
+      '`null` は、後段が SQL の公開面を API として外へ出す能力を持たない構成(期待を発明しない)。',
+    ]),
+    'export interface ExposureExpectation {',
+    '  readonly apiRole: string;',
+    '  readonly setting: string;',
+    '  readonly schemas: readonly string[];',
+    '  readonly absentExtensions: readonly string[];',
+    '}',
+    '',
+    `export const exposureExpectation: ExposureExpectation | null = ${value === null ? 'null' : frozen(renderLiteral(value, 0))};`,
+    '',
+  ];
 }

@@ -64,6 +64,9 @@ export const PLATFORM_SPELLINGS: readonly PlatformSpelling[] = [
   { name: 'セッション属性が載る JWT の枝', pattern: /\bapp_metadata\b/ },
   { name: '内部実行の DB ロール名', pattern: /service_role/i },
   { name: '一般利用者の DB ロール名', pattern: /(?<![\w.])(anon|authenticated)(?![\w:])/ },
+  { name: 'データ API の接続ロール名', pattern: /(?<![\w.])authenticator(?![\w:])/ },
+  { name: 'データ API が読む公開スキーマの設定名(DB の設定)', pattern: /(?<!\w)pgrst\.db_schemas(?!\w)/ },
+  { name: '表のデータを別の API で出す拡張の名前', pattern: /(?<!\w)pg_graphql(?!\w)/ },
   { name: '外に出すスキーマ名(SQL の文脈)', pattern: /(?<![\w./-])api\.$|\bapi\.[a-z_]+\(|\bschema\s+api\b|\bschema\s*[:=]\s*['"]api['"]/ },
 ];
 

@@ -39,8 +39,12 @@ export function platformProfileProblems(profile: PlatformProfile): readonly stri
     profile.sessionAliveExpr.trim() === ''
       ? ['sessionAliveExpr が空です。ログインセッションがいまも生きているかを答える SQL の真偽式を書いてください']
       : [];
-  return [...overlaps, ...blankReason, ...blankSessionAlive, ...functionCreatorProblems(profile)];
+  return [...overlaps, ...blankReason, ...blankSessionAlive, ...functionCreatorProblems(profile), ...exposureProblems(profile)];
 }
+
+/** 公開面の節に文として出る名前の形(小文字の識別子。設定名は `.` で区切った識別子の並びも可)。 */
+const IDENTIFIER = /^[a-z_][a-z0-9_$]*$/u;
+const SETTING_NAME = /^[a-z_][a-z0-9_$]*(\.[a-z_][a-z0-9_$]*)*$/u;
 
 /**
  * 関数を作る役の契約の違反の理由。
@@ -135,4 +139,31 @@ export function actorIdSql(profile: PlatformProfile): string {
  */
 export function exposed(profile: PlatformProfile, name: string): string {
   return `${profile.exposedSchema}.${name}`;
+}
+
+/**
+ * 公開面の節(`exposure-section.ts`)に文として出る値の契約の違反の理由。
+ *
+ * 接続ロール・設定名・拡張の名前は引用符なしで文に入るので、識別子の形だけを通す(文を連ねられない)。公開スキーマは設定の値の
+ * 1 つの文字列に入る(一覧の区切りの `,` と空白を含められない)。読み直しの文は、無いと設定を書き換えても API が気づかないので 1 つ以上要り、
+ * 1 つの文ごとに `;` を含まない。公開面を外へ出さない構成は値を持たないので見ない。
+ *
+ * @param profile プラットフォームの設定
+ * @returns 契約の違反の理由(違反ごとに 1 行)
+ */
+function exposureProblems(profile: PlatformProfile): readonly string[] {
+  const exposure = profile.surfaceExposure;
+  if (exposure.kind !== 'sql-is-api') return [];
+  const problems: string[] = [];
+  if (!IDENTIFIER.test(profile.exposedSchema)) problems.push(`exposedSchema(${profile.exposedSchema})が小文字の識別子の形ではありません。公開面の節が設定の値として出すので、識別子の形にしてください`);
+  if (!IDENTIFIER.test(exposure.apiRole)) problems.push(`surfaceExposure.apiRole(${exposure.apiRole})が小文字の識別子の形ではありません。データ API の接続ロール名を書いてください`);
+  if (!SETTING_NAME.test(exposure.schemasSetting)) problems.push(`surfaceExposure.schemasSetting(${exposure.schemasSetting})が設定名の形ではありません。接続ロールの設定の名前を書いてください`);
+  if (exposure.reloadStatements.length === 0) problems.push('surfaceExposure.reloadStatements が空です。API に設定とスキーマのキャッシュを読み直させる文を 1 つ以上書いてください');
+  for (const statement of exposure.reloadStatements) {
+    if (statement.trim() === '' || statement.includes(';')) problems.push(`surfaceExposure.reloadStatements に、空か \`;\` を含む文があります(${statement})。1 つの文ずつ書いてください`);
+  }
+  for (const extension of exposure.otherApiExtensions) {
+    if (!IDENTIFIER.test(extension)) problems.push(`surfaceExposure.otherApiExtensions の ${extension} が小文字の識別子の形ではありません`);
+  }
+  return problems;
 }

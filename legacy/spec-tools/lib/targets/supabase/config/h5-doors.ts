@@ -149,5 +149,15 @@ export function exposureResult(scope: Scope): ScopeResult {
         counterexample: { schema, allowed },
       }),
     );
+  // 等しさの不足側: 公開スキーマが 1 つも書かれていない(`schemas = []` を含む)。書かれていないキーは既定の余分の指摘が同じ直し方を言うので、重ねない。
+  if (written !== undefined && !written.includes(allowed)) {
+    findings.push(
+      h5Finding(file, where.replace('] ', '].'), {
+        message: `${file} の ${where} に公開スキーマ ${allowed} がありません(外へ出すスキーマは ${allowed} の 1 つと等しいこと)`,
+        suggestion: `${where} を ["${allowed}"] だけにする(公開スキーマが 1 つも書かれていない。外へ出すスキーマの集合は公開スキーマの 1 つと等しいこと)`,
+        counterexample: { missing: allowed, allowed },
+      }),
+    );
+  }
   return { findings, skipped: [] };
 }

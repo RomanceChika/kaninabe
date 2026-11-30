@@ -3,7 +3,7 @@
  *
  * 規約網羅(surface-spec-writing.md §本番は deploy のたびに確かめる):
  *   - 200 + `data.__typename` が文字列なら、答えている(`served`)
- *   - 406 + `PGRST106`(GraphQL のスキーマが出ていない)・404(口が無い)・拡張が無いことを言う固定の文面(実測)は、答えていない(`not-served`)
+ *   - 406 + `PGRST106`(GraphQL のスキーマが出ていない)・拡張が無いことを言う固定の文面(実測)の 200 だけが、答えていない(`not-served`)。**404 は読めない**(2)
  *   - **ほかの error つきの 200 は読めない**(introspection の制限つきで生きている GraphQL は、`__typename` に error を返しても表を出しうる。
  *     「error がある = 答えていない」にしない)
  *   - 500・503・401・JSON でない本文・形の違う `data` は読めない(`unrecognised`)
@@ -21,8 +21,9 @@ describe('readGraphql', () => {
     expect(readGraphql({ status: 406, text: JSON.stringify({ code: 'PGRST106', hint: 'Only the following schemas are exposed: api' }) })).toMatchObject({ kind: 'not-served' });
   });
 
-  it('404 は答えていない', () => {
-    expect(readGraphql({ status: 404, text: '' })).toMatchObject({ kind: 'not-served' });
+  it('404 は「答えていない」と読まない(この URL とこの鍵では要求が見つからなかった、までしか言えず、ゲートウェイの一般的な 404 とも区別できない。実測した閉じた形でもない)', () => {
+    expect(readGraphql({ status: 404, text: '' }).kind).toBe('unrecognised');
+    expect(readGraphql({ status: 404, text: '{"message":"no Route matched"}' }).kind).toBe('unrecognised');
   });
 
   it('拡張が無いことを言う固定の文面(200・data なし)は答えていない', () => {

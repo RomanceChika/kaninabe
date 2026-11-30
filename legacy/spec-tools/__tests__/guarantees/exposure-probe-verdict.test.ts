@@ -34,6 +34,7 @@ describe('終了コードのフェイルクローズ', () => {
     const graphqls: Reply[] = [
       CLOSED,
       { status: 404, text: '' },
+      { status: 404, text: '{"message":"no Route matched"}' },
       { status: 200, text: '{"errors":[{"message":"pg_graphql extension is not enabled."}]}' },
       { status: 200, text: '{"data":{"__typename":"Query"}}' },
       { status: 200, text: '{"errors":[{"message":"limited"}]}' },
@@ -55,12 +56,12 @@ describe('終了コードのフェイルクローズ', () => {
         }
       }
     }
-    // 0 になる組は、「一覧 = 宣言・public は断られ・GraphQL は答えない(406 か 404 か拡張が無い文面)」の 3 つだけ。
-    expect(zeros).toHaveLength(3);
+    // 0 になる組は、「一覧 = 宣言・public は断られ・GraphQL は答えない(406 か拡張が無い文面)」の 2 つだけ(404 は読めない)。
+    expect(zeros).toHaveLength(2);
     for (const zero of zeros) {
       expect(zero.list).toBe(CLOSED);
       expect(zero.direct).toBe(CLOSED);
-      expect([CLOSED, graphqls[1], graphqls[2]]).toContain(zero.graphql);
+      expect([CLOSED, graphqls[3]]).toContain(zero.graphql);
     }
   });
 });

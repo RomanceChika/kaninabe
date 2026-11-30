@@ -7,12 +7,13 @@
  *   - 確かめられない(読めない形・401/403・5xx・3xx・時間切れ・ネットワークの失敗・鍵の種類)は 2。**読めた分の「違反」は 2 のときも印字する**
  *   - **読めない返事を 0 にしない**(どの組み合わせでも 0 は全部が読めて一致のときだけ)は `guarantees/exposure-probe-verdict.test.ts`(TC-FW-EXPOSURE-004)
  *   - URL の形(https・または loopback の http・userinfo なし・query なし・fragment なし)と、鍵の確かめ(要求の前)
+ *   - 返事の本文は上限(バイト)までだけ読み、超える返事・最後が不完全な文字の返事は 2(読めた先頭の中身では決めない)。ちょうど上限なら読める
  *   - 3xx は追わない(同じホストへの 1 本だけが送られ、別のホストへ行かない)
  *   - **鍵は、どの経路でも出力に出ない**(返事・エラーに鍵を埋めた場合を含む)
  */
 
 import { describe, expect, it } from 'vitest';
-import { runExposureProbe } from '../../../lib/gates/exposure-probe.js';
+import { ANSWER_BYTE_LIMIT, runExposureProbe } from '../../../lib/gates/exposure-probe.js';
 import type { ExposureProbeResult } from '../../../lib/gates/exposure-probe.js';
 import { SUPABASE_EXPOSURE_ADAPTER } from '../../../lib/targets/supabase/exposure/adapter.js';
 
@@ -99,9 +100,9 @@ describe('終了コード 0 / 1 / 2', () => {
     expect(result.lines.join('\n')).toContain('graphql: served (200)');
   });
 
-  it('GraphQL の口が拡張の不在(固定の文面)・404 なら答えていない扱いで 0', async () => {
+  it('GraphQL の口が拡張の不在(固定の文面)なら答えていない扱いで 0。404 は読めない(2)', async () => {
     expect((await probe({ ...CLOSED, graphql: { status: 200, text: '{"errors":[{"message":"pg_graphql extension is not enabled."}]}' } })).exitCode).toBe(0);
-    expect((await probe({ ...CLOSED, graphql: { status: 404, text: '' } })).exitCode).toBe(0);
+    expect((await probe({ ...CLOSED, graphql: { status: 404, text: '' } })).exitCode).toBe(2);
   });
 
   it('宣言した集合に public が入っていれば、public の名指しの問い合わせは送らない', async () => {
@@ -154,6 +155,52 @@ describe('終了コード 0 / 1 / 2', () => {
     }
     expect((await probe({ ...CLOSED, list: refused })).lines.join('\n')).toContain('ECONNREFUSED');
     expect((await probe({ ...CLOSED, list: timeout })).lines.join('\n')).toContain('timeout');
+  });
+});
+
+describe('返事の本文の上限(上限を超える返事は、最後まで読めていないので 2)', () => {
+  /** 読める返事の JSON の後ろを空白で埋めて、ちょうど `bytes` バイトにする。 */
+  const padded = (text: string, bytes: number): string => text + ' '.repeat(bytes - Buffer.byteLength(text));
+
+  it('先頭が完全で一致する JSON でも、上限を超えて空白が続けば、3 本の要求のどれでも 2(先頭の中身で決めない)', async () => {
+    const over = (reply: Reply): Reply => ({ status: reply.status, text: padded(reply.text, ANSWER_BYTE_LIMIT + 1) });
+    const absent: Reply = { status: 200, text: '{"errors":[{"message":"pg_graphql extension is not enabled."}]}' };
+    expect((await probe({ ...CLOSED, list: over(CLOSED.list as Reply) })).exitCode).toBe(2);
+    expect((await probe({ ...CLOSED, direct: over(CLOSED.direct as Reply) })).exitCode).toBe(2);
+    expect((await probe({ ...CLOSED, graphql: over(CLOSED.graphql as Reply) })).exitCode).toBe(2);
+    expect((await probe({ ...CLOSED, graphql: over(absent) })).exitCode).toBe(2);
+    const result = await probe({ ...CLOSED, list: over(CLOSED.list as Reply) });
+    expect(result.lines.join('\n')).toContain('not read to its end');
+  });
+
+  it('ちょうど上限のバイト数なら、いままでどおり読める', async () => {
+    const exact = (text: string): string => padded(text, ANSWER_BYTE_LIMIT);
+    const result = await probe({
+      list: { status: 406, text: exact((CLOSED.list as Reply).text) },
+      direct: { status: 406, text: exact((CLOSED.direct as Reply).text) },
+      graphql: { status: 200, text: exact('{"errors":[{"message":"pg_graphql extension is not enabled."}]}') },
+    });
+    expect(result.exitCode).toBe(0);
+  });
+
+  it('上限はバイトで数える(複数バイトの文字で、文字数では上限の内でもバイト数が超えれば 2)', async () => {
+    const wide = '{"code":"PGRST106","hint":"Only the following schemas are exposed: api","message":"' + 'あ'.repeat(Math.ceil(ANSWER_BYTE_LIMIT / 3)) + '"}';
+    expect(wide.length).toBeLessThan(ANSWER_BYTE_LIMIT);
+    expect(Buffer.byteLength(wide)).toBeGreaterThan(ANSWER_BYTE_LIMIT);
+    expect((await probe({ ...CLOSED, list: { status: 406, text: wide } })).exitCode).toBe(2);
+  });
+
+  it('最後が途中で切れた文字(不完全な UTF-8)で終わる返事は読めない(2)。先頭が完全な JSON でも', async () => {
+    const { fetchImpl } = fakeFetch(CLOSED);
+    const partial = new Uint8Array([...Buffer.from(' '), 0xe3, 0x81]);
+    const body = new Uint8Array([...Buffer.from((CLOSED.list as Reply).text), ...partial]);
+    const broken = ((input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      return headers['Accept-Profile'] === 'kaninabe_exposure_probe_absent' && !String(input).includes('/graphql/v1') ? Promise.resolve(new Response(body, { status: 406 })) : fetchImpl(input, init);
+    }) as typeof fetch;
+    const result = await runExposureProbe({ adapter: SUPABASE_EXPOSURE_ADAPTER, expectedSchemas: ['api'], url: URL_BASE, key: KEY, timeoutMs: 1000, fetchImpl: broken });
+    expect(result.exitCode).toBe(2);
+    expect(result.lines.join('\n')).toContain('not valid text');
   });
 });
 

@@ -31,6 +31,19 @@ export interface HandWrittenViewDecl {
   readonly location: SourceLocation;
 }
 
+/** 土台を手書きの migration が持つという宣言(`hand_written_base`)。 */
+export interface HandWrittenBaseDecl {
+  /**
+   * 土台(公開スキーマと土台の関数)を成す手書きの migration のファイル名(空でない・重複なし。migration の置き場に実在する)。
+   * 土台は複数のファイルに分けて持てる(適用済みの migration は書き換えられず、後から足りない関数を新しい migration で足せるように)。
+   */
+  readonly migrations: readonly string[];
+  /** なぜ生成物にしないか(歴史のある DB で、生成の土台より前の連番がもう取れない、など)。 */
+  readonly reason: string;
+  /** 宣言の位置(Finding 用)。 */
+  readonly location: SourceLocation;
+}
+
 /** surface_spec 1 ファイル分の宣言。 */
 export interface SurfaceSpec {
   /** 文書 ID(`surface` 固定 —— 1 プロジェクト 1 枚)。 */
@@ -38,9 +51,15 @@ export interface SurfaceSpec {
   /**
    * 外に出すスキーマの土台(スキーマ・呼び出し主体を解決する関数 2 本とセッションの生死の関数 1 本・権限)の書き出し先。
    *
-   * 宣言しない構成では土台は手書きの migration が持つ(歴史のあるリポジトリ)。
+   * 公開スキーマに関数・ビューを作る生成 migration が 1 本でもある系は、これか `handWrittenBase` のどちらかを**ちょうど 1 つ**宣言する(T12)。
    */
   readonly surfaceBaseMigration?: string;
+  /**
+   * 土台を**手書きの migration が持つ**という宣言(歴史のある DB で、生成の土台より前の連番がもう取れない構成)。
+   *
+   * `surfaceBaseMigration` とどちらか 1 つ。T12 が、名指したファイルの実在・連番の前後・本文がスキーマを作ることを読める範囲で接地する。
+   */
+  readonly handWrittenBase?: HandWrittenBaseDecl;
   /**
    * **特権ロールの権限**(と、ポリシーを持たない表の surface のロールの剥奪)の書き出し先。
    *

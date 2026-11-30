@@ -51,8 +51,45 @@ export interface BaseFunction {
 /** 持ち主の権限で実行する土台の関数の `search_path`(空。本文はスキーマ修飾した綴りだけで書く)。 */
 export const DEFINER_SEARCH_PATH = "''";
 
-/** ログインセッションの生死を答える土台の関数の名前(RLS の制限ポリシーと隠し列の述語が呼ぶ)。 */
+/** ログインセッションの生死を答える土台の関数の名前(RLS の制限ポリシーが呼ぶ)。 */
 export const SESSION_ALIVE_FUNCTION = 'session_alive';
+
+/** 現在の実行者の id を答える土台の関数の名前(隠し列の述語が実行者の行で絞るときに呼ぶ)。 */
+export const ACTOR_ID_FUNCTION = 'actor_id';
+
+/** 呼び出し主体が一般利用者のロールかを答える土台の関数の名前(隠し列を持つビューが呼ぶ)。 */
+export const IS_END_USER_FUNCTION = 'is_end_user';
+
+/**
+ * 生成 migration の 1 つの種類が、**作成時に**要る土台の関数(スキーマはどの種類も要る)。
+ *
+ * 作成時に名前が解決されるのは `create policy` と、`language sql` の本体・ビューの本体である。plpgsql の本体は実行時に解決されるので、
+ * スキーマだけを要る(`always` も `conditional` も空)。T12 の連番の判定は、手書きの土台のファイルを、それが作る関数を要る生成 migration
+ * より前に置くかをこの宣言で見る(宣言はビルダーの隣に置き、`creation-needs-parity` が実際の生成 SQL と突き合わせる)。
+ * - `always`: 種類の生成 SQL が必ず参照する(宣言と実測が一致する)。
+ * - `conditional`: 仕様次第で参照しうる(上限。実測は部分集合)。
+ */
+export interface CreationNeeds {
+  readonly always: readonly string[];
+  readonly conditional: readonly string[];
+}
+
+/** 作成時に土台の関数を要らない(スキーマだけの)種類の宣言。 */
+export const SCHEMA_ONLY_CREATION: CreationNeeds = { always: [], conditional: [] };
+
+/**
+ * 保存点の複合 RPC(`lib/generate/render/code-usecase-rpc.ts`)の作成時に要るもの: スキーマだけ(本体は `language plpgsql`)。
+ * 生成器の層は T12 の層から読めないので、宣言は SQL の層のここに置く(`creation-needs-parity` が生成 SQL と突き合わせる)。
+ */
+export const SAVE_POINT_CREATION_NEEDS: CreationNeeds = SCHEMA_ONLY_CREATION;
+
+/** 受信の RPC(`lib/generate/render/code-inbound-rpc.ts`)の作成時に要るもの: スキーマだけ(本体は `language plpgsql`)。置き場の理由は上と同じ。 */
+export const INBOUND_CREATION_NEEDS: CreationNeeds = SCHEMA_ONLY_CREATION;
+
+/** 宣言が要りうる土台の関数の全部(`always` と `conditional`)。T12 はこれを、要る側の上限として読む。 */
+export function creationNeedsOf(needs: CreationNeeds): readonly string[] {
+  return [...needs.always, ...needs.conditional];
+}
 
 /**
  * 呼び出し主体を解決する 2 本と、セッションの生死を答える 1 本(プラットフォームの固有点は設定 `PlatformProfile` に閉じる)。
@@ -63,14 +100,14 @@ export const SESSION_ALIVE_FUNCTION = 'session_alive';
 export function apiBaseFunctions(profile: PlatformProfile): readonly BaseFunction[] {
   return [
     {
-      name: 'actor_id',
+      name: ACTOR_ID_FUNCTION,
       returns: 'uuid',
       body: `select ${profile.currentActorExpr};`,
       comment: API_BASE_WORDS.actorId,
       definer: false,
     },
     {
-      name: 'is_end_user',
+      name: IS_END_USER_FUNCTION,
       returns: 'boolean',
       body: `select current_user in (${endUserRoles(profile).map((role) => `'${role}'`).join(', ')});`,
       comment: API_BASE_WORDS.isEndUser,

@@ -19,6 +19,7 @@ import type { DataFunctionDecl, DataTableSpec } from '../../model/data/types.js'
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import { DEEP_FREEZE_HELPER, docComment, generatedFile, generatedHeader, renderLiteral, type LiteralValue } from '../../gen-kit/code-emit.js';
 import { frozen } from '../../gen-kit/frozen-constants.js';
+import { interfaceLines } from '../../gen-kit/member-list-type.js';
 import { migrationPath } from '../../model/product/paths.js';
 import { buildSendLimitMigration, sendLimitLockKeys, sendLimitSignature, sendLimitWords } from '../../sql/send-limit.js';
 
@@ -100,9 +101,7 @@ function renderExpectations(owned: readonly Owned[]): string {
     '}',
     '',
     docComment(['送信の上限の関数ごとの拒否の語(UC412 の detail。製品の語の閉じた表の型。並びは `sendLimitExpectations` の `words`)。']),
-    'export interface SendLimitWords {',
-    ...wordLines,
-    '}',
+    ...interfaceLines('SendLimitWords', wordLines),
     '',
     docComment(['送信の上限の全部(関数名 → 期待)。キーの集合が実 DB に在るべき送信の上限の関数の完全集合である。']),
     'export const sendLimitExpectations: Readonly<Record<keyof SendLimitWords, SendLimitExpectation>> =',

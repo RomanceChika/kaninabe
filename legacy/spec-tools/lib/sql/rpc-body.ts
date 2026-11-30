@@ -20,6 +20,7 @@ import { sqlCommentText } from '../kernel/safe-text.js';
 import { RPC_BODY_WORDS } from '../messages/messages.js';
 import type { RpcCommentFacts } from '../messages/messages-rpc-comment.js';
 import { rpcBodyComment } from '../messages/messages-rpc-comment.js';
+import { SCHEMA_ONLY_CREATION, type CreationNeeds } from './api-base.js';
 import { sqlLiteral } from './guard-to-sql.js';
 import { dropStaleOverloads } from './rpc-signature.js';
 import type { RpcBodyFacts, RpcFactsInput } from './rpc-facts.js';
@@ -51,6 +52,9 @@ export interface RpcBodyInput extends RpcFactsInput {
   /** セッションを終える呼び出しの配線(遷移だけが使う。ジョブカタログの `ends_sessions` から呼び手が導く。R11)。 */
   readonly endSessions?: EndSessionsWiring;
 }
+
+/** 定型 RPC の作成時に要るもの: スキーマだけ(本体は `language plpgsql`。名前は実行時に解決される)。 */
+export const RPC_CREATION_NEEDS: CreationNeeds = SCHEMA_ONLY_CREATION;
 
 /**
  * 定型 RPC 1 本の migration を組み立てる。

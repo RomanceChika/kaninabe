@@ -16,6 +16,7 @@ import { dataTable, dataTableModel } from '../../../helpers/data-builder.js';
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
 import { TEST_PLATFORM, TEST_LAYOUT } from '../../../helpers/platform.js';
 import { NO_GATES } from '../../../helpers/generate-context.js';
+import { emptyObjectTypesIn } from '../../../helpers/empty-object-types.js';
 
 const DECL: SendLimitDecl = {
   event: 'thing.update',
@@ -58,11 +59,24 @@ describe('code-send-limits', () => {
     expect(table).toMatch(/name: 'actor_id',\s+blocked: null,\s+unit: null/);
   });
 
-  it('送信の上限が無い製品は空の表(型は never の鍵を持たない)', () => {
+  it('送信の上限が無い製品は空の表(型は lint を通る Record<never, never>。空の interface は出さない)', () => {
     const sections = sendLimitsGenerator.generate(specModel([]), contextOf(dataTableModel([dataTable('jobs', { internal: true })])));
     expect(sections).toHaveLength(1);
-    expect(sections[0]?.content).toContain('export interface SendLimitWords {\n}');
-    expect(sections[0]?.content).toContain('deepFreeze({})');
+    const content = sections[0]?.content ?? '';
+    expect(content).toContain('export type SendLimitWords = Record<never, never>;');
+    expect(content).not.toContain('interface SendLimitWords');
+    // 期待の表は鍵の型を SendLimitWords から取る。空でも同じ式で、値は凍った空のオブジェクトである。
+    expect(content).toContain('export const sendLimitExpectations: Readonly<Record<keyof SendLimitWords, SendLimitExpectation>> =');
+    expect(content).toContain('deepFreeze({})');
+    // 製品の lint の規則(空のオブジェクト型の禁止)を、出力にそのまま当てて 0 件であること。
+    expect(emptyObjectTypesIn('send-limit-expectations.ts', content)).toEqual([]);
+  });
+
+  it('送信の上限があれば、語の表は従来どおりの interface(空の形を持ち込まない)', () => {
+    const sections = sendLimitsGenerator.generate(specModel([]), contextOf(dataTableModel([dataTable('jobs', { internal: true, functions: [FN] })])));
+    const content = sections[1]?.content ?? '';
+    expect(content).toContain("export interface SendLimitWords {\n  readonly send_limit_thing: 'from_draft' | 'actor_daily';\n}");
+    expect(emptyObjectTypesIn('send-limit-expectations.ts', content)).toEqual([]);
   });
 
   it('data_table が無ければ何も出さない', () => {

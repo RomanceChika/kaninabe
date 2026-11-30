@@ -20,6 +20,7 @@
 import type { SpecModel } from '../../model/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import { docComment, generatedFile, generatedHeader, toCamelCase, tsString } from '../../gen-kit/code-emit.js';
+import { interfaceLines } from '../../gen-kit/member-list-type.js';
 import { enforcedMfaScope, MFA_GUARD_MODULE, MFA_RESOLVER } from '../../model/auth/mfa.js';
 import type { MfaScope } from '../../model/auth/mfa.js';
 import { bodyModulesOf } from '../body-modules.js';
@@ -115,9 +116,7 @@ function refusalsName(port: string): string {
 function renderShape(shape: PlatformShapePlan): string[] {
   return [
     docComment([`${shape.name} の行(画面が受ける値)。宣言した欄だけを持つ —— 配線先の行の余分な欄は写らない。`]),
-    `export interface ${shape.typeName} {`,
-    ...shape.fields.map((field) => `  readonly ${field.prop}: ${tsTypeOf(field.type, field.nullable)};`),
-    '}',
+    ...interfaceLines(shape.typeName, shape.fields.map((field) => `  readonly ${field.prop}: ${tsTypeOf(field.type, field.nullable)};`)),
     '',
     docComment([`${shape.name} の欄の表(宣言順。欄 → 行のプロパティ → 配線先の行のプロパティ。生成テストと画面の部品が読む)。`]),
     `export const ${toCamelCase(shape.name)}Fields = [`,

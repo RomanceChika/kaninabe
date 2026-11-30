@@ -70,6 +70,98 @@ describe('parseSurfaceSpec', () => {
   });
 });
 
+describe('parseSurfaceSpec: hand_written_base(土台を手書きの migration が持つという宣言)', () => {
+  const declared = { migrations: ['20260901000000_api_schema.sql'], reason: '適用済みの DB があり、生成の土台より前の連番がもう取れない' };
+
+  /** 宣言を足してパースし、落とした行の数(0 かどうか)も返す。 */
+  function parseWith(base: unknown) {
+    const reporter = new SpecReporter('docs/specs/backend/surface.md');
+    const result = parseSurfaceSpec({ ...good(), hand_written_base: base }, reporter);
+    return { ...result, dropped: reporter.droppedCount() };
+  }
+
+  it('migrations と reason を読める(surface_base_migration は無いまま)', () => {
+    const { value, findings, dropped } = parseWith(declared);
+    expect(errorsOf(findings)).toEqual([]);
+    expect(dropped).toBe(0);
+    expect(value?.handWrittenBase).toMatchObject(declared);
+    expect(value?.surfaceBaseMigration).toBeUndefined();
+  });
+
+  it('書かなければモデルにも無い', () => {
+    expect(parse(good()).value?.handWrittenBase).toBeUndefined();
+  });
+
+  it('migrations が無ければ error で、宣言はモデルに入らず、落とした行として数える', () => {
+    const { value, findings, dropped } = parseWith({ reason: declared.reason });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations がありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('reason が無ければ error で、宣言はモデルに入らず、落とした行として数える(理由の無い宣言は免除である)', () => {
+    const { value, findings, dropped } = parseWith({ migrations: declared.migrations });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['reason がありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('知らない子のキーは error(hand_written_views と同じく閉じたキー)', () => {
+    const { findings } = parseWith({ ...declared, table: 'jobs' });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['hand_written_base に table は書けません']);
+  });
+
+  it('migrations の各ファイル名が migration のファイル名の形でなければ error(ディレクトリや .. は書けない)', () => {
+    const { value, findings, dropped } = parseWith({ ...declared, migrations: ['../api_schema.sql'] });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations が migration のファイル名の形ではありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('複数のファイルを順に読める(土台を分けて持つ構成)', () => {
+    const migrations = ['20260901000000_api_schema.sql', '20260902000000_api_session_alive.sql'];
+    const { value, findings, dropped } = parseWith({ ...declared, migrations });
+    expect(errorsOf(findings)).toEqual([]);
+    expect(dropped).toBe(0);
+    expect(value?.handWrittenBase?.migrations).toEqual(migrations);
+  });
+
+  it('空のリストは error(宣言が無いのと同じ意味になる)', () => {
+    const { value, findings } = parseWith({ ...declared, migrations: [] });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations が空です']);
+    expect(value?.handWrittenBase).toBeUndefined();
+  });
+
+  it('同じファイル名の重複は error', () => {
+    const name = '20260901000000_api_schema.sql';
+    const { value, findings, dropped } = parseWith({ ...declared, migrations: [name, name] });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual([`hand_written_base の migrations に同じファイル名 ${name} が重複しています`]);
+    expect(value?.handWrittenBase).toBeUndefined();
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('リストでない migrations は error', () => {
+    const { findings, value } = parseWith({ ...declared, migrations: '20260901000000_api_schema.sql' });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['migrations はリストで書きます']);
+    expect(value?.handWrittenBase).toBeUndefined();
+  });
+
+  it('旧い単数のキー migration は、知らないキーとして error(migrations が無いことも言う)', () => {
+    const { value, findings } = parseWith({ migration: '20260901000000_api_schema.sql', reason: '適用済みの DB がある' });
+    expect(errorsOf(findings).map((f) => f.message)).toEqual(['hand_written_base に migration は書けません', 'migrations がありません']);
+    expect(value?.handWrittenBase).toBeUndefined();
+  });
+
+  it('マッピングでなければ error で、落とした行として数える', () => {
+    for (const bad of ['20260901000000_api_schema.sql', ['x'], null]) {
+      const { value, findings, dropped } = parseWith(bad);
+      expect(errorsOf(findings).map((f) => f.message)).toEqual(['hand_written_base はマッピングで書きます']);
+      expect(value?.handWrittenBase).toBeUndefined();
+      expect(dropped).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('loadSurfaceSpecModel: 旧い置き場', () => {
   /** 一時の木に surface.md / api.md を置く(os の一時領域。リポジトリの中には置かない)。 */
   function tree(files: Readonly<Record<string, string>>): string {

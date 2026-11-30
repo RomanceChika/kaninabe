@@ -47,6 +47,11 @@ export function sequenceOf(migration: string): number {
   return MIGRATION_SEQUENCE.test(head) ? Number(head) : 0;
 }
 
+/** 名前の先頭に 14 桁の連番があるか(無い名前は並びに位置を持たない。名前の形の指摘は別の検査が言う)。 */
+export function hasSequence(migration: string): boolean {
+  return MIGRATION_SEQUENCE.test(migration.slice(0, 14));
+}
+
 /**
  * surface のビューを宣言する migration(名前の形・必須・一意)を見る。
  *

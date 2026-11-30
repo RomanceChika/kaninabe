@@ -46,7 +46,7 @@ decisions: [ADR-0006, ADR-0012]
 | 隠し列を解く条件(`{公開スキーマ}.can_see_{表}_{列}`) | `fields_hidden[].from` の**外側**にいて、その行を読めるロール(`reads`)の述語の論理和 | 生成 |
 | `security_invoker = true` / 権限 | 方式が決める(決める余地が無い) | 生成 |
 | ビューの書き出し先 | **data_table の `surface_migration`** | 宣言 |
-| 土台の書き出し先 | **surface_spec の `surface_base_migration`** | 宣言 |
+| 土台の書き出し先 | **surface_spec の `surface_base_migration`**(生成する土台)か、**`hand_written_base`**(土台を手書きの migration が持つという宣言)。**ちょうど 1 つ** | 宣言 |
 | **表の権限**の書き出し先 | **surface_spec の `grants_migration`** | 宣言 |
 | 生成物にできないビュー | **surface_spec の `hand_written_views`** | 宣言 |
 
@@ -65,7 +65,11 @@ decisions: [ADR-0006, ADR-0012]
 doc_type: surface_spec
 scope: backend
 id: surface                          # 固定(1 プロジェクト 1 枚)
-surface_base_migration: 20260911000000_api_base.sql   # 任意
+surface_base_migration: 20260911000000_api_base.sql   # 土台を生成する。hand_written_base とどちらか 1 つ(公開スキーマに生成 migration があれば必須)
+# hand_written_base:                                  # 土台を手書きの migration が持つ(歴史のある DB)。surface_base_migration とどちらか 1 つ
+#   migrations:
+#     - 20260901000000_api_schema.sql
+#   reason: 適用済みの DB が既にあり、生成の土台より前の連番がもう取れない
 grants_migration: 20260912130200_grants.sql           # 表が 1 枚でもあれば必須
 hand_written_views:
   - table: tutorial_docs
@@ -74,16 +78,70 @@ hand_written_views:
 ```
 
 - **MUST**: `id` は `surface` 固定である(1 プロジェクト 1 枚なので導出元が無い)。置き場は `docs/specs/backend/surface.md`。
-- **MUST**: `surface_base_migration` を**宣言する場合は**、名前が `{14 桁}_{公開スキーマ}_base.sql` で、連番が
+- **MUST**: 公開スキーマに関数・ビューを作る生成 migration(`kind: rpc` の関数・ポリシー・`surface` のビュー・保存点の複合 RPC・受信の RPC。`public` に作る `trigger` / `helper`(RLS 補助関数)/ `send_limit` の関数は数えない)が
+  1 本でもある系では、土台の宣言を**ちょうど 1 つ**書く(T12): **(a)** `surface_base_migration`(土台を生成する)か、
+  **(b)** `hand_written_base`(土台を手書きの migration が持つ)。どちらも無い系は、空の DB に順に当てると
+  スキーマがまだ無く、最初の `create or replace function {公開スキーマ}.…`(や `{公開スキーマ}.session_alive()` を呼ぶポリシー)が
+  その場で落ちるのに、verify は緑になる。両方を宣言するのも error である(どちらが土台か読めない)。
+  **宣言しないで済ませる道も、warning で済ませる道も、免除の切り替えも無い。** 宣言が無いときの指摘は、スキーマを必要とする
+  一番早い生成 migration を名指し、(a) と (b) の 2 つを直し方として示す。surface_spec のファイルそのものが無い系も同じである。
+- **MUST**: `surface_base_migration` を宣言する場合は、名前が `{14 桁}_{公開スキーマ}_base.sql` で、連番が
   **公開スキーマに関数・ビューを作るどの生成 migration よりも前**であること(T12)。空の DB に順に
   当てるとき、スキーマがまだ無ければ `create or replace function {公開スキーマ}.…` はその場で落ちる。
   公開スキーマの名前は後段の設定(`exposedSchema`)から導く(いまの後段なら `api`)。
+- **MUST**: `hand_written_base` は `migrations`(手書きの土台を成す migration のファイル名の**空でないリスト**。各要素は
+  `{14 桁の連番}_{小文字・数字・_}.sql` の形で、migration の置き場に実在する)と `reason`(生成物にしない根拠。例: 適用済みの DB があり、
+  生成の土台より前の連番がもう取れない)を持つ。ほかのキーは書けない(旧い単数の `migration` は知らないキーとして error)。空のリスト・
+  同じファイル名の重複・リストでない値も error である。土台を**複数のファイルに分けて**持てる: 適用済みの migration は書き換えられないので、
+  後から足りない関数(例: `session_alive`)を新しい手書きの migration で足した構成を、そのまま宣言するための形である。
+  名前の形は小文字・数字・`_` に限る(大文字や `-` を含む歴史のファイル名は、この形では名指せない)。
+  仕様が宣言する側は事実を言うだけで、T12 は**読める範囲で接地**する(T12):
+  ①一覧の各ファイルが migration の置き場に実在する(migration の置き場が無い構成では、手書きの形は常に error)
+  ②各ファイルの名前が生成 migration の名前でない
+  ③連番は、**作るものごとに、それを最初に作るファイル**(一覧のうち連番が一番早いファイル)で見る(遅れているファイルと相手を名指す)。
+  後のファイルが先のスキーマや関数を `create schema if not exists` / `create or replace function` で言い直しても、最初の作成ではないので
+  順序を縛らない(言い直しは⑥の「作成の受け持ち」には数える)。スキーマを作るファイルは、公開スキーマに
+  関数・ビューを作る**どの**生成 migration よりも前。土台の関数 F を作るファイルは、**作成時に F を要る**生成 migration より前
+  (ほかの生成 migration より後でよい)。作成時に解決されるのは `create policy`(`session_alive`)と、`language sql` の本体・ビュー
+  (隠し列を持つビューが呼ぶ `is_end_user`、実行者の行で絞る述語が呼ぶ `actor_id`)で、plpgsql の本体(定型 RPC・保存点の複合 RPC・受信の
+  RPC)は実行時に解決されるのでスキーマだけを要る。だから、旧い土台(スキーマと関数 2 本)・適用済みの RPC・後から足した `session_alive` の
+  新しいファイル・採番し直したポリシー、という歴史をそのまま宣言できる(適用済みの RPC を同じ中身で採番し直す必要はない)。
+  「何を作成時に要るか」の正は**種類ごとにビルダーの隣にある宣言**(定型 RPC は `RPC_CREATION_NEEDS`・ポリシーは `POLICY_CREATION_NEEDS`・
+  ビューは `viewCreationNeeds`。保存点は `SAVE_POINT_CREATION_NEEDS`・受信は `INBOUND_CREATION_NEEDS` で、生成器の層は検査の層から読めないので SQL の層の `api-base` に置く)で、T12 に手書きの表は無い。
+  宣言が実際の生成 SQL と合うことは、6 題材の生成 SQL との突合(`creation-needs-parity`)が固定する(無条件の宣言は実測と一致・
+  ビューの `actor_id` だけは仕様次第なので上限としてだけ宣言する。その上限が締め出すのは、`actor_id` を後から足した歴史で、隠し列を持つが
+  実行者の行で絞らない述語のビューが、その前に適用済みの場合だけである)。生成する土台(a)は 1 枚に全部が入るので、従来どおりスキーマを要る
+  どの生成 migration よりも前
+  ④一覧の本文の**和集合**が、**最上位の文として**公開スキーマを作る(`create schema` が `{公開スキーマ}` を作る)
+  ⑤和集合が、生成 migration が呼ぶ**土台の関数の全部**(`actor_id` / `is_end_user` / `session_alive`。名前の正は
+  `apiBaseFunctions(platform)` の 1 か所)を、**スキーマ修飾した** `create [or replace] function {公開スキーマ}.{名前}(` で作る
+  (`set search_path = {公開スキーマ}; create function actor_id()` のようにスキーマ修飾の無い作り方は数えない。適用済みでそう書かれたファイルは、
+  修飾した形の新しい migration で足し直す)
+  ⑥一覧の**どのファイルも、④⑤の作成を 1 つ以上受け持つ**(スキーマも土台の関数も作らないファイルは error。一覧は無関係なファイルの置き場ではない)。
+  足りない関数は、その名前を挙げて 1 件ずつ error にする(関数が無いと、ポリシーや RPC が空の DB に当てた時点で落ちるのに、スキーマだけ作る
+  ファイルで verify が緑になる)。スキーマが和集合に無いときは、その指摘だけを出す。一覧のファイルが無い・生成 migration の名前のときは、
+  そのファイルの指摘だけを出し、和集合の指摘は重ねない(1 つの原因は 1 つの指摘)。
+  **最上位の文だけが数える**: 文字列リテラル・ドル引用の本体(`$$…$$` / `$タグ$…$タグ$`。タグは識別子の先頭の文字に続けて文字・数字・`_`)・
+  コメント(`--` / `/* */`)の中の `create schema` や `create function` は数えない(`do $$ … execute 'create schema api' … $$` の中や、
+  `select '--'; create schema api;` の `'--'` が後ろの本物の文を飲み込むことも、読み違えない)。
+  **読む範囲(限界)**: 接地が読むのは、**文の先頭の語が** `create schema [if not exists] {名前}` / `create [or replace] function {スキーマ}.{名前}(` である
+  最上位の文だけである(文は、文字列・ドル引用・コメント・引用符つき識別子の外の `;` で区切る)。引用符つき識別子の中身
+  (`select 1 as "create schema api"`)や、文の途中に現れる `create`(`select create_schema_api()`)は作成ではない。
+  `drop`・`alter … rename`・`alter … set schema` は**モデル化しない**(土台が後で壊れる履歴は、実 DB に対する突合の側のテストが見る)。
+  空白は PostgreSQL の空白(space・タブ・改行・復帰・改ページ・垂直タブ)だけで、U+00A0・U+3000 などは識別子の文字である。先頭の U+FEFF(BOM)は
+  空白ではないので作成として読まない(数えない側に倒す)。psql のメタ行(`\i` など)は SQL ではない。
+  `create schema authorization {ロール}`(名前を省く形)と、`do` ブロックや `execute` を通した作成は**読まない**(数えない側に倒す。
+  足りなければ error になるので、最上位の `create` に書き直す)。
+  識別子は**名前の全体**で比べる(引用符なしの識別子は文字・数字・`_`・`$`・非 ASCII の文字が続く限り 1 つの名前で、`apié` / `api$x` / `api_2` / `actor_idé` は `api` / `actor_id` ではない)。
+  識別子の比較は PostgreSQL に従う: 引用符なしは小文字に畳み、引用符つきは大文字小文字を区別する(`"API"` は `api` ではない)。
+  **関数の本文・引数・権限など土台の中身の正しさは見ない** —— 中身は実 DB の突合(`api-parity`)が見る。
+  後段が SQL の公開面を外へ出さない構成(`surfaceExposure: unsupported`)では、土台の検査そのものを行わず、未対応として報告される。
 - **MUST**: 表を 1 枚でも持つ系では `grants_migration` を宣言する(**必須**。T12)。名前は
   `{14 桁}_grants.sql` で、**連番はどこでもよい**(表の DDL との前後関係を持たない。2026-09-26)
   —— `grant … on public.{表}` は表が在ってはじめて通るが、それは表ごとの**存在ガード**が持つ
   (番号で保証していたあいだ、表の DDL の再発行ごとにバイト同一の migration が 1 本増えた)。
-  土台と違って「**宣言しない構成」は無い**: 後ろの番号は歴史のある DB でも
-  必ず取れるので、宣言せずに済ませる道を開ければそれは免除リストである。宣言が無ければ誰も
+  土台と同じく**宣言せずに済ませる道は無い**(土台は (a) か (b) のどちらかを書く)。`grants_migration` は後ろの番号でよいので歴史のある DB でも
+  必ず取れ、宣言せずに済ませる道を開ければそれは免除リストである。宣言が無ければ誰も
   `revoke` / `grant` を出さず、**後段の既定権限(`truncate` を含む)のまま全部緑で成立する**。
 - **MUST NOT**: `grants_migration` に「どの表を載せるか」を書かない。載るのは **data_table の
   全数**である —— 形の正が無い内部テーブルにも権限の正はある(仕組みの 1 組)ので、一覧から
@@ -175,7 +233,8 @@ surface_migration: 20260923000338_api_view_items.sql
 | `hand_written_views` にドメインの表を足して急場をしのぐ | 免除リストである。列の正は entity_spec にあるので導ける | `surface_migration` を宣言して `generate` |
 | 列を足したのに `surface_migration` の名前を据え置く | 適用済みの migration の書き換えになる(C23 が止める) | 連番を新しくする |
 | ビューの一覧を仕様書に手で書く | 正が 2 つになる | `surface-views` マーカーに生成させる |
-| 歴史のある DB で `surface_base_migration` を宣言する | 土台より前の連番がもう取れない | 宣言しない(土台は手書きの migration が持つ) |
+| 歴史のある DB で `surface_base_migration` を宣言する | 土台より前の連番がもう取れない | `hand_written_base` で、土台を持つ手書きの migration を名指す(宣言を書かずに済ませる道は無い) |
+| 土台をどちらでも宣言せずに生成 migration だけ足す | 空の DB に当てると最初のスキーマ参照で落ちるのに verify が緑になる | (a) `surface_base_migration` か (b) `hand_written_base` のどちらかを書く(T12 が error) |
 | `exposedSchema` を改名する | 適用済みの migration の名前は動かせず、付け替えの規則も無い(T12 が未対応と赤にする) | 改名しない。要る日はその規則を先に設計する |
 
 ## 関連ドキュメント

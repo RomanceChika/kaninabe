@@ -14,6 +14,7 @@ import type { SpecModel } from '../../../../lib/model/types.js';
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
 import { TEST_PLATFORM, TEST_LAYOUT } from '../../../helpers/platform.js';
 import { NO_GATES } from '../../../helpers/generate-context.js';
+import { emptyObjectTypesIn } from '../../../helpers/empty-object-types.js';
 
 /** 生成本文を 1 つだけ取り出す。 */
 function render(domain: SpecModel): string {
@@ -46,7 +47,7 @@ describe('code-session-profile', () => {
     expect(content).toContain("export const SESSION_FIELDS = deepFreeze(['display_name'] as const");
   });
 
-  it('session: true が 0 件でも空の型・空配列を出す(閉世界)', () => {
+  it('session: true が 0 件でも空の型・空配列を出す(閉世界。型は lint を通る Record<never, never>)', () => {
     const domain = specModel({
       aggregates: [
         aggregate({
@@ -58,14 +59,16 @@ describe('code-session-profile', () => {
 
     const content = render(domain);
 
-    expect(content).toContain('export type SessionProfile = {\n};');
+    expect(content).toContain('export type SessionProfile = Record<never, never>;');
+    expect(emptyObjectTypesIn('session-profile.ts', content)).toEqual([]);
     expect(content).toContain('export const SESSION_FIELDS = deepFreeze([] as const');
   });
 
   it('entity_spec が 1 件も無くても空の生成物を出す', () => {
     const content = render(specModel({}));
 
-    expect(content).toContain('export type SessionProfile = {\n};');
+    expect(content).toContain('export type SessionProfile = Record<never, never>;');
+    expect(emptyObjectTypesIn('session-profile.ts', content)).toEqual([]);
     expect(content).toContain('export const SESSION_FIELDS = deepFreeze([] as const');
   });
 });

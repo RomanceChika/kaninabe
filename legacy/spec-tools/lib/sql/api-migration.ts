@@ -15,6 +15,7 @@
 import { sqlCommentText } from '../kernel/safe-text.js';
 import { API_VIEW_WORDS } from '../messages/messages-api.js';
 import { RPC_BODY_WORDS } from '../messages/messages.js';
+import { ACTOR_ID_FUNCTION, IS_END_USER_FUNCTION, type CreationNeeds } from './api-base.js';
 import { MASK_ROW_ALIAS, type ApiMaskPlan, type ApiViewPlan } from './api-views.js';
 import type { PlatformProfile } from '../model/product/platform-profile.js';
 import { callerRoles, endUserRoles, privilegedRole } from './platform-sql.js';
@@ -50,6 +51,17 @@ export interface ApiViewMigrationInput {
   readonly specFiles: readonly string[];
   /** プラットフォームの設定(surface を置くスキーマ・ロール名の写像)。 */
   readonly platform: PlatformProfile;
+}
+
+/**
+ * ビューの作成時に要るもの。ビューの本体と隠し列の述語(`language sql`)は作成時に関数を解決する。
+ * 隠し列が無ければ何も要らない(スキーマだけ)。あれば `is_end_user` を必ず参照し(無条件)、述語が実行者の行で絞る仕様のときだけ
+ * `actor_id` も参照する(仕様次第なので上限としてだけ宣言する)。
+ *
+ * @param hasHiddenColumns その表が隠し列(`fields_hidden`)を持つか
+ */
+export function viewCreationNeeds(hasHiddenColumns: boolean): CreationNeeds {
+  return hasHiddenColumns ? { always: [IS_END_USER_FUNCTION], conditional: [ACTOR_ID_FUNCTION] } : { always: [], conditional: [] };
 }
 
 /**

@@ -46,12 +46,15 @@ import { ddlPlanOf, FRAMEWORK_TABLES, isFrameworkTable } from '../../sql/framewo
 import type { SurfaceSpecModel } from '../../model/surface/types.js';
 import { checkSurfaceViewMigrations } from './t12-surface-views.js';
 import { checkSurfaceBaseOrder, checkSurfaceSpec } from './t12-surface-base.js';
+import { checkBaseDeclaration, NO_MIGRATION_TEXT, type MigrationTextReader } from './t12-surface-base-declared.js';
+import { surfaceSchemaMigrations } from './t12-surface-schema-migrations.js';
 import { checkGrantsMigration } from './t12-grants.js';
 import { checkSurfaceViewOrder } from './t12-surface-view-order.js';
 import type { SurfacePlatform } from './t12-surface-naming.js';
 import type { DataTableSpec, DataTableSpecModel } from '../../model/data/types.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { MIGRATION_SEQUENCE } from './migration-sequence.js';
+export type { MigrationTextReader } from './t12-surface-base-declared.js';
 
 /** この検証器の ID。 */
 export const VERIFIER_ID = 'T12';
@@ -74,7 +77,8 @@ function t12Finding(args: Omit<Finding, 'verifier' | 'severity'>): Finding {
  * @param usecases 読み込み済みの usecase_spec(公開スキーマの土台の順序が保存点の複合 RPC を見る)
  * @param external 読み込み済みの external_spec(同じく受信の RPC を見る)
  * @param surface 読み込み済みの surface_spec(SQL の公開面の土台と手書きの宣言)
- * @param surfaceBlocked surface_spec を採っているのに渡せない(阻害)。true のとき、surface_spec の宣言に依る判定(権限の migration の宣言が無い等)は出さない(`surface` が無いことを「宣言が無い」と読まない。未選択は従来どおり宣言が無い事実)
+ * @param surfaceBlocked surface_spec を採っているのに渡せない(阻害)。true のとき、surface_spec の宣言に依る判定(権限・土台の宣言が無い等)は出さない(`surface` が無いことを「宣言が無い」と読まない。未選択は従来どおり宣言が無い事実)
+ * @param readMigration migration の置き場から本文を引く読み手(手書きの土台の接地が読む。省略は「どのファイルも無い」)
  * @returns 違反のリスト
  */
 export function verifyDdlMigration(
@@ -86,6 +90,7 @@ export function verifyDdlMigration(
   external?: ExternalSpecModel,
   surface?: SurfaceSpecModel,
   surfaceBlocked = false,
+  readMigration: MigrationTextReader = NO_MIGRATION_TEXT,
 ): Finding[] {
   if (!dataTables.available) return [];
   const findings: Finding[] = [];
@@ -113,14 +118,25 @@ export function verifyDdlMigration(
   const grants = surfaceBlocked ? [] : checkGrantsMigration(declared, dataTables, seen, roots);
   // 後段が SQL の公開面を API として外へ出す能力を持たないなら、公開面の判定(土台・ビュー)は見ない(未対応の報告は実行口が言う)。
   if (platform.surfaceExposure.kind === 'unsupported') return [...findings, ...checkReferences(dataTables), ...grants];
+  const needing = [...surfaceSchemaMigrations(domain, dataTables, usecases, external)].sort((a, b) => a.migration.localeCompare(b.migration));
   return [
     ...findings,
     ...checkReferences(dataTables),
     ...checkSurfaceSpec(declared, dataTables, seen, platform.exposedSchema),
+    ...checkBaseDeclaration({
+      spec: declared.spec,
+      surfaceBlocked,
+      needing,
+      exposedSchema: platform.exposedSchema,
+      baseFunctions: platform.baseFunctions,
+      roots,
+      seen,
+      read: readMigration,
+    }),
     ...grants,
     ...checkSurfaceViewMigrations(domain, dataTables, seen, platform.exposedSchema),
     ...checkSurfaceViewOrder(domain, dataTables),
-    ...checkSurfaceBaseOrder(declared, dataTables, usecases, external),
+    ...checkSurfaceBaseOrder(declared, needing),
   ];
 }
 

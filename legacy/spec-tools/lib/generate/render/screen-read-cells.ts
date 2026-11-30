@@ -12,6 +12,7 @@
 import { TABLE_WORDING } from '../../messages/messages-screen.js';
 import { HEADING_WORDING } from '../../messages/messages-screen-heading.js';
 import { toCamelCase, toPascalCase, tsString } from '../../gen-kit/code-emit.js';
+import { interfaceLines } from '../../gen-kit/member-list-type.js';
 import { RUNTIME_DATETIME_MODULE, RUNTIME_MARKDOWN_VIEW_MODULE, RUNTIME_URL_MODULE } from './runtime-modules.js';
 import type { ReadColumn, ScreenReadPlan } from './screen-read-plan.js';
 import { rowKeyOf } from './screen-read-plan.js';
@@ -149,13 +150,9 @@ export function rowInterfaceLines(plan: ScreenReadPlan): readonly string[] {
     (field) => field !== ROW_KEY_FIELD && !own.some((column) => column.field === field),
   );
   const includes = [...new Set(plan.columns.flatMap((column) => (column.include === undefined ? [] : [column.include])))];
-  return [
-    `/** ${plan.exportName} が受ける行(読みの結果の型。値の型の正は生成 zod の行の型)。 */`,
-    `export interface ${rowInterfaceName(plan)} {`,
+  const members = [
     ...(keyed ? [`  readonly ${rowKeyOf(ROW_KEY_FIELD)}: ${rowTypeName(plan.source)}[${tsString(ROW_KEY_FIELD)}];`] : []),
-    ...own.map(
-      (column) => `  readonly ${rowKeyOf(column.field)}: ${rowTypeName(column.entity)}[${tsString(column.field)}];`,
-    ),
+    ...own.map((column) => `  readonly ${rowKeyOf(column.field)}: ${rowTypeName(column.entity)}[${tsString(column.field)}];`),
     ...extra.map((field) => `  readonly ${rowKeyOf(field)}: ${rowTypeName(plan.source)}[${tsString(field)}];`),
     ...includes.flatMap((include) => {
       const fields = plan.columns.filter((column) => column.include === include);
@@ -167,8 +164,9 @@ export function rowInterfaceLines(plan: ScreenReadPlan): readonly string[] {
         '  } | null;',
       ];
     }),
-    '}',
   ];
+  // 詳細で見せる欄が 0 個(`shows` が無く、読みの射影が `id` と ref だけ)なら行の型は空になる —— 空のオブジェクト型は lint が落とすので補助を通す。
+  return [`/** ${plan.exportName} が受ける行(読みの結果の型。値の型の正は生成 zod の行の型)。 */`, ...interfaceLines(rowInterfaceName(plan), members)];
 }
 
 /** 値を取り出す式(`row.title` / `row.venue?.name`)。 */

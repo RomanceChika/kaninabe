@@ -10,6 +10,12 @@
 /** 引用符つき識別子の中の `""`(引用符 1 文字)を、正規表現の `[^"]+` に載せるための代用の 1 文字。測るときに `"` に戻す。 */
 export const QUOTE_MARK = '\u0001';
 
+/**
+ * ドル引用の開き(`$$` / `$タグ$`)。タグは PostgreSQL の識別子の規則: 先頭は文字か `_`、続きは文字・数字・`_`(`$` は含まない)。
+ * 先頭が数字の `$1$` は引数であってタグではない。
+ */
+const DOLLAR_TAG = /^\$(?:[A-Za-z_\u0080-\uFFFF][\w\u0080-\uFFFF]*)?\$/;
+
 /** 識別子の文字(引用符なしの綴りの途中に現れうる文字)。 */
 const IDENT_CHAR = /[\w$\u0080-\uFFFF]/;
 
@@ -42,7 +48,7 @@ export function normalize(sql: string): string {
       out += read.text;
       index = read.end;
     } else if (char === '$' && !IDENT_CHAR.test(sql[index - 1] ?? ' ')) {
-      const tag = /^\$[A-Za-z_\u0080-\uFFFF]*\$/.exec(sql.slice(index))?.[0];
+      const tag = DOLLAR_TAG.exec(sql.slice(index))?.[0];
       const close = tag === undefined ? -1 : sql.indexOf(tag, index + tag.length);
       if (tag === undefined || close < 0) {
         out += char;

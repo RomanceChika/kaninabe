@@ -3,7 +3,8 @@
  *
  * スキーマの正: surface-spec-writing.md。ここで見るのは**1 ファイルの中で閉じる形**だけである ——
  * 文書 ID が固定値であること・書けるキーが閉じていること・`hand_written_views` の各行が
- * 表と理由を持つこと。宣言と生成物・data_table との突合(宣言できる表か・連番の前後)は
+ * 表と理由を持つこと・`hand_written_base` が migration と理由を持つこと。宣言と生成物・data_table との突合
+ * (宣言できる表か・連番の前後・土台の宣言がどちらか 1 つか)は
  * T12 が別に見る(この器は「読めた形」だけを返す)。
  *
  * 旧い綴り(`doc_type: api_spec` / `api_base_migration`)は受けない(二重受けの期間を作らない)。
@@ -11,10 +12,10 @@
  */
 
 import type { SpecReporter } from '../parse-common.js';
-import { optionalMigrationFile } from '../migration-file.js';
-import { checkDocType, META_FRONTMATTER_KEYS, type ParseResult } from '../parse-common.js';
+import { optionalMigrationFile, requiredMigrationFileList } from '../migration-file.js';
+import { asRecord, checkDocType, META_FRONTMATTER_KEYS, type ParseResult } from '../parse-common.js';
 import { eachRecord, YamlReader } from '../yaml-reader.js';
-import type { HandWrittenViewDecl, SurfaceSpec } from './types.js';
+import type { HandWrittenBaseDecl, HandWrittenViewDecl, SurfaceSpec } from './types.js';
 
 /** 文書 ID(1 プロジェクト 1 枚なので導出元が無く固定)。 */
 export const SURFACE_SPEC_ID = 'surface';
@@ -23,12 +24,16 @@ export const SURFACE_SPEC_ID = 'surface';
 const SPEC_KEYS: readonly string[] = [
   ...META_FRONTMATTER_KEYS,
   'surface_base_migration',
+  'hand_written_base',
   'grants_migration',
   'hand_written_views',
 ];
 
 /** `hand_written_views` の 1 要素に書けるキー。 */
 const VIEW_KEYS: readonly string[] = ['table', 'reason'];
+
+/** `hand_written_base` に書けるキー。 */
+const HAND_BASE_KEYS: readonly string[] = ['migrations', 'reason'];
 
 /** 旧い doc_type と書き直し先。 */
 const RETIRED_DOC_TYPE = 'api_spec';
@@ -53,6 +58,10 @@ const GRANTS_SUGGESTION =
 /** 手書きのビューを宣言するときの直し方。 */
 const VIEW_SUGGESTION =
   'hand_written_views の各行に table(internal: true の data_table)と reason(生成物にできない根拠)を書く';
+
+/** 手書きの土台を宣言するときの直し方。 */
+const HAND_BASE_SUGGESTION =
+  'hand_written_base に migrations(土台を成す手書きの migration のファイル名のリスト。空でない・重複なし)と reason(生成物にしない根拠)を書く';
 
 /** 知らないキーを見つけたときに示す共通の直し方。 */
 function unknownKeyHint(allowed: readonly string[]): string {
@@ -110,12 +119,14 @@ export function parseSurfaceSpec(
     });
   }
   const surfaceBaseMigration = optionalMigrationFile(root, reporter, 'surface_base_migration', BASE_SUGGESTION);
+  const handWrittenBase = parseHandWrittenBase(root, reporter);
   const grantsMigration = optionalMigrationFile(root, reporter, 'grants_migration', GRANTS_SUGGESTION);
 
   return {
     value: {
       id: SURFACE_SPEC_ID,
       ...(surfaceBaseMigration === undefined ? {} : { surfaceBaseMigration }),
+      ...(handWrittenBase === undefined ? {} : { handWrittenBase }),
       ...(grantsMigration === undefined ? {} : { grantsMigration }),
       handWrittenViews: parseHandWrittenViews(root, reporter),
       location: reporter.location(),
@@ -137,4 +148,24 @@ function parseHandWrittenViews(root: YamlReader, reporter: SpecReporter): readon
   });
   reporter.settleRows(items.length, views.length);
   return views;
+}
+
+/** 土台を手書きの migration が持つという宣言を読む(書かれていて読めなければ違反を記録し、落とした宣言として数える)。 */
+function parseHandWrittenBase(root: YamlReader, reporter: SpecReporter): HandWrittenBaseDecl | undefined {
+  if (!root.has('hand_written_base')) return undefined;
+  const record = asRecord(root.raw('hand_written_base'));
+  if (record === null) {
+    reporter.error(root.pointer('hand_written_base'), 'hand_written_base はマッピングで書きます', HAND_BASE_SUGGESTION);
+    reporter.dropRows();
+    return undefined;
+  }
+  const reader = new YamlReader(record, root.pointer('hand_written_base'), reporter);
+  reader.rejectUnknownKeys(HAND_BASE_KEYS, 'hand_written_base', unknownKeyHint(HAND_BASE_KEYS));
+  const migrations = requiredMigrationFileList(reader, reporter, 'migrations', HAND_BASE_SUGGESTION, 'hand_written_base');
+  const reason = reader.requiredString('reason', HAND_BASE_SUGGESTION);
+  if (migrations === null || reason === null) {
+    reporter.dropRows();
+    return undefined;
+  }
+  return { migrations, reason, location: reporter.location(reader.pointer('migrations')) };
 }

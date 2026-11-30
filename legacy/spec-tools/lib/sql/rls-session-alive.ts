@@ -12,8 +12,14 @@
 import { RLS_WORDS } from '../messages/messages-rls.js';
 import type { PlatformProfile } from '../model/product/platform-profile.js';
 import { sessionPolicyName } from '../world/index.js';
-import { SESSION_ALIVE_FUNCTION } from './api-base.js';
+import { SESSION_ALIVE_FUNCTION, type CreationNeeds } from './api-base.js';
 import { exposed } from './platform-sql.js';
+
+/**
+ * ポリシーの作成時に要るもの: `session_alive`(無条件。`buildPolicyMigration` が表ごとに必ず制限ポリシーを出す。
+ * `create policy` は作成時に関数を解決する)。
+ */
+export const POLICY_CREATION_NEEDS: CreationNeeds = { always: [SESSION_ALIVE_FUNCTION], conditional: [] };
 
 /**
  * ログインセッションの生死を要求する**制限ポリシー**(表ごとに 1 本。全ての許可ポリシーと論理積になる)。

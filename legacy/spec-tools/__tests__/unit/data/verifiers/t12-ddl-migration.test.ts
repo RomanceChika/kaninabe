@@ -46,15 +46,17 @@ function table(overrides: TableOverrides = {}): DataTableSpec {
 }
 
 /**
- * 健全な surface_spec(権限の書き出し先を宣言する)。
+ * 健全な surface_spec(土台と権限の書き出し先を宣言する)。
  *
- * `grants_migration` は表を 1 枚でも持つ系では必須なので、表の DDL の判定を見るテストでも
- * 宣言させておく —— 宣言が無いときの指摘そのものは t12-grants.test.ts が実行する。
+ * `grants_migration` は表を 1 枚でも持つ系では必須で、土台の宣言は公開スキーマに生成 migration がある系では必須なので、
+ * 表の DDL の判定を見るテストでも宣言させておく —— 宣言が無いときの指摘そのものは t12-grants.test.ts と
+ * t12-surface-base-declared.test.ts が実行する。
  */
 const surface: SurfaceSpecModel = {
   available: true,
   spec: {
     id: 'surface',
+    surfaceBaseMigration: '20260901000000_api_base.sql',
     grantsMigration: '20260912129999_grants.sql',
     handWrittenViews: [],
     location: { file: 'docs/specs/backend/surface.md' },

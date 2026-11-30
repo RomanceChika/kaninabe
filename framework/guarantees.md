@@ -236,6 +236,12 @@ guarantees:
     status: enforced
     canaries: [TC-FW-WIREID-001, TC-FW-WIREID-002, TC-FW-WIREID-003, TC-FW-WIREID-004, TC-FW-WIREID-005, TC-FW-WIREID-006, TC-FW-WIREID-007, TC-FW-WIREID-008, TC-FW-WIREID-009, TC-FW-WIREID-010, TC-FW-WIREID-011]
     summary: "識別(`WireIdentity`)は非公開の封を持つ値で、手書きのリポジトリの口(`callWithIdentity`)と受信口へ渡す識別を本番で作れるのは、定型(遷移・編集の単行と一括)と受信口だけである。封は値そのものが持つ非公開の欄で、構造が同じ別の値・空のオブジェクト・複製・JSON の往復・Proxy・型の断言・構築子を直に呼んだ値・`Reflect.construct` や継承で作った値は、型としても実行時にも開けない(閉じる側に倒れる)。構築子の型を名指せても、封じる関数の外からは開ける識別を作れず、開ける・封じる別の口は構築子にも prototype にも届く場所に無く、prototype と構築子は書き換えられない。封じるときに、実行者 ID(`null` か空でない文字列)・ロール(空でない文字列の配列。穴のある配列は断る。添字で 1 度ずつ読んだ写しを検査して凍らせ、`Array.prototype[Symbol.iterator]` を書き換えても開く値は変わらない。読むたびに答えが変わる値でも、検査した値だけが開く)・認証の強さ(`single` / `multi` / `null`)を検査する。開ける口(`@kaninabe/runtime/actor/wire`)を import してよいのは adapter の識別の口のファイルだけで、封じる関数は本番の口に出ない。識別の型への断言は、実行時に開けないので害が無い(別の守りは置かない)。テストのためだけの封じる口(`@kaninabe/runtime/testing/identity` の `testIdentity`)が別にあり、これを守るのは型ではなくリンタ規則だけである。リンタ規則 `layer/no-wire-identity-keys` が持つ守りは 3 つ(`p_actor_*` の綴りを adapter の 2 ファイルの外に書く形・`actor/wire` の import・テストの口の import。後者は `@kaninabe/runtime/testing/identity` の指定か、最後の 2 区切りが `actor/testing-seal` の相対の指定を、静的・動的・再輸出・`require` のどれで引いても赤で、免除は無い)で、いずれもこの台帳の見張りテストの置き場の外のテスト(`legacy/spec-tools/__tests__/unit/gates/no-wire-identity-keys.test.ts`)が見るので、canaries には載せない(守りを持たない守りは無く、載せないだけである)。`JSON.stringify` は `{}` を返すので、ログに識別が漏れない。定型は判断に使った実行者 ID と解決済みロールを封じて `persist` に渡し(一括の編集は全対象の共通部分。system 起点は実行者 ID `null`・ロール `[system]`)、受信口は検証が通ったあとに実行者なし・ロールなしの識別を `apply` に渡す。DB の引数に `p_actor_*` を書くのは adapter の 2 ファイル(`identityArgs` と、`usecase.repository.ts` の暫定の例外)だけである。`identityArgs` は、6 つの場合(引数の表に無い関数名・呼び出し側が書いた `p_actor_*`・表に無い引数・対応の無い識別の引数・空のロール・封じていない識別)に、送る前(呼び出し側の値を 1 つも読む前)に断る。呼び出し側の引数は、自分の列挙できる欄と値を 1 度だけ写した写しを検査し、送る引数もその写しだけから作る(列挙のたびに答えが変わる引数でも、検査していない欄は送らない)。この性質は、送る関数(transport)が受け取る引数まで保つ: 封じてから開き、引数を組み立て、送る関数に渡すまでの道は、添字と欄名の代入だけで組み立て、展開構文・反復子・`Object.entries` / `Object.fromEntries`・`Array.prototype` の `map` / `filter` / `concat` / `push` / `some` / `includes` / `indexOf` / `slice` / `flat` に頼らない(adapter のテストが、これらと `Array.prototype[Symbol.iterator]` を敵対的な版に差し替えて確かめる)。それ以外の同じ realm の組み込みの差し替え(`Object.keys`・`Object.defineProperty`・`Reflect` など)は脅威の範囲に入れず、確かめていない。識別なしの `rpc` / `rpcOrThrow` の断りは、これとは別の条件で、**引数ではなく表だけ**で決まる: 表が `p_actor_*` を載せる関数だけを断り、表に無い関数名で識別を取らない関数(ジョブの取り出しなど)は通る。引数の表を渡していない口の `callWithIdentity` / `callWithIdentityOrThrow` は常に断る。4 つの口(`rpc` / `rpcOrThrow` / `callWithIdentity` / `callWithIdentityOrThrow`)の断りは、同期に投げず拒否された Promise で返る(adapter のテスト `identity-args.test.ts` と `handwritten-rpc.test.ts` が見る。この台帳の見張りテストの置き場の外なので、canaries には載せない)。保証の範囲: 連結や変数・`createRequire` の別名で組んだ指定や名前・正規化していない相対の指定(`../actor/./testing-seal`)・外から受けた引数の展開(実行時の拒否が受け持つ)・実行計画の実行器と、`usecase.repository.ts` の口(識別の口を通らず、同じ 2 つの値を自分で書く)・保存点の複合 RPC の口・引数の表(`signatures`)を渡していない口の識別なしの `rpc`(いずれも known-gaps に残す)・テンプレートの役割の関数が返すロールと、製品が渡す `actorId` の正しさ・`assurance` を送ること(まだ送らない)。ASVS V4.1.1"
+  - id: fw_data_api_exposure_closed
+    label: データ API が出すスキーマの集合は公開スキーマ(exposedSchema)の 1 つと等しく、表のデータを別の API で出す拡張は DB に無い
+    enforced_by: [pure_function, db_scenario_test]
+    status: enforced
+    canaries: [TC-FW-EXPOSURE-001, TC-FW-EXPOSURE-002]
+    summary: "隠し列の保護は公開スキーマのビューにしか無く、ほかのスキーマや GraphQL の口は基表を素通りで読む。権限の migration(`grants_migration`)は末尾に公開面の閉世界の節を出す(`lib/sql/exposure-section.ts`): データ API の接続ロールの設定を公開スキーマだけにし、別の API の拡張を `cascade` なしで外し、API に設定とスキーマのキャッシュを読み直させる。節に例外の処理は無く、接続ロールが無い・書き換えられないときは migration が止まる。DB に入れた設定は管理画面と設定ファイルより優先される。期待は `acl-expectations.ts` の `exposureExpectation`(宣言が無い系でも出る)で、製品の parity テストが DB のカタログと突き合わせる。ローカルの設定は H5 が集合の等しさで見る。見張り: 生成 SQL の 3 文と順序・設定の綴りの契約(ユニット)と、実 DB に当てて接続ロールの設定・拡張の有無・実際の API の答え(公開スキーマ以外の指定は PGRST106)を見る統合テスト。本番の API が実際に答える口を確かめる検査はまだ無い(known-gaps)"
 test_cases:
   - id: TC-FW-CLOSURE-001
     type: unit
@@ -981,6 +987,18 @@ test_cases:
     covers: [forbidden]
     spec_ids: [framework-guarantee-catalog]
     implementation: "framework/runtime/src/operation/__tests__/actor/wire-identity.test.ts::ロールは添字で 1 度ずつ読み(開くときは読まない)、Array.prototype の反復を書き換えても封じる値も開く値も変わらない"
+
+  - id: TC-FW-EXPOSURE-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/exposure-section.test.ts::公開面の節は、別の API の拡張を外し・接続ロールの公開スキーマの設定を exposedSchema だけにし・API に読み直させる文を、この順に出す"
+
+  - id: TC-FW-EXPOSURE-002
+    type: integration
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/exposure-closed.integration.test.ts::生成した公開面の節を実 DB に当てると、接続ロールの設定は公開スキーマだけになり、別の API の拡張は消え、API は公開スキーマ以外の指定を拒む"
 
 ---
 

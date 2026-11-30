@@ -211,17 +211,29 @@ surface_migration: 20260923000338_api_view_items.sql
   Postgres の既定(関数の実行権限は `PUBLIC` に開く・表の既定権限に `truncate` が入る)を閉じなければならない。
   能力が無い構成で外れるのは、公開面に依る関数(土台・隠し列の述語)を「呼べる側」に載せることだけである。
 
-- **外へ出すスキーマの全数は `exposedSchema` の 1 つだけである(閉世界)。** 公開スキーマ以外のスキーマ(GraphQL の口など、使っていないもの)を
-  データ API の公開に入れたままにすると、公開面の列の隠し・権限の閉世界を迂回する経路になりうる。ローカルの設定ファイルがその 1 つ以外を外へ出していれば
-  **H5**(認証フロー仕様の群。サインインの方式の突合と同じ検査)が止める。**surface_spec にスキーマ名を書く欄は無い**(正は後段の設定の `exposedSchema` だけで、
-  宣言が 2 つに割れない)。本番側の公開スキーマの設定は、ローカルの設定と運用で揃える([auth-spec-writing.md §`providers`](./auth-spec-writing.md))。
+- **外へ出すスキーマの全数は `exposedSchema` の 1 つである(閉世界。D20)。** ローカルの設定(H5)・DB に入った設定・データ API が実際に答える口のどれでも、
+  出ているスキーマの集合は `{exposedSchema}` と**等しい**(余分も不足も違反)。`surface` の列の隠しは公開スキーマのビューにしか無く
+  (ビューは `security_invoker` なので、`authenticated` は基表全体を `select` できる)、ほかのスキーマや GraphQL の口は隠し列を素通りする。
+  **surface_spec にスキーマ名を書く欄は無い**(正は後段の設定の `exposedSchema` だけで、宣言が 2 つに割れない)。
+- **DB が公開の設定を持つ。** `grants_migration` が末尾に**公開面の閉世界の節**を出す: データ API の接続ロールの設定(Supabase なら `authenticator` の
+  `pgrst.db_schemas`)を公開スキーマだけにし、表のデータを別の API で出す拡張(`pg_graphql`)を外し、API に設定とスキーマのキャッシュを読み直させる。
+  DB に入れた設定は管理画面と設定ファイルより優先されるので、**管理画面に何が見えていても、効いているのは DB の設定である**。公開するスキーマを変えたいときは、
+  管理画面ではなく後段の設定(`exposedSchema`)を変える。管理画面の表示は、この設定が効いている間、実際の公開と食い違いうる(known-gaps)。
+  節の文に例外の処理は無い: ロールが無い・流す役が設定を書き換えられないときは migration が止まる(止まらずに緑で通る道を作らない)。
+  Supabase のロールの前提は表の権限と同じで、`anon` などが無い DB にはこの migration そのものが当たらない。拡張は `drop extension if exists` なので、無ければ何もしない。
+  `cascade` は付けない: 拡張に依る物が DB にあるなら、閉世界の違反として止める。
+- **公開面の節が足されたとき、製品は `grants_migration` の番号を新しくする。** 節が加わる版へ pin を上げると、`grants_migration` の本文が変わるので、
+  `generate:check` は新しい番号にするまで鮮度エラーを出す(適用済みの migration は書き換えない。[migrations.md](../../system/standards/conventions/migrations.md))。
+  番号を新しくして `generate` し、流せば、DB が公開を決める。**実 DB の突合**は、生成される期待表 `acl-expectations.ts` の `exposureExpectation`
+  (接続ロール・設定名・スキーマ・無いべき拡張)を製品の parity テストが DB のカタログと突き合わせる。**本番の API が実際に答える口**を確かめる検査はまだ無い(known-gaps)。
 
 ### 検査
 
 | 検査 | 何を見るか |
 |---|---|
 | **T12** | 上の MUST の全部(名前の形・必須・一意・順序・手書きの宣言の範囲) |
-| **H5** | ローカルの設定が外へ出すスキーマが `exposedSchema` だけであること(サインインの方式の突合と同じ検査。詳細は [auth-spec-writing.md](./auth-spec-writing.md)) |
+| **H5** | ローカルの設定が外へ出すスキーマの集合が `{exposedSchema}` と**等しい**こと(余分も、`schemas = []` のような不足も違反。サインインの方式の突合と同じ検査。詳細は [auth-spec-writing.md](./auth-spec-writing.md)) |
+| **D20**(統合テスト) | DB に入った公開の設定が `exposureExpectation` と一致すること(接続ロールの設定のスキーマの集合が `{exposedSchema}` と等しい・別の API の拡張が無い)。仕組み自身の見張りは `TC-FW-EXPOSURE-001` / `-002` |
 | `generate:check` | 宣言から出ない生成ファイルが残っていないか(**余分エラー**)、宣言した名前のファイルが古くないか(**鮮度エラー**) |
 | `api-parity`(統合テスト) | 実 DB の公開スキーマと生成物の**両方向**の突合 —— ビューの閉世界・列の閉世界・`security_invoker`・述語の実在・関数の閉世界・権限 |
 | 列の見張りテスト(`hidden-columns-masked`) | マスクが**実際に効いている**こと(実際のロールで読んで確かめる) |

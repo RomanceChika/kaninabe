@@ -62,7 +62,8 @@ import { createClient } from '@supabase/supabase-js';
 
 export function createServiceClient() {
   // service_role キーはここから外に出ない
-  return createClient(process.env.SUPABASE_URL ?? '', process.env.SUPABASE_SERVICE_ROLE_KEY ?? '');
+  // 読むスキーマは公開スキーマ(`exposedSchema`)に固定する。指定しないと既定の `public` を指し、閉じた公開面(D20)では PGRST106 で落ちる
+  return createClient(process.env.SUPABASE_URL ?? '', process.env.SUPABASE_SERVICE_ROLE_KEY ?? '', { db: { schema: 'api' } });
 }
 ```
 

@@ -89,7 +89,7 @@ function declaredHelpers(dataTables: DataTableSpecModel): readonly HelperMigrati
 }
 
 /** その表の surface に隠し列の述語が出るか(`fields_hidden` を 1 つでも持つか)。 */
-function hasMaskedColumns(domain: SpecModel, table: DataTableSpec): boolean {
+export function hasMaskedColumns(domain: SpecModel, table: DataTableSpec): boolean {
   if (table.entity === undefined) return false;
   const access = findAccessSpec(domain, table.entity);
   return access !== null && access.fieldsHidden.length > 0;

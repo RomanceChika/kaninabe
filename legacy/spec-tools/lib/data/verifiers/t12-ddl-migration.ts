@@ -118,6 +118,7 @@ export function verifyDdlMigration(
   const grants = surfaceBlocked ? [] : checkGrantsMigration(declared, dataTables, seen, roots);
   // 後段が SQL の公開面を API として外へ出す能力を持たないなら、公開面の判定(土台・ビュー)は見ない(未対応の報告は実行口が言う)。
   if (platform.surfaceExposure.kind === 'unsupported') return [...findings, ...checkReferences(dataTables), ...grants];
+  const needing = [...surfaceSchemaMigrations(domain, dataTables, usecases, external)].sort((a, b) => a.migration.localeCompare(b.migration));
   return [
     ...findings,
     ...checkReferences(dataTables),
@@ -125,7 +126,7 @@ export function verifyDdlMigration(
     ...checkBaseDeclaration({
       spec: declared.spec,
       surfaceBlocked,
-      needing: [...surfaceSchemaMigrations(dataTables, usecases, external)].sort((a, b) => a.migration.localeCompare(b.migration)),
+      needing,
       exposedSchema: platform.exposedSchema,
       baseFunctions: platform.baseFunctions,
       roots,
@@ -135,7 +136,7 @@ export function verifyDdlMigration(
     ...grants,
     ...checkSurfaceViewMigrations(domain, dataTables, seen, platform.exposedSchema),
     ...checkSurfaceViewOrder(domain, dataTables),
-    ...checkSurfaceBaseOrder(declared, dataTables, usecases, external),
+    ...checkSurfaceBaseOrder(declared, needing),
   ];
 }
 

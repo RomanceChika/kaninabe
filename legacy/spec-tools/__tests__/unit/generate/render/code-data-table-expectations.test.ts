@@ -113,9 +113,9 @@ describe('code-data-table-expectations', () => {
     );
 
     // 並びは宣言順なので、関数 1 本ぶんの断片で 3 通りを固定する。
-    expect(content).toContain("name: 'update_entry',\n          args: [],\n          kind: 'rpc',\n          securityDefiner: true,");
-    expect(content).toContain("name: 'fn_definer',\n          args: [],\n          kind: 'trigger',\n          securityDefiner: true,");
-    expect(content).toContain("name: 'fn_invoker',\n          args: [],\n          kind: 'trigger',\n          securityDefiner: false,");
+    expect(content).toContain("name: 'update_entry',\n          args: [],\n          key: 'update_entry()',\n          kind: 'rpc',\n          securityDefiner: true,");
+    expect(content).toContain("name: 'fn_definer',\n          args: [],\n          key: 'fn_definer()',\n          kind: 'trigger',\n          securityDefiner: true,");
+    expect(content).toContain("name: 'fn_invoker',\n          args: [],\n          key: 'fn_invoker()',\n          kind: 'trigger',\n          securityDefiner: false,");
   });
 
   it('トリガが名指す不変条件の前提・条件の語が conditions に写る(名指さないトリガは null。点検 20 回目の後の P3)', () => {
@@ -160,7 +160,7 @@ describe('code-data-table-expectations', () => {
 
   it('設計図が持つ執行点(追記専用のトリガ関数)も本文の md5 を持つ(製品の隔離の門の見張りは md5 の有無で生成物かを読む。点検 D25s3-2)', () => {
     const content = render(dataTableModel([dataTable('domain_events', { internal: true, framework: 'domain_events' })]));
-    expect(content).toMatch(/name: 'reject_domain_events_mutation',\n\s+args: \[\],\n\s+kind: 'trigger',\n\s+securityDefiner: false,\n\s+bodyMd5: '[0-9a-f]{32}',/u);
+    expect(content).toMatch(/name: 'reject_domain_events_mutation',\n\s+args: \[\],\n\s+key: 'reject_domain_events_mutation\(\)',\n\s+kind: 'trigger',\n\s+securityDefiner: false,\n\s+bodyMd5: '[0-9a-f]{32}',/u);
   });
 
   it('data_table が無い環境では何も生成しない', () => {

@@ -28,6 +28,7 @@
 import type { SpecModel } from '../../model/types.js';
 import { usecaseCompositeFunctions } from '../../usecase/composite.js';
 import { inboundRpcFunctions } from '../../inbound/inbound-functions.js';
+import { functionKey } from '../../sql/function-key.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import type { LiteralValue } from '../../gen-kit/code-emit.js';
 import { generatedFile, docComment, generatedHeader, renderLiteral } from '../../gen-kit/code-emit.js';
@@ -58,6 +59,7 @@ export const rpcSignaturesGenerator: DocGenerator = {
           // 宣言する(パーサーが必須にするので、省略を行の列とみなして埋めることは無い)。
           returns: fn.returns ?? 'rows',
           args: [...fn.args],
+          key: functionKey(fn),
           params: [...fn.params],
         };
       }
@@ -79,6 +81,7 @@ export const rpcSignaturesGenerator: DocGenerator = {
         // 生成した複合 RPC(保存点・受信)は jsonb を 1 つ返す(code-usecase-rpc.ts / code-inbound-rpc.ts)。
         returns: 'document',
         args: [...composite.fn.args],
+        key: functionKey(composite.fn),
         params: [...composite.fn.params],
       };
     }
@@ -115,8 +118,10 @@ function renderFile(byName: Readonly<Record<string, LiteralValue>>, specFiles: r
     '   * 接続の方式(PostgREST は JSON を返し、直結のドライバは列を返す)が結果を同じ形に読むための宣言。',
     '   */',
     "  readonly returns: 'rows' | 'scalar' | 'document';",
-    '  /** 引数型の並び(pg_catalog の型名。例: uuid, text, jsonb, "text[]")。 */',
+    '  /** 引数型の並び(仕様に書かれた綴りのまま。別名を含みうる。例: uuid, text, timestamptz, "text[]")。 */',
     '  readonly args: readonly string[];',
+    '  /** 鍵 `name(引数の型の並び)`(PostgreSQL が印字する正準名。実装の範囲の表と期待スキーマ表の鍵と同じ綴り)。結合は `key` で行う。 */',
+    '  readonly key: string;',
     '  /** 引数名の並び(`args` と同じ順)。実 DB の pg_proc.proargnames と突合される。 */',
     '  readonly params: readonly string[];',
     '}',

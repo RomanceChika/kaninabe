@@ -57,6 +57,7 @@ export const DB_GENERATOR_FILES: readonly string[] = [
   'usecase-sql',
   'code-api-expectations',
   'code-data-table-expectations',
+  'code-data-table-functions',
   'code-send-limits',
   'code-lock-expectations',
   'code-data-table-expectation-types',

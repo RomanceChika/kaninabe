@@ -91,6 +91,7 @@ export const FROZEN_FILES: readonly FrozenFile[] = [
   { shape: 'usecase-plans.ts', pattern: /^usecase-plans\.ts$/u, why: '保存点の実行計画(引数の供給元)。書き換えると実行者で埋める引数を入力に替えられる(A10-5)' },
   { shape: 'session-profile.ts', pattern: /^session-profile\.ts$/u, why: 'セッションの写しの欄(claim と actor.{欄} の先読みの正)。書き換えると先読みの役・境界が変わる(A10-5)' },
   { shape: '*-expectations.ts', pattern: /^[a-z][a-z0-9-]*-expectations\.ts$/u, why: '見張りの期待(RLS・ACL・API・data_table・DDL・索引・個人列・構造・RPC・外部連携)。書き換えると見張りが黙る(A10-5)' },
+  { shape: 'implemented-scope.ts', pattern: /^implemented-scope\.ts$/u, why: '実装の範囲の表(構造の突合が範囲を読む正)。書き換えると範囲の外の関数が「在るはず」に、範囲の中が「無いはず」になり、突合が黙る' },
   { shape: 'transition-writes.ts', pattern: /^transition-writes\.ts$/u, why: '遷移が書く列・状態の列の期待。書き換えると遷移の書き込みの見張りが黙る(A10-5)' },
 ];
 

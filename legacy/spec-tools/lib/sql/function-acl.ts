@@ -52,6 +52,7 @@ import { pluralizeEntity } from '../model/table-name.js';
 import type { SpecModel } from '../model/types.js';
 import { apiBaseFunctions, apiBaseGrantees } from './api-base.js';
 import { maskFunctionName, surfacedAggregates } from './api-views.js';
+import { functionKey } from './function-key.js';
 import { callerRoles, endUserRoles, surfaceUnsupportedReason } from './platform-sql.js';
 
 /** 表と補助関数を置くスキーマ(土台以外の関数はここにある)。 */
@@ -64,8 +65,16 @@ const BASE_SCHEMA = 'public';
  * overload(引数の型が違う関数)まで除外に紛れ、面のロールから呼べるまま残る。
  */
 export interface ExecutableFunction {
-  /** `{スキーマ}.{名前}({引数の型の並び})`(`to_regprocedure` が読める字面)。 */
+  /**
+   * `{スキーマ}.{名前}({引数の型の並び})`(`to_regprocedure` が読める字面)。**引数の型は仕様の綴りのまま**で、migration の文面に出る
+   * (綴りを変えると、適用済みの権限の migration の中身が変わる)。
+   */
   readonly identity: string;
+  /**
+   * 生成物どうしを結ぶ鍵(**正準名**・`public.` の修飾なし)。土台以外のスキーマの関数(`api.…`)は修飾を残す。
+   * data_table の関数では実装の範囲の表・期待スキーマ表の `key` と同じ綴りで、migration の文面には出ない。
+   */
+  readonly key: string;
   /** `grant execute` の宛先(閉世界。これ以外のロールは実行できない)。 */
   readonly grantees: readonly string[];
 }
@@ -115,21 +124,24 @@ export function functionAclPlan(input: FunctionAclInput): FunctionAclPlan {
   const { model, tables, platform } = input;
   const exposed = platform.exposedSchema;
   const grantees = apiBaseGrantees(platform);
-  const callable = new Map<string, readonly string[]>();
+  const callable = new Map<string, { readonly grantees: readonly string[]; readonly key: string }>();
   // 公開面に依る部品(土台の関数・隠し列の述語)は、後段が公開面を外へ出す構成でだけ作られる。作られない構成で
   // 呼べる側に載せると、同じ署名の手書きの関数が閉世界の外から呼べる口になるので載せない。
   const surfaced = surfaceUnsupportedReason(platform) === null;
-  for (const fn of surfaced ? apiBaseFunctions(platform) : []) callable.set(`${exposed}.${fn.name}()`, grantees);
+  for (const fn of surfaced ? apiBaseFunctions(platform) : []) callable.set(`${exposed}.${fn.name}()`, { grantees, key: `${exposed}.${fn.name}()` });
   for (const { access, entity } of surfaced ? surfacedAggregates(model) : []) {
     const table = entity.table ?? pluralizeEntity(entity.entity);
     for (const field of access.fieldsHidden) {
       // 述語の引数は対象の行(表の行型)である。
-      callable.set(`${exposed}.${maskFunctionName(table, field.field)}(${BASE_SCHEMA}.${table})`, callerRoles(platform));
+      {
+        const identity = `${exposed}.${maskFunctionName(table, field.field)}(${BASE_SCHEMA}.${table})`;
+        callable.set(identity, { grantees: callerRoles(platform), key: identity });
+      }
     }
   }
   for (const table of tables) {
     for (const fn of table.functions) {
-      if (fn.kind === 'helper') callable.set(`${BASE_SCHEMA}.${fn.name}(${fn.args.join(', ')})`, callerRoles(platform));
+      if (fn.kind === 'helper') callable.set(`${BASE_SCHEMA}.${fn.name}(${fn.args.join(', ')})`, { grantees: callerRoles(platform), key: functionKey(fn) });
     }
   }
   return {
@@ -137,7 +149,7 @@ export function functionAclPlan(input: FunctionAclInput): FunctionAclPlan {
     revokeFrom: endUserRoles(platform),
     callable: [...callable.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([identity, to]) => ({ identity, grantees: to })),
+      .map(([identity, entry]) => ({ identity, key: entry.key, grantees: entry.grantees })),
     requiredCreators: platform.functionCreators.flatMap((creator) => (creator.handling === 'migration' ? [creator.role] : [])),
     externalCreators: platform.functionCreators.flatMap((creator) =>
       creator.handling === 'external' ? [{ role: creator.role, reason: creator.reason }] : [],

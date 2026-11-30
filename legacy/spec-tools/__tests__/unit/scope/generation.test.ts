@@ -15,6 +15,7 @@
  *   ⑥ 生成が頼る辺(`requires`)が範囲の外なら、両方の id を名指す error(検査 ID C33)
  *   ⑦ 範囲の外の生成物がすでに木にあれば error(消さない)
  *   ⑧ 要約は種類と件数だけ(id は書かない)
+ *   ⑩ 範囲の中かの答え(`ownerScopeTest`)は 1 本: file を落とす判断も、生成物 `implemented-scope.ts` の「範囲の中」も、これを読む
  *   ⑨ 組み立ての入口 `composeGenerationScope` が、`generate`(CLI)と通し実行の**唯一の呼び口**: 印の契約はキーの有無に関わらず見て、
  *      キーが無ければ入力と同じ map を返し、キーがあれば絞って頼る辺を見る(印の誤りと頼る辺の error は throw)
  */
@@ -35,6 +36,7 @@ import {
   GeneratorMarkError,
   generationDependencyFindings,
   outOfScopePresent,
+  ownerScopeTest,
   supportNeeded,
 } from '../../../lib/scope/generation.js';
 import { generationRootsOf } from '../../../lib/scope/generation-marks.js';
@@ -827,5 +829,38 @@ describe('組み立ての入口(composeGenerationScope)— generate と通し実
 
   it('頼る辺の error は GeneratorMarkError ではない(別の種類)', () => {
     expect(() => composeGenerationScope(defense(), only('guarantee-catalog'), UNIVERSE, DECLARED)).not.toThrow(GeneratorMarkError);
+  });
+});
+
+describe('ownerScopeTest — 持ち主が範囲の中か(範囲を決める唯一の場所)', () => {
+  it('宣言が無ければ、どの持ち主も範囲の中(一覧に無い持ち主も)', () => {
+    const inScope = ownerScopeTest({ declared: false }, UNIVERSE);
+
+    expect([CHECKOUT, ITEMS, GHOST].map(inScope)).toEqual([true, true, true]);
+  });
+
+  it('implemented: [] なら、一覧にある持ち主は全部が範囲の外。一覧に無い持ち主だけは範囲の中として扱う(file を落とす規則と同じ)', () => {
+    const inScope = ownerScopeTest({ declared: true, ids: [] }, UNIVERSE);
+
+    expect([CHECKOUT, RETURN, ITEM_LIST, ITEMS].map(inScope)).toEqual([false, false, false, false]);
+    expect(inScope(GHOST)).toBe(true);
+  });
+
+  it('一部の宣言: 宣言した id の持ち主だけが範囲の中。判断は id の一致で、種類は一覧との照合にだけ使う', () => {
+    const inScope = ownerScopeTest({ declared: true, ids: [CHECKOUT.id, ITEMS.id] }, UNIVERSE);
+
+    expect([CHECKOUT, RETURN, ITEMS, ITEM_LIST].map(inScope)).toEqual([true, false, true, false]);
+  });
+
+  it('file を落とす判断と同じ答え: 持ち主が範囲の外のものだけが落ちる', () => {
+    const scope: ProductImplemented = { declared: true, ids: [CHECKOUT.id] };
+    const inScope = ownerScopeTest(scope, UNIVERSE);
+    const files = new Map<string, readonly FileSection[]>(
+      [CHECKOUT, RETURN].map((owner) => [`app/src/${owner.id}.ts`, [ownedBy(owner, { file: `app/src/${owner.id}.ts`, content: 'x' })]] as const),
+    );
+
+    const filtered = filterGeneratedByScope(files, scope, UNIVERSE, generationRootsOf(DECLARED));
+
+    expect([CHECKOUT, RETURN].filter((owner) => !inScope(owner)).map((owner) => `app/src/${owner.id}.ts`)).toEqual(filtered.dropped);
   });
 });

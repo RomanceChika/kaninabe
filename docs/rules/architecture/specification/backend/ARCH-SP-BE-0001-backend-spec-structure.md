@@ -1570,7 +1570,7 @@ K1 が仕様の側から実装のソースを見に行くことで輪が閉じ�
 この文書に出てくる `docs/specs/backend/…` / `supabase/migrations/…` / `app/src/…` は、**題材の製品がいま宣言している値を当てはめた表記**である。木そのものの位置はリポジトリ直下の `product.md`（`doc_type: product_roots`）が宣言し、検査器・生成器はその宣言だけを読む（散文の正は [placement_policy](../../../meta/standards/placement_policy.md)「根は製品が宣言する」）。
 
 - **`ddl_migration` / `policies_migration` / `surface_migration` / `grants_migration` などの宣言に書くのはファイル名だけ**である。置き場（`roots.migrations`）は宣言が持つので、仕様側にディレクトリを書かない。
-- **テーブル仕様が名指す生成物の置き場も同じ**。期待表（`data-table-expectations.ts` ほか）は `roots.generated` の中に出る。
+- **テーブル仕様が名指す生成物の置き場も同じ**。期待表（`data-table-expectations.ts` ほか）は `roots.generated` の中に出る。範囲を宣言した製品（`product.md` の `implemented`）のために、実装の範囲の表（`implemented-scope.ts`）も同じ置き場に出る。表ごとの突合と関数の閉世界は、範囲を `product.md` から読み直さずこの表から読む（手書きのもの —— 手書きの本文を持つ関数・手書きの CHECK・設計図の無い表・手書きのビュー —— だけが範囲で在る・無いが決まり、構造の突合の `it` は全部の表を回す。[開発の流れ「生成と範囲」](../../../process/common/development-flow.md)）。
 - 実装の木を持たない製品（仕様だけ・別スタック）では、実装との突合を行う検査（T3 の `@tc` 突合・J2 の Cron 登録・X1 のアダプタ）が**エラーにならず飛ぶ**。
 
 ### 3 種の仕様の役割分担

@@ -15,6 +15,12 @@ import { TEST_ROOTS } from './product-roots.js';
 /** 関門を持たない(読込済みの空の)関門の入力の状態。`GenerateContext.gates` は必須で、関門に依らないテストはこれを渡す。 */
 export const NO_GATES = loadedGates([]);
 
+/**
+ * 範囲を宣言しない文脈の範囲の決定(キーが無い = 全部が範囲の中)。`GenerateContext.implementedScope` は省略できない
+ * (省略すると範囲の表の生成器が前提の失敗で止まる)ので、全部の生成器を回すテストはこれを明示して載せる。
+ */
+export const UNSCOPED: NonNullable<GenerateContext['implementedScope']> = { implemented: { declared: false }, owners: [] };
+
 /** 全ジェネレーターテストで共有してよい(状態を持たない)。 */
 export const GEN_CTX: GenerateContext = { guards: createGuardServices(), roots: TEST_ROOTS, platform: TEST_PLATFORM, layout: TEST_LAYOUT, gates: NO_GATES };
 

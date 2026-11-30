@@ -140,7 +140,11 @@ function renderFile(
  */
 function functionExpectations(functions: FunctionAclPlan, platform: PlatformProfile, migration: string | undefined): readonly string[] {
   const executors: Record<string, LiteralValue> = {};
-  for (const fn of functions.callable) executors[fn.identity] = [...fn.grantees];
+  const executorKeys: Record<string, LiteralValue> = {};
+  for (const fn of functions.callable) {
+    executors[fn.identity] = [...fn.grantees];
+    executorKeys[fn.identity] = fn.key;
+  }
   return [
     docComment([
       '関数の実行権限の閉世界の入力(ddl-parity ではなく function-acl-parity が読む)。',
@@ -176,6 +180,14 @@ function functionExpectations(functions: FunctionAclPlan, platform: PlatformProf
     '',
     'export const functionExecutors: Readonly<Record<string, readonly string[]>> =',
     `  ${frozen(renderLiteral(executors, 1))};`,
+    '',
+    docComment([
+      '`functionExecutors` の識別(`identity`)→ 鍵。識別は migration の文面に出る綴り(引数の型は仕様のまま)で、鍵は生成物どうしを結ぶ綴り',
+      '(正準名・`public.` の修飾なし。データ表の関数では期待スキーマ表の `key` と実装の範囲の表の鍵と同じ。土台以外のスキーマの関数は修飾を残す)。',
+      '結合は鍵で行い、消費側は型名を自分で正規化しない。',
+    ]),
+    'export const functionExecutorKeys: Readonly<Record<string, string>> =',
+    `  ${frozen(renderLiteral(executorKeys, 1))};`,
     '',
     docComment([
       'sequence の権限の閉世界の入力(sequence-acl-parity が読む。点検 3 回目 A3-6)。',

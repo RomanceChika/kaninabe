@@ -89,13 +89,27 @@ function ownersOfSections(sections: readonly ScopedSection[]): ScopeOwner[] {
   return [...owners.values()];
 }
 
+/**
+ * 持ち主が範囲の中かを答える関数を作る(**範囲の中かを決める唯一の場所**。file を落とす判断も、生成物 `implemented-scope.ts` の「範囲の中」も、これを読む)。
+ * 宣言が無ければ全部が範囲の中。あれば、持ち主の一覧にある持ち主だけが宣言した id との一致で決まり、一覧に無い持ち主は範囲の中として扱う。
+ *
+ * @param scope 製品の宣言
+ * @param universe 持ち主の一覧
+ * @returns 持ち主が範囲の中なら true
+ */
+export function ownerScopeTest(scope: ProductImplemented, universe: readonly ScopeOwner[]): (owner: ScopeOwner) => boolean {
+  if (!scope.declared) return () => true;
+  const ids = new Set(scope.ids);
+  const known = new Set(universe.map(ownerKey));
+  return (owner) => !known.has(ownerKey(owner)) || ids.has(owner.id);
+}
+
 /** この file を落とすか(絞る木の file の、印の形に従う。印の契約は確かめ済み)。 */
-function shouldDrop(sections: readonly ScopedSection[], scope: { readonly ids: readonly string[] }, universe: readonly ScopeOwner[], known: ReadonlySet<string>): boolean {
+function shouldDrop(sections: readonly ScopedSection[], scope: { readonly ids: readonly string[] }, universe: readonly ScopeOwner[], inScope: (owner: ScopeOwner) => boolean): boolean {
   const mark = sections[0]?.scope;
   if (mark === undefined || 'ownerless' in mark) return false;
   if ('supports' in mark) return !supportNeeded(mark.supports, { declared: true, ids: scope.ids }, universe);
-  const ids = new Set(scope.ids);
-  return mark.owned.every((owner) => known.has(ownerKey(owner)) && !ids.has(owner.id));
+  return mark.owned.every((owner) => !inScope(owner));
 }
 
 /** 範囲の報告(範囲の外の持ち主を、一覧から種類ごとに数える)。 */
@@ -129,11 +143,11 @@ export function filterGeneratedByScope<S extends ScopedSection>(
 ): FilteredGeneration<S> {
   assertMarkContract(byFile, roots);
   if (!scope.declared) return { kept: byFile, dropped: [], report: null };
-  const known = new Set(universe.map(ownerKey));
+  const inScope = ownerScopeTest(scope, universe);
   const kept = new Map<string, readonly S[]>();
   const droppedFiles: string[] = [];
   for (const [file, sections] of byFile) {
-    if (inScopedTree(file, roots) && shouldDrop(sections, scope, universe, known)) droppedFiles.push(file);
+    if (inScopedTree(file, roots) && shouldDrop(sections, scope, universe, inScope)) droppedFiles.push(file);
     else kept.set(file, sections);
   }
   return { kept, dropped: droppedFiles, report: reportOf(scope, universe, droppedFiles.length) };

@@ -26,7 +26,7 @@ import { screenSpec, type ComponentInit } from '../helpers/screen-builder.js';
 import { TEST_BODY_MODULES, TEST_LAYOUT, TEST_PLATFORM } from '../helpers/platform.js';
 import { TEST_ROOTS } from '../helpers/product-roots.js';
 import { dataTable, dataTableModel } from '../helpers/data-builder.js';
-import { GEN_CTX, NO_GATES } from '../helpers/generate-context.js';
+import { GEN_CTX, NO_GATES, UNSCOPED } from '../helpers/generate-context.js';
 import { testGenerators } from '../helpers/generators.js';
 import { specModel } from '../helpers/model-builder.js';
 import { runSampleSystem } from './harness.js';
@@ -77,7 +77,7 @@ describe('空のオブジェクト型の走査(仕組み自身)', () => {
 
 describe('全ジェネレーターを空のカタログで回しても、空のオブジェクト型は出ない', () => {
   it('仕様が空(集約も宣言も無い)で data_table が 1 枚だけの最小の製品。出た生成物の全部に規則を当てて 0 件、投げる生成器も 0', () => {
-    const ctx = { ...GEN_CTX, dataTables: dataTableModel([dataTable('jobs', { internal: true })]) };
+    const ctx = { ...GEN_CTX, implementedScope: UNSCOPED, dataTables: dataTableModel([dataTable('jobs', { internal: true })]) };
     const files = new Map<string, string>();
     const threw: string[] = [];
     for (const generator of testGenerators()) {
@@ -111,6 +111,7 @@ function onlyIdAndRefContext(components: readonly ComponentInit[]): GenerateCont
     platform: TEST_PLATFORM,
     layout: TEST_LAYOUT,
     gates: NO_GATES,
+    implementedScope: UNSCOPED,
     queries: {
       available: true,
       queries: [

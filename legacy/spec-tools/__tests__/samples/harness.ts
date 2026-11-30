@@ -1000,7 +1000,9 @@ function generate(
   const inputs = readInputs(root, roots);
   // 章の描き方・仕様の生テキスト・検証の警告の載せ方は CLI と同じ 1 本(completeGenerateContext)。
   // 通し実行が実 CLI と違う章の描き方で緑になる穴を作らないため、2 周回さず 1 周で書き出しと検査の両方を見る。
-  const ctx = completeGenerateContext(root, roots, TEST_PLATFORM, TEST_LAYOUT, model, inputs, findings, mutationReportOfContext, undefined, extensionLedger);
+  // 範囲の決定(`implemented` と持ち主の一覧)も CLI と同じ 2 つを文脈に載せる(生成物 `implemented-scope.ts` に写る)。
+  const completed = completeGenerateContext(root, roots, TEST_PLATFORM, TEST_LAYOUT, model, inputs, findings, mutationReportOfContext, undefined, extensionLedger);
+  const ctx: GenerateContext = { ...completed, implementedScope: { implemented: scope.implemented, owners: scope.owners } };
 
   const owners = new Map<string, Set<string>>();
   const byFile = sectionsByFile(model, ctx, owners);

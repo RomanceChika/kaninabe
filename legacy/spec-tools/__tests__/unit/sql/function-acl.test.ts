@@ -91,6 +91,25 @@ describe('関数の実行権限の計画(面のロールから呼んでよい関
     expect(identities).toContain('public.is_staff(uuid)');
     expect(identities).not.toContain('public.is_staff()');
   });
+
+  it('識別は仕様の綴りのまま(migration の文面に出る)で、結合の鍵だけが正準名。権限の migration の字面はこの枝の前と同じ', () => {
+    const aliased = functionAclPlan({
+      model: DOMAIN,
+      tables: [dataTable('members', { functions: [{ name: 'seen_since', args: ['uuid', 'timestamptz', 'int'], params: [], kind: 'helper', alsoWrites: [] }] })],
+      platform: TEST_PLATFORM,
+    });
+
+    const entry = aliased.callable.find((fn) => fn.identity.startsWith('public.seen_since'));
+
+    expect(entry?.identity).toBe('public.seen_since(uuid, timestamptz, int)');
+    expect(entry?.key).toBe('seen_since(uuid, timestamp with time zone, integer)');
+    // 文面は、この枝の前に出ていたものと 1 字も変わらない(適用済みの権限の migration を動かさない)
+    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM), aliased)).toContain("'public.seen_since(uuid, timestamptz, int)'");
+    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM), aliased)).not.toContain('timestamp with time zone');
+    // 土台の関数と述語の鍵は識別と同じ(別名を持たない)
+    const api = aliased.callable.filter((fn) => fn.identity.startsWith('api.'));
+    expect(api.filter((fn) => fn.key !== fn.identity)).toEqual([]);
+  });
 });
 
 describe('関数の実行権限の migration の節', () => {

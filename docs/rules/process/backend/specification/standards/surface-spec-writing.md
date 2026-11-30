@@ -97,7 +97,18 @@ hand_written_views:
   仕様が宣言する側は事実を言うだけで、T12 は**読める範囲で接地**する(T12):
   ①一覧の各ファイルが migration の置き場に実在する(migration の置き場が無い構成では、手書きの形は常に error)
   ②各ファイルの名前が生成 migration の名前でない
-  ③各ファイルの連番が、公開スキーマに関数・ビューを作るどの生成 migration よりも前(ファイルごとに見て、遅れているファイルを名指す)
+  ③各ファイルの連番は、**そのファイルが作るものごとに**見る(遅れているファイルと相手を名指す)。スキーマを作るファイルは、公開スキーマに
+  関数・ビューを作る**どの**生成 migration よりも前。土台の関数 F を作るファイルは、**作成時に F を要る**生成 migration より前
+  (ほかの生成 migration より後でよい)。作成時に解決されるのは `create policy`(`session_alive`)と、`language sql` の本体・ビュー
+  (隠し列を持つビューが呼ぶ `is_end_user`、実行者の行で絞る述語が呼ぶ `actor_id`)で、plpgsql の本体(定型 RPC・保存点の複合 RPC・受信の
+  RPC)は実行時に解決されるのでスキーマだけを要る。だから、旧い土台(スキーマと関数 2 本)・適用済みの RPC・後から足した `session_alive` の
+  新しいファイル・採番し直したポリシー、という歴史をそのまま宣言できる(適用済みの RPC を同じ中身で採番し直す必要はない)。
+  「何を作成時に要るか」の正は**種類ごとにビルダーの隣にある宣言**(定型 RPC は `RPC_CREATION_NEEDS`・ポリシーは `POLICY_CREATION_NEEDS`・
+  ビューは `viewCreationNeeds`・保存点は `SAVE_POINT_CREATION_NEEDS`・受信は `INBOUND_CREATION_NEEDS`)で、T12 に手書きの表は無い。
+  宣言が実際の生成 SQL と合うことは、6 題材の生成 SQL との突合(`creation-needs-parity`)が固定する(無条件の宣言は実測と一致・
+  ビューの `actor_id` だけは仕様次第なので上限としてだけ宣言する。その上限が締め出すのは、`actor_id` を後から足した歴史で、隠し列を持つが
+  実行者の行で絞らない述語のビューが、その前に適用済みの場合だけである)。生成する土台(a)は 1 枚に全部が入るので、従来どおりスキーマを要る
+  どの生成 migration よりも前
   ④一覧の本文の**和集合**が、**最上位の文として**公開スキーマを作る(`create schema` が `{公開スキーマ}` を作る)
   ⑤和集合が、生成 migration が呼ぶ**土台の関数の全部**(`actor_id` / `is_end_user` / `session_alive`。名前の正は
   `apiBaseFunctions(platform)` の 1 か所)を、**スキーマ修飾した** `create [or replace] function {公開スキーマ}.{名前}(` で作る

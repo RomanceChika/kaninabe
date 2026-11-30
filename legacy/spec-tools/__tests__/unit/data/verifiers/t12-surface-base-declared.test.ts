@@ -18,7 +18,7 @@ import { verifyDdlMigration, type MigrationTextReader } from '../../../../lib/da
 import type { HandWrittenBaseDecl, SurfaceSpecModel } from '../../../../lib/model/surface/types.js';
 import { dataTable, dataTableModel } from '../../../helpers/data-builder.js';
 import { aggregate, entitySpec, field, specModel } from '../../../helpers/model-builder.js';
-import { accessSpec } from '../../../helpers/model-builder-v8plus.js';
+import { accessSpec, fieldHiddenRule } from '../../../helpers/model-builder-v8plus.js';
 import type { DataTableSpec } from '../../../../lib/model/data/types.js';
 import type { SpecModel } from '../../../../lib/model/types.js';
 import { apiBaseFunctions } from '../../../../lib/sql/api-base.js';
@@ -104,10 +104,15 @@ const SCHEMA_FILE = { '20260901000000_api_schema.sql': baseText() };
 function run(
   tables: readonly DataTableSpec[],
   surface: SurfaceSpecModel | undefined,
-  options: { readonly blocked?: boolean; readonly read?: MigrationTextReader; readonly platform?: ReturnType<typeof surfacePlatform> } = {},
+  options: {
+    readonly blocked?: boolean;
+    readonly read?: MigrationTextReader;
+    readonly platform?: ReturnType<typeof surfacePlatform>;
+    readonly domain?: SpecModel;
+  } = {},
 ) {
   return verifyDdlMigration(
-    domain,
+    options.domain ?? domain,
     dataTableModel(tables),
     TEST_ROOTS,
     options.platform ?? surfacePlatform(),
@@ -224,13 +229,13 @@ describe('T12 公開スキーマの土台: (b) hand_written_base を読める範
     ]);
   });
 
-  it('連番が生成 migration より後なら error。相手は一番早い 1 本だけを名指し、件数を添える', () => {
+  it('スキーマを作るファイルが生成 migration より後なら error。相手は一番早い 1 本だけを名指し、件数を添える', () => {
     const found = run([tableWithRpc()], surfaceModel({ hand: { migrations: ['20260913000000_api_schema.sql'] } }), {
       read: files({ '20260913000000_api_schema.sql': baseText() }),
     });
     expect(messages(found)).toEqual([
       `hand_written_base の migration 20260913000000_api_schema.sql が ${RPC}(function insert_booking)より後に当たります` +
-        '(公開スキーマに関数・ビューを作る生成 migration 2 本より後)',
+        '(このファイルは公開スキーマ api を作る。公開スキーマを要る生成 migration 2 本より前でなければならない)',
     ]);
   });
 
@@ -381,16 +386,6 @@ describe('T12 公開スキーマの土台: (b) は土台を複数の手書き mi
     expect(run([tableWithRpc()], split(), { read: files({ [FIRST]: firstFile, [SECOND]: secondFile }) })).toEqual([]);
   });
 
-  it('2 つ目が、スキーマを要る生成 migration より後なら、そのファイルを名指した error 1 件(連番は 1 つずつ見る)', () => {
-    const late = '20260913000000_api_session_alive.sql';
-    const found = run([tableWithRpc()], split(late), { read: files({ [FIRST]: firstFile, [late]: secondFile }) });
-    expect(messages(found)).toEqual([
-      `hand_written_base の migration ${late} が ${RPC}(function insert_booking)より後に当たります` +
-        '(公開スキーマに関数・ビューを作る生成 migration 2 本より後)',
-    ]);
-    expect(found[0]).toMatchObject({ location: { pointer: 'hand_written_base.migrations[1]' } });
-  });
-
   it('何も作らない(スキーマも土台の関数も)ファイルが混ざっていたら、そのファイルを名指した error 1 件(一覧は無関係なファイルの置き場ではない)', () => {
     const found = run([table()], split(), { read: files({ [FIRST]: baseText(), [SECOND]: 'select 1;' }) });
     expect(messages(found)).toEqual([`hand_written_base の migration ${SECOND} は公開スキーマも土台の関数も作っていません`]);
@@ -415,6 +410,77 @@ describe('T12 公開スキーマの土台: (b) は土台を複数の手書き mi
   it('一覧のファイルが生成 migration の名前なら、そのファイルを名指した error 1 件', () => {
     const found = run([table()], surfaceModel({ hand: { migrations: [FIRST, VIEW] } }), { read: files({ [FIRST]: baseText(), [VIEW]: baseText() }) });
     expect(messages(found)).toEqual([`hand_written_base の migration ${VIEW} は生成 migration(table bookings の surface_migration)の名前です`]);
+  });
+});
+
+describe('T12 公開スキーマの土台: (b) の連番は、各ファイルが作るものと、生成 migration が作成時に要るものとで見る', () => {
+  // 作成時に解決されるのは `create policy`(session_alive)と `language sql` の述語・ビュー(is_end_user / actor_id)。plpgsql の本体
+  // (rpc・保存点・受信)は実行時に解決されるので、スキーマだけを要る。
+  const FIRST = '20260901000000_api_schema.sql';
+  const POLICIES = '20261202000000_policies_bookings.sql';
+  const fn = (name: string): string => `create function api.${name}() returns text language sql as $$ select 1 $$;`;
+  const [ACTOR, END_USER, ALIVE] = BASE_FUNCTIONS as [string, string, string];
+  /** 旧い土台: スキーマと 2 本の関数(session_alive はまだ無い)。 */
+  const oldBase = ['create schema api;', fn(ACTOR), fn(END_USER)].join('\n');
+  /** 公開スキーマの RPC(plpgsql。スキーマだけを要る)と、ポリシー(session_alive を作成時に要る)を持つ表。 */
+  const withPolicies = (): DataTableSpec => ({ ...tableWithRpc(), policiesMigration: POLICIES });
+  const late = (fileName: string, text: string, tables: readonly DataTableSpec[] = [withPolicies()]) =>
+    run(tables, surfaceModel({ hand: { migrations: [FIRST, fileName] } }), { read: files({ [FIRST]: oldBase, [fileName]: text }) });
+  const lateMessage = (file: string, first: string, origin: string, piece: string, count: number, need: string): string =>
+    `hand_written_base の migration ${file} が ${first}(${origin})より後に当たります(このファイルは${piece}を作る。${need} ${count} 本より前でなければならない)`;
+  const FN_NEED = '作成時にそれを呼ぶ生成 migration';
+  const fnPiece = (name: string): string => ` ${'api'}.${name}() `;
+
+  it('関数のファイルが RPC より後でポリシーより前なら健全(適用済みの RPC を採番し直さずに、足りない関数を足せる)', () => {
+    expect(late('20261201000000_api_session_alive.sql', fn(ALIVE))).toEqual([]);
+  });
+
+  it('session_alive のファイルがポリシーより後なら、ファイル・関数・ポリシーの migration を名指した error 1 件', () => {
+    const file = '20261203000000_api_session_alive.sql';
+    const found = late(file, fn(ALIVE));
+    expect(messages(found)).toEqual([
+      lateMessage(file, POLICIES, 'table bookings の policies_migration', fnPiece(ALIVE), 1, FN_NEED),
+    ]);
+    expect(found[0]).toMatchObject({ location: { pointer: 'hand_written_base.migrations[1]' } });
+  });
+
+  it('スキーマのファイルが RPC より後なら error(スキーマは、スキーマを要る生成 migration の全部より前)', () => {
+    const schemaLate = '20260913000000_api_schema.sql';
+    const found = run([tableWithRpc()], surfaceModel({ hand: { migrations: [schemaLate] } }), { read: files({ [schemaLate]: baseText() }) });
+    expect(messages(found)).toEqual([lateMessage(schemaLate, RPC, 'function insert_booking', '公開スキーマ api ', 2, '公開スキーマを要る生成 migration')]);
+  });
+
+  it('関数を 2 本作るファイルは、1 本ずつ見る(両方が遅れれば 2 件。片方だけなら 1 件)', () => {
+    const maskedDomain = specModel([
+      aggregate('booking', {
+        entity: entitySpec('booking', { fields: [field('id', { kind: 'uuid' }), field('note', { kind: 'string' })] }),
+        access: accessSpec('booking', { fieldsHidden: [fieldHiddenRule('note', ['guest'])] }),
+      }),
+    ]);
+    const viewsAndPolicies = (): DataTableSpec => ({ ...withPolicies(), surfaceMigration: '20261100000000_api_view_bookings.sql' });
+    const two = '20261203000000_api_more.sql';
+    const base = ['create schema api;', fn(ACTOR)].join('\n');
+    const both = run([viewsAndPolicies()], surfaceModel({ hand: { migrations: [FIRST, two] } }), {
+      domain: maskedDomain,
+      read: files({ [FIRST]: base, [two]: [fn(END_USER), fn(ALIVE)].join('\n') }),
+    });
+    expect(messages(both)).toEqual([
+      lateMessage(two, '20261100000000_api_view_bookings.sql', 'table bookings の surface_migration', fnPiece(END_USER), 1, FN_NEED),
+      lateMessage(two, POLICIES, 'table bookings の policies_migration', fnPiece(ALIVE), 1, FN_NEED),
+    ]);
+    const onlyOne = '20261150000000_api_more.sql';
+    const partial = run([viewsAndPolicies()], surfaceModel({ hand: { migrations: [FIRST, onlyOne] } }), {
+      domain: maskedDomain,
+      read: files({ [FIRST]: base, [onlyOne]: [fn(END_USER), fn(ALIVE)].join('\n') }),
+    });
+    expect(messages(partial)).toEqual([
+      lateMessage(onlyOne, '20261100000000_api_view_bookings.sql', 'table bookings の surface_migration', fnPiece(END_USER), 1, FN_NEED),
+    ]);
+  });
+
+  it('隠し列の無い表のビューは土台の関数を作成時に要らないので、関数のファイルがビューより後でも健全', () => {
+    const viewFirst = withPolicies();
+    expect(late('20261201000000_api_session_alive.sql', fn(ALIVE), [viewFirst])).toEqual([]);
   });
 });
 

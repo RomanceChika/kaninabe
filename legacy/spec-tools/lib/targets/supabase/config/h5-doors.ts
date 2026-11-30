@@ -145,7 +145,7 @@ export function exposureResult(scope: Scope): ScopeResult {
         message: `${file} の ${where} で ${schema} が外へ出ています(${written === undefined ? '書かれておらず、既定で出ます' : '書かれています'})が、外へ出してよいスキーマは仕様の公開面の ${allowed} だけです`,
         suggestion:
           `${where} を ["${allowed}"] だけにして ${schema} を外す(使っていないスキーマの口は、公開面の列の隠し・権限の閉世界を迂回する経路になりうる)。` +
-          '本番の設定(管理画面のデータ API の公開スキーマ)にも同じ設定を揃える',
+          '本番が実際に出すスキーマは、権限の migration の末尾の節(生成物)が DB の設定として公開スキーマだけにする(管理画面の値より優先される)ので、管理画面を揃える必要は無い。この検査が見るのは設定ファイルだけ',
         counterexample: { schema, allowed },
       }),
     );

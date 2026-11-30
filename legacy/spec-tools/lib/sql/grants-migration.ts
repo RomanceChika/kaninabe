@@ -90,6 +90,9 @@ export function grantPlans(tables: readonly DataTableSpec[], profile: PlatformPr
     }));
 }
 
+/** 公開面の閉世界の節を付けないことの明示(省略はできない。生成器は設定を渡す)。 */
+export const NO_EXPOSURE_SECTION = 'no-exposure-section';
+
 /**
  * 特権ロールの権限の migration を組み立てる。
  *
@@ -102,14 +105,14 @@ export function grantPlans(tables: readonly DataTableSpec[], profile: PlatformPr
  *
  * @param plans 表ごとの権限の計画
  * @param functions 関数の実行権限の計画(無ければ関数の節は出ない)
- * @param profile プラットフォームの設定(渡すと、公開面を外へ出す構成では**公開面の閉世界の節**が末尾に付く。`exposure-section.ts`。
- *   渡さない呼び出しは、表と関数の節だけを見たいテストのためにある。生成器は必ず渡す)
+ * @param profile プラットフォームの設定(公開面を外へ出す構成では**公開面の閉世界の節**が末尾に付く。`exposure-section.ts`)。
+ *   節を付けない呼び出し(表と関数の節だけを見るテスト)は、省略ではなく `NO_EXPOSURE_SECTION` を渡して**明示**する(渡し忘れで節が消えない)
  * @returns SQL 1 枚(末尾に改行を含む)
  */
-export function buildGrantsMigration(plans: readonly TableGrant[], functions?: FunctionAclPlan, profile?: PlatformProfile): string {
+export function buildGrantsMigration(plans: readonly TableGrant[], functions: FunctionAclPlan | undefined, profile: PlatformProfile | typeof NO_EXPOSURE_SECTION): string {
   const privileged = plans.filter((plan) => plan.grant.revokeFrom.length === 0);
   const withEndUsers = plans.filter((plan) => plan.grant.revokeFrom.length > 0);
-  const exposure = profile === undefined ? [] : exposureSection(profile);
+  const exposure = profile === NO_EXPOSURE_SECTION ? [] : exposureSection(profile);
   return [
     ...header(exposure.length > 0),
     ...section(DDL_WORDS.privilegedGrants, privileged),

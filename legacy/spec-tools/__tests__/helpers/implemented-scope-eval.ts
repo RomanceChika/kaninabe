@@ -8,6 +8,7 @@ import ts from 'typescript';
 /** 実装の範囲の表の 1 関数(生成物の `ImplementedFunction` と同じ形)。 */
 export interface ScopeFunction {
   readonly name: string;
+  readonly args: readonly string[];
   readonly table: string;
   readonly body: 'generated' | 'hand-written';
   readonly inScope: boolean;
@@ -20,12 +21,14 @@ export interface ScopeTable {
   readonly inScopeTables: readonly string[];
   readonly functions: Readonly<Record<string, ScopeFunction>>;
   readonly functionsByName: Readonly<Record<string, readonly string[]>>;
+  readonly handWrittenObjects: Readonly<Record<string, { readonly kind: 'table' | 'check' | 'view'; readonly table: string; readonly name: string; readonly inScope: boolean }>>;
 }
 
 /** 期待スキーマ表のうち、テストが読む部分。 */
 export interface ExpectationTable {
   readonly functions: readonly { readonly name: string; readonly args: readonly string[]; readonly kind: string; readonly bodyMd5: string | null }[];
   readonly triggers: readonly { readonly name: string; readonly functionName: string }[];
+  readonly checks: readonly string[];
 }
 
 /**

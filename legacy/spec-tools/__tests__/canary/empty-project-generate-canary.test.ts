@@ -53,7 +53,7 @@ import type { GenerateContext } from '../../lib/gen-kit/generator.js';
 import type { FileSection } from '../../lib/generate/apply-sections.js';
 import { TEST_ROOTS, writeProductDeclaration } from '../helpers/product-roots.js';
 import { NO_DOMAIN_INPUTS } from '../helpers/verify-inputs.js';
-import { NO_GATES } from '../helpers/generate-context.js';
+import { NO_GATES, UNSCOPED } from '../helpers/generate-context.js';
 
 const FIXTURES = fileURLToPath(new URL('../fixtures/', import.meta.url));
 
@@ -124,6 +124,8 @@ describe('新規プロジェクト初期化直後の既知解テスト(仕様ゼ
       external,
       ...(actions === null ? {} : { actions }),
       book: {},
+      // 範囲を宣言しない入口(キーが無い = 全部が範囲)。省略すると範囲の表の生成器が前提の失敗で止まる。
+      implementedScope: UNSCOPED,
     };
 
     const verifyErrors = ALL_VERIFIERS.flatMap((v) => v.verify(model, { roots: TEST_ROOTS, guards: ctx.guards, ...NO_DOMAIN_INPUTS })).filter(

@@ -6,6 +6,7 @@ import { loadProductRoots } from '../../../lib/model/product/loader.js';
 import { specPath } from '../../../lib/model/product/paths.js';
 import { BOOK_GENERATORS } from '../../../lib/compose/book-generators.js';
 import { completeGenerateContext } from '../../../lib/generate/generate-context.js';
+import { UNSCOPED } from '../../helpers/generate-context.js';
 import { readGenerateInputs } from '../../../lib/generate/generate-inputs.js';
 import { testGenerators } from '../../helpers/generators.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../../lib/gen-kit/generator.js';
@@ -40,7 +41,7 @@ beforeAll(() => {
   const domain = loadSpecModel(path.join(SAMPLE, specPath(roots, 'domain'))).model;
   if (domain === null) throw new Error('題材のドメイン仕様を読めません');
   model = domain;
-  ctx = completeGenerateContext(SAMPLE, roots, TEST_PLATFORM, TEST_LAYOUT, model, readGenerateInputs(SAMPLE, roots, TEST_LAYOUT), null, null);
+  ctx = { ...completeGenerateContext(SAMPLE, roots, TEST_PLATFORM, TEST_LAYOUT, model, readGenerateInputs(SAMPLE, roots, TEST_LAYOUT), null, null), implementedScope: UNSCOPED };
 });
 
 /** 生成器の並びを回して、出力先のファイルごとのセクションにする。 */

@@ -8,14 +8,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { dataTableExpectationsGenerator } from '../../../../lib/generate/render/code-data-table-expectations.js';
-import { implementedScopeGenerator } from '../../../../lib/generate/render/code-implemented-scope.js';
-import { bodyOf, functionKey } from '../../../../lib/generate/render/code-data-table-functions.js';
+import { implementedScopeGenerator, implementedScopeOf } from '../../../../lib/generate/render/code-implemented-scope.js';
+import { bodyOf, canonicalTypeName, functionKey } from '../../../../lib/generate/render/code-data-table-functions.js';
 import { frozenFileOf, unfrozenConstantRefusals } from '../../../../lib/gen-kit/frozen-constants.js';
 import type { GenerateContext } from '../../../../lib/gen-kit/generator.js';
 import type { ScopeOwner } from '../../../../lib/kernel/scope-owner.js';
 import type { DataFunctionDecl, DataTableSpec } from '../../../../lib/model/data/types.js';
 import type { ProductImplemented } from '../../../../lib/model/product/implemented.js';
-import { specModel, stubGuards } from '../../../helpers/model-builder.js';
+import { aggregate, entitySpec, field, specModel, stubGuards } from '../../../helpers/model-builder.js';
 import { dataTable, dataTableModel } from '../../../helpers/data-builder.js';
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
 import { TEST_PLATFORM, TEST_LAYOUT } from '../../../helpers/platform.js';
@@ -63,7 +63,7 @@ function contextOf(tables: readonly DataTableSpec[], implemented?: ProductImplem
     gates: NO_GATES,
     guards: stubGuards(),
     dataTables: dataTableModel(tables, available),
-    ...(implemented === undefined ? {} : { implementedScope: { implemented, owners: OWNERS } }),
+    implementedScope: { implemented: implemented ?? { declared: false }, owners: OWNERS },
   };
 }
 
@@ -133,6 +133,70 @@ describe('code-implemented-scope — 関数の鍵と本文の出どころ', () =
     expect(functionKey({ name: 'f', args: ['uuid', 'text[]'] })).toBe('f(uuid, text[])');
   });
 
+  it('鍵は PostgreSQL の正準名で書く(`oidvectortypes` と同じ綴り): 別名・修飾・大小文字・空白・配列', () => {
+    expect(functionKey({ name: 'f', args: ['uuid', 'timestamptz', 'int', 'bool', 'varchar(20)', 'numeric(10,2)'] })).toBe(
+      'f(uuid, timestamp with time zone, integer, boolean, character varying, numeric)',
+    );
+    expect(Object.keys(scopeOf(renderScope([dataTable('entries', { entity: 'entry', functions: [{ name: 'g', args: ['uuid', 'timestamptz', 'numeric(10,2)'], params: ['a', 'b', 'c'], kind: 'rpc', shape: 'composite', returns: 'scalar', handwritten: '手書き', alsoWrites: [] }] })])).functions)).toEqual([
+      'g(uuid, timestamp with time zone, numeric)',
+    ]);
+    const cases: readonly (readonly [string, string])[] = [
+      ['timestamptz', 'timestamp with time zone'],
+      ['TIMESTAMPTZ', 'timestamp with time zone'],
+      ['timestamp with time zone', 'timestamp with time zone'],
+      ['timestamp', 'timestamp without time zone'],
+      ['numeric(10,2)', 'numeric'],
+      ['numeric', 'numeric'],
+      ['decimal(5)', 'numeric'],
+      ['int', 'integer'],
+      ['int4', 'integer'],
+      ['int8', 'bigint'],
+      ['int2', 'smallint'],
+      ['bool', 'boolean'],
+      ['float8', 'double precision'],
+      ['float4', 'real'],
+      ['varchar(20)', 'character varying'],
+      ['char(3)', 'character'],
+      ['text[]', 'text[]'],
+      ['timestamptz[]', 'timestamp with time zone[]'],
+      ['int[]', 'integer[]'],
+      ['numeric(10,2)[]', 'numeric[]'],
+      ['double  precision', 'double precision'],
+      ['  Text ', 'text'],
+      ['uuid', 'uuid'],
+      ['jsonb', 'jsonb'],
+      ['interval', 'interval'],
+    ];
+    for (const [raw, canonical] of cases) expect(canonicalTypeName(raw), raw).toBe(canonical);
+    // 正準名は不動点(正準名を入れても変わらない)
+    for (const [, canonical] of cases) expect(canonicalTypeName(canonical)).toBe(canonical);
+  });
+
+  it('args は正準名で載り、鍵の括弧の中と同じ。期待スキーマ表の args は仕様の綴りのまま(鍵は functionKey を通す)', () => {
+    const typed = dataTable('entries', { entity: 'entry', functions: [{ name: 'g', args: ['uuid', 'timestamptz'], params: ['a', 'b'], kind: 'rpc', shape: 'composite', returns: 'scalar', handwritten: '手書き', alsoWrites: [] }] });
+    const scope = scopeOf(renderScope([typed]));
+    const expectations = expectationsOf(dataTableExpectationsGenerator.generate(specModel([]), contextOf([typed]))[0]?.content ?? '');
+
+    expect(scope.functions['g(uuid, timestamp with time zone)']?.args).toEqual(['uuid', 'timestamp with time zone']);
+    expect(expectations['entries']?.functions[0]?.args).toEqual(['uuid', 'timestamptz']);
+  });
+
+  it('同じ鍵が 2 表にあれば、先に宣言した表が残る(黙って後勝ちにしない)', () => {
+    const twin = (table: string): DataTableSpec => dataTable(table, { functions: [{ name: 'same', args: ['uuid'], params: ['p'], kind: 'rpc', shape: 'composite', returns: 'scalar', handwritten: '手書き', alsoWrites: [] }] });
+    const forward = scopeOf(renderScope([twin('entries'), twin('rooms')]));
+    const backward = scopeOf(renderScope([twin('rooms'), twin('entries')]));
+
+    expect(forward.functions['same(uuid)']?.table).toBe('entries');
+    expect(backward.functions['same(uuid)']?.table).toBe('rooms');
+    expect(Object.keys(forward.functions)).toEqual(['same(uuid)']);
+  });
+
+  it('範囲の決定が文脈に無ければ、黙って全部を範囲の中にせず、生成を止める(前提の失敗)', () => {
+    const { implementedScope: _scope, ...withoutScope } = contextOf(TABLES);
+
+    expect(() => implementedScopeGenerator.generate(specModel([]), withoutScope)).toThrow(/implementedScope/u);
+  });
+
   it('種別ごとの本文の出どころ(rpc / helper は migration の宣言・send_limit は生成・トリガは生成器が本文を書くか)', () => {
     const table = scopeOf(renderScope(TABLES));
     const bodyOfName = (name: string): string | undefined => Object.values(table.functions).find((fn) => fn.name === name)?.body;
@@ -182,6 +246,60 @@ describe('code-implemented-scope — 関数の鍵と本文の出どころ', () =
   });
 });
 
+/** 手書きの per-table オブジェクト用: 実体のある表(`entity` の設計図が引ける)と、設計図の無い内部の表。 */
+const HAND_MODEL = specModel([aggregate('entry', { entity: entitySpec('entry', { fields: [field('id', { kind: 'uuid' }), field('title', { kind: 'text' })] }) })]);
+const HAND_TABLES: readonly DataTableSpec[] = [
+  dataTable('entries', {
+    entity: 'entry',
+    ddlMigration: '20260101000000_entries.sql',
+    checks: [
+      { name: 'entries_title_rule', rule: "title <> ''" },
+      { name: 'entries_by_hand', handwritten: '手書きの migration が持つ' },
+      { name: 'entries_no_source' },
+    ],
+  }),
+  dataTable('ledger', { internal: true, checks: [{ name: 'ledger_positive', rule: 'amount > 0' }] }),
+];
+
+describe('code-implemented-scope — 手書きの per-table オブジェクト(関数以外)', () => {
+  const handOf = (implemented?: ProductImplemented, views: readonly string[] = []) =>
+    (implementedScopeOf(HAND_TABLES, [], HAND_MODEL, implemented ?? { declared: false }, HAND_TABLES.map((t) => ({ kind: 'table', id: t.id })), views).handWrittenObjects);
+
+  it('DDL が作らないものだけが載る: 設計図の無い表の表・全部の CHECK、式の無い CHECK(手書き宣言・写せない宣言)。生成される CHECK は載らない', () => {
+    const objects = handOf();
+
+    expect(Object.keys(objects)).toEqual(['check:entries.entries_by_hand', 'check:entries.entries_no_source', 'check:ledger.ledger_positive', 'table:ledger']);
+    expect(objects['table:ledger']).toEqual({ kind: 'table', table: 'ledger', name: 'ledger', inScope: true });
+    expect(objects['check:entries.entries_by_hand']).toEqual({ kind: 'check', table: 'entries', name: 'entries_by_hand', inScope: true });
+  });
+
+  it('手書きのビュー(surface の handWrittenViews)は view:{表} で載る', () => {
+    expect(handOf(undefined, ['ledger'])['view:ledger']).toEqual({ kind: 'view', table: 'ledger', name: 'ledger', inScope: true });
+  });
+
+  it('inScope は帰属する表に従う(関数と同じ持ち主)。範囲の外の表の手書きオブジェクトは inScope が偽で、載ること自体は変わらない', () => {
+    const keyless = handOf();
+    const scoped = handOf({ declared: true, ids: ['table-entries'] }, ['ledger']);
+
+    expect(Object.keys(scoped).filter((key) => key !== 'view:ledger')).toEqual(Object.keys(keyless));
+    expect(Object.entries(scoped).filter(([, o]) => o.inScope).map(([key]) => key)).toEqual(['check:entries.entries_by_hand', 'check:entries.entries_no_source']);
+    expect(scoped['view:ledger']?.inScope).toBe(false);
+  });
+
+  it('生成器の出力にも載り、型は lint を通り、凍っている', () => {
+    const sections = implementedScopeGenerator.generate(HAND_MODEL, {
+      ...contextOf(HAND_TABLES),
+      implementedScope: { implemented: { declared: true, ids: [] }, owners: HAND_TABLES.map((t) => ({ kind: 'table', id: t.id })) },
+    });
+    const content = sections[0]?.content ?? '';
+    const table = scopeOf(content);
+
+    expect(Object.values(table.handWrittenObjects).every((o) => !o.inScope)).toBe(true);
+    expect(Object.isFrozen(table.handWrittenObjects)).toBe(true);
+    expect(emptyObjectTypesIn('implemented-scope.ts', content)).toEqual([]);
+  });
+});
+
 describe('code-implemented-scope — 並びと形', () => {
   it('表の並びに依らず同じ表(鍵・関数名・表は昇順。見出しの出どころの並びだけが入力順)', () => {
     const reversed = [...TABLES].reverse();
@@ -211,7 +329,7 @@ describe('code-implemented-scope — 並びと形', () => {
     const content = renderScope([dataTable('entries', { entity: 'entry' })], { declared: true, ids: [] });
     const table = scopeOf(content);
 
-    expect(table).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {} });
+    expect(table).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: { 'table:entries': { kind: 'table', table: 'entries', name: 'entries', inScope: false } } });
     expect(Object.isFrozen(table)).toBe(true);
     expect(Object.isFrozen(table.functions)).toBe(true);
     // 製品の lint の規則(空のオブジェクト型の禁止)を、出力にそのまま当てて 0 件であること。
@@ -236,8 +354,8 @@ describe('code-implemented-scope — 並びと形', () => {
     const none = implementedScopeGenerator.generate(specModel([]), withoutTables);
 
     expect(unavailable).toHaveLength(1);
-    expect(scopeOf(unavailable[0]?.content ?? '')).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {} });
-    expect(scopeOf(none[0]?.content ?? '')).toEqual({ declared: false, inScopeTables: [], functions: {}, functionsByName: {} });
+    expect(scopeOf(unavailable[0]?.content ?? '')).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {} });
+    expect(scopeOf(none[0]?.content ?? '')).toEqual({ declared: false, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {} });
     expect(emptyObjectTypesIn('implemented-scope.ts', none[0]?.content ?? '')).toEqual([]);
   });
 });

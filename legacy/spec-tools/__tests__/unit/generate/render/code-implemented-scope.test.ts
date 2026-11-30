@@ -14,6 +14,7 @@ import { frozenFileOf, unfrozenConstantRefusals } from '../../../../lib/gen-kit/
 import type { GenerateContext } from '../../../../lib/gen-kit/generator.js';
 import type { SpecModel } from '../../../../lib/model/types.js';
 import { buildDdlMigration } from '../../../../lib/sql/ddl-migration.js';
+import { foreignKeyGuardTables, grantGuardTables, physicalTableName } from '../../../../lib/sql/presence-guards.js';
 import { tableDdlPlan } from '../../../../lib/sql/ddl-plan.js';
 import { buildGrantsMigration, grantPlans } from '../../../../lib/sql/grants-migration.js';
 import type { ScopeOwner } from '../../../../lib/kernel/scope-owner.js';
@@ -350,6 +351,53 @@ describe('code-implemented-scope — 手書きの表が在るときだけ流れ�
     expect(out.conditionalObjects['grant:ledger']).toEqual({ kind: 'grant', table: 'ledger', name: 'ledger', dependsOn: ['ledger'], inScope: false });
     // 生成物の表 entries 自身の権限は、生成物の表を待つので載らない
     expect(Object.keys(out.conditionalObjects)).toEqual(['foreign-key:entries.entries_ledger_id_fkey', 'grant:ledger']);
+  });
+
+  it('`public.` で修飾した参照先も同じ表: 外部キーが載り、存在ガードの SQL の字面は変わらない', () => {
+    const qualified = dataTable('entries', {
+      entity: 'entry',
+      ddlMigration: '20260101000000_entries.sql',
+      foreignKeys: [{ column: 'ledger_id', references: 'public.ledger', onDelete: 'restrict' }],
+    });
+    const tables = [LEDGER, qualified];
+    const out = conditionalOf(FK_MODEL, tables, ['table-entries']);
+    const plan = tableDdlPlan(qualified, FK_MODEL, tables);
+    const ddl = buildDdlMigration(plan as NonNullable<typeof plan>);
+
+    expect(out.conditionalObjects['foreign-key:entries.entries_ledger_id_fkey']).toEqual({
+      kind: 'foreign-key',
+      table: 'entries',
+      name: 'entries_ledger_id_fkey',
+      dependsOn: ['ledger'],
+      inScope: false,
+    });
+    expect(Object.keys(out.conditionalObjects)).toEqual(Object.keys(conditionalOf(FK_MODEL, [LEDGER, ENTRIES_FK], ['table-entries']).conditionalObjects));
+    expect(ddl).toContain("if to_regclass('public.entries') is not null and to_regclass('public.ledger') is not null then");
+    expect(ddl).toContain('foreign key (ledger_id) references public.ledger (id)');
+    expect(guardedBlocks(ddl).map((block) => block.object)).toContain('foreign-key:entries.entries_ledger_id_fkey');
+  });
+
+  it('自分自身を `public.` つきで参照しても、ガードの対象は 1 つにまとまる(SQL も 1 つ)', () => {
+    const self = dataTable('entries', {
+      entity: 'entry',
+      ddlMigration: '20260101000000_entries.sql',
+      foreignKeys: [{ column: 'parent_id', references: 'public.entries', onDelete: 'restrict' }],
+    });
+    const plan = tableDdlPlan(self, FK_MODEL, [self]);
+
+    expect(foreignKeyGuardTables({ table: 'entries', references: 'public.entries' })).toEqual(['entries']);
+    expect(buildDdlMigration(plan as NonNullable<typeof plan>)).toContain("if to_regclass('public.entries') is not null then");
+  });
+
+  it('表の同一性は 1 本: public. の修飾は落とし、別のスキーマの修飾は残す(手書きのビューの表もこれを通る)', () => {
+    expect(physicalTableName('public.ledger')).toBe('ledger');
+    expect(physicalTableName('ledger')).toBe('ledger');
+    expect(physicalTableName('auth.users')).toBe('auth.users');
+    expect(grantGuardTables('public.ledger')).toEqual(['ledger']);
+    const viaViews = implementedScopeOf([LEDGER], [], FK_MODEL, { declared: true, ids: [] }, [{ kind: 'table', id: LEDGER.id }], ['public.ledger']);
+
+    expect(viaViews.handWrittenObjects['view:ledger']).toEqual({ kind: 'view', table: 'ledger', name: 'ledger', inScope: false });
+    expect(Object.keys(viaViews.handWrittenObjects)).not.toContain('view:public.ledger');
   });
 
   it('手書きの表が範囲の中なら、表も外部キーも権限も inScope が真', () => {

@@ -7,7 +7,7 @@
  *   - 本文の出どころは、**出力した SQL**(生成器が書く migration)と食い違わない: `generated` はその migration が `create or replace function` する関数
  *     ちょうど、`hand-written` は書かれない(期待スキーマ表の `bodyMd5` と同じ導出を読み返す循環にしない。rpc / helper も SQL で見る)
  *   - 結合は生成物の `key` で行う(製品は仕組みを import できず、型名を自分で正規化しない): 期待スキーマ表の関数の `key` の集合 = 範囲の表の鍵の集合・
- *     RPC の署名表の `key` ⊆ 鍵・関数の実行権限の `public.` の識別 = `public.` + 鍵
+ *     RPC の署名表の `key` ⊆ 鍵・関数の実行権限は識別(文面の綴り)→ `functionExecutorKeys` の鍵
  *   - 手書きの表が在るときだけ流れる生成物(`conditionalObjects`)は、出した SQL の存在ガードと一致する
  *   - 鍵の引数の型は正準名(`oidvectortypes` の綴り)。期待スキーマ表の鍵は `functionKey` を通して比べる
  *   - 表の綴りと関数の帰属は、期待スキーマ表のキーと同じ。トリガの名前は、期待スキーマ表のトリガの名前
@@ -158,10 +158,14 @@ describe.each(SAMPLES)('題材 %s — 範囲の表は期待スキーマ表と同
     }
     const acl = grantsGenerator.generate(model, ctx).find((section) => section.file.endsWith('acl-expectations.ts'))?.content;
     if (acl !== undefined) {
-      const executors = Object.keys(evaluateGenerated(acl)['functionExecutors'] as Record<string, unknown>);
+      const evaluated = evaluateGenerated(acl);
+      const executors = Object.keys(evaluated['functionExecutors'] as Record<string, unknown>);
+      const keys = evaluated['functionExecutorKeys'] as Record<string, string>;
+      // 識別(migration の文面の綴り)と鍵は同じ集合の上にあり、`public.` の識別の鍵は範囲の表の鍵そのもの
+      expect(Object.keys(keys).sort()).toEqual([...executors].sort());
       const helpers = Object.entries(scope.functions).filter(([, fn]) => expectations[fn.table]?.functions.some((decl) => decl.key === `${fn.name}(${fn.args.join(', ')})` && decl.kind === 'helper'));
-      expect(helpers.filter(([key]) => !executors.includes(`public.${key}`)).map(([key]) => key)).toEqual([]);
-      expect(executors.filter((identity) => identity.startsWith('public.') && scope.functions[identity.slice('public.'.length)] === undefined)).toEqual([]);
+      expect(helpers.filter(([key]) => !Object.values(keys).includes(key)).map(([key]) => key)).toEqual([]);
+      expect(Object.entries(keys).filter(([identity, key]) => identity.startsWith('public.') && scope.functions[key] === undefined).map(([identity]) => identity)).toEqual([]);
     }
   });
 

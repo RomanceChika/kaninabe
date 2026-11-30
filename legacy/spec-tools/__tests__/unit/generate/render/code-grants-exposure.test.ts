@@ -21,9 +21,9 @@ import { FOREIGN_PLATFORM, TEST_LAYOUT, TEST_PLATFORM } from '../../../helpers/p
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
 
 const model = specModel([
-  aggregate('workshop', {
-    entity: entitySpec('workshop', { fields: [field('id', { kind: 'uuid' })] }),
-    access: accessSpec('workshop'),
+  aggregate('shelf', {
+    entity: entitySpec('shelf', { fields: [field('id', { kind: 'uuid' })] }),
+    access: accessSpec('shelf'),
   }),
 ]);
 
@@ -35,7 +35,7 @@ function contextOf(platform: PlatformProfile, declared = true): GenerateContext 
     layout: TEST_LAYOUT,
     gates: NO_GATES,
     guards: stubGuards(),
-    dataTables: dataTableModel([dataTable('workshops', { entity: 'workshop', surfaceMigration: '20260101000001_api_view_workshops.sql' })]),
+    dataTables: dataTableModel([dataTable('shelves', { entity: 'shelf', surfaceMigration: '20260101000001_api_view_shelves.sql' })]),
     surface: {
       available: true,
       spec: {

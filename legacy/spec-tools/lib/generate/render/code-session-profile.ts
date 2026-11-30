@@ -17,6 +17,7 @@ import type { EntitySpec, FieldDef, FieldType, SpecModel } from '../../model/typ
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import { DEEP_FREEZE_HELPER, generatedFile, docComment, generatedHeader, tsString } from '../../gen-kit/code-emit.js';
 import { frozen } from '../../gen-kit/frozen-constants.js';
+import { objectTypeLines } from '../../gen-kit/member-list-type.js';
 import type { ProductRoots } from '../../model/product/types.js';
 
 /** 生成物の出力先(リポジトリルート相対)。 */
@@ -108,9 +109,7 @@ function renderFile(
       '添字シグネチャを型の別名にだけ与える** —— `interface` にすると同じ形なのに代入できない',
       '(ADR-0013)。欄の閉世界は下の `SESSION_FIELDS` が持つので、別名にしても緩まない。',
     ]),
-    'export type SessionProfile = {',
-    ...fields.map((field) => `  readonly ${field.name}: ${tsScalarType(field.type)};`),
-    '};',
+    ...objectTypeLines('SessionProfile', fields.map((field) => `  readonly ${field.name}: ${tsScalarType(field.type)};`)),
     '',
     docComment([
       '`SessionProfile` のキーの完全集合(閉世界)。宣言順。',

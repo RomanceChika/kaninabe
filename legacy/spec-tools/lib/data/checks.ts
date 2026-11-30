@@ -26,6 +26,7 @@ import { VERIFIER_ID as T10, verifyContextReadable } from './verifiers/t10-conte
 import { VERIFIER_ID as T11, verifyEqWorlds } from './verifiers/t11-eq-world.js';
 import { VERIFIER_ID as T12, verifyDdlMigration } from './verifiers/t12-ddl-migration.js';
 import { surfacePlatformOf } from './verifiers/t12-surface-naming-input.js';
+import { migrationTextReader } from '../io/migration-text.js';
 import { VERIFIER_ID as T13, verifySequenceGrounding } from './verifiers/t13-sequence-grounding.js';
 import { VERIFIER_ID as T14, verifyRpcArgTypes } from './verifiers/t14-rpc-arg-types.js';
 import { VERIFIER_ID as T15, verifySuppliedMechanism } from './verifiers/t15-supplied-mechanism.js';
@@ -121,7 +122,17 @@ export const DATA_STEPS: readonly DataStep[] = [
     title: '表の DDL・公開スキーマの土台・surface のビュー・権限の出どころ',
     needsWhole: true,
     run: (i) =>
-      verifyDdlMigration(i.domain, i.dataTables, i.roots, surfacePlatformOf(i.platform), i.usecases, i.external, i.surface, i.surfaceBlocked),
+      verifyDdlMigration(
+        i.domain,
+        i.dataTables,
+        i.roots,
+        surfacePlatformOf(i.platform),
+        i.usecases,
+        i.external,
+        i.surface,
+        i.surfaceBlocked,
+        migrationTextReader(i.repoRoot, i.roots.migrations),
+      ),
     reads: [
       { kind: 'usecases', unseen: '公開スキーマの土台より前に当たるべき保存点の migration の順序' },
       { kind: 'external', unseen: '公開スキーマの土台より前に当たるべき受信の migration の順序' },

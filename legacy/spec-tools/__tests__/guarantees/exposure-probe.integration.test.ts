@@ -99,11 +99,26 @@ function probe(key: string = apiKey): Promise<Run> {
   });
 }
 
-/** 期待の終了コードになるまで回す(上限つき。読み直しの間は 2 や前の状態の答えが返りうる)。 */
-async function probeUntil(expected: number): Promise<Run> {
+/** 状態を切り替えた後の待ちが見る期待(終了コードと、その状態でだけ出る行。前の状態も満たす期待では、読み直し前の答えで待ちが終わってしまう)。 */
+interface Expected {
+  readonly status: number;
+  /** 出力にこの行(の一部)が全て出ていること。 */
+  readonly lines: readonly string[];
+}
+
+function satisfies(run: Run, expected: Expected): boolean {
+  return run.status === expected.status && expected.lines.every((line) => run.stdout.includes(line));
+}
+
+/**
+ * 期待の状態の出力(終了コードと、その段の状態を表す行)になるまで回す(上限つき)。
+ * 状態を切り替えた直後は、API が読み直す前の答えが返りうる。**前の状態も満たす条件で待つと、読み直し前の答えで待ちが終わり、後の検査が競合する**ので、
+ * 期待には必ず「この段の状態でだけ出る行」(出ているスキーマの行・GraphQL の判定の行)を入れる。
+ */
+async function probeUntil(expected: Expected): Promise<Run> {
   const deadline = Date.now() + WAIT_MS;
   let last = await probe();
-  while (last.status !== expected && Date.now() < deadline) {
+  while (!satisfies(last, expected) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 500));
     last = await probe();
   }
@@ -155,27 +170,29 @@ describe('check:exposure(実 DB・実際の API)', () => {
 
     // 閉じた状態(公開スキーマだけ)。
     await setSchemas('api');
-    const closed = await probeUntil(0);
+    const closed = await probeUntil({ status: 0, lines: ['rest: ok (exposed: api)', 'check:exposure: passed'] });
     expect(closed.status, `${closed.stdout}${closed.stderr}`).toBe(0);
     expect(closed.stdout).toContain('rest: ok (exposed: api)');
     expect(closed.stdout).toContain('check:exposure: passed');
 
     // 手で開く: public。
     await setSchemas('api, public');
-    const publicOpen = await probeUntil(1);
+    const publicOpen = await probeUntil({ status: 1, lines: ['rest: found (extra: public)'] });
     expect(publicOpen.status, `${publicOpen.stdout}${publicOpen.stderr}`).toBe(1);
     expect(publicOpen.stdout).toContain('extra: public');
 
     // 手で開く: GraphQL の口(スキーマと拡張)。
     await setSchemas('api, graphql_public');
-    const graphqlOpen = await probeUntil(1);
+    const graphqlOpen = await probeUntil({ status: 1, lines: ['rest: found (extra: graphql_public)', 'graphql: served'] });
     expect(graphqlOpen.status, `${graphqlOpen.stdout}${graphqlOpen.stderr}`).toBe(1);
     expect(graphqlOpen.stdout).toContain('graphql: served');
 
     // 手で開く: この DB だけの行(ロール全体の設定より優先される)。
     await setSchemas('api', 'api, public');
-    const rowOpen = await probeUntil(1);
+    const rowOpen = await probeUntil({ status: 1, lines: ['rest: found (extra: public)', 'graphql: not served'] });
+    expect(rowOpen.status, `${rowOpen.stdout}${rowOpen.stderr}`).toBe(1);
     expect(rowOpen.stdout).toContain('extra: public');
+    expect(rowOpen.stdout).not.toContain('graphql_public');
 
     // 公開の鍵でない鍵は 2(要求の前に断る)。
     const refused = await probe(shapedJwt('service_role'));
@@ -184,7 +201,7 @@ describe('check:exposure(実 DB・実際の API)', () => {
 
     // 生成した公開面の節を当てると閉じ、問い合わせが 0 に戻る。
     await admin.query(exposureSection(SUPABASE_PLATFORM_PROFILE).join('\n'));
-    const afterSection = await probeUntil(0);
+    const afterSection = await probeUntil({ status: 0, lines: ['rest: ok (exposed: api)', 'check:exposure: passed'] });
     expect(afterSection.status, `${afterSection.stdout}${afterSection.stderr}`).toBe(0);
     expect((await currentSettings()).databaseSpecific).toBeNull();
   });
@@ -192,7 +209,7 @@ describe('check:exposure(実 DB・実際の API)', () => {
   it('拡張が既に無く GraphQL のスキーマだけが出ている状態は、一覧の違反として 1 になる(GraphQL は答えない)', async () => {
     await admin.query('drop extension if exists pg_graphql');
     await setSchemas('api, graphql_public');
-    const result = await probeUntil(1);
+    const result = await probeUntil({ status: 1, lines: ['rest: found (extra: graphql_public)', 'graphql: not served (200 extension not enabled)'] });
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(1);
     expect(result.stdout).toContain('extra: graphql_public');
     expect(result.stdout).toContain('graphql: not served');

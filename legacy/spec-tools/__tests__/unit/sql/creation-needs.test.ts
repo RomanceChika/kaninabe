@@ -7,12 +7,18 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ACTOR_ID_FUNCTION, IS_END_USER_FUNCTION, SESSION_ALIVE_FUNCTION, apiBaseFunctions, creationNeedsOf } from '../../../lib/sql/api-base.js';
+import {
+  ACTOR_ID_FUNCTION,
+  INBOUND_CREATION_NEEDS,
+  IS_END_USER_FUNCTION,
+  SAVE_POINT_CREATION_NEEDS,
+  SESSION_ALIVE_FUNCTION,
+  apiBaseFunctions,
+  creationNeedsOf,
+} from '../../../lib/sql/api-base.js';
 import { viewCreationNeeds } from '../../../lib/sql/api-migration.js';
 import { POLICY_CREATION_NEEDS } from '../../../lib/sql/rls-session-alive.js';
 import { RPC_CREATION_NEEDS } from '../../../lib/sql/rpc-body.js';
-import { INBOUND_CREATION_NEEDS } from '../../../lib/generate/render/code-inbound-rpc.js';
-import { SAVE_POINT_CREATION_NEEDS } from '../../../lib/generate/render/code-usecase-rpc.js';
 import { TEST_PLATFORM } from '../../helpers/platform.js';
 
 describe('作成時に要る土台の関数の宣言', () => {

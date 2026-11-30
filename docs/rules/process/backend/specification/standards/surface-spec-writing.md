@@ -104,7 +104,7 @@ hand_written_views:
   RPC)は実行時に解決されるのでスキーマだけを要る。だから、旧い土台(スキーマと関数 2 本)・適用済みの RPC・後から足した `session_alive` の
   新しいファイル・採番し直したポリシー、という歴史をそのまま宣言できる(適用済みの RPC を同じ中身で採番し直す必要はない)。
   「何を作成時に要るか」の正は**種類ごとにビルダーの隣にある宣言**(定型 RPC は `RPC_CREATION_NEEDS`・ポリシーは `POLICY_CREATION_NEEDS`・
-  ビューは `viewCreationNeeds`・保存点は `SAVE_POINT_CREATION_NEEDS`・受信は `INBOUND_CREATION_NEEDS`)で、T12 に手書きの表は無い。
+  ビューは `viewCreationNeeds`。保存点は `SAVE_POINT_CREATION_NEEDS`・受信は `INBOUND_CREATION_NEEDS` で、生成器の層は検査の層から読めないので SQL の層の `api-base` に置く)で、T12 に手書きの表は無い。
   宣言が実際の生成 SQL と合うことは、6 題材の生成 SQL との突合(`creation-needs-parity`)が固定する(無条件の宣言は実測と一致・
   ビューの `actor_id` だけは仕様次第なので上限としてだけ宣言する。その上限が締め出すのは、`actor_id` を後から足した歴史で、隠し列を持つが
   実行者の行で絞らない述語のビューが、その前に適用済みの場合だけである)。生成する土台(a)は 1 枚に全部が入るので、従来どおりスキーマを要る

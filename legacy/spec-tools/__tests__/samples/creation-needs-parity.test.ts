@@ -11,12 +11,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { apiBaseFunctions, creationNeedsOf } from '../../lib/sql/api-base.js';
+import { INBOUND_CREATION_NEEDS, SAVE_POINT_CREATION_NEEDS, apiBaseFunctions, creationNeedsOf } from '../../lib/sql/api-base.js';
 import { viewCreationNeeds } from '../../lib/sql/api-migration.js';
 import { POLICY_CREATION_NEEDS } from '../../lib/sql/rls-session-alive.js';
 import { RPC_CREATION_NEEDS } from '../../lib/sql/rpc-body.js';
-import { INBOUND_CREATION_NEEDS } from '../../lib/generate/render/code-inbound-rpc.js';
-import { SAVE_POINT_CREATION_NEEDS } from '../../lib/generate/render/code-usecase-rpc.js';
 import { normalize } from '../../lib/sql/sql-code-view.js';
 import { TEST_PLATFORM } from '../helpers/platform.js';
 import { runSampleSystem } from './harness.js';
@@ -64,10 +62,12 @@ describe('作成時に要る土台の関数の宣言は、6 題材の生成 SQL 
     '題材 %s',
     async (name) => {
       const run = await runSampleSystem(name, { skipTypecheck: true });
+      const mismatches: string[] = [];
       for (const [file, sql] of run.generatedFiles) {
         const kind = kindOf(file);
         if (kind === null) continue;
         const refs = creationTimeReferences(sql);
+        const masked = /\bcan_see_/.test(sql);
         const declared =
           kind === 'rpc'
             ? creationNeedsOf(RPC_CREATION_NEEDS)
@@ -77,15 +77,14 @@ describe('作成時に要る土台の関数の宣言は、6 題材の生成 SQL 
                 ? creationNeedsOf(INBOUND_CREATION_NEEDS)
                 : kind === 'policies'
                   ? creationNeedsOf(POLICY_CREATION_NEEDS)
-                  : creationNeedsOf(viewCreationNeeds(/\bcan_see_/.test(sql)));
-        expect(declared, `${file}: 実測の参照 ${refs.join(',')} が宣言に含まれる(under-declaration)`).toEqual(expect.arrayContaining([...refs]));
-        if (kind === 'view') {
-          const masked = /\bcan_see_/.test(sql);
-          expect(refs.includes('is_end_user'), `${file}: is_end_user は隠し列があるときだけ(無条件の宣言と一致)`).toBe(masked);
-        } else {
-          expect([...declared].sort(), `${file}: 無条件の宣言と実測が一致する(over-declaration を許さない)`).toEqual([...refs].sort());
-        }
+                  : creationNeedsOf(viewCreationNeeds(masked));
+        // 部分集合: 実測が宣言に含まれる(含まれなければ under-declaration。要る関数より後のファイルを通す穴になる)。
+        for (const ref of refs) if (!declared.includes(ref)) mismatches.push(`${file}: ${ref} を参照するが宣言に無い`);
+        // 一致: 無条件の宣言は実測を超えない(超えれば over-declaration。要らない関数のために採番し直させる)。ビューは is_end_user だけが無条件。
+        const unconditional = kind === 'view' ? (masked ? ['is_end_user'] : []) : declared;
+        for (const name of unconditional) if (!refs.includes(name)) mismatches.push(`${file}: ${name} を宣言するが参照しない`);
       }
+      expect(mismatches).toEqual([]);
     },
     600_000,
   );

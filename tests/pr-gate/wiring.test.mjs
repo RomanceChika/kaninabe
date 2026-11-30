@@ -216,11 +216,12 @@ describe('pr-gate.yml: wiring', () => {
     assert.deepEqual(parseYaml('name: x\njobs:\n  gate:\n    steps: [opened, edited]\n').jobs.gate.steps, ['opened', 'edited']);
   });
 
-  it('has the steps in this order: name, checkout, fork, scan, review, basis, tie (the passed line is printed last)', () => {
+  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, review, basis, tie (the passed line is printed last)', () => {
     const kinds = [
       ['name the pull request', (s) => s.run?.includes('pr-gate: pr ')],
       ['checkout', (s) => (s.uses ?? '').startsWith('actions/checkout@')],
       ['fork', (s) => s.run?.includes('head.repo.full_name')],
+      ['set aside', (s) => s.run?.includes('scripts/strip-pr-signature.sh')],
       ['scan', (s) => s.run?.includes('scripts/scan-pr-text.sh')],
       ['review', (s) => s.run?.includes('scripts/check-review-record.sh')],
       ['basis', (s) => s.run?.includes('scripts/check-basis-record.sh')],
@@ -234,21 +235,21 @@ describe('pr-gate.yml: wiring', () => {
   });
 
   it('keeps the review step as a call with two arguments (the basis check runs the review check with --emit itself)', () => {
-    const review = steps[4];
-    assert.ok(review?.run, 'the fifth step is the review step');
+    const review = steps[5];
+    assert.ok(review?.run, 'the sixth step is the review step');
     assert.deepEqual(logicalLines(review.run).map((l) => l.trim()).filter((l) => l.includes('check-review-record.sh')), ['sh scripts/check-review-record.sh "$body" "$HEAD_SHA"']);
     assert.ok(!review.run.includes('--emit'));
   });
 
   it('has a basis step whose env is HEAD_SHA only, and that calls the base\'s check with the base\'s list, the base commit, this repository and this number', () => {
-    const basis = steps[5];
-    assert.ok(basis?.run, 'the sixth step is the basis step');
+    const basis = steps[6];
+    assert.ok(basis?.run, 'the seventh step is the basis step');
     assert.deepEqual(basis.env, { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' });
     const lines = logicalLines(basis.run).map((l) => l.trim());
     assert.deepEqual(lines.filter((l) => l.includes('check-basis-record.sh')),
       ['sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?']);
     // the body and the number are read from the event file as data; the base is the commit that is checked out and that the run reports; the head is the env value
-    assert.ok(lines.some((l) => l.startsWith('jq -r \'.pull_request.body // ""\' "$GITHUB_EVENT_PATH" > "$body" ||')), 'the body is read from the event file');
+    assert.ok(!lines.some((l) => l.includes('.pull_request.body')), 'the basis step takes the body from the step that sets the signature block aside, not from the event');
     assert.ok(lines.some((l) => l.startsWith('n=$(jq -r \'.pull_request.number\' "$GITHUB_EVENT_PATH") ||')), 'the number is read from the event file');
     for (const bad of ['base.sha', 'head.sha', 'head.ref', '--emit', 'check-review-record', 'GITHUB_WORKSPACE']) assert.ok(!basis.run.includes(bad), `the basis step mentions ${bad}`);
     // scripts and list are the checked-out base's own files, by relative path: nothing is taken from a directory under RUNNER_TEMP or from the head
@@ -267,7 +268,7 @@ describe('pr-gate.yml: wiring', () => {
     assert.equal(gits.length, 1, `${gits.length} lines with git: ${gits.join(' // ')}`);
     const m = /^git fetch --no-tags --no-recurse-submodules origin "\$HEAD_SHA" > "\$([a-z_]+)" 2>&1 \|\| stop "[^"$`]+"$/.exec(gits[0]);
     assert.ok(m, `the fetch line has another form: ${gits[0]}`);
-    assert.equal(steps[5].run.split(`$${m[1]}`).length - 1, 1, 'the file of git\'s output is used only as the target of the redirect (never read, never printed)');
+    assert.equal(steps[6].run.split(`$${m[1]}`).length - 1, 1, 'the file of git\'s output is used only as the target of the redirect (never read, never printed)');
     for (const sub of ['show', 'checkout', 'switch', 'worktree', 'reset', 'merge', 'apply', 'restore', 'read-tree', 'submodule', 'clone', 'pull', 'cat-file', 'diff', 'log', 'rev-parse']) {
       assert.ok(!code.some((l) => new RegExp(`\\bgit\\s+(-\\S+\\s+)*${sub}\\b`).test(l)), `git ${sub}`);
     }
@@ -291,7 +292,6 @@ describe('pr-gate.yml: wiring', () => {
     'is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"',
     'is_hex "$GITHUB_SHA" 40 || stop "the base sha is not 40 hex characters"',
     'body="$RUNNER_TEMP/pr-body"',
-    'jq -r \'.pull_request.body // ""\' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"',
     'n=$(jq -r \'.pull_request.number\' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"',
     'case $n in \'\'|*[!0-9]*) stop "the pull request number is not a number" ;; esac',
     'fetchlog="$RUNNER_TEMP/fetch-log"',
@@ -351,7 +351,7 @@ describe('pr-gate.yml: wiring', () => {
       });
     }
     it('a changed message, an added line, a removed line and a reordered pair in the basis step', () => {
-      const edits = [(r) => r.replace('cannot read the body', 'cannot read it'), (r) => `${r}true\n`, (r) => r.replace('rc=0\n', ''), (r) => r.replace('body="$RUNNER_TEMP/pr-body"\n', '').replace('rc=0\n', 'rc=0\nbody="$RUNNER_TEMP/pr-body"\n')];
+      const edits = [(r) => r.replace('cannot read the pull request number', 'cannot read it'), (r) => `${r}true\n`, (r) => r.replace('rc=0\n', ''), (r) => r.replace('body="$RUNNER_TEMP/pr-body"\n', '').replace('rc=0\n', 'rc=0\nbody="$RUNNER_TEMP/pr-body"\n')];
       for (const edit of edits) assert.ok(runClosureProblems(withReference((l) => { const b = basisOf(l); b.run = edit(b.run); })).length > 0);
     });
     it('the same lines in any other step are seen as well: a second git, tar, bash, a dot command, source, another sh', () => {
@@ -517,6 +517,8 @@ function runJob({ ev = event(), words = LIST, base = BASE, shims = {}, only = ()
 const isScan = (s) => s.run.includes('scripts/scan-pr-text.sh');
 const isReview = (s) => s.run.includes('scripts/check-review-record.sh');
 const isBasis = (s) => s.run.includes('scripts/check-basis-record.sh');
+const isStrip = (s) => s.run.includes('scripts/strip-pr-signature.sh');
+const scanOnly = (s) => isStrip(s) || isScan(s);
 
 describe('pr-gate.yml: the run blocks, executed', () => {
   it('a good event passes with the exact line, the right number, head, base and the hash of the same bytes', () => {
@@ -780,14 +782,14 @@ describe('pr-gate.yml: the run blocks, executed', () => {
     });
 
     it('is gone after the scan step when the scan passes, and the secret is not in the output', () => {
-      const r = runJob({ only: isScan });
+      const r = runJob({ only: scanOnly });
       assert.equal(r.status, 0, r.out);
       assert.deepEqual(r.leftContents.filter((c) => c.includes('qjmarker')), [], 'a file still holds the word list');
       assert.ok(!r.out.includes('qjmarker') && !r.out.includes('hitword'), r.out);
     });
 
     it('is gone after the scan step when the scan fails (exit 1 is passed on), and the secret is not in the output', () => {
-      const r = runJob({ ev: event({ body: 'this says hitword here\n' }), only: isScan });
+      const r = runJob({ ev: event({ body: 'this says hitword here\n' }), only: scanOnly });
       assert.equal(r.status, 1, r.out);
       assert.deepEqual(r.leftContents.filter((c) => c.includes('qjmarker')), [], 'a file still holds the word list');
       assert.ok(!r.out.includes('qjmarker') && !r.out.includes('hitword'), r.out);
@@ -797,10 +799,117 @@ describe('pr-gate.yml: the run blocks, executed', () => {
       // an rm that refuses exactly the files under RUNNER_TEMP that hold the list
       const rmShim = `for a in "$@"; do case "$a" in "$RUNNER_TEMP"/*) if [ -f "$a" ] && grep -q qjmarker "$a"; then exit 1; fi;; esac; done; exec ${REAL.rm} "$@"`;
       for (const ev of [event(), event({ body: 'this says hitword here\n' })]) {
-        const r = runJob({ ev, shims: { rm: rmShim }, only: isScan });
+        const r = runJob({ ev, shims: { rm: rmShim }, only: scanOnly });
         stopsAs2Fixed(r, 'rm of the word list fails');
         assert.ok(!r.out.includes('qjmarker') && !r.out.includes('hitword'), r.out);
       }
     });
+  });
+});
+
+// ---- 4. the trailing signature block: set aside for the checks, never edited, never trusted ----
+
+/** The block as a writing service appends it (built from parts, as in the test of the script). */
+const SIG = `\n\n---\n_${'Generated'} by [Claude Code](https://claude.ai/code)_`;
+
+describe('pr-gate.yml: wiring of the trailing signature block', () => {
+  it('has no write permission and no way to edit the description: contents: read only, no gh, curl or API call', () => {
+    assert.deepEqual(wf.permissions, { contents: 'read' });
+    assert.equal(job.permissions, undefined);
+    assert.ok(!/\bgh\b|\bcurl\b|\bwget\b|api\.github\.com|PATCH/.test(runs.map((s) => s.run).join('\n')));
+    assert.ok(!/GITHUB_TOKEN|github\.token/.test(workflowText.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')));
+  });
+
+  it('has exactly one step that calls the script, after the fork step and before the scan, whose only input is the event file', () => {
+    const strip = runs.filter((s) => s.run.includes('scripts/strip-pr-signature.sh'));
+    assert.equal(strip.length, 1);
+    assert.ok(steps.indexOf(strip[0]) === 3 && steps.indexOf(runs.find(isScan)) === 4);
+    assert.equal(strip[0].env, undefined);
+    assert.ok(codeLines(strip[0].run).includes('sh scripts/strip-pr-signature.sh "$raw" "$body" || rc=$?'));
+  });
+
+  it('hashes the title and body as stored (pr-text) and scans, reviews and checks the basis of the text without the block (pr-text-checked, pr-body)', () => {
+    const tie = steps.at(-1).run;
+    assert.ok(tie.includes('text="$RUNNER_TEMP/pr-text"') && !tie.includes('pr-text-checked'));
+    assert.ok(runs.find(isScan).run.includes('text="$RUNNER_TEMP/pr-text-checked"'));
+    assert.ok(runs.find(isReview).run.includes('body="$RUNNER_TEMP/pr-body"'));
+    assert.ok(runs.find(isBasis).run.includes('body="$RUNNER_TEMP/pr-body"'));
+    assert.ok(!runs.find(isReview).run.includes('.pull_request.body') && !runs.find(isScan).run.includes('.pull_request.'));
+  });
+});
+
+describe('pr-gate.yml: the trailing signature block, executed', () => {
+  const record = (h = HEAD) => `## Review\n- opus: ${h}\n- codex: ${h}\n`;
+  const withSig = `Plain text.\n\n${record()}${SIG}`;
+  const stopsFixed = (r, why) => {
+    assert.equal(r.status, 2, `${why}: ${r.out}`);
+    assert.ok(COULD_NOT.test(r.out) && !PASSED.test(r.out), `${why}: ${r.out}`);
+  };
+
+  it('a body that ends with the block passes; the hash in the passed line is over the title and body as stored, with the block', () => {
+    const r = runJob({ ev: event({ body: withSig }) });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.out.includes('strip-pr-signature: removed the trailing block'), r.out);
+    assert.deepEqual(r.out.split('\n').filter((l) => l.startsWith('pr-gate: passed')), [`pr-gate: passed pr 42 head ${HEAD} base ${BASE} text sha256 ${hexOf(hashedBytes(TITLE, withSig))}`]);
+    assert.notEqual(hexOf(hashedBytes(TITLE, withSig)), hexOf(hashedBytes(TITLE, `Plain text.\n\n${record()}`)));
+  });
+
+  it('the same body without the block passes as before, and says that nothing was set aside', () => {
+    const r = runJob({ ev: event({ body: `Plain text.\n\n${record()}` }) });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.out.includes('strip-pr-signature: no trailing block'), r.out);
+  });
+
+  it('without the step the block would fail: the scan and the review record both see it (so the step is what lets it pass)', () => {
+    const r = runJob({ ev: event({ body: withSig }), only: (s) => !isStrip(s) && !isBasis(s) && !isScan(s) });
+    assert.notEqual(r.status, 0, r.out);
+    const s2 = runJob({ ev: event({ body: withSig }), pre: ({ work }) => writeFileSync(path.join(work, 'scripts/strip-pr-signature.sh'), 'cp "$1" "$2"; echo none; exit 0\n') });
+    assert.equal(s2.status, 1, s2.out);
+    assert.ok(s2.out.includes('attribution line'), s2.out);
+  });
+
+  it('the line in the middle, two blocks, a variant spelling and another address are still an attribution line (exit 1, no passed line)', () => {
+    const base = `Plain text.\n\n${record()}`;
+    const bodies = {
+      'in the middle': `Plain text${SIG}\n\n${record()}`,
+      'two blocks': `${base}${SIG}${SIG}`,
+      'a blank line after the block': `${base}${SIG}\n\n`,
+      'another address': `${base}${SIG.replace('https://claude.ai/code', 'https://example.com/code')}`,
+      'another word': `${base}${SIG.replace('Generated by', 'Generated with')}`,
+      'CRLF': `${base}${SIG}`.replace(/\n/g, '\r\n'),
+    };
+    for (const [what, body] of Object.entries(bodies)) {
+      const r = runJob({ ev: event({ body }) });
+      assert.notEqual(r.status, 0, `${what}: ${r.out}`);
+      assert.ok(!PASSED.test(r.out), `${what}: ${r.out}`);
+    }
+    for (const what of ['in the middle', 'two blocks', 'another word']) {
+      const r = runJob({ ev: event({ body: bodies[what] }), only: (s) => isStrip(s) || isScan(s) });
+      assert.equal(r.status, 1, `${what}: ${r.out}`);
+      assert.ok(r.out.includes('attribution line'), `${what}: ${r.out}`);
+    }
+  });
+
+  it('the block is not a record: a stale record in front of it still fails, and a record line inside what remains is read as written', () => {
+    const r = runJob({ ev: event({ body: `x\n\n${record('d4'.repeat(20))}${SIG}` }) });
+    assert.equal(r.status, 1, r.out);
+    assert.ok(!PASSED.test(r.out), r.out);
+  });
+
+  it('a title is never touched: a block at the end of the title is still an attribution line', () => {
+    const r = runJob({ ev: event({ title: `T${SIG}`, body: withSig }), only: (s) => isStrip(s) || isScan(s) });
+    assert.equal(r.status, 1, r.out);
+  });
+
+  it('the script ending with status 2, 3, or being absent is "could not run", never a pass', () => {
+    for (const body of ['exit 2', 'exit 3', 'exit 127']) {
+      stopsFixed(runJob({ ev: event({ body: withSig }), pre: ({ work }) => writeFileSync(path.join(work, 'scripts/strip-pr-signature.sh'), `${body}\n`) }), body);
+    }
+    stopsFixed(runJob({ ev: event({ body: withSig }), pre: ({ work }) => rmSync(path.join(work, 'scripts/strip-pr-signature.sh')) }), 'absent');
+  });
+
+  it('prints neither the title nor the body', () => {
+    const r = runJob({ ev: event({ title: 'qjtitlemarker', body: `qjbodymarker${SIG}` }), only: (s) => isStrip(s) || isScan(s) || isReview(s) });
+    assert.ok(!r.out.includes('qjtitlemarker') && !r.out.includes('qjbodymarker'), r.out);
   });
 });

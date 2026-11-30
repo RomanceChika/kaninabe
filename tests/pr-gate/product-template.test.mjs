@@ -185,6 +185,7 @@ const STEP_KINDS = [
   ['name the pull request', (s) => s.run?.includes('pr-gate: pr ')],
   ['checkout', (s) => (s.uses ?? '').startsWith('actions/checkout@')],
   ['fork', (s) => s.run?.includes('head.repo.full_name')],
+  ['set aside', (s) => s.run?.includes('strip-pr-signature.sh')],
   ['scan', (s) => s.run?.includes('scan-pr-text.sh')],
   ['review', (s) => s.run?.includes('check-review-record.sh')],
   ['basis', (s) => s.run?.includes('check-basis-record.sh')],
@@ -230,7 +231,7 @@ describe('the product template: wiring', () => {
     }
   });
 
-  it('has the steps in this order: name, checkout, fork, scan, review, basis, tie (the passed line is printed last)', () => {
+  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, review, basis, tie (the passed line is printed last)', () => {
     const { steps } = need();
     assert.equal(steps.length, STEP_KINDS.length, `${steps.length} steps`);
     STEP_KINDS.forEach(([what, is], k) => {
@@ -256,14 +257,14 @@ describe('the product template: wiring', () => {
         names.push(m[0].slice('scripts/'.length));
       }
     }
-    if (JSON.stringify(names.sort()) !== JSON.stringify(['check-basis-record.sh', 'check-review-record.sh', 'scan-pr-text.sh'])) out.push(`the scripts called are not exactly the three: ${names.join(' ')}`);
+    if (JSON.stringify(names.sort()) !== JSON.stringify(['check-basis-record.sh', 'check-review-record.sh', 'scan-pr-text.sh', 'strip-pr-signature.sh'])) out.push(`the scripts called are not exactly the four: ${names.join(' ')}`);
     for (const n of names) if (!existsSync(path.join(repoRoot, 'scripts', n))) out.push(`scripts/${n} does not exist`);
     const lists = lines.filter((l) => l.includes('basis-paths.tsv'));
     if (lists.length !== 1 || !lists[0].endsWith('--list basis-paths.tsv || rc=$?')) out.push('the list is read once, as --list basis-paths.tsv (the base checkout\'s own file)');
     if (runs.some((s) => s.run.includes('GITHUB_WORKSPACE') || /RUNNER_TEMP\/[^"\s]*(scripts|basis-paths)/.test(s.run))) out.push('something is taken from another directory');
     return out;
   }
-  it('calls three scripts, each as `sh kaninabe/scripts/NAME`, that exist in this repository, and reads the product\'s list from the base checkout', () => {
+  it('calls four scripts, each as `sh kaninabe/scripts/NAME`, that exist in this repository, and reads the product\'s list from the base checkout', () => {
     assert.deepEqual(scriptCallProblems(need().runs), []);
   });
   it('sees a script called without the kaninabe/ prefix, by another shell, from a path of the head, a fourth script, and another list', () => {
@@ -365,7 +366,7 @@ describe('the product template: the steps it shares with the framework gate do n
 
 describe('the product template: the class rule on every run block', () => {
   it('has run blocks to look at, and a live detector', () => {
-    assert.equal(need().runs.length, 6, `${need().runs.length} run blocks`);
+    assert.equal(need().runs.length, 7, `${need().runs.length} run blocks`);
     assert.ok(inspect('x=$(a | b)').problems.length > 0 && inspect('a || true').problems.length > 0, 'the detector is live');
   });
 
@@ -421,7 +422,6 @@ const BASIS_STEP_LINES = [
   'is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"',
   'is_hex "$GITHUB_SHA" 40 || stop "the base sha is not 40 hex characters"',
   'body="$RUNNER_TEMP/pr-body"',
-  'jq -r \'.pull_request.body // ""\' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"',
   'n=$(jq -r \'.pull_request.number\' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"',
   'case $n in \'\'|*[!0-9]*) stop "the pull request number is not a number" ;; esac',
   'presence="$RUNNER_TEMP/head-presence"',
@@ -515,7 +515,7 @@ describe('the product template: the run blocks are of the closed shape', () => {
         ['the status not checked', (r) => r.replace(' || stop "the head commit is not in the checkout"', ' || true')],
         ['another message', (r) => r.replace('the head commit is not in the checkout', 'no head')],
         ['the line removed', (r) => r.replace(`${GIT_LINE}\n`, '')],
-        ['a changed message elsewhere', (r) => r.replace('cannot read the body', 'cannot read it')],
+        ['a changed message elsewhere', (r) => r.replace('cannot read the pull request number', 'cannot read it')],
         ['an added line', (r) => `${r}true\n`],
         ['a removed line', (r) => r.replace('rc=0\n', '')],
         ['a reordered pair', (r) => r.replace('body="$RUNNER_TEMP/pr-body"\n', '').replace('rc=0\n', 'rc=0\nbody="$RUNNER_TEMP/pr-body"\n')],
@@ -578,13 +578,28 @@ const SPEC_STEPS = [
     'from=$(jq -r \'.pull_request.head.repo.full_name // ""\' "$GITHUB_EVENT_PATH") || stop "cannot read the head repository"',
     '[ "$from" = "$GITHUB_REPOSITORY" ] || { echo "pr-gate: a pull request from a fork is not gated here (push the branch to this repository)"; exit 1; }',
   ] },
-  { name: 'Scan the title and body (the squash commit message)', lines: [
+  { name: 'Set aside the trailing signature block (the checked text is made here, the hashed text stays as stored)', lines: [
     STOP,
-    'for f in scan-pr-text check-review-record check-basis-record; do',
+    'for f in strip-pr-signature scan-pr-text check-review-record check-basis-record; do',
     '[ -f "kaninabe/scripts/$f.sh" ] || stop "the framework is not in the checkout"',
     'done',
-    'text="$RUNNER_TEMP/pr-text"; umask 077',
-    'jq -r \'.pull_request.title, "", (.pull_request.body // "")\' "$GITHUB_EVENT_PATH" > "$text" || stop "cannot read the title and body"',
+    'umask 077',
+    'real="$RUNNER_TEMP/pr-text"; raw="$RUNNER_TEMP/pr-body-raw"; body="$RUNNER_TEMP/pr-body"; title="$RUNNER_TEMP/pr-title"; checked="$RUNNER_TEMP/pr-text-checked"',
+    'jq -r \'.pull_request.title, "", (.pull_request.body // "")\' "$GITHUB_EVENT_PATH" > "$real" || stop "cannot read the title and body"',
+    'jq -r \'.pull_request.body // ""\' "$GITHUB_EVENT_PATH" > "$raw" || stop "cannot read the body"',
+    'jq -r \'.pull_request.title, ""\' "$GITHUB_EVENT_PATH" > "$title" || stop "cannot read the title"',
+    'rc=0',
+    'sh kaninabe/scripts/strip-pr-signature.sh "$raw" "$body" || rc=$?',
+    'case $rc in',
+    '0|1) ;;',
+    '2) stop "the signature script could not run" ;;',
+    '*) stop "the signature script ended with status $rc" ;;',
+    'esac',
+    'cat "$title" "$body" > "$checked" || stop "cannot write the checked text"',
+  ] },
+  { name: 'Scan the title and body (the squash commit message)', lines: [
+    STOP,
+    'text="$RUNNER_TEMP/pr-text-checked"; umask 077',
     'rc=0',
     'sh kaninabe/scripts/scan-pr-text.sh "$text" || rc=$?',
     'case $rc in',
@@ -595,7 +610,6 @@ const SPEC_STEPS = [
   { name: 'The review record names the head commit', env: HEAD_ENV, lines: [
     STOP,
     'body="$RUNNER_TEMP/pr-body"',
-    'jq -r \'.pull_request.body // ""\' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"',
     'sh kaninabe/scripts/check-review-record.sh "$body" "$HEAD_SHA"',
   ] },
   { name: BASIS_STEP.name, env: BASIS_STEP.env, lines: BASIS_STEP_LINES },
@@ -667,19 +681,22 @@ describe('the product template: every step is pinned as exact lines', () => {
     ['an harmless extra line', ...injected('true')],
     ['the scan call with another argument', 'sh kaninabe/scripts/scan-pr-text.sh "$text" || rc=$?', 'sh kaninabe/scripts/scan-pr-text.sh "$text" x || rc=$?'],
     ['the scan exit mapping widened', 'case $rc in\n            0|1|2) exit "$rc" ;;\n            *) stop "the scan ended', 'case $rc in\n            0|1|2|3) exit "$rc" ;;\n            *) stop "the scan ended'],
-    ['the framework check removed', '          for f in scan-pr-text check-review-record check-basis-record; do\n            [ -f "kaninabe/scripts/$f.sh" ] || stop "the framework is not in the checkout"\n          done\n', ''],
+    ['the framework check removed', '          for f in strip-pr-signature scan-pr-text check-review-record check-basis-record; do\n            [ -f "kaninabe/scripts/$f.sh" ] || stop "the framework is not in the checkout"\n          done\n', ''],
     ['the framework check with another message', 'stop "the framework is not in the checkout"', 'stop "no framework"'],
-    ['the framework check without a script', 'for f in scan-pr-text check-review-record check-basis-record; do', 'for f in scan-pr-text check-basis-record; do'],
+    ['the framework check without a script', 'for f in strip-pr-signature scan-pr-text check-review-record check-basis-record; do', 'for f in strip-pr-signature scan-pr-text check-basis-record; do'],
+    ['the signature script call with another output', 'sh kaninabe/scripts/strip-pr-signature.sh "$raw" "$body" || rc=$?', 'sh kaninabe/scripts/strip-pr-signature.sh "$raw" "$raw" || rc=$?'],
+    ['the signature script status widened', '            0|1) ;;\n', '            0|1|2) ;;\n'],
+    ['the scan reading the stored text', 'text="$RUNNER_TEMP/pr-text-checked"; umask 077', 'text="$RUNNER_TEMP/pr-text"; umask 077'],
     ['the runner changed', 'runs-on: ubuntu-latest', 'runs-on: ubuntu-22.04'],
     ['the timeout changed', 'timeout-minutes: 5', 'timeout-minutes: 6'],
     ['the workflow renamed', 'name: pr-gate\n\n#', 'name: gate\n\n#'],
     ['a step renamed', '      - name: Only pull requests from this repository', '      - name: Only pull requests from here'],
     ['the fork exit changed', 'exit 1; }', 'exit 0; }'],
     ['a line of the tie step', 'is_hex "$hash" 64 || stop "the hash is not 64 hex characters"', 'is_hex "$hash" 63 || stop "the hash is not 64 hex characters"'],
-    ['a line of the review step', 'jq -r \'.pull_request.body // ""\' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"\n          sh kaninabe/scripts/check-review-record.sh', 'jq -r \'.pull_request.body // ""\' "$GITHUB_EVENT_PATH" > "$body" || stop "cannot read the body"\n          true\n          sh kaninabe/scripts/check-review-record.sh'],
+    ['a line of the review step', 'body="$RUNNER_TEMP/pr-body"\n          sh kaninabe/scripts/check-review-record.sh', 'body="$RUNNER_TEMP/pr-body"\n          true\n          sh kaninabe/scripts/check-review-record.sh'],
     ['a line of the name step', 'echo "pr-gate: pr $n"', 'echo "pr-gate: pr $n"; true'],
     ['a line of the basis step', 'case $rc in\n            0|1|2) exit "$rc" ;;\n            *) stop "the basis check', 'case $rc in\n            0|1|2|3) exit "$rc" ;;\n            *) stop "the basis check'],
-    ['the umask line', 'text="$RUNNER_TEMP/pr-text"; umask 077', 'text="$RUNNER_TEMP/pr-text"; umask 022'],
+    ['the umask line', 'text="$RUNNER_TEMP/pr-text-checked"; umask 077', 'text="$RUNNER_TEMP/pr-text-checked"; umask 022'],
   ];
   for (const [what, from, to] of pinMutations) {
     it(`fires on: ${what}`, () => {
@@ -786,6 +803,7 @@ function runJob({ ev = event(), base = BASE, shims = {}, only = () => true, pre 
 const isScan = (s) => s.run.includes('scan-pr-text.sh');
 const isReview = (s) => s.run.includes('check-review-record.sh');
 const isBasis = (s) => s.run.includes('check-basis-record.sh');
+const isStrip = (s) => s.run.includes('strip-pr-signature.sh');
 
 describe('the product fixture', () => {
   it('has a gitlink for the framework, a product list at the base, and heads that are not all in the single-branch workspace', () => {
@@ -1012,15 +1030,15 @@ describe('the product template: the run blocks, executed', () => {
         const r = runJob({ pre: ({ work }) => { rmSync(path.join(work, 'kaninabe'), { recursive: true }); mkdirSync(path.join(work, 'kaninabe')); } });
         assert.equal(r.status, 2, r.out);
         assert.equal(r.out, 'pr-gate: pr 42\npr-gate: could not run (the framework is not in the checkout)\n');
-        lastIs(r, isScan);
+        lastIs(r, isStrip);
       });
 
-      for (const script of ['scan-pr-text.sh', 'check-review-record.sh', 'check-basis-record.sh']) {
+      for (const script of ['strip-pr-signature.sh', 'scan-pr-text.sh', 'check-review-record.sh', 'check-basis-record.sh']) {
         it(`the framework is there but ${script} is missing: exit 2 with the exact message before any script runs, and no passed line`, () => {
           const r = runJob({ pre: ({ work }) => rmSync(path.join(work, 'kaninabe/scripts', script)) });
           assert.equal(r.status, 2, r.out);
           assert.equal(r.out, 'pr-gate: pr 42\npr-gate: could not run (the framework is not in the checkout)\n');
-          lastIs(r, isScan);
+          lastIs(r, isStrip);
         });
       }
 
@@ -1031,12 +1049,12 @@ describe('the product template: the run blocks, executed', () => {
       });
 
       it('kaninabe/scripts is not there: each step that calls a script ends non-zero and prints no passed line (sh itself ends with a status of its own, 2 or 127; the step turns neither into a pass)', () => {
-        for (const only of [isScan, isReview, isBasis]) {
+        for (const only of [isStrip, isScan, isReview, isBasis]) {
           const r = runJob({ only, pre: ({ work }) => rmSync(path.join(work, 'kaninabe/scripts'), { recursive: true }) });
           assert.notEqual(r.status, 0, r.out);
           assert.ok(!PASSED.test(r.out), r.out);
         }
-        for (const only of [isScan, isBasis]) {
+        for (const only of [isStrip, isScan, isBasis]) {
           const r = runJob({ only, pre: ({ work }) => rmSync(path.join(work, 'kaninabe/scripts'), { recursive: true }) });
           assert.equal(r.status, 2, r.out);
         }
@@ -1120,5 +1138,51 @@ describe('the product template: actionlint', () => {
     need();
     const r = spawnSync('actionlint', ['-no-color', '-shellcheck=', '-pyflakes=', path.join(repoRoot, TEMPLATE_PATH)], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  });
+});
+
+// ---- 4. the trailing signature block, as in the framework's gate ----
+
+describe('the product template: the trailing signature block is set aside, not edited, not trusted', () => {
+  const SIG = `\n\n${'---'}\n_${'Generated'} by [Claude Code](https://claude.ai/code)_`;
+  const withSig = `${BODY}${SIG}`;
+
+  it('has no write permission and no call to the API', () => {
+    const { doc, runs } = need();
+    assert.deepEqual(doc.permissions, { contents: 'read' });
+    assert.ok(!/\bgh\b|\bcurl\b|api\.github\.com|PATCH/.test(runs.map((s) => s.run).join('\n')));
+  });
+
+  it('a body that ends with the block passes, and the hash is over the title and body as stored (with the block)', () => {
+    const r = runJob({ ev: event({ body: withSig }) });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.out.includes('strip-pr-signature: removed the trailing block'), r.out);
+    assert.ok(r.out.includes(`text sha256 ${hexOf(hashedBytes(TITLE, withSig))}\n`), r.out);
+  });
+
+  it('a body without it passes as before and says that nothing was set aside', () => {
+    const r = runJob();
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.out.includes('strip-pr-signature: no trailing block'), r.out);
+  });
+
+  it('the line in the middle, two blocks and a variant stay an attribution line: no passed line', () => {
+    const bodies = [`x${SIG}\n\n${BODY}`, `${BODY}${SIG}${SIG}`, `${BODY}${SIG.replace('Generated by', 'Generated with')}`, `${BODY}${SIG}\n\n`];
+    for (const body of bodies) {
+      const r = runJob({ ev: event({ body }) });
+      assert.notEqual(r.status, 0, r.out);
+      assert.ok(!PASSED.test(r.out), r.out);
+    }
+    const r = runJob({ ev: event({ body: bodies[1] }), only: (s) => isStrip(s) || isScan(s) });
+    assert.equal(r.status, 1, r.out);
+    assert.ok(r.out.includes('attribution line'), r.out);
+  });
+
+  it('the script ending with status 2 or 3 is "could not run", never a pass', () => {
+    for (const body of ['exit 2', 'exit 3']) {
+      const r = runJob({ ev: event({ body: withSig }), pre: ({ work }) => writeFileSync(path.join(work, 'kaninabe/scripts/strip-pr-signature.sh'), `${body}\n`) });
+      assert.equal(r.status, 2, r.out);
+      assert.ok(COULD_NOT.test(r.out) && !PASSED.test(r.out), r.out);
+    }
   });
 });

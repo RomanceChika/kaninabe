@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { functionAclPlan } from '../../../lib/sql/function-acl.js';
-import { buildGrantsMigration, grantPlans } from '../../../lib/sql/grants-migration.js';
+import { buildGrantsMigration, grantPlans, NO_EXPOSURE_SECTION } from '../../../lib/sql/grants-migration.js';
 import { dataTable } from '../../helpers/data-builder.js';
 import { FOREIGN_PLATFORM, leaksSupabaseSpelling, TEST_PLATFORM } from '../../helpers/platform.js';
 import { accessSpec, aggregate, entitySpec, field, fieldHiddenRule, readRule, specModel } from '../../helpers/model-builder-v8plus.js';
@@ -104,8 +104,8 @@ describe('関数の実行権限の計画(面のロールから呼んでよい関
     expect(entry?.identity).toBe('public.seen_since(uuid, timestamptz, int)');
     expect(entry?.key).toBe('seen_since(uuid, timestamp with time zone, integer)');
     // 文面は、この枝の前に出ていたものと 1 字も変わらない(適用済みの権限の migration を動かさない)
-    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM), aliased)).toContain("'public.seen_since(uuid, timestamptz, int)'");
-    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM), aliased)).not.toContain('timestamp with time zone');
+    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM), aliased, NO_EXPOSURE_SECTION)).toContain("'public.seen_since(uuid, timestamptz, int)'");
+    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM), aliased, NO_EXPOSURE_SECTION)).not.toContain('timestamp with time zone');
     // 土台の関数と述語の鍵は識別と同じ(別名を持たない)
     const api = aliased.callable.filter((fn) => fn.identity.startsWith('api.'));
     expect(api.filter((fn) => fn.key !== fn.identity)).toEqual([]);
@@ -114,7 +114,7 @@ describe('関数の実行権限の計画(面のロールから呼んでよい関
 
 describe('関数の実行権限の migration の節', () => {
   const plan = functionAclPlan({ model: DOMAIN, tables: TABLES, platform: TEST_PLATFORM });
-  const sql = buildGrantsMigration(grantPlans([], TEST_PLATFORM), plan);
+  const sql = buildGrantsMigration(grantPlans([], TEST_PLATFORM), plan, NO_EXPOSURE_SECTION);
 
   it('宣言の外の関数から PUBLIC と面のロールの実行権限を外す(revoke … from public だけでは足りない)', () => {
     expect(sql).toContain('from public, anon, authenticated');
@@ -192,8 +192,8 @@ describe('関数の実行権限の migration の節', () => {
 
   it('外部の作成主体が無ければ best-effort の繰り返しは出ない', () => {
     const none = { ...plan, externalCreators: [] };
-    expect(buildGrantsMigration([], none)).not.toContain('best-effort');
-    expect(buildGrantsMigration([], none)).not.toContain('メンバーでなければ触れない');
+    expect(buildGrantsMigration([], none, NO_EXPOSURE_SECTION)).not.toContain('best-effort');
+    expect(buildGrantsMigration([], none, NO_EXPOSURE_SECTION)).not.toContain('メンバーでなければ触れない');
   });
 
   it('事後条件: 宣言の外の関数に面のロールか PUBLIC の実行権限が残れば、名指しして止める（fail closed）', () => {
@@ -211,15 +211,15 @@ describe('関数の実行権限の migration の節', () => {
       ...functionAclPlan({ model: DOMAIN, tables: TABLES, platform: TEST_PLATFORM }),
       externalCreators: [{ role: 'ext', reason: 'x\ndrop table t;\r\n$$ select 1' }],
     };
-    const out = buildGrantsMigration([], risky);
+    const out = buildGrantsMigration([], risky, NO_EXPOSURE_SECTION);
     expect(out).toContain('--   ext: x drop table t; $$ select 1');
     expect(out.split('\n').filter((line) => /drop table/u.test(line) && !line.startsWith('--'))).toEqual([]);
     // 外部の役が無ければ前書きも出ない。
-    expect(buildGrantsMigration([], { ...risky, externalCreators: [] })).not.toContain('次の作成主体はプラットフォームが持つ役');
+    expect(buildGrantsMigration([], { ...risky, externalCreators: [] }, NO_EXPOSURE_SECTION)).not.toContain('次の作成主体はプラットフォームが持つ役');
   });
 
   it('計画を渡さなければ関数の節は出ない(表の権限だけの migration)', () => {
-    const tablesOnly = buildGrantsMigration(grantPlans([], TEST_PLATFORM));
+    const tablesOnly = buildGrantsMigration(grantPlans([], TEST_PLATFORM), undefined, NO_EXPOSURE_SECTION);
     expect(tablesOnly).not.toContain('pg_proc');
   });
 
@@ -231,7 +231,7 @@ describe('関数の実行権限の migration の節', () => {
 describe('呼べる側も必須の作成主体も空の計画(公開面の能力が無く、補助関数も無い構成)', () => {
   const unsupported = { ...TEST_PLATFORM, surfaceExposure: { kind: 'unsupported' as const, reason: '後段が公開面を外へ出さない構成' }, functionCreators: [] };
   const plan = functionAclPlan({ model: DOMAIN, tables: [], platform: unsupported });
-  const sql = buildGrantsMigration([], plan);
+  const sql = buildGrantsMigration([], plan, NO_EXPOSURE_SECTION);
 
   it('計画は空になる(この形の SQL を出す経路が実在する)', () => {
     expect(plan.callable).toEqual([]);
@@ -251,7 +251,7 @@ describe('呼べる側も必須の作成主体も空の計画(公開面の能力
 
 describe('別のプラットフォームの設定を渡すと(関数の節は設定の中身を知らない)', () => {
   const plan = functionAclPlan({ model: DOMAIN, tables: TABLES, platform: FOREIGN_PLATFORM });
-  const sql = buildGrantsMigration(grantPlans([], FOREIGN_PLATFORM), plan);
+  const sql = buildGrantsMigration(grantPlans([], FOREIGN_PLATFORM), plan, NO_EXPOSURE_SECTION);
 
   it('スキーマ・剥奪するロール・宣言する関数の名前が設定から引かれる', () => {
     expect(sql).toContain("where n.nspname in ('public', 'edge')");
@@ -266,6 +266,6 @@ describe('別のプラットフォームの設定を渡すと(関数の節は設
 
   it('Supabase の綴りが 1 つも残らない', () => {
     expect(leaksSupabaseSpelling(sql)).toBe(false);
-    expect(leaksSupabaseSpelling(buildGrantsMigration([], functionAclPlan({ model: DOMAIN, tables: TABLES, platform: TEST_PLATFORM })))).toBe(true);
+    expect(leaksSupabaseSpelling(buildGrantsMigration([], functionAclPlan({ model: DOMAIN, tables: TABLES, platform: TEST_PLATFORM }), NO_EXPOSURE_SECTION))).toBe(true);
   });
 });

@@ -70,6 +70,14 @@ describe('T12 表の権限の出どころ', () => {
     ]);
   });
 
+  it('公開面を外へ出す構成(公開スキーマ `api`)で、表があるのに宣言が無ければエラー(期待表だけで SQL の無い状態を verify が通さない)', () => {
+    const platform = surfacePlatform();
+    expect(platform.exposedSchema).toBe('api');
+    expect(verifyDdlMigration(domain, dataTableModel([table()]), TEST_ROOTS, platform, undefined, undefined, surfaceModel()).map((finding) => finding.message)).toContain(
+      '表が 1 枚あるのに surface_spec の grants_migration の宣言がありません',
+    );
+  });
+
   it('surface_spec を置いていないリポジトリでも鳴る(置かないことが逃げ道にならない)', () => {
     const missing: SurfaceSpecModel = { available: false, spec: null };
     expect(grantsFindings([table()], missing)).toEqual([

@@ -5,7 +5,7 @@
  *   - 宣言に無い方式が開いていればエラー(メールの登録・SMS・匿名・外部プロバイダ・外部の認証基盤・ウォレット)
  *   - 書かれていないキーは Supabase の既定で読む(メールの登録は有効・公開スキーマは既定の 2 つ)
  *   - ローカルでだけ開けてよい方式(local_only)は通る
- *   - 外へ出すスキーマが公開スキーマ(exposedSchema)の 1 つだけ以外ならエラー
+ *   - 外へ出すスキーマの集合が公開スキーマ(exposedSchema)の 1 つと**等しくなければ**エラー(余分も、`schemas = []` のような不足も)
  *   - 読めない値はエラー(閉じているとも開いているとも言わない)
  *   - 認証・データ API を動かさない設定はその部分を見ない
  *   - 設定ファイルが無ければ未実施(absent)。緑にしない
@@ -196,6 +196,48 @@ describe('H5: 外へ出すスキーマ', () => {
 
   it('schemas が配列でなければ読めないとエラー', () => {
     expect(messages(ALIGNED.replace('schemas = ["api"]', 'schemas = "api"'))).toEqual([`${CONFIG_FILE} の [api] schemas を読めません(文字列の配列ではありません)`]);
+  });
+
+  it('schemas = [] は公開スキーマが無いのでエラー(余分は無いが、等しくない。空の一覧を緑にしない)', () => {
+    const findings = authConfigFindings(ALIGNED.replace('schemas = ["api"]', 'schemas = []'), CONFIG_FILE, input());
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      verifier: 'H5',
+      severity: 'error',
+      location: { file: CONFIG_FILE, pointer: '[api].schemas' },
+      counterexample: { missing: 'api', allowed: 'api' },
+    });
+    expect(findings[0]?.message).toBe(`${CONFIG_FILE} の [api] schemas に公開スキーマ api がありません(外へ出すスキーマは api の 1 つと等しいこと)`);
+    expect(findings[0]?.suggestion).toContain('[api] schemas を ["api"] だけにする');
+  });
+
+  it('公開スキーマを含まず別のスキーマだけを書けば、余分と不足の両方が 1 件ずつ出る(2 件)', () => {
+    const findings = authConfigFindings(ALIGNED.replace('schemas = ["api"]', 'schemas = ["graphql_public"]'), CONFIG_FILE, input());
+
+    expect(findings.map((finding) => finding.counterexample)).toEqual([{ schema: 'graphql_public', allowed: 'api' }, { missing: 'api', allowed: 'api' }]);
+  });
+
+  it('公開スキーマを含み余分が無ければ(順序・重複は問わず)不足は出ない', () => {
+    expect(messages(ALIGNED.replace('schemas = ["api"]', 'schemas = ["api", "api"]'))).toEqual([]);
+  });
+
+  it('schemas が書かれていないときは既定の 2 つの余分だけを言う(不足は重ねて言わない。直し方は同じ ["api"] だけ)', () => {
+    const findings = authConfigFindings(ALIGNED.replace('schemas = ["api"]\n', ''), CONFIG_FILE, input());
+
+    expect(findings.map((finding) => finding.counterexample)).toEqual([{ schema: 'public', allowed: 'api' }, { schema: 'graphql_public', allowed: 'api' }]);
+  });
+
+  it('deploy 先が schemas = [] と書けば、その deploy 先の不足を 1 件言う(自分で書いたときだけ)', () => {
+    const found = authConfigFindings(withExtra('[remotes.prod.api]', 'schemas = []'), CONFIG_FILE, input());
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toBe(`${CONFIG_FILE} の [remotes.prod.api] schemas に公開スキーマ api がありません(外へ出すスキーマは api の 1 つと等しいこと)`);
+    expect(found[0]?.location.pointer).toBe('[remotes.prod.api].schemas');
+  });
+
+  it('データ API を動かさない設定([api] enabled = false)なら、空の schemas も見ない', () => {
+    expect(messages(ALIGNED.replace('[api]\n', '[api]\nenabled = false\n').replace('schemas = ["api"]', 'schemas = []'))).toEqual([]);
   });
 
   it('データ API を動かさない設定([api] enabled = false)ならスキーマは見ない', () => {

@@ -250,6 +250,34 @@ describe('lib と cli の実物', () => {
   });
 });
 
+describe('データ API の公開面の綴り(接続ロール・公開スキーマの設定名・別の API の拡張。D20)', () => {
+  const API_ROLE = 'データ API の接続ロール名';
+  const SETTING = 'データ API が読む公開スキーマの設定名(DB の設定)';
+  const EXTENSION = '表のデータを別の API で出す拡張の名前';
+
+  it('後段の置き場の外の文字列に直書きすると赤になる(わざと足す。公開面の節の生成器・検証器も置き場の外)', () => {
+    const next = new Map<string, string>();
+    next.set('lib/sql/regression.ts', ["export const ROLE = 'authenticator';", "export const SETTING = 'pgrst.db_schemas';", 'export const DROP = `drop extension if exists pg_graphql;`;'].join('\n'));
+    next.set('lib/targets/supabase/regression.ts', "export const INSIDE = 'authenticator pgrst.db_schemas pg_graphql';\n");
+    expect(findTargetSpellings(next).map((hit) => [hit.file, hit.line, hit.spelling])).toEqual([
+      ['lib/sql/regression.ts', 1, API_ROLE],
+      ['lib/sql/regression.ts', 2, SETTING],
+      ['lib/sql/regression.ts', 3, EXTENSION],
+    ]);
+  });
+
+  it('語の単独だけを数える(似た名前・プレフィクスの違う名前・修飾の途中は数えない)', () => {
+    const spelled = (text: string): readonly string[] => findPlatformSpellings(tree({ 'lib/x.ts': `export const A = ${JSON.stringify(text)};\n` }), PLATFORM_SPELLINGS, /^$/).map((hit) => hit.spelling);
+    expect(spelled('alter role authenticator set')).toEqual([API_ROLE]);
+    expect(spelled('authenticated')).toEqual(['一般利用者の DB ロール名']);
+    expect(spelled('my_authenticator_x')).toEqual([]);
+    expect(spelled('pgrst.db_schemas')).toEqual([SETTING]);
+    expect(spelled('pgrst_x')).toEqual([]);
+    expect(spelled('pg_graphql_x')).toEqual([]);
+    expect(spelled('extensions.pg_graphql')).toEqual([EXTENSION]);
+  });
+});
+
 describe('後段の置き場と綴りの表の対応(新しい後段を足す日に表の 1 行を忘れない)', () => {
   const files = (...dirs: string[]): string[] => dirs.map((dir) => `lib/targets/${dir}/target.ts`);
   const table = [

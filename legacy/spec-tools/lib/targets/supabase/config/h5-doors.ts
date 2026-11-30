@@ -145,9 +145,19 @@ export function exposureResult(scope: Scope): ScopeResult {
         message: `${file} の ${where} で ${schema} が外へ出ています(${written === undefined ? '書かれておらず、既定で出ます' : '書かれています'})が、外へ出してよいスキーマは仕様の公開面の ${allowed} だけです`,
         suggestion:
           `${where} を ["${allowed}"] だけにして ${schema} を外す(使っていないスキーマの口は、公開面の列の隠し・権限の閉世界を迂回する経路になりうる)。` +
-          '本番の設定(管理画面のデータ API の公開スキーマ)にも同じ設定を揃える',
+          '適用済みの権限の migration の末尾の節(生成物)が書く DB の値は管理画面の値より優先されるが、設定を名指しの関数が上書きしうる。本番の実効の公開は、プローブか記録した手動の確認で確かめる。この検査が見るのは設定ファイルだけ',
         counterexample: { schema, allowed },
       }),
     );
+  // 等しさの不足側: 公開スキーマが 1 つも書かれていない(`schemas = []` を含む)。書かれていないキーは既定の余分の指摘が同じ直し方を言うので、重ねない。
+  if (written !== undefined && !written.includes(allowed)) {
+    findings.push(
+      h5Finding(file, where.replace('] ', '].'), {
+        message: `${file} の ${where} に公開スキーマ ${allowed} がありません(外へ出すスキーマは ${allowed} の 1 つと等しいこと)`,
+        suggestion: `${where} を ["${allowed}"] だけにする(公開スキーマが 1 つも書かれていない。外へ出すスキーマの集合は公開スキーマの 1 つと等しいこと)`,
+        counterexample: { missing: allowed, allowed },
+      }),
+    );
+  }
   return { findings, skipped: [] };
 }

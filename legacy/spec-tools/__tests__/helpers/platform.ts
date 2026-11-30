@@ -38,7 +38,14 @@ export const FOREIGN_PLATFORM: PlatformProfile = {
   sessionAliveExpr: 'ctx.session_valid()',
   sessionClaimsPath: ['claims', 'attrs'],
   exposedSchema: 'edge',
-  surfaceExposure: { kind: 'sql-is-api' },
+  // 綴りは Supabase と 1 つも重ならない(接続ロール・設定名・読み直しの文・別の API の拡張は、公開面の節が設定から引く)。
+  surfaceExposure: {
+    kind: 'sql-is-api',
+    apiRole: 'gateway',
+    schemasSetting: 'gw.schemas',
+    reloadStatements: ['select gw_reload_settings()', 'select gw_reload_catalog()'],
+    otherApiExtensions: ['gql_ext', 'rest_ext'],
+  },
   functionCreators: [
     { role: 'builder', handling: 'migration' },
     { role: 'operator', handling: 'external', reason: '別の層が持つ管理者の役。接続の役はそのメンバーではない。' },

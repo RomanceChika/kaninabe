@@ -22,12 +22,13 @@
 
 import type { SurfaceSpecModel, HandWrittenViewDecl } from '../../model/surface/types.js';
 import type { Finding } from '../../kernel/finding.js';
+import type { SourceLocation } from '../../model/types.js';
 import type { ExternalSpecModel } from '../../model/external/types.js';
 import type { UsecaseSpecModel } from '../../model/usecase/types.js';
 import type { DataTableSpecModel } from '../../model/data/types.js';
 import { judgeSurfaceName, nameSuggestion } from './t12-surface-naming.js';
 import { hasSequence, sequenceOf, t12Finding } from './t12-surface-views.js';
-import { surfaceSchemaMigrations } from './t12-surface-schema-migrations.js';
+import { surfaceSchemaMigrations, type SchemaMigration } from './t12-surface-schema-migrations.js';
 
 /**
  * surface_spec の宣言(土台の名前・手書きで残すビュー)を見る。
@@ -130,6 +131,7 @@ function checkHandWrittenViews(
  *
  * 土台は生成する(`surface_base_migration`)か手書き(`hand_written_base`)かのどちらでも、連番の規則は同じである。
  * 両方を宣言しているときは生成するほうを見る(両方の宣言そのものは `checkBaseDeclaration` が error にする)。
+ * 手書きの土台が複数のファイルなら、ファイルごとに見る(土台の一部が遅れていれば、そのファイルを名指す)。
  *
  * @param model 読み込み済みの surface_spec
  * @param dataTables 読み込み済みの data_table
@@ -145,15 +147,34 @@ export function checkSurfaceBaseOrder(
 ): Finding[] {
   const spec = model.spec;
   if (spec === null || spec === undefined) return [];
-  const handWritten = spec.surfaceBaseMigration === undefined ? spec.handWrittenBase : undefined;
-  const declared = spec.surfaceBaseMigration ?? handWritten?.migration;
-  if (declared === undefined) return [];
-  const key = handWritten === undefined ? 'surface_base_migration' : 'hand_written_base の migration';
-  const pointer = handWritten === undefined ? 'surface_base_migration' : 'hand_written_base.migration';
-  const base = sequenceOf(declared);
   const needing = surfaceSchemaMigrations(dataTables, usecases, external);
-  // 手書きの土台が生成 migration の名前なら、原因は名前の衝突(`checkBaseDeclaration` が 1 件で言う)。連番の前後を重ねて言わない。
-  if (handWritten !== undefined && needing.some((entry) => entry.migration === declared)) return [];
+  const location = { ...spec.location };
+  if (spec.surfaceBaseMigration !== undefined) {
+    return orderFinding(spec.surfaceBaseMigration, needing, { key: 'surface_base_migration', location: { ...location, pointer: 'surface_base_migration' }, handWritten: false });
+  }
+  // 手書きの土台は、一覧のファイルごとに見る(遅れているファイルを名指す)。生成 migration の名前なら、原因は名前の衝突
+  // (`checkBaseDeclaration` が 1 件で言う)なので、連番の前後を重ねて言わない。
+  return (spec.handWrittenBase?.migrations ?? []).flatMap((declared, index) =>
+    needing.some((entry) => entry.migration === declared)
+      ? []
+      : orderFinding(declared, needing, {
+          key: 'hand_written_base の migration',
+          location: { ...location, pointer: `hand_written_base.migrations[${index}]` },
+          handWritten: true,
+        }),
+  );
+}
+
+/** 土台 1 つ(ファイル)の連番の前後の指摘の置き方。 */
+interface OrderTarget {
+  readonly key: string;
+  readonly location: SourceLocation;
+  readonly handWritten: boolean;
+}
+
+/** 土台のファイル 1 つが、スキーマを要る生成 migration より前に当たらなければ、一番早い相手を 1 つ名指す。 */
+function orderFinding(declared: string, needing: readonly SchemaMigration[], target: OrderTarget): Finding[] {
+  const base = sequenceOf(declared);
   const earlier = needing
     // 連番を持たない名前は並びに位置が無い(名前の形の指摘が 1 つの原因を言うので、順序の相手に数えない)。
     .filter((entry) => hasSequence(entry.migration) && sequenceOf(entry.migration) <= base)
@@ -165,17 +186,16 @@ export function checkSurfaceBaseOrder(
   return [
     t12Finding({
       message:
-        `${key} ${declared} が ${first.migration}(${first.origin})より後に当たります` +
+        `${target.key} ${declared} が ${first.migration}(${first.origin})より後に当たります` +
         `(公開スキーマに関数・ビューを作る生成 migration ${earlier.length} 本より後)`,
-      location: { ...spec.location, pointer },
-      suggestion:
-        handWritten === undefined
-          ? `surface_base_migration の連番を ${first.migration} より小さくする` +
-            '(公開スキーマに関数・ビューを作る生成 migration は、スキーマを作る土台より後でなければ当たらない)。' +
-            '既に適用済みの版より小さい番号は後から宣言できないので、歴史のある DB でこれを満たせないなら、' +
-            'surface_base_migration を消し、hand_written_base で土台を持つ手書きの migration を名指す'
-          : `生成 migration の連番を手書きの土台(${declared})より後にする(公開スキーマに関数・ビューを作る生成 migration は、` +
-            'スキーマを作る土台より後でなければ当たらない)。適用済みの migration の名前は動かせないので、直せるのは未適用の生成 migration だけである',
+      location: target.location,
+      suggestion: target.handWritten
+        ? `生成 migration の連番を手書きの土台(${declared})より後にする(公開スキーマに関数・ビューを作る生成 migration は、` +
+          'スキーマを作る土台より後でなければ当たらない)。適用済みの migration の名前は動かせないので、直せるのは未適用の生成 migration だけである'
+        : `surface_base_migration の連番を ${first.migration} より小さくする` +
+          '(公開スキーマに関数・ビューを作る生成 migration は、スキーマを作る土台より後でなければ当たらない)。' +
+          '既に適用済みの版より小さい番号は後から宣言できないので、歴史のある DB でこれを満たせないなら、' +
+          'surface_base_migration を消し、hand_written_base で土台を持つ手書きの migration を名指す',
       counterexample: { surface_base: declared, after: first.migration, origin: first.origin, count: String(earlier.length) },
     }),
   ];

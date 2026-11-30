@@ -33,8 +33,11 @@ export interface HandWrittenViewDecl {
 
 /** 土台を手書きの migration が持つという宣言(`hand_written_base`)。 */
 export interface HandWrittenBaseDecl {
-  /** 土台(公開スキーマを作る migration)を持つ手書きの migration のファイル名(migration の置き場に実在する)。 */
-  readonly migration: string;
+  /**
+   * 土台(公開スキーマと土台の関数)を成す手書きの migration のファイル名(空でない・重複なし。migration の置き場に実在する)。
+   * 土台は複数のファイルに分けて持てる(適用済みの migration は書き換えられず、後から足りない関数を新しい migration で足せるように)。
+   */
+  readonly migrations: readonly string[];
   /** なぜ生成物にしないか(歴史のある DB で、生成の土台より前の連番がもう取れない、など)。 */
   readonly reason: string;
   /** 宣言の位置(Finding 用)。 */

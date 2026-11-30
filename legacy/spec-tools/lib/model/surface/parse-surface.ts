@@ -12,7 +12,7 @@
  */
 
 import type { SpecReporter } from '../parse-common.js';
-import { optionalMigrationFile, requiredMigrationFile } from '../migration-file.js';
+import { optionalMigrationFile, requiredMigrationFileList } from '../migration-file.js';
 import { asRecord, checkDocType, META_FRONTMATTER_KEYS, type ParseResult } from '../parse-common.js';
 import { eachRecord, YamlReader } from '../yaml-reader.js';
 import type { HandWrittenBaseDecl, HandWrittenViewDecl, SurfaceSpec } from './types.js';
@@ -33,7 +33,7 @@ const SPEC_KEYS: readonly string[] = [
 const VIEW_KEYS: readonly string[] = ['table', 'reason'];
 
 /** `hand_written_base` に書けるキー。 */
-const HAND_BASE_KEYS: readonly string[] = ['migration', 'reason'];
+const HAND_BASE_KEYS: readonly string[] = ['migrations', 'reason'];
 
 /** 旧い doc_type と書き直し先。 */
 const RETIRED_DOC_TYPE = 'api_spec';
@@ -61,7 +61,7 @@ const VIEW_SUGGESTION =
 
 /** 手書きの土台を宣言するときの直し方。 */
 const HAND_BASE_SUGGESTION =
-  'hand_written_base に migration(公開スキーマを作る手書きの migration のファイル名)と reason(生成物にしない根拠)を書く';
+  'hand_written_base に migrations(土台を成す手書きの migration のファイル名のリスト。空でない・重複なし)と reason(生成物にしない根拠)を書く';
 
 /** 知らないキーを見つけたときに示す共通の直し方。 */
 function unknownKeyHint(allowed: readonly string[]): string {
@@ -161,11 +161,11 @@ function parseHandWrittenBase(root: YamlReader, reporter: SpecReporter): HandWri
   }
   const reader = new YamlReader(record, root.pointer('hand_written_base'), reporter);
   reader.rejectUnknownKeys(HAND_BASE_KEYS, 'hand_written_base', unknownKeyHint(HAND_BASE_KEYS));
-  const migration = requiredMigrationFile(reader, reporter, 'migration', HAND_BASE_SUGGESTION);
+  const migrations = requiredMigrationFileList(reader, reporter, 'migrations', HAND_BASE_SUGGESTION, 'hand_written_base');
   const reason = reader.requiredString('reason', HAND_BASE_SUGGESTION);
-  if (migration === null || reason === null) {
+  if (migrations === null || reason === null) {
     reporter.dropRows();
     return undefined;
   }
-  return { migration, reason, location: reporter.location(reader.pointer('migration')) };
+  return { migrations, reason, location: reporter.location(reader.pointer('migrations')) };
 }

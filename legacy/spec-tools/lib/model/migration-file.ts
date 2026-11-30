@@ -54,3 +54,24 @@ export function requiredMigrationFile(reader: YamlReader, reporter: SpecReporter
   const value = reader.requiredString(key, suggestion);
   return value === null ? null : (accept(reader, reporter, key, value, suggestion) ?? null);
 }
+
+/**
+ * 必須の migration のファイル名のリストを取り出す(空でない・各要素が名前の形・重複なし)。違反は 1 つでもあれば null。
+ *
+ * @param reader 欄を持つマッピングの読み取り器
+ * @param reporter 違反の記録先
+ * @param key 欄の名前
+ * @param suggestion どう直すか
+ * @param owner 重複の指摘に出す、リストを持つ宣言の名前
+ */
+export function requiredMigrationFileList(reader: YamlReader, reporter: SpecReporter, key: string, suggestion: string, owner: string): readonly string[] | null {
+  const values = reader.requiredStringList(key, suggestion, false);
+  if (values === null) return null;
+  const accepted = values.map((value) => accept(reader, reporter, key, value, suggestion));
+  const duplicate = values.find((value, index) => values.indexOf(value) !== index);
+  if (duplicate !== undefined) {
+    reporter.error(reader.pointer(key), `${owner} の ${key} に同じファイル名 ${printable(duplicate)} が重複しています`, `${suggestion}(同じファイルは 1 度だけ並べる)`, { value: printable(duplicate) });
+    reporter.dropRows();
+  }
+  return duplicate !== undefined || accepted.some((value) => value === undefined) ? null : values;
+}

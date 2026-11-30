@@ -3,7 +3,7 @@
  *
  * 公開スキーマに関数・ビューを作る生成 migration が 1 本でもある系は、土台の宣言を**ちょうど 1 つ**持たなければならない:
  * (a) `surface_base_migration`(土台を生成する)か、(b) `hand_written_base`(土台を手書きの migration が持つ)。
- * 連番の前後は `t12-surface-base.ts`(a・b 共通)、(a) の名前の形は `t12-surface-naming.ts` が見る。ここが見るのは次の 7 つ(手書きの土台の連番だけは、本文を読んで決まるのでここが見る)。
+ * 連番の前後は `t12-surface-base.ts`(a・b 共通)、(a) の名前の形は `t12-surface-naming.ts` が見る。ここが見るのは次の 8 つ(手書きの土台の連番だけは、本文を読んで決まるのでここが見る)。
  *
  * | 何 | なぜ |
  * |---|---|
@@ -13,6 +13,7 @@
  * | (b) の本文の**和集合**が公開スキーマを**最上位の文として**作らない | 名指したファイルが別物(スキーマを作らない)なら、土台は実際には無い。数えるのは最上位の SQL だけで、文字列リテラル・ドル引用の本体(`do $$ … execute 'create schema api' … $$`。タグは `$f1$` のように数字も含められる)・コメントの中は数えない。識別子は PostgreSQL に従い、引用符なしを小文字に畳み、引用符つきは区別する(`"API"` は `api` ではない)。スキーマが無いときは、スキーマの指摘だけを出す |
  * | (b) の和集合が土台の関数(`apiBaseFunctions` の全部)を、スキーマ修飾した最上位の文として作らない | スキーマだけ作るファイルでは、生成 migration が呼ぶ `actor_id` / `is_end_user` / `session_alive` が無く、空の DB に当てた時点でポリシーや RPC が落ちる。関数の名前の正は `apiBaseFunctions` の 1 か所(ここに綴りを書き写さない)。`set search_path` のあとの修飾の無い `create function actor_id()` は数えない。**読めるのはここまで** —— 関数の本文・権限など土台の中身は実 DB の突合(`api-parity`)が見る |
  * | (b) のファイルが、作るものに対して遅れている | スキーマを作るファイルは、スキーマを要るどの生成 migration よりも前。土台の関数 F を作るファイルは、**作成時に F を要る**生成 migration(`SchemaMigration.needs`。ビルダーの隣の宣言が正で、`creation-needs-parity` が生成 SQL と突き合わせる)より前。`create policy` と `language sql` は作成時に名前を解決するが、plpgsql の本体は実行時なので、適用済みの RPC を採番し直さずに後から足りない関数のファイルを足せる。作るものごとに**それを最初に作るファイル**(一覧のうち連番が一番早いもの)だけを見る(後のファイルの `create schema if not exists` / `create or replace function` の言い直しは順序を縛らない。言い直しも作成の受け持ちには数える)。指摘は作るものごとに 1 件で、相手は一番早い 1 本を名指す |
+ * | (b) の読む範囲(限界) | **文の先頭の語が** `create schema [if not exists] {名前}` / `create [or replace] function {スキーマ}.{名前}(` の最上位の文だけを読む(文は、文字列・ドル引用・コメント・引用符つき識別子の外の `;` で区切る)。引用符つき識別子の中身や文の途中の `create` は作成ではない。`drop`・`alter … rename`・`alter … set schema` はモデル化しない(実 DB に対する突合の側のテストが見る)。`create schema authorization {ロール}`(名前を省く形)と `do` ブロック・`execute` を通した作成は読まない(数えない側に倒す) |
  * | (b) のどのファイルも、スキーマも土台の関数も作らない | 一覧は土台を成すファイルだけを並べる場所である。無関係なファイルを置く場所にしない(ファイルを名指す) |
  *
  * ## 免除の口を持たない
@@ -103,7 +104,7 @@ function undeclared(first: SchemaMigration, input: Grounds, location: SourceLoca
       `surface_spec(${input.specFile})に次のどちらかを 1 つだけ宣言する(スキーマが無い空の DB では、その生成 migration の最初の文が落ちる)。` +
       `(a) 土台を生成する: surface_base_migration: {14 桁の連番}_${schema}_base.sql(連番は ${first.migration} より小さくする)。` +
       '(b) 土台を手書きの migration が持つ(歴史のある DB で、生成の土台より前の連番がもう取れない): ' +
-      'hand_written_base に migration(スキーマを作る手書きの migration のファイル名)と reason を書く',
+      'hand_written_base: { migrations: [<ファイル名>, …], reason: <根拠> }(土台を成す手書きの migration のファイル名を並べる)を書く',
     counterexample: {
       earliest: first.migration,
       origin: first.origin,
@@ -136,7 +137,7 @@ function groundHandWritten(spec: SurfaceSpec, input: Grounds): Finding[] {
     at: { ...declared.location, pointer: `hand_written_base.migrations[${index}]` },
   }));
   const problems: Finding[] = [];
-  const readable: { readonly file: ListedFile; readonly code: string }[] = [];
+  const readable: { readonly file: ListedFile; readonly statements: readonly string[] }[] = [];
   for (const file of listed) {
     const generated = input.seen.get(file.migration) ?? input.needing.find((entry) => entry.migration === file.migration)?.origin;
     if (generated !== undefined) {
@@ -147,16 +148,16 @@ function groundHandWritten(spec: SurfaceSpec, input: Grounds): Finding[] {
     const text = input.read(file.migration);
     if (text === null) problems.push(absent(file, input.migrationsDir));
     // 最上位の文だけを数える(コメント・文字列リテラル・ドル引用の本体は読み飛ばす。`'--'` の文字列が後ろの文を飲まない)。
-    else readable.push({ file, code: foldIdentifiers(normalize(text)) });
+    else readable.push({ file, statements: statementsOf(foldIdentifiers(normalize(text))) });
   }
   // ファイルの指摘が 1 つでもあれば、和集合は見ない(同じ原因を、足りない作成の指摘が重ねて言わない)。
   if (problems.length > 0) return problems;
   const schema = input.exposedSchema;
   const union = { ...declared.location, pointer: 'hand_written_base.migrations' };
-  const creations: Creation[] = readable.map(({ file, code }) => ({
+  const creations: Creation[] = readable.map(({ file, statements }) => ({
     file,
-    schema: createsSchema(code, schema),
-    functions: input.baseFunctions.filter((name) => createsFunction(code, schema, name)),
+    schema: createsSchema(statements, schema),
+    functions: input.baseFunctions.filter((name) => createsFunction(statements, schema, name)),
   }));
   if (!creations.some((entry) => entry.schema)) return [missingSchema(schema, union)];
   const present = new Set(creations.flatMap((entry) => entry.functions));
@@ -210,23 +211,48 @@ function identifier(name: string): string {
 }
 
 /**
- * 正規化済みの本文(`normalize` 済み)が公開スキーマを作る(`create schema [if not exists] {スキーマ}`。大文字小文字・引用符・空白の揺れは問わない)か。
+ * 畳んだ本文を最上位の文に区切る(文の区切りは、文字列・ドル引用・コメント(`normalize` が潰した)と、引用符つき識別子の**外**の `;`)。
  *
- * @param code 手書きの migration の本文を `normalize` し、識別子を畳んだもの
- * @param schema 外に出すスキーマの名前
+ * @param code `normalize` し、識別子を畳んだ本文
+ * @returns 文(前後の空白を除く。空の文は含めない)
  */
-function createsSchema(code: string, schema: string): boolean {
-  return new RegExp(`\\bcreate\\s+schema\\s+(?:if\\s+not\\s+exists\\s+)?${identifier(schema)}(?![\\w$])`).test(code);
+function statementsOf(code: string): readonly string[] {
+  const statements: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (const char of code) {
+    if (char === '"') quoted = !quoted;
+    if (char === ';' && !quoted) {
+      statements.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  statements.push(current);
+  return statements.map((statement) => statement.trim()).filter((statement) => statement !== '');
 }
 
 /**
- * 正規化済みの本文が公開スキーマに関数を作る(`create [or replace] function {スキーマ}.{名前}(`)か。
+ * 最上位の文のどれかが、公開スキーマを作る(**文の先頭の語が** `create schema [if not exists] {スキーマ}`。大文字小文字・空白の揺れは問わず、
+ * 名前は引用符つきなら完全一致・引用符なしなら小文字に畳んで比べる)か。`create schema authorization …`(名前を省く形)は読まない。
  *
- * @param code 手書きの migration の本文を `normalize` し、識別子を畳んだもの
+ * @param statements 手書きの migration の最上位の文(`statementsOf`)
+ * @param schema 外に出すスキーマの名前
+ */
+function createsSchema(statements: readonly string[], schema: string): boolean {
+  const create = new RegExp(`^create\\s+schema\\s+(?:if\\s+not\\s+exists\\s+)?${identifier(schema)}(?![\\w$])`);
+  return statements.some((statement) => create.test(statement));
+}
+
+/**
+ * 最上位の文のどれかが、公開スキーマに関数を作る(**文の先頭の語が** `create [or replace] function {スキーマ}.{名前}(`)か。
+ *
+ * @param statements 手書きの migration の最上位の文(`statementsOf`)
  * @param schema 外に出すスキーマの名前
  * @param name 関数の名前
  */
-function createsFunction(code: string, schema: string, name: string): boolean {
-  const create = `\\bcreate\\s+(?:or\\s+replace\\s+)?function\\s+${identifier(schema)}\\s*\\.\\s*${identifier(name)}\\s*\\(`;
-  return new RegExp(create).test(code);
+function createsFunction(statements: readonly string[], schema: string, name: string): boolean {
+  const create = new RegExp(`^create\\s+(?:or\\s+replace\\s+)?function\\s+${identifier(schema)}\\s*\\.\\s*${identifier(name)}\\s*\\(`);
+  return statements.some((statement) => create.test(statement));
 }

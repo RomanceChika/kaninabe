@@ -67,7 +67,8 @@ scope: backend
 id: surface                          # 固定(1 プロジェクト 1 枚)
 surface_base_migration: 20260911000000_api_base.sql   # 土台を生成する。hand_written_base とどちらか 1 つ(公開スキーマに生成 migration があれば必須)
 # hand_written_base:                                  # 土台を手書きの migration が持つ(歴史のある DB)。surface_base_migration とどちらか 1 つ
-#   migration: 20260901000000_api_schema.sql
+#   migrations:
+#     - 20260901000000_api_schema.sql
 #   reason: 適用済みの DB が既にあり、生成の土台より前の連番がもう取れない
 grants_migration: 20260912130200_grants.sql           # 表が 1 枚でもあれば必須
 hand_written_views:
@@ -123,6 +124,12 @@ hand_written_views:
   **最上位の文だけが数える**: 文字列リテラル・ドル引用の本体(`$$…$$` / `$タグ$…$タグ$`。タグは識別子の先頭の文字に続けて文字・数字・`_`)・
   コメント(`--` / `/* */`)の中の `create schema` や `create function` は数えない(`do $$ … execute 'create schema api' … $$` の中や、
   `select '--'; create schema api;` の `'--'` が後ろの本物の文を飲み込むことも、読み違えない)。
+  **読む範囲(限界)**: 接地が読むのは、**文の先頭の語が** `create schema [if not exists] {名前}` / `create [or replace] function {スキーマ}.{名前}(` である
+  最上位の文だけである(文は、文字列・ドル引用・コメント・引用符つき識別子の外の `;` で区切る)。引用符つき識別子の中身
+  (`select 1 as "create schema api"`)や、文の途中に現れる `create`(`select create_schema_api()`)は作成ではない。
+  `drop`・`alter … rename`・`alter … set schema` は**モデル化しない**(土台が後で壊れる履歴は、実 DB に対する突合の側のテストが見る)。
+  `create schema authorization {ロール}`(名前を省く形)と、`do` ブロックや `execute` を通した作成は**読まない**(数えない側に倒す。
+  足りなければ error になるので、最上位の `create` に書き直す)。
   識別子の比較は PostgreSQL に従う: 引用符なしは小文字に畳み、引用符つきは大文字小文字を区別する(`"API"` は `api` ではない)。
   **関数の本文・引数・権限など土台の中身の正しさは見ない** —— 中身は実 DB の突合(`api-parity`)が見る。
   後段が SQL の公開面を外へ出さない構成(`surfaceExposure: unsupported`)では、土台の検査そのものを行わず、未対応として報告される。

@@ -142,6 +142,9 @@ describe('T12 公開スキーマの土台: どちらの宣言も無い', () => {
     expect(suggestion).toContain('surface_base_migration');
     expect(suggestion).toContain('hand_written_base');
     expect(suggestion).toContain(`${RPC} より小さく`);
+    // (b) の宣言の形は migrations のリスト(旧い単数の migration キーを勧めない)。
+    expect(suggestion).toContain('hand_written_base: { migrations: [<ファイル名>, …], reason: <根拠> }');
+    expect(suggestion).not.toContain('hand_written_base に migration(');
   });
 
   it('公開スキーマの名前は exposedSchema から読む(固定の api を持たない)', () => {
@@ -535,6 +538,43 @@ describe('T12 公開スキーマの土台: (b) の綴りの読み方', () => {
     expect(verdict(`CREATE SCHEMA Api;\n${functionsOnly}`)).toEqual([]);
     const quotedUpperFn = functionsOnly.replace('api.actor_id', '"API".actor_id');
     expect(verdict(`create schema api;\n${quotedUpperFn}`)).toEqual(['hand_written_base の migrations が土台の関数 api.actor_id() を作っていません']);
+  });
+
+  it('引用符つき識別子の中身は文ではない: "create schema api" / "create function api.actor_id(" はスキーマ・関数の作成に数えない', () => {
+    const noSchema = [
+      `select 1 as "create schema api";`,
+      `select 'x' as c, 1 as "create schema api";`,
+      `create table "create schema api" (id int);`,
+      `select "create schema api" from t;`,
+      `select 1 as "a""create schema api";`,
+    ];
+    for (const text of noSchema) expect(verdict(`${text}\n${functionsOnly}`), text).toEqual([SCHEMA_MISSING]);
+    const withoutActor = functionsOnly.split('\n').filter((line) => !line.includes('api.actor_id')).join('\n');
+    for (const junk of [`select 1 as "create function api.actor_id(";`, `create table "create or replace function api.actor_id(" (id int);`]) {
+      expect(verdict(`create schema api;\n${withoutActor}\n${junk}`), junk).toEqual(['hand_written_base の migrations が土台の関数 api.actor_id() を作っていません']);
+    }
+  });
+
+  it('引用符つきの名前を対象にした本物の create は数える。"a""b" のような引用符の重ね書きで識別子が早く閉じない', () => {
+    expect(verdict(`create schema "api";\n${functionsOnly}`)).toEqual([]);
+    expect(verdict(`create schema api;\nCREATE OR REPLACE FUNCTION "api"."actor_id"() returns text language sql as $$ select 1 $$;\n${functionsOnly.split('\n').filter((line) => !line.includes('api.actor_id')).join('\n')}`)).toEqual([]);
+    expect(verdict(`select 1 as "a""b"; create schema api;\n${functionsOnly}`)).toEqual([]);
+  });
+
+  it('作成は文の先頭の語で決まる: 文の途中の create は数えず、先頭の空白・改行・コメント・同じ行の複数の文は読む', () => {
+    for (const junk of [`comment on schema public is $$x$$; select create_schema_api();`, `select 1, create schema api;`, `explain create schema api;`]) {
+      expect(verdict(`${junk}\n${functionsOnly}`), junk).toEqual([SCHEMA_MISSING]);
+    }
+    for (const lead of [`\n\n   create schema api;`, `-- 土台\n/* x */ create schema api;`, `select 1; create schema api;`, `select 1;create schema api ;`]) {
+      expect(verdict(`${lead}\n${functionsOnly}`), lead).toEqual([]);
+    }
+  });
+
+  it('文を区切る ; は、文字列・ドル引用・コメント・引用符つき識別子の外のものだけ', () => {
+    const quotedSemicolon = `select 1 as "a;b"; create schema api;`;
+    expect(verdict(`${quotedSemicolon}\n${functionsOnly}`)).toEqual([]);
+    expect(verdict(`select 'a;create schema api' as x;\n${functionsOnly}`)).toEqual([SCHEMA_MISSING]);
+    expect(verdict(`select 1 as "x;create schema api";\n${functionsOnly}`)).toEqual([SCHEMA_MISSING]);
   });
 
   it('数字を含むタグのドル引用($f1$ … $f1$)の中の create schema は数えない', () => {

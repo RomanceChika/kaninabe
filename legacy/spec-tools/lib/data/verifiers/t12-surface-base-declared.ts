@@ -12,7 +12,7 @@
  * | (b) の `migrations` のファイルが置き場に無い・生成 migration の名前 | 「手書きの土台はそこにある」という宣言が事実でなければ、宣言が免除の言い訳になる。生成 migration と同じ名前は、同じファイルを生成物と手書きの両方にする宣言である。置き場そのものが無い構成(読み手が何も読めない)では、手書きの形は常に error。ファイルの指摘が 1 つでもあれば、和集合の指摘は重ねない |
  * | (b) の本文の**和集合**が公開スキーマを**最上位の文として**作らない | 名指したファイルが別物(スキーマを作らない)なら、土台は実際には無い。数えるのは最上位の SQL だけで、文字列リテラル・ドル引用の本体(`do $$ … execute 'create schema api' … $$`。タグは `$f1$` のように数字も含められる)・コメントの中は数えない。識別子は PostgreSQL に従い、引用符なしを小文字に畳み、引用符つきは区別する(`"API"` は `api` ではない)。スキーマが無いときは、スキーマの指摘だけを出す |
  * | (b) の和集合が土台の関数(`apiBaseFunctions` の全部)を、スキーマ修飾した最上位の文として作らない | スキーマだけ作るファイルでは、生成 migration が呼ぶ `actor_id` / `is_end_user` / `session_alive` が無く、空の DB に当てた時点でポリシーや RPC が落ちる。関数の名前の正は `apiBaseFunctions` の 1 か所(ここに綴りを書き写さない)。`set search_path` のあとの修飾の無い `create function actor_id()` は数えない。**読めるのはここまで** —— 関数の本文・権限など土台の中身は実 DB の突合(`api-parity`)が見る |
- * | (b) のファイルが、作るものに対して遅れている | スキーマを作るファイルは、スキーマを要るどの生成 migration よりも前。土台の関数 F を作るファイルは、**作成時に F を要る**生成 migration(`SchemaMigration.needs`。ビルダーの隣の宣言が正で、`creation-needs-parity` が生成 SQL と突き合わせる)より前。`create policy` と `language sql` は作成時に名前を解決するが、plpgsql の本体は実行時なので、適用済みの RPC を採番し直さずに後から足りない関数のファイルを足せる。ファイルごと・作るものごとに 1 件で、相手は一番早い 1 本を名指す |
+ * | (b) のファイルが、作るものに対して遅れている | スキーマを作るファイルは、スキーマを要るどの生成 migration よりも前。土台の関数 F を作るファイルは、**作成時に F を要る**生成 migration(`SchemaMigration.needs`。ビルダーの隣の宣言が正で、`creation-needs-parity` が生成 SQL と突き合わせる)より前。`create policy` と `language sql` は作成時に名前を解決するが、plpgsql の本体は実行時なので、適用済みの RPC を採番し直さずに後から足りない関数のファイルを足せる。作るものごとに**それを最初に作るファイル**(一覧のうち連番が一番早いもの)だけを見る(後のファイルの `create schema if not exists` / `create or replace function` の言い直しは順序を縛らない。言い直しも作成の受け持ちには数える)。指摘は作るものごとに 1 件で、相手は一番早い 1 本を名指す |
  * | (b) のどのファイルも、スキーマも土台の関数も作らない | 一覧は土台を成すファイルだけを並べる場所である。無関係なファイルを置く場所にしない(ファイルを名指す) |
  *
  * ## 免除の口を持たない
@@ -34,7 +34,7 @@ import { specPath } from '../../model/product/paths.js';
 import { normalize } from '../../sql/sql-code-view.js';
 import type { SchemaMigration } from './t12-surface-schema-migrations.js';
 import { absent, clashing, idle, lateFindings, missingFunction, missingSchema, type Creation, type ListedFile } from './t12-surface-base-findings.js';
-import { t12Finding } from './t12-surface-views.js';
+import { sequenceOf, t12Finding } from './t12-surface-views.js';
 
 /**
  * migration の置き場から、ファイル名で本文を引く読み手(無ければ null)。
@@ -163,8 +163,28 @@ function groundHandWritten(spec: SurfaceSpec, input: Grounds): Finding[] {
   return [
     ...input.baseFunctions.filter((name) => !present.has(name)).map((name) => missingFunction(schema, name, union)),
     ...creations.filter((entry) => !entry.schema && entry.functions.length === 0).map((entry) => idle(entry.file, schema)),
-    ...creations.flatMap((entry) => lateFindings(entry, schema, input.needing)),
+    ...earliestCreators(creations).flatMap((entry) => lateFindings(entry, schema, input.needing)),
   ];
+}
+
+/**
+ * 連番の判定に数えるのは、作るものごとに**一覧のうち連番が一番早いファイル**だけである(同じ連番なら一覧の先のほう)。
+ * 後のファイルが、先に作られたスキーマや関数を `create schema if not exists` / `create or replace function` で言い直しても、
+ * 最初の作成ではないので順序を縛らない(言い直しは「作成の受け持ち」には数える)。
+ *
+ * @param creations 一覧のファイルごとの作成
+ * @returns 各ファイルから、そのファイルが最初に作るものだけを残したもの
+ */
+function earliestCreators(creations: readonly Creation[]): readonly Creation[] {
+  const byPosition = [...creations].sort((a, b) => sequenceOf(a.file.migration) - sequenceOf(b.file.migration));
+  let schemaSeen = false;
+  const functionsSeen = new Set<string>();
+  return byPosition.map((entry) => {
+    const owned = { ...entry, schema: entry.schema && !schemaSeen, functions: entry.functions.filter((name) => !functionsSeen.has(name)) };
+    schemaSeen ||= entry.schema;
+    for (const name of entry.functions) functionsSeen.add(name);
+    return owned;
+  });
 }
 
 /**

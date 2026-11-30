@@ -19,7 +19,7 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { functionAclPlan } from '../../lib/sql/function-acl.js';
-import { buildGrantsMigration } from '../../lib/sql/grants-migration.js';
+import { buildGrantsMigration, NO_EXPOSURE_SECTION } from '../../lib/sql/grants-migration.js';
 import type { PlatformProfile } from '../../lib/model/product/platform-profile.js';
 import { specModel } from '../helpers/model-builder-v8plus.js';
 import { TEST_PLATFORM } from '../helpers/platform.js';
@@ -65,7 +65,7 @@ async function runRolledBack(sql: string): Promise<{ code: string; message: stri
 
 describe('関数の実行権限を閉じる migration(空の計画・実 DB)', () => {
   const plan = functionAclPlan({ model: specModel({ aggregates: [] }), tables: [], platform: EMPTY_PLATFORM });
-  const sql = buildGrantsMigration([], plan);
+  const sql = buildGrantsMigration([], plan, NO_EXPOSURE_SECTION);
 
   // @spec framework-guarantee-catalog @tc TC-FW-FNACL-001
   it('呼べる側も必須の作成主体も空の計画から生成した SQL は、型の解決で止まらずに流れる(対照: 型の付与を外すと止まる)', async () => {

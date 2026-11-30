@@ -66,6 +66,7 @@ describe('exposureExpectation(ACL の期待表)', () => {
     expect(expectations).toMatch(/setting: 'pgrst\.db_schemas'/u);
     expect(expectations).toMatch(/schemas: \[\s*'api',?\s*\]/u);
     expect(expectations).toMatch(/absentExtensions: \[\s*'pg_graphql',?\s*\]/u);
+    expect(expectations).toMatch(/databaseSpecificSetting: 'absent'/u);
   });
 
   it('期待の型(ExposureExpectation)を宣言し、値は凍結される', () => {

@@ -248,8 +248,10 @@ $$;
 
 -- データ API が出すスキーマの閉世界。隠し列の保護は公開スキーマのビューにしか無く、ほかのスキーマや表のデータを別の API で出す拡張は
 -- 基表をマスクなしで読める。出すスキーマの一覧は DB の設定が決める(管理画面と設定ファイルより優先される)ので、ここで公開スキーマだけにする。
+-- ロールとこの DB の組の設定の行はロール全体の設定より優先されるので、あればここで消す(消す行が無ければ何もしない)。
 -- 例外の処理は無い: 接続ロールが無い・書き換えられないときは migration が止まる。拡張に依る物があれば外せずに止まる(依る物ごと消すことはしない)。
 drop extension if exists pg_graphql;
 alter role authenticator set pgrst.db_schemas = 'api';
+do $$ begin execute format('alter role %I in database %I reset %s', 'authenticator', current_database(), 'pgrst.db_schemas'); end $$;
 notify pgrst, 'reload config';
 notify pgrst, 'reload schema';

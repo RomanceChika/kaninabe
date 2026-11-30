@@ -12,7 +12,9 @@
  * 生成した節を当てた後に、カタログと API の答えの両方が閉じていることを見る。
  *
  * 流す SQL は生成器を設定の値から呼んで組み立てる(手で書いた SQL を確かめても、生成器の正しさは何も言えない)。
- * 終わったら、見つけた状態(接続ロールの設定と拡張の有無)へ戻す。
+ * API は、接続ロール全体の設定より**ロールとこの DB の組の設定**(`pg_db_role_setting` の `setdatabase` が DB の行。`pg_roles` には出ない)を優先する。
+ * 両方の行を読んで確かめ、後者が残る状態から始める試験も持つ(節がその行を消さなければ、閉じたはずの一覧を上書きされる)。
+ * 終わったら、見つけた状態(接続ロールの 2 種類の設定・拡張の有無・作ったスキーマと権限)へ戻す。
  */
 
 import { Client } from 'pg';
@@ -22,6 +24,12 @@ import { SUPABASE_PLATFORM_PROFILE } from '../../lib/targets/supabase/platform-p
 
 /** データ API の応答を待つ上限(読み直しは 1 秒未満で効くのを測っているが、遅い機械でも落ちないよう余裕を持つ)。 */
 const WAIT_MS = 10_000;
+
+/**
+ * 最初の待ち(危ない状態が API に届くまで)の上限。API が前の状態でスキーマを読み込めずに失敗していると、再接続の間隔(最大 32 秒)を待つことがある
+ * (公開スキーマが無いまま設定だけが在る DB が、その状態)。
+ */
+const FIRST_WAIT_MS = 60_000;
 
 /** 危ない状態の公開スキーマ(プラットフォームの既定: 公開スキーマと GraphQL の口が外へ出ている)。 */
 const OPEN_SCHEMAS = 'public, graphql_public';
@@ -39,8 +47,17 @@ interface SchemaAnswer {
 let admin: Client;
 let apiUrl: string;
 let apiKey: string;
-/** 見つけたときの接続ロールの設定(無ければ null)。 */
-let originalSetting: string | null = null;
+/** 接続ロールの設定の行(ロール全体の行 / この DB だけの行。無ければ null)。 */
+interface SettingRows {
+  readonly roleLevel: string | null;
+  readonly databaseSpecific: string | null;
+}
+
+let originalSettings: SettingRows = { roleLevel: null, databaseSpecific: null };
+/** 試験のために作ったもの(終わったら消す。もともと在ったものは触らない)。 */
+let createdSchema = false;
+const grantedSchemaUsage: string[] = [];
+let databaseName = '';
 /** 見つけたときに別の API の拡張が入っていたか。 */
 let extensionWasPresent = false;
 let plainRoleUrl = '';
@@ -59,9 +76,11 @@ function exposureOf(platform = SUPABASE_PLATFORM_PROFILE): Extract<typeof SUPABA
 }
 
 /** 接続ロールの設定を書き換えて、API に設定とスキーマのキャッシュを読み直させる(危ない状態を作る・戻すための手)。 */
-async function setSchemas(value: string | null): Promise<void> {
+async function setSchemas(value: string | null, databaseSpecific: string | null = null): Promise<void> {
   const { apiRole, schemasSetting, reloadStatements } = exposureOf();
   await admin.query(value === null ? `alter role ${apiRole} reset ${schemasSetting}` : `alter role ${apiRole} set ${schemasSetting} = '${value}'`);
+  const scope = `alter role ${apiRole} in database ${databaseName}`;
+  await admin.query(databaseSpecific === null ? `${scope} reset ${schemasSetting}` : `${scope} set ${schemasSetting} = '${databaseSpecific}'`);
   for (const statement of reloadStatements) await admin.query(statement);
 }
 
@@ -80,8 +99,8 @@ async function schemaAnswer(): Promise<SchemaAnswer> {
 }
 
 /** API が出しているスキーマの集合が期待どおりになるまで待つ(上限つき)。 */
-async function waitForSchemas(expected: readonly string[]): Promise<SchemaAnswer> {
-  const deadline = Date.now() + WAIT_MS;
+async function waitForSchemas(expected: readonly string[], limitMs = WAIT_MS): Promise<SchemaAnswer> {
+  const deadline = Date.now() + limitMs;
   let last = await schemaAnswer();
   while (JSON.stringify([...(last.schemas ?? [])].sort()) !== JSON.stringify([...expected].sort()) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -125,12 +144,26 @@ async function probeViewStatus(schema: string, expected: number): Promise<number
   }
 }
 
-/** 接続ロールの設定(`name=value` の並びから設定名の分)をカタログから読む。 */
-async function currentSetting(): Promise<string | null> {
+/**
+ * 接続ロールの設定を、カタログ(`pg_db_role_setting`)から読む。`setdatabase` が 0 の行がロール全体、いまの DB の行がこの DB だけの設定
+ * (後者が前者より優先される。`pg_roles.rolconfig` には後者が出ないので、そちらは見ない)。
+ */
+async function currentSettings(): Promise<SettingRows> {
   const { apiRole, schemasSetting } = exposureOf();
-  const result = await admin.query<{ rolconfig: string[] | null }>('select rolconfig from pg_roles where rolname = $1', [apiRole]);
-  const found = (result.rows[0]?.rolconfig ?? []).find((entry) => entry.startsWith(`${schemasSetting}=`));
-  return found === undefined ? null : found.slice(schemasSetting.length + 1);
+  const result = await admin.query<{ setdatabase: number; setconfig: string[] }>(
+    `select s.setdatabase::int as setdatabase, s.setconfig
+       from pg_db_role_setting s
+       join pg_roles r on r.oid = s.setrole
+      where r.rolname = $1
+        and s.setdatabase in (0, (select oid from pg_database where datname = current_database()))`,
+    [apiRole],
+  );
+  const valueOf = (database: 'role' | 'database'): string | null => {
+    const row = result.rows.find((candidate) => (database === 'role') === (candidate.setdatabase === 0));
+    const found = row?.setconfig.find((entry) => entry.startsWith(`${schemasSetting}=`));
+    return found === undefined ? null : found.slice(schemasSetting.length + 1);
+  };
+  return { roleLevel: valueOf('role'), databaseSpecific: valueOf('database') };
 }
 
 /** 別の API の拡張が DB に入っているか(全部の名前を見る)。 */
@@ -145,17 +178,23 @@ beforeAll(async () => {
   admin = new Client({ connectionString: required('SUPABASE_DB_URL') });
   await admin.connect();
 
-  originalSetting = await currentSetting();
+  databaseName = (await admin.query<{ name: string }>('select current_database() as name')).rows[0]?.name ?? '';
+  originalSettings = await currentSettings();
   extensionWasPresent = (await extensionsPresent()).length > 0;
 
   // 危ない状態を作る: 別の API の拡張を入れ、公開スキーマと GraphQL の口を外へ出す。公開スキーマ(`api`)は無ければ作る。
+  createdSchema = (await admin.query("select 1 from pg_namespace where nspname = 'api'")).rowCount === 0;
   await admin.query('create schema if not exists api');
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    const had = (await admin.query<{ ok: boolean }>("select has_schema_privilege($1, 'api', 'usage') as ok", [role])).rows[0]?.ok === true;
+    if (!had) grantedSchemaUsage.push(role);
+  }
   await admin.query('grant usage on schema api to anon, authenticated, service_role');
   await admin.query('create extension if not exists pg_graphql');
   await setSchemas(OPEN_SCHEMAS);
 
   // 危ない状態が実際に成り立っていることを先に確かめる(成り立っていない試験は、閉じたことを何も言わない)。
-  const opened = await waitForSchemas(['public', 'graphql_public']);
+  const opened = await waitForSchemas(['public', 'graphql_public'], FIRST_WAIT_MS);
   expect(opened.schemas, `危ない状態を作れていません(API の答え: ${JSON.stringify(opened)})`).toEqual(expect.arrayContaining(['public', 'graphql_public']));
   expect(await extensionsPresent()).toEqual(['pg_graphql']);
   expect(await waitForGraphql(true), 'GraphQL が答えていません(試験の前提)').toBe(true);
@@ -176,10 +215,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    // 見つけた状態へ戻す(接続ロールの設定と、別の API の拡張)。
-    await setSchemas(originalSetting);
+    // 見つけた状態へ戻す(接続ロールの 2 種類の設定・別の API の拡張・作ったスキーマと権限)。
+    await setSchemas(originalSettings.roleLevel, originalSettings.databaseSpecific);
     if (extensionWasPresent) await admin.query('create extension if not exists pg_graphql');
     await admin.query(`drop view if exists api.${PROBE_VIEW}`);
+    for (const role of grantedSchemaUsage) await admin.query(`revoke usage on schema api from ${role}`);
+    if (createdSchema) await admin.query('drop schema if exists api');
     await admin.query('drop role if exists kaninabe_exposure_plain');
   } finally {
     await admin.end();
@@ -198,7 +239,7 @@ describe('公開面の閉世界の節(実 DB・実際の API)', () => {
 
     // カタログ: 拡張は無く、接続ロールの設定は公開スキーマ 1 つだけ。
     expect(await extensionsPresent()).toEqual([]);
-    expect(await currentSetting()).toBe(SUPABASE_PLATFORM_PROFILE.exposedSchema);
+    expect(await currentSettings()).toEqual({ roleLevel: SUPABASE_PLATFORM_PROFILE.exposedSchema, databaseSpecific: null });
 
     // API の答え: 出ているスキーマの集合は公開スキーマだけ。
     const answered = await waitForSchemas([SUPABASE_PLATFORM_PROFILE.exposedSchema]);
@@ -226,10 +267,25 @@ describe('公開面の閉世界の節(実 DB・実際の API)', () => {
 
     await admin.query(exposureSection(SUPABASE_PLATFORM_PROFILE).join('\n'));
 
-    expect(await currentSetting()).toBe(SUPABASE_PLATFORM_PROFILE.exposedSchema);
+    expect(await currentSettings()).toEqual({ roleLevel: SUPABASE_PLATFORM_PROFILE.exposedSchema, databaseSpecific: null });
     expect(await waitForSchemas([SUPABASE_PLATFORM_PROFILE.exposedSchema])).toMatchObject({ status: 406, code: 'PGRST106' });
     expect(await probeViewStatus('public', 406)).toBe(406);
     expect(await probeViewStatus(SUPABASE_PLATFORM_PROFILE.exposedSchema, 200)).toBe(200);
+  });
+
+  it('接続ロール全体の設定は公開スキーマだけでも、この DB だけの設定の行が公開スキーマ以外を出していると、API はそれに従う。節はその行を消し、API は公開スキーマだけを出す', async () => {
+    // 危ない状態: ロール全体は閉じているが、ロールとこの DB の組の設定(優先される行)が公開スキーマ以外も出している。
+    await admin.query('create extension if not exists pg_graphql');
+    await setSchemas(SUPABASE_PLATFORM_PROFILE.exposedSchema, 'api, public');
+    expect(await currentSettings()).toEqual({ roleLevel: SUPABASE_PLATFORM_PROFILE.exposedSchema, databaseSpecific: 'api, public' });
+    const dangerous = await waitForSchemas(['api', 'public']);
+    expect(dangerous.schemas, `この DB だけの設定の行が API に効いていません(API の答え: ${JSON.stringify(dangerous)})`).toEqual(expect.arrayContaining(['api', 'public']));
+
+    await admin.query(exposureSection(SUPABASE_PLATFORM_PROFILE).join('\n'));
+
+    // カタログ: ロール全体の行は公開スキーマだけ・この DB だけの行は無い。API: 出すのは公開スキーマだけ。
+    expect(await currentSettings()).toEqual({ roleLevel: SUPABASE_PLATFORM_PROFILE.exposedSchema, databaseSpecific: null });
+    expect(await waitForSchemas([SUPABASE_PLATFORM_PROFILE.exposedSchema])).toMatchObject({ status: 406, code: 'PGRST106', schemas: [SUPABASE_PLATFORM_PROFILE.exposedSchema] });
   });
 
   it('設定を書き換えられない役が流すと止まる(例外を握りつぶさず、何も変えない)', async () => {
@@ -247,7 +303,7 @@ describe('公開面の閉世界の節(実 DB・実際の API)', () => {
     } finally {
       await plain.end();
     }
-    expect(await currentSetting(), '止まった節が設定を変えている').toBe(OPEN_SCHEMAS);
+    expect(await currentSettings(), '止まった節が設定を変えている').toEqual({ roleLevel: OPEN_SCHEMAS, databaseSpecific: null });
     expect(await extensionsPresent(), '止まった節が拡張を外している').toEqual(['pg_graphql']);
   });
 

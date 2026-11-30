@@ -16,7 +16,7 @@ import type { SpecModel } from '../../../../lib/model/types.js';
 import { buildDdlMigration } from '../../../../lib/sql/ddl-migration.js';
 import { foreignKeyGuardTables, grantGuardTables, physicalTableName } from '../../../../lib/sql/presence-guards.js';
 import { tableDdlPlan } from '../../../../lib/sql/ddl-plan.js';
-import { buildGrantsMigration, grantPlans } from '../../../../lib/sql/grants-migration.js';
+import { buildGrantsMigration, grantPlans, NO_EXPOSURE_SECTION } from '../../../../lib/sql/grants-migration.js';
 import type { ScopeOwner } from '../../../../lib/kernel/scope-owner.js';
 import type { DataFunctionDecl, DataTableSpec } from '../../../../lib/model/data/types.js';
 import type { ProductImplemented } from '../../../../lib/model/product/implemented.js';
@@ -420,7 +420,7 @@ describe('code-implemented-scope — 手書きの表が在るときだけ流れ�
     const plan = tableDdlPlan(ENTRIES_FK, FK_MODEL, tables);
     expect(plan).not.toBeNull();
     const ddl = buildDdlMigration(plan as NonNullable<typeof plan>);
-    const grants = buildGrantsMigration(grantPlans(tables, TEST_PLATFORM));
+    const grants = buildGrantsMigration(grantPlans(tables, TEST_PLATFORM), undefined, NO_EXPOSURE_SECTION);
     const guarded = [...guardedBlocks(ddl), ...guardedBlocks(grants)];
     const handWritten = new Set(['ledger']);
     const fromSql = guarded

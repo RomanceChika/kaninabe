@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { functionAclPlan } from '../../../lib/sql/function-acl.js';
-import { buildGrantsMigration, grantPlans } from '../../../lib/sql/grants-migration.js';
+import { buildGrantsMigration, grantPlans, NO_EXPOSURE_SECTION } from '../../../lib/sql/grants-migration.js';
 import { sequenceSection } from '../../../lib/sql/sequence-acl-migration.js';
 import { FOREIGN_PLATFORM, leaksSupabaseSpelling, TEST_PLATFORM } from '../../helpers/platform.js';
 import { specModel } from '../../helpers/model-builder-v8plus.js';
@@ -53,9 +53,9 @@ describe('sequence の権限の節', () => {
   });
 
   it('権限の migration では関数の節の後ろに出る(計画を渡したときだけ)', () => {
-    const migration = buildGrantsMigration(grantPlans([], TEST_PLATFORM), PLAN);
+    const migration = buildGrantsMigration(grantPlans([], TEST_PLATFORM), PLAN, NO_EXPOSURE_SECTION);
     expect(migration.indexOf('sequence の権限の閉世界')).toBeGreaterThan(migration.indexOf('関数の実行権限の閉世界'));
-    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM))).not.toContain('sequence');
+    expect(buildGrantsMigration(grantPlans([], TEST_PLATFORM), undefined, NO_EXPOSURE_SECTION)).not.toContain('sequence');
   });
 });
 

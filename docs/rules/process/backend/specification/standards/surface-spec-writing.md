@@ -217,15 +217,20 @@ surface_migration: 20260923000338_api_view_items.sql
   **surface_spec にスキーマ名を書く欄は無い**(正は後段の設定の `exposedSchema` だけで、宣言が 2 つに割れない)。
 - **DB が公開の設定を持つ。** `grants_migration` が末尾に**公開面の閉世界の節**を出す: データ API の接続ロールの設定(Supabase なら `authenticator` の
   `pgrst.db_schemas`)を公開スキーマだけにし、表のデータを別の API で出す拡張(`pg_graphql`)を外し、API に設定とスキーマのキャッシュを読み直させる。
+  **ロールとこの DB の組の設定の行**(`pg_db_role_setting` の `setdatabase` が DB の行。ロール全体の設定より優先され、`pg_roles` には出ない)も、
+  あれば消す(`do` ブロック 1 本。DB の名前は実行時に `current_database()` から引く。行が無ければ何もしない)。
   DB に入れた設定は管理画面と設定ファイルより優先されるので、**管理画面に何が見えていても、効いているのは DB の設定である**。公開するスキーマを変えたいときは、
   管理画面ではなく後段の設定(`exposedSchema`)を変える。管理画面の表示は、この設定が効いている間、実際の公開と食い違いうる(known-gaps)。
-  節の文に例外の処理は無い: ロールが無い・流す役が設定を書き換えられないときは migration が止まる(止まらずに緑で通る道を作らない)。
+  節の文に例外の処理は無い(`do` ブロックの中も): ロールが無い・流す役が設定を書き換えられないときは migration が止まる(止まらずに緑で通る道を作らない)。
+  プラットフォームが接続ロールの設定を書き換える権限を流す役に与えない構成では、この migration は止まり、`db push` は赤のままになる(known-gaps)。
+  API の設定に**関数を名指しする口**(PostgREST の `db-pre-config`)がある: その関数が読み込みのたびに設定を上書きできる。この節も `exposureExpectation` もその関数の中身は見ない
+  (**覆っていない**。known-gaps)。
   Supabase のロールの前提は表の権限と同じで、`anon` などが無い DB にはこの migration そのものが当たらない。拡張は `drop extension if exists` なので、無ければ何もしない。
   `cascade` は付けない: 拡張に依る物が DB にあるなら、閉世界の違反として止める。
 - **公開面の節が足されたとき、製品は `grants_migration` の番号を新しくする。** 節が加わる版へ pin を上げると、`grants_migration` の本文が変わるので、
   `generate:check` は新しい番号にするまで鮮度エラーを出す(適用済みの migration は書き換えない。[migrations.md](../../system/standards/conventions/migrations.md))。
   番号を新しくして `generate` し、流せば、DB が公開を決める。**実 DB の突合**は、生成される期待表 `acl-expectations.ts` の `exposureExpectation`
-  (接続ロール・設定名・スキーマ・無いべき拡張)を製品の parity テストが DB のカタログと突き合わせる。**本番の API が実際に答える口**を確かめる検査はまだ無い(known-gaps)。
+  (接続ロール・設定名・スキーマ・無いべき拡張・この DB だけの設定の行が無いこと)を製品の parity テストが DB のカタログと突き合わせる。**本番の API が実際に答える口**を確かめる検査はまだ無い(known-gaps)。
 
 ### 検査
 
@@ -233,7 +238,7 @@ surface_migration: 20260923000338_api_view_items.sql
 |---|---|
 | **T12** | 上の MUST の全部(名前の形・必須・一意・順序・手書きの宣言の範囲) |
 | **H5** | ローカルの設定が外へ出すスキーマの集合が `{exposedSchema}` と**等しい**こと(余分も、`schemas = []` のような不足も違反。サインインの方式の突合と同じ検査。詳細は [auth-spec-writing.md](./auth-spec-writing.md)) |
-| **D20**(統合テスト) | DB に入った公開の設定が `exposureExpectation` と一致すること(接続ロールの設定のスキーマの集合が `{exposedSchema}` と等しい・別の API の拡張が無い)。仕組み自身の見張りは `TC-FW-EXPOSURE-001` / `-002` |
+| **D20**(統合テスト) | DB に入った公開の設定が `exposureExpectation` と一致すること(parity テストが接続ロールの `pg_db_role_setting` を読む: ロール全体の行のスキーマの集合が `{exposedSchema}` と等しく、この DB だけの行は無い。別の API の拡張が無い)。仕組み自身の見張りは `TC-FW-EXPOSURE-001` / `-002` |
 | `generate:check` | 宣言から出ない生成ファイルが残っていないか(**余分エラー**)、宣言した名前のファイルが古くないか(**鮮度エラー**) |
 | `api-parity`(統合テスト) | 実 DB の公開スキーマと生成物の**両方向**の突合 —— ビューの閉世界・列の閉世界・`security_invoker`・述語の実在・関数の閉世界・権限 |
 | 列の見張りテスト(`hidden-columns-masked`) | マスクが**実際に効いている**こと(実際のロールで読んで確かめる) |

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { ddlGenerator } from '../../../../lib/generate/render/code-ddl.js';
 import { implementedScopeGenerator } from '../../../../lib/generate/render/code-implemented-scope.js';
 import type { GenerateContext } from '../../../../lib/gen-kit/generator.js';
-import { buildGrantsMigration, grantPlans } from '../../../../lib/sql/grants-migration.js';
+import { buildGrantsMigration, grantPlans, NO_EXPOSURE_SECTION } from '../../../../lib/sql/grants-migration.js';
 import { aggregate, entitySpec, field, specModel, stubGuards } from '../../../helpers/model-builder.js';
 import { dataTable, dataTableModel } from '../../../helpers/data-builder.js';
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
@@ -71,7 +71,7 @@ function appliedObjects(handWrittenName: string): { applied: string[]; emitted: 
   expect(ddl, '表の DDL の migration が出ている').toBeDefined();
   const files: { name: string; sql: string }[] = [
     { name: DDL_NAME, sql: ddl?.content ?? '' },
-    { name: GRANTS_NAME, sql: buildGrantsMigration(grantPlans(TABLES, TEST_PLATFORM)) },
+    { name: GRANTS_NAME, sql: buildGrantsMigration(grantPlans(TABLES, TEST_PLATFORM), undefined, NO_EXPOSURE_SECTION) },
     { name: handWrittenName, sql: 'create table public.ledger (id uuid primary key);' },
   ].sort((a, b) => (a.name < b.name ? -1 : 1));
   const existing = new Set<string>();

@@ -1,8 +1,9 @@
 /**
  * GraphQL の口(`/graphql/v1`)の返事の読み方。
  *
- * 答えている = 200 で `data.__typename` が文字列。答えていない = 406 の `PGRST106`(GraphQL のスキーマが出ていない)・404(口が無い)・
- * 拡張が無いことを言う固定の文面(下の `EXTENSION_ABSENT`。ローカルのスタックで実測した綴り)の 200。
+ * 答えている = 200 で `data.__typename` が文字列。答えていない = 406 の `PGRST106`(GraphQL のスキーマが出ていない)・
+ * 拡張が無いことを言う固定の文面(下の `EXTENSION_ABSENT`。ローカルのスタックで実測した綴り)の 200 だけである。
+ * **404 は答えていないと読まない**(この URL とこの鍵では要求が見つからなかった、までしか言えず、ゲートウェイの一般的な 404 と区別できず、実測した閉じた形でもない)。
  * **ほかの error つきの 200 は読めない**(introspection に制限がかかった生きている GraphQL は、`__typename` に error を返しても表を出しうるので、
  * 「error がある = 答えていない」にしない)。
  */
@@ -38,7 +39,6 @@ function isExtensionAbsent(body: Record<string, unknown>): boolean {
  */
 export function readGraphql(answer: ProbeAnswer): GraphqlRead {
   if (isSchemaNotExposed(answer)) return { kind: 'not-served', detail: '406 PGRST106' };
-  if (answer.status === 404) return { kind: 'not-served', detail: '404' };
   if (answer.status === 200) {
     const body = jsonObject(answer.text);
     const data = body?.['data'];

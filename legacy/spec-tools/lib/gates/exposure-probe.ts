@@ -6,14 +6,15 @@
  * 各段は `ok`(読めて一致)・`found`(読めて違反)・`unknown`(読めない)のどれかで、終了コードは
  *   0 = 全段が `ok` / 1 = `unknown` が無く `found` がある / 2 = `unknown` が 1 つでもある(読めた `found` の行も印字する)。
  * **読めないものは `ok` に倒さない**(`ok` は、肯定的に読めた返事だけ)。出力の全行は、鍵の文字列を塗りつぶしてから返す。
+ * 上限(`ANSWER_BYTE_LIMIT` バイト)を超える返事は最後まで読めていないので、先頭の中身に関わらず読めない(2)。
  * URL・鍵・返事の本文・例外のメッセージは出力に入れない(例外は種類だけ)。
  */
 
 import type { ExposureProbeAdapter, ProbeAnswer, ProbeRequest } from '../model/product/exposure-probe-adapter.js';
 
 const PREFIX = 'check:exposure:';
-/** 返事の本文の上限(バイト。これを超える分は流れから読まない)。 */
-const BODY_LIMIT = 64 * 1024;
+/** 返事の本文の上限(バイト)。これを超える返事は最後まで読めていない扱い(読めない = 2)。 */
+export const ANSWER_BYTE_LIMIT = 64 * 1024;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** 問い合わせの入力。 */
@@ -65,24 +66,33 @@ function errorClass(error: unknown): string {
   return typeof code === 'string' && /^[A-Z0-9_]{3,40}$/u.test(code) ? `network error ${code}` : 'network error';
 }
 
-/** 返事の本文を、上限までだけ流れから読む(超える分は読まずに流れを閉じる)。 */
-async function readLimited(response: Response): Promise<string> {
+/** 本文の読み取りの結果(上限を超える・文字として読めない返事は、中身を渡さずに理由で返す)。 */
+type BodyRead = { readonly text: string } | { readonly reason: string };
+
+/**
+ * 返事の本文を、上限(バイト)までだけ流れから読む。上限を**超える**返事は最後まで読めていないので理由で返す(先頭だけを返事の全部として渡さない)。
+ * ちょうど上限までなら読める。文字への直しは厳密(不完全な最後の文字・不正な並びは読めない)。
+ */
+async function readBody(response: Response): Promise<BodyRead> {
   const reader = response.body?.getReader();
-  if (reader === undefined) return '';
-  const decoder = new TextDecoder();
-  let text = '';
+  if (reader === undefined) return { text: '' };
+  const chunks: Uint8Array[] = [];
   let bytes = 0;
   for (;;) {
     const part = await reader.read();
     if (part.done) break;
     bytes += part.value.byteLength;
-    text += decoder.decode(part.value, { stream: true });
-    if (bytes >= BODY_LIMIT) {
+    if (bytes > ANSWER_BYTE_LIMIT) {
       await reader.cancel();
-      break;
+      return { reason: 'the answer is larger than the read limit and was not read to its end' };
     }
+    chunks.push(part.value);
   }
-  return text.slice(0, BODY_LIMIT);
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)) };
+  } catch {
+    return { reason: 'the answer is not valid text' };
+  }
 }
 
 /** 要求を 1 本送り、返事(状態と本文)か、読めない理由を返す。 */
@@ -95,7 +105,8 @@ async function send(input: ExposureProbeInput, base: string, request: ProbeReque
       redirect: 'manual',
       signal: AbortSignal.timeout(input.timeoutMs),
     });
-    return { answer: { status: response.status, text: await readLimited(response) } };
+    const body = await readBody(response);
+    return 'reason' in body ? body : { answer: { status: response.status, text: body.text } };
   } catch (error) {
     return { reason: errorClass(error) };
   }

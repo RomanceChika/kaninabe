@@ -15,8 +15,18 @@
 
 import { describe, expect, it } from 'vitest';
 import { emptyObjectTypes, emptyObjectTypesIn } from '../helpers/empty-object-types.js';
+import type { GenerateContext } from '../../lib/gen-kit/generator.js';
+import { renderScreenDetailBody } from '../../lib/generate/render/screen-detail-body.js';
+import { renderScreenTableBody } from '../../lib/generate/render/screen-table-body.js';
+import { buildScreenReads } from '../../lib/generate/render/screen-read-plan.js';
+import { createGuardServices } from '../../lib/guard/services.js';
+import { aggregate, entitySpec, field } from '../helpers/model-builder.js';
+import { querySpec } from '../helpers/query-builder.js';
+import { screenSpec, type ComponentInit } from '../helpers/screen-builder.js';
+import { TEST_BODY_MODULES, TEST_LAYOUT, TEST_PLATFORM } from '../helpers/platform.js';
+import { TEST_ROOTS } from '../helpers/product-roots.js';
 import { dataTable, dataTableModel } from '../helpers/data-builder.js';
-import { GEN_CTX } from '../helpers/generate-context.js';
+import { GEN_CTX, NO_GATES } from '../helpers/generate-context.js';
 import { testGenerators } from '../helpers/generators.js';
 import { specModel } from '../helpers/model-builder.js';
 import { runSampleSystem } from './harness.js';
@@ -80,6 +90,71 @@ describe('全ジェネレーターを空のカタログで回しても、空の�
     expect(files.size, '生成物が出ていること(空の出力で緑にならない)').toBeGreaterThan(0);
     expect(threw, '空のカタログで投げる生成器が増えたら、その生成器の空の出力を点検する(黙って飛ばさない)').toEqual([]);
     expect(emptyObjectTypes(files)).toEqual([]);
+  });
+});
+
+/** 見せる欄が 0 個になる読みの題材: 欄は `id` と ref だけ(`shows` を省くと「id と ref を除く全欄」= 空)。 */
+const ONLY_ID_AND_REF = specModel([
+  aggregate('booking', {
+    entity: entitySpec('booking', {
+      fields: [field('id', { kind: 'uuid' }, { auto: true }), field('room_id', { kind: 'ref', entity: 'room' })],
+    }),
+  }),
+  aggregate('room', { entity: entitySpec('room', { fields: [field('id', { kind: 'uuid' }, { auto: true })] }) }),
+]);
+
+/** 詳細(`returns: one`)と一覧が、どちらも `id` と ref だけを射影する読みを持つ画面 1 枚の文脈。 */
+function onlyIdAndRefContext(components: readonly ComponentInit[]): GenerateContext {
+  return {
+    guards: createGuardServices(),
+    roots: TEST_ROOTS,
+    platform: TEST_PLATFORM,
+    layout: TEST_LAYOUT,
+    gates: NO_GATES,
+    queries: {
+      available: true,
+      queries: [
+        querySpec({
+          name: 'booking_detail',
+          source: 'booking',
+          for: ['member'],
+          scopeUsed: 'all',
+          returns: 'one',
+          params: [{ name: 'booking_id', ref: 'booking.id' }],
+          projection: ['id', 'room_id'],
+        }),
+        querySpec({ name: 'booking_list', source: 'booking', for: ['member'], scopeUsed: 'all', projection: ['id', 'room_id'] }),
+      ],
+    },
+    screens: {
+      available: true,
+      screens: [screenSpec({ name: 'booking_detail', reads: ['query-booking-detail', 'query-booking-list'], slots: [{ slot: 'body.center', components }] })],
+      chromes: [],
+      unexposed: [],
+      unreachableStates: [],
+      unseenStates: [],
+    },
+  };
+}
+
+describe('見せる欄が 0 個の画面の部品の行の型は空のオブジェクト型にならない', () => {
+  const SPEC_FILE = 'docs/specs/frontend/screens/booking/booking_detail.md';
+
+  it('`kind: detail` で `shows` が無く、`returns: one` の読みが id と ref だけを射影する: 行の型が空にならない', () => {
+    const component: ComponentInit = { name: 'booking_summary', kind: 'detail', reads: 'query-booking-detail' };
+    const plan = buildScreenReads(ONLY_ID_AND_REF, onlyIdAndRefContext([component]))[0];
+    if (plan === undefined) throw new Error('計画が導かれませんでした');
+    expect(plan.columns, '見せる欄が 0 個(この題材の前提)').toEqual([]);
+    const text = renderScreenDetailBody(plan, SPEC_FILE, TEST_BODY_MODULES).join('\n');
+    expect(emptyObjectTypesIn('detail.tsx', text)).toEqual([]);
+  });
+
+  it('`kind: table` は行が `id` を必ず持つので、同じ射影でも空にならない(対照)', () => {
+    const component: ComponentInit = { name: 'booking_table', kind: 'table', reads: 'query-booking-list', label: '予約' };
+    const plan = buildScreenReads(ONLY_ID_AND_REF, onlyIdAndRefContext([component]))[0];
+    if (plan === undefined) throw new Error('計画が導かれませんでした');
+    const text = renderScreenTableBody(plan, SPEC_FILE, TEST_BODY_MODULES).join('\n');
+    expect(emptyObjectTypesIn('table.tsx', text)).toEqual([]);
   });
 });
 

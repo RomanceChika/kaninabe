@@ -160,6 +160,7 @@ norms: [PRIN-0002, PRIN-0003, PRIN-0005, PRIN-0007, PRIN-0008]
 - 検証結果は必ず `Finding` 型(何が・どこで・どう直すか+反例)で返す。`console.log` やthrowで違反を報告しない
 - `any` 禁止。外部入力(YAML)の型付けはパース境界(loader)で行い、以降は型付きモデルのみを流す
 - **生成物に出る日本語は文言表(`lib/messages/messages*.ts`)から引けるようにする。** 仕組みが**自分で持つ DB オブジェクト**の文言も同じである —— `lib/sql/api-base.ts` の関数の説明は `messages-ddl.ts` の `API_BASE_WORDS` に置き、`lib/sql/framework-tables.ts` の列の説明は宣言そのものを正として `frameworkTableWords()` で `messageFragments()` へ流す(表を 2 つ持たない)。説明できない日本語が生成物に出ていたら出力側の目(`__tests__/samples/generated-wording.ts`)が落とす。**`.ts` の生成物に写る文言だけが走査の対象**であり、SQL だけに出る文言(`API_BASE_WORDS`)は規約として表に置く
+- **生成器は、メンバーの並びを持つ型(`interface` / `type X = {…}`)を gen-kit の補助(`lib/gen-kit/member-list-type.ts` の `interfaceLines` / `objectTypeLines`)だけで組む。** 製品の lint(`@typescript-eslint/no-empty-object-type`)は、メンバーが 0 個の `interface X {}` も `type X = {}` も error にする。生成の題材によっては並びが空になる(表の列が `id` と参照だけで、見せる欄が 0 個になる等)ので、`interface X {` の行の直後にメンバー行を並べる直書きの雛形を生成器に書かない —— 補助は空の並びを `Record<never, never>` に切り替える(lint に通り、`keyof` や添字の参照も型を通る)。見張りは `__tests__/samples/generated-empty-object-types.test.ts`(空になりうる経路の題材を回して、出力に空の型が無いことを見る。経路を足したら題材も足す)。
 
 ### テスト
 

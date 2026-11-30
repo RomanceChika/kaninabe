@@ -461,19 +461,21 @@ invariant_spec であり、**data_table はどれも再定義しない**（PRIN-
   いま生成物になっていないのは**列の正がどこにも無い**内部テーブルだけで、それは surface_spec の
   `hand_written_views` が表と**理由**を宣言する。免除リストではない —— 同じ表が
   `hand_written_views` と `surface_migration` の**両方を宣言することはできない**（T12）。
-- **MUST**: 公開スキーマに関数・ビューを作る生成 migration（定型 RPC・RLS 補助関数・ポリシー・`surface` のビュー・保存点の複合 RPC・受信の RPC）が
+- **MUST**: 公開スキーマに関数・ビューを作る生成 migration（`kind: rpc` の関数・ポリシー・`surface` のビュー・保存点の複合 RPC・受信の RPC。`public` に作る `trigger` / `helper`（RLS 補助関数）/ `send_limit` の関数は数えない）が
   1 本でもある系は、土台の宣言を**ちょうど 1 つ**持つ（T12）: **(a)** `surface_base_migration`（土台を生成する）か、
   **(b)** `hand_written_base`（`migration` と `reason`。土台を手書きの migration が持つ）。どちらも無ければ、空の DB に順に当てるとき
   スキーマがまだ無く、最初の `create or replace function {公開スキーマ}.…` がその場で落ちるのに verify は緑になる。
   両方の宣言も error で、**宣言しない道も免除の切り替えも無い**（surface_spec のファイルが無い系も同じ）。
 - **MUST**: `surface_base_migration` を宣言する場合は、その連番を **公開スキーマに関数・ビューを
-  作る生成 migration**（定型 RPC・RLS 補助関数・ポリシー・保存点の複合 RPC・受信の RPC）の
+  作る生成 migration**（`kind: rpc` の関数・ポリシー・ビュー・保存点の複合 RPC・受信の RPC。`public` の関数は数えない）の
   **どれよりも前**にする。空の DB に順に当てるとき、スキーマがまだ無ければ
   `create or replace function {公開スキーマ}.…` はその場で落ちる —— T7 の「補助関数はポリシーより前」と
   まったく同じ、番号でしか表せない前後関係である（T12）。
-- **MUST**: `hand_written_base` を宣言する場合、T12 は読める範囲で接地する: ファイルが migration の置き場に実在する・生成 migration の名前でない・
-  連番が上と同じ規則で生成 migration のどれよりも前・本文が公開スキーマを作る（`create schema` が `{公開スキーマ}` を作る）。
-  土台の中身（関数・権限）は見ない（実 DB の突合 `api-parity` が見る）。
+- **MUST**: `hand_written_base` を宣言する場合、T12 は読める範囲で接地する: ファイルが migration の置き場に実在する（置き場が無い構成では常に error）・
+  生成 migration の名前でない・連番が上と同じ規則で生成 migration のどれよりも前・本文が**最上位の文として**公開スキーマを作る
+  （`create schema` が `{公開スキーマ}` を作る）・生成 migration が呼ぶ**土台の関数の全部**（`actor_id` / `is_end_user` / `session_alive`。
+  名前の正は `apiBaseFunctions(platform)`）を最上位の文として `{公開スキーマ}` に作る（足りなければ関数名を挙げて error）。
+  文字列リテラル・ドル引用の本体・コメントの中は数えない。関数の本文・権限など**中身の正しさ**は見ない（実 DB の突合 `api-parity` が見る）。
 - **歴史のある構成は (b) で書く。** 公開スキーマの土台を**手書きの migration が持つ**リポジトリ（歴史のある
   リポジトリ）は `surface_base_migration` を宣言できない —— 生成物に置き換えるには上の連番の規則を満たす番号が要り、
   既に適用済みの版より小さい番号は後から宣言できない（既存の DB の作り直しが要る。人の判断）。

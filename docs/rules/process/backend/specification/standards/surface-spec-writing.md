@@ -77,7 +77,7 @@ hand_written_views:
 ```
 
 - **MUST**: `id` は `surface` 固定である(1 プロジェクト 1 枚なので導出元が無い)。置き場は `docs/specs/backend/surface.md`。
-- **MUST**: 公開スキーマに関数・ビューを作る生成 migration(定型 RPC・RLS 補助関数・ポリシー・`surface` のビュー・保存点の複合 RPC・受信の RPC)が
+- **MUST**: 公開スキーマに関数・ビューを作る生成 migration(`kind: rpc` の関数・ポリシー・`surface` のビュー・保存点の複合 RPC・受信の RPC。`public` に作る `trigger` / `helper`(RLS 補助関数)/ `send_limit` の関数は数えない)が
   1 本でもある系では、土台の宣言を**ちょうど 1 つ**書く(T12): **(a)** `surface_base_migration`(土台を生成する)か、
   **(b)** `hand_written_base`(土台を手書きの migration が持つ)。どちらも無い系は、空の DB に順に当てると
   スキーマがまだ無く、最初の `create or replace function {公開スキーマ}.…`(や `{公開スキーマ}.session_alive()` を呼ぶポリシー)が
@@ -88,12 +88,22 @@ hand_written_views:
   **公開スキーマに関数・ビューを作るどの生成 migration よりも前**であること(T12)。空の DB に順に
   当てるとき、スキーマがまだ無ければ `create or replace function {公開スキーマ}.…` はその場で落ちる。
   公開スキーマの名前は後段の設定(`exposedSchema`)から導く(いまの後段なら `api`)。
-- **MUST**: `hand_written_base` は `migration`(手書きの土台の migration のファイル名。migration の置き場に実在する)と
-  `reason`(生成物にしない根拠。例: 適用済みの DB があり、生成の土台より前の連番がもう取れない)を持つ。ほかのキーは書けない。
+- **MUST**: `hand_written_base` は `migration`(手書きの土台の migration のファイル名。`{14 桁の連番}_{小文字・数字・_}.sql` の形。
+  migration の置き場に実在する)と `reason`(生成物にしない根拠。例: 適用済みの DB があり、生成の土台より前の連番がもう取れない)を持つ。
+  ほかのキーは書けない。名前の形は小文字・数字・`_` に限る(大文字や `-` を含む歴史のファイル名は、この形では名指せない)。
   仕様が宣言する側は事実を言うだけで、T12 は**読める範囲で接地**する(T12): ①ファイルが migration の置き場に実在する
+  (migration の置き場が無い構成では、手書きの形は常に error)
   ②その名前が生成 migration の名前でない ③連番が公開スキーマに関数・ビューを作るどの生成 migration よりも前
-  ④本文が公開スキーマを作る(`create schema` が `{公開スキーマ}` を作る。コメントの中は数えない)。
-  **関数の綴りや権限など土台の中身は見ない** —— 中身の正しさは実 DB の突合(`api-parity`)が見る。
+  ④本文が**最上位の文として**公開スキーマを作る(`create schema` が `{公開スキーマ}` を作る)
+  ⑤本文が、生成 migration が呼ぶ**土台の関数の全部**(`actor_id` / `is_end_user` / `session_alive`。名前の正は
+  `apiBaseFunctions(platform)` の 1 か所)を、**最上位の文として** `create [or replace] function {公開スキーマ}.{名前}(` で作る。
+  足りない関数は、その名前を挙げて error にする(関数が無いと、ポリシーや RPC が空の DB に当てた時点で落ちるのに、スキーマだけ作る
+  ファイルで verify が緑になる)。
+  **最上位の文だけが数える**: 文字列リテラル・ドル引用の本体(`$$…$$` / `$タグ$…$タグ$`)・コメント(`--` / `/* */`)の中の
+  `create schema` や `create function` は数えない(`do $$ … execute 'create schema api' … $$` の中や、`select '--'; create schema api;` の
+  `'--'` が後ろの本物の文を飲み込むことも、読み違えない)。
+  **関数の本文・引数・権限など土台の中身の正しさは見ない** —— 中身は実 DB の突合(`api-parity`)が見る。
+  後段が SQL の公開面を外へ出さない構成(`surfaceExposure: unsupported`)では、土台の検査そのものを行わず、未対応として報告される。
 - **MUST**: 表を 1 枚でも持つ系では `grants_migration` を宣言する(**必須**。T12)。名前は
   `{14 桁}_grants.sql` で、**連番はどこでもよい**(表の DDL との前後関係を持たない。2026-09-26)
   —— `grant … on public.{表}` は表が在ってはじめて通るが、それは表ごとの**存在ガード**が持つ

@@ -8,7 +8,8 @@
  *     そういう migration が 1 本も無ければ何も言わない。surface_spec のファイルそのものが無い系も同じ(黙って何も見ないことをしない)
  *   - 両方の宣言は error(どちらが土台か読めない)
  *   - (b) は読める範囲で接地する: 名指したファイルが migration の置き場に実在する・生成 migration の名前でない・
- *     連番が生成 migration のどれよりも前・本文が公開スキーマを作る(コメントの中は数えない)
+ *     連番が生成 migration のどれよりも前・本文が**最上位の文として**公開スキーマと土台の関数(名前の正は `apiBaseFunctions`)を作る
+ *     (文字列・ドル引用の本体・コメントの中は数えない。`'--'` の文字列が後ろの本物の文を飲み込まない)
  *   - surface_spec の入力が阻害のとき(読めなかった)は、宣言が無いと読まない
  */
 
@@ -20,7 +21,8 @@ import { aggregate, entitySpec, field, specModel } from '../../../helpers/model-
 import { accessSpec } from '../../../helpers/model-builder-v8plus.js';
 import type { DataTableSpec } from '../../../../lib/model/data/types.js';
 import type { SpecModel } from '../../../../lib/model/types.js';
-import { FOREIGN_PLATFORM, surfacePlatform } from '../../../helpers/platform.js';
+import { apiBaseFunctions } from '../../../../lib/sql/api-base.js';
+import { FOREIGN_PLATFORM, TEST_PLATFORM, surfacePlatform } from '../../../helpers/platform.js';
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
 
 const AT = { file: 'docs/specs/backend/surface.md' } as const;
@@ -85,7 +87,19 @@ function files(entries: Readonly<Record<string, string>>): MigrationTextReader {
   return (name) => entries[name] ?? null;
 }
 
-const SCHEMA_FILE = { '20260901000000_api_schema.sql': 'create schema if not exists api;\ngrant usage on schema api to anon;\n' };
+/** 生成 migration が呼ぶ土台の関数の名前(正は `apiBaseFunctions` の 1 か所。ここに綴りを書き写さない)。 */
+const BASE_FUNCTIONS: readonly string[] = apiBaseFunctions(TEST_PLATFORM).map((fn) => fn.name);
+
+/** 手書きの土台の本文: スキーマを作り、`omit` 以外の土台の関数を最上位の文で作る。 */
+function baseText(options: { readonly schema?: string; readonly omit?: readonly string[] } = {}): string {
+  const schema = options.schema ?? 'api';
+  const functions = BASE_FUNCTIONS.filter((name) => !(options.omit ?? []).includes(name)).map(
+    (name) => `create or replace function ${schema}.${name}() returns text language sql as $$ select 'x' $$;`,
+  );
+  return [`create schema if not exists ${schema};`, `grant usage on schema ${schema} to anon;`, ...functions, ''].join('\n');
+}
+
+const SCHEMA_FILE = { '20260901000000_api_schema.sql': baseText() };
 
 function run(
   tables: readonly DataTableSpec[],
@@ -139,6 +153,17 @@ describe('T12 公開スキーマの土台: どちらの宣言も無い', () => {
     expect(run([quietTable()], surfaceModel())).toEqual([]);
   });
 
+  it('`public` に作る関数(trigger / helper / send_limit)の生成 migration は、公開スキーマを要らないので数えない', () => {
+    for (const kind of ['trigger', 'helper', 'send_limit'] as const) {
+      const publicOnly = dataTable('bookings', {
+        entity: 'booking',
+        ddlMigration: '20260912120201_ddl_bookings.sql',
+        functions: [{ name: 'in_public', args: [], params: [], kind, shape: 'create', migration: '20260912100003_public_fn.sql', alsoWrites: [] }],
+      });
+      expect(messages(run([publicOnly], surfaceModel())).filter((message) => message.includes('土台の宣言')), kind).toEqual([]);
+    }
+  });
+
   it('surface_spec のファイルそのものが無い系でも、スキーマを要る生成 migration があれば error(spec が無いことで黙らない)', () => {
     const absent: SurfaceSpecModel = { available: false, spec: null };
     for (const surface of [absent, undefined]) {
@@ -181,8 +206,9 @@ describe('T12 公開スキーマの土台: (b) hand_written_base を読める範
   });
 
   it('create schema の綴り(大文字・引用符・if not exists の有無)は問わない', () => {
+    const functionsOnly = baseText().split('\n').filter((line) => !line.startsWith('create schema') && !line.startsWith('grant')).join('\n');
     for (const text of ['CREATE SCHEMA API;', 'create schema "api" authorization postgres;', 'create\n  schema  if  not  exists api;']) {
-      expect(run([table()], surfaceModel({ hand: {} }), { read: files({ '20260901000000_api_schema.sql': text }) })).toEqual([]);
+      expect(run([table()], surfaceModel({ hand: {} }), { read: files({ '20260901000000_api_schema.sql': `${text}\n${functionsOnly}` }) })).toEqual([]);
     }
   });
 
@@ -200,7 +226,7 @@ describe('T12 公開スキーマの土台: (b) hand_written_base を読める範
 
   it('連番が生成 migration より後なら error。相手は一番早い 1 本だけを名指し、件数を添える', () => {
     const found = run([tableWithRpc()], surfaceModel({ hand: { migration: '20260913000000_api_schema.sql' } }), {
-      read: files({ '20260913000000_api_schema.sql': 'create schema api;' }),
+      read: files({ '20260913000000_api_schema.sql': baseText() }),
     });
     expect(messages(found)).toEqual([
       `hand_written_base の migration 20260913000000_api_schema.sql が ${RPC}(function insert_booking)より後に当たります` +
@@ -208,16 +234,16 @@ describe('T12 公開スキーマの土台: (b) hand_written_base を読める範
     ]);
   });
 
-  it('生成 migration の名前を名指したら error(同じファイルを生成物と手書きの両方にできない)', () => {
-    const found = run([table()], surfaceModel({ hand: { migration: VIEW } }), { read: files({ [VIEW]: 'create schema api;' }) });
-    expect(messages(found)[0]).toBe(`hand_written_base の migration ${VIEW} は生成 migration(table bookings の surface_migration)の名前です`);
+  it('生成 migration の名前を名指したら error 1 件だけ(1 つの原因は 1 つの指摘。順序の指摘も、ビューの重複の指摘も重ねない)', () => {
+    const found = run([table()], surfaceModel({ hand: { migration: VIEW } }), { read: files({ [VIEW]: baseText() }) });
+    expect(messages(found)).toEqual([`hand_written_base の migration ${VIEW} は生成 migration(table bookings の surface_migration)の名前です`]);
   });
 
-  it('表の DDL・権限など、公開スキーマに作らない生成 migration の名前を名指しても error(生成物の名前は全部だめ)', () => {
+  it('表の DDL・権限など、公開スキーマに作らない生成 migration の名前を名指しても error 1 件だけ(生成物の名前は全部だめ)', () => {
     const found = run([table()], surfaceModel({ hand: { migration: '20260912120201_ddl_bookings.sql' } }), {
-      read: files({ '20260912120201_ddl_bookings.sql': 'create schema api;' }),
+      read: files({ '20260912120201_ddl_bookings.sql': baseText() }),
     });
-    expect(messages(found)).toContain('hand_written_base の migration 20260912120201_ddl_bookings.sql は生成 migration(table bookings)の名前です');
+    expect(messages(found)).toEqual(['hand_written_base の migration 20260912120201_ddl_bookings.sql は生成 migration(table bookings)の名前です']);
   });
 
   it('本文が公開スキーマを作らなければ error(別のスキーマ・コメントの中・表の名前に schema を含むだけの文は数えない)', () => {
@@ -247,7 +273,97 @@ describe('T12 公開スキーマの土台: (b) hand_written_base を読める範
     const edge = surfacePlatform(FOREIGN_PLATFORM);
     const edgeView = table({ surfaceMigration: '20260912120301_edge_view_bookings.sql' });
     expect(run([edgeView], surfaceModel({ hand: {} }), { platform: edge, read: files(SCHEMA_FILE) })).toHaveLength(1);
-    expect(run([edgeView], surfaceModel({ hand: {} }), { platform: edge, read: files({ '20260901000000_api_schema.sql': 'create schema edge;' }) })).toEqual([]);
+    expect(run([edgeView], surfaceModel({ hand: {} }), { platform: edge, read: files({ '20260901000000_api_schema.sql': baseText({ schema: 'edge' }) }) })).toEqual([]);
+  });
+});
+
+describe('T12 公開スキーマの土台: (b) の本文は土台の関数の全部を作る', () => {
+  const NAME = '20260901000000_api_schema.sql';
+
+  it('土台の関数の名前は apiBaseFunctions の 1 か所から来る(3 本。空にならない)', () => {
+    expect([...BASE_FUNCTIONS].sort()).toEqual(['actor_id', 'is_end_user', 'session_alive']);
+  });
+
+  it.each(BASE_FUNCTIONS)('土台の関数 %s だけが無ければ、その関数名を挙げた error 1 件', (missing) => {
+    const found = run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: baseText({ omit: [missing] }) }) });
+    expect(messages(found)).toEqual([`hand_written_base の migration ${NAME} が土台の関数 api.${missing}() を作っていません`]);
+    expect(found[0]).toMatchObject({ severity: 'error', location: { pointer: 'hand_written_base.migration' } });
+  });
+
+  it('関数が全部無ければ、無い関数ごとに 1 件(スキーマはあるので、スキーマの指摘は出ない)', () => {
+    const found = run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: 'create schema api;' }) });
+    expect(messages(found)).toEqual(BASE_FUNCTIONS.map((name) => `hand_written_base の migration ${NAME} が土台の関数 api.${name}() を作っていません`));
+  });
+
+  it('関数の綴り(大文字・引用符・or replace の有無・空白)は問わない', () => {
+    const text = [
+      'create schema api;',
+      'CREATE FUNCTION API.actor_id() returns text language sql as $$ select 1 $$;',
+      'create or replace function "api"."is_end_user"() returns boolean language sql as $$ select true $$;',
+      'create\n  or  replace\n  function  api.session_alive  () returns boolean language sql as $$ select true $$;',
+    ].join('\n');
+    expect(run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: text }) })).toEqual([]);
+  });
+
+  it('別のスキーマに作った同名の関数・名前の一部だけが同じ関数は数えない', () => {
+    const text = [
+      'create schema api;',
+      'create function public.actor_id() returns text language sql as $$ select 1 $$;',
+      'create function api.actor_id_of() returns text language sql as $$ select 1 $$;',
+      'create function api.is_end_user() returns boolean language sql as $$ select true $$;',
+      'create function api.session_alive() returns boolean language sql as $$ select true $$;',
+    ].join('\n');
+    const found = run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: text }) });
+    expect(messages(found)).toEqual([`hand_written_base の migration ${NAME} が土台の関数 api.actor_id() を作っていません`]);
+  });
+
+  it('exposedSchema が違えば、関数を求めるスキーマも変わる', () => {
+    const edge = surfacePlatform(FOREIGN_PLATFORM);
+    const edgeView = table({ surfaceMigration: '20260912120301_edge_view_bookings.sql' });
+    const found = run([edgeView], surfaceModel({ hand: {} }), { platform: edge, read: files({ [NAME]: baseText({ schema: 'edge', omit: ['session_alive'] }) }) });
+    expect(messages(found)).toEqual([`hand_written_base の migration ${NAME} が土台の関数 edge.session_alive() を作っていません`]);
+  });
+
+  it('スキーマを要る生成 migration が無い系でも、名指したファイルが関数を作らなければ error(宣言は事実でなければならない)', () => {
+    expect(messages(run([quietTable()], surfaceModel({ hand: {} }), { read: files({ [NAME]: 'create schema api;' }) }))).toHaveLength(BASE_FUNCTIONS.length);
+  });
+});
+
+describe('T12 公開スキーマの土台: (b) は最上位の SQL の文だけを数える', () => {
+  const NAME = '20260901000000_api_schema.sql';
+  const SCHEMA_MISSING = `hand_written_base の migration ${NAME} が公開スキーマ api を作っていません(create schema … api がありません)`;
+  const functionsOnly = baseText().split('\n').filter((line) => !line.startsWith('create schema')).join('\n');
+
+  it('do ブロック(ドル引用)の中の execute の create schema だけでは error(本体の文字列は数えない)', () => {
+    const text = `do $$ begin if false then execute 'create schema api'; end if; end $$;\n${functionsOnly}`;
+    expect(messages(run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: text }) }))).toEqual([SCHEMA_MISSING]);
+  });
+
+  it('タグつきのドル引用・文字列リテラル・コメントの中の create schema は数えない', () => {
+    const wrong = [
+      `do $body$ begin execute 'create schema api'; end $body$;`,
+      `select 'create schema api';`,
+      `select 'it''s create schema api';`,
+      `/* create schema api; */ select 1;`,
+      `-- create schema api;\nselect 1;`,
+      `create function f() returns text language sql as $$ create schema api $$;`,
+    ];
+    for (const text of wrong) {
+      expect(messages(run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: `${text}\n${functionsOnly}` }) })), text).toEqual([SCHEMA_MISSING]);
+    }
+  });
+
+  it("文字列の '--' が後ろの本物の文を飲み込まない(select '--'; create schema api; は受け入れる)", () => {
+    const text = `select '--'; create schema api;\n${functionsOnly}`;
+    expect(run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: text }) })).toEqual([]);
+  });
+
+  it('関数の create も最上位の文だけ数える(ドル引用・コメント・文字列の中の create function は数えない)', () => {
+    const wrapped = BASE_FUNCTIONS.map((name) => `do $$ begin execute 'create function api.${name}() returns text language sql as $x$ select 1 $x$'; end $$;`).join('\n');
+    const found = run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: `create schema api;\n${wrapped}` }) });
+    expect(messages(found)).toEqual(BASE_FUNCTIONS.map((name) => `hand_written_base の migration ${NAME} が土台の関数 api.${name}() を作っていません`));
+    const commented = BASE_FUNCTIONS.map((name) => `-- create function api.${name}() returns text;\nselect 'create function api.${name}()';`).join('\n');
+    expect(run([table()], surfaceModel({ hand: {} }), { read: files({ [NAME]: `create schema api;\n${commented}` }) })).toHaveLength(BASE_FUNCTIONS.length);
   });
 });
 

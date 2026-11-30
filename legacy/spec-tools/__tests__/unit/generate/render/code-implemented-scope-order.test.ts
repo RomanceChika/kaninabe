@@ -19,7 +19,6 @@ import { dataTable, dataTableModel } from '../../../helpers/data-builder.js';
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
 import { TEST_PLATFORM, TEST_LAYOUT } from '../../../helpers/platform.js';
 import { NO_GATES } from '../../../helpers/generate-context.js';
-import { implementedScopeOf } from '../../../../lib/generate/render/code-implemented-scope.js';
 import { scopeOf } from '../../../helpers/implemented-scope-eval.js';
 
 const DDL_NAME = '20260101000000_ddl_entries.sql';
@@ -42,6 +41,11 @@ function contextOf(ids: readonly string[]): GenerateContext {
     gates: NO_GATES,
     guards: stubGuards(),
     dataTables: dataTableModel(TABLES),
+    // 権限の migration を宣言した surface(`carriedBy` が生成器の配線を通って出ることを、出力のファイルで見る)
+    surface: {
+      available: true,
+      spec: { id: 'surface', grantsMigration: GRANTS_NAME, handWrittenViews: [], location: { file: 'docs/specs/backend/surface.md', pointer: '' } },
+    },
     implementedScope: { implemented: { declared: true, ids }, owners: OWNERS },
   };
 }
@@ -84,31 +88,38 @@ function appliedObjects(handWrittenName: string): { applied: string[]; emitted: 
   return { applied: applied.sort(), emitted: emitted.sort() };
 }
 
+/** 生成器が書いた `implemented-scope.ts` を読んで、範囲の表を取り出す(配線を通した本物の出力)。 */
+function generatedScope(ids: readonly string[]) {
+  return scopeOf(implementedScopeGenerator.generate(MODEL, contextOf(ids))[0]?.content ?? '');
+}
+
 /**
- * 範囲の表の `carriedBy` と `dependsOn` だけから、順序で在る文を予測する(後の検査・消費側が使える形)。
- * 手書きの表の migration の名前は仕様に無いので、呼び手が渡す。
+ * 出力した `implemented-scope.ts` の `carriedBy` と `dependsOn` だけから、順序で在る文を予測する(後の検査・消費側が使える形)。
+ * 手書きの表の migration の名前は仕様に無いので、呼び手が表ごとに渡す。待つ表が全部、`carriedBy` より前に作られるときだけ在る。
+ * 表に載らない文(待つ表が生成物だけ)は、流した SQL に出たものから導く(載せない = 常に在る)。
  */
-function predicted(handWrittenName: string): string[] {
-  const out = implementedScopeOf(TABLES, [], MODEL, { declared: true, ids: ['table-entries', 'table-ledger'] }, OWNERS, [], GRANTS_NAME);
-  const waiting = Object.entries(out.conditionalObjects)
-    .filter(([, object]) => object.carriedBy !== null && object.dependsOn.every(() => handWrittenName < (object.carriedBy ?? '')))
+function predicted(migrationOf: Readonly<Record<string, string>>, emitted: readonly string[]): string[] {
+  const conditional = generatedScope(['table-entries', 'table-ledger']).conditionalObjects;
+  const waiting = Object.entries(conditional)
+    .filter(([, object]) => object.carriedBy !== null && object.dependsOn.every((table) => (migrationOf[table] ?? '\uffff') < (object.carriedBy ?? '')))
     .map(([key]) => key);
-  // 生成物の表だけを待つ文(生成物の表の権限)は、載らないが常に在る
-  return [...waiting, 'grant:entries'].sort();
+  return [...waiting, ...emitted.filter((object) => conditional[object] === undefined)].sort();
 }
 
 describe('conditionalObjects — 手書きの表の migration の順序', () => {
-  it('carriedBy を持つ: 外部キーは制約を張る表の ddl_migration・権限は grants_migration。順序の予測は流した結果と一致する(先・間・後)', () => {
-    const out = implementedScopeOf(TABLES, [], MODEL, { declared: true, ids: [] }, OWNERS, [], GRANTS_NAME);
+  it('carriedBy は生成器の配線を通って出る(外部キーは制約を張る表の ddl_migration・権限は surface の grants_migration)。出力から導いた予測は流した結果と一致する(先・間・後)', () => {
+    const conditional = generatedScope([]).conditionalObjects;
 
-    expect(out.conditionalObjects['foreign-key:entries.entries_ledger_id_fkey']?.carriedBy).toBe(DDL_NAME);
-    expect(out.conditionalObjects['grant:ledger']?.carriedBy).toBe(GRANTS_NAME);
+    expect(conditional['foreign-key:entries.entries_ledger_id_fkey']?.carriedBy).toBe(DDL_NAME);
+    expect(conditional['grant:ledger']?.carriedBy).toBe(GRANTS_NAME);
+    expect(Object.values(conditional).filter((object) => object.carriedBy === null)).toEqual([]);
     for (const name of ['20251231000000_ledger.sql', '20260201000000_ledger.sql', '20260401000000_ledger.sql']) {
-      expect(predicted(name), name).toEqual(appliedObjects(name).applied);
+      const { applied, emitted } = appliedObjects(name);
+      expect(predicted({ ledger: name }, emitted), name).toEqual(applied);
     }
   });
 
-  const scope = (ids: readonly string[]) => scopeOf(implementedScopeGenerator.generate(MODEL, contextOf(ids))[0]?.content ?? '');
+  const scope = generatedScope;
 
   it('範囲の表は、手書きの表が範囲の中なら外部キーも権限も inScope: true と言い、出した SQL の存在ガードの下の文と同じ集合になる(空でない)', () => {
     const table = scope(['table-entries', 'table-ledger']);

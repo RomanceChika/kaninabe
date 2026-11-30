@@ -130,6 +130,7 @@ hand_written_views:
   `drop`・`alter … rename`・`alter … set schema` は**モデル化しない**(土台が後で壊れる履歴は、実 DB に対する突合の側のテストが見る)。
   `create schema authorization {ロール}`(名前を省く形)と、`do` ブロックや `execute` を通した作成は**読まない**(数えない側に倒す。
   足りなければ error になるので、最上位の `create` に書き直す)。
+  識別子は**名前の全体**で比べる(引用符なしの識別子は文字・数字・`_`・`$`・非 ASCII の文字が続く限り 1 つの名前で、`apié` / `api$x` / `api_2` / `actor_idé` は `api` / `actor_id` ではない)。
   識別子の比較は PostgreSQL に従う: 引用符なしは小文字に畳み、引用符つきは大文字小文字を区別する(`"API"` は `api` ではない)。
   **関数の本文・引数・権限など土台の中身の正しさは見ない** —— 中身は実 DB の突合(`api-parity`)が見る。
   後段が SQL の公開面を外へ出さない構成(`surfaceExposure: unsupported`)では、土台の検査そのものを行わず、未対応として報告される。

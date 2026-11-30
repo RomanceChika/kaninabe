@@ -577,6 +577,31 @@ describe('T12 公開スキーマの土台: (b) の綴りの読み方', () => {
     expect(verdict(`select 1 as "x;create schema api";\n${functionsOnly}`)).toEqual([SCHEMA_MISSING]);
   });
 
+  it('識別子は名前の全体で比べる: apié・api$x・api_2・api2 は api ではない(英数字・_・$・非 ASCII の文字が続けば別の名前)', () => {
+    for (const other of ['apié', 'api$x', 'api_2', 'api2', 'apiñ']) {
+      expect(verdict(`create schema ${other};\n${functionsOnly}`), other).toEqual([SCHEMA_MISSING]);
+      const asFunctionSchema = functionsOnly.replace(/api\./g, `${other}.`);
+      expect(verdict(`create schema api;\n${asFunctionSchema}`), `function schema ${other}`).toEqual(
+        BASE_FUNCTIONS.map((name) => `hand_written_base の migrations が土台の関数 api.${name}() を作っていません`),
+      );
+    }
+  });
+
+  it('関数の名前も全体で比べる: actor_idé・actor_id$・actor_id2 は actor_id ではない', () => {
+    for (const other of ['actor_idé', 'actor_id$', 'actor_id2', 'actor_id_x']) {
+      const renamed = functionsOnly.replace('api.actor_id(', `api.${other}(`);
+      expect(verdict(`create schema api;\n${renamed}`), other).toEqual(['hand_written_base の migrations が土台の関数 api.actor_id() を作っていません']);
+    }
+  });
+
+  it('名前の直後が空白・( ・;・本文の終わり・authorization なら、その名前として読む', () => {
+    expect(verdict(`create schema api ;\n${functionsOnly}`)).toEqual([]);
+    expect(verdict(`${functionsOnly}\ncreate schema api`)).toEqual([]);
+    expect(verdict(`create schema api\nauthorization postgres;\n${functionsOnly}`)).toEqual([]);
+    expect(verdict(`create schema api;\n${functionsOnly.replace('api.actor_id(', 'api.actor_id (')}`)).toEqual([]);
+    expect(verdict(`create schema api;\n${functionsOnly.replace('api.actor_id(', 'api . actor_id(')}`)).toEqual([]);
+  });
+
   it('数字を含むタグのドル引用($f1$ … $f1$)の中の create schema は数えない', () => {
     const text = `create function f() returns void language sql as $f1$ create schema api $f1$;\n${functionsOnly}`;
     expect(verdict(text)).toEqual([SCHEMA_MISSING]);

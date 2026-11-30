@@ -24,7 +24,7 @@ import { DEEP_FREEZE_HELPER, generatedFile, docComment, generatedHeader, renderL
 import { frozen } from '../../gen-kit/frozen-constants.js';
 import { expectationTypeLines } from './code-data-table-expectation-types.js';
 import { registryLines } from './code-data-table-registries.js';
-import { compositeFunctionsOf, tableDecls } from './code-data-table-functions.js';
+import { compositeFunctionsOf, functionKey, tableDecls } from './code-data-table-functions.js';
 import type { ProductRoots } from '../../model/product/types.js';
 
 /** 期待スキーマ表の出力先(リポジトリルート相対)。 */
@@ -140,6 +140,7 @@ function tableLiteral(
     functions: decls.functions.map(({ decl: fn }) => ({
       name: fn.name,
       args: [...fn.args],
+      key: functionKey(fn),
       kind: fn.kind,
       securityDefiner: securityDefinerOf(fn, security),
       bodyMd5: decls.bodies.get(fn.name) ?? null,

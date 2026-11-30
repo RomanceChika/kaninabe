@@ -47,69 +47,7 @@ export interface TableDecls {
   readonly functions: readonly FunctionWithBody[];
 }
 
-/** 型名の別名 → `oidvectortypes`(`format_type`)が印字する正準名。DSL の型名は小文字の自由文なので、閉じた一覧ではなく**別名の表 + 素通し**である。 */
-const TYPE_ALIASES: Readonly<Record<string, string>> = {
-  int: 'integer',
-  int4: 'integer',
-  integer: 'integer',
-  int8: 'bigint',
-  bigint: 'bigint',
-  int2: 'smallint',
-  smallint: 'smallint',
-  bool: 'boolean',
-  boolean: 'boolean',
-  float8: 'double precision',
-  'double precision': 'double precision',
-  float4: 'real',
-  real: 'real',
-  decimal: 'numeric',
-  numeric: 'numeric',
-  timestamptz: 'timestamp with time zone',
-  'timestamp with time zone': 'timestamp with time zone',
-  timestamp: 'timestamp without time zone',
-  'timestamp without time zone': 'timestamp without time zone',
-  timetz: 'time with time zone',
-  'time with time zone': 'time with time zone',
-  time: 'time without time zone',
-  'time without time zone': 'time without time zone',
-  varchar: 'character varying',
-  'character varying': 'character varying',
-  char: 'character',
-  character: 'character',
-  bpchar: 'character',
-};
-
-/**
- * 引数の型名 1 つを、PostgreSQL の正準名(`oidvectortypes` が印字する綴り)に直す。
- *
- * 全域である(DSL の型名の文法 `typeNameProblem` に合う綴りは全部通る): 空白は 1 つに畳み、小文字にし、`(n)` / `(p,s)` の修飾は
- * 落とし(関数の識別には効かない)、`[]` は保つ。別名の表に無い綴り(`text` / `uuid` / `jsonb` / `date` / `interval` など、別名を持たない型)は
- * そのまま素通しにする。**DSL は型名の閉じた一覧を持たないので、別名の表に無い別名を書いた製品は鍵が合わない** —— 表に足すのが直し方である。
- *
- * @param raw 仕様に書かれた型名
- */
-export function canonicalTypeName(raw: string): string {
-  const flat = raw.trim().toLowerCase().replace(/\s+/g, ' ');
-  const array = flat.endsWith('[]') ? '[]' : '';
-  const base = (array === '' ? flat : flat.slice(0, -2)).replace(/\s*\([^)]*\)/g, '').trim();
-  return `${TYPE_ALIASES[base] ?? base}${array}`;
-}
-
-/** 引数の型の並びの正準形(`canonicalTypeName` を 1 つずつ)。 */
-export function canonicalArgs(args: readonly string[]): readonly string[] {
-  return args.map(canonicalTypeName);
-}
-
-/**
- * 関数の鍵(`name(引数の型の並び)`。引数の型は**正準名**(`oidvectortypes` と同じ綴り)で、`, ` でつなぐ)。
- * 期待表の関数の閉世界を実 DB と照らす鍵と、実装の範囲の表の鍵は、どちらもこの 1 本である。
- * 期待表の `args` は仕様の綴りのままなので、期待表の側から鍵を作るときも**この関数を通す**(消費側に 2 本目の正規化を持たせない)。
- *
- * @param fn 関数の宣言(名前と引数の型だけを読む)
- */
-export function functionKey(fn: Pick<DataFunctionDecl, 'name' | 'args'>): string {
-  return `${fn.name}(${canonicalArgs(fn.args).join(', ')})`;
-}
+export { canonicalArgs, canonicalTypeName, functionKey } from '../../sql/function-key.js';
 
 /**
  * **本文が生成物になるトリガ関数と送信の上限**の名前 → その本文の md5。

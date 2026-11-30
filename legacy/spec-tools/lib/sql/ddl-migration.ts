@@ -33,6 +33,7 @@ import { RPC_BODY_WORDS } from '../messages/messages.js';
 import { checkBody } from './ddl-checks.js';
 import { comments } from './ddl-comments.js';
 import { guarded, guardedWhenPresent, triggerStatements } from './ddl-guards.js';
+import { foreignKeyGuardTables } from './presence-guards.js';
 import { sqlLiteral } from './guard-to-sql.js';
 import { primaryKeyName } from './ddl-plan.js';
 import type {
@@ -212,9 +213,8 @@ function replaceCheck(check: DdlCheck, target: string): readonly string[] {
  */
 function addForeignKey(fk: DdlForeignKey): readonly string[] {
   const target = `${SCHEMA}.${fk.table}`;
-  const references = fk.references.includes('.') ? fk.references : `${SCHEMA}.${fk.references}`;
   return guardedWhenPresent(
-    [...new Set([target, references])],
+    [...new Set(foreignKeyGuardTables(fk).map((name) => (name.includes('.') ? name : `${SCHEMA}.${name}`)))],
     [
       `select 1 from pg_constraint c`,
       `where c.conrelid = '${target}'::regclass and c.contype = 'f'`,
@@ -222,7 +222,7 @@ function addForeignKey(fk: DdlForeignKey): readonly string[] {
     ],
     [
       `alter table ${target} add constraint ${fk.name}`,
-      `    foreign key (${fk.column}) references ${references} (id) on delete ${fk.onDelete};`,
+      `    foreign key (${fk.column}) references ${fk.references.includes('.') ? fk.references : `${SCHEMA}.${fk.references}`} (id) on delete ${fk.onDelete};`,
     ],
   );
 }

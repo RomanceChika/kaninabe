@@ -41,6 +41,7 @@
 import type { DataTableSpec } from '../model/data/types.js';
 import { DDL_WORDS, GRANTS_WORDS } from '../messages/messages-ddl.js';
 import { RPC_BODY_WORDS } from '../messages/messages.js';
+import { grantGuardTables } from './presence-guards.js';
 import { PRIVILEGED_PRIVILEGES, grantStatements, whenTablesPresent, type DdlGrant } from './ddl-guards.js';
 import type { PlatformProfile } from '../model/product/platform-profile.js';
 import { endUserRoles, privilegedRole } from './platform-sql.js';
@@ -140,7 +141,7 @@ function section(title: string, plans: readonly TableGrant[]): readonly string[]
  */
 function tableGrant(plan: TableGrant): readonly string[] {
   const target = `${SCHEMA}.${plan.table}`;
-  return whenTablesPresent([target], grantStatements(plan.grant, target));
+  return whenTablesPresent(grantGuardTables(plan.table).map((name) => `${SCHEMA}.${name}`), grantStatements(plan.grant, target));
 }
 
 /** 先頭の AUTO-GENERATED ヘッダ(SQL コメント)。 */

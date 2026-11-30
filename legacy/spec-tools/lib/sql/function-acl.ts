@@ -52,6 +52,7 @@ import { pluralizeEntity } from '../model/table-name.js';
 import type { SpecModel } from '../model/types.js';
 import { apiBaseFunctions, apiBaseGrantees } from './api-base.js';
 import { maskFunctionName, surfacedAggregates } from './api-views.js';
+import { functionKey } from './function-key.js';
 import { callerRoles, endUserRoles, surfaceUnsupportedReason } from './platform-sql.js';
 
 /** 表と補助関数を置くスキーマ(土台以外の関数はここにある)。 */
@@ -129,7 +130,7 @@ export function functionAclPlan(input: FunctionAclInput): FunctionAclPlan {
   }
   for (const table of tables) {
     for (const fn of table.functions) {
-      if (fn.kind === 'helper') callable.set(`${BASE_SCHEMA}.${fn.name}(${fn.args.join(', ')})`, callerRoles(platform));
+      if (fn.kind === 'helper') callable.set(`${BASE_SCHEMA}.${functionKey(fn)}`, callerRoles(platform));
     }
   }
   return {

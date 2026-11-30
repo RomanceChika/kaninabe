@@ -117,15 +117,16 @@ export function expectationTypeLines(): readonly string[] {
     '  readonly vocabulary: readonly string[];',
     '}',
     '',
-    // 下の docComment の文言は生成物に出る(期待表の出力は変えない)。実際の args は**仕様に書かれた綴りのまま**で、`oidvectortypes` の正準名ではない。
-    // 実 DB と鍵で照らすときは `functionKey`(`code-data-table-functions.ts`)が正準名に直す。
     docComment([
-      '期待関数 1 本。args は pg_catalog の型名の並び(oidvectortypes と同じ表記)。',
+      '期待関数 1 本。`args` は仕様に書かれた型名の並びで、綴りは仕様のまま(`timestamptz` や `int` など別名を含みうる)。',
+      '`key` は PostgreSQL が印字する形の鍵 `name(引数の型の並び)`(型は `oidvectortypes` と同じ正準名。`, ` でつなぐ)。',
+      '実装の範囲の表(`implemented-scope.ts`)の `functions` の鍵と同じ綴りで、生成物どうしの結合と実 DB との照合は `key` で行う(型名を自分で正規化しない)。',
       'trigger は返り値が trigger であることも突合する。',
     ]),
     'export interface ExpectedFunction {',
     '  readonly name: string;',
     '  readonly args: readonly string[];',
+    '  readonly key: string;',
     "  readonly kind: 'rpc' | 'trigger' | 'helper' | 'send_limit';",
     '  /**',
     '   * **定義者の権限で実行するか**(`pg_proc.prosecdef` と突き合わせる)。',

@@ -23,6 +23,8 @@ import { DEEP_FREEZE_HELPER, docComment, generatedFile, generatedHeader, renderL
 import { frozen } from '../../gen-kit/frozen-constants.js';
 import { preconditionFailure } from '../../kernel/generator-precondition.js';
 import { ddlPlanOf } from '../../sql/framework-tables.js';
+import { foreignKeyName } from '../../sql/ddl-placement.js';
+import { foreignKeyGuardTables, grantGuardTables } from '../../sql/presence-guards.js';
 import { canonicalArgs, compositeFunctionsOf, functionKey, tableDecls, type CompositeFunctionDecl, type FunctionBody } from './code-data-table-functions.js';
 
 /** 表に載る関数 1 本。 */
@@ -56,6 +58,18 @@ export function handWrittenKey(kind: HandWrittenKind, table: string, name: strin
   return kind === 'check' ? `check:${table}.${name}` : `${kind}:${table}`;
 }
 
+/** 生成した文のうち、手書きの表が在るときだけ流れるもの 1 つ。 */
+export interface ConditionalObjectEntry {
+  readonly kind: 'foreign-key' | 'grant';
+  /** 文を持つ表(外部キーは制約を張る表・権限はその表)。 */
+  readonly table: string;
+  readonly name: string;
+  /** 存在ガードが待つ手書きの表(昇順)。 */
+  readonly dependsOn: readonly string[];
+  /** 待つ表が全部範囲の中か(偽なら、この文は DB に無い)。 */
+  readonly inScope: boolean;
+}
+
 /** 表の中身。 */
 export interface ImplementedScopeData {
   readonly declared: boolean;
@@ -63,6 +77,7 @@ export interface ImplementedScopeData {
   readonly functions: Readonly<Record<string, ImplementedFunctionEntry>>;
   readonly functionsByName: Readonly<Record<string, readonly string[]>>;
   readonly handWrittenObjects: Readonly<Record<string, HandWrittenObjectEntry>>;
+  readonly conditionalObjects: Readonly<Record<string, ConditionalObjectEntry>>;
 }
 
 /** 辞書順(コードポイント順)の比べ。環境の言語に依らない。 */
@@ -120,6 +135,30 @@ export function implementedScopeOf(
     const owner = tables.find((spec) => spec.table === table);
     put('view', table, table, owner === undefined ? true : tableInScope(owner));
   }
+  // 存在ガードの下で出る生成物のうち、ガードが**手書きの表**を待つものだけを載せる(待つ表が生成物なら常に満たされる)。
+  // ガードの対象は SQL を書く側と同じ関数(`presence-guards.ts`)から引く。
+  const handWrittenTables = new Map(tables.filter((spec) => ddlPlanOf(spec, domain, tables) === null).map((spec) => [spec.table, spec] as const));
+  const conditional = new Map<string, ConditionalObjectEntry>();
+  const putConditional = (kind: ConditionalObjectEntry['kind'], table: string, name: string, guards: readonly string[]): void => {
+    const waits = guards.flatMap((guard) => handWrittenTables.get(guard) ?? []);
+    if (waits.length === 0) return;
+    conditional.set(`${kind}:${kind === 'grant' ? table : `${table}.${name}`}`, {
+      kind,
+      table,
+      name,
+      dependsOn: waits.map((spec) => spec.table).sort(byCode),
+      inScope: waits.every(tableInScope),
+    });
+  };
+  for (const source of tables) {
+    if (source.ddlMigration !== undefined) {
+      for (const fk of source.foreignKeys) {
+        const name = foreignKeyName(source.table, fk.column);
+        putConditional('foreign-key', source.table, name, foreignKeyGuardTables({ table: source.table, references: fk.references }));
+      }
+    }
+    putConditional('grant', source.table, source.table, grantGuardTables(source.table));
+  }
   const sorted = [...entries].sort(([a], [b]) => byCode(a, b));
   const byName = new Map<string, string[]>();
   for (const [key, entry] of sorted) byName.set(entry.name, [...(byName.get(entry.name) ?? []), key]);
@@ -129,6 +168,7 @@ export function implementedScopeOf(
     functions: Object.fromEntries(sorted),
     functionsByName: Object.fromEntries([...byName].sort(([a], [b]) => byCode(a, b))),
     handWrittenObjects: Object.fromEntries([...handWritten].sort(([a], [b]) => byCode(a, b))),
+    conditionalObjects: Object.fromEntries([...conditional].sort(([a], [b]) => byCode(a, b))),
   };
 }
 
@@ -159,6 +199,18 @@ const TYPE_LINES: readonly string[] = [
   '  readonly inScope: boolean;',
   '}',
   '',
+  docComment(['生成した文のうち、手書きの表が在るときだけ流れるもの(存在ガードの下で出る外部キー・権限)。鍵は `foreign-key:{表}.{制約名}` / `grant:{表}`。']),
+  'export interface ConditionalObject {',
+  "  readonly kind: 'foreign-key' | 'grant';",
+  '  /** 文を持つ表(外部キーは制約を張る表・権限はその表)。 */',
+  '  readonly table: string;',
+  '  readonly name: string;',
+  '  /** 存在ガードが待つ手書きの表(昇順)。 */',
+  '  readonly dependsOn: readonly string[];',
+  '  /** 待つ表が全部範囲の中か。偽ならこの文は DB に無い(生成物でも、手書きの表が無ければ流れない)。 */',
+  '  readonly inScope: boolean;',
+  '}',
+  '',
   docComment(['実装の範囲の表。']),
   'export interface ImplementedScope {',
   '  /** `product.md` に `implemented` のキーがあるか。無ければ全部が範囲の中。 */',
@@ -171,6 +223,8 @@ const TYPE_LINES: readonly string[] = [
   '  readonly functionsByName: Readonly<Record<string, readonly string[]>>;',
   '  /** 手書きの CHECK・手書きの DDL の表・手書きのビュー(鍵で引く)。生成物のオブジェクトは載らない(範囲に関係なく在る)。 */',
   '  readonly handWrittenObjects: Readonly<Record<string, HandWrittenObject>>;',
+  '  /** 手書きの表が在るときだけ流れる生成物(外部キー・権限)。待つ表が生成物のものは載らない(常に流れる)。 */',
+  '  readonly conditionalObjects: Readonly<Record<string, ConditionalObject>>;',
   '}',
 ];
 
@@ -192,6 +246,8 @@ function renderFile(tables: readonly DataTableSpec[], data: ImplementedScopeData
       '  3. `body: hand-written` で範囲の外の関数は DB に無い(関数も、`triggers` に挙げたトリガも)',
       '  4. ここに無い関数は DB に無い(この表が持つのは data_table が持つ関数だけ。公開スキーマの土台の関数は API の期待表が持つ)',
       '手書きの CHECK・手書きの DDL の表・手書きのビューは `handWrittenObjects` に載り、`inScope` が偽ならどれも DB に無い。',
+      '手書きの表に宣言したもの(索引・外部キー・採番・トリガ)は、その表の手書きの DDL にあり、その表に従う。',
+      '生成物でも、手書きの表が在るときだけ流れる文(その表を参照する外部キー・その表の権限)は `conditionalObjects` に載り、`inScope` が偽なら DB に無い。',
       '`declared: false`(キーが無い)なら、全部の表と関数が範囲の中である。',
     ]),
     `export const implementedScope: ImplementedScope = ${frozen(renderLiteral(data))};`,
@@ -212,7 +268,7 @@ export const implementedScopeGenerator: DocGenerator = {
       // 配線を忘れた組み立ての根が、黙って「全部が範囲」の表を書かないようにする(範囲を持たない文脈も `{ implemented: { declared: false }, owners: [] }` を明示する)。
       return preconditionFailure('C33', [
         {
-          message: '実装の範囲の決定(GenerateContext.implementedScope)が渡されていないため、implemented-scope.ts を生成できません',
+          message: '組み立ての根が実装の範囲の決定(GenerateContext.implementedScope)を渡していないため、implemented-scope.ts を生成できません(配線の誤り)',
           suggestion: '組み立ての根が、検査が使った `implemented` と持ち主の一覧を文脈に載せる(範囲を持たない入口は `declared: false` を明示する)',
           counterexample: { missing: 'implementedScope' },
           location: { file: generatedFile(ctx.roots, 'implemented-scope.ts') },
@@ -221,7 +277,7 @@ export const implementedScopeGenerator: DocGenerator = {
     }
     const dataTables = ctx.dataTables;
     const tables = dataTables === undefined || !dataTables.available ? [] : dataTables.tables;
-        const composites = dataTables === undefined || !dataTables.available ? [] : compositeFunctionsOf(model, ctx, dataTables);
+    const composites = dataTables === undefined || !dataTables.available ? [] : compositeFunctionsOf(model, ctx, dataTables);
     const data = implementedScopeOf(tables, composites, model, scope.implemented, scope.owners, (ctx.surface?.spec?.handWrittenViews ?? []).map((view) => view.table));
     return [{ file: generatedFile(ctx.roots, 'implemented-scope.ts'), content: renderFile(tables, data), wholeFile: true }];
   },

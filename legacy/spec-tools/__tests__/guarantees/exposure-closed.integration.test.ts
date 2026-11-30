@@ -47,7 +47,7 @@ interface SchemaAnswer {
 let admin: Client;
 let apiUrl: string;
 let apiKey: string;
-/** 接続ロールの設定の行(ロール全体の行 / この DB だけの行。無ければ null)。 */
+/** 接続ロールの公開スキーマの設定の値(ロール全体の行 / この DB だけの行のなか。その設定が無ければ null。行にほかの設定があるかは問わない)。 */
 interface SettingRows {
   readonly roleLevel: string | null;
   readonly databaseSpecific: string | null;
@@ -283,7 +283,7 @@ describe('公開面の閉世界の節(実 DB・実際の API)', () => {
 
     await admin.query(exposureSection(SUPABASE_PLATFORM_PROFILE).join('\n'));
 
-    // カタログ: ロール全体の行は公開スキーマだけ・この DB だけの行は無い。API: 出すのは公開スキーマだけ。
+    // カタログ: ロール全体の行は公開スキーマだけ・この DB だけの行に公開スキーマの設定は無い。API: 出すのは公開スキーマだけ。
     expect(await currentSettings()).toEqual({ roleLevel: SUPABASE_PLATFORM_PROFILE.exposedSchema, databaseSpecific: null });
     expect(await waitForSchemas([SUPABASE_PLATFORM_PROFILE.exposedSchema])).toMatchObject({ status: 406, code: 'PGRST106', schemas: [SUPABASE_PLATFORM_PROFILE.exposedSchema] });
   });

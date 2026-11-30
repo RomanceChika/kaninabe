@@ -230,7 +230,7 @@ surface_migration: 20260923000338_api_view_items.sql
 - **公開面の節が足されたとき、製品は `grants_migration` の番号を新しくする。** 節が加わる版へ pin を上げると、`grants_migration` の本文が変わるので、
   `generate:check` は新しい番号にするまで鮮度エラーを出す(適用済みの migration は書き換えない。[migrations.md](../../system/standards/conventions/migrations.md))。
   番号を新しくして `generate` し、流せば、DB が公開を決める。**実 DB の突合**は、生成される期待表 `acl-expectations.ts` の `exposureExpectation`
-  (接続ロール・設定名・スキーマ・無いべき拡張・この DB だけの設定の行が無いこと)を製品の parity テストが DB のカタログと突き合わせる。**本番の API が実際に答える口**を確かめる検査はまだ無い(known-gaps)。
+  (接続ロール・設定名・スキーマ・無いべき拡張・この DB だけの行に公開スキーマの設定が無いこと)を製品の parity テストが DB のカタログと突き合わせる。**本番の API が実際に答える口**を確かめる検査はまだ無い(known-gaps)。
 
 ### 検査
 
@@ -238,7 +238,7 @@ surface_migration: 20260923000338_api_view_items.sql
 |---|---|
 | **T12** | 上の MUST の全部(名前の形・必須・一意・順序・手書きの宣言の範囲) |
 | **H5** | ローカルの設定が外へ出すスキーマの集合が `{exposedSchema}` と**等しい**こと(余分も、`schemas = []` のような不足も違反。サインインの方式の突合と同じ検査。詳細は [auth-spec-writing.md](./auth-spec-writing.md)) |
-| **D20**(統合テスト) | DB に入った公開の設定が `exposureExpectation` と一致すること(parity テストが接続ロールの `pg_db_role_setting` を読む: ロール全体の行のスキーマの集合が `{exposedSchema}` と等しく、この DB だけの行は無い。別の API の拡張が無い)。仕組み自身の見張りは `TC-FW-EXPOSURE-001` / `-002` |
+| **D20**(統合テスト) | DB に入った公開の設定が `exposureExpectation` と一致すること(parity テストが接続ロールの `pg_db_role_setting` を読む: ロール全体の行のスキーマの集合が `{exposedSchema}` と等しく、この DB だけの行に公開スキーマの設定が無い(その行にほかの設定、たとえば文の時間切れがあるのは構わない)。別の API の拡張が無い)。仕組み自身の見張りは `TC-FW-EXPOSURE-001` / `-002` |
 | `generate:check` | 宣言から出ない生成ファイルが残っていないか(**余分エラー**)、宣言した名前のファイルが古くないか(**鮮度エラー**) |
 | `api-parity`(統合テスト) | 実 DB の公開スキーマと生成物の**両方向**の突合 —— ビューの閉世界・列の閉世界・`security_invoker`・述語の実在・関数の閉世界・権限 |
 | 列の見張りテスト(`hidden-columns-masked`) | マスクが**実際に効いている**こと(実際のロールで読んで確かめる) |

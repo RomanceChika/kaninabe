@@ -346,9 +346,10 @@ describe('code-implemented-scope — 手書きの表が在るときだけ流れ�
       table: 'entries',
       name: 'entries_ledger_id_fkey',
       dependsOn: ['ledger'],
+      carriedBy: '20260101000000_entries.sql',
       inScope: false,
     });
-    expect(out.conditionalObjects['grant:ledger']).toEqual({ kind: 'grant', table: 'ledger', name: 'ledger', dependsOn: ['ledger'], inScope: false });
+    expect(out.conditionalObjects['grant:ledger']).toEqual({ kind: 'grant', table: 'ledger', name: 'ledger', dependsOn: ['ledger'], carriedBy: null, inScope: false });
     // 生成物の表 entries 自身の権限は、生成物の表を待つので載らない
     expect(Object.keys(out.conditionalObjects)).toEqual(['foreign-key:entries.entries_ledger_id_fkey', 'grant:ledger']);
   });
@@ -369,6 +370,7 @@ describe('code-implemented-scope — 手書きの表が在るときだけ流れ�
       table: 'entries',
       name: 'entries_ledger_id_fkey',
       dependsOn: ['ledger'],
+      carriedBy: '20260101000000_entries.sql',
       inScope: false,
     });
     expect(Object.keys(out.conditionalObjects)).toEqual(Object.keys(conditionalOf(FK_MODEL, [LEDGER, ENTRIES_FK], ['table-entries']).conditionalObjects));
@@ -480,7 +482,7 @@ describe('code-implemented-scope — 並びと形', () => {
     const content = renderScope([dataTable('entries', { entity: 'entry' })], { declared: true, ids: [] });
     const table = scopeOf(content);
 
-    expect(table).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: { 'table:entries': { kind: 'table', table: 'entries', name: 'entries', inScope: false } }, conditionalObjects: { 'grant:entries': { kind: 'grant', table: 'entries', name: 'entries', dependsOn: ['entries'], inScope: false } } });
+    expect(table).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: { 'table:entries': { kind: 'table', table: 'entries', name: 'entries', inScope: false } }, conditionalObjects: { 'grant:entries': { kind: 'grant', table: 'entries', name: 'entries', dependsOn: ['entries'], carriedBy: null, inScope: false } } });
     expect(Object.isFrozen(table)).toBe(true);
     expect(Object.isFrozen(table.functions)).toBe(true);
     // 製品の lint の規則(空のオブジェクト型の禁止)を、出力にそのまま当てて 0 件であること。

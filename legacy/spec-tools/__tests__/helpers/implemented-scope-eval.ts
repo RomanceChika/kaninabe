@@ -21,7 +21,7 @@ export interface ScopeTable {
   readonly inScopeTables: readonly string[];
   readonly functions: Readonly<Record<string, ScopeFunction>>;
   readonly functionsByName: Readonly<Record<string, readonly string[]>>;
-  readonly conditionalObjects: Readonly<Record<string, { readonly kind: 'foreign-key' | 'grant'; readonly table: string; readonly name: string; readonly dependsOn: readonly string[]; readonly inScope: boolean }>>;
+  readonly conditionalObjects: Readonly<Record<string, { readonly kind: 'foreign-key' | 'grant'; readonly table: string; readonly name: string; readonly dependsOn: readonly string[]; readonly carriedBy: string | null; readonly inScope: boolean }>>;
   readonly handWrittenObjects: Readonly<Record<string, { readonly kind: 'table' | 'check' | 'view'; readonly table: string; readonly name: string; readonly inScope: boolean }>>;
 }
 

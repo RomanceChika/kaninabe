@@ -141,6 +141,23 @@ describe('手書きの操作の判定の突合(目録)', () => {
     const enforcements = entry.result.ok ? entry.result.operations.map((operation) => [operation.op, operation.enforcement]) : [];
     expect(enforcements).toContainEqual(['loan.return_item', 'named']);
     expect(new Set(enforcements.map(([, enforcement]) => enforcement))).toEqual(new Set(['named']));
+    // 共用する RPC の本文が手書きと宣言されたら、判定だけの操作の行も `unnamed` になる(1 つの enforcement に決め打ちしない)。
+    const sample = sampleEq('library', { [LOAN_RETURN]: declareManual() });
+    const tables = sample.input.dataTables;
+    if (tables === undefined) throw new Error('data_table がありません');
+    const handwrittenInput = {
+      ...sample.input,
+      dataTables: {
+        ...tables,
+        tables: tables.tables.map((table) => ({
+          ...table,
+          functions: table.functions.map((fn) => (fn.name === 'apply_loan_transition' ? { ...fn, handwritten: '述語は手で写してある' } : fn)),
+        })),
+      },
+    };
+    const loan = eqCatalog(handwrittenInput).find((candidate) => candidate.aggregate === 'loan');
+    const rows = loan?.result.ok ? loan.result.operations.map((operation) => [operation.op, operation.enforcement]) : [];
+    expect(rows).toContainEqual(['loan.return_item', 'unnamed']);
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-EQMANUAL-008

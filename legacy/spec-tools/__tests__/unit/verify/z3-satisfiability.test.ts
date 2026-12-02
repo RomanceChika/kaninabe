@@ -138,6 +138,7 @@ function boundaryModel(guard: string, rows: readonly BoundaryRow[] = [windowRow(
           field('closes_at', { kind: 'datetime' }),
           field('amount', { kind: 'integer' }, { min: 0, max: 100 }),
           field('wide', { kind: 'integer' }),
+          field('score', { kind: 'integer' }, { min: 0, max: 100 }),
           field('ratio', { kind: 'decimal' }),
           field('ratio2', { kind: 'decimal' }),
           field('kind', { kind: 'enum', values: ['solo', 'duo'] }),
@@ -307,5 +308,38 @@ describe('withZ3Satisfiability', () => {
     const v27 = ALL_VERIFIERS.find((verifier) => verifier.id === 'V27');
     const findings = (v27?.verify(target, ctx) ?? []).filter((finding) => finding.message.includes('entry.wide と 100 の比較'));
     expect(findings.map((finding) => finding.counterexample?.['check'])).toEqual(['unreachable']);
+  });
+  it('ほかの原子が両辺を参照しなくても、式が読む欄の宣言された範囲は守られる(範囲の外でしか成り立たない原子が決め手を塞ぐ)', async () => {
+    const v27 = ALL_VERIFIERS.find((verifier) => verifier.id === 'V27');
+    const solve = async (guard: string) => {
+      const target = boundaryModel(guard, [windowRow('entry.amount', '3', [false, false, true])]);
+      const { ctx } = await withZ3Satisfiability(target, baseContext());
+      return (v27?.verify(target, ctx) ?? []).map((finding) => finding.counterexample?.['check']);
+    };
+
+    // score は 0..100。`score == 500` は範囲を忘れれば成り立つが、範囲の中では偽。
+    expect(await solve('entry.amount > 3 and entry.score == 500 and entry.score == 600')).toEqual(['unreachable']);
+    expect(await solve('entry.amount > 3 and entry.score == 500')).toEqual(['unreachable']);
+    expect(await solve('entry.amount > 3 and entry.score == 50')).toEqual([]);
+    expect(await solve('entry.amount > 3 or entry.score == 500')).toEqual([]);
+  });
+
+  it('両辺を参照するほかの原子がある式でも、読むすべての欄の範囲を守る(範囲の外でしか成り立たない第 3 の原子)', async () => {
+    const target = boundaryModel('entry.amount > 3 and entry.amount < 50 and entry.score == 500', [
+      windowRow('entry.amount', '3', [false, false, true]),
+      windowRow('entry.amount', '50', [true, false, false]),
+    ]);
+    const { ctx } = await withZ3Satisfiability(target, baseContext());
+    const v27 = ALL_VERIFIERS.find((verifier) => verifier.id === 'V27');
+
+    expect((v27?.verify(target, ctx) ?? []).map((finding) => finding.counterexample?.['check'])).toEqual(['unreachable', 'unreachable']);
+  });
+
+  it('両辺が同じパスの比較は、点の問いにも行く前に動かない比較として止まる(Z3 を通しても通らない)', async () => {
+    const target = boundaryModel('entry.amount > entry.amount and entry.score == 50', [windowRow('entry.amount', 'entry.amount', [false, false, true])]);
+    const { ctx } = await withZ3Satisfiability(target, baseContext());
+    const v27 = ALL_VERIFIERS.find((verifier) => verifier.id === 'V27');
+
+    expect((v27?.verify(target, ctx) ?? []).map((finding) => finding.counterexample?.['check'])).toEqual(['immovable']);
   });
 });

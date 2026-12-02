@@ -44,6 +44,7 @@ const FIELDS: readonly FieldDef[] = [
   field('kind', { kind: 'enum', values: ['solo', 'duo'] }),
   field('title', { kind: 'string' }),
   field('closes_at', { kind: 'datetime' }),
+  field('score', { kind: 'integer' }, { min: 0, max: 100 }),
 ];
 
 /** 実行者の属性(session: true)の欄 level(0..10)を持つ集約。`actor.level` はこの欄を指す。 */
@@ -362,6 +363,96 @@ describe('V27: 点に届く割り当て', () => {
     const findings = run(modelWith(guard, [row('now', 'entry.due_at', [false, true, true])]));
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ counterexample: { check: 'unsupported' } });
+  });
+});
+
+describe('V27: 両辺が同じパスの比較は動かない比較として止まる(ADR-0020 D4-8)', () => {
+  /** 比較の向きごとの、点での素直な結果(row の並びは before / at / after)。 */
+  const NAIVE: Readonly<Record<string, Outcomes>> = { '>': [false, false, true], '>=': [false, true, true], '<': [true, false, false], '<=': [true, true, false] };
+  const checksOf = (guard: string, rows: readonly BoundaryRow[]): readonly (string | undefined)[] => run(modelWith(guard, rows)).map((finding) => finding.counterexample?.['check'] as string | undefined);
+
+  it('a > a・a >= a・a < a・a <= a は、素直に合う行を書いても動かない比較として止まる(範囲のある欄・無い欄)', () => {
+    const checks: Record<string, readonly (string | undefined)[]> = {};
+    for (const [op, outcomes] of Object.entries(NAIVE)) {
+      checks[`amount ${op}`] = checksOf(`entry.amount ${op} entry.amount`, [row('entry.amount', 'entry.amount', outcomes)]);
+      checks[`wide ${op}`] = checksOf(`entry.wide ${op} entry.wide`, [row('entry.wide', 'entry.wide', outcomes)]);
+    }
+
+    expect(checks).toEqual(Object.fromEntries(Object.keys(NAIVE).flatMap((op) => [[`amount ${op}`, ['immovable']], [`wide ${op}`, ['immovable']]])));
+  });
+
+  it('now との比較も、同じ綴りの両辺なら動かない比較として止まる', () => {
+    expect(checksOf('now >= now', [row('now', 'now', NAIVE['>='] ?? [false, true, true])])).toEqual(['immovable']);
+  });
+
+  it('文面は両辺のパスと点を名指し、演算子も式の字面も引用しない', () => {
+    const findings = run(modelWith('entry.amount >= entry.amount', [row('entry.amount', 'entry.amount', [false, true, true])]));
+
+    expect(findings[0]?.message).toContain('entry.amount と entry.amount の比較');
+    expect(findings[0]?.message).not.toContain('>=');
+  });
+
+  it('複合の式の中でも止まる(and の相手の比較は、いつも偽の比較があるので決め手になれず別の理由で止まる)', () => {
+    const other = row('now', 'entry.due_at', [false, false, true]);
+    const same = row('entry.amount', 'entry.amount', [false, false, true]);
+    const results = {
+      and: checksOf('entry.amount > entry.amount and now > entry.due_at', [same, other]),
+      or: checksOf('entry.amount > entry.amount or now > entry.due_at', [same, other]),
+      not: checksOf('not entry.amount > entry.amount and now > entry.due_at', [row('entry.amount', 'entry.amount', [true, true, false]), other]),
+      withOtherAtom: checksOf('entry.amount > entry.amount or entry.kind == solo', [same]),
+    };
+
+    // and だけは、同じ式の now の比較が 'unreachable' にもなる: a > a はいつも偽なので、and の相手の比較は決め手になれない(別の理由の正しい指摘)。
+    expect(results).toEqual({ and: ['immovable', 'unreachable'], or: ['immovable'], not: ['immovable'], withOtherAtom: ['immovable'] });
+  });
+
+  it('行が無いときは不足として止まる(行を足したあとに動かない比較として止まる)', () => {
+    expect(checksOf('entry.amount > entry.amount', [])).toEqual(['missing']);
+  });
+});
+
+describe('V27: 範囲のぶつからない欄どうしの比較', () => {
+  it('動く側と固定の側の範囲が離れていて 3 つの点がすべて値域の外なら、動かない比較として止まる(届かない点とは言わない)', () => {
+    // narrow(0..1) と limit(5..10): どの点でも交わらない。
+    const findings = run(modelWith('entry.narrow > entry.limit', [row('entry.narrow', 'entry.limit', ['out_of_range', 'out_of_range', 'out_of_range'])]));
+
+    expect(findings.map((finding) => finding.counterexample?.['check'])).toEqual(['immovable']);
+  });
+});
+
+describe('V27: ほかの原子が両辺を参照しないときも、式が読むすべての欄の範囲を守る', () => {
+  const amountRow = row('entry.amount', '3', [false, false, true]);
+  const checksOf = (guard: string, guards?: GuardServices): readonly (string | undefined)[] =>
+    run(modelWith(guard, [amountRow]), guards).map((finding) => finding.counterexample?.['check'] as string | undefined);
+
+  it('範囲の外でしか成り立たない原子が決め手の条件を塞ぐ式は、届かない点として止まる(and)', () => {
+    expect(checksOf('entry.amount > 3 and entry.score == 500')).toEqual(['unreachable']);
+  });
+
+  it('その原子が範囲の中で成り立つなら通る。or は、その原子が偽の割り当てで決め手になれるので通る', () => {
+    const results = {
+      inside: checksOf('entry.amount > 3 and entry.score == 50'),
+      or: checksOf('entry.amount > 3 or entry.score == 500'),
+      andNot: checksOf('entry.amount > 3 and not entry.score == 500'),
+    };
+
+    expect(results).toEqual({ inside: [], or: [], andNot: [] });
+  });
+
+  it('判定器に渡す問いは、式が読む欄の宣言された範囲(下限・上限)を含む', () => {
+    const asked: string[] = [];
+    const guards: GuardServices = {
+      ...createGuardServices(),
+      satisfiability: (expr) => {
+        asked.push(JSON.stringify(expr));
+        return { verdict: 'satisfiable' };
+      },
+    };
+
+    expect(checksOf('entry.amount > 3 and entry.score == 50', guards)).toEqual([]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain('{"kind":"compare","path":{"segments":["entry","score"]},"op":">=","rhs":{"kind":"number","value":0}}');
+    expect(asked[0]).toContain('{"kind":"compare","path":{"segments":["entry","score"]},"op":"<=","rhs":{"kind":"number","value":100}}');
   });
 });
 

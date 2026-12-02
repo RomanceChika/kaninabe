@@ -26,7 +26,7 @@ import { TEST_ROOTS } from '../../helpers/product-roots.js';
  *   3. **見ない下限**(連結や変数で組んだ名前・外から受けた引数の展開)は緑のまま通る。ここは実行時の拒否(`identityArgs`)が受け持つので、
  *      「通ること」をここで固定する(規則を広げたつもりで下限が動いたら、実行時の拒否の分担を見直す合図になる)
  *   3b. 規則は製品と仕組みの両方のプラグインに登録され、仕組み側の設定は `src` に当てる。鍵と識別を開く口の import の免除は adapter の 2 ファイルだけで、
- *       テストが識別を封じる口(`@kaninabe/runtime/testing/identity`・`actor/testing-seal`)の import には免除が無い(本番のコードから引けない守りはこの規則が持つ)
+ *       テストが識別を封じる口(`@kaninabe/runtime/testing/identity`・`testing/testing-seal`)の import には免除が無い(本番のコードから引けない守りはこの規則が持つ)
  *   4. 生成する受信口の配線(`code-inbound-route`)は、規則の下で 0 件である(生成物に免除の口を作らない)
  */
 
@@ -103,7 +103,7 @@ const WIRE_IMPORT_RED: Readonly<Record<string, string>> = {
 };
 
 /**
- * テストが識別を封じる口(`@kaninabe/runtime/testing/identity`。実体は `src/operation/actor/testing-seal`)の import は、規則の対象のファイル
+ * テストが識別を封じる口(`@kaninabe/runtime/testing/identity`。実体は `src/testing/testing-seal`)の import は、規則の対象のファイル
  * (本番のコード)では書き方を問わず赤になる。免除の 2 ファイルにも免除は無い(規則の単体では、どのファイルも同じ扱い)。
  */
 const TEST_DOOR_RED: Readonly<Record<string, string>> = {
@@ -114,18 +114,18 @@ const TEST_DOOR_RED: Readonly<Record<string, string>> = {
   '名前つきの再輸出': "export { testIdentity } from '@kaninabe/runtime/testing/identity';",
   'すべての再輸出': "export * from '@kaninabe/runtime/testing/identity';",
   '型の位置の import 型': "type T = typeof import('@kaninabe/runtime/testing/identity');",
-  '実行時パッケージの内側からの相対 import(拡張子なし)': "import { testIdentity } from '../actor/testing-seal';",
-  '相対 import(.js)': "import { testIdentity } from '../../operation/actor/testing-seal.js';",
-  '相対 import(.ts)': "import { testIdentity } from '../actor/testing-seal.ts';",
-  '相対の動的 import': "const door = await import('../actor/testing-seal');",
-  '相対の再輸出': "export { testIdentity } from '../actor/testing-seal';",
+  '実行時パッケージの内側からの相対 import(拡張子なし)': "import { testIdentity } from '../testing/testing-seal';",
+  '相対 import(.js)': "import { testIdentity } from '../../testing/testing-seal.js';",
+  '相対 import(.ts)': "import { testIdentity } from '../testing/testing-seal.ts';",
+  '相対の動的 import': "const door = await import('../testing/testing-seal');",
+  '相対の再輸出': "export { testIdentity } from '../testing/testing-seal';",
   '式の無いテンプレートの動的 import': 'const door = await import(`@kaninabe/runtime/testing/identity`);',
-  '式の無いテンプレートの相対の動的 import': 'const door = await import(`../actor/testing-seal`);',
+  '式の無いテンプレートの相対の動的 import': 'const door = await import(`../testing/testing-seal`);',
   'require(字面)': "const door = require('@kaninabe/runtime/testing/identity');",
   'require(式の無いテンプレート)': 'const door = require(`@kaninabe/runtime/testing/identity`);',
-  'require(相対)': "const door = require('../actor/testing-seal');",
+  'require(相対)': "const door = require('../testing/testing-seal');",
   'import = require': "import door = require('@kaninabe/runtime/testing/identity');",
-  'import = require(相対)': "import door = require('../actor/testing-seal.js');",
+  'import = require(相対)': "import door = require('../testing/testing-seal.js');",
 };
 
 /** テストの口に見えて、この規則の関わらないもの(別のテスト基盤の口・綴りが似た別の指定)。 */
@@ -133,10 +133,10 @@ const TEST_DOOR_GREEN: Readonly<Record<string, string>> = {
   '別のテスト基盤の口(testing/pg)': "import { insertOrder } from '@kaninabe/runtime/testing/pg/insert-order';",
   '別のテスト基盤の口(testing/harness)': "import type { HarnessPorts } from '@kaninabe/runtime/testing/harness/ports';",
   '綴りが似た別の口': "import { x } from '@kaninabe/runtime/testing/identity-notes';",
-  '綴りが似た別の相対の指定': "import { x } from '../actor/testing-seals';",
-  '綴りが似た別の相対の指定(接頭辞)': "import { x } from '../actor/my-testing-seal';",
+  '綴りが似た別の相対の指定': "import { x } from '../testing/testing-seals';",
+  '綴りが似た別の相対の指定(接頭辞)': "import { x } from '../testing/my-testing-seal';",
   '同じ名前の別のフォルダ': "import { x } from '../other/testing-seal';",
-  '区切りの途中までが同じフォルダ名': "import { x } from '../my-actor/testing-seal';",
+  '区切りの途中までが同じフォルダ名': "import { x } from '../my-testing/testing-seal';",
   'import でない文字列': "const where = '@kaninabe/runtime/testing/identity';",
 };
 
@@ -172,8 +172,8 @@ const FLOOR: Readonly<Record<string, string>> = {
   '式を持つテンプレートの指定の動的 import': 'const door = await import(`@kaninabe/runtime/testing/${name}`);',
   'createRequire の別名で呼ぶ': "const load = createRequire(import.meta.url); const wire = load('@kaninabe/runtime/actor/wire');",
   'createRequire の戻りを直に呼ぶ': "const door = createRequire(import.meta.url)('@kaninabe/runtime/testing/identity');",
-  '正規化していない相対の指定(./ を挟む)': "import { x } from '../actor/./testing-seal';",
-  '正規化していない相対の指定(// を挟む)': "import { x } from '../actor//testing-seal';",
+  '正規化していない相対の指定(./ を挟む)': "import { x } from '../testing/./testing-seal';",
+  '正規化していない相対の指定(// を挟む)': "import { x } from '../testing//testing-seal';",
 };
 
 describe('layer/no-wire-identity-keys(ESLint に載せた実測)', () => {
@@ -297,7 +297,7 @@ describe('規則の登録と、仕組み側の設定', () => {
     expect(underConfig(ADAPTER, DOOR, 'src/rpc/handwritten-rpc.ts').length).toBeGreaterThan(0);
     expect(underConfig(RUNTIME, DOOR, 'src/operation/_template/transition.ts').length).toBeGreaterThan(0);
     expect(underConfig(ADAPTER, DOOR, 'src/rpc/__tests__/x.test.ts')).toEqual([]);
-    expect(underConfig(RUNTIME, "import { testIdentity } from '../actor/testing-seal';", 'src/inbound/__tests__/x.test.ts')).toEqual([]);
+    expect(underConfig(RUNTIME, "import { testIdentity } from '../testing/testing-seal';", 'src/inbound/__tests__/x.test.ts')).toEqual([]);
   });
 });
 

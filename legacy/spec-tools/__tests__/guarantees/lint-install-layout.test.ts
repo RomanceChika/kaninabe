@@ -58,6 +58,7 @@ const DIST_DIR_ELEMENT: Readonly<Record<string, string>> = {
   inbound: POLICIES.RUNTIME_ELEMENTS.infrastructure,
   refusal: POLICIES.RUNTIME_ELEMENTS.infrastructure,
   navigation: POLICIES.RUNTIME_ELEMENTS.navigation,
+  testing: POLICIES.RUNTIME_ELEMENTS.testing,
 };
 
 /** 公開の入口が指す実体(`types` を先に・無ければ `default`)。 */
@@ -68,9 +69,11 @@ function targetOf(value: unknown): string {
 }
 
 /** 実体の置き場から、その入口が属するはずの要素を決める(決められなければ投げる = 新しい置き場は表に足す)。 */
-function expectedElement(pkg: FrameworkPackage, target: string): string {
+function expectedElement(pkg: FrameworkPackage, key: string, target: string): string {
   if (pkg.name === '@kaninabe/lint-config') return 'lint-config';
   if (pkg.name.startsWith('@kaninabe/adapter-')) return POLICIES.RUNTIME_ELEMENTS.adapter;
+  // `./testing/*` の入口は、実体がどこに住んでいても(`testing/` でも配布物の `dist/testing/` でも)テスト基盤の要素である
+  if (key.startsWith('./testing/')) return POLICIES.RUNTIME_ELEMENTS.testing;
   const [root, dir] = target.split('/');
   if (root === 'testing') return POLICIES.RUNTIME_ELEMENTS.testing;
   const element = root === 'dist' && dir !== undefined ? DIST_DIR_ELEMENT[dir] : undefined;
@@ -84,7 +87,7 @@ function shippedEntries(pkg: FrameworkPackage): { specifier: string; element: st
   return Object.entries(pkg.exports)
     .map(([key, value]) => ({ key, target: targetOf(value) }))
     .filter(({ target }) => shipped.has(target))
-    .map(({ key, target }) => ({ specifier: key === '.' ? pkg.name : `${pkg.name}${key.slice(1)}`, element: expectedElement(pkg, target) }));
+    .map(({ key, target }) => ({ specifier: key === '.' ? pkg.name : `${pkg.name}${key.slice(1)}`, element: expectedElement(pkg, key, target) }));
 }
 
 /** 判定の一覧の 1 行(期待は仕様どおりの判定)。 */
@@ -248,6 +251,33 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
       for (const place of [`framework/${pkg.dir}/dist`, `node_modules/${pkg.name}/dist`, `${SCRATCH}/app/node_modules/${pkg.name}/dist`]) {
         expect(isMatch(place, pattern), `${pkg.name} の置き場 ${place} が置き場の表のパターンに当たらない`).toBe(true);
       }
+    }
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-006
+  it('runtime の ./testing/* の入口は全部、実体がどこに住んでいても(src と dist の形・2 つの置き場の形で)テスト基盤の要素で、製品のテストは引け、本番のコードは引けない', async () => {
+    const runtime = PACKAGES.find((p) => p.name === '@kaninabe/runtime');
+    expect(runtime, 'runtime のパッケージが読めない').toBeDefined();
+    const entries = Object.entries(runtime?.exports ?? {}).filter(([key]) => key.startsWith('./testing/'));
+    expect(entries.length, './testing/* の入口が読めていない').toBeGreaterThan(30);
+    const shipped = SHIPPED.get('@kaninabe/runtime') ?? new Set<string>();
+    for (const kind of LAYOUT_KINDS) {
+      // 入口の指定子と、入口が指す実体のファイルの全部(src の形は配らないので、チェックアウトの形だけ)を、そのまま引く。
+      const probes = entries.flatMap(([key, value]) => {
+        const files = (typeof value === 'string' ? [value] : Object.values(value as Record<string, string>)).map((f) => f.replace(/^\.\//u, '')).filter((f) => !f.endsWith('.d.ts'));
+        const reachable = files.filter((f) => kind === 'checkout' || shipped.has(f));
+        return [`@kaninabe/runtime${key.slice(1)}`, ...reachable.map((f) => `../../node_modules/@kaninabe/runtime/${f}`)];
+      });
+      const text = `${probes.map((spec) => `import '${spec}';`).join('\n')}\n`;
+      const found = await lintProbe(TREES.get(kind) as ProductTree, { 'src/domain/probe-door.test.ts': text, 'src/probe/door.ts': text });
+      expect(found.get('src/domain/probe-door.test.ts'), `${kind} の形で、製品のテストが ./testing/* を引けない`).toEqual([]);
+      const production = found.get('src/probe/door.ts') ?? [];
+      const wrong = probes.flatMap((spec, i) => {
+        const message = production.find((m) => m.line === i + 1)?.message ?? '(違反なし)';
+        const element = /elements of type "([^"]+)"[^"]*$/u.exec(message)?.[1];
+        return element === POLICIES.RUNTIME_ELEMENTS.testing ? [] : [`${spec}: 期待 ${POLICIES.RUNTIME_ELEMENTS.testing} の赤 / 実際 ${element ?? message}`];
+      });
+      expect(wrong, `${kind} の形で、本番のコードが ./testing/* を引いても赤にならない、またはテスト基盤の要素に分類されない`).toEqual([]);
     }
   });
 });

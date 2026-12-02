@@ -15,8 +15,9 @@ import { detectRepoRoot } from '../../../lib/io/paths.js';
  *   2. `./testing/identity` は条件つきの口: `test` はソース、`types` / `default` は配布物。ソースを直に指す `./testing/*` は他に無い
  *
  * 本番のコードがこの口を引けないことは、境界のプラグインの分類ではなく、自作規則 `layer/no-wire-identity-keys` が見る
- * (口の指定と、最後の 2 区切りが `actor/testing-seal` の相対 import が赤。`no-wire-identity-keys.test.ts`)。実体が `src/operation/` の下に在り、
- * フォルダで分ける境界の要素では本番の operation と区別できないため。
+ * (口の指定と、最後の 2 区切りが `testing/testing-seal` の相対 import が赤。`no-wire-identity-keys.test.ts`)。
+ * 実体は `src/testing/`(配布物では `dist/testing/`)に住み、境界の要素ではテスト基盤に分類される(`TC-FW-LINTLAYOUT-006`)。識別を封じる手を持つので、
+ * 境界の分類だけには頼らず、この規則でも止める。
  */
 
 const root = detectRepoRoot(import.meta.dirname);
@@ -63,9 +64,9 @@ describe('./testing/identity は条件つきの口', () => {
 
   it('test はソースの封じる口・types と default は配布物。口の実体は testing/identity/ には無い', () => {
     expect(pkg.exports['./testing/identity']).toStrictEqual({
-      test: './src/operation/actor/testing-seal.ts',
-      types: './dist/operation/actor/testing-seal.d.ts',
-      default: './dist/operation/actor/testing-seal.js',
+      test: './src/testing/testing-seal.ts',
+      types: './dist/testing/testing-seal.d.ts',
+      default: './dist/testing/testing-seal.js',
     });
     expect(existsSync(join(testingDir, 'identity'))).toBe(false);
   });

@@ -280,9 +280,9 @@
     "./testing/http/paid-gate": "./testing/http/paid-gate.mts",
     "./testing/http/route-isolation": "./testing/http/route-isolation.mts",
     "./testing/identity": {
-      "test": "./src/operation/actor/testing-seal.ts",
-      "types": "./dist/operation/actor/testing-seal.d.ts",
-      "default": "./dist/operation/actor/testing-seal.js"
+      "test": "./src/testing/testing-seal.ts",
+      "types": "./dist/testing/testing-seal.d.ts",
+      "default": "./dist/testing/testing-seal.js"
     },
     "./testing/local/db-lock": "./testing/local/db-lock.mts",
     "./testing/local/docker-alive": "./testing/local/docker-alive.mts",

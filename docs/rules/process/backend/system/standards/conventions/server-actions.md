@@ -393,9 +393,10 @@ DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、*
   import してよいのは adapter の識別の口のファイルだけである(下の規則 `layer/no-wire-identity-keys` が、静的な
   import・動的 import・再輸出・型の import のどれも止める)。
   **テストのためだけの封じる口が 1 つある**(`@kaninabe/runtime/testing/identity` の `testIdentity`)。これは型では
-  守れない。守るのは自作規則 `layer/no-wire-identity-keys` だけである(本番のコードが `@kaninabe/runtime/testing/identity` や
-  最後の 2 区切りが `actor/testing-seal` の相対の指定を import しても赤。免除は無く、adapter の 2 ファイルも書けない。テストのファイルには規則が掛からない)。
-  口の実体が `src/operation/` の下に在り、フォルダで分ける境界のプラグインでは本番の operation と区別できないので、境界の規則には頼らない。口の実体は、
+  守れない。守るのは境界の分類(テスト基盤の要素。下を参照)と自作規則 `layer/no-wire-identity-keys` の 2 つである(本番のコードが `@kaninabe/runtime/testing/identity` や
+  最後の 2 区切りが `testing/testing-seal` の相対の指定を import しても赤。免除は無く、adapter の 2 ファイルも書けない。テストのファイルには規則が掛からない)。
+  口の実体は `src/testing/`(配布物では `dist/testing/`)に住む。**`./testing/*` の入口は、実体がどこに住んでいても境界の要素ではテスト基盤に分類され**(チェックアウトでも
+  コピーでも・ソースでも配布物でも)、製品のテストだけが引け、本番のコードは引けない(`TC-FW-LINTLAYOUT-006` が `exports` の全部の `./testing/*` を見る)。識別を封じる手を持つので、境界の分類に加えて上の規則でも止める。口の実体は、
   テストでは `test` 条件でソース、利用側の実行と型検査では配布物を指す(1 つの世界に実体は 1 つ)。
 - **`callWithIdentity`**(`@kaninabe/adapter-postgrest`)。`WireIdentity` を受け、関数の引数の表(生成物の
   `rpcSignatures`)が `p_actor_*` を持つ関数にだけ、それを足して RPC を呼ぶ。呼び出し側の引数の型

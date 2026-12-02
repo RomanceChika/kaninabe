@@ -438,7 +438,7 @@ describe('parseAccessSpec', () => {
       expect(finding.counterexample?.key).toBe('field_hidden');
     });
 
-    it('reads の要素の綴り違いをエラーにする（書ける軸は by / scope / filters / when の 4 つ）', () => {
+    it('reads の要素の綴り違いをエラーにする（書ける軸は by / scope / filters / when / boundaries の 5 つ）', () => {
       const result = parseAccessSpec(
         {
           doc_type: 'access_spec',
@@ -450,7 +450,7 @@ describe('parseAccessSpec', () => {
 
       const finding = findByMessage(result.findings, 'reads の要素 に wehn は書けません');
       expect(finding.location.pointer).toBe('reads[0].wehn');
-      expect(finding.counterexample?.allowed).toBe('by, scope, filters, when');
+      expect(finding.counterexample?.allowed).toBe('by, scope, filters, when, boundaries');
       // 読める部分は読み続ける（1 つの書き間違いで残りの指摘が消えないため）
       expect(result.value?.reads.map((rule) => rule.by)).toEqual(['member']);
     });

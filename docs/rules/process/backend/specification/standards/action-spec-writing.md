@@ -176,6 +176,7 @@ test_cases:
   判定・`computes`）、`runner: manual` の操作、`scans:` の経路
 
 - **すべきこと:** 各ケースに `id`（`TC-{AGGREGATE}-{EVENT}-{NNN}`）、`type`、`covers`、`spec_ids`、`implementation` を書く。`covers` に `success` を持つケースには `by_role` も書く（下記）。生成ブロックの中の番号は **900 番台**を使う（手書きの連番と帯を分ける。A9 の一意性を保つため）。
+- **すべきこと:** test case に書ける鍵は `id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation` の 7 つだけである（**閉じた集合**。`test_cases` の形は仕様種をまたいで同じで、どの仕様種でも同じ）。綴りの違う鍵（`need` / `requires` など）や知らない鍵は、黙って捨てられずに各仕様種の読み込みの検査（A0 / Q0 / S0 / T0 / Y0 / H0 / X0 / Z0 / J0 / N0）の error になり、書ける鍵の一覧が対処に出る。`needs` は任意の鍵で、書き方は下の注記を見る。
 - **すべきこと:** `spec_ids` には、そのケースが守っている仕様の ID を書く。書けるのは次の値域であり、実在が検査される（A8）。存在しない ID を書いたテストは、何も守っていないのに**守っているように読める**。
   - ドメインイベント ID（例: `loan.check_out`。予約 ID `{entity}.create` / `{entity}.delete` / `{entity}.update` を含む）
   - `access_spec` の `id`（例: `loan-access`）— 権限・可視性そのものを守るテスト

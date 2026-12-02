@@ -120,6 +120,15 @@ describe('手書きの操作の判定の突合(目録)', () => {
     expect(parameters.entries).toEqual([]);
     expect(parameters.excluded.map((row) => [row.op, row.stage])).toEqual([['widget.send', 'params']]);
     expect(parameters.excluded[0]?.message).toContain('p_whatever');
+
+    // 事実の段(手順を認める役がドメインに立たない)で止まる手書きの操作も、段と理由つきで除外の一覧と欄に載る。
+    const unresolvable = manualFixture({ manual: ['widget.touch'], touchBy: 'ghost' });
+    const facts = eqCatalogWithExclusions(unresolvable);
+
+    expect(facts.entries.flatMap((entry) => entry.decisionOnly)).toEqual([]);
+    expect(facts.excluded.map((row) => [row.op, row.stage])).toEqual([['widget.touch', 'facts']]);
+    expect(facts.excluded[0]?.message).toContain('widget.touch');
+    expect(comparisonColumn(unresolvable).get('widget.touch')).toBe(`比べない(事実の段で止まった: ${facts.excluded[0]?.message ?? ''})`);
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-EQMANUAL-007
@@ -252,6 +261,31 @@ describe('ハンドブックの「判定の突合」の列', () => {
     expect(widget.get('widget.send')).not.toContain('判定だけ比べる');
     // world を組める集約の手書きの操作は、判定だけ比べると言う。
     expect(library.get('loan.return_item')).toContain('判定だけ比べる');
+  });
+});
+
+/** 欄の文が、4 つの形(判定だけ比べる / 止まった段と理由 / world を組めない / 決められない旨と理由)のどれかか。 */
+function isOneOfFour(text: string): boolean {
+  return ['判定だけ比べる', '比べない(', '比べるかを決められない('].some((head) => text.startsWith(head)) && text !== '比べない';
+}
+
+describe('data_table のモデルが読めないときの「判定の突合」の列', () => {
+  // @spec framework-guarantee-catalog @tc TC-FW-EQMANUAL-012
+  it('data_table のモデルが読めないときは、手書きの操作の欄が決められない旨と理由を言い、理由の無い「比べない」は 1 行も出ない(どの欄も 4 つの文のどれか)', () => {
+    const base = manualFixture({ manual: ['widget.send'], extraManual: ['widget.reorder'] });
+    const unreadable = comparisonColumn({ ...base, dataTables: dataTableModel([], false) });
+    const missing = comparisonColumn({ ...base, dataTables: undefined });
+    const library = comparisonColumn(sampleEq('library', { [LOAN_RETURN]: declareManual() }).input);
+    const bulk = comparisonColumn(manualFixture({ manual: ['widget.send', 'widget.touch'], extraParams: ['p_whatever'] }));
+    const everyRow = [unreadable, missing, library, bulk].flatMap((column) => [...column.values()]);
+    const reason = '比べるかを決められない(data_table のモデルが読めない)';
+
+    expect([...unreadable.keys()]).toEqual(['widget.reorder', 'widget.send']);
+    expect([...unreadable.values()]).toEqual([reason, reason]);
+    expect([...missing.values()]).toEqual([reason, reason]);
+    expect(everyRow.length).toBeGreaterThan(4);
+    expect(everyRow.map(isOneOfFour)).toEqual(everyRow.map(() => true));
+    expect(everyRow).not.toContain('比べない');
   });
 });
 

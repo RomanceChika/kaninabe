@@ -32,7 +32,7 @@ const CROSS_AGGREGATE_INVARIANT = invariantSpec([
 ]);
 
 /** `widget.send`(副作用 `notify` を持つ)と `widget.touch` の 2 遷移を持つドメイン。 */
-export function widgetDomain(init: { readonly crossAggregate?: boolean } = {}): SpecModel {
+export function widgetDomain(init: { readonly crossAggregate?: boolean; readonly touchBy?: string } = {}): SpecModel {
   return specModel({
     roles: [role('anonymous'), role('member'), role('system')],
     aggregates: [
@@ -50,7 +50,7 @@ export function widgetDomain(init: { readonly crossAggregate?: boolean } = {}): 
               initial: 'draft',
               events: [
                 event({ id: 'send', from: ['draft'], to: 'sent', by: ['member'] }),
-                event({ id: 'touch', from: ['sent'], to: 'sent', by: ['member'] }),
+                event({ id: 'touch', from: ['sent'], to: 'sent', by: [init.touchBy ?? 'member'] }),
               ],
             }),
             effects: [{ on: 'send', do: ['notify'], location: { file: 'docs/specs/domain/widget/states.md' } }],
@@ -128,13 +128,18 @@ export function manualFixture(
     readonly extraParams?: readonly string[];
     readonly handwritten?: string;
     readonly jobsBlocked?: boolean;
+    /** `widget.touch` の `by` に、ドメインに無い役を書く(計画の事実の段で止まる形)。 */
+    readonly touchBy?: string;
   } = {},
 ): ManualFixture {
   const manual = new Set([...(init.manual ?? []), ...(init.extraManual ?? [])]);
   const externalFailure = new Set(init.externalFailure ?? []);
   const ids = ['widget.send', 'widget.touch', ...(init.extraManual ?? [])];
   return {
-    domain: widgetDomain(init.crossAggregate === undefined ? {} : { crossAggregate: init.crossAggregate }),
+    domain: widgetDomain({
+      ...(init.crossAggregate === undefined ? {} : { crossAggregate: init.crossAggregate }),
+      ...(init.touchBy === undefined ? {} : { touchBy: init.touchBy }),
+    }),
     guards: stubContext().guards,
     actions: {
       actions: ids.map((id) => actionOf(id, { manual, externalFailure })),

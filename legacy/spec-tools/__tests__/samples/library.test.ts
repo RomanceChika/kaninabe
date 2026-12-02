@@ -72,7 +72,7 @@ const EXPECTED_WARNINGS: Readonly<Record<string, number>> = {
 };
 
 /** `app/src/domain/generated/**` の件数(増えたら気づく。rooms / stores と同じ目)。 */
-const EXPECTED_DOMAIN_GENERATED = 58;  // 実装の範囲の表 implemented-scope.ts が 1 本増えた(題材の全部に常に出る)。 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた
+const EXPECTED_DOMAIN_GENERATED = 62;  // 実装の範囲の表 implemented-scope.ts が 1 本増えた(題材の全部に常に出る)。 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた
 
 /** 生成された RLS の挙動テスト(束 ⑳-4b。表名順)。 */
 function rlsBehaviourTests(run: SampleRun): readonly string[] {
@@ -153,6 +153,8 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
       'supabase/migrations/20260912110102_policies_items.sql',
       'supabase/migrations/20260912110103_policies_loans.sql',
       'supabase/migrations/20260912110104_policies_patrons.sql',
+      'supabase/migrations/20260912110105_policies_branches.sql',
+      'supabase/migrations/20260912110106_policies_cards.sql',
     ]);
     // 蔵書目録は館外に公開する = 未ログインのロールは `to anon` で、根拠の述語は持たない。
     expect(run.generatedFiles.get('supabase/migrations/20260912110102_policies_items.sql') ?? '').toContain(
@@ -173,6 +175,8 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
       'supabase/migrations/20260912120204_ddl_loans.sql',
       'supabase/migrations/20260912120205_ddl_jobs.sql',
       'supabase/migrations/20260912120206_ddl_domain_events.sql',
+      'supabase/migrations/20260912120207_ddl_branches.sql',
+      'supabase/migrations/20260912120208_ddl_cards.sql',
       'supabase/migrations/20260912120290_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
     ]);
     // 束 ③-1: 仕組みが持つ 2 表(outbox・監査ログ)と api スキーマの土台は、題材が変わっても
@@ -220,8 +224,10 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
   });
 
   it('generate: RLS の挙動テストと world の設計図が表ごとに生成される(束 ⑳-4b)', () => {
-    // world を作れない表は生成されず、理由が T8 の warning に出る(この題材は 4 表すべて作れる)。
+    // world を作れない表は生成されず、理由が T8 の warning に出る(この題材は 6 表すべて作れる)。
     expect(rlsBehaviourTests(run)).toEqual([
+      'app/src/infrastructure/__tests__/generated/rls/branches.rls.test.ts',
+      'app/src/infrastructure/__tests__/generated/rls/cards.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/holds.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/items.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/loans.rls.test.ts',
@@ -229,6 +235,9 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
     ]);
     const worlds = run.generatedFiles.get('app/src/domain/generated/rls-worlds.ts') ?? '';
     // 実行者は「ポリシーに現れるロールごと + 既定のログイン + 未ログイン」。
+    // 分館と利用者カードは必須で互いを指す(遅延できない外部キーの循環)。world の作り手は、この 2 行を 1 つの文で入れる(`samples:db` が実 DB で実行する)。
+    expect(worlds).toMatch(/key: '[a-z:_]+branch',\s+table: 'branches'[\s\S]*?refs: \{\s+founding_card_id: '[a-z:_]+card'/u);
+    expect(worlds).toMatch(/table: 'cards'[\s\S]*?refs: \{\s+branch_id: '[a-z:_]+branch'/u);
     expect(worlds).toContain("role: 'librarian'");
     expect(worlds).toContain("role: 'patron'");
     expect(worlds).toContain("role: 'anonymous'");

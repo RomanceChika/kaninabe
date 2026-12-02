@@ -90,7 +90,12 @@ describe('code-implemented-scope — owners: 範囲の中か', () => {
   it('キーが無い(declared: false): 全部の持ち主が真', () => {
     const table = scopeFor({ declared: false });
 
-    for (const kind of KINDS) expect(Object.values(table.owners[kind]).every((flag) => flag)).toBe(true);
+    expect(table.owners.screen).toEqual({ 'screen-loan-detail': true, 'screen-loan-list': true, 'screen-patron-home': true });
+    expect(table.owners.catalog).toEqual({ 'auth-flow': true, 'job-catalog': true });
+    expect(table.owners.action).toEqual({ 'action-loan-checkout': true });
+    expect(table.owners.query).toEqual({ 'query-loans-by-patron': true });
+    expect(table.owners.usecase).toEqual({ 'usecase-borrow-book': true });
+    expect(table.owners.table).toEqual({ 'table-entries': true, 'table-rooms': true });
     expect(table.owners.scan).toEqual({ 'loan.expire': true });
     expect(table.owners.invariant).toEqual({ 'INV-LOAN-001': true });
   });
@@ -100,7 +105,15 @@ describe('code-implemented-scope — owners: 範囲の中か', () => {
 
     expect(table.declared).toBe(true);
     expect(Object.keys(table.owners)).toEqual([...KINDS].sort());
-    for (const kind of KINDS) expect(Object.values(table.owners[kind]).some((flag) => flag)).toBe(false);
+    // 空の範囲は「持ち主はいるが、全員が範囲の外」である。id を落として空の表を返す実装を通さない
+    expect(table.owners.screen).toEqual({ 'screen-loan-detail': false, 'screen-loan-list': false, 'screen-patron-home': false });
+    expect(table.owners.catalog).toEqual({ 'auth-flow': false, 'job-catalog': false });
+    expect(table.owners.action).toEqual({ 'action-loan-checkout': false });
+    expect(table.owners.query).toEqual({ 'query-loans-by-patron': false });
+    expect(table.owners.usecase).toEqual({ 'usecase-borrow-book': false });
+    expect(table.owners.scan).toEqual({ 'loan.expire': false });
+    expect(table.owners.invariant).toEqual({ 'INV-LOAN-001': false });
+    expect(table.owners.table).toEqual({ 'table-entries': false, 'table-rooms': false });
   });
 
   it('一部の範囲: 宣言した id の持ち主だけが真で、種類ごとに載る', () => {

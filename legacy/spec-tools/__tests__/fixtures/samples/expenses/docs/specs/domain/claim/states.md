@@ -32,6 +32,13 @@ events:
     to: approved
     by: [approver]
     guard: claim.total_amount > 0
+    boundaries:
+      - left: claim.total_amount
+        right: 0
+        before: out_of_range
+        at: false
+        after: true
+        note: 合計 0 の申請は承認判断の対象にならない。1 以上から承認できる。-1 は欄の下限(0)で断たれる
     otherwise_forbidden: 承認判断は提出済みの申請に対してのみ行う
   - id: reject
     label: 差し戻す

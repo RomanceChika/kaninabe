@@ -121,6 +121,12 @@ guarantees:
     status: enforced
     canaries: [TC-FW-CLOSURE-001, TC-FW-CLOSURE-002]
     summary: 実行時パッケージ(`@kaninabe/runtime`)の宣言した依存にも配布するソースの import にも @supabase / PostgREST / server-only が無く、DB への口は中立のポートである。runtime の核(framework/runtime)はベンダーの依存(@supabase など)を持たず、ベンダー依存は adapters(framework/adapters/*)にだけ住む。依存は adapter → runtime の一方通行で、どの adapter もサーバー専用の印を持たない。PostgREST の adapter は @supabase も持たず(接続層は製品が渡す)、認証基盤ごとの adapter はその認証基盤のライブラリに依存してよい(静的な import の閉包を読む。配布物ではなくソースが正)
+  - id: fw_peer_boundary_deps
+    label: 製品と仕組みの境界を型や実体が渡るパッケージは、仕組みの peer 依存であり、仕組みの写しを持たない
+    enforced_by: [static_scan]
+    status: enforced
+    canaries: [TC-FW-PEERDEPS-001, TC-FW-PEERDEPS-002, TC-FW-PEERDEPS-003]
+    summary: セッションの adapter のデータベースのクライアント(`@supabase/supabase-js`)とセッションの補助(`@supabase/ssr`)、runtime の入力のスキーマの型を作る `zod` と、`testing/*` の入口が渡す `pg`・その型の `@types/pg`・`vitest`(この 3 つは optional)は、`peerDependencies` に版の範囲で書き、`dependencies` には置かず、仕組み自身のテストのために `devDependencies` にも置く。仕組みのどのパッケージも、表の外のパッケージを peer にせず、境界を渡る名前を `dependencies` に持たない。さらに、各パッケージの配布物の型(dist の `.d.ts`)と配る `testing/` が import する素の指定子(`node:` と `@kaninabe/*` を除く)は、そのパッケージの `peerDependencies` にある(表が今日の名前だけを固定しないための、型の側からの見張り。`dist` が無ければ落ちる)。`file` 参照の依存はシンボリックリンクで仕組みが自分の写しを解くので、peer でなければクライアントのクラスが 2 つの写しに分かれて型検査が落ちる。製品への入れ方(`install-links=true`)で 1 つに畳まれることは、レジストリが要るので機械では見ていない(known-gaps 46)
   - id: fw_refusal_codes_parity
     label: 拒否の分類の語は検証器・生成器と実行時パッケージで 1 つである
     enforced_by: [parity_test]
@@ -260,6 +266,24 @@ test_cases:
     covers: [other]
     spec_ids: [framework-guarantee-catalog]
     implementation: legacy/spec-tools/__tests__/guarantees/runtime-dependency-closure.test.ts::runtime の核はベンダーの依存(@supabase など)を持たず、ベンダー依存は adapters にだけ住む。依存は adapter → runtime の一方通行で、PostgREST の adapter は @supabase / server-only を持たない
+
+  - id: TC-FW-PEERDEPS-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/peer-dependencies.test.ts::境界を渡るパッケージは、peer に版の範囲で書き、dependencies に無く、devDependencies にもある
+
+  - id: TC-FW-PEERDEPS-002
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/peer-dependencies.test.ts::閉世界(peer は表と react / next だけで、境界を渡る名前はどのパッケージの dependencies にも無い)
+
+  - id: TC-FW-PEERDEPS-003
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/peer-dependencies.test.ts::配布物の型と配る testing/ が import する素の指定子は、そのパッケージの peerDependencies にある
 
   - id: TC-FW-ENGINE-001
     type: unit
@@ -1080,6 +1104,7 @@ test_cases:
 | `fw_role_row_condition` | 実行者の行の条件(claim の値の集合・含意の先の条件)を満たさない実行者には、先読みもオラクルも役を立てない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-ROLECLAIM-001`, `TC-FW-ROLECLAIM-002`, `TC-FW-ROLECLAIM-003`, `TC-FW-ROLECLAIM-004`, `TC-FW-ROLECLAIM-005`, `TC-FW-ROLECLAIM-006`, `TC-FW-ROLECLAIM-007` | 既定のログインロールが行の条件(state / enum の欄が値の集合のどれか)を併記していれば、先読み(ロール解決の表)は行があるだけでは既定のロールを立てず、満たさない実行者は未ログインと同じロールになる。claim を持つロールを含意するロールは、束縛や配列から立っていても含意の先の条件を満たさなければ立たない(DB の述語 `自分の根拠 AND 含意の先の行の条件` の写し)。値の集合の claim は集合に入る値のときだけ立ち、boolean の claim は従来どおり真のときだけ立つ。RLS のオラクルも同じ規則で期待を計算する。セッションの写しは遅れうるので先読みは甘い側に外れうるが、権威は DB の述語である |
 | `fw_scope_walk_fail_safe` | 範囲の表を読んで持ち主を回す手書きのテストは、食い違いも空の一覧も黙って通さない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-SCOPEWALK-001`, `TC-FW-SCOPEWALK-002`, `TC-FW-SCOPEWALK-003`, `TC-FW-SCOPEWALK-004`, `TC-FW-SCOPEWALK-005` | 持ち主を 1 つずつ回す手書きのテストが範囲の表(`implemented-scope.ts` の `owners`)を読む助け `@kaninabe/runtime/testing/scope` の `walkInScope` は、回す id が表の id と食い違えば両側の id を名指して投げ(古い表・手で作った一覧・別の出どころを通さない)、回す id が空でも投げ(0 件の合格にしない)、製品が範囲を宣言していない(全部が真のはず)のに偽の値があれば投げる(表が壊れている)。製品が範囲を宣言した上で範囲の中が空なのは宣言なので、空の範囲の中を返す。範囲の中の持ち主に実装があるかは、返した範囲の中の全部についてテスト自身が確かめる(実装の実在で絞らない)。助けを使うことは決まりで、機械は確かめない(known-gaps 35) |
 | `fw_runtime_dependency_closed` | runtime の核はベンダーの依存もサーバー専用の印も持たず、ベンダー依存は adapters にだけ住み、依存は adapter → runtime の一方通行 | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-CLOSURE-001`, `TC-FW-CLOSURE-002` | 実行時パッケージ(`@kaninabe/runtime`)の宣言した依存にも配布するソースの import にも @supabase / PostgREST / server-only が無く、DB への口は中立のポートである。runtime の核(framework/runtime)はベンダーの依存(@supabase など)を持たず、ベンダー依存は adapters(framework/adapters/*)にだけ住む。依存は adapter → runtime の一方通行で、どの adapter もサーバー専用の印を持たない。PostgREST の adapter は @supabase も持たず(接続層は製品が渡す)、認証基盤ごとの adapter はその認証基盤のライブラリに依存してよい(静的な import の閉包を読む。配布物ではなくソースが正) |
+| `fw_peer_boundary_deps` | 製品と仕組みの境界を型や実体が渡るパッケージは、仕組みの peer 依存であり、仕組みの写しを持たない | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-PEERDEPS-001`, `TC-FW-PEERDEPS-002`, `TC-FW-PEERDEPS-003` | セッションの adapter のデータベースのクライアント(`@supabase/supabase-js`)とセッションの補助(`@supabase/ssr`)、runtime の入力のスキーマの型を作る `zod` と、`testing/*` の入口が渡す `pg`・その型の `@types/pg`・`vitest`(この 3 つは optional)は、`peerDependencies` に版の範囲で書き、`dependencies` には置かず、仕組み自身のテストのために `devDependencies` にも置く。仕組みのどのパッケージも、表の外のパッケージを peer にせず、境界を渡る名前を `dependencies` に持たない。さらに、各パッケージの配布物の型(dist の `.d.ts`)と配る `testing/` が import する素の指定子(`node:` と `@kaninabe/*` を除く)は、そのパッケージの `peerDependencies` にある(表が今日の名前だけを固定しないための、型の側からの見張り。`dist` が無ければ落ちる)。`file` 参照の依存はシンボリックリンクで仕組みが自分の写しを解くので、peer でなければクライアントのクラスが 2 つの写しに分かれて型検査が落ちる。製品への入れ方(`install-links=true`)で 1 つに畳まれることは、レジストリが要るので機械では見ていない(known-gaps 46) |
 | `fw_refusal_codes_parity` | 拒否の分類の語は検証器・生成器と実行時パッケージで 1 つである | parity_test(2 か所の写しが過不足なく一致することの突合) | enforced | `TC-FW-REFUSALCODES-001`, `TC-FW-REFUSALCODES-002` | errcode と接頭辞の組、およびエンジンの拒否理由 → errcode の写像が、検証器・生成器の側(lib/sql/refusal-codes.ts。生成される plpgsql が使う)と実行時パッケージの側(refusal-codes.ts。実行時側の唯一の写し)で過不足なく一致する。ずれると「DB は 403 のつもり・アプリは競合と読む」が黙って作れる |
 | `fw_form_refresh_pure` | refresh で届いた他者の変更を、触っていない欄の再送で上書きしない判定は純関数として成り立つ | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-FORMREFRESH-001`, `TC-FW-FORMREFRESH-002`, `TC-FW-FORMREFRESH-003`, `TC-FW-FORMREFRESH-004`, `TC-FW-FORMREFRESH-005`, `TC-FW-FORMREFRESH-006` | 編集フォームの下書きを baseline との差で決める純関数(`reconcileFormDraft` / `changedFields` / `acceptSaved` / `held`)は、触っていない欄は最新へ追従し、触った欄は手元を守り、両方が変えた欄は競合として残して黙って解決しない。自分の保存の直後の refresh は競合にせず、保存してから最新が届くまでの旧い props での再描画でも欄は旧い値に戻らない。2 欄の全状態の列挙（729 通り）で、触っていない欄は dirty にならず、競合の集合は定義どおりで、冪等で、入力を書き換えない。画面がその判定を使っていること(配線)は製品の台帳の見張りテストが見る |
 | `fw_tenant_boundary_reads_actor_row` | テナント境界の RLS は実行者の行で判定し、親の列で書いた境界も他社の行を返さない | db_scenario_test(生成した SQL を実 DB に当て、決めた筋書きどおりの行集合が返ることを確かめる統合テスト), pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-TENANTRLS-001`, `TC-FW-TENANTRLS-002`, `TC-FW-TENANTRLS-003`, `TC-FW-TENANTRLS-004` | reads[].filters の右辺 actor.{​欄} は、生成した RLS の中で security definer の補助関数 public.actor_{​欄}() が実行者自身の行から読む(トークンの属性の写しは読まない)。だから運営が所属を付け替えたあとは、写しが古いトークンでも元のテナントの行を読めない。左辺に context で 2 段まで辿れる親の列({​集約}.{​列})を書いた境界は、参照の鎖をスカラー副問い合わせで辿って比べ、テナントの列を持たない子表でも他のテナントの行を返さない。実行者の集約そのものに境界を書いた表も、補助関数が所有者の権限で読むので再帰しない。生成する RLS の挙動テストのオラクルも同じ正(参照列の鎖を実 DB の行で辿り、実行者の行の欄と比べる)で期待を計算する |
@@ -1112,6 +1137,9 @@ test_cases:
 | --- | --- | --- | --- | --- |
 | TC-FW-CLOSURE-001 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/runtime-dependency-closure.test.ts::runtime の宣言した依存にも、配布するソースの import にも、@supabase / PostgREST / server-only が 1 つも無い` |
 | TC-FW-CLOSURE-002 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/runtime-dependency-closure.test.ts::runtime の核はベンダーの依存(@supabase など)を持たず、ベンダー依存は adapters にだけ住む。依存は adapter → runtime の一方通行で、PostgREST の adapter は @supabase / server-only を持たない` |
+| TC-FW-PEERDEPS-001 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/peer-dependencies.test.ts::境界を渡るパッケージは、peer に版の範囲で書き、dependencies に無く、devDependencies にもある` |
+| TC-FW-PEERDEPS-002 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/peer-dependencies.test.ts::閉世界(peer は表と react / next だけで、境界を渡る名前はどのパッケージの dependencies にも無い)` |
+| TC-FW-PEERDEPS-003 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/peer-dependencies.test.ts::配布物の型と配る testing/ が import する素の指定子は、そのパッケージの peerDependencies にある` |
 | TC-FW-ENGINE-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/engine/__tests__/fire-allowed.test.ts::遷移の中身を並べただけのオブジェクトは FireAllowed として代入できない` |
 | TC-FW-FNACL-001 | integration | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/function-acl-empty-plan.integration.test.ts::呼べる側も必須の作成主体も空の計画から生成した SQL は、型の解決で止まらずに流れる(対照: 型の付与を外すと止まる)` |
 | TC-FW-FORMREFRESH-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/form-refresh.test.ts::旧い判定は触っていない欄を送り、新しい判定は触った欄だけを送る` |

@@ -87,9 +87,9 @@ test_cases:
 **D2 免除の規則。** 次の 7 つを fail-safe の規則として決める。
 
 1. **免除は純粋な不在だけである。** `@tc` がどこにも無い指摘(`checkTestCaseTrace` の `pureAbsence`)だけが対象で、名前・ファイル・`spec_ids` の食い違いは `needs` があっても外れない。
-2. **ANY。** 印のついた不在の指摘は、**自分の持ち主**が範囲の外にあるとき(これまでどおり)、**または `needs` のどれか 1 つ**が「持ち主の一覧にあり、宣言されていない」ときに外れる。
+2. **ANY。** 印のついた不在の指摘は、**自分の持ち主**が範囲の外にあるとき(これまでどおり)、**または `needs` のどれか 1 つ**が「P15 の検証を通ったカタログで、宣言されていない」ときに外れる。
 3. **`needs` は印を作らない。** 持ち主が `null` の test case(仕組み自身の台帳、Z1 が `null` に上書きした保証台帳の行)は印を持たないので、`needs` があっても外れない。印は `checkTestCaseTrace` が付け、`absentFor()` だけが書く(`needs` はその印に載せるだけで、印の有無を決めない)。
-4. **未知の id は免除しない。** 持ち主の一覧に無い id は「範囲の外」とは扱わない(仕分けは残す)。P15 も報告するので、綴り違いが免除として残り続けることは無い。
+4. **P15 が error にする id は免除しない。** 仕分けが「範囲の外」と数えるのは、P15 と同じ検証を通った id だけである: 上の 4 つのカタログのどれかで、持ち主の一覧にあり、その種類が `uses` にあって読めており、その test case 自身の持ち主ではない。持ち主の一覧に実在する id でも、4 つのカタログでないもの(範囲の外の表や操作など)は免除せず、待っている件数(D5)にも入れない。P15 の判定と仕分けの判定は 1 つの関数(`eligibleNeed`)を共有し、第 2 の判定を持たない。P15 が赤のとき、免除と件数が規則から外れることは無い。
 5. **推移しない。** `needs: [B]` が見るのは B が宣言されているかだけで、B の test case が何を `needs` に書いているかは辿らない。走らせるカタログは全部書く。
 6. **`implemented` が無ければ効かない。** 宣言が無い(`declared: false`)とは「全部が範囲の中」であり、`needs` は何も免除しない(形は P15 が見る)。
 7. **免除は自然に切れる。** 自分の持ち主と、`needs` に書いたカタログのすべてが宣言されると、その test case はまた求められる。切るための操作も、更新するための操作も無い。
@@ -97,13 +97,14 @@ test_cases:
 仕分けの規則は、これまでの 1 つの比較に `needs` の分を足すだけである。
 
 ```ts
-const outOfScope = (id: string) => knownIds.has(id) && !declared.has(id);
+// eligibleNeed: P15 が error にしない id だけを真にする(4 つのカタログ・一覧にある・uses にあり読めている・自分自身でない)
+const outOfScope = (id: string) => eligibleNeed(id, mark) && !declared.has(id);
 relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)) || (mark.needs ?? []).some(outOfScope));
 ```
 
 - 印の型は `ScopeOwner` を広げず、別の型(`AbsenceMark`)で `needs` を持たせる。
 - `findingsInScope`(ビルドの関所)は同じ関数を呼ぶので、同じ規則になる。第 2 の規則を持たない。
-- 生成器は `needs` を書かない。生成ブロックの行の `needs` は次の `generate` で消える。生成テストの file の出し入れは、これまでどおり印(`ownedBy` / `requiring`)が決め、`needs` を読まない。
+- 生成器は、仕様の YAML の test case の行(生成ブロックが書き出す行)に `needs` を**書き足さない**。生成ブロックの行に手で足した `needs` は次の `generate` で消える。人が手で書いた test case の `needs` を、生成される文書の表に**表示する**ことは別の話で、D6 が決める。生成テストの file の出し入れは、これまでどおり印(`ownedBy` / `requiring`)が決め、`needs` を読まない。
 
 **D3 P15(error)。 `needs` の形を見る。** `lib/scope/` に新しい検証器を置く。`implemented` を宣言しているかに**依らず**回す(P13 は宣言が無ければ何も言わないが、P15 はそれを真似ない)。綴り違いを、製品が範囲を宣言する前に見つけるためである。
 
@@ -128,7 +129,8 @@ relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)
 
 - 数えるのは、**`needs` だけを理由に**外れた指摘(自分の持ち主は範囲の中)である。自分の持ち主が範囲の外で外れたものは、これまでの件数に入り、`needs` の件数には入らない。
 - `--list-out-of-scope` では `{TC} → {待っている持ち主の id}` を並べる。
-- 製品は release の前にこの件数を読む。
+- **「確かめて 0 件」と「確かめられなかった」を分けて出す。** 実装の木を走査できない構成(`tests.available` が偽)では、J8 / N3 などの trace の検査は不在の指摘を出さないので、待っている件数は数えられない。そのときは件数の 0 を出さず、「`needs` で待っている test は未判定(実装の木を走査できませんでした)」と出す。件数(0 を含む)を出すのは、走査できたときだけである。
+- 製品は release の前にこの件数を読む。未判定の表示は、0 件の確認としては扱わない。
 
 **D6 生成物の表示。** test case の表(`spec-body`・`job-body`・`notification-body`・`auth-body`・`external-body`・`guarantee-body`・`data-table-body`)は、`needs` がある行にだけ、`spec_ids` の欄の後ろに ` (needs: a, b)` を足す。列は足さない。`needs` を持たない test case の出力は 1 byte も変わらない。
 
@@ -144,7 +146,7 @@ relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)
 - **PR 2b**: 基準の commit(test と fixture。赤)→ 実装。
   - パーサー: `needs` の読み取り・空・重複・test case のキーの閉集合。**キーの閉集合は PR 2b の最初の commit の組として入れる**(release note が単独で名指せるように)。
   - 台帳: `needs` を持つ構造的な上位の型(`TcRegistryEntry` に欄を足さず、`OwnedTcRegistryEntry` と同じ流儀の 1 つの読み口 `needsOf`)。
-  - 印と仕分け: `absentFor` の `needs`・`partitionByScope`・`findingsInScope`・要約の件数。
+  - 印と仕分け: `absentFor` の `needs`・`partitionByScope`・`findingsInScope`・要約の件数(未判定の表示を含む)。基準の test は、`needs` の id の境界を 1 つずつ固定する: 4 つのカタログの各々・一覧に無い id・`uses` に無い種類・読めなかった種類・自分自身の持ち主・4 つのカタログでない実在の持ち主(範囲の外の表や操作)。後ろの 5 つは免除されず、件数にも入らないこと。
   - P15。
   - 生成物の表示(D6)。
 - 製品へは pin の PR で届く。pin の前に、test case のキーが閉集合の 7 つに収まっていることを確かめる(綴り違いや未知のキーが、閉じた版で error になる)。`needs` を書けるのは、キーを知る版へ pin した後である。
@@ -164,7 +166,7 @@ relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)
 ### Positive（メリット）
 
 - test case を、守る仕様と最初に呼ぶ入口の持ち主に置いたまま、範囲を段階的に広げられる。
-- 免除は fail-safe の側に倒れる: 純粋な不在だけ・未知の id は免除しない・推移しない・印を作らない・宣言が無ければ効かない。`needs` の綴り違いは P15 と閉じたキーの集合が見つける。
+- 免除は fail-safe の側に倒れる: 純粋な不在だけ・P15 が error にする id(一覧に無い id・4 つのカタログでない id・読めていない種類・自分自身)は免除しない・推移しない・印を作らない・宣言が無ければ効かない。`needs` の綴り違いは P15 と閉じたキーの集合が見つける。
 - 免除の件数が毎回見える。release の前に、待っている test を読める。
 - 決定可能性は変わらない(ADR-0003 の決定は動かない)。
 

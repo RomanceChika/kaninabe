@@ -7,7 +7,7 @@ decisions: [ADR-0003]
 
 # 通知仕様（notification_spec）の書き方
 
-`docs/specs/backend/notifications.md` に置く `notification_spec`（通知カタログ）の YAML スキーマと、検証器が実行するチェック（N0・N1・N2）を定義する。
+`docs/specs/backend/notifications.md` に置く `notification_spec`（通知カタログ）の YAML スキーマと、検証器が実行するチェック（N0・N1・N2・N3）を定義する。
 
 ## 目的
 
@@ -135,12 +135,15 @@ notifications:
 | **N0** | スキーマ適合。`id` の固定値・`notify_` 接頭辞・通知 ID の重複・**行の 4 軸が宣言された語彙に閉じていること**・`trigger` の値域（`auto` / `manual` / `schedule`）・**`mentions_person` の語と `person_from` の対**(語を選んだ行は必ず書く・選ばない行は書けない・`{集約}.{欄}` の形・宛先の語が `allows_person_mention` を宣言している・`trigger: manual` の行は本人を名指す語を選べない) | ローダー（`lib/model/notification/loader.ts`） |
 | **N1** | `effects` の `notify_*` ⇔ カタログの `trigger: auto` の**双方向**閉世界。`manual` の行が `effects` に現れないこと | `lib/notification/verifiers/n1-effect-parity.ts` |
 | **N2** | `person_from` の接地。集約・欄が entity_spec に実在し、欄が利用者(実行者の集約)への参照で、通知を起こした集約(`effects` の集約 / 走査の `due_from` の集約)の欄であること | `lib/notification/verifiers/n2-person-mention.ts` |
+| **N3** | **`test_cases` のテスト突合**(仕様 ⇔ テスト)。`test_cases[].implementation` が指すテストファイルが実在し、テスト側に `@tc` があり、テスト名が一致すること(A6 / H3 / J8 と同じ 3 段の突合)。**app/ を走査できていない構成では何も見ない**。**`spec_ids` の実在は見ない**(known-gaps 24) | `lib/notification/verifiers/n3-test-trace.ts` |
+
+**N3 と実装の範囲(`implemented`)。** 通知カタログは実装の範囲の持ち主の 1 つである(`notification-catalog`。製品が `notifications` を採り、カタログを読めたときに `implemented` に書ける。通知 1 件ごとの持ち主は無い。known-gaps 21)。`test_cases` の持ち主もこのカタログ 1 枚で、`notification-catalog` を宣言していないとき、**`@tc` がどこにも無い**という不在の N3 の指摘だけが範囲の外として外れる(`@tc` はあるが食い違う指摘は外れない)。`implemented` を宣言していない製品では、全部の `test_cases` が求められる。
 
 **実装側の閉世界はテストが持つ。** 生成物 `app/src/domain/generated/notifications.ts`（カタログの機械的な写し）と、登録済みハンドラ一覧（`app/src/operation/jobs/handlers.ts` の `NOTIFICATION_HANDLERS`）を app 側のユニットテストが双方向に突き合わせる。ここまでで **仕様 → 生成物 → 実装 → 仕様** の輪が閉じ、「仕様に無い通知を送る」「仕様にある通知のハンドラが無い」「仕様と違う宛先へ送る」の 3 つがすべて機械の検出対象になる。
 
 ### 検証方法
 
-- `npm run verify`（N0・N1・N2 が走る）
+- `npm run verify`（N0・N1・N2・N3 が走る）
 - `npm run generate`（カタログのマトリクス・ハンドブックの章・実装側の期待表を再生成）
 - `cd app && npm run test`（ハンドラ ⇔ カタログの突合）
 

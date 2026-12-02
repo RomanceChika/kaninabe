@@ -7,7 +7,7 @@ decisions: [ADR-0003, ADR-0010]
 
 # ジョブ仕様（job_spec）の書き方
 
-`docs/specs/backend/jobs.md` に置く `job_spec`（ジョブカタログ）の YAML スキーマと、検証器が実行するチェック（J0〜J7）を定義する。
+`docs/specs/backend/jobs.md` に置く `job_spec`（ジョブカタログ）の YAML スキーマと、検証器が実行するチェック（J0〜J8）を定義する。
 
 ## 目的
 
@@ -198,6 +198,9 @@ J6 が**行の種類と語の `means` の対**を見る(上の表の「選べる
 | **J5** | **匿名化する効果の宣言**。`anonymizes` の集約が実在し personal 列を 1 つ以上持つ・その効果が**その集約の状態機械の `effects`** から積まれる(別の集約の遷移・`writes[].effects` だけは不可。`writes[].effects` との併載も不可)・**その `kind` の語が `in_transaction` を宣言している**(匿名化はキューに積まれない。語がキューに積まれる種類の扱いなら自己矛盾)・1 つの集約に匿名化の効果は 1 つ・**`kind` の語の `declares: [anonymizes]` と行の `anonymizes` が対である**(宣言した語を選んで `anonymizes` を書き忘れた行・`anonymizes` を持つのに宣言の無い語を選んだ行のどちらも落ちる)。**認証フローの主語の集約を匿名化する行は `platform_call` か `platform_job` を持ち、`platform_job` は実在のキューの行で同じ遷移の `effects` に載る**。**逆向き(personal 列を持つ集約に匿名化が無い)は鳴らさない** | `lib/job/verifiers/j5-anonymize.ts` |
 | **J6** | **失敗時の挙動の意味**。行の `on_failure` の語が宣言した `means` が、行の種類と対であること — 同一トランザクションで実現される行(`kind` の語が `in_transaction`)⇒ `never_queued`・`source: schedule` の行 ⇒ `next_run`・キューに積まれる行(`outbox` / `manual` で上でない)⇒ `retry_to_dead` か `pending_decision`(**後者は選んだ行ごとに warning** — 未分類になり、出荷の門が止める)。語の綴りは比べない | `lib/job/verifiers/j6-failure-meaning.ts` |
 | **J7** | **セッションを終える効果の宣言**。`ends_sessions` の集約が実在し**認証フローの主語**である・その効果が**その集約の状態機械の `effects`** から積まれる(別の集約・`writes[].effects` との併載は不可)・`kind` の語が `in_transaction` を宣言している・1 集約に 1 効果・`kind` の語の `declares: [ends_sessions]` と行の `ends_sessions` が対。**加えて R11: 主語が状態機械のとき、終端・`tone: negative` の状態へ行く遷移と、主語を匿名化する遷移は、この効果を宣言していなければ error** | `lib/job/verifiers/j7-ends-sessions.ts`(`platform_call` の接地は T19) |
+| **J8** | **`test_cases` のテスト突合**(仕様 ⇔ テスト)。`test_cases[].implementation` が指すテストファイルが実在し、テスト側に `@tc` があり、テスト名が一致すること(A6 / H3 と同じ 3 段の突合。部品は `lib/testcase/test-trace-match.ts`)。**app/ を走査できていない構成(実装の木が無い)では何も見ない**。逆方向(テストにあるが仕様に無い `@tc`)は A6、ID の一意性は A9 が見る。**`spec_ids` の実在は見ない**(ジョブの test_cases が名指す先はドメインの仕様 ID・ジョブ ID・カタログの id と幅広く、母集合の決めが要る。known-gaps 24) | `lib/job/verifiers/j8-test-trace.ts` |
+
+**J8 と実装の範囲(`implemented`)。** ジョブカタログの `test_cases` の持ち主は、カタログ 1 枚(`job-catalog`)である(`tcOwnerOf`。ジョブ 1 本ごとの持ち主は無い。known-gaps 21)。製品が `implemented` を宣言していて、`job-catalog` を宣言していないとき、**その `@tc` がどこにも無い**という不在の J8 の指摘(テストファイルが無い・`@tc` が無い)だけが範囲の外として外れる(印の付く枝は C26 の閉じた一覧が持つ)。`@tc` はあるがファイル・テスト名が食い違う指摘は範囲に関係なく出る。`implemented` を宣言していない製品では、全部の `test_cases` が求められる。
 
 **J1 は N1 と違い接頭辞で母集合を切らない。** `notification_spec` は `notify_` で始まる副作用だけを見るが、ジョブカタログは「outbox に積まれうるもの」の全数を宣言するので、`create_patron_account` のような通知でない副作用も行を持たなければならない — **それらが「積まれない」ことこそ宣言の対象**である（RPC が同一トランザクションで実現するので積まれない、を `kind` と `on_failure` が言う）。
 
@@ -205,7 +208,7 @@ J6 が**行の種類と語の `means` の対**を見る(上の表の「選べる
 
 ### 検証方法
 
-- `npm run verify`（J0〜J7 が走る）
+- `npm run verify`（J0〜J8 が走る）
 - `npm run generate`（カタログのマトリクス・ハンドブックの章・実装側の期待表を再生成）
 - `cd app && npm run test`（ハンドラ ⇔ カタログの突合）
 

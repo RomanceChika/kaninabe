@@ -29,8 +29,8 @@
   },
   "devDependencies": {
     "@kaninabe/lint-config": "file:../../lint-config",
-    "@supabase/ssr": "^0.12.4",
-    "@supabase/supabase-js": "^2.112.2",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.118.0",
     "typescript": "^5",
     "vitest": "^4.1.12"
   },
@@ -38,7 +38,7 @@
     "dist"
   ],
   "peerDependencies": {
-    "@supabase/ssr": "^0.12.4",
-    "@supabase/supabase-js": "^2.112.2"
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.118.0"
   }
 }

@@ -43,6 +43,22 @@ export interface EqFoldedGuardParts {
   readonly refuting: readonly string[];
 }
 
+/**
+ * ハンドブックの「生成に乗らない操作」の表の「判定の突合」の欄の文言。
+ *
+ * 手書きの操作(`runner: manual`)の行は、次の 4 つのどれか 1 つである。**理由の無い「比べない」は無い。**
+ */
+export const EQ_COMPARISON_WORDS = {
+  /** 判定だけ比べる(効果は比べない)。 */
+  compared: '判定だけ比べる(効果は比べない)',
+  /** 集約の world を宣言から組めず、比べない(理由は T11 が出す)。 */
+  worldNotBuilt: '比べない(集約の world を宣言から組めない。T11 が理由を出す)',
+  /** 計画が止まった段で、比べない。 */
+  stopped: (stage: string, message: string): string => `比べない(${stage}の段で止まった: ${message})`,
+  /** 計画を組む入力(data_table のモデル)が読めず、比べるかを決められない。 */
+  undetermined: '比べるかを決められない(data_table のモデルが読めない)',
+} as const;
+
 /** 生成した一致の証明に出る文言。 */
 export const EQ_TEST_WORDS = {
   /** テストの束(describe)の見出し。 */

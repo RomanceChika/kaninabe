@@ -17,6 +17,7 @@ import { cell, EMPTY_CELL } from '../../../gen-kit/state-machine-table.js';
 import { aggregateTitle } from './chapters.js';
 import { esc } from './face-html.js';
 import { markdownFoldedTable, type FoldedTable } from './lower-table.js';
+import { EQ_COMPARISON_WORDS } from '../../../messages/messages-eq.js';
 import { eqCatalogWithExclusions, type EqCatalogWithExclusions, type EqExcluded } from '../../../world/index.js';
 import { noProofNote, operationResultTable, resultLabelsOf } from './results-section.js';
 
@@ -172,7 +173,11 @@ const STAGE_WORDS: Readonly<Record<EqExcluded['stage'], string>> = {
 /**
  * 手書きの操作ごとの「判定の突合」の欄。
  *
- * 比べるか・比べないか(止まった段と理由)を言う。母集合は目録そのもの(`eqCatalogWithExclusions`)で、別の一覧を持たない。
+ * 4 つのどれか 1 つを言う(理由の無い「比べない」は無い)。母集合は目録そのもの(`eqCatalogWithExclusions`)で、別の一覧を持たない。
+ *   - 判定だけ比べる側にある: 比べる(集約の world を組めないなら、T11 を指す)
+ *   - 除外の一覧にある: 比べない(止まった段と理由)
+ *   - **どちらにも無い**: 計画の組み立てが何も返さなかった —— 手書きの操作の一覧が読めている以上、計画を組む入力
+ *     (data_table のモデル)が読めなかったときだけである。比べるかを決められない、と理由つきで言う
  *
  * @param op 操作 ID
  * @param catalog 目録と除外の一覧
@@ -180,13 +185,10 @@ const STAGE_WORDS: Readonly<Record<EqExcluded['stage'], string>> = {
  */
 function comparisonOf(op: string, catalog: EqCatalogWithExclusions): string {
   const entry = catalog.entries.find((candidate) => candidate.decisionOnly.includes(op));
-  if (entry !== undefined) {
-    return entry.result.ok
-      ? '判定だけ比べる(効果は比べない)'
-      : '比べない(集約の world を宣言から組めない。T11 が理由を出す)';
-  }
+  if (entry !== undefined) return entry.result.ok ? EQ_COMPARISON_WORDS.compared : EQ_COMPARISON_WORDS.worldNotBuilt;
   const excluded = catalog.excluded.find((candidate) => candidate.op === op);
-  return excluded === undefined ? '比べない' : `比べない(${STAGE_WORDS[excluded.stage]}の段で止まった: ${excluded.message})`;
+  if (excluded !== undefined) return EQ_COMPARISON_WORDS.stopped(STAGE_WORDS[excluded.stage], excluded.message);
+  return EQ_COMPARISON_WORDS.undetermined;
 }
 
 /** 「生成に乗らない操作」の行(操作 ID 順)。理由は action_spec の `runner.reason` そのもの。 */

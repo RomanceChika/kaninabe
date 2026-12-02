@@ -22,7 +22,7 @@
  * 静的な閉包の見張り(C28)は `lib-layering.test.ts`、同じ文脈での生成器の一覧の一致は `book-generators.test.ts`。
  */
 
-import { existsSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { toRelative } from '../../../lib/io/paths.js';
@@ -55,9 +55,12 @@ function runPair(label: string, withoutDb: boolean): Pair {
   const out = temp(`${label}-out`);
   const logs = temp(`${label}-logs`);
   mkdirSync(logs, { recursive: true });
+  const full = runFullRecorded(fullRoot, path.join(logs, 'full.log'));
+  // 入口は仕様のフロントマターを書かないので、`generate` を 1 度も通っていない製品では 1 回目の件数を載せる(known-gaps)。
+  // 比べるのは「同じ入力のときの出力」なので、入口の写しには `generate` が収束させた仕様を渡す。
+  cpSync(path.join(fullRoot, 'docs/specs'), path.join(entryRoot, 'docs/specs'), { recursive: true });
   const entryBefore = fingerprintOf(entryRoot);
   const entry = runBookRecorded(entryRoot, path.join(logs, 'entry.log'), '--out', out);
-  const full = runFullRecorded(fullRoot, path.join(logs, 'full.log'));
   return { entryRoot, out, fullRoot, entryBefore, entry, full };
 }
 

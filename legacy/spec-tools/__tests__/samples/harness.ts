@@ -67,6 +67,7 @@ import { completeGenerateContext } from '../../lib/generate/generate-context.js'
 import { mutationReportOfContext } from '../../lib/mutation/context-report.js';
 import { placementProblemsOf, type BlockProblem } from '../../lib/generate/render/book/block-check.js';
 import { applyGeneratedSections } from '../../lib/generate/apply-sections.js';
+import { untilFixpoint } from '../../lib/generate/fixpoint.js';
 import { writableTreesOf } from '../../lib/generate/write-gate.js';
 import type { FileSection } from '../../lib/generate/apply-sections.js';
 import type { GenerateContext } from '../../lib/gen-kit/generator.js';
@@ -303,6 +304,11 @@ export interface SampleRunOptions {
    */
   readonly skipTypecheck?: boolean;
   /**
+   * 生成の後に、同じ木へもう 1 度鮮度の確認(`--check` と同じ。書かない)をかけて、まだ違う file を `staleAfterGenerate` に載せる
+   * (1 回の生成が不動点に着いていることを見る口。束 F21)。
+   */
+  readonly probeSettled?: boolean;
+  /**
    * 手書きの継ぎ目の代用(接続層・DB への口の束・ハーネスの口・受信のアダプタ・画面の骨組み)を**置かない**。
    * 実装の範囲が `[]` の製品の木 —— 手書きが 1 本も無い —— で、出た file だけが型を通ることを見る回の口。
    * 型検査は `app/src` の下の出た file の全部を対象にする(既定は代用を前提にした限られた木だけを見る)。
@@ -333,6 +339,8 @@ export function declareImplemented(ids: readonly string[]): Readonly<Record<stri
 
 /** 1 つのサンプルシステムを通した結果。 */
 export interface SampleRun {
+  /** `probeSettled` を指定した回だけ: 生成の後の鮮度の確認で違った file(不動点に着いていれば空)。指定しなければ空。 */
+  readonly staleAfterGenerate: readonly string[];
   /**
    * 一時ツリーのルート(`keepRoot` を指定したときだけ)。
    *
@@ -412,9 +420,9 @@ export interface SampleRun {
  * @param run 生成の本体
  * @returns 生成の結果(throw したら投げ直すので返らない)
  */
-function withFindingsOnThrow(findings: readonly Finding[], run: () => GenerateOutcome): GenerateOutcome {
+async function withFindingsOnThrow(findings: readonly Finding[], run: () => Promise<GenerateOutcome>): Promise<GenerateOutcome> {
   try {
-    return run();
+    return await run();
   } catch (error) {
     const errors = findings.filter((finding) => finding.severity === 'error');
     if (errors.length > 0) {
@@ -457,9 +465,11 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
     // 外に出ないので、生成器が前提エラー(`GeneratorPreconditionError`)で throw すると
     // **直前の verify の error が 1 件も画面に出ない** —— 生成器は「検査 N が先に止めるはず」と
     // 示すのに、その検査の指摘が読めない状態になる(束 ㉒ の独立レビュー R-2 が実測)。
-    const { written, placementProblems, generatedBy, dropped, dependencyFindings, scopeMarks, tcEntries, generation } = withFindingsOnThrow(findings, () =>
+    const { written, placementProblems, generatedBy, dropped, dependencyFindings, scopeMarks, tcEntries, generation } = await withFindingsOnThrow(findings, () =>
       generate(root, roots, domainRoot, findings, extensionLedger, { implemented, owners: scopeOwners, tools }),
     );
+    const staleAfterGenerate =
+      options.probeSettled === true ? generatePass(root, roots, domainRoot, findings, extensionLedger, { implemented, owners: scopeOwners, tools }, true).stale : [];
     const generatedFiles = new Map<string, string>();
     for (const file of written) {
       generatedFiles.set(file, readFileSync(path.join(root, file), 'utf-8'));
@@ -470,6 +480,7 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
     handedOver = options.keepRoot === true;
     return {
       ...(options.keepRoot === true ? { root } : {}),
+      staleAfterGenerate,
       roots,
       findings,
       errors: findings.filter((finding) => finding.severity === 'error'),
@@ -831,6 +842,8 @@ function sectionsByFile(model: SpecModel, ctx: GenerateContext, owners?: Map<str
 /** `generate` の結果(書き出したファイルと、標識の置き場の問題)。 */
 interface GenerateOutcome {
   readonly written: readonly string[];
+  /** 鮮度の確認(`check: true`)で、いまの木と違った file(書き込みの回は空)。 */
+  readonly stale: readonly string[];
   readonly placementProblems: readonly BlockProblem[];
   /** 生成物 → 出した生成器(`SampleRun.generatedBy`)。 */
   readonly generatedBy: ReadonlyMap<string, string>;
@@ -987,16 +1000,17 @@ function tcEntriesOf(inputs: GenerateInputs, byFile: ReadonlyMap<string, readonl
  * @param scope 実装の範囲の宣言と持ち主の一覧(CLI と同じ唯一の入口 `composeGenerationScope` に渡す)
  * @returns 書き出したファイル(リポジトリルート相対)と、標識の置き場の問題
  */
-function generate(
+function generatePass(
   root: string,
   roots: ProductRoots,
   domainRoot: string,
   findings: readonly Finding[],
   extensionLedger: ExtensionLedgerModel,
   scope: ScopeInput,
+  check = false,
 ): GenerateOutcome {
   const { model } = loadSpecModel(domainRoot, { repoRoot: root });
-  if (model === null) return { written: [], placementProblems: [], generatedBy: new Map(), dropped: [], scopeMarks: new Map(), tcEntries: [], generation: null, dependencyFindings: [] };
+  if (model === null) return { written: [], stale: [], placementProblems: [], generatedBy: new Map(), dropped: [], scopeMarks: new Map(), tcEntries: [], generation: null, dependencyFindings: [] };
   const inputs = readInputs(root, roots);
   // 章の描き方・仕様の生テキスト・検証の警告の載せ方は CLI と同じ 1 本(completeGenerateContext)。
   // 通し実行が実 CLI と違う章の描き方で緑になる穴を作らないため、2 周回さず 1 周で書き出しと検査の両方を見る。
@@ -1027,9 +1041,28 @@ function generate(
   const generatedBy = new Map([...owners].filter(([file]) => filtered.kept.has(file)).map(([file, ids]) => [file, [...ids].sort().join('+')]));
   const scopeMarks = new Map([...byFile].map(([file, sections]) => [file, sections[0]?.scope] as const));
   const extra = { dropped: filtered.dropped, scopeMarks, tcEntries: tcEntriesOf(inputs, byFile), generation: { model, ctx }, dependencyFindings };
-  if (dependencyFindings.length > 0) return { written: [], placementProblems, generatedBy, ...extra };
-  const written = applyGeneratedSections(filtered.kept, root, { check: false, trees: writableTreesOf(roots, { ownFrameworkTree: false }) }).written;
-  return { written, placementProblems, generatedBy, ...extra };
+  if (dependencyFindings.length > 0) return { written: [], stale: [], placementProblems, generatedBy, ...extra };
+  const applied = applyGeneratedSections(filtered.kept, root, { check, trees: writableTreesOf(roots, { ownFrameworkTree: false }) });
+  return { written: applied.written, stale: applied.stale, placementProblems, generatedBy, ...extra };
+}
+
+/**
+ * 生成を不動点まで回す(`cli/generate-docs.ts` の書き込みモードと同じ 1 本 `untilFixpoint`)。
+ * 書き出したファイルは全回の和集合、それ以外の結果(標識の置き場の問題・範囲の決定など)は最後の回のもの。
+ */
+async function generate(
+  root: string,
+  roots: ProductRoots,
+  domainRoot: string,
+  findings: readonly Finding[],
+  extensionLedger: ExtensionLedgerModel,
+  scope: ScopeInput,
+): Promise<GenerateOutcome> {
+  const run = await untilFixpoint(() => generatePass(root, roots, domainRoot, findings, extensionLedger, scope), { repoRoot: root, specsRoot: roots.specs });
+  const last = run.results[run.results.length - 1];
+  if (last === undefined) throw new Error('生成が 1 回も回りませんでした');
+  if (run.unsettled.length > 0) throw new Error(`生成が収束しません: ${run.unsettled.join(', ')}`);
+  return { ...last, written: [...new Set(run.results.flatMap((result) => result.written))] };
 }
 
 /** 生成 TS の型検査に使う tsconfig(app/tsconfig.json の判定を写したもの)。 */

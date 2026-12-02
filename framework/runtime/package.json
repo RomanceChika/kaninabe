@@ -299,6 +299,7 @@
     "./testing/rls/oracle": "./testing/rls/oracle.mts",
     "./testing/rls/types": "./testing/rls/types.mts",
     "./testing/rls/world": "./testing/rls/world.mts",
+    "./testing/scope": "./testing/scope.mts",
     "./testing/save/expect": "./testing/save/expect.mts",
     "./testing/save/oracle": "./testing/save/oracle.mts",
     "./testing/save/resend": "./testing/save/resend.mts",

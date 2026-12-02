@@ -6,15 +6,18 @@
  * `file:` で結んだ仕組みは、自分の `node_modules` の写しを解く。クラスは宣言で比べられる(`protected` の欄を持つクラスは、別の
  * 写しどうしが型検査を通らない)ので、データベースのクライアントとセッションの補助、入力のスキーマの型を作る `zod` が 2 つの写しに
  * 分かれると、製品が作ったクライアントやスキーマを仕組みに渡す口が落ちる。約束は 2 つである。
- *   1. 境界を渡るパッケージ(下の表)は、`peerDependencies` に版の範囲で書き(`file:` ではない)、`dependencies` には無く、
- *      仕組み自身のテストのために `devDependencies` にもある。
+ *   1. 境界を渡るパッケージ(下の表)は、`peerDependencies` に `^x.y.z`(完全な版)で書き(`file:` ではない)、`dependencies` にも
+ *      `optionalDependencies` にも無く、仕組み自身のテストのために `devDependencies` に**同じ範囲**である。下限 x.y.z は、ルートの
+ *      lockfile がその名前で解く版(そのパッケージの下に入れ子の項目があれば、そのパッケージが解くほう)に一致する(= 仕組みのテストで
+ *      回した版。下限は、回していない版を言わない)。lockfile を上げたら下限も上げる(この test が赤で知らせる)。この下限の規則は
+ *      表にだけ掛け、枠組みの peer(`react` / `next`)には掛けない(製品が選ぶ広い範囲のまま)。
  *   2. 閉世界: runtime と adapter は、表の外のパッケージを peer にしない(表に足してから peer にする)。また、境界を渡るとされた
- *      名前(表と `react` / `next`)を `dependencies` に持たない。
- *
- *   3. 各パッケージの配布物の型(dist の `.d.ts`)と `testing/` の `.mts` が import する素の指定子(`node:`・組み込み・`@types/node` と `@kaninabe/*` を除く)は、そのパッケージの
- *      `peerDependencies` にある(`dependencies` だけにあるもの・どこにも無いものは赤)。表が今日の名前だけを固定するのを、型の側から塞ぐ。
- *      `/// <reference types="x">` は `@types/x` として数える。
- *      作ったあとの `dist` を読むので、`dist` が無ければ空で通らず、`npm run build:framework` を促して落ちる(`files` に無い `testing/` は配らないので見ない)。
+ *      名前(表と `react` / `next`)を `dependencies` にも `optionalDependencies` にも持たない。
+ *   3. 各パッケージの配布物の型(dist の `.d.ts` / `.d.mts` / `.d.cts`)と、配る `testing/` の `.mts` / `.cts` / `.ts` / `.mjs` / `.cjs` / `.js` が
+ *      import する素の指定子(`node:`・組み込み・`@types/node` と `@kaninabe/*` を除く)は、そのパッケージの `peerDependencies` にある
+ *      (`dependencies` だけにあるもの・どこにも無いものは赤)。表が今日の名前だけを固定するのを、型の側から塞ぐ。
+ *      `/// <reference types="x">` は `@types/x` として数える。作ったあとの `dist` を読むので、`dist` が無ければ、また宣言ファイルが 1 つも
+ *      無ければ(パッケージごとに)、空で通らず、`npm run build:framework` を促して落ちる(`files` に無い `testing/` は配らないので見ない)。
  *
  * 1 と 2 は `package.json` の宣言だけを見る。製品への入れ方(`install-links=true`)で 1 つに畳まれることは、レジストリが要るので
  * 手元の実測で見た(known-gaps 46)。DB は使わない。
@@ -29,11 +32,15 @@ import { detectRepoRoot } from '../../lib/io/paths.js';
 
 const REPO_ROOT = detectRepoRoot(import.meta.dirname);
 
+/** ルートの lockfile(解いた版を引く)。 */
+const LOCK = JSON.parse(readFileSync(join(REPO_ROOT, 'package-lock.json'), 'utf-8')) as { readonly packages: Readonly<Record<string, { readonly version?: string }>> };
+
 interface PackageJson {
   readonly name: string;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
+  readonly optionalDependencies?: Readonly<Record<string, string>>;
   readonly peerDependenciesMeta?: Readonly<Record<string, { readonly optional?: boolean }>>;
   readonly files?: readonly string[];
 }
@@ -54,6 +61,13 @@ const packageNamed = (name: string): PackageJson => {
   if (found === undefined) throw new Error(`仕組みのパッケージ ${name} が無い`);
   return found;
 };
+
+/** そのパッケージが解く版(パッケージの下の入れ子の項目があればそれ・無ければルートの項目)。 */
+function lockedVersion(pkg: PackageJson, name: string): string | undefined {
+  const dir = PACKAGE_DIRS[PACKAGES.indexOf(pkg)];
+  const local = dir === undefined ? undefined : LOCK.packages[`${relative(REPO_ROOT, dir)}/node_modules/${name}`]?.version;
+  return local ?? LOCK.packages[`node_modules/${name}`]?.version;
+}
 
 /** 境界を渡るパッケージの表: 仕組みのパッケージ → peer にするもの(クライアントのクラスと補助・入力のスキーマの型)。 */
 const BOUNDARY_PEERS: Readonly<Record<string, readonly string[]>> = {
@@ -87,17 +101,19 @@ const BOUNDARY_NAMES: readonly string[] = [...Object.values(BOUNDARY_PEERS).flat
 
 describe('仕組みのパッケージの peer 依存(ADR-0013 の細目 7)', () => {
   // @spec framework-guarantee-catalog @tc TC-FW-PEERDEPS-001
-  it('境界を渡るパッケージは、peer に版の範囲で書き、dependencies に無く、devDependencies にもある', () => {
+  it('境界を渡るパッケージは、peer に lockfile の版を下限とする ^x.y.z で書き、devDependencies に同じ範囲で置き、dependencies にも optionalDependencies にも無い', () => {
     expect(Object.keys(BOUNDARY_PEERS).length, '表が空では何も見ない').toBeGreaterThan(0);
     for (const [name, peers] of Object.entries(BOUNDARY_PEERS)) {
       const pkg = packageNamed(name);
       for (const peer of peers) {
         const range = pkg.peerDependencies?.[peer];
         expect(range, `${name} の peerDependencies に ${peer} が無い`).toBeDefined();
-        expect(range, `${name} の peer ${peer} は版の範囲で書く(file: ではない)`).toMatch(/^[\^~>=0-9]/u);
+        expect(range, `${name} の peer ${peer} は ^x.y.z(完全な版)で書く`).toMatch(/^\^\d+\.\d+\.\d+$/u);
+        expect(range, `${name} の peer ${peer} の下限が lockfile の版と違う(下限は、仕組みのテストで回した版)`).toBe(`^${lockedVersion(pkg, peer) ?? '(lockfile に無い)'}`);
+        expect(pkg.devDependencies?.[peer], `${name} の devDependencies の ${peer} が peer と同じ範囲でない`).toBe(range);
+        expect(pkg.optionalDependencies?.[peer], `${name} の optionalDependencies に ${peer} がある(peer にだけ置く)`).toBeUndefined();
         expect(pkg.peerDependenciesMeta?.[peer]?.optional === true, `${name} の peer ${peer} の optional の宣言が表と食い違う`).toBe(OPTIONAL_PEERS.includes(peer));
         expect(pkg.dependencies?.[peer], `${name} の dependencies に ${peer} が残っている(peer にだけ置く)`).toBeUndefined();
-        expect(pkg.devDependencies?.[peer], `${name} の devDependencies に ${peer} が無い(仕組み自身のテストが要る)`).toBeDefined();
       }
     }
   });
@@ -114,6 +130,7 @@ describe('仕組みのパッケージの peer 依存(ADR-0013 の細目 7)', () 
       }
       for (const name of BOUNDARY_NAMES) {
         expect(pkg.dependencies?.[name], `${pkg.name} の dependencies に ${name} がある(境界を渡る名前は peer にする)`).toBeUndefined();
+        expect(pkg.optionalDependencies?.[name], `${pkg.name} の optionalDependencies に ${name} がある(境界を渡る名前は peer にする)`).toBeUndefined();
       }
     }
   });
@@ -129,6 +146,7 @@ describe('仕組みのパッケージの peer 依存(ADR-0013 の細目 7)', () 
       expect(existsSync(dist), `${pkg.name} の dist が無い(npm run build:framework で作ってから)`).toBe(true);
       expect(pkg.files, `${pkg.name} は files を宣言する(無ければ全部が配られ、走査の範囲が決まらない)`).toBeDefined();
       const shipsTesting = (pkg.files ?? []).some((entry) => /^(\.\/)?testing(\/|$)/u.test(entry));
+      expect(filesUnder(dist).filter((name) => /\.d\.(m|c)?ts$/u.test(name)).length, `${pkg.name} の dist に宣言ファイルが 1 つも無い(npm run build:framework で作ってから。空で通さない)`).toBeGreaterThan(0);
       const roots = [dist, ...(shipsTesting ? [join(dir, 'testing')] : [])];
       for (const root of roots) {
         for (const file of filesUnder(root).filter((name) => (root === dist ? /\.d\.(m|c)?ts$/u.test(name) : /\.(m|c)?[tj]s$/u.test(name)))) {

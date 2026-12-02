@@ -11,7 +11,7 @@
 
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { insertInOrder } from '@kaninabe/runtime/testing/pg/insert-order';
+import { batchesForInsert, insertInOrder } from '@kaninabe/runtime/testing/pg/insert-order';
 import type { InsertSpec, OrderableRow } from '@kaninabe/runtime/testing/pg/insert-order';
 
 let client: Client;
@@ -99,6 +99,14 @@ describe('必須の循環の world(遅延できない外部キー・実 DB)', ()
       }
     })();
 
+    // 対照: 片方を遅延できる外部キーにすると、その辺は束を割る(カタログの `condeferrable` を実際に引いている)。
+    await client.query('alter table public.fkc_card alter constraint fkc_card_branch_fk deferrable initially immediate');
+    const split = await batchesForInsert(client, world('ok'));
+    await client.query('alter table public.fkc_card alter constraint fkc_card_branch_fk not deferrable');
+    const joined = await batchesForInsert(client, world('ok'));
+
+    expect(split.map((batch) => batch.map((row) => row.key))).toEqual([['card'], ['branch']]);
+    expect(joined.map((batch) => batch.map((row) => row.key))).toEqual([['branch', 'card']]);
     expect(flags.rows).toEqual([
       { conname: 'fkc_branch_founding_card_fk', condeferrable: false },
       { conname: 'fkc_card_branch_fk', condeferrable: false },
@@ -119,6 +127,8 @@ describe('必須の循環の world(遅延できない外部キー・実 DB)', ()
     const left = await client.query<{ n: string }>('select count(*) as n from public.fkc_branch');
 
     expect(message).toContain('fkc invariant: bad label');
+    // 落ちたのは文の中(循環の束の挿入)ではなく、コミットの時である。
+    expect(message).not.toContain('1 つの文で入れました');
     expect(left.rows[0]?.n).toBe('0');
   });
 });

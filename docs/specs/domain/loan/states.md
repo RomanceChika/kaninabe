@@ -28,6 +28,13 @@ events:
     to: overdue
     by: [librarian]
     guard: now > loan.due_at
+    boundaries:
+      - left: now
+        right: loan.due_at
+        before: false
+        at: false
+        after: true
+        note: 返却期限ちょうどはまだ延滞ではない。1 ミリ秒でも過ぎたら延滞として記録できる
     otherwise_forbidden: 延滞に至るのは貸出中の貸出だけ
   - id: return_item
     label: 返却する

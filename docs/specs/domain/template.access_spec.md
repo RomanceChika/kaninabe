@@ -58,6 +58,9 @@ deletes:
   # 書けるのは行そのものを消す操作だけ。履歴を残す取消し（取下げ・中止）は states.md の遷移。
   - by: "{role_id}"
     when: "state == {state_id}"   # 任意。ガード式（削除の前提条件）
+    # when に順序のある比較（< <= > >=）があるなら、比較ごとに boundaries の行が要る（V27。書き方は template.state_spec.md）:
+    # boundaries:
+    #   - { left: "{左辺}", right: "{右辺}", before: false, at: false, after: true, note: "{なぜそうか}" }
 ---
 
 <!--
@@ -71,6 +74,7 @@ deletes:
     編集  → このファイルの writes
     削除  → このファイルの deletes
 - when のガード式の文法は states.md の guard と同じ（制限式。関数・算術なし）。
+  順序のある比較（< <= > >=）を書いたら boundaries の行も書く（creates / writes / deletes / reads のどれでも。V27）。
 - reads の scope は RLS ポリシー生成・突合の単位になる。実際の RLS は第二防衛線として
   supabase 側にも書き、突合リストで整合を確認する。
 - ロールを 1 つ増やしたら、すべての access_spec に行を追加する必要がある（V4）。

@@ -37,6 +37,13 @@ transition_writes: [archived_at, archived_by]
 deletes:
   - by: curator
     when: state == archived and now > document.disposable_after and document.department_id == actor.department_id   # 保存年限の切れた自部署の保管文書だけ廃棄できる(部署の境界)
+    boundaries:
+      - left: now
+        right: document.disposable_after
+        before: false
+        at: false
+        after: true
+        note: 廃棄日ちょうどはまだ保存年限の中。1 ミリ秒でも過ぎたら廃棄できる
 ---
 
 # 文書のアクセス権限

@@ -8,6 +8,7 @@
 
 import type { CopyAccept } from './parse-copy-accept.js';
 import type { SelfAssignDecl, SourceLocation } from './types-common.js';
+import type { BoundaryRow } from './types-boundary.js';
 
 /**
  * 状態の「色」(tone)。値域 — `negative` 以外は書かない(省略時が `neutral`)。
@@ -49,6 +50,8 @@ export interface EventDef {
   readonly by: readonly string[];
   /** ガード式(生文字列)。パースは guard モジュールが行う。 */
   readonly guard?: string;
+  /** `guard` の順序のある比較の境界の行(ADR-0020。V27 が式と突き合わせる)。 */
+  readonly boundaries?: readonly BoundaryRow[];
   /** from に無い全状態を包括的に禁止する理由。個別理由は forbidden で上書きできる。 */
   readonly otherwiseForbidden?: string;
   /**

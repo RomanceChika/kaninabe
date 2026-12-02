@@ -21,6 +21,13 @@ events:
     to: confirmed
     by: [booking_owner, department_admin]
     guard: now < booking.starts_at
+    boundaries:
+      - left: now
+        right: booking.starts_at
+        before: true
+        at: false
+        after: false
+        note: 開始ちょうどでは予約はもう始まっているので確定できない。開始の 1 ミリ秒前までは確定できる
     otherwise_forbidden: 確定は仮押さえからのみ。確定済みの予約を確定し直す操作は無い
   - id: cancel
     label: 取り消す

@@ -26,8 +26,17 @@ export {
   LINK_RESTRICTED_SYNTAX,
   ERROR_KIND_RESTRICTED_SYNTAX,
 } from "./policies-ux.mjs";
-export { BOUNDARY_POLICIES } from "./policies-boundaries.mjs";
+export { BOUNDARY_POLICIES, BOUNDARY_RULE_OPTIONS } from "./policies-boundaries.mjs";
 export { INFRASTRUCTURE_EXTERNAL_PACKAGES, UI_FOUNDATION_PACKAGES } from "./policies-external-packages.mjs";
 export { sdkHomeBoundaries } from "./policies-sdk-homes.mjs";
 export { DOCS_IMPORT_PATTERNS } from "./policies-docs-imports.mjs";
-export { ANY_PREFIX, RUNTIME_ELEMENTS, lintConfigBoundaryElement, runtimeBoundaryElements } from "./runtime-elements.mjs";
+export {
+  ANY_PREFIX,
+  FRAMEWORK_HOMES,
+  FRAMEWORK_SOURCES,
+  NOT_FRAMEWORK_SOURCE,
+  RUNTIME_ELEMENTS,
+  frameworkPackagePattern,
+  lintConfigBoundaryElement,
+  runtimeBoundaryElements,
+} from "./runtime-elements.mjs";

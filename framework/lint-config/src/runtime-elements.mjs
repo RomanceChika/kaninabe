@@ -56,13 +56,50 @@ const NAVIGATION_DIR = "navigation";
  * エージェントが作る作業木の置き場など)に置いたリポジトリでは全部が「不明な要素」になる(2026-10-21 実測。
  * `@boundaries/elements` は照合の設定を渡せない)。そこでドットのディレクトリを 1 つまで挟む形も許す。
  * 末尾の `/` まで含み、空の候補で根からの相対パスにも当たる(テストの実行は根がリポジトリの直下なので相対で照合される)。
- * 使う側は `${ANY_PREFIX}framework/…` と続けて書く。製品の側で製品の置き場の外のファイルに当てるパターン(`ports` の分類)も
+ * 使う側は `${ANY_PREFIX}…` と続けて書く(仕組みのパッケージの置き場は {@link frameworkPackagePattern})。製品の側で製品の置き場の外のファイルに当てるパターン(`ports` の分類)も
  * これを使う。
  */
 export const ANY_PREFIX = "{,**/,**/.*/**/}";
 
 /**
- * パッケージの置き場（ワークスペースなので実体はリポジトリの中にある）。
+ * **仕組みの各パッケージが住める場所の唯一の表**(ADR-0013 の細目 7)。パッケージは 2 つの形のどちらでも解決される:
+ * このリポジトリのチェックアウト(`framework/…`。ワークスペースのシンボリックリンクの先)と、製品が `install-links=true` で
+ * 入れたコピー(`node_modules/@kaninabe/…`)。**どちらの形でも同じ要素に分類する** —— チェックアウトのパスだけを名指すと、コピーへの
+ * import は全部が素の外部モジュールになる。要素のパターンは全部ここから作る(綴りを 2 か所に持たない)。
+ *
+ * チェックアウトの置き場が残るのは、このリポジトリ自身のワークスペースがそこへ解決するからで、製品に別の入れ方を許すものではない
+ * (製品はコピーで入れる)。adapter のコピーの名前は常に `@kaninabe/adapter-` + ディレクトリ名。
+ * 新しいパッケージを足すときはここに足す(`TC-FW-LINTLAYOUT-004` が表の外のパッケージを赤にする)。
+ */
+export const FRAMEWORK_HOMES = Object.freeze({
+  runtime: Object.freeze(["framework/runtime", "node_modules/@kaninabe/runtime"]),
+  adapters: Object.freeze(["framework/adapters/*", "node_modules/@kaninabe/adapter-*"]),
+  lintConfig: Object.freeze(["framework/lint-config", "node_modules/@kaninabe/lint-config"]),
+});
+
+/**
+ * 仕組みのパッケージの置き場に当てるパターン(両方の形の和)。製品が仕組みのファイルに当てる自前のパターンもこれで作る
+ * (`${ANY_PREFIX}framework/…` と書くと、コピーに当たらない)。ブレースの選択は `partialMatch: false` の下でも使える(実測)。
+ *
+ * @param {keyof typeof FRAMEWORK_HOMES} home `runtime` / `adapters` / `lintConfig`
+ * @returns {string} 置き場のパターン(末尾は区画の手前。続きは `/src` などと書く)
+ */
+export function frameworkPackagePattern(home) {
+  return `${ANY_PREFIX}{${FRAMEWORK_HOMES[home].join(",")}}`;
+}
+
+/**
+ * 仕組みのモジュールの出どころ(`@kaninabe/**`)。**コピーは外部モジュールとして解決される**ので、外部モジュールを広く許すポリシーは
+ * {@link NOT_FRAMEWORK_SOURCE} で仕組みを除く —— 除かないと、チェックアウトでは赤になる import(層をまたぐ型の import・テストの軸の
+ * import)がコピーに限って通る。仕組みへの import は要素だけで判定する。
+ */
+export const FRAMEWORK_SOURCES = "@kaninabe/**";
+
+/** `to.module.source` に書く、仕組み以外の出どころ(広い外部モジュールの許可に添える)。 */
+export const NOT_FRAMEWORK_SOURCE = `!${FRAMEWORK_SOURCES}`;
+
+/**
+ * runtime パッケージの置き場(チェックアウトでもコピーでも。{@link FRAMEWORK_HOMES})。
  *
  * **`partialMatch: false` が要点である。** 要素の照合はパスを末尾から 1 区画ずつ伸ばして走り、
  * **先に当たったパターンが勝つ**（`@boundaries/elements`）。素朴に部分一致で書くと、製品側の
@@ -75,16 +112,16 @@ export const ANY_PREFIX = "{,**/,**/.*/**/}";
  * `null` と比べており、上の並びが食い違っても弾けない（実測: 製品のファイルまで `runtime-*` に
  * 化けた）。要素のパターンは**フォルダ**にしか当たらないので、ファイル名のパターンも使えない。
  */
-const PACKAGE = `${ANY_PREFIX}framework/runtime`;
+const PACKAGE = frameworkPackagePattern("runtime");
 
 /**
- * adapter パッケージ(`framework/adapters/*`。PostgREST など、DB への接続の方式ごとに 1 つ)の置き場。
+ * adapter パッケージ(`framework/adapters/*` と、コピーの `@kaninabe/adapter-*`。PostgREST など、DB への接続の方式ごとに 1 つ)の置き場。
  *
  * 製品の層ではなく、runtime の層でもない。**製品の infrastructure と composition だけが引ける**(DB への配線は
  * そこにしか無い)。domain・operation・components・app からは引けない —— 既定の disallow に任せ、
  * 許す側(`BOUNDARY_POLICIES`)に足さないことで閉じる。`partialMatch: false` の理由は {@link PACKAGE} と同じ。
  */
-const ADAPTERS = `${ANY_PREFIX}framework/adapters/*`;
+const ADAPTERS = frameworkPackagePattern("adapters");
 
 /**
  * **サーバー側の実体を持つ層**(`runtime-infrastructure`)に畳むフォルダ。
@@ -168,7 +205,7 @@ export function lintConfigBoundaryElement() {
   return {
     type: LINT_CONFIG_ELEMENT,
     partialMatch: false,
-    pattern: [`${ANY_PREFIX}framework/lint-config/src`, `${ANY_PREFIX}framework/lint-config/src/**`],
+    pattern: [`${frameworkPackagePattern("lintConfig")}/src`, `${frameworkPackagePattern("lintConfig")}/src/**`],
   };
 }
 

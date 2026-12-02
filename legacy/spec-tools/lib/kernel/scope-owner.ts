@@ -21,14 +21,26 @@ export interface ScopeOwner {
 }
 
 /**
+ * 不在の指摘に付く印: 仕様の持ち主に、その test case が書いた `needs`(あれば)を載せたもの(ADR-0021)。
+ *
+ * `ScopeOwner` は持ち主の一覧・`implemented` に書ける id・生成の持ち主の印と共有する語なので、`needs` で広げず別の型にする。
+ * `needs` は印に載るだけで、印を作らない(印の有無を決めるのは検査が `absentFor` を呼ぶかどうか)。
+ */
+export interface AbsenceMark extends ScopeOwner {
+  readonly needs?: readonly string[];
+}
+
+/**
  * 不在の指摘に、範囲の持ち主の印を付ける(印を書く唯一の入口)。
  *
  * @param owner 不在を名指している仕様の持ち主
  * @param finding 不在の指摘(error)
+ * @param needs その test case が書いた `needs`(あれば。空の並びは載せない)
  * @returns 印つきの指摘(元は変えない)
  */
-export function absentFor(owner: ScopeOwner, finding: Finding): Finding {
-  return { ...finding, absentFor: { kind: owner.kind, id: owner.id } };
+export function absentFor(owner: ScopeOwner, finding: Finding, needs: readonly string[] = []): Finding {
+  const mark: AbsenceMark = needs.length === 0 ? { kind: owner.kind, id: owner.id } : { kind: owner.kind, id: owner.id, needs: [...needs] };
+  return { ...finding, absentFor: mark };
 }
 
 /** 支えを使う側の鍵。`id` が無ければその種類の持ち主ならどれでも、あれば特定の持ち主(カタログ 1 枚など)だけ。 */

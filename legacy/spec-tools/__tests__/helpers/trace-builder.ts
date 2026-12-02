@@ -120,6 +120,8 @@ export function testCase(init: {
   covers?: readonly CoverageClass[];
   /** 成功として通したロール(A7 のロール義務の判定に使う)。 */
   byRole?: string;
+  /** 入口のあとに実装を走らせるカタログ(ADR-0021 の `needs`)。省略すると `needs` を持たない test case になる。 */
+  needs?: readonly string[];
   /** Finding の location.file。省略時は汎用のダミー。 */
   file?: string;
 }): ActionTestCase {
@@ -130,6 +132,7 @@ export function testCase(init: {
     specIds: init.specIds ?? ['entry.submit'],
     ...(init.covers === undefined ? {} : { covers: init.covers }),
     ...(init.byRole === undefined ? {} : { byRole: init.byRole }),
+    ...(init.needs === undefined ? {} : { needs: init.needs }),
     implementation: {
       raw: init.implementation,
       file: init.implementation.slice(0, sep),

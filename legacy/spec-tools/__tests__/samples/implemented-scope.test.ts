@@ -546,3 +546,109 @@ describe('題材 expenses: 応用の参照の呼び出しの不在と、不変�
     }
   }, SLOW);
 });
+
+describe('test case の needs(ADR-0021): 題材 library の生成の後の木に通す', () => {
+  /** `needs` を書く test case の持ち主(操作)と test case。 */
+  const OWNER = 'hold-cancel-action';
+  const WAITING_TC = 'TC-HOLD-CANCEL-001';
+  const TYPO_TC = 'TC-HOLD-CANCEL-002';
+  const ACTION_SPEC = 'docs/specs/backend/actions/hold/cancel.md';
+  let tree: Tree;
+
+  /** test case の `implementation` の行の後ろに `needs` を足す。 */
+  function addNeeds(tcId: string, needs: string): void {
+    edit(tree, ACTION_SPEC, (text) => {
+      const lines = text.split('\n');
+      const start = lines.findIndex((line) => line.includes(`id: ${tcId}`));
+      const impl = lines.findIndex((line, index) => index > start && line.trimStart().startsWith('implementation:'));
+      if (start < 0 || impl < 0) throw new Error(`${tcId} が ${ACTION_SPEC} に見つかりません`);
+      lines.splice(impl + 1, 0, `    needs: ${needs}`);
+      return lines.join('\n');
+    });
+  }
+
+  const verifyCli = (args: readonly string[]) => runToolCli(cliPath('verify-docs.ts'), TOOL_TREE, ['--root', tree.root, ...args]);
+  const waitingOf = (findings: readonly Finding[]): readonly Finding[] => findings.filter((finding) => finding.counterexample?.['test_case'] === WAITING_TC);
+
+  beforeAll(async () => {
+    tree = await openTree('library');
+    trees.push(tree);
+    addNeeds(WAITING_TC, '[job-catalog]');
+    addNeeds(TYPO_TC, '[job-catlog]');
+  }, SLOW);
+
+  it('範囲を宣言した製品: needs のカタログが範囲の外なら、その test case の不在の指摘は外れ、件数と内訳に出る', async () => {
+    declare(tree, ['implemented:', `  - ${OWNER}`]);
+
+    const { result } = await verifyAll(tree);
+    const waiting = waitingOf(result.relieved);
+
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting.every((finding) => finding.absentFor?.id === OWNER && finding.absentFor.needs?.join() === 'job-catalog')).toBe(true);
+    expect(waitingOf(result.findings).filter((finding) => finding.verifier === 'A6')).toEqual([]);
+    expect(result.scopeReport?.excused?.count).toBe(waiting.length);
+    expect(result.scopeReport?.excused?.rows).toContainEqual({ tc: WAITING_TC, ids: ['job-catalog'] });
+  }, SLOW);
+
+  it('needs を書かない test case は、同じ持ち主でも免除されず残る(免除はその test case の needs だけ)', async () => {
+    declare(tree, ['implemented:', `  - ${OWNER}`]);
+
+    const { result } = await verifyAll(tree);
+
+    expect(result.findings.some((finding) => finding.verifier === 'A6' && finding.counterexample?.['test_case'] === 'TC-HOLD-CANCEL-003')).toBe(true);
+  }, SLOW);
+
+  it('needs のカタログを宣言すると免除は切れ、指摘は戻る(件数は 0)', async () => {
+    declare(tree, ['implemented:', `  - ${OWNER}`, '  - job-catalog']);
+
+    const { result } = await verifyAll(tree);
+
+    expect(waitingOf(result.findings).some((finding) => finding.verifier === 'A6')).toBe(true);
+    expect(result.scopeReport?.excused).toEqual({ count: 0, rows: [] });
+  }, SLOW);
+
+  it('宣言が無い製品: 何も外れず、報告も無い。P15 は回り、綴り違いの id は error になる(印を持たない)', async () => {
+    declare(tree, null);
+
+    const { result } = await verifyAll(tree);
+    const p15 = result.findings.filter((finding) => finding.verifier === 'P15');
+
+    expect(result.scopeReport).toBeNull();
+    expect(result.relieved).toEqual([]);
+    expect(p15.map((finding) => finding.message)).toEqual([`${TYPO_TC} の needs の job-catlog は実装の範囲の持ち主ではありません`]);
+    expect(p15.every((finding) => finding.severity === 'error' && finding.absentFor === undefined)).toBe(true);
+    expect(waitingOf(result.findings).some((finding) => finding.verifier === 'A6')).toBe(true);
+  }, SLOW);
+
+  it('範囲を宣言しても P15 の綴り違いは外れない', async () => {
+    declare(tree, ['implemented: []']);
+
+    const { result } = await verifyAll(tree);
+
+    expect(result.findings.filter((finding) => finding.verifier === 'P15')).toHaveLength(1);
+  }, SLOW);
+
+  it('CLI: 件数は既定の行に出て id は出ない。内訳は --list-out-of-scope のときだけ出る。宣言が無ければ件数も出ない', () => {
+    declare(tree, ['implemented:', `  - ${OWNER}`]);
+    const quiet = verifyCli([]);
+    const named = verifyCli(['--list-out-of-scope']);
+    declare(tree, null);
+    const none = verifyCli([]);
+
+    expect(quiet.stdout).toMatch(/needs で待っている test: [1-9]\d* 件/u);
+    expect(quiet.stdout).not.toContain(WAITING_TC);
+    expect(quiet.stdout).not.toContain('→');
+    expect(named.stdout).toContain(`${WAITING_TC} → job-catalog`);
+    expect(none.stdout).not.toContain('needs で待っている test');
+  }, SLOW);
+
+  it('実装の木を走査できない構成: 件数の 0 ではなく未判定と出る', () => {
+    declare(tree, ['implemented:', `  - ${OWNER}`]);
+    rmSync(path.join(tree.root, tree.run.roots.app ?? 'app'), { recursive: true, force: true });
+
+    const out = verifyCli([]).stdout;
+
+    expect(out).toContain('needs で待っている test は未判定(実装の木を走査できませんでした)');
+    expect(out).not.toMatch(/needs で待っている test: \d+ 件/u);
+  }, SLOW);
+});

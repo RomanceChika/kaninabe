@@ -98,7 +98,8 @@ if (gates.length === 0) stop(['認証フローの仕様の関門が 0 件です�
 
 // 実装の範囲(`implemented`): verify と同じ仕分けを、verify と同じ持ち主の一覧(上の `universe`。全部の仕様から読んだもの)で行う。範囲の外の持ち主の「無い」だけが外れ、
 // 宣言していない実ルートや範囲の中の不在は赤のまま。関所は持ち主の一覧を自作しない(部分的な一覧は、同じ宣言に対して verify と答えが食い違う)。
-const inScopeOnly = (findings: readonly Finding[]): Finding[] => findingsInScope(findings, implemented, universe);
+// 関所の指摘は `needs` を持たない(印に `needs` を載せるのは test の突合だけ)ので、`needs` の材料は空の読めなかった種類で足りる。
+const inScopeOnly = (findings: readonly Finding[]): Finding[] => findingsInScope(findings, implemented, universe, { uses, unloaded: [] });
 const errors = inScopeOnly(implementationRouteFindings(loaded.model.screens, app, { roots, layout }, gates)).filter((finding) => finding.severity === 'error');
 if (errors.length > 0) stop(['宣言していない画面、または実ルートの無い画面があります。ビルドを止めます', ...errors.map(lineOf)]);
 

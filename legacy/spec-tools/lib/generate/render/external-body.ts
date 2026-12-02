@@ -19,6 +19,7 @@ import { cell, markdownTable, withLabel } from '../../gen-kit/state-machine-tabl
 import { specPath } from '../../model/product/paths.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { inboundRouteFileOf } from './code-inbound-route.js';
+import { specIdsCell } from './test-case-cell.js';
 
 /** 差し込み先(リポジトリルート相対)。 */
 export function externalFile(roots: ProductRoots): string {
@@ -135,7 +136,7 @@ function testCaseSection(catalog: ExternalCatalogSpec): string {
     cell(testCase.id),
     cell(testCase.type),
     cell((testCase.covers ?? []).join(', ')),
-    cell(testCase.specIds.join(', ')),
+    specIdsCell(testCase),
     cell(`\`${testCase.implementation.raw}\``),
   ]);
   return [

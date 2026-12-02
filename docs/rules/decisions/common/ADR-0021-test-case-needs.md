@@ -90,6 +90,7 @@ test_cases:
 2. **ANY。** 印のついた不在の指摘は、**自分の持ち主**が範囲の外にあるとき(これまでどおり)、**または `needs` のどれか 1 つ**が「P15 の検証を通ったカタログで、宣言されていない」ときに外れる。
 3. **`needs` は印を作らない。** 持ち主が `null` の test case(仕組み自身の台帳、Z1 が `null` に上書きした保証台帳の行)は印を持たないので、`needs` があっても外れない。印は `checkTestCaseTrace` が付け、`absentFor()` だけが書く(`needs` はその印に載せるだけで、印の有無を決めない)。
 4. **P15 が error にする id は免除しない。** 仕分けが「範囲の外」と数えるのは、P15 と同じ検証を通った id だけである: 上の 4 つのカタログのどれかで、持ち主の一覧にあり、その種類が `uses` にあって読めており、その test case 自身の持ち主ではない。持ち主の一覧に実在する id でも、4 つのカタログでないもの(範囲の外の表や操作など)は免除せず、待っている件数(D5)にも入れない。P15 の判定と仕分けの判定は 1 つの関数(`eligibleNeed`)を共有し、第 2 の判定を持たない。P15 が赤のとき、免除と件数が規則から外れることは無い。
+   印の持ち主が持ち主の一覧に無い指摘は、`needs` でも外さない(仕分けの ⑤ と同じ厳しい側)。
 5. **推移しない。** `needs: [B]` が見るのは B が宣言されているかだけで、B の test case が何を `needs` に書いているかは辿らない。走らせるカタログは全部書く。
 6. **`implemented` が無ければ効かない。** 宣言が無い(`declared: false`)とは「全部が範囲の中」であり、`needs` は何も免除しない(形は P15 が見る)。
 7. **免除は自然に切れる。** 自分の持ち主と、`needs` に書いたカタログのすべてが宣言されると、その test case はまた求められる。切るための操作も、更新するための操作も無い。
@@ -99,7 +100,7 @@ test_cases:
 ```ts
 // eligibleNeed: P15 が error にしない id だけを真にする(4 つのカタログ・一覧にある・uses にあり読めている・自分自身でない)
 const outOfScope = (id: string) => eligibleNeed(id, mark) && !declared.has(id);
-relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)) || (mark.needs ?? []).some(outOfScope));
+relieve = mark !== undefined && known.has(key(mark)) && (!declared.has(mark.id) || (mark.needs ?? []).some(outOfScope));
 ```
 
 - 印の型は `ScopeOwner` を広げず、別の型(`AbsenceMark`)で `needs` を持たせる。

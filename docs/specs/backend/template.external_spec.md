@@ -64,6 +64,7 @@ integrations:                        # 外部連携の全数
   #   summary: "{何を受け取る口かを 1 行で}"
 
 test_cases: []                       # 任意。書けば X4 が @tc と突合する(他カタログと同じ形)
+  # needs: [job-catalog]   # 任意。入口のあとに別のカタログの実装も走らせる test case だけが書く（job-catalog | notification-catalog | auth-flow | external-catalog。書き方は action-spec-writing.md §needs）
 ---
 
 <!--

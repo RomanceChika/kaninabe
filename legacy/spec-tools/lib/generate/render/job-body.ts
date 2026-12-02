@@ -16,6 +16,7 @@ import { emittedBy } from '../../job/emits.js';
 import { cell, markdownTable } from '../../gen-kit/state-machine-table.js';
 import { specPath } from '../../model/product/paths.js';
 import type { ProductRoots } from '../../model/product/types.js';
+import { specIdsCell } from './test-case-cell.js';
 
 /** 差し込み先(リポジトリルート相対)。 */
 export function jobsFile(roots: ProductRoots): string {
@@ -148,7 +149,7 @@ function testCaseSection(catalog: JobCatalogSpec): string {
     cell(testCase.id),
     cell(testCase.type),
     cell((testCase.covers ?? []).join(', ')),
-    cell(testCase.specIds.join(', ')),
+    specIdsCell(testCase),
     cell(`\`${testCase.implementation.raw}\``),
   ]);
   return ['### テストケース', '', markdownTable(['ID', 'type', 'covers', 'spec_ids', 'implementation'], rows)].join('\n');

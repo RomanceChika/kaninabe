@@ -400,6 +400,8 @@ const FORM_TESTID = itemDetailTestIds['body.center.loan_form'];
 
 `action_spec` / `query_spec` と同形式であり、`@tc` の突合も同じ規則で行う（[action-spec-writing.md](../../../backend/specification/standards/action-spec-writing.md) §test_cases が正）。テストケース ID は**全仕様を通じて一意**であり、一意性は台帳を見る A9 が検査する。
 
+任意の鍵 `needs`(画面の test が、入口のあとに別のカタログ〔`job-catalog` / `notification-catalog` / `auth-flow` / `external-catalog`〕の実装も走らせるとき、そのカタログを名指す)の書き方は [action-spec-writing.md](../../../backend/specification/standards/action-spec-writing.md) §needs が正である。test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは S0 の error になる。
+
 - **形式は他の仕様と同じ**である（`id` / `type` / `covers` / `spec_ids` / `implementation` が必須）。テストケース ID は `TC-SCREEN-{画面名を大文字にしたもの}-{NNN}` とする（`TC-SCREEN-ITEM_DETAIL-001`。画面名の区切りはアンダースコアのまま残す — ID の形式が 3 つの部分で固定されているため）。
 - **`implementation` が指すのは screenTest** である（`app/src/app/__screens__/{screen-name}.test.tsx::{テスト名}`）。書き方の正は [screen-test.md](../../system/standards/conventions/screen-test.md)。
 - **`spec_ids` に書けるのは値域**である（S8 が実在を検査する）。

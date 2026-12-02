@@ -12,6 +12,10 @@ import { makeFinding, type Finding } from '../../../lib/kernel/finding.js';
 import { absentFor, type ScopeOwner } from '../../../lib/kernel/scope-owner.js';
 import type { ProductImplemented } from '../../../lib/model/product/implemented.js';
 import { findingsInScope } from '../../../lib/scope/partition.js';
+import { ALL_USES } from '../../helpers/needs-fixture.js';
+
+/** `needs` の材料(この test の指摘は `needs` を持たない)。 */
+const NEED_ENV = { uses: ALL_USES, unloaded: [] } as const;
 
 const ACTION: ScopeOwner = { kind: 'action', id: 'hold-cancel-action' };
 const OTHER_ACTION: ScopeOwner = { kind: 'action', id: 'loan-checkout-action' };
@@ -36,17 +40,17 @@ describe('関所の仕分け(findingsInScope)は verify の仕分けと同じ答
   const all = [absent(ACTION), absent(OTHER_ACTION), absent(USECASE), absent(SCREEN), absent(AUTH), absent(GHOST), plain];
 
   it('範囲の外の操作の持ち主の error は外れる(関所が操作を知らない一覧で仕分けて、赤のまま残さない)', () => {
-    const kept = findingsInScope([absent(ACTION), absent(OTHER_ACTION)], only(OTHER_ACTION.id), UNIVERSE);
+    const kept = findingsInScope([absent(ACTION), absent(OTHER_ACTION)], only(OTHER_ACTION.id), UNIVERSE, NEED_ENV);
 
     expect(messages(kept)).toEqual([`${OTHER_ACTION.id} の実ルートがありません`]);
   });
 
   it('範囲の外のユースケースの持ち主の error は外れる', () => {
-    expect(findingsInScope([absent(USECASE)], only(SCREEN.id), UNIVERSE)).toEqual([]);
+    expect(findingsInScope([absent(USECASE)], only(SCREEN.id), UNIVERSE, NEED_ENV)).toEqual([]);
   });
 
   it('範囲の中の持ち主・印の無い指摘・一覧に無い持ち主の指摘は残り、宣言が無ければ全部残る', () => {
-    expect(messages(findingsInScope([absent(ACTION), plain, absent(GHOST)], only(ACTION.id), UNIVERSE))).toEqual([`${ACTION.id} の実ルートがありません`, plain.message, `${GHOST.id} の実ルートがありません`]);
-    expect(findingsInScope(all, NOT_DECLARED, UNIVERSE)).toHaveLength(all.length);
+    expect(messages(findingsInScope([absent(ACTION), plain, absent(GHOST)], only(ACTION.id), UNIVERSE, NEED_ENV))).toEqual([`${ACTION.id} の実ルートがありません`, plain.message, `${GHOST.id} の実ルートがありません`]);
+    expect(findingsInScope(all, NOT_DECLARED, UNIVERSE, NEED_ENV)).toHaveLength(all.length);
   });
 });

@@ -26,6 +26,12 @@ const COVERS_SUGGESTION =
  */
 export const TC_ID = /^TC-[A-Z0-9_]+-[A-Z0-9_]+-\d{3,}$/;
 
+/**
+ * test case に書ける鍵(閉じた集合。ADR-0021 D8)。`test_cases` の形は仕様種をまたいで同じなので、この 1 箇所が全仕様種の正である。
+ * 綴りの違う鍵(`need` / `requires` など)を黙って捨てると、書いたつもりの宣言が静かに効かなくなる。
+ */
+const TEST_CASE_KEYS = ['id', 'type', 'covers', 'by_role', 'spec_ids', 'needs', 'implementation'] as const;
+
 const TEST_CASES_SUGGESTION =
   'test_cases に "- id / type / covers / spec_ids / implementation" を持つ要素を 1 つ以上並べる(template.action_spec.md 参照)';
 
@@ -98,6 +104,11 @@ export function parseTestCases(root: YamlReader, reporter: SpecReporter): readon
 /** test_cases の 1 要素を読む。必須項目が欠けていれば null。 */
 function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter): ActionTestCase | null {
   const id = reader.requiredString('id', 'id を "TC-{AGGREGATE}-{EVENT}-{NNN}" 形式で書く');
+  reader.rejectUnknownKeys(
+    TEST_CASE_KEYS,
+    `テストケース ${id ?? `test_cases[${index}]`}`,
+    `書けるのは ${TEST_CASE_KEYS.join(' / ')} だけ。綴りを直すか、鍵を消す(action-spec-writing.md §test_cases)`,
+  );
   const type = parseType(reader, index, id, reporter);
   const specIds = reader.requiredStringList(
     'spec_ids',
@@ -106,6 +117,7 @@ function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter
   );
   const implementation = parseImplementation(reader, index, id, reporter);
   const covers = parseCovers(reader, index, id, reporter);
+  const needs = parseNeeds(reader, id, reporter);
   const byRole = reader.optionalString(
     'by_role',
     'by_role にこのケースが成功として通したロール ID を書く(covers に success を持つケースだけ)',
@@ -126,6 +138,7 @@ function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter
     specIds,
     ...(covers === null ? {} : { covers }),
     ...(byRole === undefined ? {} : { byRole }),
+    ...(needs === null ? {} : { needs }),
     implementation,
     location: reporter.location(pointer(index, id)),
   };
@@ -172,6 +185,35 @@ function parseCovers(
     });
   }
   return classes.length === 0 ? null : classes;
+}
+
+const NEEDS_SUGGESTION =
+  'needs に、入口のあとに実装を走らせるカタログの id を 1 つ以上並べる(job-catalog / notification-catalog / auth-flow / external-catalog。action-spec-writing.md §needs)';
+
+/**
+ * `needs`(任意)を持ち主の id の並びとして読む。中身の検証(持ち主の一覧にあるか・書ける種類か)は P15 が見る。
+ *
+ * 空の並び・並びでない値・文字列でない要素・重複は error にし、読めた分だけを載せず**全部載せない**(部分的に読めた `needs` で
+ * 免除を効かせない = 免除が効かない側に倒す)。test case 自体は、`needs` 以外が正しければ読めたまま残る。
+ *
+ * @returns 読めた id の並び。書かれていない・読めない場合は null(test case に `needs` を持たせない)
+ */
+function parseNeeds(reader: YamlReader, id: string | null, reporter: SpecReporter): readonly string[] | null {
+  if (!reader.has('needs')) return null;
+  const written = reader.raw('needs');
+  const values = reader.requiredStringList('needs', NEEDS_SUGGESTION, false);
+  if (values === null) return null;
+  if (Array.isArray(written) && values.length !== written.length) return null;
+  const seen = new Set<string>();
+  const duplicates = values.filter((value) => (seen.has(value) ? true : (seen.add(value), false)));
+  if (duplicates.length === 0) return values;
+  reporter.error(
+    reader.pointer('needs'),
+    `テストケース ${id ?? '(id 不明)'} の needs に ${[...new Set(duplicates)].join(', ')} が重複しています`,
+    'needs の同じ id を 1 つにする',
+    { id: id ?? '' },
+  );
+  return null;
 }
 
 /** type を値域として読む。 */

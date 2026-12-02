@@ -22,6 +22,10 @@ import { buildTcRegistry } from '../../../lib/testcase/registry.js';
 import { jobModel } from '../../helpers/job-builder.js';
 import { notificationModel } from '../../helpers/notification-builder.js';
 import { scanResult } from '../../helpers/trace-builder.js';
+import { ALL_USES } from '../../helpers/needs-fixture.js';
+
+/** `needs` の材料(この test の指摘は `needs` を持たない)。 */
+const NEED_ENV = { uses: ALL_USES, unloaded: [] } as const;
 
 const ROOM_CREATE: ScopeOwner = { kind: 'action', id: 'room-create-action' };
 const ROOM_DELETE: ScopeOwner = { kind: 'action', id: 'room-delete-action' };
@@ -55,7 +59,7 @@ describe('宣言が無い: 何も変わらない', () => {
   it('入力と同じ内容が返り、報告は無い(印つきの error も残る)', () => {
     const findings = [tagged(ROOM_CREATE, 'TC-1'), untagged('V3', '食い違い'), tagged(BOOKING_CREATE, 'TC-2')];
 
-    const result = partitionByScope(findings, NOT_DECLARED, UNIVERSE);
+    const result = partitionByScope(findings, NOT_DECLARED, UNIVERSE, NEED_ENV);
 
     expect(result.kept).toEqual(findings);
     expect(result.relieved).toEqual([]);
@@ -72,14 +76,14 @@ describe('implemented: [] — 何も範囲に入れない', () => {
     const moved2 = tagged(ROOM_CREATE, 'TC-2');
     const moved3 = tagged(BOOKING_LIST, 'TC-3');
 
-    const result = partitionByScope([kept1, moved1, kept2, moved2, moved3, kept3], NOTHING, UNIVERSE);
+    const result = partitionByScope([kept1, moved1, kept2, moved2, moved3, kept3], NOTHING, UNIVERSE, NEED_ENV);
 
     expect(result.kept).toEqual([kept1, kept2, kept3]);
     expect(result.relieved).toEqual([moved1, moved2, moved3]);
   });
 
   it('報告は、範囲の外の仕様の数を種類ごとに数え(指摘が無い仕様も含める)、外した指摘の件数を持つ', () => {
-    const result = partitionByScope([tagged(ROOM_CREATE, 'TC-1'), tagged(ROOM_CREATE, 'TC-2'), tagged(BOOKING_LIST, 'TC-3')], NOTHING, UNIVERSE);
+    const result = partitionByScope([tagged(ROOM_CREATE, 'TC-1'), tagged(ROOM_CREATE, 'TC-2'), tagged(BOOKING_LIST, 'TC-3')], NOTHING, UNIVERSE, NEED_ENV);
 
     expect(result.report).not.toBeNull();
     expect(result.report?.declared).toBe(0);
@@ -90,7 +94,7 @@ describe('implemented: [] — 何も範囲に入れない', () => {
   });
 
   it('外す指摘が 0 件でも、宣言があれば報告は出る(範囲の外にある仕様を毎回見せる)', () => {
-    const result = partitionByScope([untagged('V3', '食い違い')], NOTHING, UNIVERSE);
+    const result = partitionByScope([untagged('V3', '食い違い')], NOTHING, UNIVERSE, NEED_ENV);
 
     expect(result.relieved).toEqual([]);
     expect(result.report?.relieved).toBe(0);
@@ -103,7 +107,7 @@ describe('範囲の中の持ち主の error は残る', () => {
     const inScope = tagged(ROOM_CREATE, 'TC-1');
     const outOfScope = tagged(BOOKING_CREATE, 'TC-2');
 
-    const result = partitionByScope([inScope, outOfScope], { declared: true, ids: ['room-create-action'] }, UNIVERSE);
+    const result = partitionByScope([inScope, outOfScope], { declared: true, ids: ['room-create-action'] }, UNIVERSE, NEED_ENV);
 
     expect(result.kept).toEqual([inScope]);
     expect(result.relieved).toEqual([outOfScope]);
@@ -114,7 +118,7 @@ describe('範囲の中の持ち主の error は残る', () => {
   it('全部の id を列挙すれば、何も移らない(宣言なしと同じ指摘の並びになる)', () => {
     const findings = [tagged(ROOM_CREATE, 'TC-1'), untagged('V3', '食い違い'), tagged(BOOKING_LIST, 'TC-3')];
 
-    const result = partitionByScope(findings, { declared: true, ids: UNIVERSE.map((owner) => owner.id) }, UNIVERSE);
+    const result = partitionByScope(findings, { declared: true, ids: UNIVERSE.map((owner) => owner.id) }, UNIVERSE, NEED_ENV);
 
     expect(result.kept).toEqual(findings);
     expect(result.relieved).toEqual([]);
@@ -126,20 +130,20 @@ describe('印の付け間違いと、一覧に無い持ち主は、免除に倒�
   it('warning に印が付いていたら throw する(範囲の外でも・中でも)', () => {
     const warning: Finding = { ...makeFinding('A6', { severity: 'warning', message: '警告', location: { file: 'x.md' }, suggestion: '直す' }), absentFor: ROOM_CREATE };
 
-    expect(() => partitionByScope([warning], NOTHING, UNIVERSE)).toThrow();
-    expect(() => partitionByScope([warning], { declared: true, ids: ['room-create-action'] }, UNIVERSE)).toThrow();
+    expect(() => partitionByScope([warning], NOTHING, UNIVERSE, NEED_ENV)).toThrow();
+    expect(() => partitionByScope([warning], { declared: true, ids: ['room-create-action'] }, UNIVERSE, NEED_ENV)).toThrow();
   });
 
   it('宣言が無いときも、warning の印は throw する(付け間違いは範囲の宣言に依らず見つける。宣言の無い製品で黙って通り、宣言した日に初めて落ちる形を作らない)', () => {
     const warning: Finding = { ...makeFinding('A6', { severity: 'warning', message: '警告', location: { file: 'x.md' }, suggestion: '直す' }), absentFor: ROOM_CREATE };
 
-    expect(() => partitionByScope([warning], NOT_DECLARED, UNIVERSE)).toThrow();
+    expect(() => partitionByScope([warning], NOT_DECLARED, UNIVERSE, NEED_ENV)).toThrow();
   });
 
   it('印の持ち主が持ち主の一覧に無ければ、範囲の外とは扱わず残す', () => {
     const stray = tagged({ kind: 'action', id: 'ghost-action' }, 'TC-404');
 
-    const result = partitionByScope([stray], NOTHING, UNIVERSE);
+    const result = partitionByScope([stray], NOTHING, UNIVERSE, NEED_ENV);
 
     expect(result.kept).toEqual([stray]);
     expect(result.relieved).toEqual([]);
@@ -162,28 +166,28 @@ describe('J8 / N3 の不在の指摘の仕分け(持ち主はカタログの id)
   });
 
   it('job-catalog を宣言していなければ J8 は移る(N3 は宣言した別のカタログと関係なく、自分の持ち主で決まる)', () => {
-    const result = partitionByScope([...j8, ...n3], { declared: true, ids: ['notification-catalog'] }, CATALOGS);
+    const result = partitionByScope([...j8, ...n3], { declared: true, ids: ['notification-catalog'] }, CATALOGS, NEED_ENV);
 
     expect(result.relieved).toEqual(j8);
     expect(result.kept).toEqual(n3);
   });
 
   it('job-catalog / notification-catalog を宣言すれば、それぞれ残る', () => {
-    const result = partitionByScope([...j8, ...n3], { declared: true, ids: ['job-catalog', 'notification-catalog'] }, CATALOGS);
+    const result = partitionByScope([...j8, ...n3], { declared: true, ids: ['job-catalog', 'notification-catalog'] }, CATALOGS, NEED_ENV);
 
     expect(result.kept).toEqual([...j8, ...n3]);
     expect(result.relieved).toEqual([]);
   });
 
   it('宣言が無ければ(declared: false)全部残る', () => {
-    const result = partitionByScope([...j8, ...n3], NOT_DECLARED, CATALOGS);
+    const result = partitionByScope([...j8, ...n3], NOT_DECLARED, CATALOGS, NEED_ENV);
 
     expect(result.kept).toEqual([...j8, ...n3]);
     expect(result.relieved).toEqual([]);
   });
 
   it('持ち主の一覧に通知カタログが無ければ(読めなかった・採っていない)、N3 は範囲の外とは扱わず残す', () => {
-    const result = partitionByScope([...n3], NOTHING, [...UNIVERSE, JOB_CATALOG]);
+    const result = partitionByScope([...n3], NOTHING, [...UNIVERSE, JOB_CATALOG], NEED_ENV);
 
     expect(result.kept).toEqual(n3);
     expect(result.relieved).toEqual([]);

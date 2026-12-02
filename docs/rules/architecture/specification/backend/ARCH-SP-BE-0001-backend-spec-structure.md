@@ -516,6 +516,9 @@ invariant_spec であり、**data_table はどれも再定義しない**（PRIN-
   （2026-09-09 に 3 表で実測した穴。T3 が無かったため「実在しないテスト名を指す宣言」が緑で通っていた）。
   突合テスト側も期待表（`data-table-expectations.ts`）のキー全部に掛かっていることを
   自分で確かめる（表を足して `it` を書き忘れると、そのテスト自身が落ちる）。
+- **MAY**: test case は任意の鍵 `needs`(入口のあとに別のカタログ〔`job-catalog` / `notification-catalog` / `auth-flow` / `external-catalog`〕の実装も走らせるとき、そのカタログを名指す)を持てる。書き方は
+  [action-spec-writing.md](../../../process/backend/specification/standards/action-spec-writing.md) §needs が正である。
+  test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは T0 の error になる。
 
 #### 表の DDL は生成物であり、導出 CHECK の名前は 4 語に固定する
 

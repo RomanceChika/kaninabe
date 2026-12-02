@@ -38,6 +38,7 @@ const NEVER_TAGGED: readonly string[] = [
   'targets/vercel/job/j2-schedule-parity.ts', // 登録の食い違い(宣言した口が vercel.json に無い)は「あるが食い違う」
   'trace/verifiers/a6-orphans.ts', // 孤児と @tc の重複は「不在」ではない
   'guarantee/verifiers/z3-framework-scan.ts', // 仕組み自身の台帳(持ち主 null)
+  'scope/verifiers/p15-test-case-needs.ts', // `needs` の形の検査(ADR-0021)。error だが印を持たず、範囲では外れない(綴り違いを範囲の宣言の前に見つけるため)
 ];
 
 /** `lib` の下の `.ts` の全部(`lib` からの相対パス)。 */

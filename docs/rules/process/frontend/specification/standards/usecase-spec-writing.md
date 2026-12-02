@@ -45,6 +45,8 @@ decisions: [ADR-0011]
 | `accept` | — | **warning の理由つき受け入れ**。1 要素は `reason` + `metric`（予算超過 = Y5）か `invariant`（実行しない不変条件 = Y10。id の実在は Y1 が見る）の**どちらか一方**。両方は書けない |
 | `test_cases` | ✓ | 複合 RPC の突合テストの宣言。action_spec と同じ形式。保存点 1 つにつき「署名の実在」「本文の一致」の 2 件以上(Y9)。**`AUTO-GENERATED:usecase-eq-tests` の印の中は生成物**(保存点の一致の証明の宣言 `TC-EQ-UC_{名前}-{番号}`。束 ⑳-5a2)—— 手で書く行は印の外に置く |
 
+`test_cases` の各行は、任意の鍵 `needs`(入口のあとに別のカタログの実装も走らせるとき、そのカタログを名指す)を持てる。書き方は [action-spec-writing.md](../../../backend/specification/standards/action-spec-writing.md) §needs が正で、test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは Y0 の error になる。
+
 **書けないもの(ADR-0011 §2)**: ガード式・権限（`by` 相当）・必須/任意の宣言・不変条件。これらはすべて `steps[].op` が接地するドメイン仕様（state_spec / access_spec / entity_spec）の側にあり、ユースケース仕様に書き写さない。
 
 ### `steps[].op` の書き方

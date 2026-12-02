@@ -12,7 +12,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { checkTestCaseTrace } from '../../../lib/testcase/index.js';
-import type { ScopeOwner } from '../../../lib/kernel/scope-owner.js';
+import { makeFinding } from '../../../lib/kernel/finding.js';
+import { absentFor, type ScopeOwner } from '../../../lib/kernel/scope-owner.js';
 import type { TcRegistryEntry, TestAnnotation } from '../../../lib/testcase/types.js';
 
 /** 範囲の外にある持ち主(題材 rooms の操作)。 */
@@ -133,5 +134,57 @@ describe('owner が null の呼び出し(仕組み自身の台帳)は免除さ�
 
     expect(findings.length).toBeGreaterThan(0);
     for (const finding of findings) expect(finding.absentFor).toBeUndefined();
+  });
+});
+
+describe('needs(ADR-0021): 印に needs を載せるのは、印を付ける場面(純粋な不在 + 持ち主あり)だけ', () => {
+  const NEEDING: TcRegistryEntry = { ...ENTRY, needs: ['job-catalog', 'notification-catalog'] } as TcRegistryEntry;
+
+  it('テストファイルが無く、@tc もどこにも無い: 印に needs が載る(持ち主はそのまま)', () => {
+    const findings = checkTestCaseTrace(NEEDING, [], WITHOUT_FILE, 'A6', OWNER);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.absentFor).toEqual({ ...OWNER, needs: ['job-catalog', 'notification-catalog'] });
+  });
+
+  it('テストファイルは実在するが、@tc がどこにも無い: 印に needs が載る', () => {
+    expect(checkTestCaseTrace(NEEDING, [], WITH_FILE, 'A6', OWNER)[0]?.absentFor).toEqual({
+      ...OWNER,
+      needs: ['job-catalog', 'notification-catalog'],
+    });
+  });
+
+  it('needs を持たないエントリの印は、これまでと同じ形(needs の鍵を持たない)', () => {
+    const mark = checkTestCaseTrace(ENTRY, [], WITHOUT_FILE, 'A6', OWNER)[0]?.absentFor;
+
+    expect(mark).toEqual(OWNER);
+    expect(mark !== undefined && 'needs' in mark).toBe(false);
+  });
+
+  it.each([
+    ['@tc が別のファイルにある', [annotation({ file: 'app/src/operation/__tests__/room/other.test.ts' })], WITH_FILE],
+    ['テスト名が食い違う', [annotation({ testName: '別の名前' })], WITH_FILE],
+    ['spec_ids が食い違う', [annotation({ specIds: ['room-update'] })], WITH_FILE],
+  ] as const)('%s: needs があっても印は付かない(純粋な不在だけが免除の対象)', (_label, annotations, files) => {
+    const findings = checkTestCaseTrace(NEEDING, annotations, files, 'A6', OWNER);
+
+    expect(findings.length).toBeGreaterThan(0);
+    for (const finding of findings) expect(finding.absentFor).toBeUndefined();
+  });
+
+  it('持ち主が null の呼び出し(仕組み自身の台帳)は、needs があっても印を作らない', () => {
+    for (const files of [WITHOUT_FILE, WITH_FILE]) {
+      const findings = checkTestCaseTrace(NEEDING, [], files, 'Z3', null);
+
+      expect(findings.length).toBeGreaterThan(0);
+      for (const finding of findings) expect(finding.absentFor).toBeUndefined();
+    }
+  });
+
+  it('absentFor の第 3 引数が空の並びなら、印に needs の鍵は載らない', () => {
+    const mark = absentFor(OWNER, makeFinding('A6', { message: 'x', location: { file: 'f' }, suggestion: 's' }), []).absentFor;
+
+    expect(mark).toEqual(OWNER);
+    expect(mark !== undefined && 'needs' in mark).toBe(false);
   });
 });

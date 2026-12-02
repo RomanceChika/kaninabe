@@ -15,7 +15,7 @@
 
 import type { ActionSpecModel } from '../model/trace/types.js';
 import type { ActionTestCase, RetiredTcId, SpecKind, TcRegistryEntry } from '../testcase/types.js';
-import type { OwnedTcRegistryEntry } from '../testcase/index.js';
+import type { NeedingTcRegistryEntry, OwnedTcRegistryEntry } from '../testcase/index.js';
 import type { QuerySpecModel } from '../model/query/types.js';
 import type { ScreenSpecModel } from '../model/screen/types.js';
 import type { DataTableSpecModel } from '../model/data/types.js';
@@ -196,6 +196,7 @@ function collectUsecaseEntries(model: UsecaseSpecModel | null | undefined): TcRe
  *
  * `test_cases` の形は仕様種をまたいで同じ(query_spec は action_spec と同形式)なので、
  * 写し取りは仕様種ごとに書き分けず、この 1 本を共有する。
+ * `needs` を書いた test case のエントリにだけ `needs` が載り、書かない test case のエントリには鍵ごと無い。
  */
 function toEntry(
   testCase: ActionTestCase,
@@ -203,7 +204,7 @@ function toEntry(
   specId: string,
   specFile: string,
 ): TcRegistryEntry {
-  return {
+  const entry: TcRegistryEntry = {
     tcId: testCase.id,
     specKind,
     specId,
@@ -212,4 +213,8 @@ function toEntry(
     location: testCase.location,
     specFile,
   };
+  // `needs`(ADR-0021)は台帳のエントリの型に欄を足さず、書いた test case のエントリにだけ構造的な上位の型で載せる(読む口は `needsOf`)。
+  if (testCase.needs === undefined) return entry;
+  const needing: NeedingTcRegistryEntry = { ...entry, needs: testCase.needs };
+  return needing;
 }

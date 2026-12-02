@@ -123,6 +123,7 @@ test_cases:
     covers: [success]
     spec_ids: ["auth-flow"]
     implementation: "{テストファイル}::{テスト名}"
+    # needs: [job-catalog]   # 任意。入口のあとに別のカタログの実装も走らせる test case だけが書く（job-catalog | notification-catalog | auth-flow | external-catalog。書き方は action-spec-writing.md §needs）
 ---
 
 <!--

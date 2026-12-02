@@ -139,6 +139,8 @@ notifications:
 
 **N3 と実装の範囲(`implemented`)。** 通知カタログは実装の範囲の持ち主の 1 つである(`notification-catalog`。製品が `notifications` を採り、カタログを読めたときに `implemented` に書ける。通知 1 件ごとの持ち主は無い。known-gaps 21)。`test_cases` の持ち主もこのカタログ 1 枚で、`notification-catalog` を宣言していないとき、**`@tc` がどこにも無い**という不在の N3 の指摘だけが範囲の外として外れる(`@tc` はあるが食い違う指摘は外れない)。`implemented` を宣言していない製品では、全部の `test_cases` が求められる。
 
+通知の handler を最初に呼ぶ test は、この通知カタログの `test_cases` に置く。操作の Server Action を呼んでから通知の handler まで走らせる test は、操作の仕様に置いて `needs: [notification-catalog]` と書く。任意の鍵 `needs`(入口のあとに別のカタログ〔`job-catalog` / `notification-catalog` / `auth-flow` / `external-catalog`〕の実装も走らせる test case が、そのカタログを名指す)の書き方は [action-spec-writing.md](./action-spec-writing.md) §needs が正である。test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは N0 の error になる。
+
 **実装側の閉世界はテストが持つ。** 生成物 `app/src/domain/generated/notifications.ts`（カタログの機械的な写し）と、登録済みハンドラ一覧（`app/src/operation/jobs/handlers.ts` の `NOTIFICATION_HANDLERS`）を app 側のユニットテストが双方向に突き合わせる。ここまでで **仕様 → 生成物 → 実装 → 仕様** の輪が閉じ、「仕様に無い通知を送る」「仕様にある通知のハンドラが無い」「仕様と違う宛先へ送る」の 3 つがすべて機械の検出対象になる。
 
 ### 検証方法

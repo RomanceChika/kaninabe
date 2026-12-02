@@ -12,6 +12,7 @@ import { findField } from '../../semantics/domain-index.js';
 import type { OperationGrounding } from '../../semantics/operation-ground.js';
 import { cell, EMPTY_CELL, markdownTable, withLabel } from '../../gen-kit/state-machine-table.js';
 import { renderFieldRow } from './field-table.js';
+import { specIdsCell } from './test-case-cell.js';
 
 /** 操作の種別の表記(接地先の仕様も併記する)。 */
 export function groundingKindText(grounding: OperationGrounding): string {
@@ -119,7 +120,7 @@ export function testCaseTable(cases: readonly ActionTestCase[]): string {
     cell(testCase.type),
     testCase.covers === undefined ? EMPTY_CELL : cell(testCase.covers.join(', ')),
     testCase.byRole === undefined ? EMPTY_CELL : cell(testCase.byRole),
-    cell(testCase.specIds.join(', ')),
+    specIdsCell(testCase),
     `\`${cell(testCase.implementation.raw)}\``,
   ]);
   return markdownTable(TEST_CASE_HEADERS, rows);

@@ -109,6 +109,13 @@ export interface ActionTestCase {
    * A7 が「宣言に並ぶロールごとに success のケースがあること」を要求する。
    */
   readonly byRole?: string;
+  /**
+   * このケースが、入口の持ち主のあとに実装を走らせるカタログ(`job-catalog` など。ADR-0021)。
+   *
+   * プロパティ自体が無いのは「宣言していない」こと(`needs` を書かない test case が大半)。読めなかった `needs`(空・重複など)も載せない
+   * (免除が効かない側に倒す)。中身の検証(持ち主の一覧にあるか・書ける種類か)は P15 が見る。
+   */
+  readonly needs?: readonly string[];
   readonly implementation: TestImplRef;
   readonly location: SourceLocation;
 }

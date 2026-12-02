@@ -463,7 +463,7 @@ export async function runAllVerifications(options: PipelineOptions): Promise<Pip
   findings.push(...runTerms(domainRoot, roots, log));
   // W5 は他の全群の結果を見るので最後。受け入れた危険の宣言(警告の acceptance の突合相手)は読めた仕様から集める
   findings.push(...runExtension(extension, findings, knownCheckIds(), [...mfaAcceptances(auth.flow), ...bearerAcceptances(model), ...logSinkAcceptances(config), ...notBoundaryAcceptances(model)], log));
-  // 実装の範囲: 持ち主の一覧と読み込みの成否(読めた全部の仕様から)→ P13・P14 → 仕分け(最後に 1 回)。宣言が無ければ何も外れず、報告も無い。
+  // 実装の範囲: 持ち主の一覧と読み込みの成否(読めた全部の仕様から)→ P13・P14・P15 → 仕分け(最後に 1 回)。宣言が無ければ何も外れず、報告も無い。
   const universe = scopeUniverseOf({
     ...scopeOwnerInputOf(uses, model, actions, queries, screens, dataTables, usecases, jobs, notifications, auth, guarantees, external, config, design.tokensLoaded),
     domainClean: cleanLoad(true, loadFindings, 0),
@@ -482,11 +482,13 @@ export async function runAllVerifications(options: PipelineOptions): Promise<Pip
     },
   });
   const owners = universe.owners;
-  const scope = runImplementedScope({ scope: product.implemented, uses, owners, unloaded: universe.unloaded, invariantsUnloaded: universe.invariantsUnloaded, ...(options.implementedBase === undefined ? {} : { implementedBase: options.implementedBase }) });
+  const scope = runImplementedScope({ scope: product.implemented, uses, owners, unloaded: universe.unloaded, invariantsUnloaded: universe.invariantsUnloaded, testCases: registry.entries, ...(options.implementedBase === undefined ? {} : { implementedBase: options.implementedBase }) });
   findings.push(...scope.findings);
   for (const note of scope.notes) log(note);
-  const partition = partitionByScope(findings, product.implemented, owners);
-  return { findings: [...partition.kept], modelBuilt: true, skipNotes: collector.notes, extensionLedger, scopeOwners: owners, scopeReport: partition.report, relieved: partition.relieved };
+  const partition = partitionByScope(findings, product.implemented, owners, { uses, unloaded: universe.unloaded });
+  // `needs` で待っている test の件数は、実装の木を走査できたときだけ数えられる(走査できなければ不在の指摘が出ないので、0 件は「確かめて 0 件」ではない)。
+  const scopeReport = partition.report === null || trace.tests.available ? partition.report : { ...partition.report, excused: null };
+  return { findings: [...partition.kept], modelBuilt: true, skipNotes: collector.notes, extensionLedger, scopeOwners: owners, scopeReport, relieved: partition.relieved };
 }
 
 /**

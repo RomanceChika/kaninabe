@@ -117,6 +117,7 @@ function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter
   );
   const implementation = parseImplementation(reader, index, id, reporter);
   const covers = parseCovers(reader, index, id, reporter);
+  const needs = parseNeeds(reader, id, reporter);
   const byRole = reader.optionalString(
     'by_role',
     'by_role にこのケースが成功として通したロール ID を書く(covers に success を持つケースだけ)',
@@ -137,6 +138,7 @@ function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter
     specIds,
     ...(covers === null ? {} : { covers }),
     ...(byRole === undefined ? {} : { byRole }),
+    ...(needs === null ? {} : { needs }),
     implementation,
     location: reporter.location(pointer(index, id)),
   };
@@ -183,6 +185,35 @@ function parseCovers(
     });
   }
   return classes.length === 0 ? null : classes;
+}
+
+const NEEDS_SUGGESTION =
+  'needs に、入口のあとに実装を走らせるカタログの id を 1 つ以上並べる(job-catalog / notification-catalog / auth-flow / external-catalog。action-spec-writing.md §needs)';
+
+/**
+ * `needs`(任意)を持ち主の id の並びとして読む。中身の検証(持ち主の一覧にあるか・書ける種類か)は P15 が見る。
+ *
+ * 空の並び・並びでない値・文字列でない要素・重複は error にし、読めた分だけを載せず**全部載せない**(部分的に読めた `needs` で
+ * 免除を効かせない = 免除が効かない側に倒す)。test case 自体は、`needs` 以外が正しければ読めたまま残る。
+ *
+ * @returns 読めた id の並び。書かれていない・読めない場合は null(test case に `needs` を持たせない)
+ */
+function parseNeeds(reader: YamlReader, id: string | null, reporter: SpecReporter): readonly string[] | null {
+  if (!reader.has('needs')) return null;
+  const written = reader.raw('needs');
+  const values = reader.requiredStringList('needs', NEEDS_SUGGESTION, false);
+  if (values === null) return null;
+  if (Array.isArray(written) && values.length !== written.length) return null;
+  const seen = new Set<string>();
+  const duplicates = values.filter((value) => (seen.has(value) ? true : (seen.add(value), false)));
+  if (duplicates.length === 0) return values;
+  reporter.error(
+    reader.pointer('needs'),
+    `テストケース ${id ?? '(id 不明)'} の needs に ${[...new Set(duplicates)].join(', ')} が重複しています`,
+    'needs の同じ id を 1 つにする',
+    { id: id ?? '' },
+  );
+  return null;
 }
 
 /** type を値域として読む。 */

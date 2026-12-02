@@ -125,7 +125,7 @@ relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)
 - 督促の handler を最初に呼ぶ test は、ジョブのカタログ(`jobs.md`)に置く。`spec_ids: [loan.report_overdue]` で操作の規則を指してよい。
 - 延滞の報告の Server Action を呼び、そのあと worker に積まれた行を処理させる test は、操作の仕様(`loan-report_overdue-action`)に置き、`needs: [job-catalog]` を書く(D1 の例)。
 
-**D5 報告。** 範囲の外の仕様の要約の行(`verify` の進捗行)に、`needs` で待っている test の件数を**必ず**足す。内訳の id は `--list-out-of-scope` を付けたときだけ出す(公開される log に持ち主の id を載せない規則と同じ)。
+**D5 報告。** 範囲の外の仕様の要約の行(`verify` の進捗行)に、`needs` で待っている test の件数を足す。**`implemented` を宣言した製品では必ず出す**(件数、または下の未判定)。宣言が無い製品には範囲の要約の行そのものが無く(`partitionByScope` の `report` が `null`)、`needs` は何も免除しない(D2 の 6)ので、何も出さない。P15 は宣言が無くても回る(D3)。内訳の id は `--list-out-of-scope` を付けたときだけ出す(公開される log に持ち主の id を載せない規則と同じ)。
 
 - 数えるのは、**`needs` だけを理由に**外れた指摘(自分の持ち主は範囲の中)である。自分の持ち主が範囲の外で外れたものは、これまでの件数に入り、`needs` の件数には入らない。
 - `--list-out-of-scope` では `{TC} → {待っている持ち主の id}` を並べる。
@@ -134,7 +134,7 @@ relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)
 
 **D6 生成物の表示。** test case の表(`spec-body`・`job-body`・`notification-body`・`auth-body`・`external-body`・`guarantee-body`・`data-table-body`)は、`needs` がある行にだけ、`spec_ids` の欄の後ろに ` (needs: a, b)` を足す。列は足さない。`needs` を持たない test case の出力は 1 byte も変わらない。
 
-**D7 release の条件。** この ADR は、免除の件数が 0 でなければ release の検査を赤にする規則を**足さない**。件数と一覧を毎回見せるところまでを framework が持ち、release の条件(「release の範囲の仕様とそれが頼る仕様が全部範囲に入っている」)は、これまでどおり製品の手順(known-gaps の 22)に残す。理由は 2 つある。
+**D7 release の条件。** この ADR は、免除の件数が 0 でなければ release の検査を赤にする規則を**足さない**。範囲を宣言した製品で件数(または未判定)を毎回見せ、一覧を `--list-out-of-scope` で見せるところまでを framework が持ち、release の条件(「release の範囲の仕様とそれが頼る仕様が全部範囲に入っている」)は、これまでどおり製品の手順(known-gaps の 22)に残す。理由は 2 つある。
 
 - 「待っている test がある」状態は、範囲を広げている途中の正常な状態で、framework は製品の release の範囲を知らない。
 - 件数を赤にすると、範囲を宣言した製品が、release の範囲の外の依存で止まる。`implemented` の宣言そのものが release の範囲を表す、とは決められない(release の範囲は別の宣言になる。これは release の条件の設計の側で決める)。
@@ -146,7 +146,7 @@ relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)
 - **PR 2b**: 基準の commit(test と fixture。赤)→ 実装。
   - パーサー: `needs` の読み取り・空・重複・test case のキーの閉集合。**キーの閉集合は PR 2b の最初の commit の組として入れる**(release note が単独で名指せるように)。
   - 台帳: `needs` を持つ構造的な上位の型(`TcRegistryEntry` に欄を足さず、`OwnedTcRegistryEntry` と同じ流儀の 1 つの読み口 `needsOf`)。
-  - 印と仕分け: `absentFor` の `needs`・`partitionByScope`・`findingsInScope`・要約の件数(未判定の表示を含む)。基準の test は、`needs` の id の境界を 1 つずつ固定する: 4 つのカタログの各々・一覧に無い id・`uses` に無い種類・読めなかった種類・自分自身の持ち主・4 つのカタログでない実在の持ち主(範囲の外の表や操作)。後ろの 5 つは免除されず、件数にも入らないこと。
+  - 印と仕分け: `absentFor` の `needs`・`partitionByScope`・`findingsInScope`・要約の件数(未判定の表示を含む。`implemented` の宣言が無いときは要約を出さず、P15 だけが回ることも test で固定する)。基準の test は、`needs` の id の境界を 1 つずつ固定する: 4 つのカタログの各々・一覧に無い id・`uses` に無い種類・読めなかった種類・自分自身の持ち主・4 つのカタログでない実在の持ち主(範囲の外の表や操作)。後ろの 5 つは免除されず、件数にも入らないこと。
   - P15。
   - 生成物の表示(D6)。
 - 製品へは pin の PR で届く。pin の前に、test case のキーが閉集合の 7 つに収まっていることを確かめる(綴り違いや未知のキーが、閉じた版で error になる)。`needs` を書けるのは、キーを知る版へ pin した後である。
@@ -167,7 +167,7 @@ relieve = mark !== undefined && ((known.has(key(mark)) && !declared.has(mark.id)
 
 - test case を、守る仕様と最初に呼ぶ入口の持ち主に置いたまま、範囲を段階的に広げられる。
 - 免除は fail-safe の側に倒れる: 純粋な不在だけ・P15 が error にする id(一覧に無い id・4 つのカタログでない id・読めていない種類・自分自身)は免除しない・推移しない・印を作らない・宣言が無ければ効かない。`needs` の綴り違いは P15 と閉じたキーの集合が見つける。
-- 免除の件数が毎回見える。release の前に、待っている test を読める。
+- 範囲を宣言した製品では、免除の件数(または未判定)が毎回見える。release の前に、待っている test を読める。
 - 決定可能性は変わらない(ADR-0003 の決定は動かない)。
 
 ### Negative（デメリット・トレードオフ）

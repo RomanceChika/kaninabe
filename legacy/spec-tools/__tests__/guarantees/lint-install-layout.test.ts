@@ -174,11 +174,20 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
     const copy = await verdicts('copy');
     expect(checkout, 'チェックアウトの形の判定が仕様の判定と違う').toEqual(expected);
     expect(copy, 'コピーの形の判定が仕様の判定と違う(チェックアウトと同じでなければならない)').toEqual(expected);
-    // 製品が自分のポリシーを足すときの組み方(README)。定数は凍結されていてもスプレッドで組め、判定は変わらない。
-    const extra = { from: { file: { categories: 'sdk-home:probe' } }, allow: { to: { module: { origin: 'external', source: ['example-extra'] } } } };
+    // 製品が自分のポリシーを足すときの組み方(README)。定数は凍結されていてもスプレッドで組め、足したポリシーは効き、ほかの判定は変わらない。
+    // 足すのは「domain 層から仕組みでない外部モジュール 1 つの値 import」だけ(標準の domain のポリシーは外部モジュールを何も許さない)。
+    const extra = { from: { element: { type: 'domain' } }, allow: { to: { module: { origin: 'external', source: NON_FRAMEWORK_EXTERNAL } } } };
     const base = POLICIES.BOUNDARY_RULE_OPTIONS as { policies: readonly object[] };
     const composed = { ...base, policies: [...base.policies, extra] };
-    for (const kind of LAYOUT_KINDS) expect(await verdicts(kind, composed), `${kind} の形で、ポリシーを足して組んだ設定の判定が定数のままと違う`).toEqual(expected);
+    const probe = { 'src/domain/probe-extra-external.ts': `import { x } from '${NON_FRAMEWORK_EXTERNAL}';\n` };
+    for (const kind of LAYOUT_KINDS) {
+      const tree = TREES.get(kind) as ProductTree;
+      const refused = (await lintProbe(tree, probe)).get('src/domain/probe-extra-external.ts') ?? [];
+      const accepted = (await lintProbe(tree, probe, composed)).get('src/domain/probe-extra-external.ts') ?? [];
+      expect(refused.length, `${kind} の形で、標準の設定は domain から外部モジュールを許してはならない`).toBeGreaterThan(0);
+      expect(accepted, `${kind} の形で、足したポリシーが効かない(組んだ設定でも赤のまま)`).toEqual([]);
+      expect(await verdicts(kind, composed), `${kind} の形で、ポリシーを足して組んだ設定の判定が定数のままと違う`).toEqual(expected);
+    }
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-003

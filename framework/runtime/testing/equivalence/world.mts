@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { eqSubjectValues } from '@kaninabe/runtime/sql/eq-subject';
 import type { HarnessPorts } from '../harness/ports.mjs';
-import { insertInOrder } from '../pg/insert-order.mjs';
+import { insertWorld } from '../pg/insert-order.mjs';
 import type { InsertSpec } from '../pg/insert-order.mjs';
 import type {
   EqActor,
@@ -176,7 +176,7 @@ export async function resetEqWorld(ports: HarnessPorts): Promise<void> {
 
 /**
  * 設計図の行を 1 トランザクションで挿入する。必須で互いを指す循環(遅延できない外部キー)は、1 つの文で入れる
- * (`insertInOrder`)。`set constraints all deferred` は、遅延できる外部キーとコミット時に効く制約トリガ(不変条件)のためで、
+ * (`insertWorld`、2 つの作り手が共有する 1 本)。`set constraints all deferred` は、遅延できる外部キーとコミット時に効く制約トリガ(不変条件)のためで、
  * 循環の外部キーを遅延できる形に宣言することは要らない。
  */
 async function insertRows(
@@ -184,16 +184,7 @@ async function insertRows(
   ids: ReadonlyMap<string, string>,
   ports: HarnessPorts,
 ): Promise<void> {
-  const pg = await eqPg(ports);
-  await pg.query('begin');
-  try {
-    await pg.query('set constraints all deferred');
-    await insertInOrder(pg, world.rows, (row) => insertSpec(row, ids));
-    await pg.query('commit');
-  } catch (cause) {
-    await pg.query('rollback');
-    throw cause;
-  }
+  await insertWorld(await eqPg(ports), world.rows, (row) => insertSpec(row, ids));
 }
 
 /** 行 1 つの挿入の指定(列名と値は設計図が決めている)。 */

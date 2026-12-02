@@ -207,3 +207,24 @@ export async function insertInOrder<R extends OrderableRow>(pg: InsertRunner, ro
     }
   }
 }
+
+/**
+ * world の行を 1 トランザクションで入れる入口(`begin` → `set constraints all deferred` → 束ごとに挿入 → `commit`。失敗は `rollback` して投げ直す)。
+ * 生成した RLS・一致の証明の world を組む 2 つの作り手が**同じこの 1 本**を呼ぶ。`set constraints all deferred` は、遅延できる外部キーと、
+ * コミット時に効く制約トリガ(不変条件)を、文ごとでなくコミットの時に評価させるためで、必須の循環の外部キーを遅延できる形にする必要は無い。
+ *
+ * @param pg 文を流せる口(接続 1 本。トランザクションはこの関数が張る)
+ * @param rows 設計図の行
+ * @param specOf 行を挿入の指定に直す
+ */
+export async function insertWorld<R extends OrderableRow>(pg: InsertRunner, rows: readonly R[], specOf: (row: R) => InsertSpec): Promise<void> {
+  await pg.query('begin');
+  try {
+    await pg.query('set constraints all deferred');
+    await insertInOrder(pg, rows, specOf);
+    await pg.query('commit');
+  } catch (cause) {
+    await pg.query('rollback');
+    throw cause;
+  }
+}

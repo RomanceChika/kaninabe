@@ -115,6 +115,10 @@ function checkPair(
   const items = incompleteItems(row, info.kind);
   const findings: Finding[] = [];
   if (items.length > 0) findings.push(finding('incomplete', target, row.location, `${pair}の行が不完全です(${items.join(' / ')})`, '行に before / at / after / note をそろえる(decimal の欄は step も)', pair));
+  // 両辺が同じパスの比較は、動く側と固定の側が離れず before / after の点が作れない(ADR-0020 D4-8)。どの行も通さない。
+  if (isOrdered(info.kind) && canonical(comparison.left) === canonical(comparison.right)) {
+    return [...findings, finding('immovable', target, row.location, `${pair}は両辺が同じパスで、before / after の点が作れず向きが行で固定されません`, '式からその比較を除く(両辺が同じパスの比較は、どちらにも動かせない)', pair)];
+  }
   const size = stepSize(info.kind, row.step);
   if (!isOrdered(info.kind) || size === null) return findings;
 

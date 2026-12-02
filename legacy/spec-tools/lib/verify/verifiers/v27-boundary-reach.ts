@@ -25,6 +25,17 @@ function declaredRanges(model: SpecModel, ctx: VerifyContext, target: Target, ex
   return ranges;
 }
 
+/** 式に、宣言された範囲(下限・上限)を表す比較を and で足す。 */
+function withRanges(expr: GuardExpr, ranges: ReadonlyMap<string, Interval>): GuardExpr {
+  let question = expr;
+  for (const [name, range] of ranges) {
+    const path = { segments: name.split('.') };
+    if (range.min !== null) question = { kind: 'and', left: question, right: { kind: 'compare', path, op: '>=', rhs: { kind: 'number', value: range.min } } };
+    if (range.max !== null) question = { kind: 'and', left: question, right: { kind: 'compare', path, op: '<=', rhs: { kind: 'number', value: range.max } } };
+  }
+  return question;
+}
+
 /** 点を動かす問い(固定の側がリテラルなら数・パスならそのパス)。 */
 function shiftQuery(
   model: SpecModel,
@@ -83,7 +94,9 @@ export function reachabilityFindings(
   if (isBare(expr, comparison.node)) return [];
   const operands = [comparison.left, comparison.right];
   if (!othersTouchOperands(expr, comparison.node, operands)) {
-    return verdictFindings(ctx.guards.satisfiability(decidingExpr(expr, comparison.node), target.env).verdict, target, row, pair);
+    // 範囲の表明は、ほかの原子が両辺を参照するかどうかに関わらず、式が読むすべての変数に付ける(D4-6)。
+    const question = withRanges(decidingExpr(expr, comparison.node), declaredRanges(model, ctx, target, expr));
+    return verdictFindings(ctx.guards.satisfiability(question, target.env).verdict, target, row, pair);
   }
   const query = othersUnsupported(expr, comparison.node, operands) ? null : shiftQuery(model, ctx, target, expr, comparison, size, inside);
   if (query === null) {

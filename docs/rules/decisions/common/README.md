@@ -35,6 +35,7 @@ scope: common
 | [ADR-0018](./ADR-0018-role-claim-state-values.md) | 役の `claim` に state / enum の値の集合を書き、`implies` を述語にも効かせる | accepted | 2026-10-18 | 実行者の行の状態(有効メンバーか・カードが有効か)でロール全体を絞る書き方が無く、`when` の迂回は作成にしか効かなかった。`claim: {entity}.{field} == {値}` / `in [{値}, …]` を `kind: authenticated_default` との併記も含め許し(E1)、`claim` を持つロール(行の条件)を `implies` している側の述語を「自分の根拠 AND 含意の先の行の条件」にする(E2)。V11 が型・session・値域を見る。宣言しなければ生成物は不変 |
 | [ADR-0019](./ADR-0019-platform-ops.md) | 認証基盤の操作を画面から叩く — auth_spec の `platform_ops` と画面の第 3 の露出口 | accepted | 2026-10-23 | 画面の操作は「ドメインイベントか予約 ID」に決め打ちで、セッションの一覧・終了のような認証基盤の操作を書けなかった(案 A のドメインの写しは宣言が実体を写さず却下)。auth_spec に閉じた一覧 `platform_ops`(`kind` read/do・`actor` 本人/ロール・`from: row` だけの識別子・`shapes` の閉じた欄・`confirm`・`binding`)を足し、画面は `usecases:` と並ぶ `platform_ops:` と部品 `platform_read` / `platform_actions` で参照する。H9・S20・S21 が見る。宣言しなければ不変 |
 | [ADR-0020](./ADR-0020-boundary-rows.md) | 順序のある比較に `boundaries` の行を書き、V27 が意図と式を突き合わせる | accepted | 2026-12-02 | 生成されるテストの期待値は同じガードを評価して決まるので、`>` と `>=` の取り違えに賛成してしまう。`state_spec` の `events[]` と `access_spec` の `creates` / `writes` / `deletes` / `reads` に任意の `boundaries`(両辺で引き、演算子は書かない。`before` / `at` / `after` の結果を人が書き、点は導く)を足し、V27(error)が不足・余り・不完全・曖昧・不一致・届かない点・範囲の取り違え・動かない比較を見る。文面は演算子を引用しない。不変条件・`computes`・手書きのコード・`where`・`now` の DB 側の `at` は覆わない。順序は A1 → B → A2 |
+| [ADR-0021](./ADR-0021-test-case-needs.md) | test case が入口のあとにカタログの実装も走らせるとき、`needs` でそのカタログを名指す | accepted | 2026-12-02 | test は 1 つの持ち主の実装だけを走らせるとは限らず、持ち主が 1 つのままでは、依存先が範囲の外のとき通らない test が求められ続ける。全種類の `test_cases[]` に任意の `needs`(書けるのは実行時の実装を持つカタログの id だけ。test は最初に呼ぶ入口の持ち主の仕様に置く)を足し、純粋な不在だけを、`needs` のどれか 1 つが範囲の外のあいだ免除する(未知の id は免除しない・推移しない・印を作らない・宣言が無ければ効かない・自然に切れる)。P15(error)が形を見て、test case のキーは閉集合になる。件数は毎回出し、免除が残ったままの release は止めない(穴)。順序は設計の PR → PR 2b |
 
 ## カテゴリ別
 
@@ -63,6 +64,7 @@ scope: common
 - **ADR-0018** — role_spec の `claim` に state / enum の値の集合(`== {値}` / `in [{値}, …]`)を許し、`kind: authenticated_default` との併記も許す(E1)。`implies` の先に `claim` があれば、元のロールの述語は「自分の根拠 AND 含意の先の行の条件」になる(E2。RPC は行の条件の EXISTS・RLS は補助関数の呼び出し)。V11 が欄の型・`session: true`・値域を error で見る。代償は、`implies` の読み方が条件を持つロールにだけ強まることと、実例が同じ doc_type の独立した 2 題材(別プロジェクトの再現ではない)であること。
 - **ADR-0019** — auth_spec に任意の節 `platform_ops`(認証基盤の操作の閉じた一覧)を足し、画面は `platform_ops:`(第 3 の露出口)と部品 `platform_read` / `platform_actions` で参照する。識別子は `from: row` の欄だけ・返す欄は `shapes` の閉じた欄の集合。H9(宣言の閉世界)・S20(画面側)・S21(UI 到達の網羅)が error で見る。案 A(セッションをドメインの集約に見せる)は宣言が実体を写さないので却下。
 - **ADR-0020** — `state_spec` の `events[]` と `access_spec` の `creates` / `writes` / `deletes` / `reads` に任意の `boundaries`(順序のある比較の両辺で引く行。`before` / `at` / `after` の結果は人が書き、点は刻みから導く)を足す。V27 が不足・余り・不完全・曖昧・不一致・届かない点・範囲の取り違え・動かない比較を error で見て、文面は演算子も式も引用しない。代償は、順序のある比較を持つ製品が pin の PR で行を足すこと、DB 側の `now` の `at` の点を同値性の検査が覆えないこと、実例が独立した 4 つの題材で別の製品の再現ではないこと。
+- **ADR-0021** — 全種類の `test_cases[]` に任意の `needs`(実行時の実装を持つカタログの id の並び)を足す。`@tc` がどこにも無い純粋な不在だけが、自分の持ち主か `needs` のどれか 1 つが範囲の外のとき外れ、未知の id は免除せず、推移せず、印を作らず、`implemented` が無ければ効かず、全部宣言されれば自然に切れる。P15 が形を error で見て、test case のキーは閉集合になる。代償は、test が本当に走らせているかを機械が見ないこと、免除が残ったままの release を止めないこと、閉集合で未知のキーを持つ製品が pin で error になること。
 
 ### Development Process
 

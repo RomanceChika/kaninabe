@@ -22,6 +22,7 @@ import { externalModel, integration } from '../../helpers/external-builder.js';
 import { authCallback, authModel } from '../../helpers/auth-builder.js';
 import { barePlatformTarget, TEST_LAYOUT, TEST_TARGETS } from '../../helpers/platform.js';
 import { TEST_ROOTS } from '../../helpers/product-roots.js';
+import { NO_TRACE } from '../../helpers/tc-trace.js';
 import { screenInput, screenSpec } from '../../helpers/screen-builder.js';
 
 /** `app/vercel.json` と `supabase/` を持つ木をリポジトリルートに見立てる。 */
@@ -61,7 +62,7 @@ const UNSELECTED_EXTERNAL: JobRunInput['external'] = { state: 'unselected', find
 
 /** 後段の登録を指定して束ね役を回す。 */
 function run(targets: Parameters<typeof jobTargetsOf>[0], overrides: Partial<JobRunInput> = {}) {
-  return runJobVerification({ domain: DOMAIN, jobs: brokenJobs(), repoRoot: REPO_ROOT, roots: TEST_ROOTS, layout: TEST_LAYOUT, external: UNSELECTED_EXTERNAL, jobTargets: jobTargetsOf(targets), ...overrides });
+  return runJobVerification({ domain: DOMAIN, jobs: brokenJobs(), repoRoot: REPO_ROOT, roots: TEST_ROOTS, layout: TEST_LAYOUT, external: UNSELECTED_EXTERNAL, jobTargets: jobTargetsOf(targets), ...NO_TRACE, ...overrides });
 }
 
 describe('後段ありの全部入り(Supabase + Vercel)', () => {
@@ -305,6 +306,7 @@ describe('ジョブカタログが無いとき', () => {
       layout: TEST_LAYOUT,
       external: UNSELECTED_EXTERNAL,
       jobTargets: NO_JOB_TARGETS,
+      ...NO_TRACE,
     });
     expect(result.available).toBe(false);
     expect(result.missingTargetChecks).toEqual([]);

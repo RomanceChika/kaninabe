@@ -1,7 +1,7 @@
 /**
  * 通知仕様検証(N 群)の実行口。
  *
- * ローダー(N0)が構築したカタログを検証器(N1 / N2)に流すところまでをまとめる。
+ * ローダー(N0)が構築したカタログを検証器(N1 / N2 / N3)に流すところまでをまとめる。
  * 配線(lib/compose/verify-pipeline.ts)はこの 1 関数だけを呼べばよく、検証器が増えてもここも CLI も変わらない
  * (規約: scripts-code-quality.md)。チェック内容の正は notification-spec-writing.md。
  */
@@ -13,6 +13,7 @@ import type { JobCatalogSpec } from '../model/job/types.js';
 import type { NotificationSpecModel } from '../model/notification/types.js';
 import { NOTIFICATION_STEPS } from './checks.js';
 import type { ProductRoots } from '../model/product/types.js';
+import type { TcRegistry, TestScanResult } from '../testcase/types.js';
 
 /** runNotificationVerification の入力。 */
 export interface NotificationRunInput {
@@ -29,6 +30,10 @@ export interface NotificationRunInput {
   readonly jobs: CatalogInput<JobCatalogSpec>;
   /** 製品が宣言した根(道案内のパスを組み立てる)。 */
   readonly roots: ProductRoots;
+  /** テストケース ID 台帳(N3 が通知カタログの test_cases を引く)。渡し忘れは型が止める。 */
+  readonly registry: TcRegistry;
+  /** app/ の走査結果(N3 の突合。`available: false` なら N3 は何も見ない)。 */
+  readonly tests: TestScanResult;
 }
 
 /** runNotificationVerification の結果。 */
@@ -41,7 +46,7 @@ export interface NotificationRunResult {
 }
 
 /**
- * 通知カタログの検証(N1)を実行する。
+ * 通知カタログの検証(N1〜N3)を実行する。
  *
  * カタログが無い環境では検証をスキップし、その旨を報告できる形で返す
  * (通知仕様をまだ開設していないリポジトリでも壊れない)。

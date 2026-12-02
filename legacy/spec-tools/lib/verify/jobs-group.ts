@@ -10,7 +10,7 @@ import type { CatalogInput, UnusableInput } from '../kernel/input-state.js';
 import type { ProgressLog } from './group-contract.js';
 import { describeInputGap, describeJobScopeNotes, describeMissingTarget, describeNotApplicableTarget, describeUnreadable } from './check-run-report.js';
 import { runJobVerification } from '../job/run.js';
-import type { JobRunResult } from '../job/run.js';
+import type { JobRunInput, JobRunResult } from '../job/run.js';
 import type { JobTargetRegistry } from '../job/target-checks.js';
 import type { SpecModel } from '../model/types.js';
 import type { JobSpecModel } from '../model/job/types.js';
@@ -39,6 +39,7 @@ export function runJobs(
   jobTargets: JobTargetRegistry,
   layout: ProductLayout,
   external: CatalogInput<ExternalCatalogSpec>,
+  trace: Pick<JobRunInput, 'registry' | 'tests'>,
   actions?: ActionSpecModel,
   auth?: AuthSpecModel,
   screens?: ScreenSpecModel,
@@ -53,6 +54,8 @@ export function runJobs(
     layout,
     external,
     jobTargets,
+    registry: trace.registry,
+    tests: trace.tests,
     ...(actions === undefined ? {} : { actions }),
     ...(auth === undefined ? {} : { auth }),
     ...(screens === undefined ? {} : { screens }),
@@ -78,9 +81,11 @@ export function runJobs(
     return result.findings;
   }
   const baseScope = result.appGrounded
-    ? 'J1〜J7'
-    : 'J1〜J7(実装の木が無いため J2 の実装・Route Handler・Cron 登録の突合はスキップ。HTTP の入口の閉世界も実装の木を走査するのでスキップ)';
-  const scope = baseScope + result.targetSkips.map((note) => `(${note})`).join('');
+    ? 'J1〜J8'
+    : 'J1〜J8(実装の木が無いため J2 の実装・Route Handler・Cron 登録の突合はスキップ。HTTP の入口の閉世界も実装の木を走査するのでスキップ)';
+  // J8 は app/ の木の有無ではなく、走査できたか(tests.available)で動く。
+  const j8Note = trace.tests.available ? '' : '(app/ を走査できていないため J8 のテスト突合はスキップ)';
+  const scope = baseScope + j8Note + result.targetSkips.map((note) => `(${note})`).join('');
   const unchecked =
     result.scanOriginUnchecked.length === 0
       ? ''

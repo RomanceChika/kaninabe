@@ -24,7 +24,7 @@ function input(overrides: Partial<ScopeUniverseInput> = {}): ScopeUniverseInput 
     tableIds: [],
     usecaseIds: [],
     invariantIds: [],
-    catalogs: { jobs: true, auth: true, guarantees: true, external: true, config: true, designTokens: true },
+    catalogs: { jobs: true, notifications: true, auth: true, guarantees: true, external: true, config: true, designTokens: true },
     clean: {},
     domainClean: true,
     ...overrides,
@@ -41,17 +41,27 @@ describe('scopeUniverseOf', () => {
     expect(universe.owners).toContainEqual({ kind: 'scan', id: 'booking.expire' });
   });
 
-  it.each(['actions', 'queries', 'screens', 'data_tables', 'usecases', 'jobs', 'auth', 'guarantees', 'external', 'config'] as const)('%s の読み込みが済まなければ、その種類だけが unloaded に載る', (kind: SpecKind) => {
+  it.each(['actions', 'queries', 'screens', 'data_tables', 'usecases', 'jobs', 'notifications', 'auth', 'guarantees', 'external', 'config'] as const)('%s の読み込みが済まなければ、その種類だけが unloaded に載る', (kind: SpecKind) => {
     const universe = scopeUniverseOf(input({ clean: { [kind]: false } }));
 
     expect(universe.unloaded).toEqual([kind]);
   });
 
   it('デザイントークンを読めなければ design_tokens が載り、持ち主にも載らない', () => {
-    const universe = scopeUniverseOf(input({ catalogs: { jobs: true, auth: true, guarantees: true, external: true, config: true, designTokens: false } }));
+    const universe = scopeUniverseOf(input({ catalogs: { jobs: true, notifications: true, auth: true, guarantees: true, external: true, config: true, designTokens: false } }));
 
     expect(universe.unloaded).toEqual(['design_tokens']);
     expect(universe.owners.some((owner) => owner.id === 'design-tokens')).toBe(false);
+  });
+
+  // 通知カタログが持ち主なので、読めなかったときは P14 が「仕様から消えた」と数えず、読めなかった種類として言う(誤った実装: 通知を clean に含めない)。
+  it('通知カタログの持ち主は、読めた分だけ載る(読めなかったら載らず、unloaded に通知が載る)', () => {
+    const loaded = scopeUniverseOf(input());
+    const failed = scopeUniverseOf(input({ catalogs: { jobs: true, notifications: false, auth: true, guarantees: true, external: true, config: true, designTokens: true }, clean: { notifications: false } }));
+
+    expect(loaded.owners).toContainEqual({ kind: 'catalog', id: 'notification-catalog' });
+    expect(failed.owners.some((owner) => owner.id === 'notification-catalog')).toBe(false);
+    expect(failed.unloaded).toEqual(['notifications']);
   });
 
   it('採っていない種類は、読めなくても unloaded に載らない', () => {

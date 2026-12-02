@@ -11,7 +11,7 @@ import { SPEC_KINDS, type ProductUses } from '../../../lib/model/product/uses.js
 const EMPTY = { available: true, queries: [], screens: [], tables: [], usecases: [], catalog: null, flow: null } as never;
 
 /** 呼び出しの既定(全部空。引数の位置は `scopeOwnerInputOf` の宣言どおり)。 */
-function call(overrides: { readonly actions?: never; readonly queries?: never; readonly jobs?: never; readonly domain?: never; readonly designTokensLoaded?: boolean } = {}) {
+function call(overrides: { readonly actions?: never; readonly queries?: never; readonly jobs?: never; readonly notifications?: never; readonly domain?: never; readonly designTokensLoaded?: boolean } = {}) {
   return scopeOwnerInputOf(
     SPEC_KINDS as ProductUses,
     overrides.domain ?? ({ aggregates: new Map() } as never),
@@ -21,6 +21,7 @@ function call(overrides: { readonly actions?: never; readonly queries?: never; r
     EMPTY,
     EMPTY,
     overrides.jobs ?? EMPTY,
+    overrides.notifications ?? EMPTY,
     EMPTY,
     EMPTY,
     EMPTY,
@@ -42,7 +43,14 @@ describe('scopeOwnerInputOf', () => {
     expect(input.scanEvents).toEqual(['booking.expire']);
     expect(input.queryIds).toEqual(['query-room-list']);
     expect(input.invariantIds).toEqual(['INV-BOOKING-001']);
-    expect(input.catalogs).toEqual({ jobs: true, auth: false, guarantees: false, external: false, config: false, designTokens: true });
+    expect(input.catalogs).toEqual({ jobs: true, notifications: false, auth: false, guarantees: false, external: false, config: false, designTokens: true });
+  });
+
+  // 誤った実装: 通知の旗をジョブの旗から作る・常に false / true にする(通知カタログの持ち主が載る・載らないが読めたかに依らなくなる)。
+  it('通知カタログを読めたときだけ notifications が true(ジョブの有無とは別の旗)', () => {
+    expect(call({ notifications: { available: true, catalog: {} } as never }).catalogs).toMatchObject({ notifications: true, jobs: false });
+    expect(call({ jobs: { available: true, catalog: {} } as never }).catalogs).toMatchObject({ notifications: false, jobs: true });
+    expect(call({ notifications: { available: false, catalog: null } as never }).catalogs.notifications).toBe(false);
   });
 
   it('action_spec を読めていなければ(null)、操作と走査の id は空', () => {

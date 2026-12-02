@@ -21,6 +21,7 @@ import { querySpec } from '../../../helpers/query-builder.js';
 import { screenSpec } from '../../../helpers/screen-builder.js';
 import { usecaseSpec } from '../../../helpers/usecase-builder.js';
 import { jobModel, outboxJob } from '../../../helpers/job-builder.js';
+import { notificationModel } from '../../../helpers/notification-builder.js';
 import { authModel } from '../../../helpers/auth-builder.js';
 import { guaranteeModel } from '../../../helpers/guarantee-builder.js';
 import { externalModel } from '../../../helpers/external-builder.js';
@@ -48,6 +49,7 @@ const UNIVERSE: readonly ScopeOwner[] = [
   { kind: 'scan', id: 'loan.expire' },
   { kind: 'invariant', id: 'INV-LOAN-001' },
   { kind: 'catalog', id: 'job-catalog' },
+  { kind: 'catalog', id: 'notification-catalog' },
   { kind: 'catalog', id: 'auth-flow' },
 ];
 
@@ -81,7 +83,7 @@ describe('code-implemented-scope — owners: 種類と並び', () => {
     const table = scopeFor({ declared: false });
 
     expect(Object.keys(table.owners.screen)).toEqual(['screen-loan-detail', 'screen-loan-list', 'screen-patron-home']);
-    expect(Object.keys(table.owners.catalog)).toEqual(['auth-flow', 'job-catalog']);
+    expect(Object.keys(table.owners.catalog)).toEqual(['auth-flow', 'job-catalog', 'notification-catalog']);
     expect(JSON.stringify(scopeFor({ declared: false }, [...UNIVERSE].reverse()).owners)).toBe(JSON.stringify(table.owners));
   });
 });
@@ -91,7 +93,7 @@ describe('code-implemented-scope — owners: 範囲の中か', () => {
     const table = scopeFor({ declared: false });
 
     expect(table.owners.screen).toEqual({ 'screen-loan-detail': true, 'screen-loan-list': true, 'screen-patron-home': true });
-    expect(table.owners.catalog).toEqual({ 'auth-flow': true, 'job-catalog': true });
+    expect(table.owners.catalog).toEqual({ 'auth-flow': true, 'job-catalog': true, 'notification-catalog': true });
     expect(table.owners.action).toEqual({ 'action-loan-checkout': true });
     expect(table.owners.query).toEqual({ 'query-loans-by-patron': true });
     expect(table.owners.usecase).toEqual({ 'usecase-borrow-book': true });
@@ -107,7 +109,7 @@ describe('code-implemented-scope — owners: 範囲の中か', () => {
     expect(Object.keys(table.owners)).toEqual([...KINDS].sort());
     // 空の範囲は「持ち主はいるが、全員が範囲の外」である。id を落として空の表を返す実装を通さない
     expect(table.owners.screen).toEqual({ 'screen-loan-detail': false, 'screen-loan-list': false, 'screen-patron-home': false });
-    expect(table.owners.catalog).toEqual({ 'auth-flow': false, 'job-catalog': false });
+    expect(table.owners.catalog).toEqual({ 'auth-flow': false, 'job-catalog': false, 'notification-catalog': false });
     expect(table.owners.action).toEqual({ 'action-loan-checkout': false });
     expect(table.owners.query).toEqual({ 'query-loans-by-patron': false });
     expect(table.owners.usecase).toEqual({ 'usecase-borrow-book': false });
@@ -120,7 +122,7 @@ describe('code-implemented-scope — owners: 範囲の中か', () => {
     const table = scopeFor({ declared: true, ids: ['screen-loan-list', 'auth-flow', 'action-loan-checkout', 'INV-LOAN-001', 'loan.expire', 'table-rooms'] });
 
     expect(table.owners.screen).toEqual({ 'screen-loan-detail': false, 'screen-loan-list': true, 'screen-patron-home': false });
-    expect(table.owners.catalog).toEqual({ 'auth-flow': true, 'job-catalog': false });
+    expect(table.owners.catalog).toEqual({ 'auth-flow': true, 'job-catalog': false, 'notification-catalog': false });
     expect(table.owners.action).toEqual({ 'action-loan-checkout': true });
     expect(table.owners.query).toEqual({ 'query-loans-by-patron': false });
     expect(table.owners.usecase).toEqual({ 'usecase-borrow-book': false });
@@ -154,12 +156,13 @@ describe('code-implemented-scope — owners: 見出し', () => {
     expect(headerOf(withScreen)).toContain(screen.location.file);
   });
 
-  it('持ち主を出した全種類の仕様を名指す: 表・操作・読み取り・画面・ユースケース・カタログ 6 枚(ジョブ・認証・保証・外部連携・設定・デザイントークン)・不変条件・走査', () => {
+  it('持ち主を出した全種類の仕様を名指す: 表・操作・読み取り・画面・ユースケース・カタログ 7 枚(ジョブ・通知・認証・保証・外部連携・設定・デザイントークン)・不変条件・走査', () => {
     const action = actionSpec({ handles: 'loan.checkout' });
     const query = querySpec({ name: 'loans_by_patron', source: 'loan', for: ['patron'], scopeUsed: 'own' });
     const screen = screenSpec({ name: 'loan_list' });
     const usecase = usecaseSpec({ saves: [] });
     const jobs = jobModel([outboxJob('mail-digest')]);
+    const notifications = notificationModel([]);
     const auth = authModel();
     const guarantees = guaranteeModel([]);
     const external = externalModel([]);
@@ -173,6 +176,7 @@ describe('code-implemented-scope — owners: 見出し', () => {
       screens: { available: true, screens: [screen], chromes: [], unexposed: [], unreachableStates: [], unseenStates: [] },
       usecases: { available: true, usecases: [usecase] },
       jobs,
+      notifications,
       auth,
       guarantees,
       external,
@@ -188,6 +192,7 @@ describe('code-implemented-scope — owners: 見出し', () => {
       screen.location.file,
       usecase.location.file,
       jobs.catalog?.location.file,
+      notifications.catalog?.location.file,
       auth.flow?.location.file,
       guarantees.catalog?.location.file,
       external.catalog?.location.file,

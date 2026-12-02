@@ -14,13 +14,17 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { runJobs } from '../../../lib/verify/jobs-group.js';
 import { runExternal } from '../../../lib/verify/external-group.js';
+import { runNotifications } from '../../../lib/compose/verify-pipeline-groups.js';
 import { isSkipNote } from '../../../lib/verify/skip-notes.js';
 import { aggregate, entitySpec, event, field, machine, specModel } from '../../helpers/model-builder.js';
 import { jobModel, scheduledJob } from '../../helpers/job-builder.js';
+import { notificationModel } from '../../helpers/notification-builder.js';
 import { externalCatalog, externalModel, integration } from '../../helpers/external-builder.js';
 import { configCatalog } from '../../helpers/config-builder.js';
 import { dataTableModel } from '../../helpers/data-builder.js';
 import { scanDecl, scanResult } from '../../helpers/trace-builder.js';
+import { NO_TRACE } from '../../helpers/tc-trace.js';
+import { buildTcRegistry as emptyRegistry } from '../../../lib/testcase/registry.js';
 import { buildTcRegistry } from '../../../lib/testcase/registry.js';
 import { collectTcEntries } from '../../../lib/spec-index/sources.js';
 import { TEST_ROOTS, writeProductDeclaration } from '../../helpers/product-roots.js';
@@ -99,6 +103,9 @@ function collector(): { readonly lines: string[]; readonly log: (line: string) =
 /** 後段が登録した検査(本番と同じ全部入り)。 */
 const FULL_CHECKS = jobTargetsOf(TEST_TARGETS);
 
+/** app/ を走査できた(テスト突合が実行される)入力。台帳は空。 */
+const APP_TRACE = { registry: emptyRegistry([]), tests: scanResult({ available: true, testFiles: [] }) };
+
 /** 時刻起点のジョブ 1 本だけのカタログ。 */
 function jobs() {
   return jobModel([scheduledJob('run_due_jobs')]);
@@ -122,21 +129,31 @@ function externalArgs(domainRoot: string, testsAvailable: boolean) {
 }
 
 describe('J 群の scope 行', () => {
-  it('app/ が無ければ J2 の突合を飛ばしたことを書く', () => {
+  it('app/ が無ければ J2 の突合を飛ばしたことを書く(J8 も飛んだと言う)', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, jobs(), specOnlyDomainRoot(), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), specOnlyDomainRoot(), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, NO_TRACE);
 
     expect(sink.lines).toHaveLength(1);
     expect(sink.lines[0]).toContain('実装の木が無いため J2 の実装・Route Handler・Cron 登録の突合はスキップ');
+    expect(sink.lines[0]).toContain('J8 のテスト突合はスキップ');
   });
 
-  it('app/ があれば J1〜J7 を実行したと書く(飛ばしていないので但し書きを出さない)', () => {
+  // J8 は app/ の木の有無ではなく、走査できたか(tests.available)で動く。誤った実装: 木の有無から「J8 を実行した」と言う。
+  it('app/ の木があっても、走査できていなければ(tests.available が false)J8 をスキップしたと書く', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, NO_TRACE);
 
-    expect(sink.lines[0]).toContain('J1〜J7 を実行しました');
+    expect(sink.lines[0]).toContain('J8 のテスト突合はスキップ');
+  });
+
+  it('app/ があれば J1〜J8 を実行したと書く(飛ばしていないので但し書きを出さない)', () => {
+    const sink = collector();
+
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
+
+    expect(sink.lines[0]).toContain('J1〜J8 を実行しました');
     expect(sink.lines[0]).not.toContain('スキップ');
   });
 });
@@ -145,7 +162,7 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('後段が全部そろっていれば、未実施の行は出ない(行は実行したという 1 本だけ)', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
     expect(sink.lines).toHaveLength(1);
   });
@@ -153,9 +170,9 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('後段が無ければ、受け持つ検査を ID ごとに「未実施 — <役割>の後段がこの構成に無い」と名指す(行頭の形は他の未実施の行と同じ)', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
-    expect(sink.lines[0]).toContain('J1〜J7 を実行しました(J2 は接地と入口の衝突・閉世界のみ。J3 / J4 は下の未実施)');
+    expect(sink.lines[0]).toContain('J1〜J8 を実行しました(J2 は接地と入口の衝突・閉世界のみ。J3 / J4 は下の未実施)');
     expect(sink.lines.slice(1)).toEqual([
       'J2: 未実施 — ホストの後段がこの構成に無いため、Cron の登録とカタログの双方向の突合は見ていません(実装・起動口・fires・due_from の接地と、HTTP の入口(起動口・受信口・認証の callback・送信の連携の口)の衝突と閉世界の検査は実行済み)。',
       'J3: 未実施 — プラットフォームの後段がこの構成に無いため、DB 内のスケジューラの登録とカタログの双方向の突合は見ていません。',
@@ -167,9 +184,9 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('プラットフォームの後段を選んでいるのに J3 を登録していなければ「後段 <名前> がこの検査を登録していない」と言う(「この構成に無い」とは言わない)。ホストの後段は選んでいないので J2 / J4 は「この構成に無い」', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, jobTargetsOf([barePlatformTarget()]), TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, jobTargetsOf([barePlatformTarget()]), TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
-    expect(sink.lines[0]).toContain('J1〜J7 を実行しました(J2 は接地と入口の衝突・閉世界のみ。J3 / J4 は下の未実施)');
+    expect(sink.lines[0]).toContain('J1〜J8 を実行しました(J2 は接地と入口の衝突・閉世界のみ。J3 / J4 は下の未実施)');
     expect(sink.lines.slice(1)).toEqual([
       'J2: 未実施 — ホストの後段がこの構成に無いため、Cron の登録とカタログの双方向の突合は見ていません(実装・起動口・fires・due_from の接地と、HTTP の入口(起動口・受信口・認証の callback・送信の連携の口)の衝突と閉世界の検査は実行済み)。',
       'J3: 未実施 — プラットフォームの後段 bare-platform がこの検査を登録していないため、DB 内のスケジューラの登録とカタログの双方向の突合は見ていません。',
@@ -183,9 +200,9 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
     if (j2 === undefined) throw new Error('J2 を登録した後段が無い');
     const quietHost: Target = { id: 'quiet-host', role: 'host', verifiers: [j2], generators: [], notApplicable: { J4: '頻度の制約を持たないホスト' } };
 
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, jobTargetsOf([SUPABASE_TARGET, quietHost]), TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, jobTargetsOf([SUPABASE_TARGET, quietHost]), TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
-    expect(sink.lines[0]).toContain('J1〜J7 を実行しました(J4 は下の対象外)');
+    expect(sink.lines[0]).toContain('J1〜J8 を実行しました(J4 は下の対象外)');
     expect(sink.lines.slice(1)).toEqual(['J4: 対象外 — ホストの後段 quiet-host は、ホストの Cron の頻度制約の突合を対象外と宣言しています(理由: 頻度の制約を持たないホスト)。']);
     expect(sink.lines.filter((line) => isSkipNote(line))).toEqual([]);
   });
@@ -193,7 +210,7 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('実装の木が無いときは、実装・起動口の接地は実行済みと言わない(実行していない)。fires・due_from の接地だけを言う', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, jobs(), specOnlyDomainRoot(), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), specOnlyDomainRoot(), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED, NO_TRACE);
 
     expect(sink.lines[1]).toBe('J2: 未実施 — ホストの後段がこの構成に無いため、Cron の登録とカタログの双方向の突合は見ていません(fires・due_from の接地は実行済み。HTTP の入口の衝突と閉世界は実装の木が無いので見ていない)。');
     expect(sink.lines.join('\n')).not.toContain('実装・起動口・fires');
@@ -201,9 +218,9 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
 
   it('外部連携が阻害なら、受信口との URL の衝突を見ていないと行で言う(ジョブどうしは実行済み)。未選択は受信口が事実として無いので言わない', () => {
     const blocked = collector();
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, blocked.log, FULL_CHECKS, TEST_LAYOUT, blockedInput('load-failed'));
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, blocked.log, FULL_CHECKS, TEST_LAYOUT, blockedInput('load-failed'), APP_TRACE);
     const none = collector();
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, none.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, none.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
     // 同じ入力(外部連携)の阻害は 1 行に畳む(別々の行にすると、範囲サマリの件数に同じ原因が 2 度数えられる)。
     expect(blocked.lines).toHaveLength(2);
@@ -219,7 +236,7 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('ジョブのカタログが無ければ、口の行は出さない(カタログが無いことだけが言われる)', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
     // 実装の木を宣言していれば、ジョブのカタログが無くても HTTP の入口の衝突(J2 の続き)は実行する — 見出しが「スキップ」の一言で隠さない。
     expect(sink.lines).toEqual([
@@ -230,9 +247,9 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
 
   it('ジョブのカタログが無く外部連携が阻害なら、実行したのは画面の route の分だけと言う(受信口の主張は作れないので「受信口と」とは言わない)。未選択なら受信口は事実として無いので言い分けない', () => {
     const blocked = collector();
-    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, blocked.log, NO_JOB_TARGETS, TEST_LAYOUT, blockedInput('load-failed'));
+    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, blocked.log, NO_JOB_TARGETS, TEST_LAYOUT, blockedInput('load-failed'), APP_TRACE);
     const unselected = collector();
-    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, unselected.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, unselected.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
     expect(blocked.lines).toEqual([
       'J 群(ジョブ仕様): specs/backend/jobs.md が無いためスキップしました(HTTP の入口の衝突 = J2 の続きだけは、実装の木があるので画面の route の分だけ(受信口の URL は外部連携の阻害のため見ていません)を実行しました。' +
@@ -248,7 +265,7 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('ジョブのカタログが無く、実装の木を宣言しているのに木が実在しなければ(仕様だけのリポジトリ)、入口の衝突は実行し、閉世界は実装の木が無いのでスキップしたと言う', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, { available: false, catalog: null }, specOnlyDomainRoot(), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, { available: false, catalog: null }, specOnlyDomainRoot(), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED, NO_TRACE);
 
     expect(sink.lines).toEqual([
       'J 群(ジョブ仕様): specs/backend/jobs.md が無いためスキップしました(HTTP の入口の衝突 = J2 の続きだけは、実装の木があるので受信口と画面の route の分を実行しました。' +
@@ -259,7 +276,7 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('ジョブのカタログが無く外部連携が阻害でも、実装の木が無ければ入口の衝突は実行していないので「スキップ」だけを言う', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), { ...TEST_ROOTS, app: null }, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, blockedInput('load-failed'));
+    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), { ...TEST_ROOTS, app: null }, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, blockedInput('load-failed'), APP_TRACE);
 
     expect(sink.lines).toEqual(['J 群(ジョブ仕様): specs/backend/jobs.md が無いためスキップしました。']);
   });
@@ -267,7 +284,7 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
   it('ジョブのカタログが無く実装の木も無ければ、何も実行していないので「スキップ」だけを言う', () => {
     const sink = collector();
 
-    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), { ...TEST_ROOTS, app: null }, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED);
+    runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), { ...TEST_ROOTS, app: null }, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
     expect(sink.lines).toEqual(['J 群(ジョブ仕様): specs/backend/jobs.md が無いためスキップしました。']);
   });
@@ -276,9 +293,9 @@ describe('J 群の scope 行(後段が受け持つ検査の口)', () => {
 describe('J 群の scope 行(HTTP の入口の閉世界)', () => {
   it('認証仕様が読めない(ファイルはあるが構築できない)なら、どの宣言にも当たらない入口の判定を保留したと行で言う。読めていれば言わない', () => {
     const unreadable = collector();
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, unreadable.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, undefined, { available: true, flow: null });
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, unreadable.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, APP_TRACE, undefined, { available: true, flow: null });
     const absent = collector();
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, absent.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, undefined, { available: false, flow: null });
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, absent.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, APP_TRACE, undefined, { available: false, flow: null });
 
     expect(unreadable.lines).toHaveLength(2);
     expect(unreadable.lines[1]).toBe(
@@ -300,8 +317,8 @@ describe('J 群の scope 行(HTTP の入口の閉世界)', () => {
       const sink = collector();
       const whole = collector();
 
-      runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, unreadableRoot(), UNSELECTED);
-      runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, whole.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED);
+      runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, unreadableRoot(), UNSELECTED, APP_TRACE);
+      runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, whole.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, APP_TRACE);
 
       const lines = sink.lines.filter((line) => line.startsWith('J2: 阻害 — '));
       expect(lines).toHaveLength(1);
@@ -313,7 +330,7 @@ describe('J 群の scope 行(HTTP の入口の閉世界)', () => {
     it('ジョブのカタログが無いときの見出しは、閉世界を読めた部分だけ実行したと言い、同じ阻害の行を続ける', () => {
       const sink = collector();
 
-      runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, NO_JOB_TARGETS, unreadableRoot(), UNSELECTED);
+      runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, NO_JOB_TARGETS, unreadableRoot(), UNSELECTED, APP_TRACE);
 
       expect(sink.lines[0]).toContain('HTTP の入口の閉世界(実装の木の全入口が宣言に当たる)は、読めなかった場所があるので読めた部分だけ実行しました');
       expect(sink.lines[1]).toMatch(/^J2: 阻害 — app\/src\/app\/api\/jobs\/run\/route\.ts を読めなかったため、入口の閉世界は見ていません/);
@@ -324,7 +341,7 @@ describe('J 群の scope 行(HTTP の入口の閉世界)', () => {
     const sink = collector();
     const { 'http-entry': _entry, ...withoutEntry } = TEST_LAYOUT;
 
-    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, withoutEntry, UNSELECTED);
+    runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, withoutEntry, UNSELECTED, APP_TRACE);
 
     expect(sink.lines).toContain(
       'J2: 未実施 — 置き場の配置が HTTP の入口(http-entry)の逆引きを持たず走査の根を決められないため、実装の木の入口がどの宣言に当たるか(閉世界)は見ていません。',
@@ -344,7 +361,7 @@ describe('J 群の scope 行(scans の発火元)', () => {
       testTagBaseline: [],
     };
 
-    runJobs(DOMAIN, jobs(), specOnlyDomainRoot(), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, actions, { available: true, flow: null });
+    runJobs(DOMAIN, jobs(), specOnlyDomainRoot(), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, NO_TRACE, actions, { available: true, flow: null });
 
     expect(sink.lines[0]).toContain('認証仕様が読めないため、scans の発火元は未検査: membership.activate');
   });
@@ -471,5 +488,83 @@ describe('X 群の scope 行', () => {
 
     expect(sink.lines[0]).toContain('X1〜X8 を実行しました');
     expect(sink.lines[0]).not.toContain('スキップ');
+  });
+});
+
+// J8 / N3 は、実行口(`runJobs` / `runNotifications`)が受けた台帳と走査結果で実行される。
+// 誤った実装: 実行口が台帳・走査結果を検証器へ渡さない(J8 / N3 が登録されていても何も出ない)・登録しない。
+describe('J8: ジョブカタログのテスト突合が J 群の実行に載る', () => {
+  const TRACE = { registry: buildTcRegistry(collectTcEntries({ jobs: jobs() })), tests: scanResult({ available: true, testFiles: [] }) };
+
+  it('台帳にジョブの test_cases があり、テストが無ければ、runJobs が J8 の error(持ち主 job-catalog の印つき)を返す', () => {
+    const sink = collector();
+
+    const findings = runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, TRACE);
+
+    const j8 = findings.filter((finding) => finding.verifier === 'J8');
+    expect(j8.map((finding) => finding.severity)).toEqual(['error']);
+    expect(j8[0]?.absentFor).toEqual({ kind: 'catalog', id: 'job-catalog' });
+  });
+
+  it('app/ を走査できていなければ(tests.available が false)、J8 は何も出さない', () => {
+    const sink = collector();
+
+    const findings = runJobs(DOMAIN, jobs(), groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, FULL_CHECKS, TEST_LAYOUT, UNSELECTED, { ...TRACE, tests: scanResult({ available: false }) });
+
+    expect(findings.some((finding) => finding.verifier === 'J8')).toBe(false);
+  });
+
+  it('ジョブのカタログを採っていない(available: false)製品では J8 を実行しない', () => {
+    const sink = collector();
+
+    const findings = runJobs(DOMAIN, { available: false, catalog: null }, groundedRepo('jobs-repo'), TEST_ROOTS, sink.log, NO_JOB_TARGETS, TEST_LAYOUT, UNSELECTED, TRACE);
+
+    expect(findings.some((finding) => finding.verifier === 'J8')).toBe(false);
+  });
+});
+
+describe('N 群の scope 行と N3', () => {
+  const TRACE = { registry: buildTcRegistry(collectTcEntries({ notifications: notificationModel([]) })), tests: scanResult({ available: true, testFiles: [] }) };
+  const NO_JOBS = UNSELECTED;
+
+  it('app/ を走査できていなければ、N3 のテスト突合はスキップしたと書く', () => {
+    const sink = collector();
+
+    runNotifications(specModel([]), notificationModel([]), NO_JOBS, TEST_ROOTS, { ...TRACE, tests: scanResult({ available: false }) }, sink.log);
+
+    expect(sink.lines[0]).toContain('N3 のテスト突合はスキップ');
+  });
+
+  it('N0〜N3 を実行したと書く', () => {
+    const sink = collector();
+
+    runNotifications(specModel([]), notificationModel([]), NO_JOBS, TEST_ROOTS, TRACE, sink.log);
+
+    expect(sink.lines).toHaveLength(1);
+    expect(sink.lines[0]).toContain('N0〜N3 を実行しました');
+    expect(sink.lines[0]).not.toContain('スキップ');
+  });
+
+  it('台帳に通知の test_cases があり、テストが無ければ、N3 の error(持ち主 notification-catalog の印つき)を返す', () => {
+    const findings = runNotifications(specModel([]), notificationModel([]), NO_JOBS, TEST_ROOTS, TRACE, collector().log);
+
+    const n3 = findings.filter((finding) => finding.verifier === 'N3');
+    expect(n3.map((finding) => finding.severity)).toEqual(['error']);
+    expect(n3[0]?.absentFor).toEqual({ kind: 'catalog', id: 'notification-catalog' });
+  });
+
+  it('app/ を走査できていなければ、N3 は何も出さない', () => {
+    const findings = runNotifications(specModel([]), notificationModel([]), NO_JOBS, TEST_ROOTS, { ...TRACE, tests: scanResult({ available: false }) }, collector().log);
+
+    expect(findings.some((finding) => finding.verifier === 'N3')).toBe(false);
+  });
+
+  it('通知のカタログが無ければスキップし、N3 は実行しない', () => {
+    const sink = collector();
+
+    const findings = runNotifications(specModel([]), { available: false, catalog: null }, NO_JOBS, TEST_ROOTS, TRACE, sink.log);
+
+    expect(findings).toEqual([]);
+    expect(sink.lines[0]).toContain('スキップ');
   });
 });

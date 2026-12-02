@@ -15,6 +15,13 @@ import { makeFinding, type Finding } from '../../../lib/kernel/finding.js';
 import { absentFor, type ScopeOwner } from '../../../lib/kernel/scope-owner.js';
 import type { ProductImplemented } from '../../../lib/model/product/implemented.js';
 import { partitionByScope } from '../../../lib/scope/partition.js';
+import { verifyJobTestTrace } from '../../../lib/job/verifiers/j8-test-trace.js';
+import { verifyNotificationTestTrace } from '../../../lib/notification/verifiers/n3-test-trace.js';
+import { collectTcEntries } from '../../../lib/spec-index/sources.js';
+import { buildTcRegistry } from '../../../lib/testcase/registry.js';
+import { jobModel } from '../../helpers/job-builder.js';
+import { notificationModel } from '../../helpers/notification-builder.js';
+import { scanResult } from '../../helpers/trace-builder.js';
 
 const ROOM_CREATE: ScopeOwner = { kind: 'action', id: 'room-create-action' };
 const ROOM_DELETE: ScopeOwner = { kind: 'action', id: 'room-delete-action' };
@@ -135,6 +142,50 @@ describe('印の付け間違いと、一覧に無い持ち主は、免除に倒�
     const result = partitionByScope([stray], NOTHING, UNIVERSE);
 
     expect(result.kept).toEqual([stray]);
+    expect(result.relieved).toEqual([]);
+  });
+});
+
+// ジョブ・通知カタログの test_cases の不在(J8 / N3)は、カタログ 1 枚の持ち主で仕分けられる。
+// 誤った実装: 種類(catalog)で外す(別のカタログの宣言で外れる)・持ち主の id でなく test case の ID で引く(宣言した id が何にも当たらない)。
+describe('J8 / N3 の不在の指摘の仕分け(持ち主はカタログの id)', () => {
+  const JOB_CATALOG: ScopeOwner = { kind: 'catalog', id: 'job-catalog' };
+  const NOTIFICATION_CATALOG: ScopeOwner = { kind: 'catalog', id: 'notification-catalog' };
+  const CATALOGS: readonly ScopeOwner[] = [...UNIVERSE, JOB_CATALOG, NOTIFICATION_CATALOG];
+  const noTests = scanResult({ testFiles: [] });
+  const j8 = verifyJobTestTrace(buildTcRegistry(collectTcEntries({ jobs: jobModel([]) })), noTests);
+  const n3 = verifyNotificationTestTrace(buildTcRegistry(collectTcEntries({ notifications: notificationModel([]) })), noTests);
+
+  it('前提: J8 / N3 は、それぞれのカタログの持ち主の印つきの error を 1 件出す', () => {
+    expect(j8.map((finding) => [finding.verifier, finding.absentFor])).toEqual([['J8', JOB_CATALOG]]);
+    expect(n3.map((finding) => [finding.verifier, finding.absentFor])).toEqual([['N3', NOTIFICATION_CATALOG]]);
+  });
+
+  it('job-catalog を宣言していなければ J8 は移る(N3 は宣言した別のカタログと関係なく、自分の持ち主で決まる)', () => {
+    const result = partitionByScope([...j8, ...n3], { declared: true, ids: ['notification-catalog'] }, CATALOGS);
+
+    expect(result.relieved).toEqual(j8);
+    expect(result.kept).toEqual(n3);
+  });
+
+  it('job-catalog / notification-catalog を宣言すれば、それぞれ残る', () => {
+    const result = partitionByScope([...j8, ...n3], { declared: true, ids: ['job-catalog', 'notification-catalog'] }, CATALOGS);
+
+    expect(result.kept).toEqual([...j8, ...n3]);
+    expect(result.relieved).toEqual([]);
+  });
+
+  it('宣言が無ければ(declared: false)全部残る', () => {
+    const result = partitionByScope([...j8, ...n3], NOT_DECLARED, CATALOGS);
+
+    expect(result.kept).toEqual([...j8, ...n3]);
+    expect(result.relieved).toEqual([]);
+  });
+
+  it('持ち主の一覧に通知カタログが無ければ(読めなかった・採っていない)、N3 は範囲の外とは扱わず残す', () => {
+    const result = partitionByScope([...n3], NOTHING, [...UNIVERSE, JOB_CATALOG]);
+
+    expect(result.kept).toEqual(n3);
     expect(result.relieved).toEqual([]);
   });
 });

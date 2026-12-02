@@ -25,16 +25,20 @@
   "dependencies": {
     "@kaninabe/adapter-postgrest": "file:../postgrest",
     "@kaninabe/runtime": "file:../../runtime",
-    "@supabase/ssr": "^0.12.4",
-    "@supabase/supabase-js": "^2.112.2",
     "cookie": "^1.0.2"
   },
   "devDependencies": {
     "@kaninabe/lint-config": "file:../../lint-config",
+    "@supabase/ssr": "^0.12.4",
+    "@supabase/supabase-js": "^2.112.2",
     "typescript": "^5",
     "vitest": "^4.1.12"
   },
   "files": [
     "dist"
-  ]
+  ],
+  "peerDependencies": {
+    "@supabase/ssr": "^0.12.4",
+    "@supabase/supabase-js": "^2.112.2"
+  }
 }

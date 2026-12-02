@@ -11,6 +11,7 @@
 - 変更を確定させる前に、`npm run verify -- --fail-on-unclassified` と `npm run test:unit` と `npm run test:spec-tools` を通します(この木のデモ製品は実装の木を持たないので、`generate:check` はまだ回しません。docs/known-gaps.md の 1)。エラーを黙らせるための雑な定義を書きません。
 - 仕組み自身のコード(`framework/` と `legacy/spec-tools/`)を変えたら、`npm run test:spec-tools` / `typecheck:spec-tools` / `lint:spec-tools` / `typecheck:framework` / `lint:framework` を通します。
 - 検査の無効化コメント(`eslint-disable` など)で警告を黙らせません。
+- test が仕様と矛盾して見えたら、test を通すためだけの抜け道を書かず、test も仕様も直さずに、止まって報告します。何が抜け道か(時刻・乱数・ID の注入や IF の後ろの fake は抜け道ではありません)、報告の先と書くこと、そのあとの道は [development-flow.md](docs/rules/process/common/development-flow.md) の「test が仕様と矛盾して見えたとき」にあります(ここには写しません)。
 - PR は、Opus のレビュー(こちらの結論を見せずに頼む)と Codex のレビュー(`@codex` と `@dot` を付けて頼む)の**両方が「これ以上直すところは無い」と答えるまでマージしません**。指摘を直したら、直した差分をもう一度両方に見てもらい、これを繰り返します。片方だけで進めることはしません(Codex が答えないあいだは待ちます)。両方がそう答えた commit を、PR 本文の `## Review` に書きます(`- opus: <commit の完全な sha>` と `- codex: <同じく>`)。基準の commit の記録がある PR は、基準の行(`basis-first` / `basis-prev` / `basis` / `basis-opus` / `basis-codex`)も同じ節に、その 2 行のあとへ続けて書きます(形と順は [development-flow.md](docs/rules/process/common/development-flow.md) の「基準の commit の記録」)。
 - マージしてよいのは、**その PR を名指すいちばん新しい pr-gate の run が success で終わっていて、そのログの最後の `pr-gate: passed …` の行が、マージする head の sha と、いまの base(dev)の先頭の sha と、マージに渡すタイトルと本文の hash を示しているとき**だけです(run が無い・行が無いのは合格ではありません。base が進んでいたら、検査やルールが変わっているかもしれないので、本文を編集し直して新しい run を待ちます)。run は、event が `pull_request_target`・workflow の path が `.github/workflows/pr-gate.yml`・`head_sha` が PR の head の sha、の run として探せます(run の中の `GITHUB_SHA` だけが base のものです)。pr-gate の run を新しい順に開き、ログの中で番号の入った `pr-gate: pr <番号>` の行(行の頭が `pr-gate: pr` で始まる行だけを見ます)で、その PR の run かを見分けます。いちばん新しい run が取り消し(cancelled)なら、本文を編集し直して新しい run を待ちます。合格の run より新しい pr-gate の run のうち、ログが無いなどでどの PR の run か見分けられないものが 1 本でもあれば、その PR の run かもしれないので、合格とはしません。hash の作り方は pr-gate.yml の冒頭にあります。時刻では比べません(古い run を re-run すると、その run の古い本文のまま success になるからです)。pr-gate は base の側の workflow で動くので、PR の中から止められません。fork からの PR は pr-gate が止めます。dev では job `gate` が required check になっていて、記録が古い・無いときは GitHub が merge を断ります(ruleset は持ち主の設定です)。そのほかの確かめは、この決まりで行います。記録はマージする側が書くので、この検査が防げるのは「記録が古い・無い」ことまでです。レビューを受けずに記録を書くことは、検査ではなく決まりで禁じます。
 - マージは squash で、確かめた head の sha を渡し(それより新しい push があれば失敗させる)、commit のタイトルと本文には、マージの直前に読み直した PR のタイトルと本文を渡します(pr-gate の hash の照合は、この読み直した、保存されているままの文で行います)。本文の末尾に書き込みの service が足す署名の block があれば、hash の照合と同じ 1 回の読み直しから(2 回読みません)、passed の行が指す base の checkout の `sh scripts/strip-pr-signature.sh`(product では、その base が pin している framework の写し)で除いた本文を渡し、block を squash commit に載せません(除くのはその block 1 つだけで、pr-gate はこの文を走査しています。詳しくは [development-flow.md](docs/rules/process/common/development-flow.md) の「review」)。
@@ -57,6 +58,7 @@ Node.js 24 以上が要ります。
 - 再レビューを頼まれたら、前の指摘が本当に直っているかと、直した差分が新しい穴を作っていないかを見る。指摘が残っていなければ「指摘なし」と書く(記録はこの答えを見て書かれる)。
 - 指摘には、根拠のファイルと行(リポジトリの中の相対パスで書く)、壊れる具体的な入力か手順を付ける。確信が無いものは「推測」と書く。
 - 仕様が正である(`docs/specs/`)ことを前提に見る。実装に合わせて仕様を直す提案はしない。
+- 手書きの実装に、test を通すためだけの抜け道([development-flow.md](docs/rules/process/common/development-flow.md) の「test が仕様と矛盾して見えたとき」が挙げるもの)が無いかを見る。時刻・乱数・ID の注入や IF の後ろの fake は抜け道ではない。
 
 ### やらないこと
 

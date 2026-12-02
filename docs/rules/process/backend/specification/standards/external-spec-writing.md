@@ -215,6 +215,8 @@ sends:
 
 **`test_cases` はこのカタログだけ任意である。** `guarantee_spec` 等は `test_cases` が 1 件以上必須だが、外部連携は実物のアダプタに先行して宣言することもあるため(このアプリでは実際、既存の 5 アダプタに専用のユニットテストが 1 本も無い状態から開設した)、`test_cases: []` や省略も正しい宣言として受理する。書いた場合だけ X4 が突合する。
 
+外部連携のアダプタを最初に呼ぶ test は、この外部連携カタログの `test_cases` に置く。操作の Server Action を呼んでからアダプタまで走らせる test は、操作の仕様に置いて `needs: [external-catalog]` と書く。任意の鍵 `needs`(入口のあとに別のカタログ〔`job-catalog` / `notification-catalog` / `auth-flow` / `external-catalog`〕の実装も走らせる test case が、そのカタログを名指す)の書き方は [action-spec-writing.md](./action-spec-writing.md) §needs が正である。test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは X0 の error になる。
+
 **X1(b) が見るのは「無宣言の外部連携」であって「未知のディレクトリ」全般ではない。** `app/src/infrastructure/` 直下には、外部連携でも集約でもない置き場が 2 種類ある —— `supabase`(Supabase クライアント実装そのもの。体系側の固定の除外)と、**data_table で `internal: true` のテーブル名**(`jobs` / `tutorial_docs` / `ai_usage` / `domain_events` … ドメイン仕様に現れない内部テーブルを読み書きするだけのリポジトリ)である。後者を特定のテーブル名で体系側にハードコードしないのは、内部テーブルが増えるたびに X1 の実装を書き換えずに済むようにするためである（裁定 2026-09-04）。それでも `supabase` 以外の非集約な置き場が新たに増える場合は、この表と X1 の実装を同時に見直す。
 
 ### 検証方法

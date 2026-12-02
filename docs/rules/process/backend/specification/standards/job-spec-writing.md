@@ -202,6 +202,8 @@ J6 が**行の種類と語の `means` の対**を見る(上の表の「選べる
 
 **J8 と実装の範囲(`implemented`)。** ジョブカタログの `test_cases` の持ち主は、カタログ 1 枚(`job-catalog`)である(`tcOwnerOf`。ジョブ 1 本ごとの持ち主は無い。known-gaps 21)。製品が `implemented` を宣言していて、`job-catalog` を宣言していないとき、**その `@tc` がどこにも無い**という不在の J8 の指摘(テストファイルが無い・`@tc` が無い)だけが範囲の外として外れる(印の付く枝は C26 の閉じた一覧が持つ)。`@tc` はあるがファイル・テスト名が食い違う指摘は範囲に関係なく出る。`implemented` を宣言していない製品では、全部の `test_cases` が求められる。
 
+ジョブの worker を最初に呼ぶ test は、このジョブカタログの `test_cases` に置く。操作の Server Action を呼んでから worker まで走らせる test は、操作の仕様に置いて `needs: [job-catalog]` と書く。任意の鍵 `needs`(入口のあとに別のカタログ〔`job-catalog` / `notification-catalog` / `auth-flow` / `external-catalog`〕の実装も走らせる test case が、そのカタログを名指す)の書き方は [action-spec-writing.md](./action-spec-writing.md) §needs が正である。test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは J0 の error になる。
+
 **J1 は N1 と違い接頭辞で母集合を切らない。** `notification_spec` は `notify_` で始まる副作用だけを見るが、ジョブカタログは「outbox に積まれうるもの」の全数を宣言するので、`create_patron_account` のような通知でない副作用も行を持たなければならない — **それらが「積まれない」ことこそ宣言の対象**である（RPC が同一トランザクションで実現するので積まれない、を `kind` と `on_failure` が言う）。
 
 **実装側の閉世界はテストが持つ。** 生成物 `app/src/domain/generated/jobs.ts`（カタログの機械的な写し）と、登録済みハンドラ一覧（`app/src/operation/jobs/handlers.ts` の `NOTIFICATION_HANDLERS`）を app 側のユニットテストが双方向に突き合わせる。ここまでで **仕様 → 生成物 → 実装 → 仕様** の輪が閉じ、「仕様に無いジョブ種別を実行する」「仕様にあるジョブのハンドラが無い」「通知でないものが宛先を持つ」がすべて機械の検出対象になる。

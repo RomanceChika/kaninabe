@@ -185,6 +185,7 @@ test_cases:                          # 必須。1 つ以上。突合テスト(da
     covers: [success]
     spec_ids: ["table-{テーブル名}"]
     implementation: "app/src/infrastructure/__tests__/schema/data-table-parity.test.ts::{テスト名}"
+    # needs: [job-catalog]   # 任意。入口のあとに別のカタログの実装も走らせる test case だけが書く（job-catalog | notification-catalog | auth-flow | external-catalog。書き方は action-spec-writing.md §needs）
 ---
 
 <!--

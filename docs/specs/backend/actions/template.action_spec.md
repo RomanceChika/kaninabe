@@ -45,6 +45,7 @@ test_cases:                          # 必須。1 つ以上
     by_role: "{role}"                # success のケースは必須。どのロールとして成功したか
     spec_ids: ["{machine}.{event}"]  # 守っている仕様の ID（ドメインイベント ID / 不変条件 ID）
     implementation: "app/src/operation/__tests__/{aggregate}/{event}.test.ts::{テスト名}"
+    # needs: [job-catalog]   # 任意。入口のあとに別のカタログの実装も走らせる test case だけが書く（job-catalog | notification-catalog | auth-flow | external-catalog。書き方は action-spec-writing.md §needs）
   - id: "TC-{AGGREGATE}-{EVENT}-002"
     type: integration
     covers: [invariant]

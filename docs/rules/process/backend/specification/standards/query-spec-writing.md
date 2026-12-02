@@ -241,6 +241,8 @@ test_cases:                        # 必須。1 つ以上（うち 1 つ以上�
 
 `action_spec` と同形式であり、`@tc` の突合も同じ規則で行う（[action-spec-writing.md](./action-spec-writing.md) §test_cases が正）。
 
+任意の鍵 `needs`(入口のあとに別のカタログ〔`job-catalog` / `notification-catalog` / `auth-flow` / `external-catalog`〕の実装も走らせる test case が、そのカタログを名指す)の書き方は [action-spec-writing.md](./action-spec-writing.md) §needs が正である。test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは Q0 の error になる。
+
 - **すべきこと:** `id` は `TC-{AGGREGATE}-{NAME}-{NNN}` とし、**全仕様（`action_spec` を含む）を通じて一意**にする。テストケース ID は仕様種ごとの持ち物ではなく、全仕様の `test_cases` を集めた**1 つの台帳**に載る識別子であり、一意性は台帳を見る A9 が検査する（`query_spec` どうしの重複も、`action_spec` との重複も、同じ 1 つの検査が見る）。番号が**追記専用**であることも `action_spec` と同じ（[action-spec-writing.md](./action-spec-writing.md) §test_cases が正）。
 - **すべきこと:** `covers`（そのケースが覆う意味クラス）を必ず書く。値域は `action_spec` と同じで、**未記入はエラー**である（Q0）。読み取り側には A7 に相当する網羅判定がまだ無いが、宣言の無いケースを許すと後からその判定を入れられない。
 - **すべきこと:** `spec_ids` には守っている仕様の ID を書く。書けるのは次の値域であり、実在が検査される（Q6）。

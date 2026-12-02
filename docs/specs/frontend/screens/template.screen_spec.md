@@ -69,6 +69,7 @@ test_cases:                          # 必須。1 件以上（S9）。requires_a
     covers: [success]                # action_spec と同じ 8 分類。画面版の導出規則は無い
     spec_ids: ["screen-{name}"]      # 画面/chrome/query の id とドメインイベント ID だけ
     implementation: "app/src/app/__screens__/{screen-name}.test.tsx::{テスト名}"
+    # needs: [job-catalog]   # 任意。入口のあとに別のカタログの実装も走らせる test case だけが書く（job-catalog | notification-catalog | auth-flow | external-catalog。書き方は action-spec-writing.md §needs）
 ---
 
 <!--

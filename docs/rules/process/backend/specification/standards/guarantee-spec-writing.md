@@ -138,6 +138,7 @@ verify の検査器(T8 / T11)が warning で報告し、その判定は生成器
 
 - **保証の中身の実装**(RLS ポリシーの USING 句・GRANT 文・トリガの本体・型の定義)— 実装(migration・TypeScript)が正。ここが宣言するのは「何が守っているか」という執行者の**種別**だけである。
 - **テストの中身** — `canaries` が指す `test_cases[].implementation` の先にあるテストコードが正。ここではテストケースの宣言(id と接地)だけを持つ。
+- **`needs`** — 保証台帳は走らせる実装を持たないので、`needs` の宛先にはならない(`guarantee-catalog` は P15 の error)。台帳の行の test case 自身は `needs` を書けるが、仕組み自身の台帳(`framework/guarantees.md`)の行は書けない(P15 の error)。書き方は [action-spec-writing.md](./action-spec-writing.md) §needs が正で、test case に書ける鍵は閉じた集合(`id` / `type` / `covers` / `by_role` / `spec_ids` / `needs` / `implementation`)で、ほかは Z0 の error になる。
 
 ### 検証(Z 群)
 

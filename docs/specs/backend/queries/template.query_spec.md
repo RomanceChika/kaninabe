@@ -43,6 +43,7 @@ test_cases:                          # 必須。1 つ以上。うち 1 つ以上
     covers: [success]                # このケースが覆う意味クラス（値域、複数可）
     spec_ids: ["query-{name}"]       # query_spec の id / access_spec の id / イベント ID / 不変条件 ID
     implementation: "app/src/composition/__tests__/{aggregate}/{name}.test.ts::{テスト名}"
+    # needs: [job-catalog]   # 任意。入口のあとに別のカタログの実装も走らせる test case だけが書く（job-catalog | notification-catalog | auth-flow | external-catalog。書き方は action-spec-writing.md §needs）
 ---
 
 <!--

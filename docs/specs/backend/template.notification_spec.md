@@ -28,6 +28,7 @@ test_cases:                       # 必須。1 つ以上。実装側の突合テ
     covers: [success]
     spec_ids: [notification-catalog]
     implementation: "app/src/operation/__tests__/jobs/notification-catalog.test.ts::{テスト名}"
+    # needs: [job-catalog]   # 任意。入口のあとに別のカタログの実装も走らせる test case だけが書く（job-catalog | notification-catalog | auth-flow | external-catalog。書き方は action-spec-writing.md §needs）
 ---
 
 <!--

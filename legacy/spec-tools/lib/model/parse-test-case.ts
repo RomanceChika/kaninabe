@@ -26,6 +26,12 @@ const COVERS_SUGGESTION =
  */
 export const TC_ID = /^TC-[A-Z0-9_]+-[A-Z0-9_]+-\d{3,}$/;
 
+/**
+ * test case に書ける鍵(閉じた集合。ADR-0021 D8)。`test_cases` の形は仕様種をまたいで同じなので、この 1 箇所が全仕様種の正である。
+ * 綴りの違う鍵(`need` / `requires` など)を黙って捨てると、書いたつもりの宣言が静かに効かなくなる。
+ */
+const TEST_CASE_KEYS = ['id', 'type', 'covers', 'by_role', 'spec_ids', 'needs', 'implementation'] as const;
+
 const TEST_CASES_SUGGESTION =
   'test_cases に "- id / type / covers / spec_ids / implementation" を持つ要素を 1 つ以上並べる(template.action_spec.md 参照)';
 
@@ -98,6 +104,11 @@ export function parseTestCases(root: YamlReader, reporter: SpecReporter): readon
 /** test_cases の 1 要素を読む。必須項目が欠けていれば null。 */
 function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter): ActionTestCase | null {
   const id = reader.requiredString('id', 'id を "TC-{AGGREGATE}-{EVENT}-{NNN}" 形式で書く');
+  reader.rejectUnknownKeys(
+    TEST_CASE_KEYS,
+    `テストケース ${id ?? `test_cases[${index}]`}`,
+    `書けるのは ${TEST_CASE_KEYS.join(' / ')} だけ。綴りを直すか、鍵を消す(action-spec-writing.md §test_cases)`,
+  );
   const type = parseType(reader, index, id, reporter);
   const specIds = reader.requiredStringList(
     'spec_ids',

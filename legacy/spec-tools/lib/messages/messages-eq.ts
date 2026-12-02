@@ -44,15 +44,44 @@ export interface EqFoldedGuardParts {
 }
 
 /**
+ * 手書きの操作(`runner: manual`)が「どの RPC を呼ぶと宣言されているか」を読めなかったときの、比べない理由。
+ *
+ * 命名規約で見つかる遷移 RPC を、手書きの操作が呼ぶ RPC と**読まない**(専用の RPC を自分で呼びうる)。操作と RPC を結ぶ宣言は
+ * ジョブカタログの `realized_by` だけで、それが使えないときの理由をここに 1 か所で持つ(`usecase/operation-binding.ts` が組み、
+ * ハンドブックの欄が `EQ_COMPARISON_WORDS.notBound` でそのまま出す)。
+ */
+export const EQ_BINDING_WORDS = {
+  /** どの宣言も、この操作が呼ぶ RPC を名指していない。 */
+  unbound: '呼ぶ RPC が宣言されていない: ジョブカタログの realized_by がこの操作のイベントを名指していない',
+  /** ジョブカタログが読めず、名指しの有無を確かめられない。 */
+  undetermined: '呼ぶ RPC の宣言を確かめられない: ジョブカタログが読めない',
+  /** 同じイベントに別々の RPC が名指されている。 */
+  several: (rpcs: readonly string[]): string => `呼ぶ RPC が決まらない: 同じイベントに複数の RPC が名指されている ${rpcs.join(' / ')}`,
+  /** 名指された RPC が data_table に無い。 */
+  missing: (rpc: string): string => `宣言が結ぶ RPC ${rpc} が data_table の kind: rpc に無い`,
+  /** 名指された RPC が複合 RPC。 */
+  composite: (rpc: string): string => `宣言が結ぶ RPC ${rpc} は専用の composite で、判定の突合の形がまだ無い`,
+  /** 名指された RPC が遷移の形でも複合でもない(shape の宣言が無い場合を含む)。 */
+  otherShape: (rpc: string, shape: string): string => `宣言が結ぶ RPC ${rpc} は shape: ${shape} で、shape: transition ではない`,
+  /** 名指された RPC が、この操作の集約の表ではない別の表に宣言されている。 */
+  otherTable: (rpc: string): string => `宣言が結ぶ RPC ${rpc} は、この操作の集約の表の RPC ではない`,
+  /** 遷移の RPC が名指されているが、操作が遷移ではない。 */
+  notTransition: (rpc: string): string => `宣言が結ぶ RPC ${rpc} は遷移の RPC だが、この操作は遷移ではない`,
+} as const;
+
+/**
  * ハンドブックの「生成に乗らない操作」の表の「判定の突合」の欄の文言。
  *
  * 手書きの操作(`runner: manual`)の行は、次の 4 つのどれか 1 つである。**理由の無い「比べない」は無い。**
+ * 比べる側では、欄が**比べる RPC の名前**を言う(比べる RPC が無い行は、比べない理由を言う)。
  */
 export const EQ_COMPARISON_WORDS = {
-  /** 判定だけ比べる(効果は比べない)。 */
-  compared: '判定だけ比べる(効果は比べない)',
-  /** 集約の world を宣言から組めず、比べない(理由は T11 が出す)。 */
-  worldNotBuilt: '比べない(集約の world を宣言から組めない。T11 が理由を出す)',
+  /** 判定だけ比べる(効果は比べない)。比べる RPC を名指す。 */
+  compared: (rpc: string): string => `判定だけ比べる(\`${rpc}\`。効果は比べない)`,
+  /** 集約の world を宣言から組めず、比べない(理由は T11 が出す)。宣言が結ぶ RPC を名指す。 */
+  worldNotBuilt: (rpc: string): string => `比べない(集約の world を宣言から組めない。T11 が理由を出す。宣言が結ぶ RPC は \`${rpc}\`)`,
+  /** 呼ぶ RPC が宣言から決まらない・比べられる形でないので、比べない(理由は {@link EQ_BINDING_WORDS})。 */
+  notBound: (reason: string): string => `比べない(${reason})`,
   /** 計画が止まった段で、比べない。 */
   stopped: (stage: string, message: string): string => `比べない(${stage}の段で止まった: ${message})`,
   /** 計画を組む入力(data_table のモデル)が読めず、比べるかを決められない。 */

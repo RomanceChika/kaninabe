@@ -35,7 +35,7 @@ export interface BuiltOperation {
 export interface OperationProblem {
   readonly op: string;
   /** どの段で止まったか。 */
-  readonly stage: 'ground' | 'params' | 'facts' | 'effects';
+  readonly stage: 'ground' | 'params' | 'facts' | 'effects' | 'binding';
   readonly problem: PlanProblem;
 }
 

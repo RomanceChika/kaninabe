@@ -162,12 +162,18 @@ function groupBlocks(group: ActionsLowerGroup): string[] {
   ];
 }
 
-/** 判定を比べる側で止まった段の言い方。 */
+/**
+ * 判定を比べる側で止まった段の言い方。
+ *
+ * 手書きの操作は、呼ぶ RPC を宣言から決める段(`binding`)で必ず先に止まるので、`ground`(接地)は除外の一覧に現れない(名指された RPC を
+ * 渡した計画の接地は、遷移の操作と表の RPC を確かめたあとで通る)。表は段の型の全域を言うために `ground` も持つ。
+ */
 const STAGE_WORDS: Readonly<Record<EqExcluded['stage'], string>> = {
   ground: '接地',
   params: '引数',
   facts: '事実',
   effects: '副作用',
+  binding: '宣言',
 };
 
 /**
@@ -185,8 +191,13 @@ const STAGE_WORDS: Readonly<Record<EqExcluded['stage'], string>> = {
  */
 function comparisonOf(op: string, catalog: EqCatalogWithExclusions): string {
   const entry = catalog.entries.find((candidate) => candidate.decisionOnly.includes(op));
-  if (entry !== undefined) return entry.result.ok ? EQ_COMPARISON_WORDS.compared : EQ_COMPARISON_WORDS.worldNotBuilt;
+  if (entry !== undefined) {
+    // 比べる RPC は計画が呼ぶ RPC(宣言が結んだもの)であり、列がそれを名指す。
+    const rpc = entry.built.find((candidate) => candidate.op === op)?.plan.rpcName ?? '';
+    return entry.result.ok ? EQ_COMPARISON_WORDS.compared(rpc) : EQ_COMPARISON_WORDS.worldNotBuilt(rpc);
+  }
   const excluded = catalog.excluded.find((candidate) => candidate.op === op);
+  if (excluded?.stage === 'binding') return EQ_COMPARISON_WORDS.notBound(excluded.message);
   if (excluded !== undefined) return EQ_COMPARISON_WORDS.stopped(STAGE_WORDS[excluded.stage], excluded.message);
   return EQ_COMPARISON_WORDS.undetermined;
 }

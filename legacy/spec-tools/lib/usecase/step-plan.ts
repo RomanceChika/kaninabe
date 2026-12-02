@@ -12,6 +12,10 @@
  *
  * このファイルの責務は**保存点の手順の列への接地**である。RPC 名の引き当て(`step-plan-rpc.ts`)は、
  * 手順の列を組まない受信の導出(`inbound/inbound-plan.ts`)も直接読むので別の部品になっている。
+ *
+ * @oversize 超える理由: 1 手順の接地の結果(`SaveStepPlan`)の欄は全部、同じ接地結果(種別・エンティティ・表・状態機械)から導かれるので、型と導出を 1 か所で読み通せるようにする。
+ * @split-review 割る案と結果: RPC 名の引き当ては `step-plan-rpc.ts`、引数の供給元は `param-source.ts` に割ってある。残る型 `SaveStepPlan` と `groundStep` は欄ごとに同じ接地結果を読むので、
+ *   割ると接地結果を 2 つのファイルへ渡し直すことになり、1 本のままにした。
  */
 
 import type { EventDef, SpecModel, StateMachineSpec } from '../model/types.js';
@@ -120,11 +124,12 @@ export interface SavePlan {
   readonly single: boolean;
 }
 
-/** 接地に要る入力(ドメイン + action_spec + data_table)。 */
+/** 接地に要る入力(ドメイン + action_spec + data_table)。`bound` は宣言が名指した RPC で、渡すと単発の遷移は命名規約で引かずこの RPC を呼ぶ(`decisionOnlyOf` だけが渡す)。 */
 export interface PlanInput {
   readonly domain: SpecModel;
   readonly actions: ActionSpecModel | null;
   readonly dataTables: DataTableSpecModel | undefined;
+  readonly bound?: DataFunctionDecl;
 }
 
 /** 接地の結果。1 本でも接地できなければ `problems` を返し、部分的な計画は返さない。 */
@@ -208,7 +213,7 @@ function groundStep(
   const table = tableOf(input.domain, entity);
   const machine = grounding.kind === 'transition' ? grounding.entry.machine : null;
   const event = grounding.kind === 'transition' ? grounding.entry.event : null;
-  const fn = findStepRpc(input.dataTables, grounding.kind, entity, machine?.machine ?? null, input.domain);
+  const fn = input.bound ?? findStepRpc(input.dataTables, grounding.kind, entity, machine?.machine ?? null, input.domain);
   if (fn === null) {
     const names = rpcNameCandidates(grounding.kind, entity, machine?.machine ?? null, input.domain);
     problems.push({

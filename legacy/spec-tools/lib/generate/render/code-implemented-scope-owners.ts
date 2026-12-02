@@ -58,6 +58,7 @@ export function ownerSpecFiles(tables: readonly DataTableSpec[], model: SpecMode
     ...(ctx.screens?.available === true ? ctx.screens.screens.map((screen) => screen.location.file) : []),
     ...(ctx.usecases?.available === true ? ctx.usecases.usecases.map((usecase) => usecase.location.file) : []),
     ...(ctx.jobs?.catalog == null ? [] : [ctx.jobs.catalog.location.file]),
+    ...(ctx.notifications?.catalog == null ? [] : [ctx.notifications.catalog.location.file]),
     ...(ctx.auth?.flow == null ? [] : [ctx.auth.flow.location.file]),
     ...(ctx.guarantees?.catalog == null ? [] : [ctx.guarantees.catalog.location.file]),
     ...(ctx.external?.catalog == null ? [] : [ctx.external.catalog.location.file]),

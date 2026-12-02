@@ -25,6 +25,7 @@ import type { QuerySpecModel } from '../model/query/types.js';
 import type { CatalogInput } from '../kernel/input-state.js';
 import { describeInputGap, describeInputGapNote, describeSurfaceUnsupported } from '../verify/check-run-report.js';
 import { runNotificationVerification } from '../notification/run.js';
+import type { NotificationRunInput } from '../notification/run.js';
 import type { NotificationSpecModel } from '../model/notification/types.js';
 import type { JobCatalogSpec } from '../model/job/types.js';
 import { runConfigVerification } from '../config/run.js';
@@ -153,14 +154,16 @@ export function runNotifications(
   notifications: NotificationSpecModel,
   jobs: CatalogInput<JobCatalogSpec>,
   roots: ProductRoots,
+  trace: Pick<NotificationRunInput, 'registry' | 'tests'>,
   log: ProgressLog,
 ): Finding[] {
-  const result = runNotificationVerification({ domain: model, notifications, jobs, roots });
+  const result = runNotificationVerification({ domain: model, notifications, jobs, roots, registry: trace.registry, tests: trace.tests });
   if (!result.available) {
     log('N 群(通知仕様): specs/backend/notifications.md が無いためスキップしました。');
     return result.findings;
   }
-  log(`N 群(通知仕様): 通知 ${result.notificationCount} 件に対し N0〜N2 を実行しました。`);
+  const n3Note = trace.tests.available ? '' : '(app/ を走査できていないため N3 のテスト突合はスキップ)';
+  log(`N 群(通知仕様): 通知 ${result.notificationCount} 件に対し N0〜N3${n3Note} を実行しました。`);
   return result.findings;
 }
 

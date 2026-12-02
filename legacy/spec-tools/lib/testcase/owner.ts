@@ -36,13 +36,12 @@ export const SCAN_SPEC_ID_PREFIX = 'scan:';
 /**
  * テストケースの、実装の範囲(`implemented`)の持ち主。
  *
- * テストの突合(A6・Q6・S8・T3・Y9・H3・X4・Z1・A10)が「`@tc` がどこにも無い」不在の指摘に付ける印の持ち主と、生成器が
+ * テストの突合(A6・Q6・S8・T3・Y9・H3・J8・N3・X4・Z1・A10)が「`@tc` がどこにも無い」不在の指摘に付ける印の持ち主と、生成器が
  * 生成テストに付ける印の持ち主は、**この 1 つの関数から出る**(同じ持ち主を別々の場所に書かない)。
  *
  * - 操作・読み取り・画面・表・use case: その仕様の id(`specId`)。`scan:` 始まりの `specId` は system 走査の event(A10)
- * - 認証フロー・外部連携・保証台帳: カタログ 1 枚(カタログ単位の持ち主。台帳の `specId` がそのままカタログの id で、各仕様のパーサーが
+ * - 認証フロー・外部連携・保証台帳・ジョブ・通知: カタログ 1 枚(カタログ単位の持ち主。台帳の `specId` がそのままカタログの id で、各仕様のパーサーが
  *   id を固定の値にする。値の定数を読まないのは、この層が種類のモデルを読まない土台だから)。仕組み自身の台帳の行は持ち主を持たない
- * - 通知・ジョブ: 範囲の持ち主を出さない(いまは突合の印も付けない)
  *
  * 仕組みの見張りテストの置き場の下を指す製品の保証台帳の行は、置き場に依るので呼ぶ側(Z1)が `null` に上書きする。
  *
@@ -65,11 +64,10 @@ export function tcOwnerOf(entry: TcRegistryEntry): ScopeOwner | null {
       return { kind: 'usecase', id: entry.specId };
     case 'auth_spec':
     case 'external_spec':
+    case 'notification_spec':
+    case 'job_spec':
       return { kind: 'catalog', id: entry.specId };
     case 'guarantee_spec':
       return ownerOf(entry) === 'framework' ? null : { kind: 'catalog', id: entry.specId };
-    case 'notification_spec':
-    case 'job_spec':
-      return null;
   }
 }

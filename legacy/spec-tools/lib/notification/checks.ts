@@ -11,6 +11,7 @@ import { N0_VERIFIER_ID } from '../model/notification/loader.js';
 import type { NotificationRunInput } from './run.js';
 import { VERIFIER_ID as N1, verifyEffectParity } from './verifiers/n1-effect-parity.js';
 import { VERIFIER_ID as N2, verifyPersonMention } from './verifiers/n2-person-mention.js';
+import { VERIFIER_ID as N3, verifyNotificationTestTrace } from './verifiers/n3-test-trace.js';
 
 /** 実行の段 1 つ(検査 1 本)。 */
 export interface NotificationStep extends CheckEntry {
@@ -22,6 +23,7 @@ export interface NotificationStep extends CheckEntry {
 export const NOTIFICATION_STEPS: readonly NotificationStep[] = [
   { id: N1, title: '通知カタログ ⇔ 発火元(effects・走査の emits)の閉世界', run: (i) => verifyEffectParity(i.domain, i.notifications, i.jobs, i.roots) },
   { id: N2, title: '本人を名指すメンション(person_from)の接地', run: (i) => verifyPersonMention(i.domain, i.notifications, i.jobs) },
+  { id: N3, title: 'テスト突合(通知カタログの test_cases ⇔ テスト)', run: (i) => verifyNotificationTestTrace(i.registry, i.tests) },
 ];
 
 /** N 群の全検査(ローダーの N0 を含む。全検査の表が読む)。 */

@@ -15,7 +15,7 @@ import type { ProductUses } from '../model/product/uses.js';
 import { selectionOf } from '../model/product/uses.js';
 import { loadSpecModel } from '../model/loader.js';
 import type { ScopeOwner } from '../kernel/scope-owner.js';
-import { loadActions, loadAuth, loadConfig, loadDataTables, loadExternal, loadGuarantees, loadJobs, loadQueries, loadScreens, loadUsecases } from '../verify/load-specs.js';
+import { loadActions, loadAuth, loadConfig, loadDataTables, loadExternal, loadGuarantees, loadJobs, loadNotifications, loadQueries, loadScreens, loadUsecases } from '../verify/load-specs.js';
 import { scopeOwnerInputOf } from './scope-owner-input.js';
 import { scopeUniverseOf } from '../scope/universe.js';
 
@@ -44,12 +44,13 @@ export function loadScopeOwners(
   const screens = loadScreens(domainRoot, sink, roots, layout).model;
   const dataTables = loadDataTables(domainRoot, sink).model;
   const jobs = loadJobs(domainRoot, sink).model;
+  const notifications = loadNotifications(domainRoot, sink).model;
   const config = loadConfig(domainRoot, sink).model;
   const auth = loadAuth(domainRoot, sink).model;
   const guarantees = loadGuarantees(domainRoot, sink);
   const usecases = loadUsecases(domainRoot, sink).model;
   const external = loadExternal(domainRoot, sink).model;
   const design = loadDesignTokens(path.join(path.dirname(domainRoot), 'frontend', 'design'), { repoRoot });
-  const input = scopeOwnerInputOf(uses, model, actions, queries, screens, dataTables, usecases, jobs, auth, guarantees, external, config, design.model.spec !== null);
+  const input = scopeOwnerInputOf(uses, model, actions, queries, screens, dataTables, usecases, jobs, notifications, auth, guarantees, external, config, design.model.spec !== null);
   return scopeUniverseOf({ ...input, domainClean: true, clean: {} }).owners;
 }

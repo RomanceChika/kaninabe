@@ -10,6 +10,7 @@ import type { DataTableSpecModel } from '../model/data/types.js';
 import type { ExternalCatalogSpec } from '../model/external/types.js';
 import type { GuaranteeSpecModel } from '../model/guarantee/types.js';
 import type { JobSpecModel } from '../model/job/types.js';
+import type { NotificationSpecModel } from '../model/notification/types.js';
 import type { ProductUses } from '../model/product/uses.js';
 import type { QuerySpecModel } from '../model/query/types.js';
 import type { ScreenSpecModel } from '../model/screen/types.js';
@@ -29,6 +30,7 @@ import type { ScopeOwnerInput } from '../scope/owners.js';
  * @param dataTables テーブル仕様
  * @param usecases ユースケース
  * @param jobs ジョブカタログ
+ * @param notifications 通知カタログ
  * @param auth 認証フロー
  * @param guarantees 保証台帳
  * @param external 外部連携カタログ
@@ -44,6 +46,7 @@ export function scopeOwnerInputOf(
   dataTables: DataTableSpecModel,
   usecases: UsecaseSpecModel,
   jobs: JobSpecModel,
+  notifications: NotificationSpecModel,
   auth: AuthSpecModel,
   guarantees: GuaranteeSpecModel,
   external: { readonly catalog: ExternalCatalogSpec | null },
@@ -61,6 +64,7 @@ export function scopeOwnerInputOf(
     invariantIds: [...domain.aggregates.values()].flatMap((specs) => (specs.invariants?.invariants ?? []).map((invariant) => invariant.id)),
     catalogs: {
       jobs: jobs.catalog !== null,
+      notifications: notifications.catalog !== null,
       auth: auth.flow !== null,
       guarantees: guarantees.catalog !== null,
       external: external.catalog !== null,

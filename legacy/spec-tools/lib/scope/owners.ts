@@ -3,7 +3,7 @@
  *
  * **印(`absentFor`)の持ち主と、`implemented` に書ける id は、この 1 つの一覧から出る**(別の表を持たない)。印の付く id と書ける id が
  * 別の表だと、「書いたのに何にも当たらない id」が黙って通る。持ち主は、読めた仕様から集める:
- * 操作・読み取り・画面・表・use case の id、system 遷移の走査の event id、不変条件の id、カタログの id(ジョブ・認証フロー・保証台帳・
+ * 操作・読み取り・画面・表・use case の id、system 遷移の走査の event id、不変条件の id、カタログの id(ジョブ・通知・認証フロー・保証台帳・
  * 外部連携・設定・デザイントークン)。読めなかった種類の持ち主は一覧に載らない(書かれた id は P13 が赤にする = 厳しい側)。
  */
 
@@ -14,6 +14,7 @@ import { DESIGN_TOKENS_ID } from '../model/design/catalog-id.js';
 import { EXTERNAL_CATALOG_ID } from '../model/external/parse-external.js';
 import { GUARANTEE_CATALOG_ID } from '../model/guarantee/namespace.js';
 import { JOB_CATALOG_ID } from '../model/job/parse-jobs.js';
+import { NOTIFICATION_CATALOG_ID } from '../model/notification/parse-notifications.js';
 import type { ProductUses, SpecKind } from '../model/product/uses.js';
 import { usesKind } from '../model/product/uses.js';
 
@@ -32,6 +33,7 @@ export interface ScopeOwnerInput {
   /** 読めたカタログ(それぞれ 1 枚が読めたか)。 */
   readonly catalogs: {
     readonly jobs: boolean;
+    readonly notifications: boolean;
     readonly auth: boolean;
     readonly guarantees: boolean;
     readonly external: boolean;
@@ -57,6 +59,7 @@ export function scopeOwners(input: ScopeOwnerInput): readonly ScopeOwner[] {
   if (uses('usecases')) add('usecase', input.usecaseIds);
   add('invariant', input.invariantIds);
   if (uses('jobs') && input.catalogs.jobs) add('catalog', [JOB_CATALOG_ID]);
+  if (uses('notifications') && input.catalogs.notifications) add('catalog', [NOTIFICATION_CATALOG_ID]);
   if (uses('auth') && input.catalogs.auth) add('catalog', [AUTH_FLOW_ID]);
   if (uses('guarantees') && input.catalogs.guarantees) add('catalog', [GUARANTEE_CATALOG_ID]);
   if (uses('external') && input.catalogs.external) add('catalog', [EXTERNAL_CATALOG_ID]);
@@ -89,6 +92,7 @@ export function requiredUse(owner: ScopeOwner): SpecKind | null {
 /** カタログの id → 採る種類。 */
 const CATALOG_USES: ReadonlyMap<string, SpecKind> = new Map<string, SpecKind>([
   [JOB_CATALOG_ID, 'jobs'],
+  [NOTIFICATION_CATALOG_ID, 'notifications'],
   [AUTH_FLOW_ID, 'auth'],
   [GUARANTEE_CATALOG_ID, 'guarantees'],
   [EXTERNAL_CATALOG_ID, 'external'],

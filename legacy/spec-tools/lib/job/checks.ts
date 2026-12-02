@@ -2,7 +2,7 @@
  * ジョブ仕様の検査(J 群)の登録 — どの検査を、どの順で実行するか。
  *
  * 実行口(`run.ts`)はここの `JOB_STEPS` を上から回すだけである。並びは**違反の並び**を決める(J1 → J2 の接地 → HTTP の入口の衝突 → HTTP の入口の閉世界 →
- * J2 の Cron の登録の突合 → … → J3 → J4 → J5 → J6 → J7)。
+ * J2 の Cron の登録の突合 → … → J3 → J4 → J5 → J6 → J7 → J8)。
  * **後段が受け持つ検査(J2 の Cron の登録の突合・J3・J4)は口(`JOB_CHECK_SLOTS`)の ID で段に載る**。口に当たる検査を登録した後段があれば
  * それを実行し、無ければ空を返す(埋まっていない口は `missingTargetChecks` が未実施と報告する。後段の値はここでは読まない)。
  * ID は各検証器のファイルが持つ `VERIFIER_ID` と、口の表を参照する。全検査の表(`lib/compose/all-checks.ts`)は `JOB_CHECKS` を読む。
@@ -25,6 +25,7 @@ import { VERIFIER_ID as J2_SCHEDULE, verifyScheduleGrounding } from './verifiers
 import { VERIFIER_ID as J5, verifyAnonymize } from './verifiers/j5-anonymize.js';
 import { VERIFIER_ID as J6, verifyFailureMeaning } from './verifiers/j6-failure-meaning.js';
 import { VERIFIER_ID as J7, verifyEndsSessions } from './verifiers/j7-ends-sessions.js';
+import { VERIFIER_ID as J8, verifyJobTestTrace } from './verifiers/j8-test-trace.js';
 
 /** 実行口が 1 回だけ作って各検査へ配る材料(後段が登録した検査を口に当てた結果・走査の発火元・入口の衝突)。 */
 export interface JobStepContext {
@@ -99,6 +100,7 @@ export const JOB_STEPS: readonly JobStep[] = [
   { id: J5, title: '匿名化する効果の宣言(集約・発火元・語の 3 点と、認証フローの主語の認証基盤の呼び出し)', run: (i) => verifyAnonymize(i.domain, i.jobs, i.roots, i.auth) },
   { id: J6, title: '失敗時の挙動の意味(行の種類と on_failure の語の対)', run: (i) => verifyFailureMeaning(i.jobs, i.roots) },
   { id: J7, title: 'セッションを終える効果の宣言(集約・発火元・語の 3 点)と、アカウントを止める遷移の宣言漏れ(R11)', run: (i) => verifyEndsSessions(i.domain, i.jobs, i.auth, i.roots) },
+  { id: J8, title: 'テスト突合(ジョブカタログの test_cases ⇔ テスト)', run: (i) => verifyJobTestTrace(i.registry, i.tests) },
 ];
 
 /** J 群の全検査(ローダーの J0 を含む。後段が受け持つ口の ID も載る。全検査の表が読む)。 */

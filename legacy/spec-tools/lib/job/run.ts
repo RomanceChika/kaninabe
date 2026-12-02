@@ -1,7 +1,7 @@
 /**
  * ジョブ仕様検証(J 群)の実行口。
  *
- * ローダー(J0)が構築したカタログを検証器(J1〜J7)に流すところまでをまとめる。
+ * ローダー(J0)が構築したカタログを検証器(J1〜J8)に流すところまでをまとめる。
  * 配線(lib/compose/verify-pipeline.ts)はこの 1 関数だけを呼べばよく、検証器が増えてもここも CLI も変わらない
  * (規約: scripts-code-quality.md)。チェック内容の正は job-spec-writing.md。
  *
@@ -31,6 +31,7 @@ import type { ProductLayout } from '../model/product/layout.js';
 import type { ActionSpecModel } from '../model/trace/types.js';
 import type { ScreenSpecModel } from '../model/screen/types.js';
 import type { ExternalCatalogSpec } from '../model/external/types.js';
+import type { TcRegistry, TestScanResult } from '../testcase/types.js';
 import { unusableOf } from '../kernel/input-state.js';
 import type { CatalogInput, UnusableInput } from '../kernel/input-state.js';
 
@@ -69,6 +70,10 @@ export interface JobRunInput {
    * 必須である(渡し忘れは型が止める。`NO_JOB_TARGETS` は「後段なし」で、受け持つ検査は未実施と報告される)。
    */
   readonly jobTargets: JobTargetRegistry;
+  /** テストケース ID 台帳(J8 がジョブカタログの test_cases を引く)。渡し忘れは型が止める。 */
+  readonly registry: TcRegistry;
+  /** app/ の走査結果(J8 の突合。`available: false` なら J8 は何も見ない)。 */
+  readonly tests: TestScanResult;
 }
 
 /** runJobVerification の結果。 */
@@ -122,7 +127,7 @@ export interface JobRunResult {
 }
 
 /**
- * ジョブカタログの検証(J1〜J7)を実行する。
+ * ジョブカタログの検証(J1〜J8)を実行する。
  *
  * カタログが無い環境では検証をスキップし、その旨を報告できる形で返す
  * (ジョブ仕様をまだ開設していないリポジトリでも壊れない)。

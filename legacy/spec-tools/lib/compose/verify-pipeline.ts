@@ -226,8 +226,10 @@ export async function runAllVerifications(options: PipelineOptions): Promise<Pip
   const dataTables = dataTablesLoaded.model;
   findings.push(...dataTableLoadFindings);
   // N0 は読み込んだ側がここで 1 回だけ全体へ足す。操作の属性の導出が読む材料の入力の状態(`notificationsInput`)には、落とした数だけを別に渡す。
-  const notificationsLoaded = loadNotifications(domainRoot, findings);
+  const notificationLoadFindings: Finding[] = [];
+  const notificationsLoaded = loadNotifications(domainRoot, notificationLoadFindings);
   const notifications = notificationsLoaded.model;
+  findings.push(...notificationLoadFindings);
   // J0 は読み込んだ側がここで 1 回だけ全体へ足す。A13 には同じ診断を別に渡す(入力の状態の一部)が、全体へは足し直さない(二重に数えない)。
   const jobLoadFindings: Finding[] = [];
   const jobsLoaded = loadJobs(domainRoot, jobLoadFindings);
@@ -360,8 +362,8 @@ export async function runAllVerifications(options: PipelineOptions): Promise<Pip
     layout: options.layout,
   };
   findings.push(...runDataTables(dataArgs, log));
-  findings.push(...runNotifications(model, notifications, jobsInput, roots, log));
-  findings.push(...runJobs(model, jobs, domainRoot, roots, log, options.jobTargets, options.layout, externalInput, actionsForGroups ?? undefined, auth, screens, options.generatedTreeOnly));
+  findings.push(...runNotifications(model, notifications, jobsInput, roots, { registry, tests: trace.tests }, log));
+  findings.push(...runJobs(model, jobs, domainRoot, roots, log, options.jobTargets, options.layout, externalInput, { registry, tests: trace.tests }, actionsForGroups ?? undefined, auth, screens, options.generatedTreeOnly));
   findings.push(...runConfig(config, domainRoot, roots, options.layout, log, inboundSignatureKeys(external.catalog)));
   findings.push(
     ...runAuth({ model, auth, screens: screensInput, registry, tests: trace.tests, domainRoot, roots, layout: options.layout, actions: actionsInput, authConfig: options.authConfig ?? null }, log),
@@ -463,7 +465,7 @@ export async function runAllVerifications(options: PipelineOptions): Promise<Pip
   findings.push(...runExtension(extension, findings, knownCheckIds(), [...mfaAcceptances(auth.flow), ...bearerAcceptances(model), ...logSinkAcceptances(config), ...notBoundaryAcceptances(model)], log));
   // 実装の範囲: 持ち主の一覧と読み込みの成否(読めた全部の仕様から)→ P13・P14 → 仕分け(最後に 1 回)。宣言が無ければ何も外れず、報告も無い。
   const universe = scopeUniverseOf({
-    ...scopeOwnerInputOf(uses, model, actions, queries, screens, dataTables, usecases, jobs, auth, guarantees, external, config, design.tokensLoaded),
+    ...scopeOwnerInputOf(uses, model, actions, queries, screens, dataTables, usecases, jobs, notifications, auth, guarantees, external, config, design.tokensLoaded),
     domainClean: cleanLoad(true, loadFindings, 0),
     clean: {
       actions: cleanLoad(actions !== null, actionLoadFindings, actionsLoaded.dropped),
@@ -472,6 +474,7 @@ export async function runAllVerifications(options: PipelineOptions): Promise<Pip
       data_tables: cleanLoad(dataTables.available, dataTableLoadFindings, dataTablesLoaded.dropped),
       usecases: cleanLoad(usecases.available, usecaseLoadFindings, usecasesLoaded.dropped),
       jobs: cleanLoad(jobs.available, jobLoadFindings, jobsLoaded.dropped),
+      notifications: cleanLoad(notifications.available, notificationLoadFindings, notificationsLoaded.dropped),
       auth: cleanLoad(auth.available, authLoadFindings, authLoaded.dropped),
       guarantees: cleanLoad(guarantees.available, guaranteeLoadFindings, 0),
       external: cleanLoad(external.available, externalLoadFindings, externalLoaded.dropped),

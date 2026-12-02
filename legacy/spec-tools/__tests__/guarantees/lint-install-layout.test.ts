@@ -17,6 +17,7 @@ import { rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   LAYOUT_KINDS,
+  NON_FRAMEWORK_EXTERNAL,
   POLICIES,
   boundariesMatcher,
   buildProduct,
@@ -106,6 +107,11 @@ const MATRIX: readonly MatrixCase[] = [
   { id: 'composition→session adapter', file: 'src/composition/probe.ts', source: '@kaninabe/adapter-supabase-session', red: false },
   { id: 'components type→result', file: 'src/components/probe-type.ts', source: '@kaninabe/runtime/result', typeOnly: true, red: false },
   { id: 'rule test→lint-config', file: 'src/components/eslint-rule.test.ts', source: '@kaninabe/lint-config/policies', red: false },
+  // 仕組みでない外部モジュールは、元から許していた分が両方の形で緑のまま(許可の行を消すと赤になる)。1 行が選択子 1 本に対応する。
+  { id: 'components type→non-framework external', file: 'src/components/probe-external-type.ts', source: NON_FRAMEWORK_EXTERNAL, typeOnly: true, red: false },
+  { id: 'session harness→non-framework external', file: 'src/app/__tests__/external.test.ts', source: NON_FRAMEWORK_EXTERNAL, red: false },
+  { id: 'infrastructure test support→non-framework external', file: 'src/infrastructure/__tests__/external-support.ts', source: NON_FRAMEWORK_EXTERNAL, red: false },
+  { id: 'static scan→non-framework external', file: 'src/operation/structure-static-scan.test.ts', source: NON_FRAMEWORK_EXTERNAL, red: false },
   { id: 'domain→template', file: 'src/domain/probe-template.ts', source: '@kaninabe/runtime/template', red: true },
   { id: 'domain→testing', file: 'src/domain/probe-testing.ts', source: '@kaninabe/runtime/testing/scope', red: true },
   { id: 'components→adapter', file: 'src/components/probe-adapter.ts', source: '@kaninabe/adapter-postgrest', red: true },
@@ -116,11 +122,11 @@ const MATRIX: readonly MatrixCase[] = [
 ];
 
 /** 判定の一覧を 1 つの木で回し、案の id → 'red' | 'green'。 */
-async function verdicts(kind: LayoutKind): Promise<Record<string, 'red' | 'green'>> {
+async function verdicts(kind: LayoutKind, options?: unknown): Promise<Record<string, 'red' | 'green'>> {
   const tree = TREES.get(kind);
   if (tree === undefined) throw new Error(`${kind} の木が無い`);
   const files = Object.fromEntries(MATRIX.map((c) => [c.file, `import${c.typeOnly === true ? ' type' : ''} { x } from '${c.source}';\n`]));
-  const found = await lintProbe(tree, files);
+  const found = await lintProbe(tree, files, options);
   return Object.fromEntries(MATRIX.map((c) => [c.id, (found.get(c.file) ?? []).length > 0 ? 'red' : 'green'] as const));
 }
 
@@ -161,13 +167,18 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-002
-  it('層とテストの軸の import の判定の一覧は、2 つの置き場の形で同じで、誤った import は両方で赤になる', async () => {
+  it('層とテストの軸の import の判定の一覧は、2 つの置き場の形で同じで、誤った import は両方で赤、元から許していた仕組み以外の外部モジュールの import は両方で緑のまま', async () => {
     const expected = Object.fromEntries(MATRIX.map((c) => [c.id, c.red ? 'red' : 'green']));
     expect(Object.values(expected).filter((v) => v === 'red').length, '誤った import の行が無い').toBeGreaterThan(4);
     const checkout = await verdicts('checkout');
     const copy = await verdicts('copy');
     expect(checkout, 'チェックアウトの形の判定が仕様の判定と違う').toEqual(expected);
     expect(copy, 'コピーの形の判定が仕様の判定と違う(チェックアウトと同じでなければならない)').toEqual(expected);
+    // 製品が自分のポリシーを足すときの組み方(README)。定数は凍結されていてもスプレッドで組め、判定は変わらない。
+    const extra = { from: { file: { categories: 'sdk-home:probe' } }, allow: { to: { module: { origin: 'external', source: ['example-extra'] } } } };
+    const base = POLICIES.BOUNDARY_RULE_OPTIONS as { policies: readonly object[] };
+    const composed = { ...base, policies: [...base.policies, extra] };
+    for (const kind of LAYOUT_KINDS) expect(await verdicts(kind, composed), `${kind} の形で、ポリシーを足して組んだ設定の判定が定数のままと違う`).toEqual(expected);
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-003

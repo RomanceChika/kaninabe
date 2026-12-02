@@ -25,6 +25,12 @@ const require = createRequire(import.meta.url);
 /** 仕組みのリポジトリの根。 */
 export const REPO_ROOT = detectRepoRoot(import.meta.dirname);
 
+/**
+ * 仕組みでない外部モジュールの対照(どちらの形の木にも、解決できる実体として置く)。仕組みのパッケージを外部モジュールの許可から除いても、
+ * 元から許していた仕組み以外の外部モジュールの import は緑のままであることを見るための相手。
+ */
+export const NON_FRAMEWORK_EXTERNAL = '@example-sdk/mail';
+
 /** 製品の木の 2 つの形。 */
 export type LayoutKind = 'checkout' | 'copy';
 
@@ -136,6 +142,11 @@ export function buildProduct(kind: LayoutKind, parent: string, packages: readonl
       copyFileSync(join(pkg.abs, file), join(target, file));
     }
   }
+  const external = join(app, 'node_modules', NON_FRAMEWORK_EXTERNAL);
+  mkdirSync(external, { recursive: true });
+  writeFileSync(join(external, 'package.json'), JSON.stringify({ name: NON_FRAMEWORK_EXTERNAL, version: '0.0.0', main: 'index.js', types: 'index.d.ts' }));
+  writeFileSync(join(external, 'index.js'), 'exports.x = 1;\n');
+  writeFileSync(join(external, 'index.d.ts'), 'export declare const x: number;\n');
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'probe-product', private: true, type: 'module' }));
   writeFileSync(
     join(app, 'tsconfig.json'),
@@ -155,7 +166,7 @@ export function missingDist(packages: readonly FrameworkPackage[]): readonly str
 }
 
 /** 製品の木に当てる ESLint の設定(本物の要素・本物のポリシー・`checkAllOrigins: true`)。 */
-function probeConfig(tree: ProductTree): Linter.Config[] {
+function probeConfig(tree: ProductTree, options: unknown): Linter.Config[] {
   // 層の一覧は製品の生成物(`framework-structure.json`)の写し。`infrastructure` は行が無くても必ず立つ。
   const structure = { baseDirs: [{ root: 'framework', path: 'src/domain' }, { root: 'framework', path: 'src/operation' }] };
   const parser = require('@typescript-eslint/parser') as Linter.Parser;
@@ -170,7 +181,7 @@ function probeConfig(tree: ProductTree): Linter.Config[] {
         'boundaries/elements': [...POLICIES.runtimeBoundaryElements(structure), POLICIES.lintConfigBoundaryElement(), ...PRODUCT_ELEMENTS],
         'boundaries/files': PRODUCT_FILES,
       },
-      rules: { 'boundaries/dependencies': ['error', POLICIES.BOUNDARY_RULE_OPTIONS] },
+      rules: { 'boundaries/dependencies': ['error', options] },
     },
   ] as Linter.Config[];
 }
@@ -182,12 +193,12 @@ export type Findings = ReadonlyMap<string, readonly { readonly line: number; rea
  * 製品の木に `files`(`app` からの相対パス → 本文)を書き、全部を lint して、ファイルごとの違反を返す。
  * 構文エラーなど `boundaries/dependencies` 以外のメッセージが出たら投げる(黙って緑にしない)。
  */
-export async function lintProbe(tree: ProductTree, files: Readonly<Record<string, string>>): Promise<Findings> {
+export async function lintProbe(tree: ProductTree, files: Readonly<Record<string, string>>, options: unknown = POLICIES.BOUNDARY_RULE_OPTIONS): Promise<Findings> {
   for (const [rel, text] of Object.entries(files)) {
     mkdirSync(dirname(join(tree.app, rel)), { recursive: true });
     writeFileSync(join(tree.app, rel), text);
   }
-  const eslint = new ESLint({ cwd: tree.app, overrideConfigFile: true, overrideConfig: probeConfig(tree) });
+  const eslint = new ESLint({ cwd: tree.app, overrideConfigFile: true, overrideConfig: probeConfig(tree, options) });
   const results = await eslint.lintFiles(Object.keys(files));
   const found = new Map<string, { line: number; message: string }[]>();
   for (const result of results) {

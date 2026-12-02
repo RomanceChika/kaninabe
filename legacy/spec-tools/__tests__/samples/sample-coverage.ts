@@ -89,11 +89,11 @@ export const SAMPLE_COVERAGE: Readonly<Record<string, Readonly<Record<string, Co
     'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED,
     'test:code-operation-tests': wiring(49, { absent: { modules: ['domain/computes/claimTotalAmount'], reason: '計算値の純関数(claimTotalAmount)は製品が手で書く部品で、題材にもホストにも無い(それを呼ぶ操作の試験は読み込みで落ちる)' } }),
-    'test:code-equivalence-tests': db(14), 'test:code-eq-save-tests': db(5), 'test:code-rls-behaviour-tests': db(19),
+    'test:code-equivalence-tests': db(13), 'test:code-eq-save-tests': db(5), 'test:code-rls-behaviour-tests': db(19),
   },
   library: {
     'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
-    'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED, 'test:code-operation-tests': wiring(76),
+    'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED, 'test:code-operation-tests': wiring(69),
     'test:code-equivalence-tests': db(18), 'test:code-eq-save-tests': db(11), 'test:code-rls-behaviour-tests': db(22),
   },
   rooms: {

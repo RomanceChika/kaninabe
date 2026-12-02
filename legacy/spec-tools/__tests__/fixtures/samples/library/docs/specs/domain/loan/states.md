@@ -46,6 +46,8 @@ events:
 effects:
   - on: report_overdue
     do: [notify_overdue_patron]
+  - on: return_item
+    do: [record_loan_return]
 ---
 
 # 貸出の状態

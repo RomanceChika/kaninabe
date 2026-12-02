@@ -33,6 +33,16 @@ node kaninabe/bin/kaninabe.mjs generate
 
 `scripts/check-import-fence.mjs` checks who may import whom (see its header for the rules).
 
+## Using the packages in a product
+
+Link the packages with `file:` and put `install-links=true` in the product's `.npmrc`. npm then installs them as copies, not symlinks, and resolves their peer dependencies (the database client `@supabase/supabase-js`, the SSR helper `@supabase/ssr`, and `zod`; `pg` and `vitest` (and `@types/pg`, since `pg` ships no types) if the product uses `@kaninabe/runtime/testing/*`) from the product's own tree, so the product has one copy of each. Install those in the product at a version inside the packages' `peerDependencies` range. The steps:
+
+1. In the framework checkout, run `npm ci` and `npm run build:framework` (the copies contain `dist`, and installing does not build it).
+2. In the product, depend on each package you use by `file:`, pointing every reference at the same checkout (two paths to the runtime give two copies).
+3. After updating the framework checkout, build again and run `npm ci` in the product. `npm install` reports "up to date" and keeps the old copies.
+
+Do not pass tarballs from `npm pack`: the packages refer to each other by `file:` paths that a tarball cannot resolve. The reasons and the measurements are in ADR-0013 (detail 7) and `docs/known-gaps.md`.
+
 ## Secret safety
 
 No real key goes into this repository; samples use dummy values only. Run `npm run hooks:install` once (it runs `scripts/setup-dev-env.sh`, which installs pinned `gitleaks` and `actionlint` and sets the hook path) to enable the pre-commit secret scan and the pre-push gate (`scripts/push-gate.sh`; see AGENTS.md). The setup script supports linux x64 only and needs git 2.40 or newer; on another platform, install the pinned versions of `gitleaks` and `actionlint` by hand and set `core.hooksPath` to `.githooks` before any push. CI scans the whole tree and history on every push and pull request, including pushes to `main`.

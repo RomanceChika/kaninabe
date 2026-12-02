@@ -3,7 +3,7 @@
  * `policies-docs-imports.mjs`、構文の禁止は `policies-syntax.mjs` が持つ。入口は `policies.mjs`。
  */
 
-import { RUNTIME_ELEMENTS } from "./runtime-elements.mjs";
+import { NOT_FRAMEWORK_SOURCE, RUNTIME_ELEMENTS } from "./runtime-elements.mjs";
 import { TEST_AXIS_POLICIES } from "./policies-boundaries-tests.mjs";
 import {
   COMPOSITION_EXTERNAL_PACKAGES,
@@ -205,12 +205,26 @@ export const BOUNDARY_POLICIES = [
   //     (policies-sdk-homes.mjs。製品の設定がこの表の後ろに足す。B9-4) ---
 
   // --- 型だけの import は外部パッケージの全部を許す(実行時に何も呼ばない。B8-1 の許可表の外側) ---
+  // ただし**仕組みのパッケージは外す**: コピーで入れた仕組みは外部モジュールとして解決されるので、除かないと、チェックアウトでは赤の
+  // 層またぎの型の import(components から runtime のサーバー側の層など)がコピーに限って通る。仕組みへの import は要素だけで判定する。
   {
     from: { element: { types: { anyOf: ["app", "composition", "components", "screens-generated", "infrastructure"] } } },
     dependency: { kind: "type" },
-    allow: { to: { module: { origin: "external" } } },
+    allow: { to: { module: { origin: "external", source: NOT_FRAMEWORK_SOURCE } } },
   },
 
   // --- テストの軸の緩和(テストランナー・ハーネス・規則の単体テスト・静的走査。policies-boundaries-tests.mjs) ---
   ...TEST_AXIS_POLICIES,
 ];
+
+/**
+ * 製品の `boundaries/dependencies` に渡す設定の本体(`rules: { "boundaries/dependencies": ["error", BOUNDARY_RULE_OPTIONS] }`)。
+ *
+ * **`checkAllOrigins: true` が要点である**: 外すと、コピーで入れた仕組み(外部モジュールとして解決される)は検査の対象に入らない。
+ * 製品が自分で組むと落とせてしまうので、ポリシーと同じ形で配る。
+ */
+export const BOUNDARY_RULE_OPTIONS = Object.freeze({
+  default: "disallow",
+  checkAllOrigins: true,
+  policies: BOUNDARY_POLICIES,
+});

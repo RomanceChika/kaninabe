@@ -18,8 +18,10 @@
  *   - `zod`: 入力の形の宣言(全層の共通語)。
  *   - `server-only`: サーバー専用の印(副作用の import だけ)。
  * 仕組みの部品(`@kaninabe/runtime` / `@kaninabe/adapter-*`)は外部パッケージではなく**要素**として層ごとに許す
- * (`runtime-elements.mjs`。解決先がリポジトリの中なので要素の照合が先に確定する)。
- * 型だけの import(`import type`)は実行時に何も呼ばないので、外部パッケージの全部を許す(下の 1 行)。
+ * (`runtime-elements.mjs`。チェックアウトの置き場でも、コピーで入れた `node_modules/@kaninabe/…` でも同じ要素に当たる)。
+ * コピーは出どころ(origin)では外部モジュールなので、外部モジュールを広く許すポリシー(型だけの import・テストの軸の緩和)は
+ * `source: "!@kaninabe/**"` で仕組みを除き、仕組みへの import は要素だけで判定する。
+ * 型だけの import(`import type`)は実行時に何も呼ばないので、仕組み以外の外部パッケージの全部を許す(下の 1 行)。
  */
 export const UI_FOUNDATION_PACKAGES = Object.freeze(["next", "next/**", "react", "react/**", "react-dom", "react-dom/**"]);
 

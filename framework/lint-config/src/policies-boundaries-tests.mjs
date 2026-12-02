@@ -4,7 +4,16 @@
  * 層の要素ごとのポリシーは `policies-boundaries.mjs`。
  */
 
-import { LINT_CONFIG_ELEMENT, RUNTIME_ELEMENTS } from "./runtime-elements.mjs";
+import { LINT_CONFIG_ELEMENT, NOT_FRAMEWORK_SOURCE, RUNTIME_ELEMENTS } from "./runtime-elements.mjs";
+
+/**
+ * 外部モジュールを広く許すテストの軸の緩和に添える許可の対(Node 組み込み + 仕組み以外の外部モジュール)。仕組みのパッケージは、コピーで入れても
+ * 外部モジュールとして通さず、要素だけで判定する({@link NOT_FRAMEWORK_SOURCE})。
+ */
+const CORE_AND_NON_FRAMEWORK_EXTERNAL = [
+  { to: { module: { origin: "core" } } },
+  { to: { module: { origin: "external", source: NOT_FRAMEWORK_SOURCE } } },
+];
 
 /** テストの軸の緩和(`BOUNDARY_POLICIES` の末尾)。 */
 export const TEST_AXIS_POLICIES = [
@@ -72,7 +81,7 @@ export const TEST_AXIS_POLICIES = [
           },
         },
       },
-      { to: { module: { origin: ["external", "core"] } } },
+      ...CORE_AND_NON_FRAMEWORK_EXTERNAL,
     ],
     message:
       "src/app/__tests__ は Server Action を実物のまま呼ぶ実 DB 統合テストの置き場。domain・operation・infrastructure・composition・セッションの adapter（cookie の約束）・外部SDK/Node組み込みへの依存を許す。",
@@ -83,7 +92,7 @@ export const TEST_AXIS_POLICIES = [
   // 外部の SDK は宣言した置き場の分類からだけ許す(B9-4)ので、テストの軸の緩和をここに 1 本置く(本番コードには効かない)。
   {
     from: { file: { categories: "infrastructure-test-support" } },
-    allow: { to: { module: { origin: ["external", "core"] } } },
+    allow: CORE_AND_NON_FRAMEWORK_EXTERNAL,
   },
 
   // --- ブラウザ側の守りの配線の見張りテスト(生成物): 枠の設定と根のレイアウトを読み、リクエスト前段を実物のまま呼ぶ ---
@@ -128,7 +137,7 @@ export const TEST_AXIS_POLICIES = [
     allow: [
       { to: { element: { type: "domain" } } },
       // パッケージへの直接依存は無い（実測。期待ファイル木は `app/src/` の話しかしない）。
-      { to: { module: { origin: ["external", "core"] } } },
+      ...CORE_AND_NON_FRAMEWORK_EXTERNAL,
     ],
   },
 ];

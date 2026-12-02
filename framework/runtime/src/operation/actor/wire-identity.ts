@@ -9,7 +9,7 @@
  * **封じる口(`sealIdentity`)と開ける口(`openSealed`)はパッケージの本番の口に出ない。** 開ける口は
  * `@kaninabe/runtime/actor/wire`(`openIdentity`)の 1 本で、import してよいのは adapter の識別の口だけである(リンタ規則
  * `layer/no-wire-identity-keys`)。封じるのは定型(`_template/`)と受信口(`inbound/`)だけで、テストが識別を作る口は
- * `./testing-seal` の 1 本である。
+ * `../../testing/testing-seal` の 1 本である。
  *
  * @see ../../../../docs/rules/process/backend/system/standards/conventions/server-actions.md
  */

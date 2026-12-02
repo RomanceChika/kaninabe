@@ -329,7 +329,7 @@ describe('負例(題材 library): ホストの設定・テスト名の食い違�
     expect(errorsOf(baseline.findings).some((finding) => finding.verifier === 'H6')).toBe(true);
   });
 
-  it('`implemented: []`: ホストの設定の不在(J2)・H6 は残り、印のついた不在(Z1 / H2 / H3 / G7 / G8 / S7 …)は移る', async () => {
+  it('`implemented: []`: ホストの設定の不在(J2)・H6 は残り、印のついた不在(Z1 / H2 / H3 / J8 / N3 / G7 / G8 / S7 …)は移る', async () => {
     declare(tree, ['implemented: []']);
 
     const { result } = await verifyAll(tree);
@@ -337,7 +337,7 @@ describe('負例(題材 library): ホストの設定・テスト名の食い違�
 
     expect(errors.some((finding) => finding.verifier === 'J2' && finding.message.startsWith('app/vercel.json がありません'))).toBe(true);
     expect(errors.some((finding) => finding.verifier === 'H6')).toBe(true);
-    for (const verifier of ['Z1', 'H2', 'H3', 'S7']) expect(result.relieved.some((finding) => finding.verifier === verifier)).toBe(true);
+    for (const verifier of ['Z1', 'H2', 'H3', 'S7', 'J8', 'N3']) expect(result.relieved.some((finding) => finding.verifier === verifier)).toBe(true);
     expect(errors.every((finding) => finding.absentFor === undefined)).toBe(true);
   }, SLOW);
 
@@ -437,6 +437,21 @@ describe('負例(題材 library): ホストの設定・テスト名の食い違�
     } finally {
       restore();
     }
+  }, SLOW);
+
+  // 誤った実装: J8 / N3 の全部の指摘に印を付ける(食い違いまで範囲の外へ移り、`[]` で消える)。
+  it('負例(J8 / N3): テスト名の食い違いは、`[]` でも残る(範囲が外すのは「無い」ことだけ)', async () => {
+    plant(tree, 'app/src/operation/__tests__/jobs/job-catalog.test.ts', "// @spec job-catalog @tc TC-JOB-CATALOG-001\nit('別の名前', () => {\n  expect(1).toBe(1);\n});\n");
+    plant(tree, 'app/src/operation/__tests__/jobs/notification-catalog.test.ts', "// @spec notification-catalog @tc TC-NOTIFICATION-CATALOG-001\nit('別の名前', () => {\n  expect(1).toBe(1);\n});\n");
+    declare(tree, ['implemented: []']);
+
+    const { result } = await verifyAll(tree);
+    const errors = errorsOf(result.findings);
+
+    expect(errors.some((finding) => finding.verifier === 'J8' && finding.message.includes('TC-JOB-CATALOG-001 のテスト名が implementation と一致しません'))).toBe(true);
+    expect(errors.some((finding) => finding.verifier === 'N3' && finding.message.includes('TC-NOTIFICATION-CATALOG-001 のテスト名が implementation と一致しません'))).toBe(true);
+    // 不在の指摘(ファイル・@tc が無い)はもう無い(注釈を置いた)ので、移るものも無い。
+    expect(result.relieved.some((finding) => finding.verifier === 'J8' || finding.verifier === 'N3')).toBe(false);
   }, SLOW);
 });
 

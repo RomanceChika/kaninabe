@@ -205,6 +205,8 @@ describe('ビルドの関所と実装の範囲', () => {
   it.each([
     ['表', 'table-items'],
     ['ジョブ台帳', 'job-catalog'],
+    // 関所の持ち主の一覧(`loadScopeOwners`)にも通知カタログが載ること(載っていなければ P13 が「範囲に入れられる id ではありません」と落とす)。
+    ['通知台帳', 'notification-catalog'],
   ] as const)('%s だけを範囲に入れれば、実ルートも proxy.ts も無くて緑(リクエスト前段を使う側が無い)', (_kind, id) => {
     const run = gate(caseTree(`gate-nonconsumer-${id}`, { withoutRoutes: true, withoutProxy: true, implemented: [id] }));
 

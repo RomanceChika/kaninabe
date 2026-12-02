@@ -14,7 +14,7 @@ import type { ScopeOwner } from '../../../lib/kernel/scope-owner.js';
 import { SPEC_KINDS } from '../../../lib/model/product/uses.js';
 import { verifyImplementedIds } from '../../../lib/scope/verifiers/p13-implemented-ids.js';
 
-/** 持ち主の種類ごとに 1 つずつ(印が付く全部の種類。カタログは 6 つとも)。 */
+/** 持ち主の種類ごとに 1 つずつ(印が付く全部の種類。カタログは 7 つとも)。 */
 const ONE_PER_KIND: readonly ScopeOwner[] = [
   { kind: 'action', id: 'room-create-action' },
   { kind: 'query', id: 'query-room-list' },
@@ -24,6 +24,7 @@ const ONE_PER_KIND: readonly ScopeOwner[] = [
   { kind: 'scan', id: 'booking-expire' },
   { kind: 'invariant', id: 'INV-BOOKING-001' },
   { kind: 'catalog', id: 'job-catalog' },
+  { kind: 'catalog', id: 'notification-catalog' },
   { kind: 'catalog', id: 'auth-flow' },
   { kind: 'catalog', id: 'guarantee-catalog' },
   { kind: 'catalog', id: 'external-catalog' },
@@ -77,6 +78,7 @@ describe('P13 implemented の id の実在', () => {
     ['booking-expire', 'actions'],
     ['INV-BOOKING-001', null],
     ['job-catalog', 'jobs'],
+    ['notification-catalog', 'notifications'],
     ['auth-flow', 'auth'],
     ['guarantee-catalog', 'guarantees'],
     ['external-catalog', 'external'],

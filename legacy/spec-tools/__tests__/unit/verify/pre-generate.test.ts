@@ -63,6 +63,14 @@ describe('生成を止める error の方針(IMPLEMENTATION_COMPARISON_CHECK_IDS
     }
   });
 
+  // J8 / N3 は H3 / X4 と同じ「実装(テスト)との突合」で、テストはまだ生成物と手書きの両方がこれから揃う段(生成の前)に無くてよい。
+  // 載せないと、まだテストを書いていないジョブ・通知のカタログを持つ製品が `generate` を止められる(ブートストラップが詰まる)。
+  it('テスト突合の J8 / N3 は、実装との突合として載り、生成を止めない', () => {
+    expect(IMPLEMENTATION_COMPARISON_CHECK_IDS).toContain('J8');
+    expect(IMPLEMENTATION_COMPARISON_CHECK_IDS).toContain('N3');
+    expect(generationBlockers([finding('J8', 'error'), finding('N3', 'error')])).toEqual([]);
+  });
+
   it('error は全群が止める。実装との突合と warning だけが止めない', () => {
     const blockers = generationBlockers([
       finding('T12', 'error'),

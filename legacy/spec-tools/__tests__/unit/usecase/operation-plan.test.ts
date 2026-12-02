@@ -345,7 +345,7 @@ describe("単発の操作の実行計画", () => {
       jobs: undefined,
     });
 
-    expect(built).toEqual({ operations: [], problems: [], manual: [], undecided: [] });
+    expect(built).toEqual({ operations: [], problems: [], manual: [], undecided: [], decisionOnly: [], decisionExcluded: [] });
   });
   /**
    * 実行者の属性(`actor.{欄}`)は、**対象の行とは別の事実**として供給されなければならない。

@@ -15,6 +15,8 @@ export interface EqOperationTitleParts {
   readonly folded: readonly string[];
   /** 畳んだガード変数の内訳(`foldedGuard` で組んだもの)。 */
   readonly guards: readonly string[];
+  /** 手書きの操作(`runner: manual`)で、判定だけを比べるか(効果は比べない)。 */
+  readonly decisionOnly?: boolean;
 }
 
 /**
@@ -41,6 +43,22 @@ export interface EqFoldedGuardParts {
   readonly refuting: readonly string[];
 }
 
+/**
+ * ハンドブックの「生成に乗らない操作」の表の「判定の突合」の欄の文言。
+ *
+ * 手書きの操作(`runner: manual`)の行は、次の 4 つのどれか 1 つである。**理由の無い「比べない」は無い。**
+ */
+export const EQ_COMPARISON_WORDS = {
+  /** 判定だけ比べる(効果は比べない)。 */
+  compared: '判定だけ比べる(効果は比べない)',
+  /** 集約の world を宣言から組めず、比べない(理由は T11 が出す)。 */
+  worldNotBuilt: '比べない(集約の world を宣言から組めない。T11 が理由を出す)',
+  /** 計画が止まった段で、比べない。 */
+  stopped: (stage: string, message: string): string => `比べない(${stage}の段で止まった: ${message})`,
+  /** 計画を組む入力(data_table のモデル)が読めず、比べるかを決められない。 */
+  undetermined: '比べるかを決められない(data_table のモデルが読めない)',
+} as const;
+
 /** 生成した一致の証明に出る文言。 */
 export const EQ_TEST_WORDS = {
   /** テストの束(describe)の見出し。 */
@@ -50,7 +68,7 @@ export const EQ_TEST_WORDS = {
   resendAlreadySavedTitle: (op: string): string => `${op} の同じ入力の送り直しは行を増やさず、画面は既に保存されている旨の文言になる`,
   /** 操作 1 本ぶんのテスト名。 */
   operationTitle: (parts: EqOperationTitleParts): string =>
-    `${parts.op} の全 ${parts.count} 通りで engine の判定と RPC の結末が一致する` + foldNote(parts),
+    `${parts.op}${parts.decisionOnly === true ? '(手書きの操作。判定だけ)' : ' '}の全 ${parts.count} 通りで engine の判定と RPC の結末が一致する` + foldNote(parts),
   /**
    * 畳んだガード変数 1 本の内訳。
    *
@@ -146,6 +164,11 @@ export function eqTestFragments(): readonly string[] {
       .split('0')
       .join(HOLE),
     EQ_TEST_WORDS.operationTitle({ op: HOLE, count: 0, folded: [HOLE], guards: [HOLE] })
+      .split('0')
+      .join(HOLE),
+    // 判定だけを比べる手書きの操作は、操作 ID の後ろの一節が変わる(畳んだ軸の有無とは独立なので、畳んだ形も 1 つ割る)。
+    EQ_TEST_WORDS.operationTitle({ op: HOLE, count: 0, folded: [], guards: [], decisionOnly: true }).split('0').join(HOLE),
+    EQ_TEST_WORDS.operationTitle({ op: HOLE, count: 0, folded: [HOLE], guards: [HOLE], decisionOnly: true })
       .split('0')
       .join(HOLE),
     // 畳んだ内訳も両側を割る(片方だけだと、もう片方の形が「表に無い日本語」として残る)。

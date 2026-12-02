@@ -12,8 +12,8 @@
 export { MAX_COPY_DEPTH, copiedColumnsOf, copyDeclarationsOf } from './copied-columns.js';
 export type { CopiedColumn, CopyDeclarations, UnresolvedCopy } from './copied-columns.js';
 export type { EqAxisValue, EqFoldedGuard, EqOperationCases, EqPlacement } from './eq-cases.js';
-export { eqCatalog, eqTestCaseIdOf } from './eq-catalog.js';
-export type { EqCatalogEntry, EqCatalogInput } from './eq-catalog.js';
+export { eqCatalog, eqCatalogWithExclusions, eqTestCaseIdOf } from './eq-catalog.js';
+export type { EqCatalogEntry, EqCatalogInput, EqCatalogWithExclusions, EqExcluded } from './eq-catalog.js';
 export type { EqSaveCaller, EqSaveCases } from './eq-save-cases.js';
 export { eqSaveCatalog, eqSaveTestCaseIdOf } from './eq-save-catalog.js';
 export type { EqSaveCatalogEntry } from './eq-save-catalog.js';

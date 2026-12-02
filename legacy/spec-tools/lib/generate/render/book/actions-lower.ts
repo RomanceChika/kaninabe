@@ -17,6 +17,8 @@ import { cell, EMPTY_CELL } from '../../../gen-kit/state-machine-table.js';
 import { aggregateTitle } from './chapters.js';
 import { esc } from './face-html.js';
 import { markdownFoldedTable, type FoldedTable } from './lower-table.js';
+import { EQ_COMPARISON_WORDS } from '../../../messages/messages-eq.js';
+import { eqCatalogWithExclusions, type EqCatalogWithExclusions, type EqExcluded } from '../../../world/index.js';
 import { noProofNote, operationResultTable, resultLabelsOf } from './results-section.js';
 
 /** 下段の材料(折りたたみの断片と、表の行の数の内訳)。 */
@@ -55,7 +57,8 @@ const MANUAL_NOTE =
   '仕様だけから実行計画が決まる操作に、手で書く場所は 1 つも無い(ADR-0012 ④)。' +
   'ここに載っているのはその例外の**全部**であり、それぞれが action_spec に `runner: manual` を' +
   '理由つきで宣言している。宣言の無い操作の計画が導出できなければ `npm run verify` の A15 が' +
-  'エラーにするので、**黙って手書きが増える道は無い**。理由は集約の章の受け入れが数える。';
+  'エラーにするので、**黙って手書きが増える道は無い**。理由は集約の章の受け入れが数える。' +
+  '「判定の突合」の欄は、その操作の判定(誰が・どの状態で・どの入力なら通るか)を engine と実 DB の RPC で比べているかを言う(効果は比べない)。';
 
 /** 「手書きの RPC」節の読み方(定型)。 */
 const HANDWRITTEN_NOTE =
@@ -159,12 +162,45 @@ function groupBlocks(group: ActionsLowerGroup): string[] {
   ];
 }
 
+/** 判定を比べる側で止まった段の言い方。 */
+const STAGE_WORDS: Readonly<Record<EqExcluded['stage'], string>> = {
+  ground: '接地',
+  params: '引数',
+  facts: '事実',
+  effects: '副作用',
+};
+
+/**
+ * 手書きの操作ごとの「判定の突合」の欄。
+ *
+ * 4 つのどれか 1 つを言う(理由の無い「比べない」は無い)。母集合は目録そのもの(`eqCatalogWithExclusions`)で、別の一覧を持たない。
+ *   - 判定だけ比べる側にある: 比べる(集約の world を組めないなら、T11 を指す)
+ *   - 除外の一覧にある: 比べない(止まった段と理由)
+ *   - **どちらにも無い**: 計画の組み立てが何も返さなかった —— 手書きの操作の一覧が読めている以上、計画を組む入力
+ *     (data_table のモデル)が読めなかったときだけである。比べるかを決められない、と理由つきで言う
+ *
+ * @param op 操作 ID
+ * @param catalog 目録と除外の一覧
+ * @returns 欄の文
+ */
+function comparisonOf(op: string, catalog: EqCatalogWithExclusions): string {
+  const entry = catalog.entries.find((candidate) => candidate.decisionOnly.includes(op));
+  if (entry !== undefined) return entry.result.ok ? EQ_COMPARISON_WORDS.compared : EQ_COMPARISON_WORDS.worldNotBuilt;
+  const excluded = catalog.excluded.find((candidate) => candidate.op === op);
+  if (excluded !== undefined) return EQ_COMPARISON_WORDS.stopped(STAGE_WORDS[excluded.stage], excluded.message);
+  return EQ_COMPARISON_WORDS.undetermined;
+}
+
 /** 「生成に乗らない操作」の行(操作 ID 順)。理由は action_spec の `runner.reason` そのもの。 */
-function manualRows(rows: readonly ActionRow[]): string[][] {
+export function manualRows(rows: readonly Pick<ActionRow, 'action'>[], catalog: EqCatalogWithExclusions): string[][] {
   return rows
     .filter((row) => row.action.runner !== undefined)
     .sort((a, b) => a.action.handles.raw.localeCompare(b.action.handles.raw))
-    .map((row) => [cell(`\`${row.action.handles.raw}\``), cell(row.action.runner?.reason ?? '')]);
+    .map((row) => [
+      cell(`\`${row.action.handles.raw}\``),
+      cell(row.action.runner?.reason ?? ''),
+      cell(comparisonOf(row.action.handles.raw, catalog)),
+    ]);
 }
 
 /**
@@ -201,7 +237,10 @@ export function actionsLower(
   actions: ActionSpecModel,
 ): ActionsLower {
   const groups = [...actionRowsByAggregate(model, rows)].map(([name, forAggregate]) => aggregateGroup(model, name, forAggregate, results, ctx));
-  const manual = manualRows(rows);
+  const manual = manualRows(
+    rows,
+    eqCatalogWithExclusions({ domain: model, guards: ctx.guards, actions: ctx.actions, dataTables: ctx.dataTables, jobs: ctx.jobs }),
+  );
   const handwritten = handwrittenRows(ctx.dataTables);
   const unhandled = actions.unhandled.map((decl) => [cell(`\`${decl.event}\``), cell(decl.reason)]);
   const counts = {
@@ -215,7 +254,7 @@ export function actionsLower(
     {
       fold: { kind: 'table', title: '生成に乗らない操作', count: manual.length, hint: 'runner: manual を理由つきで宣言した操作の全部', element: 'action.exception' },
       before: [MANUAL_NOTE],
-      headers: ['操作', 'なぜ生成に乗らないか'],
+      headers: ['操作', 'なぜ生成に乗らないか', '判定の突合'],
       rows: manual,
       after: [],
     },

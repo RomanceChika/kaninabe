@@ -33,6 +33,8 @@ import {
 } from './runtime-modules.js';
 import { EQ_TYPES } from './eq-world-types.js';
 import { EQ_SAVE_TYPES } from './eq-save-world-types.js';
+import type { BuiltOperation } from '../../usecase/operation-plan.js';
+import { decisionPlansSection } from './code-eq-decision-plans.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { specPath } from '../../model/product/paths.js';
 
@@ -56,6 +58,10 @@ export const eqWorldsGenerator: DocGenerator = {
     for (const entry of entries) {
       if (entry.result.ok) worlds[entry.aggregate] = worldData(entry.result);
     }
+    // 世界を組めた集約の、判定だけを比べる手書きの操作(世界を組めない集約は比べない。T11 が数える)。
+    const decisionOnly = entries.flatMap((entry) =>
+      entry.result.ok ? entry.built.filter((operation) => entry.decisionOnly.includes(operation.op)) : [],
+    );
     const saves = eqSaveCatalog({
       domain: model,
       guards: ctx.guards,
@@ -70,7 +76,12 @@ export const eqWorldsGenerator: DocGenerator = {
     return [
       {
         file: outputFile(ctx.roots),
-        content: renderFile(worlds, saveWorlds, [...specFilesOf(entries), ...saveSpecFilesOf(saves, ctx.roots)]),
+        content: renderFile(
+          worlds,
+          saveWorlds,
+          [...specFilesOf(entries), ...saveSpecFilesOf(saves, ctx.roots), ...decisionSpecFilesOf(decisionOnly, ctx.roots)],
+          decisionOnly,
+        ),
         wholeFile: true,
       },
     ];
@@ -118,6 +129,11 @@ function saveWorldData(result: Extract<EqSaveCatalogEntry['result'], { readonly 
     resend: cases.resend,
     resendOp: cases.resendOp,
   };
+}
+
+/** 判定だけを比べる操作の計画の正になる action_spec。 */
+function decisionSpecFilesOf(operations: readonly BuiltOperation[], roots: ProductRoots): readonly string[] {
+  return [...new Set(operations.map((operation) => specPath(roots, `backend/actions/${operation.plan.usecase.relPath}`)))].sort();
 }
 
 /** 保存点の設計図の正になる仕様ファイル。 */
@@ -183,10 +199,13 @@ function renderFile(
   worlds: Readonly<Record<string, EqWorld>>,
   saves: Readonly<Record<string, EqSaveWorld>>,
   specFiles: readonly string[],
+  decisionOnly: readonly BuiltOperation[],
 ): string {
+  const decision = decisionPlansSection(decisionOnly);
   return [
     generatedHeader([...new Set(specFiles)].sort()),
     '',
+    ...decision.imports,
     // 形はハーネスが持つ(束 ①-d 手 2)。値を書くのに要る型だけを名前で引き、残りは再輸出する。
     `import type { EqWorld } from '${RUNTIME_TESTING_EQ_TYPES_MODULE}';`,
     `import type { EqSaveWorld } from '${RUNTIME_TESTING_SAVE_TYPES_MODULE}';`,
@@ -208,6 +227,8 @@ function renderFile(
       'DSL 外・数の上限・状態依存・トリガが参照先を決める)。理由は verify の T11 が報告する。',
     ]),
     `export const eqWorlds = ${renderLiteral(worlds)} as const satisfies Readonly<Record<string, EqWorld>>;`,
+    '',
+    ...decision.lines,
     '',
     docComment(['一致の証明を生成した集約の全数(集約名順)。']),
     'export const eqAggregates: readonly string[] = Object.keys(eqWorlds);',

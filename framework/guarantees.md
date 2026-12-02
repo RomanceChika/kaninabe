@@ -260,6 +260,12 @@ guarantees:
     status: enforced
     canaries: [TC-FW-EXPOSURE-001, TC-FW-EXPOSURE-002, TC-FW-EXPOSURE-003, TC-FW-EXPOSURE-004]
     summary: "隠し列の保護は公開スキーマのビューにしか無く、ほかのスキーマや GraphQL の口は基表を素通りで読む。権限の migration(`grants_migration`)は末尾に公開面の閉世界の節を出す(`lib/sql/exposure-section.ts`): データ API の接続ロールの設定を公開スキーマだけにし、ロールとこの DB の組の行(ロール全体の設定より優先される)の公開スキーマの設定だけを消し、別の API の拡張を `cascade` なしで外し、API に設定とスキーマのキャッシュを読み直させる。節に例外の処理は無く、接続ロールが無い・書き換えられないときは migration が止まる。DB に入れた設定は設定ファイルと管理画面の値より優先されるが、設定を名指しの関数(`db-pre-config`)が上書きしうる(覆っていない)。期待は `acl-expectations.ts` の `exposureExpectation`(宣言が無い系でも出るが、その系では値を書く文は出ない。表を持つ系では T12 が宣言を必須にする)で、製品の parity テストが突き合わせた DB のカタログと照らす(ホスト先の実効の設定は保証しない)。ローカルの設定は H5 が集合の等しさで見る。強制しているのは、宣言して適用したときに DB へ書かれる設定である(生成 SQL の文と順序・設定の綴りの契約はユニットテスト)。実際の API が答える口(公開スキーマ以外の指定は PGRST106・この DB だけの行に公開スキーマの設定があっても公開スキーマだけ)は、ローカルの実 DB に当てる統合テストが見る(この木には `supabase/config.toml` が無く、CI では走らない。known-gaps)。本番の API が実際に答える口は `check:exposure`(`cli/check-exposure.ts`。公開の鍵だけで一覧・`public` の名指し・GraphQL を尋ね、0 = 一致 / 1 = 違反 / 2 = 確かめられない)が確かめる。読めない返事(最後まで読めていない返事と GraphQL の 404 を含む)は 2 で、0 にならない(返事のどの組み合わせでも 0 は全部が読めて一致のとき)。回した場所と時点の答えだけを言い、製品の deploy が呼んで初めて効く(known-gaps)。公開面を外へ出す製品は、宣言・適用・`check:exposure` が 0 の後に出す"
+  - id: fw_manual_decision_compared
+    label: "手書きの操作(runner: manual)の判定も、共用の定型 RPC が下すなら engine と突き合わされ、突き合わせられない操作は黙らない"
+    enforced_by: [pure_function, static_scan]
+    status: enforced
+    canaries: [TC-FW-EQMANUAL-001, TC-FW-EQMANUAL-002, TC-FW-EQMANUAL-003, TC-FW-EQMANUAL-004, TC-FW-EQMANUAL-005, TC-FW-EQMANUAL-006, TC-FW-EQMANUAL-007, TC-FW-EQMANUAL-008, TC-FW-EQMANUAL-009, TC-FW-EQMANUAL-010, TC-FW-EQMANUAL-011, TC-FW-EQMANUAL-012]
+    summary: "`runner: manual` の操作は実行計画で走らないが、その判定を下すのが命名規約で見つかる定型 RPC(標準の引数を持つ)なら、一致の証明(engine ⇔ RPC)の目録(`eqCatalog`)に判定だけを比べる操作として入る。入れる条件は計画の接地・引数・事実の 3 段が通ることだけで、副作用の段は通さず、導出できるか・計画だけで足りるかも問わない。判定だけの操作の計画は設計図(`eq-worlds.ts` の `eqDecisionPlans`)にだけ載り、`operation-plans.ts`・Server Action・Composition Root・生成の単体テスト・入力の形には載らない(生成された実行コードに判定だけの計画は入らない。手書きのコードが設計図の `eqDecisionPlans` を import するのを止める規則はまだ無い)。3 段のどれかで止まる手書きの操作は目録に入らず、止まった段と理由つきで除外の一覧に載り、ハンドブックの「生成に乗らない操作」の表の「判定の突合」の列に出る(除外された操作が現れるのはこの列だけで、verify は数えない。data_table のモデルが読めず計画を組む入力が無いときは、欄が「比べるかを決められない」と理由つきで言う。理由の無い「比べない」は出ない)。入力のモデル(action_spec と data_table)が読めているとき、手書きの操作は全部、判定だけを比べる側か除外の一覧のどちらか 1 つにだけ載る(action_spec が読めて data_table のモデルが読めないときは、どちらの一覧も空で、手書きの操作はどちらにも載らない)。比べるのは判定だけで、RPC がそのイベントのために自分で行う効果は比べない(known-gaps 48)"
 test_cases:
   - id: TC-FW-CLOSURE-001
     type: unit
@@ -1108,6 +1114,78 @@ test_cases:
     spec_ids: [framework-guarantee-catalog]
     implementation: "legacy/spec-tools/__tests__/guarantees/exposure-probe-verdict.test.ts::どの返事の組み合わせでも、0 は 3 つが全部「読めて一致」のときだけ"
 
+  - id: TC-FW-EQMANUAL-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::runner: manual の遷移は、同じ RPC を共用する計画で走る操作と同じ集約の目録に、判定だけの操作として入る(組み合わせの数は計画で走るときと同じ)"
+
+  - id: TC-FW-EQMANUAL-002
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::手書きの理由が同一トランザクションの副作用でも、判定の計画は副作用の段を通さず組まれて目録に入る"
+
+  - id: TC-FW-EQMANUAL-003
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::外の API の失敗を契約にする操作と、計画だけでは足りない印を持つ操作も、段が通れば目録に入る(入れる条件は導出できるかではなく段である)"
+
+  - id: TC-FW-EQMANUAL-004
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::RPC が規約に乗らず判定まで組めない手書きの操作は、目録に入らず、止まった段と理由つきで除外の一覧に載る"
+
+  - id: TC-FW-EQMANUAL-005
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-generated.test.ts::判定だけの操作の計画は、実行計画・Server Action・Composition Root・生成の単体テスト・入力の形のどれにも載らない"
+
+  - id: TC-FW-EQMANUAL-006
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-generated.test.ts::設計図(eq-worlds.ts)の eqDecisionPlans は判定だけの操作の全部を持ち、アダプタが渡す計画の鍵は world の操作と過不足なく一致する(鍵は重ならない)"
+
+  - id: TC-FW-EQMANUAL-007
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::判定だけの操作の拒否の返し方は RPC の宣言から決まる(生成物の本文は named・手書きの本文は unnamed・複合は none)"
+
+  - id: TC-FW-EQMANUAL-008
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::操作が全部 runner: manual の集約も目録の行と生成テストを持つ"
+
+  - id: TC-FW-EQMANUAL-009
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::判定だけの操作のテスト名はそれと分かり、作成の送り直しは出さず、番号は操作 ID 順の 1 本の並びで決まる"
+
+  - id: TC-FW-EQMANUAL-010
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::手書きの操作は全部、判定だけを比べる側か除外の一覧のどちらか 1 つにだけ載る"
+
+  - id: TC-FW-EQMANUAL-011
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::比べる操作は「判定だけ比べる」、止まった操作は止まった段と理由、world を組めない集約の操作は T11 を指す"
+
+  - id: TC-FW-EQMANUAL-012
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::data_table のモデルが読めないときは、手書きの操作の欄が決められない旨と理由を言い、理由の無い「比べない」は 1 行も出ない(どの欄も 4 つの文のどれか)"
+
 ---
 
 # 仕組みの保証台帳
@@ -1163,6 +1241,7 @@ test_cases:
 | `fw_connection_path_closed` | 枠の adapter の公開の口は、どれもやり直しの口を通らない生の rpc・schema・表の書き込みを返さず受け取らず、生の口の型は外から名指せない | type_system(TypeScript の型(コンパイルで落ちる)), static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-CONNPATH-001`, `TC-FW-CONNPATH-002`, `TC-FW-CONNPATH-003`, `TC-FW-CONNPATH-004`, `TC-FW-CONNPATH-005`, `TC-FW-CONNPATH-006`, `TC-FW-CONNPATH-007` | RPC と表の書き込みの道は、やり直しの口(`@kaninabe/adapter-postgrest` の `retryRollbacks` / `retryTableWrites`)が返した型の印つきの口(`RpcSource`・`TableWriteSource`・手書きの口 `HandwrittenRpc`)だけである(掴む順の手書きの本文はこの前提でやり直しに頼る)。`framework/adapters/*` の全部の adapter は `src/__tests__/public-surface.test.ts` に公開の口の閉じた表を持ち、照らし(`@kaninabe/adapter-postgrest/testing/closed-surface`)が TypeScript の型検査器で `package.json` の `exports` の全部の鍵(文字列の入口・`test` 条件の無い `types` / `import` / `require` / `default`・入れ子の条件も型検査器と同じ順に解く。`./testing/` の入口も外さない。解けない鍵 —— `*` の入口・型のファイルを指さない・ファイルが無い —— は赤)の全部の口(値と型)を数えて、表と両方向で一致すること・各口の型を型検査器で全部の多重定義の引数と戻り値・構築子・欄(export したクラスは継承の先から届く `protected` の欄も。`private` と `#名前` は外から届かないので外す)・添字まで上限の深さ(12 段。循環は 1 回で止まる)までたどり(型引数を持つ口は、表が書いた型引数の型と、宣言の型を型の引数の制約の上限で読んだものの両方。標準の型は TypeScript の lib と Node の実行時の型で、型引数だけをたどる)、たどった先の各型を規則 `RawPathRule`(`rpc` か `schema` の関数を持つのに型の印が無い・`from` のどれか 1 本の多重定義が `select` と書き換えのメソッドを返す・口とその直下が渡す `any`)に掛けて 1 つも当たらないことを見る。上限でまだ奥に関数が続く型・型検査器が解けない型・制約の上限を解けない条件型・どの段でも口が渡す `any` は「読み切れない」として赤で、表の `UnreadAddresses` の理由つきの行(住所 → 理由。当たる住所の無い行も赤)と、宣言の行 `UnreadDeclarations`(`パッケージ/ファイル#名前` → 理由。置き場まで照らし、同じ名前の別の宣言は受けない。受けるのはその宣言の中に書かれた欄・添字・引数・戻り値の奥だけ。当たらない行も赤)だけが受ける(どちらの行の中でも生の道は名指す)。セッションの adapter の行は Realtime(チャンネルとソケットの再帰の型)・Storage・読み取りの組み立て `from().select()`(絞り込みのたびに型引数が育つ再帰の型)・Edge Functions の `functions.invoke().error`(`any`)の 7 住所 × 接続層の形 2 つと、認証基盤の SDK の利用者・ID の情報の袋 `{​ ​[key: ​string]: ​any ​}` の宣言 6 つ(`@supabase/auth-js` の `UserMetadata`・`UserAppMetadata`・`UserIdentity`・`JwtPayload`・`Pagination`・`CustomOAuthProvider`)で、`auth` のほかの所は行無しで底まで読み切れて生の道に届かない。Axiom の adapter は行を持たない。生の口の型(`RawRpc` / `RawTableWrite`)は入口が出さず、`exports` の名指しが深い住所を開かず、やり直しの口の入力の型は `object` なので、公開の口の型から生の形を引き出す道も無い(`as` で戻そうとしても名前が無い)。接続層に触る adapter は探り(`src/__tests__/surface-probe.ts`)を持ち、素通りの書き方の各行が書いた番号の型の誤りだけで落ちる(TS2305・TS2307・TS2694・TS2741・TS2345・TS2339)。保証の範囲: 構造の型を `as unknown as` で作り直す道(TypeScript の型では閉じられない)・製品が自分で `@supabase/supabase-js` を import して作る生のクライアント(製品の接続層の型が枠の読み取りだけの型であることは製品の台帳 TC-GUAR-RETRY-002/003 が見る)・表の `UnreadAddresses` の行が受けた住所の奥の、上限より深い所 |
 | `fw_wire_identity_sealed` | DB の関数が信用する実行者の識別(p_actor_id・p_actor_roles)は、手書きのリポジトリの口と受信口では、封じた識別からしか作れない | type_system(TypeScript の型(コンパイルで落ちる)), pure_function(純関数に切り出した判定(ユニットテストが実行できる)), static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-WIREID-001`, `TC-FW-WIREID-002`, `TC-FW-WIREID-003`, `TC-FW-WIREID-004`, `TC-FW-WIREID-005`, `TC-FW-WIREID-006`, `TC-FW-WIREID-007`, `TC-FW-WIREID-008`, `TC-FW-WIREID-009`, `TC-FW-WIREID-010`, `TC-FW-WIREID-011` | 識別(`WireIdentity`)は非公開の封を持つ値で、手書きのリポジトリの口(`callWithIdentity`)と受信口へ渡す識別を本番で作れるのは、定型(遷移・編集の単行と一括)と受信口だけである。封は値そのものが持つ非公開の欄で、構造が同じ別の値・空のオブジェクト・複製・JSON の往復・Proxy・型の断言・構築子を直に呼んだ値・`Reflect.construct` や継承で作った値は、型としても実行時にも開けない(閉じる側に倒れる)。構築子の型を名指せても、封じる関数の外からは開ける識別を作れず、開ける・封じる別の口は構築子にも prototype にも届く場所に無く、prototype と構築子は書き換えられない。封じるときに、実行者 ID(`null` か空でない文字列)・ロール(空でない文字列の配列。穴のある配列は断る。添字で 1 度ずつ読んだ写しを検査して凍らせ、`Array.prototype[Symbol.iterator]` を書き換えても開く値は変わらない。読むたびに答えが変わる値でも、検査した値だけが開く)・認証の強さ(`single` / `multi` / `null`)を検査する。開ける口(`@kaninabe/runtime/actor/wire`)を import してよいのは adapter の識別の口のファイルだけで、封じる関数は本番の口に出ない。識別の型への断言は、実行時に開けないので害が無い(別の守りは置かない)。テストのためだけの封じる口(`@kaninabe/runtime/testing/identity` の `testIdentity`)が別にあり、これを守るのは型ではなくリンタ規則だけである。リンタ規則 `layer/no-wire-identity-keys` が持つ守りは 3 つ(`p_actor_*` の綴りを adapter の 2 ファイルの外に書く形・`actor/wire` の import・テストの口の import。後者は `@kaninabe/runtime/testing/identity` の指定か、最後の 2 区切りが `actor/testing-seal` の相対の指定を、静的・動的・再輸出・`require` のどれで引いても赤で、免除は無い)で、いずれもこの台帳の見張りテストの置き場の外のテスト(`legacy/spec-tools/__tests__/unit/gates/no-wire-identity-keys.test.ts`)が見るので、canaries には載せない(守りを持たない守りは無く、載せないだけである)。`JSON.stringify` は `{​}` を返すので、ログに識別が漏れない。定型は判断に使った実行者 ID と解決済みロールを封じて `persist` に渡し(一括の編集は全対象の共通部分。system 起点は実行者 ID `null`・ロール `[system]`)、受信口は検証が通ったあとに実行者なし・ロールなしの識別を `apply` に渡す。DB の引数に `p_actor_*` を書くのは adapter の 2 ファイル(`identityArgs` と、`usecase.repository.ts` の暫定の例外)だけである。`identityArgs` は、6 つの場合(引数の表に無い関数名・呼び出し側が書いた `p_actor_*`・表に無い引数・対応の無い識別の引数・空のロール・封じていない識別)に、送る前(呼び出し側の値を 1 つも読む前)に断る。呼び出し側の引数は、自分の列挙できる欄と値を 1 度だけ写した写しを検査し、送る引数もその写しだけから作る(列挙のたびに答えが変わる引数でも、検査していない欄は送らない)。この性質は、送る関数(transport)が受け取る引数まで保つ: 封じてから開き、引数を組み立て、送る関数に渡すまでの道は、添字と欄名の代入だけで組み立て、展開構文・反復子・`Object.entries` / `Object.fromEntries`・`Array.prototype` の `map` / `filter` / `concat` / `push` / `some` / `includes` / `indexOf` / `slice` / `flat` に頼らない(adapter のテストが、これらと `Array.prototype[Symbol.iterator]` を敵対的な版に差し替えて確かめる)。それ以外の同じ realm の組み込みの差し替え(`Object.keys`・`Object.defineProperty`・`Reflect` など)は脅威の範囲に入れず、確かめていない。識別なしの `rpc` / `rpcOrThrow` の断りは、これとは別の条件で、**引数ではなく表だけ**で決まる: 表が `p_actor_*` を載せる関数だけを断り、表に無い関数名で識別を取らない関数(ジョブの取り出しなど)は通る。引数の表を渡していない口の `callWithIdentity` / `callWithIdentityOrThrow` は常に断る。4 つの口(`rpc` / `rpcOrThrow` / `callWithIdentity` / `callWithIdentityOrThrow`)の断りは、同期に投げず拒否された Promise で返る(adapter のテスト `identity-args.test.ts` と `handwritten-rpc.test.ts` が見る。この台帳の見張りテストの置き場の外なので、canaries には載せない)。保証の範囲: 連結や変数・`createRequire` の別名で組んだ指定や名前・正規化していない相対の指定(`../actor/./testing-seal`)・外から受けた引数の展開(実行時の拒否が受け持つ)・実行計画の実行器と、`usecase.repository.ts` の口(識別の口を通らず、同じ 2 つの値を自分で書く)・保存点の複合 RPC の口・引数の表(`signatures`)を渡していない口の識別なしの `rpc`(いずれも known-gaps に残す)・テンプレートの役割の関数が返すロールと、製品が渡す `actorId` の正しさ・`assurance` を送ること(まだ送らない)。ASVS V4.1.1 |
 | `fw_data_api_exposure_closed` | データ API が出すスキーマの設定を DB に書く文が生成され(接続ロールの設定を公開スキーマ(exposedSchema)の 1 つにし、この DB だけの行の公開スキーマの設定を消し、別の API の拡張を外す)、書き換えられなければ migration が止まる(適用して実効を確かめた範囲でだけ「閉じた」と言える) | pure_function(純関数に切り出した判定(ユニットテストが実行できる)), db_scenario_test(生成した SQL を実 DB に当て、決めた筋書きどおりの行集合が返ることを確かめる統合テスト) | enforced | `TC-FW-EXPOSURE-001`, `TC-FW-EXPOSURE-002`, `TC-FW-EXPOSURE-003`, `TC-FW-EXPOSURE-004` | 隠し列の保護は公開スキーマのビューにしか無く、ほかのスキーマや GraphQL の口は基表を素通りで読む。権限の migration(`grants_migration`)は末尾に公開面の閉世界の節を出す(`lib/sql/exposure-section.ts`): データ API の接続ロールの設定を公開スキーマだけにし、ロールとこの DB の組の行(ロール全体の設定より優先される)の公開スキーマの設定だけを消し、別の API の拡張を `cascade` なしで外し、API に設定とスキーマのキャッシュを読み直させる。節に例外の処理は無く、接続ロールが無い・書き換えられないときは migration が止まる。DB に入れた設定は設定ファイルと管理画面の値より優先されるが、設定を名指しの関数(`db-pre-config`)が上書きしうる(覆っていない)。期待は `acl-expectations.ts` の `exposureExpectation`(宣言が無い系でも出るが、その系では値を書く文は出ない。表を持つ系では T12 が宣言を必須にする)で、製品の parity テストが突き合わせた DB のカタログと照らす(ホスト先の実効の設定は保証しない)。ローカルの設定は H5 が集合の等しさで見る。強制しているのは、宣言して適用したときに DB へ書かれる設定である(生成 SQL の文と順序・設定の綴りの契約はユニットテスト)。実際の API が答える口(公開スキーマ以外の指定は PGRST106・この DB だけの行に公開スキーマの設定があっても公開スキーマだけ)は、ローカルの実 DB に当てる統合テストが見る(この木には `supabase/config.toml` が無く、CI では走らない。known-gaps)。本番の API が実際に答える口は `check:exposure`(`cli/check-exposure.ts`。公開の鍵だけで一覧・`public` の名指し・GraphQL を尋ね、0 = 一致 / 1 = 違反 / 2 = 確かめられない)が確かめる。読めない返事(最後まで読めていない返事と GraphQL の 404 を含む)は 2 で、0 にならない(返事のどの組み合わせでも 0 は全部が読めて一致のとき)。回した場所と時点の答えだけを言い、製品の deploy が呼んで初めて効く(known-gaps)。公開面を外へ出す製品は、宣言・適用・`check:exposure` が 0 の後に出す |
+| `fw_manual_decision_compared` | 手書きの操作(runner: manual)の判定も、共用の定型 RPC が下すなら engine と突き合わされ、突き合わせられない操作は黙らない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)), static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-EQMANUAL-001`, `TC-FW-EQMANUAL-002`, `TC-FW-EQMANUAL-003`, `TC-FW-EQMANUAL-004`, `TC-FW-EQMANUAL-005`, `TC-FW-EQMANUAL-006`, `TC-FW-EQMANUAL-007`, `TC-FW-EQMANUAL-008`, `TC-FW-EQMANUAL-009`, `TC-FW-EQMANUAL-010`, `TC-FW-EQMANUAL-011`, `TC-FW-EQMANUAL-012` | `runner: manual` の操作は実行計画で走らないが、その判定を下すのが命名規約で見つかる定型 RPC(標準の引数を持つ)なら、一致の証明(engine ⇔ RPC)の目録(`eqCatalog`)に判定だけを比べる操作として入る。入れる条件は計画の接地・引数・事実の 3 段が通ることだけで、副作用の段は通さず、導出できるか・計画だけで足りるかも問わない。判定だけの操作の計画は設計図(`eq-worlds.ts` の `eqDecisionPlans`)にだけ載り、`operation-plans.ts`・Server Action・Composition Root・生成の単体テスト・入力の形には載らない(生成された実行コードに判定だけの計画は入らない。手書きのコードが設計図の `eqDecisionPlans` を import するのを止める規則はまだ無い)。3 段のどれかで止まる手書きの操作は目録に入らず、止まった段と理由つきで除外の一覧に載り、ハンドブックの「生成に乗らない操作」の表の「判定の突合」の列に出る(除外された操作が現れるのはこの列だけで、verify は数えない。data_table のモデルが読めず計画を組む入力が無いときは、欄が「比べるかを決められない」と理由つきで言う。理由の無い「比べない」は出ない)。入力のモデル(action_spec と data_table)が読めているとき、手書きの操作は全部、判定だけを比べる側か除外の一覧のどちらか 1 つにだけ載る(action_spec が読めて data_table のモデルが読めないときは、どちらの一覧も空で、手書きの操作はどちらにも載らない)。比べるのは判定だけで、RPC がそのイベントのために自分で行う効果は比べない(known-gaps 48) |
 
 ### まだ執行されていない保証
 
@@ -1317,4 +1396,16 @@ test_cases:
 | TC-FW-EXPOSURE-002 | integration | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/exposure-closed.integration.test.ts::生成した公開面の節を実 DB に当てると、接続ロールの設定は公開スキーマだけになり、別の API の拡張は消え、API は公開スキーマ以外の指定を拒む` |
 | TC-FW-EXPOSURE-003 | integration | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/exposure-probe.integration.test.ts::閉じた状態は 0、公開スキーマ以外が手で開けられると 1(public)、GraphQL が答えると 1、公開の鍵でない鍵は 2 で、生成した節を当てると 0 に戻る` |
 | TC-FW-EXPOSURE-004 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/exposure-probe-verdict.test.ts::どの返事の組み合わせでも、0 は 3 つが全部「読めて一致」のときだけ` |
+| TC-FW-EQMANUAL-001 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::runner: manual の遷移は、同じ RPC を共用する計画で走る操作と同じ集約の目録に、判定だけの操作として入る(組み合わせの数は計画で走るときと同じ)` |
+| TC-FW-EQMANUAL-002 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::手書きの理由が同一トランザクションの副作用でも、判定の計画は副作用の段を通さず組まれて目録に入る` |
+| TC-FW-EQMANUAL-003 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::外の API の失敗を契約にする操作と、計画だけでは足りない印を持つ操作も、段が通れば目録に入る(入れる条件は導出できるかではなく段である)` |
+| TC-FW-EQMANUAL-004 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::RPC が規約に乗らず判定まで組めない手書きの操作は、目録に入らず、止まった段と理由つきで除外の一覧に載る` |
+| TC-FW-EQMANUAL-005 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-generated.test.ts::判定だけの操作の計画は、実行計画・Server Action・Composition Root・生成の単体テスト・入力の形のどれにも載らない` |
+| TC-FW-EQMANUAL-006 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-generated.test.ts::設計図(eq-worlds.ts)の eqDecisionPlans は判定だけの操作の全部を持ち、アダプタが渡す計画の鍵は world の操作と過不足なく一致する(鍵は重ならない)` |
+| TC-FW-EQMANUAL-007 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::判定だけの操作の拒否の返し方は RPC の宣言から決まる(生成物の本文は named・手書きの本文は unnamed・複合は none)` |
+| TC-FW-EQMANUAL-008 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::操作が全部 runner: manual の集約も目録の行と生成テストを持つ` |
+| TC-FW-EQMANUAL-009 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::判定だけの操作のテスト名はそれと分かり、作成の送り直しは出さず、番号は操作 ID 順の 1 本の並びで決まる` |
+| TC-FW-EQMANUAL-010 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::手書きの操作は全部、判定だけを比べる側か除外の一覧のどちらか 1 つにだけ載る` |
+| TC-FW-EQMANUAL-011 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::比べる操作は「判定だけ比べる」、止まった操作は止まった段と理由、world を組めない集約の操作は T11 を指す` |
+| TC-FW-EQMANUAL-012 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-compared.test.ts::data_table のモデルが読めないときは、手書きの操作の欄が決められない旨と理由を言い、理由の無い「比べない」は 1 行も出ない(どの欄も 4 つの文のどれか)` |
 <!-- /AUTO-GENERATED:guarantee-body -->

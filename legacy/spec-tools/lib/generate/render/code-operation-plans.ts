@@ -85,8 +85,15 @@ function renderFile(operations: readonly BuiltOperation[], roots: ProductRoots):
   ].join('\n');
 }
 
-/** 操作 1 つの計画(オブジェクトリテラル)。 */
-function renderPlan(operation: BuiltOperation): string {
+/**
+ * 操作 1 つの計画(オブジェクトリテラル)。
+ *
+ * 判定だけを比べる手書きの操作の計画(`eq-worlds.ts` の `eqDecisionPlans`)も同じ書式で出すので、書き出しは 1 本を共有する。
+ *
+ * @param operation 組み立て済みの操作
+ * @returns オブジェクトリテラルの文字列
+ */
+export function renderPlan(operation: BuiltOperation): string {
   const facts = operation.facts;
   const steps = operation.plan.steps.map((step, index) => renderStepLiteral(step, facts.steps[index]));
   return [

@@ -189,7 +189,8 @@ composition は、`npm run generate` が書く**（`app/src/app/_actions/usecase
     尽きており、残る 0 行は競合だけである(そこで「ガード違反」を返すと、構造上ありえない理由を
     返すことになる)。
 - **TS の engine は残る。** 役目は「人に読める理由を DB に行く前に速く返す」先読みであり、
-  権威ではない。両者が同じ判定を下すことは差分テスト(`rpc-engine-equivalence`)が実測する。
+  権威ではない。両者が同じ判定を下すことは差分テスト(`rpc-engine-equivalence`)が実測する(生成した一致の証明は、
+  `runner: manual` の操作のうち判定まで計画が組めるものも、判定だけ比べる)。
 - **保証**: `rpc_enforces_spec`(guarantees.md)。
 
 **定型 4 形の RPC 本文は生成物である —— 手で書かない。** `data/tables/{table}.md` の `functions` に

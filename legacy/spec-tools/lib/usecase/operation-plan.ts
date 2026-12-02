@@ -18,91 +18,27 @@
  * ファイル I/O はしない純関数(scripts-code-quality.md)。**アプリの語彙は 1 語も持たない。**
  */
 
-import type { SpecModel, SourceLocation } from '../model/types.js';
+import type { SourceLocation, SpecModel } from '../model/types.js';
 import type { GuardServices } from '../guard/ast.js';
 import type { ActionSpec, ActionSpecModel } from '../model/trace/types.js';
 import type { DataTableSpecModel } from '../model/data/types.js';
 import type { JobSpecModel } from '../model/job/types.js';
-import { isInTransactionJob } from '../semantics/operation-catalogs.js';
-import type { ResolvedParam } from './param-source.js';
-import { resolveSaveParams } from './param-source.js';
-import type { PlanProblem, SavePlan } from './step-plan.js';
-import { planSave } from './step-plan.js';
-import type { SaveFacts } from './plan-facts.js';
-import { resolveSaveFacts } from './plan-facts.js';
 import type { UsecaseSaveDecl, UsecaseSpec } from '../model/usecase/types.js';
+import { isInTransactionJob } from '../semantics/operation-catalogs.js';
+import { resolveSaveParams } from './param-source.js';
+import { planSave } from './step-plan.js';
+import type { PlanProblem, SavePlan } from './step-plan.js';
+import { resolveSaveFacts } from './plan-facts.js';
+import type {
+  BuiltOperation,
+  ManualOperation,
+  OperationBuildResult,
+  OperationProblem,
+  UndecidedOperation,
+} from './operation-plan-types.js';
 import { crossAggregateHooks, hasExtraErrors } from './operation-plan-marks.js';
 
-/** 組み立て済みの単発の操作 1 つ。 */
-export interface BuiltOperation {
-  /** 操作 ID(`{machine}.{event}` または予約 ID)。 */
-  readonly op: string;
-  readonly plan: SavePlan;
-  /** 解決済み引数(手順は 1 つなので 1 要素)。 */
-  readonly params: readonly ResolvedParam[];
-  readonly facts: SaveFacts;
-  /**
-   * 組み立てはできたが、**計画だけでは足りない**と機械が言える理由(不変条件 ID)。
-   *
-   * 1 種類しかない —— 自集約の外を参照する application 執行の不変条件
-   * (`crossAggregateHooks`)。空なら「この計画で走りきれる」ということであり、それでも
-   * `runner: manual` が宣言されていれば A15 が逆向きに指摘する。
-   *
-   * もう 1 つの印は `hasExtraErrors`(実行器が返せない失敗を契約として宣言している)である。
-   */
-  readonly incomplete: readonly string[];
-}
-
-/** 組み立てられなかった操作 1 件(= `runner: manual` の候補)。 */
-export interface OperationProblem {
-  readonly op: string;
-  /** どの段で止まったか。 */
-  readonly stage: 'ground' | 'params' | 'facts' | 'effects';
-  readonly problem: PlanProblem;
-}
-
-/** `runner: manual` を宣言した操作 1 件と、その宣言が本当に要るか。 */
-export interface ManualOperation {
-  readonly op: string;
-  readonly reason: string;
-  /**
-   * **宣言が無くても計画が導出できたか**(束 ⑰-3)。
-   *
-   * true なら「手書きを残す口」として `runner` が使われている ——`runner: manual` は
-   * 「定型では書けない」ことの宣言であって、書けるものを手書きに留める `permit` ではない
-   * (action-spec-writing.md §runner)。A15 がこの向きを error にするので、宣言だけが
-   * 増えて実質の免除リストになる道が塞がっている。
-   */
-  readonly derivable: boolean;
-}
-
-/**
- * ジョブカタログが阻害のために、**判定を出さなかった**操作 1 件。
- *
- * 副作用(`effects`)を持つ操作は、その副作用が「書き込みと同一トランザクションで実現される種別」のジョブかどうかで
- * 定型 RPC で組めるかが変わる。カタログを渡せないとき、これは**判定できない**。欠けたカタログを空として判定すると、
- * 「導出できる」「manual は要らない」といった結論が、見ていない事実から出てしまう。
- */
-export interface UndecidedOperation {
-  readonly op: string;
-  /** `runner: manual` を宣言した操作か(その場合は逆向きの「manual が要らない」判定を出さない)。 */
-  readonly manual: boolean;
-  /** 判定の材料になるはずだった副作用(ジョブ ID)。 */
-  readonly effects: readonly string[];
-}
-
-/** 組み立ての結果。 */
-export interface OperationBuildResult {
-  readonly operations: readonly BuiltOperation[];
-  readonly problems: readonly OperationProblem[];
-  /**
-   * `runner: manual` を宣言した操作(理由と、導出の可否)。
-   * 判定を出さなかった操作(`undecided`)は `derivable: false` で載るが、それは「導出できない」の意味ではない。
-   */
-  readonly manual: readonly ManualOperation[];
-  /** ジョブカタログが阻害のため、副作用に依る判定を出さなかった操作(阻害でなければ常に空)。 */
-  readonly undecided: readonly UndecidedOperation[];
-}
+export type { BuiltOperation, ManualOperation, OperationBuildResult, OperationProblem, UndecidedOperation } from './operation-plan-types.js';
 
 /** 組み立てに要る入力。 */
 export interface OperationBuildInput {
@@ -127,12 +63,14 @@ export interface OperationBuildInput {
 export function buildOperationPlans(input: OperationBuildInput): OperationBuildResult {
   const actions = input.actions;
   if (actions === undefined || input.dataTables === undefined || !input.dataTables.available) {
-    return { operations: [], problems: [], manual: [], undecided: [] };
+    return { operations: [], problems: [], manual: [], undecided: [], decisionOnly: [], decisionExcluded: [] };
   }
   const operations: BuiltOperation[] = [];
   const problems: OperationProblem[] = [];
   const manual: ManualOperation[] = [];
   const undecided: UndecidedOperation[] = [];
+  const decisionOnly: BuiltOperation[] = [];
+  const decisionExcluded: OperationProblem[] = [];
   for (const action of [...actions.actions].sort((a, b) => a.handles.raw.localeCompare(b.handles.raw))) {
     const op = action.handles.raw;
     if (action.runner !== undefined) {
@@ -140,7 +78,10 @@ export function buildOperationPlans(input: OperationBuildInput): OperationBuildR
       // 黙って通り、宣言された例外が実質の免除リストになる。導出の費用は全操作ぶん既に
       // 払っているので、ここで 1 本増えても変わらない。落ちた理由は捨てる(それが宣言の理由)。
       const pending: string[] = [];
-      const attempted = buildOne(action, input, [], pending);
+      const decision = decisionOf(action, input);
+      const attempted = decision.ok ? realize(decision.built, input, [], pending) : null;
+      if (decision.ok) decisionOnly.push(decision.built);
+      else decisionExcluded.push(decision.problem);
       if (pending.length > 0) undecided.push({ op, manual: true, effects: pending });
       manual.push({
         op,
@@ -154,11 +95,11 @@ export function buildOperationPlans(input: OperationBuildInput): OperationBuildR
     if (pending.length > 0) undecided.push({ op, manual: false, effects: pending });
     if (built !== null) operations.push(built);
   }
-  return { operations, problems, manual, undecided };
+  return { operations, problems, manual, undecided, decisionOnly, decisionExcluded };
 }
 
 /**
- * 1 操作ぶんの組み立て(接地 → 引数 → 事実 → 副作用の実現機構)。
+ * 1 操作ぶんの組み立て(判定まで → 副作用の実現機構)。
  *
  * ジョブカタログが阻害のとき、最後の段(副作用の実現機構)だけが判定できない。そこまで届いた操作が
  * 副作用を持つなら、その ID を `undecided` へ積み、計画も問題も返さない(null)。前の段の問題は
@@ -170,47 +111,34 @@ function buildOne(
   problems: OperationProblem[],
   undecided: string[],
 ): BuiltOperation | null {
-  const op = action.handles.raw;
-  const { usecase, save } = syntheticSave(action);
-  const planned = planSave(usecase, save, { domain: input.domain, actions: input.actions ?? null, dataTables: input.dataTables }, true);
-  if (!planned.ok) {
-    problems.push(...planned.problems.map((problem) => ({ op, stage: 'ground' as const, problem })));
+  const decision = decisionOf(action, input);
+  if (!decision.ok) {
+    problems.push(...decision.all);
     return null;
   }
-  const resolved = resolveSaveParams(planned.plan, input.domain);
-  if (!resolved.ok) {
-    problems.push(...resolved.problems.map((problem) => ({ op, stage: 'params' as const, problem })));
-    return null;
-  }
-  const facts = resolveSaveFacts({
-    plan: planned.plan,
-    params: resolved.steps,
-    domain: input.domain,
-    guards: input.guards,
-  });
-  if (!facts.ok) {
-    problems.push(...facts.problems.map((problem) => ({ op, stage: 'facts' as const, problem })));
-    return null;
-  }
+  return realize(decision.built, input, problems, undecided);
+}
+
+/** 判定まで組めた操作の副作用の実現機構の段(阻害・同一トランザクションの副作用)を通す。通らなければ null。 */
+function realize(
+  built: BuiltOperation,
+  input: OperationBuildInput,
+  problems: OperationProblem[],
+  undecided: string[],
+): BuiltOperation | null {
   if (input.jobsBlocked === true) {
-    const effects = [...new Set(planned.plan.steps.flatMap((step) => step.effects))];
+    const effects = [...new Set(built.plan.steps.flatMap((step) => step.effects))];
     if (effects.length > 0) {
       undecided.push(...effects);
       return null;
     }
   }
-  const unrealized = transactionEffects(planned.plan, input.jobs);
+  const unrealized = transactionEffects(built.plan, input.jobs);
   if (unrealized.length > 0) {
-    problems.push({ op, stage: 'effects', problem: unrealizedEffects(op, planned.plan.rpcName, unrealized) });
+    problems.push({ op: built.op, stage: 'effects', problem: unrealizedEffects(built.op, built.plan.rpcName, unrealized) });
     return null;
   }
-  return {
-    op,
-    plan: planned.plan,
-    params: resolved.steps[0] ?? [],
-    facts: facts.facts,
-    incomplete: crossAggregateHooks(planned.plan, facts.facts.invariantHooks, input.domain),
-  };
+  return built;
 }
 
 /**
@@ -237,6 +165,71 @@ function unrealizedEffects(op: string, rpcName: string, effects: readonly string
       'ジョブ(キューに積む形)に変えて、定型 RPC で書けるようにする',
     counterexample: { operation: op, function: rpcName, effects: effects.join(' / ') },
   };
+}
+
+/**
+ * 組み立てられなかった理由を人が読む 1 本のテキストにする。
+ *
+ * @param problems 組み立てられなかった理由
+ * @returns 反例つきのメッセージ
+ */
+export function operationProblemText(problems: readonly OperationProblem[]): string {
+  const lines = problems.map(
+    ({ op, stage, problem }) =>
+      `  - [${op}/${stage}] ${problem.message}\n    対処: ${problem.suggestion}\n    反例: ` +
+      Object.entries(problem.counterexample)
+        .map(([key, value]) => `${key}=${value}`)
+        .join(', '),
+  );
+  return `操作の実行計画を組み立てられません:\n${lines.join('\n')}`;
+}
+
+/** 判定までの組み立ての結果(組めたら計画、止まったら最初に止まった段の問題 1 件)。 */
+export type DecisionResult =
+  | { readonly ok: true; readonly built: BuiltOperation }
+  | { readonly ok: false; readonly problem: OperationProblem; readonly all: readonly OperationProblem[] };
+
+/**
+ * 1 操作ぶんの判定までの組み立て(接地 → 引数 → 事実)。
+ *
+ * 副作用の実現機構はここでは見ない(`realize`)。**手書きの操作もこの段までは同じ導出器を通る**ので、実行計画で走る操作と
+ * 手書きの操作の判定は同じ計画から出る(2 つの導出器が食い違うことが原理的に起こらない)。
+ */
+export function decisionOf(action: ActionSpec, input: OperationBuildInput): DecisionResult {
+  const op = action.handles.raw;
+  const { usecase, save } = syntheticSave(action);
+  const planned = planSave(usecase, save, { domain: input.domain, actions: input.actions ?? null, dataTables: input.dataTables }, true);
+  if (!planned.ok) return stopped(op, 'ground', planned.problems);
+  const resolved = resolveSaveParams(planned.plan, input.domain);
+  if (!resolved.ok) return stopped(op, 'params', resolved.problems);
+  const facts = resolveSaveFacts({
+    plan: planned.plan,
+    params: resolved.steps,
+    domain: input.domain,
+    guards: input.guards,
+  });
+  if (!facts.ok) return stopped(op, 'facts', facts.problems);
+  return {
+    ok: true,
+    built: {
+      op,
+      plan: planned.plan,
+      params: resolved.steps[0] ?? [],
+      facts: facts.facts,
+      incomplete: crossAggregateHooks(planned.plan, facts.facts.invariantHooks, input.domain),
+    },
+  };
+}
+
+/** 止まった段の問題を、結果の形にする(問題が空で止まることは無いが、空でも黙らせず名指す)。 */
+function stopped(op: string, stage: OperationProblem['stage'], problems: readonly PlanProblem[]): DecisionResult {
+  const all = problems.map((problem) => ({ op, stage, problem }));
+  const unnamed: OperationProblem = {
+    op,
+    stage,
+    problem: { message: `${op} の組み立てが ${stage} の段で止まりました`, suggestion: '止まった段の仕様を確かめる', counterexample: { operation: op } },
+  };
+  return { ok: false, problem: all[0] ?? unnamed, all };
 }
 
 /**
@@ -278,21 +271,4 @@ function syntheticSave(action: ActionSpec): { readonly usecase: UsecaseSpec; rea
     },
     save,
   };
-}
-
-/**
- * 組み立てられなかった理由を人が読む 1 本のテキストにする。
- *
- * @param problems 組み立てられなかった理由
- * @returns 反例つきのメッセージ
- */
-export function operationProblemText(problems: readonly OperationProblem[]): string {
-  const lines = problems.map(
-    ({ op, stage, problem }) =>
-      `  - [${op}/${stage}] ${problem.message}\n    対処: ${problem.suggestion}\n    反例: ` +
-      Object.entries(problem.counterexample)
-        .map(([key, value]) => `${key}=${value}`)
-        .join(', '),
-  );
-  return `操作の実行計画を組み立てられません:\n${lines.join('\n')}`;
 }

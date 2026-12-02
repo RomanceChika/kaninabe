@@ -60,6 +60,11 @@ const TABLES: readonly DataTableSpec[] = [
 /** 表の持ち主の一覧(検査の持ち主の一覧と同じ形)。 */
 const OWNERS: readonly ScopeOwner[] = TABLES.map((table) => ({ kind: 'table', id: table.id }));
 
+/** 持ち主の全種類が載る `owners`(表の持ち主だけが一覧にある題材。表の答えは `flag`)。 */
+function ownersOf(flag: boolean): Record<string, Record<string, boolean>> {
+  return { action: {}, catalog: {}, invariant: {}, query: {}, scan: {}, screen: {}, table: { 'table-entries': flag, 'table-rooms': flag }, usecase: {} };
+}
+
 function contextOf(tables: readonly DataTableSpec[], implemented?: ProductImplemented, available = true): GenerateContext {
   return {
     roots: TEST_ROOTS,
@@ -482,7 +487,7 @@ describe('code-implemented-scope — 並びと形', () => {
     const content = renderScope([dataTable('entries', { entity: 'entry' })], { declared: true, ids: [] });
     const table = scopeOf(content);
 
-    expect(table).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: { 'table:entries': { kind: 'table', table: 'entries', name: 'entries', inScope: false } }, conditionalObjects: { 'grant:entries': { kind: 'grant', table: 'entries', name: 'entries', dependsOn: ['entries'], carriedBy: null, inScope: false } } });
+    expect(table).toEqual({ declared: true, inScopeTables: [], owners: ownersOf(false), functions: {}, functionsByName: {}, handWrittenObjects: { 'table:entries': { kind: 'table', table: 'entries', name: 'entries', inScope: false } }, conditionalObjects: { 'grant:entries': { kind: 'grant', table: 'entries', name: 'entries', dependsOn: ['entries'], carriedBy: null, inScope: false } } });
     expect(Object.isFrozen(table)).toBe(true);
     expect(Object.isFrozen(table.functions)).toBe(true);
     // 製品の lint の規則(空のオブジェクト型の禁止)を、出力にそのまま当てて 0 件であること。
@@ -507,8 +512,8 @@ describe('code-implemented-scope — 並びと形', () => {
     const none = implementedScopeGenerator.generate(specModel([]), withoutTables);
 
     expect(unavailable).toHaveLength(1);
-    expect(scopeOf(unavailable[0]?.content ?? '')).toEqual({ declared: true, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {}, conditionalObjects: {} });
-    expect(scopeOf(none[0]?.content ?? '')).toEqual({ declared: false, inScopeTables: [], functions: {}, functionsByName: {}, handWrittenObjects: {}, conditionalObjects: {} });
+    expect(scopeOf(unavailable[0]?.content ?? '')).toEqual({ declared: true, inScopeTables: [], owners: ownersOf(false), functions: {}, functionsByName: {}, handWrittenObjects: {}, conditionalObjects: {} });
+    expect(scopeOf(none[0]?.content ?? '')).toEqual({ declared: false, inScopeTables: [], owners: ownersOf(true), functions: {}, functionsByName: {}, handWrittenObjects: {}, conditionalObjects: {} });
     expect(emptyObjectTypesIn('implemented-scope.ts', none[0]?.content ?? '')).toEqual([]);
   });
 });

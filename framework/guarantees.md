@@ -109,6 +109,12 @@ guarantees:
     status: enforced
     canaries: [TC-FW-ROLECLAIM-001, TC-FW-ROLECLAIM-002, TC-FW-ROLECLAIM-003, TC-FW-ROLECLAIM-004, TC-FW-ROLECLAIM-005, TC-FW-ROLECLAIM-006, TC-FW-ROLECLAIM-007]
     summary: 既定のログインロールが行の条件(state / enum の欄が値の集合のどれか)を併記していれば、先読み(ロール解決の表)は行があるだけでは既定のロールを立てず、満たさない実行者は未ログインと同じロールになる。claim を持つロールを含意するロールは、束縛や配列から立っていても含意の先の条件を満たさなければ立たない(DB の述語 `自分の根拠 AND 含意の先の行の条件` の写し)。値の集合の claim は集合に入る値のときだけ立ち、boolean の claim は従来どおり真のときだけ立つ。RLS のオラクルも同じ規則で期待を計算する。セッションの写しは遅れうるので先読みは甘い側に外れうるが、権威は DB の述語である
+  - id: fw_scope_walk_fail_safe
+    label: 範囲の表を読んで持ち主を回す手書きのテストは、食い違いも空の一覧も黙って通さない
+    enforced_by: [pure_function]
+    status: enforced
+    canaries: [TC-FW-SCOPEWALK-001, TC-FW-SCOPEWALK-002, TC-FW-SCOPEWALK-003, TC-FW-SCOPEWALK-004, TC-FW-SCOPEWALK-005]
+    summary: 持ち主を 1 つずつ回す手書きのテストが範囲の表(`implemented-scope.ts` の `owners`)を読む助け `@kaninabe/runtime/testing/scope` の `walkInScope` は、回す id が表の id と食い違えば両側の id を名指して投げ(古い表・手で作った一覧・別の出どころを通さない)、回す id が空でも投げ(0 件の合格にしない)、製品が範囲を宣言していない(全部が真のはず)のに偽の値があれば投げる(表が壊れている)。製品が範囲を宣言した上で範囲の中が空なのは宣言なので、空の範囲の中を返す。範囲の中の持ち主に実装があるかは、返した範囲の中の全部についてテスト自身が確かめる(実装の実在で絞らない)。助けを使うことは決まりで、機械は確かめない(known-gaps 35)
   - id: fw_runtime_dependency_closed
     label: runtime の核はベンダーの依存もサーバー専用の印も持たず、ベンダー依存は adapters にだけ住み、依存は adapter → runtime の一方通行
     enforced_by: [static_scan]
@@ -482,6 +488,36 @@ test_cases:
     covers: [success]
     spec_ids: [framework-guarantee-catalog]
     implementation: framework/runtime/src/domain/__tests__/insert-order.test.ts::遅延できない外部キーの参照先を先に並べ直す(循環の遅延できる辺は後ろ向きに残す)
+
+  - id: TC-FW-SCOPEWALK-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::回す側にだけある id と、表にだけある id を、両側とも名指す
+
+  - id: TC-FW-SCOPEWALK-002
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::回す id が空なら投げる(0 件の合格にしない)
+
+  - id: TC-FW-SCOPEWALK-003
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::宣言が無いのに、回す種類に偽の値があれば投げる(表が壊れている。範囲の中が空でも一部だけ偽でも)
+
+  - id: TC-FW-SCOPEWALK-004
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::表にだけある id(回し忘れ)だけでも投げる
+
+  - id: TC-FW-SCOPEWALK-005
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::回す側にだけある id だけでも投げる
 
   - id: TC-FW-RUNPLAN-001
     type: unit
@@ -1042,6 +1078,7 @@ test_cases:
 | `fw_refusal_maps_to_action_error` | エンジンの拒否理由は実装が文言を組み立てず、決まったエラーの種類へ写る | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-REFUSAL-001` | canFire / canCreate の拒否は toActionError / toCreateActionError が ActionError の 3 分類(guard_unsatisfied / forbidden / invariant_violated)へ機械的に写し、実装が理由文を独自に組み立てる箇所を持たない |
 | `fw_run_plan_outcome` | 実行器は書き込みの結末（コミットの状態・拒否の分類）を取りこぼさず、運ぶ値を変えない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-RUNPLAN-001`, `TC-FW-RUNPLAN-002`, `TC-FW-RUNPLAN-003`, `TC-FW-RUNPLAN-004`, `TC-FW-RUNPLAN-005`, `TC-FW-RUNPLAN-006`, `TC-FW-RUNPLAN-007`, `TC-FW-RUNPLAN-008`, `TC-FW-RUNPLAN-009` | 実行計画の実行器(run-plan)は、引数の供給元をいくつ並べても引数の順序と JSON が旧い実装と一致し、運ぶ値の正規化は正当な値の JSON を変えない(Date は ISO 8601・欄の undefined は鍵ごと運ばない)。通信の失敗・想定外の失敗は、コミットの状態を欄に残した DbInfrastructureError として投げ(ポートは 1 回だけ呼ぶ)、再送の読み直しでも outbox は unknown のままで「積んだ」と言わない。拒否の SQLSTATE は分類の語に写り、本文の接頭辞の後ろから落ちた操作の ID を取る。冪等キーは画面の実行器が送る送信の意図の鍵(UUID の形のときだけ。押し直しで同じ値)を使い、無ければ 1 呼び出しに 1 回作る。生成した Server Action は DB の失敗(DbInfrastructureError)を例外の境界の手前で書けたかどうか(not_committed / unknown)つきの一時的な失敗の値にし、それ以外の例外は投げ直す(点検 20 回目 B20-1) |
 | `fw_role_row_condition` | 実行者の行の条件(claim の値の集合・含意の先の条件)を満たさない実行者には、先読みもオラクルも役を立てない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-ROLECLAIM-001`, `TC-FW-ROLECLAIM-002`, `TC-FW-ROLECLAIM-003`, `TC-FW-ROLECLAIM-004`, `TC-FW-ROLECLAIM-005`, `TC-FW-ROLECLAIM-006`, `TC-FW-ROLECLAIM-007` | 既定のログインロールが行の条件(state / enum の欄が値の集合のどれか)を併記していれば、先読み(ロール解決の表)は行があるだけでは既定のロールを立てず、満たさない実行者は未ログインと同じロールになる。claim を持つロールを含意するロールは、束縛や配列から立っていても含意の先の条件を満たさなければ立たない(DB の述語 `自分の根拠 AND 含意の先の行の条件` の写し)。値の集合の claim は集合に入る値のときだけ立ち、boolean の claim は従来どおり真のときだけ立つ。RLS のオラクルも同じ規則で期待を計算する。セッションの写しは遅れうるので先読みは甘い側に外れうるが、権威は DB の述語である |
+| `fw_scope_walk_fail_safe` | 範囲の表を読んで持ち主を回す手書きのテストは、食い違いも空の一覧も黙って通さない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-SCOPEWALK-001`, `TC-FW-SCOPEWALK-002`, `TC-FW-SCOPEWALK-003`, `TC-FW-SCOPEWALK-004`, `TC-FW-SCOPEWALK-005` | 持ち主を 1 つずつ回す手書きのテストが範囲の表(`implemented-scope.ts` の `owners`)を読む助け `@kaninabe/runtime/testing/scope` の `walkInScope` は、回す id が表の id と食い違えば両側の id を名指して投げ(古い表・手で作った一覧・別の出どころを通さない)、回す id が空でも投げ(0 件の合格にしない)、製品が範囲を宣言していない(全部が真のはず)のに偽の値があれば投げる(表が壊れている)。製品が範囲を宣言した上で範囲の中が空なのは宣言なので、空の範囲の中を返す。範囲の中の持ち主に実装があるかは、返した範囲の中の全部についてテスト自身が確かめる(実装の実在で絞らない)。助けを使うことは決まりで、機械は確かめない(known-gaps 35) |
 | `fw_runtime_dependency_closed` | runtime の核はベンダーの依存もサーバー専用の印も持たず、ベンダー依存は adapters にだけ住み、依存は adapter → runtime の一方通行 | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-CLOSURE-001`, `TC-FW-CLOSURE-002` | 実行時パッケージ(`@kaninabe/runtime`)の宣言した依存にも配布するソースの import にも @supabase / PostgREST / server-only が無く、DB への口は中立のポートである。runtime の核(framework/runtime)はベンダーの依存(@supabase など)を持たず、ベンダー依存は adapters(framework/adapters/*)にだけ住む。依存は adapter → runtime の一方通行で、どの adapter もサーバー専用の印を持たない。PostgREST の adapter は @supabase も持たず(接続層は製品が渡す)、認証基盤ごとの adapter はその認証基盤のライブラリに依存してよい(静的な import の閉包を読む。配布物ではなくソースが正) |
 | `fw_refusal_codes_parity` | 拒否の分類の語は検証器・生成器と実行時パッケージで 1 つである | parity_test(2 か所の写しが過不足なく一致することの突合) | enforced | `TC-FW-REFUSALCODES-001`, `TC-FW-REFUSALCODES-002` | errcode と接頭辞の組、およびエンジンの拒否理由 → errcode の写像が、検証器・生成器の側(lib/sql/refusal-codes.ts。生成される plpgsql が使う)と実行時パッケージの側(refusal-codes.ts。実行時側の唯一の写し)で過不足なく一致する。ずれると「DB は 403 のつもり・アプリは競合と読む」が黙って作れる |
 | `fw_form_refresh_pure` | refresh で届いた他者の変更を、触っていない欄の再送で上書きしない判定は純関数として成り立つ | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-FORMREFRESH-001`, `TC-FW-FORMREFRESH-002`, `TC-FW-FORMREFRESH-003`, `TC-FW-FORMREFRESH-004`, `TC-FW-FORMREFRESH-005`, `TC-FW-FORMREFRESH-006` | 編集フォームの下書きを baseline との差で決める純関数(`reconcileFormDraft` / `changedFields` / `acceptSaved` / `held`)は、触っていない欄は最新へ追従し、触った欄は手元を守り、両方が変えた欄は競合として残して黙って解決しない。自分の保存の直後の refresh は競合にせず、保存してから最新が届くまでの旧い props での再描画でも欄は旧い値に戻らない。2 欄の全状態の列挙（729 通り）で、触っていない欄は dirty にならず、競合の集合は定義どおりで、冪等で、入力を書き換えない。画面がその判定を使っていること(配線)は製品の台帳の見張りテストが見る |
@@ -1113,6 +1150,11 @@ test_cases:
 | TC-FW-ROLECLAIM-005 | unit | success | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/rls-oracle-claims.test.ts::未ログインのロールの読み取りは、ログイン中の人にも同じに効く(条件を満たさない人・行が無い人も、見られるものが減らない)` |
 | TC-FW-ROLECLAIM-006 | unit | success | framework-guarantee-catalog | `framework/runtime/src/sql/__tests__/eq-subject-actor.test.ts::名指しした集約は、的ではなく実行者の行を指す(置き直しも実行者の行に当たり、実行者の行の値に載る)` |
 | TC-FW-ROLECLAIM-007 | unit | success | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/insert-order.test.ts::遅延できない外部キーの参照先を先に並べ直す(循環の遅延できる辺は後ろ向きに残す)` |
+| TC-FW-SCOPEWALK-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::回す側にだけある id と、表にだけある id を、両側とも名指す` |
+| TC-FW-SCOPEWALK-002 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::回す id が空なら投げる(0 件の合格にしない)` |
+| TC-FW-SCOPEWALK-003 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::宣言が無いのに、回す種類に偽の値があれば投げる(表が壊れている。範囲の中が空でも一部だけ偽でも)` |
+| TC-FW-SCOPEWALK-004 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::表にだけある id(回し忘れ)だけでも投げる` |
+| TC-FW-SCOPEWALK-005 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/walk-in-scope.test.ts::回す側にだけある id だけでも投げる` |
 | TC-FW-RUNPLAN-001 | unit | success | framework-guarantee-catalog | `framework/runtime/src/operation/__tests__/_template/wire.test.ts::文字列・有限数・真偽・null はそのまま運ぶ` |
 | TC-FW-RUNPLAN-002 | unit | success | framework-guarantee-catalog | `framework/runtime/src/operation/__tests__/_template/run-plan-args-parity.test.ts::1 回の呼び出しに全供給元を並べても、引数の順序と JSON が旧い実装と一致する` |
 | TC-FW-RUNPLAN-003 | unit | other | framework-guarantee-catalog | `framework/runtime/src/operation/__tests__/commit-outcome.test.ts::通信の失敗・想定外の失敗は、コミットの状態を欄に残した DbInfrastructureError として投げる` |

@@ -19,6 +19,8 @@ export interface ScopeFunction {
 export interface ScopeTable {
   readonly declared: boolean;
   readonly inScopeTables: readonly string[];
+  /** 持ち主の全種類ごとの id → 範囲の中か。 */
+  readonly owners: Readonly<Record<'action' | 'query' | 'screen' | 'table' | 'usecase' | 'scan' | 'invariant' | 'catalog', Readonly<Record<string, boolean>>>>;
   readonly functions: Readonly<Record<string, ScopeFunction>>;
   readonly functionsByName: Readonly<Record<string, readonly string[]>>;
   readonly conditionalObjects: Readonly<Record<string, { readonly kind: 'foreign-key' | 'grant'; readonly table: string; readonly name: string; readonly dependsOn: readonly string[]; readonly carriedBy: string | null; readonly inScope: boolean }>>;

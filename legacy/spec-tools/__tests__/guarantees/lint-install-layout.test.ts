@@ -1,0 +1,233 @@
+/**
+ * **層の境界は、仕組みのパッケージがチェックアウトにあってもコピーとして入っていても、その import を同じに判定する**ことの見張り
+ * (ADR-0013 の細目 7。保証 fw_lint_install_layout)。
+ *
+ * 仕様: docs/rules/decisions/common/ADR-0013-framework-runtime-package.md
+ *
+ * 製品は仕組みを `install-links=true` のコピーで入れる。コピーへの import は `node_modules/@kaninabe/<名前>/…` に解決され、lint の設定が
+ * 置き場をチェックアウトのパスだけで名指していると、(1) どの要素にも当たらず全部が素の外部モジュールになり、(2) 要素を直しても、コピーは
+ * 外部モジュールなので「外部モジュールを広く許す」ポリシー(型だけの import・テストの軸の緩和)が、チェックアウトでは赤の import を通す。
+ * 1 は 001、2 は 002 と 003 が見る。004 は、置き場が前提にしているパッケージの名前(ルートの `workspaces` が閉世界)と、置き場のパターンが両方の形に当たることを見る。005 は、チェックアウトの形で `src/<層>` に解決された import が製品の層に化けないことを見る(道具は `helpers/lint-layout.ts`)。
+ *
+ * 当てるのは本物の要素とポリシーと ESLint で、レジストリは要らない(コピーは `npm pack --dry-run` の一覧どおりに作る)。DB は使わない。
+ * 作った `dist` を読むので、無ければ(`npm run build:framework`)名指しのメッセージで落ちる。
+ */
+
+import { rmSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  LAYOUT_KINDS,
+  POLICIES,
+  boundariesMatcher,
+  buildProduct,
+  frameworkPackages,
+  lintProbe,
+  makeScratch,
+  missingDist,
+  packList,
+} from '../helpers/lint-layout.js';
+import type { FrameworkPackage, LayoutKind, ProductTree } from '../helpers/lint-layout.js';
+
+/** ポリシーの `source` とパターンの照合に使う、eslint-plugin-boundaries 自身の matcher。 */
+const isMatch = boundariesMatcher();
+
+const PACKAGES = frameworkPackages();
+const SCRATCH = makeScratch();
+const TREES = new Map<LayoutKind, ProductTree>();
+const SHIPPED = new Map<string, ReadonlySet<string>>();
+
+beforeAll(() => {
+  expect(missingDist(PACKAGES), '仕組みのパッケージの dist が無い(npm run build:framework で作ってから)').toEqual([]);
+  const packs = new Map(PACKAGES.map((pkg) => [pkg.name, packList(pkg)] as const));
+  for (const [name, files] of packs) SHIPPED.set(name, new Set(files));
+  for (const kind of LAYOUT_KINDS) TREES.set(kind, buildProduct(kind, SCRATCH, PACKAGES, packs));
+});
+
+afterAll(() => {
+  rmSync(SCRATCH, { recursive: true, force: true });
+});
+
+/** `dist/<dir>` の `<dir>` → 実行時パッケージの要素(ADR-0013。層は依存で決まる)。 */
+const DIST_DIR_ELEMENT: Readonly<Record<string, string>> = {
+  domain: POLICIES.RUNTIME_ELEMENTS.domain,
+  plan: POLICIES.RUNTIME_ELEMENTS.domain,
+  sql: POLICIES.RUNTIME_ELEMENTS.domain,
+  http: POLICIES.RUNTIME_ELEMENTS.domain,
+  operation: POLICIES.RUNTIME_ELEMENTS.operation,
+  inbound: POLICIES.RUNTIME_ELEMENTS.infrastructure,
+  refusal: POLICIES.RUNTIME_ELEMENTS.infrastructure,
+  navigation: POLICIES.RUNTIME_ELEMENTS.navigation,
+};
+
+/** 公開の入口が指す実体(`types` を先に・無ければ `default`)。 */
+function targetOf(value: unknown): string {
+  if (typeof value === 'string') return value.replace(/^\.\//u, '');
+  const record = value as { readonly types?: string; readonly default?: string };
+  return (record.types ?? record.default ?? '').replace(/^\.\//u, '');
+}
+
+/** 実体の置き場から、その入口が属するはずの要素を決める(決められなければ投げる = 新しい置き場は表に足す)。 */
+function expectedElement(pkg: FrameworkPackage, target: string): string {
+  if (pkg.name === '@kaninabe/lint-config') return 'lint-config';
+  if (pkg.name.startsWith('@kaninabe/adapter-')) return POLICIES.RUNTIME_ELEMENTS.adapter;
+  const [root, dir] = target.split('/');
+  if (root === 'testing') return POLICIES.RUNTIME_ELEMENTS.testing;
+  const element = root === 'dist' && dir !== undefined ? DIST_DIR_ELEMENT[dir] : undefined;
+  if (element === undefined) throw new Error(`${pkg.name} の入口の実体 ${target} がどの要素か決まらない(このテストの表に足す)`);
+  return element;
+}
+
+/** 配るファイルを指す公開の入口の全部(指定子・期待する要素)。配らない実体を指す入口(`files` の外の `testing/` など)は製品から引けないので除く。 */
+function shippedEntries(pkg: FrameworkPackage): { specifier: string; element: string }[] {
+  const shipped = SHIPPED.get(pkg.name) ?? new Set<string>();
+  return Object.entries(pkg.exports)
+    .map(([key, value]) => ({ key, target: targetOf(value) }))
+    .filter(({ target }) => shipped.has(target))
+    .map(({ key, target }) => ({ specifier: key === '.' ? pkg.name : `${pkg.name}${key.slice(1)}`, element: expectedElement(pkg, target) }));
+}
+
+/** 判定の一覧の 1 行(期待は仕様どおりの判定)。 */
+interface MatrixCase {
+  readonly id: string;
+  readonly file: string;
+  readonly source: string;
+  readonly typeOnly?: boolean;
+  readonly red: boolean;
+}
+
+/** 層とテストの軸の import の判定。正しいもの(緑)と誤ったもの(赤)。後ろの 4 つは「外部モジュールを広く許す」ポリシーの穴を突く。 */
+const MATRIX: readonly MatrixCase[] = [
+  { id: 'domain→engine', file: 'src/domain/probe.ts', source: '@kaninabe/runtime/engine', red: false },
+  { id: 'domain→result', file: 'src/domain/probe-result.ts', source: '@kaninabe/runtime/result', red: false },
+  { id: 'operation→template', file: 'src/operation/probe.ts', source: '@kaninabe/runtime/template', red: false },
+  { id: 'infrastructure→adapter', file: 'src/infrastructure/probe.ts', source: '@kaninabe/adapter-postgrest', red: false },
+  { id: 'infrastructure→inbound', file: 'src/infrastructure/probe-inbound.ts', source: '@kaninabe/runtime/inbound', red: false },
+  { id: 'components→navigation/client', file: 'src/components/probe.ts', source: '@kaninabe/runtime/navigation/client', red: false },
+  { id: 'composition→session adapter', file: 'src/composition/probe.ts', source: '@kaninabe/adapter-supabase-session', red: false },
+  { id: 'components type→result', file: 'src/components/probe-type.ts', source: '@kaninabe/runtime/result', typeOnly: true, red: false },
+  { id: 'rule test→lint-config', file: 'src/components/eslint-rule.test.ts', source: '@kaninabe/lint-config/policies', red: false },
+  { id: 'domain→template', file: 'src/domain/probe-template.ts', source: '@kaninabe/runtime/template', red: true },
+  { id: 'domain→testing', file: 'src/domain/probe-testing.ts', source: '@kaninabe/runtime/testing/scope', red: true },
+  { id: 'components→adapter', file: 'src/components/probe-adapter.ts', source: '@kaninabe/adapter-postgrest', red: true },
+  { id: 'components type→server side', file: 'src/components/probe-secret.ts', source: '@kaninabe/runtime/secret', typeOnly: true, red: true },
+  { id: 'session harness→operation layer', file: 'src/app/__tests__/session.test.ts', source: '@kaninabe/runtime/template', red: true },
+  { id: 'infrastructure test support→operation layer', file: 'src/infrastructure/__tests__/support.ts', source: '@kaninabe/runtime/template', red: true },
+  { id: 'static scan→server side', file: 'src/components/structure-static-scan.test.ts', source: '@kaninabe/runtime/inbound', red: true },
+];
+
+/** 判定の一覧を 1 つの木で回し、案の id → 'red' | 'green'。 */
+async function verdicts(kind: LayoutKind): Promise<Record<string, 'red' | 'green'>> {
+  const tree = TREES.get(kind);
+  if (tree === undefined) throw new Error(`${kind} の木が無い`);
+  const files = Object.fromEntries(MATRIX.map((c) => [c.file, `import${c.typeOnly === true ? ' type' : ''} { x } from '${c.source}';\n`]));
+  const found = await lintProbe(tree, files);
+  return Object.fromEntries(MATRIX.map((c) => [c.id, (found.get(c.file) ?? []).length > 0 ? 'red' : 'green'] as const));
+}
+
+/** 探索で見つけた ポリシーの `to.module` の選択子(`origin` に external を含むもの)を全部集める。 */
+function externalSelectors(node: unknown, path: string, out: { path: string; source: unknown }[]): void {
+  if (Array.isArray(node)) {
+    node.forEach((child, i) => externalSelectors(child, `${path}[${i}]`, out));
+    return;
+  }
+  if (node === null || typeof node !== 'object') return;
+  const record = node as Record<string, unknown>;
+  const module = record['module'];
+  if (module !== null && typeof module === 'object') {
+    const { origin, source } = module as { origin?: string | string[]; source?: unknown };
+    if ([origin ?? []].flat().includes('external')) out.push({ path: `${path}.module`, source });
+  }
+  for (const [key, child] of Object.entries(record)) if (key !== 'module') externalSelectors(child, `${path}.${key}`, out);
+}
+
+describe('層の境界はチェックアウトでもコピーでも仕組みの import を同じに判定する(ADR-0013 の細目 7)', () => {
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-001
+  it('どちらの置き場の形でも、公開の入口の全部が期待する要素に分類される(素の外部モジュールが残らない)', async () => {
+    const entries = PACKAGES.flatMap(shippedEntries);
+    expect(entries.length, '公開の入口が 1 つも読めていない').toBeGreaterThan(50);
+    const lines = entries.map((e, i) => `import '${e.specifier}'; // ${String(i + 1)}`).join('\n');
+    for (const kind of LAYOUT_KINDS) {
+      const tree = TREES.get(kind);
+      expect(tree, `${kind} の木が無い`).toBeDefined();
+      const found = await lintProbe(tree as ProductTree, { 'src/probe/entries.ts': `${lines}\n` });
+      const messages = found.get('src/probe/entries.ts') ?? [];
+      const wrong = entries.flatMap((e, i) => {
+        const message = messages.find((m) => m.line === i + 1)?.message ?? '(違反なし)';
+        const element = /elements of type "([^"]+)"[^"]*$/u.exec(message)?.[1];
+        return element === e.element ? [] : [`${e.specifier}: 期待 ${e.element} / 実際 ${element ?? message.replace(/^.* to /u, '')}`];
+      });
+      expect(wrong, `${kind} の形で、入口が期待する要素に分類されない`).toEqual([]);
+    }
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-002
+  it('層とテストの軸の import の判定の一覧は、2 つの置き場の形で同じで、誤った import は両方で赤になる', async () => {
+    const expected = Object.fromEntries(MATRIX.map((c) => [c.id, c.red ? 'red' : 'green']));
+    expect(Object.values(expected).filter((v) => v === 'red').length, '誤った import の行が無い').toBeGreaterThan(4);
+    const checkout = await verdicts('checkout');
+    const copy = await verdicts('copy');
+    expect(checkout, 'チェックアウトの形の判定が仕様の判定と違う').toEqual(expected);
+    expect(copy, 'コピーの形の判定が仕様の判定と違う(チェックアウトと同じでなければならない)').toEqual(expected);
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-003
+  it('外部モジュールを許すポリシーの選択子は全部 source を持ち、仕組みのパッケージに当たらない', () => {
+    const sdk = POLICIES.sdkHomeBoundaries({
+      homes: [{ owner: 'mail', dir: 'src/infrastructure/mail', packages: ['@example-sdk/mail', 'example-mailer'] }],
+      clientUi: [{ owner: 'chat', file: 'src/components/chat.tsx', packages: ['example-chat-ui'] }],
+    });
+    const selectors: { path: string; source: unknown }[] = [];
+    externalSelectors(POLICIES.BOUNDARY_POLICIES, 'BOUNDARY_POLICIES', selectors);
+    externalSelectors(sdk.policies, 'sdkHomeBoundaries', selectors);
+    expect(selectors.length, '外部モジュールを許す選択子が 1 つも見つからない').toBeGreaterThan(5);
+    const noSource = selectors.filter((s) => s.source === undefined).map((s) => s.path);
+    expect(noSource, 'source の無い選択子(コピーした仕組みのパッケージも外部モジュールとして通す)').toEqual([]);
+    const names = PACKAGES.map((p) => p.name);
+    const matching = selectors
+      .filter((s) => s.source !== undefined)
+      .flatMap((s) => names.filter((name) => isMatch(name, s.source as string | string[])).map((name) => `${s.path} が ${name} に当たる`));
+    expect(matching, '仕組みのパッケージに当たる source').toEqual([]);
+    expect(POLICIES.BOUNDARY_RULE_OPTIONS, '製品に渡す設定は checkAllOrigins を true にして BOUNDARY_POLICIES を持つ').toEqual({
+      default: 'disallow',
+      checkAllOrigins: true,
+      policies: POLICIES.BOUNDARY_POLICIES,
+    });
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-005
+  it('チェックアウトの形では、パッケージの src/<層> に解決された import も仕組みの要素に分類される(製品の層に化けない)', async () => {
+    const tree = TREES.get('checkout');
+    expect(tree, 'checkout の木が無い').toBeDefined();
+    const source = '../../node_modules/@kaninabe/runtime/src';
+    const cases = [
+      { path: `${source}/domain/engine/create`, element: POLICIES.RUNTIME_ELEMENTS.domain },
+      { path: `${source}/operation/commit-outcome`, element: POLICIES.RUNTIME_ELEMENTS.operation },
+      { path: `${source}/inbound/run-inbound`, element: POLICIES.RUNTIME_ELEMENTS.infrastructure },
+    ];
+    const found = await lintProbe(tree as ProductTree, { 'src/probe/x.ts': `${cases.map((c) => `import '${c.path}';`).join('\n')}\n` });
+    const actual = cases.map((c, i) => {
+      const message = (found.get('src/probe/x.ts') ?? []).find((m) => m.line === i + 1)?.message ?? '(違反なし)';
+      return `${c.path.slice(source.length)} → ${/elements of type "([^"]+)"[^"]*$/u.exec(message)?.[1] ?? message}`;
+    });
+    expect(actual, 'src に解決された import の分類(製品の src/<層> の要素に化けていないこと)').toEqual(cases.map((c) => `${c.path.slice(source.length)} → ${c.element}`));
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-004
+  it('仕組みの全パッケージが置き場の表に載っている(新しいパッケージや adapter の改名で閉じる)', () => {
+    const rows = PACKAGES.map((p) => `${p.dir} = ${p.name}`).sort();
+    const adapters = PACKAGES.filter((p) => p.dir.startsWith('adapters/'));
+    expect(adapters.length, 'adapter が 1 つも見つからない').toBeGreaterThan(0);
+    const others = PACKAGES.filter((p) => !p.dir.startsWith('adapters/')).map((p) => `${p.dir} = ${p.name}`).sort();
+    expect(others, 'runtime と lint-config のほかにパッケージがある(置き場の表と、このテストの表に足す)').toEqual(['lint-config = @kaninabe/lint-config', 'runtime = @kaninabe/runtime']);
+    const wrongNames = adapters.filter((p) => p.name !== `@kaninabe/adapter-${p.dir.slice('adapters/'.length)}`).map((p) => `${p.dir} = ${p.name}`);
+    expect(wrongNames, 'adapter の名前が @kaninabe/adapter-<ディレクトリ名> でない').toEqual([]);
+    expect(rows.length, '読めたパッケージの数').toBe(adapters.length + 2);
+    for (const pkg of PACKAGES) {
+      const home = pkg.name === '@kaninabe/runtime' ? 'runtime' : pkg.name === '@kaninabe/lint-config' ? 'lintConfig' : 'adapters';
+      const pattern = `${POLICIES.frameworkPackagePattern(home)}/dist`;
+      for (const place of [`framework/${pkg.dir}/dist`, `node_modules/${pkg.name}/dist`, `${SCRATCH}/app/node_modules/${pkg.name}/dist`]) {
+        expect(isMatch(place, pattern), `${pkg.name} の置き場 ${place} が置き場の表のパターンに当たらない`).toBe(true);
+      }
+    }
+  });
+});

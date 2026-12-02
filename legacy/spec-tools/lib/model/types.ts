@@ -18,6 +18,8 @@
  */
 
 export type { SelfAssignDecl, SourceLocation } from './types-common.js';
+export type { BoundaryOutcome, BoundaryPoint, BoundaryRow } from './types-boundary.js';
+export { BOUNDARY_POINTS } from './types-boundary.js';
 export type { RoleDef, RoleKind, RoleSpec } from './types-role.js';
 export { ROLE_KINDS } from './types-role.js';
 export { ACCEPT_KINDS, WRITE_ACCEPT_KINDS, acceptsRead } from './types-access.js';

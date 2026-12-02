@@ -8,6 +8,7 @@
  */
 
 import type { SelfAssignDecl, SourceLocation } from './types-common.js';
+import type { BoundaryRow } from './types-boundary.js';
 
 /**
  * 作成の規則の `delegate` の 1 要素 —— **この規則が実行者に縛らない、入力に出した実行者への参照の欄**と、その理由。
@@ -134,6 +135,8 @@ export interface ReadRule {
    * 字面が変わる。ここに書けるのは**自分の行の欄と、`context` で辿れる親の欄**だけである。
    */
   readonly when?: string;
+  /** `when` の順序のある比較の境界の行(ADR-0020。V27 が式と突き合わせる)。 */
+  readonly boundaries?: readonly BoundaryRow[];
   readonly location: SourceLocation;
 }
 
@@ -182,6 +185,8 @@ export interface CreateRule {
   readonly by: string;
   /** 作成を許可する条件(ガード式の生文字列)。省略時は常に許可。 */
   readonly when?: string;
+  /** `when` の順序のある比較の境界の行(ADR-0020。V27 が式と突き合わせる)。 */
+  readonly boundaries?: readonly BoundaryRow[];
   /**
    * **代理で作ってよい欄と理由**(`delegate: [{ field, reason }]`。任意。欄を 1 本ずつ名指す)。
    *
@@ -216,6 +221,8 @@ export interface DeleteRule {
   readonly by: string;
   /** 削除を許可する条件(ガード式の生文字列)。省略時は常に許可。 */
   readonly when?: string;
+  /** `when` の順序のある比較の境界の行(ADR-0020。V27 が式と突き合わせる)。 */
+  readonly boundaries?: readonly BoundaryRow[];
   /**
    * **未ログインに開く書き込みの、理由つき受け入れ**(`public: 理由`。R5-5)。
    *
@@ -232,6 +239,8 @@ export interface WriteRule {
   readonly fields: readonly string[];
   /** 編集を許可する条件(ガード式の生文字列)。省略時は常に許可。 */
   readonly when?: string;
+  /** `when` の順序のある比較の境界の行(ADR-0020。V27 が式と突き合わせる)。 */
+  readonly boundaries?: readonly BoundaryRow[];
   /**
    * 編集の副作用(outbox ジョブの ID)。state_spec の `effects[].do` と同じ語彙で、
    * 参照先は job_spec の `source: outbox` のジョブ(J1 が双方向に見る)。

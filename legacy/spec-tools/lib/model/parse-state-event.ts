@@ -14,6 +14,7 @@ import { eachRecord, YamlReader } from './yaml-reader.js';
 import { identifierField } from './sql-fields.js';
 import { parsePublic } from './parse-access-abuse.js';
 import { parseSelfAssign } from './parse-self-assign.js';
+import { parseBoundaries } from './parse-boundaries.js';
 
 /**
  * events の要素に書けるキー(EventDef と 1 対 1)。
@@ -28,6 +29,7 @@ const EVENT_KEYS: readonly string[] = [
   'to',
   'by',
   'guard',
+  'boundaries',
   'otherwise_forbidden',
   'records_actor',
   'records_time',
@@ -197,6 +199,7 @@ function parseEvent(
   if (id === null || from === null || to === null || by === null) return null;
 
   const guard = reader.optionalString('guard', 'guard はガード式を文字列で書く。例: guard: "workshop.state == accepting"');
+  const boundaries = parseBoundaries(reader, reporter);
   const otherwiseForbidden = reader.optionalString(
     'otherwise_forbidden',
     'otherwise_forbidden は from に無い状態でこのイベントが禁止される理由を日本語の文字列で書く',
@@ -236,6 +239,7 @@ function parseEvent(
     to,
     by,
     ...(guard === undefined ? {} : { guard }),
+    ...(boundaries.length === 0 ? {} : { boundaries }),
     ...(otherwiseForbidden === undefined ? {} : { otherwiseForbidden }),
     ...(recordsActor === null ? {} : { recordsActor }),
     ...(recordsTime === null ? {} : { recordsTime }),

@@ -30,6 +30,7 @@ import { loginRoleStateConditionVerifier } from './v23-login-role-state-conditio
 import { stateClaimSupportVerifier } from './v24-state-claim-support.js';
 import { mirrorAccessVerifier } from './v25-mirror-access.js';
 import { tenantWriteBoundaryVerifier } from './v26-tenant-write-boundary.js';
+import { boundaryRowsVerifier } from './v27-boundary-rows.js';
 
 /** 実行順は ID 順。検証器同士は独立で、順序に意味はない(規約)。 */
 export const ALL_VERIFIERS: readonly Verifier[] = [
@@ -56,4 +57,5 @@ export const ALL_VERIFIERS: readonly Verifier[] = [
   stateClaimSupportVerifier,
   mirrorAccessVerifier,
   tenantWriteBoundaryVerifier,
+  boundaryRowsVerifier,
 ];

@@ -16,20 +16,26 @@
  * 単体テスト(`z3-satisfiability.test.ts`)が実測する。
  */
 
-import type { DomainEnv, GuardExpr, GuardServices, SatResult } from '../guard/ast.js';
+import type { DomainEnv, GuardExpr, GuardServices, SatResult, ShiftQuery } from '../guard/ast.js';
+import { shiftScript } from '../guard/smt-shift.js';
 import { translateToSmt } from '../guard/smt.js';
-import { satisfiabilityByZ3, type Z3Options } from '../guard/z3.js';
+import { checkScript, DEFAULT_TIMEOUT_MS, satisfiabilityByZ3, type Z3Options } from '../guard/z3.js';
 import type { SpecModel } from '../model/types.js';
 import type { VerifyContext } from '../check-api/contract.js';
 import { ALL_VERIFIERS } from './verifiers/index.js';
 
 /** 充足性を問う検証器の ID(先読みで実行する範囲)。 */
-export const SATISFIABILITY_VERIFIER_IDS: readonly string[] = ['V9', 'V10'];
+export const SATISFIABILITY_VERIFIER_IDS: readonly string[] = ['V9', 'V10', 'V27'];
+
+/** 判定器を通していない文脈での、境界の点を動かす問いの答え(「届く」に畳まない)。 */
+const UNWIRED: SatResult = { verdict: 'unknown' };
 
 /** 記録した問い 1 件。 */
 export interface SatQuery {
   readonly expr: GuardExpr;
   readonly env: DomainEnv;
+  /** 境界の点を動かす問い(V27)のとき、その問い(`expr` / `env` はその中身)。 */
+  readonly shift?: ShiftQuery;
 }
 
 /** 先読み用の記録器。 */
@@ -55,6 +61,10 @@ export function recordSatisfiability(base: GuardServices): SatRecorder {
       satisfiability(expr: GuardExpr, env: DomainEnv): SatResult {
         queries.push({ expr, env });
         return base.satisfiability(expr, env);
+      },
+      shiftedSatisfiability(query: ShiftQuery): SatResult {
+        queries.push({ expr: query.expr, env: query.env, shift: query });
+        return base.shiftedSatisfiability?.(query) ?? UNWIRED;
       },
     },
   };
@@ -87,11 +97,20 @@ export function collectSatQueries(model: SpecModel, ctx: VerifyContext): readonl
  * この体系の売りなので、綴りの並びを鍵に混ぜて別の問いとして解く。
  */
 function keyOf(query: SatQuery): string {
+  if (query.shift !== undefined) return `shift\n${shiftScript(query.shift)}`;
   const translation = translateToSmt(query.expr, query.env);
   const spelling = translation.variables
     .map((variable) => `${variable.path}:${[...(variable.valueByIndex?.values() ?? [])].join(',')}`)
     .join(';');
   return `${spelling}\n${translation.declarations}\n(assert ${translation.formula})`;
+}
+
+/** 境界の点を動かす問い 1 件を Z3 で解く(スクリプトは `shift-script`。判定器の故障は `failure` で返す)。 */
+async function solveShift(query: ShiftQuery, options: Z3Options): Promise<SatResult> {
+  const solved = await checkScript(shiftScript(query), options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.solver);
+  if (solved.status === 'sat') return { verdict: 'satisfiable' };
+  if (solved.status === 'unsat') return { verdict: 'unsatisfiable' };
+  return solved.failure === undefined ? { verdict: 'unknown' } : { verdict: 'unknown', failure: solved.failure };
 }
 
 /**
@@ -112,12 +131,15 @@ export async function z3Satisfiability(
   for (const query of queries) {
     const key = keyOf(query);
     if (answers.has(key)) continue;
-    answers.set(key, await satisfiabilityByZ3(query.expr, query.env, options));
+    answers.set(key, query.shift === undefined ? await satisfiabilityByZ3(query.expr, query.env, options) : await solveShift(query.shift, options));
   }
   return {
     ...base,
     satisfiability(expr: GuardExpr, env: DomainEnv): SatResult {
       return answers.get(keyOf({ expr, env })) ?? base.satisfiability(expr, env);
+    },
+    shiftedSatisfiability(query: ShiftQuery): SatResult {
+      return answers.get(keyOf({ expr: query.expr, env: query.env, shift: query })) ?? base.shiftedSatisfiability?.(query) ?? UNWIRED;
     },
   };
 }

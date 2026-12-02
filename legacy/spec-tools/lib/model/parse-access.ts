@@ -48,6 +48,7 @@ import { identifierField } from './sql-fields.js';
 import { identifierProblem } from './sql-fragment.js';
 import { parseAbuse, parsePublic } from './parse-access-abuse.js';
 import { parseSelfAssign } from './parse-self-assign.js';
+import { parseBoundaries } from './parse-boundaries.js';
 
 /**
  * access_spec に書ける宣言の全体(これ以外のキーはエラーにする)。
@@ -74,16 +75,16 @@ const SPEC_KEYS: readonly string[] = [
  * 3 つの軸が直交する —— `scope` が「原理としてどの行か」、`filters` が**実行者の属性**による
  * 境界(テナント。束 ⑲-2a)、`when` が**対象の行の状態**による判定(束 §14)である。
  */
-const READ_KEYS: readonly string[] = ['by', 'scope', 'filters', 'when'];
+const READ_KEYS: readonly string[] = ['by', 'scope', 'filters', 'when', 'boundaries'];
 
 /** fields_hidden の要素に書けるキー。 */
 const FIELD_HIDDEN_KEYS: readonly string[] = ['field', 'from'];
 
 /** deletes の要素に書けるキー(`public` = 未ログインに開く削除の理由つき受け入れ。R5)。 */
-const DELETE_KEYS: readonly string[] = ['by', 'when', 'public'];
+const DELETE_KEYS: readonly string[] = ['by', 'when', 'boundaries', 'public'];
 
 /** creates の要素に書けるキー(`self_assign` = 役の根拠の欄を作成者が決めることの理由つき受け入れ。R2。`delegate` = 作成の入力で他人を指せることの理由)。 */
-const CREATE_KEYS: readonly string[] = ['by', 'when', 'self_assign', 'delegate', 'abuse'];
+const CREATE_KEYS: readonly string[] = ['by', 'when', 'boundaries', 'self_assign', 'delegate', 'abuse'];
 
 const DELEGATE_SUGGESTION =
   'delegate には、この規則のロールが自分以外を入れてよい、作成の入力に出した実行者の参照の欄(承認者・代理で作る相手など)を 1 本ずつ名指して理由を書く' +
@@ -97,7 +98,7 @@ const DELEGATE_KEYS: readonly string[] = ['field', 'reason'];
 const QUALIFIED_FIELD = /^([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)$/u;
 
 /** writes の要素に書けるキー。 */
-const WRITE_KEYS: readonly string[] = ['by', 'fields', 'when', 'effects', 'self_assign', 'public'];
+const WRITE_KEYS: readonly string[] = ['by', 'fields', 'when', 'boundaries', 'effects', 'self_assign', 'public'];
 
 /** 知らないキーを見つけたときに示す共通の直し方。 */
 function unknownKeyHint(allowed: readonly string[]): string {
@@ -217,11 +218,13 @@ function parseReads(items: readonly unknown[], entity: string, reporter: SpecRep
     if (scope === null) return;
     const filters = parseReadFilters(reader, entity, reporter);
     const when = reader.optionalString('when', READ_WHEN_SUGGESTION);
+    const boundaries = parseBoundaries(reader, reporter);
     reads.push({
       by,
       scope,
       ...(filters.length === 0 ? {} : { filters }),
       ...(when === undefined ? {} : { when }),
+      ...(boundaries.length === 0 ? {} : { boundaries }),
       location: reporter.location(elementPointer('reads', index, by)),
     });
   });
@@ -267,6 +270,7 @@ function parseCreates(root: YamlReader, entity: string, reporter: SpecReporter):
     const by = reader.requiredString('by', '作成権限を与えるロール ID を by に書く');
     if (by === null) return;
     const when = reader.optionalString('when', 'when は作成を許可する条件をガード式の文字列で書く');
+    const boundaries = parseBoundaries(reader, reporter);
     const selfAssign = parseSelfAssign(reader, reporter);
     const delegate = parseDelegate(reader, entity, reporter);
     const location = reporter.location(elementPointer('creates', index, by));
@@ -274,6 +278,7 @@ function parseCreates(root: YamlReader, entity: string, reporter: SpecReporter):
     rules.push({
       by,
       ...(when === undefined ? {} : { when }),
+      ...(boundaries.length === 0 ? {} : { boundaries }),
       ...(selfAssign.length === 0 ? {} : { selfAssign }),
       ...(delegate.length === 0 ? {} : { delegate }),
       ...(abuse === undefined ? {} : { abuse }),
@@ -335,10 +340,12 @@ function parseDeletes(root: YamlReader, reporter: SpecReporter): readonly Delete
     const by = reader.requiredString('by', '削除権限を与えるロール ID を by に書く');
     if (by === null) return;
     const when = reader.optionalString('when', 'when は削除を許可する条件をガード式の文字列で書く');
+    const boundaries = parseBoundaries(reader, reporter);
     const isPublic = parsePublic(reader);
     rules.push({
       by,
       ...(when === undefined ? {} : { when }),
+      ...(boundaries.length === 0 ? {} : { boundaries }),
       ...(isPublic === undefined ? {} : { public: isPublic }),
       location: reporter.location(elementPointer('deletes', index, by)),
     });
@@ -359,6 +366,7 @@ function parseWrites(root: YamlReader, reporter: SpecReporter): readonly WriteRu
     );
     if (by === null || fields === null) return;
     const when = reader.optionalString('when', 'when は編集を許可する条件をガード式の文字列で書く');
+    const boundaries = parseBoundaries(reader, reporter);
     const effects = reader.optionalStringList('effects', EFFECTS_SUGGESTION);
     const selfAssign = parseSelfAssign(reader, reporter);
     const isPublic = parsePublic(reader);
@@ -366,6 +374,7 @@ function parseWrites(root: YamlReader, reporter: SpecReporter): readonly WriteRu
       by,
       fields,
       ...(when === undefined ? {} : { when }),
+      ...(boundaries.length === 0 ? {} : { boundaries }),
       ...(effects.length === 0 ? {} : { effects }),
       ...(selfAssign.length === 0 ? {} : { selfAssign }),
       ...(isPublic === undefined ? {} : { public: isPublic }),

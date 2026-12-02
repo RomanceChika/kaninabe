@@ -169,6 +169,32 @@ export interface ReachResult {
   readonly machines?: readonly string[];
 }
 
+/** 比較の節(ガード式の `compare`)。 */
+export type CompareNode = Extract<GuardExpr, { kind: 'compare' }>;
+
+/**
+ * 順序のある比較の**境界の点を動かして**決め手にする割り当てを問う(V27。ADR-0020 D4-6)。
+ *
+ * 動くのは `left` だけで、点 `k` では `left = right + k * size`(`k` は -1 / 0 / 1)。ほかのすべての値は点のあいだで
+ * 共有する。`target` を定数にした `expr` が、**値域の中の点のすべてで**決め手になる 1 組の割り当てを探す。
+ */
+export interface ShiftQuery {
+  readonly expr: GuardExpr;
+  /** 決め手にする比較(`expr` の中の節そのもの)。 */
+  readonly target: CompareNode;
+  /** 動く側のパス(`now` を含む)。 */
+  readonly left: string;
+  /** 固定の側: パスか数値リテラル。 */
+  readonly right: { readonly kind: 'path'; readonly path: string } | { readonly kind: 'number'; readonly value: number };
+  /** 刻みの大きさ(integer・日時・日は 1、decimal は行の step)。 */
+  readonly size: number;
+  /** 値域の中の点の刻み数(-1 / 0 / 1 の部分集合)。 */
+  readonly offsets: readonly number[];
+  /** 宣言された範囲(`null` は宣言の無い側)。式に現れるパスのうち範囲を持つものだけ。 */
+  readonly ranges: ReadonlyMap<string, { readonly min: number | null; readonly max: number | null }>;
+  readonly env: DomainEnv;
+}
+
 /** 共存判定の詳細結果。coexists=true のとき witness は両式を同時に真にする割当。 */
 export interface CoexistResult {
   readonly coexists: boolean;
@@ -212,4 +238,10 @@ export interface GuardServices {
    * を返す —— 「判定していない」を「到達できる」に畳むと、検査の範囲が静かに縮む。
    */
   boundedReachability(problem: ReachProblem): ReachResult;
+
+  /**
+   * 境界の点を動かして決め手にする割り当てがあるかを答える(V27 用。省略 = 判定器を通していない)。
+   * 判定器を通していない文脈では `unknown` として扱う(「届く」に畳まない)。
+   */
+  shiftedSatisfiability?(query: ShiftQuery): SatResult;
 }

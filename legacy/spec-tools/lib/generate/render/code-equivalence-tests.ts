@@ -129,6 +129,7 @@ function suiteOf(model: SpecModel, entry: EqCatalogEntry): EqTestSuite {
       count: operation.count,
       folded: operation.folded,
       guards: operation.foldedGuards.map((guard) => EQ_TEST_WORDS.foldedGuard(guard)),
+      ...(entry.decisionOnly.includes(operation.op) ? { decisionOnly: true } : {}),
     }),
     body: `await expectSameDecisions(WORLD, built, ${tsString(operation.op)});`,
     sync: false,
@@ -149,7 +150,8 @@ function suiteOf(model: SpecModel, entry: EqCatalogEntry): EqTestSuite {
       // 既存の行を返す表(returns_existing: true)は「2 回目は 1 回目の行を返す」、返さない表は「2 回目は行を増やさず、画面は
       // 『既に保存されている』の文言」(以前は返さない表にも前者を当て、約束どおりの UC409 を赤と読んでいた)。
       ...operations
-        .filter((operation) => operation.kind === 'create')
+        // 判定だけを比べる手書きの作成は送り直しを比べない(送り直しは効果の性質で、手書きの本体を呼ぶ口をハーネスは持たない)。
+        .filter((operation) => operation.kind === 'create' && !entry.decisionOnly.includes(operation.op))
         .map((operation, index) => {
           const returns = entry.table?.resend?.returnsExisting === true;
           return {

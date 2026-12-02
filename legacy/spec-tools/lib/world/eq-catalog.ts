@@ -6,9 +6,11 @@
  * 知らなければならない —— 4 か所が別々に判定すると「テストは生成されたのにテストケースの宣言が無い」
  * 「検査は通ったのに生成されない」という静かな割れ方が入る。目録はここ 1 つである。
  *
- * 対象は**実行計画が導出できた単発の操作**に限る(`runner: manual` の操作は計画を持たない
- * ので、engine が判定を下す形そのものが無い)。集約ごとにまとめるのは、world(実行者と行)が
- * 集約で決まるからである —— 同じ集約の操作は同じ world の上で実行できる。
+ * 対象は 2 種類である。**実行計画が導出できた単発の操作**と、**判定まで組めた `runner: manual` の操作**(判定だけを
+ * 比べる。`decisionOnly`)。後者は実行計画を持たないが、判定を下す共用の定型 RPC は同じで、同じ RPC を共用する兄弟が
+ * 比べられていながら手書きの操作だけが比べられない、という静かな抜けを塞ぐ(効果は比べない —— 手書きになった理由がそこにあり、
+ * ハーネスは効果を渡さない)。判定まで組めない手書きの操作は目録に入らず、**止まった段つきで除外の一覧に載る**(黙って落とさない)。
+ * 集約ごとにまとめるのは、world(実行者と行)が集約で決まるからである —— 同じ集約の操作は同じ world の上で実行できる。
  *
  * 純関数であり throw しない。**アプリの語彙は 1 語も持たない。**
  */
@@ -38,8 +40,13 @@ export interface EqCatalogEntry {
   readonly aggregate: string;
   /** その集約のテーブル仕様(注釈の置き場。無ければ `undefined`)。 */
   readonly table: DataTableSpec | undefined;
-  /** その集約の操作 ID(操作 ID 順)。 */
+  /** その集約の操作 ID(操作 ID 順。判定だけを比べる手書きの操作も入る)。 */
   readonly ops: readonly string[];
+  /**
+   * `ops` のうち、手書きの操作(`runner: manual`)で、判定だけを比べるもの(操作 ID 順)。計画は設計図(`eq-worlds.ts`)にだけ
+   * 載り、実行コードには載らない。
+   */
+  readonly decisionOnly: readonly string[];
   /**
    * 組み立て済みの操作(`ops` と同じ並び)。
    *
@@ -49,6 +56,21 @@ export interface EqCatalogEntry {
    */
   readonly built: readonly BuiltOperation[];
   readonly result: EqCatalogResult;
+}
+
+/** 判定まで組めず、目録に入らなかった手書きの操作 1 件(黙って落とさないための一覧の行)。 */
+export interface EqExcluded {
+  readonly op: string;
+  /** どの段で止まったか。 */
+  readonly stage: 'ground' | 'params' | 'facts' | 'effects';
+  /** 止まった理由(計画の組み立てが返した文面)。 */
+  readonly message: string;
+}
+
+/** 目録と、判定まで組めず目録に入らなかった手書きの操作(操作 ID 順)。 */
+export interface EqCatalogWithExclusions {
+  readonly entries: readonly EqCatalogEntry[];
+  readonly excluded: readonly EqExcluded[];
 }
 
 /** 目録を作るのに要る入力(生成器と検査器が同じものを渡す)。 */
@@ -66,12 +88,25 @@ export interface EqCatalogInput {
 }
 
 /**
- * 実行計画が導出できた全操作について、集約ごとの world と組み合わせを組み立てる。
+ * 実行計画が導出できた全操作と、判定まで組めた手書きの操作について、集約ごとの world と組み合わせを組み立てる。
  *
  * @param input ドメイン仕様・ガード解析・action_spec・data_table・ジョブカタログ
  * @returns 集約名順の目録
  */
 export function eqCatalog(input: EqCatalogInput): readonly EqCatalogEntry[] {
+  return eqCatalogWithExclusions(input).entries;
+}
+
+/**
+ * `eqCatalog` と、判定まで組めず目録に入らなかった手書きの操作の一覧。
+ *
+ * 2 つを同じ 1 回の計画の組み立てから返す —— 別々に呼ぶと、手書きの操作が「目録にも除外の一覧にも載らない」
+ * 食い違いが入りうる(手書きの操作は、どちらか 1 つにだけ載る)。
+ *
+ * @param input ドメイン仕様・ガード解析・action_spec・data_table・ジョブカタログ
+ * @returns 集約名順の目録と、除外の一覧
+ */
+export function eqCatalogWithExclusions(input: EqCatalogInput): EqCatalogWithExclusions {
   const built = buildOperationPlans({
     domain: input.domain,
     guards: input.guards,
@@ -81,10 +116,12 @@ export function eqCatalog(input: EqCatalogInput): readonly EqCatalogEntry[] {
     ...(input.jobsBlocked === true ? { jobsBlocked: true } : {}),
   });
   const tables = input.dataTables?.tables ?? [];
-  const grouped = groupByAggregate(built.operations);
-  return [...grouped.keys()]
-    .sort()
-    .map((aggregate) => entryOf(aggregate, grouped.get(aggregate) ?? [], input, tables));
+  const decisionOnly = new Set(built.decisionOnly.map((operation) => operation.op));
+  const grouped = groupByAggregate([...built.operations, ...built.decisionOnly]);
+  return {
+    entries: [...grouped.keys()].sort().map((aggregate) => entryOf(aggregate, grouped.get(aggregate) ?? [], decisionOnly, input, tables)),
+    excluded: built.decisionExcluded.map((row) => ({ op: row.op, stage: row.stage, message: row.problem.message })),
+  };
 }
 
 /** 集約 → その集約を動かす操作(操作 ID 順)。 */
@@ -104,11 +141,13 @@ function groupByAggregate(
 function entryOf(
   aggregate: string,
   operations: readonly BuiltOperation[],
+  decisionOnlyOps: ReadonlySet<string>,
   input: EqCatalogInput,
   tables: readonly DataTableSpec[],
 ): EqCatalogEntry {
   const table = tables.find((candidate) => candidate.entity === aggregate);
   const ops = operations.map((operation) => operation.op);
+  const decisionOnly = ops.filter((op) => decisionOnlyOps.has(op));
   const built = operations;
   const contexts = operations.map((operation) => contextOf(operation, input.domain, input.guards));
   const bindingRoles = new Map<string, string>();
@@ -120,11 +159,12 @@ function entryOf(
     }
   }
   const world = buildEqWorld(aggregate, { domain: input.domain, tables, bindingRoles, claimRoles });
-  if (!world.ok) return { aggregate, table, ops, built, result: world };
+  if (!world.ok) return { aggregate, table, ops, decisionOnly, built, result: world };
   return {
     aggregate,
     table,
     ops,
+    decisionOnly,
     built,
     result: {
       ok: true,

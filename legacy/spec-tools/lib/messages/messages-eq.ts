@@ -15,6 +15,8 @@ export interface EqOperationTitleParts {
   readonly folded: readonly string[];
   /** 畳んだガード変数の内訳(`foldedGuard` で組んだもの)。 */
   readonly guards: readonly string[];
+  /** 手書きの操作(`runner: manual`)で、判定だけを比べるか(効果は比べない)。 */
+  readonly decisionOnly?: boolean;
 }
 
 /**
@@ -50,7 +52,7 @@ export const EQ_TEST_WORDS = {
   resendAlreadySavedTitle: (op: string): string => `${op} の同じ入力の送り直しは行を増やさず、画面は既に保存されている旨の文言になる`,
   /** 操作 1 本ぶんのテスト名。 */
   operationTitle: (parts: EqOperationTitleParts): string =>
-    `${parts.op} の全 ${parts.count} 通りで engine の判定と RPC の結末が一致する` + foldNote(parts),
+    `${parts.op}${parts.decisionOnly === true ? '(手書きの操作。判定だけ)' : ' '}の全 ${parts.count} 通りで engine の判定と RPC の結末が一致する` + foldNote(parts),
   /**
    * 畳んだガード変数 1 本の内訳。
    *
@@ -146,6 +148,11 @@ export function eqTestFragments(): readonly string[] {
       .split('0')
       .join(HOLE),
     EQ_TEST_WORDS.operationTitle({ op: HOLE, count: 0, folded: [HOLE], guards: [HOLE] })
+      .split('0')
+      .join(HOLE),
+    // 判定だけを比べる手書きの操作は、操作 ID の後ろの一節が変わる(畳んだ軸の有無とは独立なので、畳んだ形も 1 つ割る)。
+    EQ_TEST_WORDS.operationTitle({ op: HOLE, count: 0, folded: [], guards: [], decisionOnly: true }).split('0').join(HOLE),
+    EQ_TEST_WORDS.operationTitle({ op: HOLE, count: 0, folded: [HOLE], guards: [HOLE], decisionOnly: true })
       .split('0')
       .join(HOLE),
     // 畳んだ内訳も両側を割る(片方だけだと、もう片方の形が「表に無い日本語」として残る)。

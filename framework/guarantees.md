@@ -133,6 +133,12 @@ guarantees:
     status: enforced
     canaries: [TC-FW-LINTLAYOUT-001, TC-FW-LINTLAYOUT-002, TC-FW-LINTLAYOUT-003, TC-FW-LINTLAYOUT-004, TC-FW-LINTLAYOUT-005, TC-FW-LINTLAYOUT-006]
     summary: lint の設定は、仕組みのパッケージ(runtime・adapter・lint-config)の置き場を 1 つの表(`FRAMEWORK_HOMES`)から作り、チェックアウトの置き場(`framework/…`)と `install-links=true` で入れたコピー(`node_modules/@kaninabe/…`)のどちらに解決された import も同じ要素に分類する。コピーは外部モジュールなので、外部モジュールを広く許すポリシー(型だけの import・テストの軸の緩和)は `@kaninabe/**` を除き、仕組みへの import は要素だけで判定する。見張りは、`npm pack` が配る一覧どおりのコピーの木と、チェックアウトへのシンボリックリンクの木の両方に、本物の要素とポリシーを(`checkAllOrigins` を true にして)当てて ESLint を回す。公開の入口の全部が期待する要素に分類されること(コピーの形で素の外部モジュールが残らない)・層ごとの正しい import と誤った import の判定の一覧が 2 つの形で同じで誤ったものは両方で赤になり、元から許していた仕組み以外の外部モジュール(型だけの import と、テストの軸の 3 分類の値の import)は両方で緑のままであること(許可の行を消すと落ちる)・製品が自分のポリシーを足して組んだ設定(定数のスプレッド)では、足したポリシーだけが許す import が標準の設定の赤から緑に変わり、ほかの判定は変わらないこと・外部モジュールを許す選択子が全部 `source` を持ち仕組みのパッケージに当たらないこと(SDK の置き場のポリシーを含む)・仕組みの全パッケージが置き場の表に載っていること(新しいパッケージや adapter の改名で閉じる)を見る。チェックアウトの形では、パッケージの `src/<層>` に解決された import も仕組みの要素に分類される(製品の層に化けない)。他のパッケージマネージャの配置と、製品自身の設定は見ない(known-gaps 46)
+  - id: fw_source_condition
+    label: ソースを指す条件(`kaninabe-source`)はこのリポジトリのテストだけが付け、製品が付けたら入口を読む前に名指しで止まる
+    enforced_by: [pure_function, static_scan]
+    status: enforced
+    canaries: [TC-FW-SRCCOND-001, TC-FW-SRCCOND-002, TC-FW-SRCCOND-003, TC-FW-SRCCOND-004, TC-FW-SRCCOND-005, TC-FW-SRCCOND-006, TC-FW-SRCCOND-007]
+    summary: 実行時パッケージと adapter の `exports` は、ソースを指す条件を `kaninabe-source`(旧名 `test` は残らない)として持つ。写しの木(`install-links=true`)に `src` は無く、vitest は `ssr.resolve.conditions` をワーカーの `--conditions` に渡すので、製品がこの条件を付けると、`dist` の自己参照の `require` が入口によって `Cannot find module` で落ちる。仕組みが配る 2 つのセットアップファイル(`testing/local/setup-env.mts`・`testing/http/next-async-context.mts`)は先頭で `testing/source-condition.mts` を読み込み、ワーカーの `process.execArgv` が条件を持ち、パッケージの `src` が無ければ、入口を読む前に「`ssr.resolve.conditions` から外せ」と止まる(判定は純関数。ワーカーの `execArgv` と `NODE_OPTIONS` の両方を読む)。設定を書き出す生成器(題材の木へ書く vitest 設定)も同じ条件を書く。逆向きとして、このリポジトリの vitest 設定の全部(閉じた表)は条件を `ssr.resolve.conditions` に持つ(外れるとカバレッジがソースに戻らず閾値が掛からない)。写しの木の上の子の vitest で、守りの文言・守りが無いときの落ち方・条件が無いときの成功を実測する(重い組)
   - id: fw_refusal_codes_parity
     label: 拒否の分類の語は検証器・生成器と実行時パッケージで 1 つである
     enforced_by: [parity_test]
@@ -363,6 +369,47 @@ test_cases:
     covers: [other]
     spec_ids: [framework-guarantee-catalog]
     implementation: legacy/spec-tools/__tests__/guarantees/lint-install-layout.test.ts::runtime の ./testing/* の入口は全部、実体がどこに住んでいても(src と dist の形・2 つの置き場の形で)テスト基盤の要素で、製品のテストは引け、本番のコードは引けない
+  - id: TC-FW-SRCCOND-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::src が無い写しの上で、ワーカーが条件を持つなら、3 つの書き方(--conditions x / --conditions=x / -C x)のどれでも名指しで報告する
+
+  - id: TC-FW-SRCCOND-002
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::src がある(このリポジトリ)か、ワーカーが条件を持たないなら、報告しない
+
+  - id: TC-FW-SRCCOND-003
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::仕組みが配る 2 つのセットアップファイルは、先頭の import で守りを読み込む
+
+  - id: TC-FW-SRCCOND-004
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::vitest 設定の全部(閉じた表)が、条件を ssr.resolve.conditions に持つ(resolve.conditions だけでは効かない)
+
+  - id: TC-FW-SRCCOND-005
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/source-condition-copy.test.ts::条件を付けると、守りの文言で止まる(Cannot find module ではない)。対照として、守りが無ければ落ち、条件が無ければ読める
+
+  - id: TC-FW-SRCCOND-006
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::仕組みのどのパッケージの exports にも、旧名の test 条件は無く、ソースを指す条件は kaninabe-source だけである
+
+  - id: TC-FW-SRCCOND-007
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::題材の木へ書き出す vitest 設定の 2 つの書き手は、conditions の 2 行ともに kaninabe-source を持ち、旧名の test を持たない
 
   - id: TC-FW-ENGINE-001
     type: unit
@@ -1401,6 +1448,7 @@ test_cases:
 | `fw_runtime_dependency_closed` | runtime の核はベンダーの依存もサーバー専用の印も持たず、ベンダー依存は adapters にだけ住み、依存は adapter → runtime の一方通行 | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-CLOSURE-001`, `TC-FW-CLOSURE-002` | 実行時パッケージ(`@kaninabe/runtime`)の宣言した依存にも配布するソースの import にも @supabase / PostgREST / server-only が無く、DB への口は中立のポートである。runtime の核(framework/runtime)はベンダーの依存(@supabase など)を持たず、ベンダー依存は adapters(framework/adapters/*)にだけ住む。依存は adapter → runtime の一方通行で、どの adapter もサーバー専用の印を持たない。PostgREST の adapter は @supabase も持たず(接続層は製品が渡す)、認証基盤ごとの adapter はその認証基盤のライブラリに依存してよい(静的な import の閉包を読む。配布物ではなくソースが正) |
 | `fw_peer_boundary_deps` | 製品と仕組みの境界を型や実体が渡るパッケージは、仕組みの peer 依存であり、仕組みの写しを持たない | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-PEERDEPS-001`, `TC-FW-PEERDEPS-002`, `TC-FW-PEERDEPS-003` | セッションの adapter のデータベースのクライアント(`@supabase/supabase-js`)とセッションの補助(`@supabase/ssr`)、runtime の入力のスキーマの型を作る `zod` と、`testing/*` の入口が渡す `pg`・その型の `@types/pg`・`vitest`(この 3 つは optional)は、`peerDependencies` に版の範囲で書き、`dependencies` にも `optionalDependencies` にも置かず、仕組み自身のテストのために `devDependencies` に同じ範囲で置く(範囲は `^x.y.z` で、下限は lockfile が解く版に一致する)。仕組みのどのパッケージも、表の外のパッケージを peer にせず、境界を渡る名前を `dependencies` にも `optionalDependencies` にも持たない。さらに、各パッケージの配布物の型(dist の `.d.ts` / `.d.mts` / `.d.cts`)と配る `testing/` が import する素の指定子(`node:`・組み込み・`@types/node` と `@kaninabe/*` を除く)は、そのパッケージの `peerDependencies` にある(表が今日の名前だけを固定しないための、型の側からの見張り。`dist` が無ければ落ちる)。`file` 参照の依存はシンボリックリンクで仕組みが自分の写しを解くので、peer でなければクライアントのクラスが 2 つの写しに分かれて型検査が落ちる。製品への入れ方(`install-links=true`)で 1 つに畳まれることは、レジストリが要るので機械では見ていない(known-gaps 46) |
 | `fw_lint_install_layout` | 層の境界は、仕組みのパッケージがチェックアウトにあってもコピーとして入っていても、その import を同じに判定する | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-LINTLAYOUT-001`, `TC-FW-LINTLAYOUT-002`, `TC-FW-LINTLAYOUT-003`, `TC-FW-LINTLAYOUT-004`, `TC-FW-LINTLAYOUT-005`, `TC-FW-LINTLAYOUT-006` | lint の設定は、仕組みのパッケージ(runtime・adapter・lint-config)の置き場を 1 つの表(`FRAMEWORK_HOMES`)から作り、チェックアウトの置き場(`framework/…`)と `install-links=true` で入れたコピー(`node_modules/@kaninabe/…`)のどちらに解決された import も同じ要素に分類する。コピーは外部モジュールなので、外部モジュールを広く許すポリシー(型だけの import・テストの軸の緩和)は `@kaninabe/**` を除き、仕組みへの import は要素だけで判定する。見張りは、`npm pack` が配る一覧どおりのコピーの木と、チェックアウトへのシンボリックリンクの木の両方に、本物の要素とポリシーを(`checkAllOrigins` を true にして)当てて ESLint を回す。公開の入口の全部が期待する要素に分類されること(コピーの形で素の外部モジュールが残らない)・層ごとの正しい import と誤った import の判定の一覧が 2 つの形で同じで誤ったものは両方で赤になり、元から許していた仕組み以外の外部モジュール(型だけの import と、テストの軸の 3 分類の値の import)は両方で緑のままであること(許可の行を消すと落ちる)・製品が自分のポリシーを足して組んだ設定(定数のスプレッド)では、足したポリシーだけが許す import が標準の設定の赤から緑に変わり、ほかの判定は変わらないこと・外部モジュールを許す選択子が全部 `source` を持ち仕組みのパッケージに当たらないこと(SDK の置き場のポリシーを含む)・仕組みの全パッケージが置き場の表に載っていること(新しいパッケージや adapter の改名で閉じる)を見る。チェックアウトの形では、パッケージの `src/<​層>` に解決された import も仕組みの要素に分類される(製品の層に化けない)。他のパッケージマネージャの配置と、製品自身の設定は見ない(known-gaps 46) |
+| `fw_source_condition` | ソースを指す条件(`kaninabe-source`)はこのリポジトリのテストだけが付け、製品が付けたら入口を読む前に名指しで止まる | pure_function(純関数に切り出した判定(ユニットテストが実行できる)), static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-SRCCOND-001`, `TC-FW-SRCCOND-002`, `TC-FW-SRCCOND-003`, `TC-FW-SRCCOND-004`, `TC-FW-SRCCOND-005`, `TC-FW-SRCCOND-006`, `TC-FW-SRCCOND-007` | 実行時パッケージと adapter の `exports` は、ソースを指す条件を `kaninabe-source`(旧名 `test` は残らない)として持つ。写しの木(`install-links=true`)に `src` は無く、vitest は `ssr.resolve.conditions` をワーカーの `--conditions` に渡すので、製品がこの条件を付けると、`dist` の自己参照の `require` が入口によって `Cannot find module` で落ちる。仕組みが配る 2 つのセットアップファイル(`testing/local/setup-env.mts`・`testing/http/next-async-context.mts`)は先頭で `testing/source-condition.mts` を読み込み、ワーカーの `process.execArgv` が条件を持ち、パッケージの `src` が無ければ、入口を読む前に「`ssr.resolve.conditions` から外せ」と止まる(判定は純関数。ワーカーの `execArgv` と `NODE_OPTIONS` の両方を読む)。設定を書き出す生成器(題材の木へ書く vitest 設定)も同じ条件を書く。逆向きとして、このリポジトリの vitest 設定の全部(閉じた表)は条件を `ssr.resolve.conditions` に持つ(外れるとカバレッジがソースに戻らず閾値が掛からない)。写しの木の上の子の vitest で、守りの文言・守りが無いときの落ち方・条件が無いときの成功を実測する(重い組) |
 | `fw_refusal_codes_parity` | 拒否の分類の語は検証器・生成器と実行時パッケージで 1 つである | parity_test(2 か所の写しが過不足なく一致することの突合) | enforced | `TC-FW-REFUSALCODES-001`, `TC-FW-REFUSALCODES-002` | errcode と接頭辞の組、およびエンジンの拒否理由 → errcode の写像が、検証器・生成器の側(lib/sql/refusal-codes.ts。生成される plpgsql が使う)と実行時パッケージの側(refusal-codes.ts。実行時側の唯一の写し)で過不足なく一致する。ずれると「DB は 403 のつもり・アプリは競合と読む」が黙って作れる |
 | `fw_form_refresh_pure` | refresh で届いた他者の変更を、触っていない欄の再送で上書きしない判定は純関数として成り立つ | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-FORMREFRESH-001`, `TC-FW-FORMREFRESH-002`, `TC-FW-FORMREFRESH-003`, `TC-FW-FORMREFRESH-004`, `TC-FW-FORMREFRESH-005`, `TC-FW-FORMREFRESH-006` | 編集フォームの下書きを baseline との差で決める純関数(`reconcileFormDraft` / `changedFields` / `acceptSaved` / `held`)は、触っていない欄は最新へ追従し、触った欄は手元を守り、両方が変えた欄は競合として残して黙って解決しない。自分の保存の直後の refresh は競合にせず、保存してから最新が届くまでの旧い props での再描画でも欄は旧い値に戻らない。2 欄の全状態の列挙（729 通り）で、触っていない欄は dirty にならず、競合の集合は定義どおりで、冪等で、入力を書き換えない。画面がその判定を使っていること(配線)は製品の台帳の見張りテストが見る |
 | `fw_tenant_boundary_reads_actor_row` | テナント境界の RLS は実行者の行で判定し、親の列で書いた境界も他社の行を返さない | db_scenario_test(生成した SQL を実 DB に当て、決めた筋書きどおりの行集合が返ることを確かめる統合テスト), pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-TENANTRLS-001`, `TC-FW-TENANTRLS-002`, `TC-FW-TENANTRLS-003`, `TC-FW-TENANTRLS-004` | reads[].filters の右辺 actor.{​欄} は、生成した RLS の中で security definer の補助関数 public.actor_{​欄}() が実行者自身の行から読む(トークンの属性の写しは読まない)。だから運営が所属を付け替えたあとは、写しが古いトークンでも元のテナントの行を読めない。左辺に context で 2 段まで辿れる親の列({​集約}.{​列})を書いた境界は、参照の鎖をスカラー副問い合わせで辿って比べ、テナントの列を持たない子表でも他のテナントの行を返さない。実行者の集約そのものに境界を書いた表も、補助関数が所有者の権限で読むので再帰しない。生成する RLS の挙動テストのオラクルも同じ正(参照列の鎖を実 DB の行で辿り、実行者の行の欄と比べる)で期待を計算する |
@@ -1448,6 +1496,13 @@ test_cases:
 | TC-FW-LINTLAYOUT-004 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/lint-install-layout.test.ts::仕組みの全パッケージが置き場の表に載っている(新しいパッケージや adapter の改名で閉じる)` |
 | TC-FW-LINTLAYOUT-005 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/lint-install-layout.test.ts::チェックアウトの形では、パッケージの src/<​層> に解決された import も仕組みの要素に分類される(製品の層に化けない)` |
 | TC-FW-LINTLAYOUT-006 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/lint-install-layout.test.ts::runtime の ./testing/* の入口は全部、実体がどこに住んでいても(src と dist の形・2 つの置き場の形で)テスト基盤の要素で、製品のテストは引け、本番のコードは引けない` |
+| TC-FW-SRCCOND-001 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::src が無い写しの上で、ワーカーが条件を持つなら、3 つの書き方(--conditions x / --conditions=x / -C x)のどれでも名指しで報告する` |
+| TC-FW-SRCCOND-002 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::src がある(このリポジトリ)か、ワーカーが条件を持たないなら、報告しない` |
+| TC-FW-SRCCOND-003 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::仕組みが配る 2 つのセットアップファイルは、先頭の import で守りを読み込む` |
+| TC-FW-SRCCOND-004 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::vitest 設定の全部(閉じた表)が、条件を ssr.resolve.conditions に持つ(resolve.conditions だけでは効かない)` |
+| TC-FW-SRCCOND-005 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition-copy.test.ts::条件を付けると、守りの文言で止まる(Cannot find module ではない)。対照として、守りが無ければ落ち、条件が無ければ読める` |
+| TC-FW-SRCCOND-006 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::仕組みのどのパッケージの exports にも、旧名の test 条件は無く、ソースを指す条件は kaninabe-source だけである` |
+| TC-FW-SRCCOND-007 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::題材の木へ書き出す vitest 設定の 2 つの書き手は、conditions の 2 行ともに kaninabe-source を持ち、旧名の test を持たない` |
 | TC-FW-ENGINE-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/engine/__tests__/fire-allowed.test.ts::遷移の中身を並べただけのオブジェクトは FireAllowed として代入できない` |
 | TC-FW-FNACL-001 | integration | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/function-acl-empty-plan.integration.test.ts::呼べる側も必須の作成主体も空の計画から生成した SQL は、型の解決で止まらずに流れる(対照: 型の付与を外すと止まる)` |
 | TC-FW-FORMREFRESH-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/form-refresh.test.ts::旧い判定は触っていない欄を送り、新しい判定は触った欄だけを送る` |

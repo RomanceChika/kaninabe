@@ -397,7 +397,7 @@ DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、*
   最後の 2 区切りが `testing/testing-seal` の相対の指定を import しても赤。免除は無く、adapter の 2 ファイルも書けない。テストのファイルには規則が掛からない)。
   口の実体は `src/testing/`(配布物では `dist/testing/`)に住む。**`./testing/*` の入口は、実体がどこに住んでいても境界の要素ではテスト基盤に分類され**(チェックアウトでも
   コピーでも・ソースでも配布物でも)、製品のテストだけが引け、本番のコードは引けない(`TC-FW-LINTLAYOUT-006` が `exports` の全部の `./testing/*` を見る)。識別を封じる手を持つので、境界の分類に加えて上の規則でも止める。口の実体は、
-  テストでは `test` 条件でソース、利用側の実行と型検査では配布物を指す(1 つの世界に実体は 1 つ)。
+  テストでは `kaninabe-source` 条件でソース、利用側の実行と型検査では配布物を指す(1 つの世界に実体は 1 つ)。
 - **`callWithIdentity`**(`@kaninabe/adapter-postgrest`)。`WireIdentity` を受け、関数の引数の表(生成物の
   `rpcSignatures`)が `p_actor_*` を持つ関数にだけ、それを足して RPC を呼ぶ。呼び出し側の引数の型
   (`ParamsWithoutIdentity`)には `p_actor_*` が載らない。

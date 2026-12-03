@@ -3,12 +3,13 @@
  *
  * 製品の `eslint.config.mjs` は生成物の表を手で配線する。配線を外す・古い表を渡すと、検査だけが黙って緩む。
  * 対策は 2 段ある: 層の境界の設定を、表を渡さないと手に入らない形にする(`boundarySetup`。001・002)。
- * 生成した見張りテスト(`lint-wiring.unit.test.ts`)が、ESLint の実効の設定を表と突き合わせる(003・004)。
+ * 生成した見張りテスト(`lint-wiring.unit.test.ts`)が、ESLint の実効の設定を表と突き合わせる(003・004・005)。
  *
  *   001 表の無い呼び出しは投げ、空の表は通る。設定は既定 disallow・checkAllOrigins・基盤のポリシーを持つ
  *   002 `@kaninabe/lint-config/policies` の公開面に、表を要らない境界の設定の定数は無い
  *   003 見張りテストの生成: 実装の木のある全題材が表 3 つを読む形で出し(本文は置き場のとおりに製品の lint を両方の形で通る)、実装の木が無ければ出さない
  *   004 突き合わせ: 正しく配線した設定は通り、分類を落とす・古い outbound・checkAllOrigins を落とす・免除の配線漏れ・境界の設定が無いは、名指しで落ちる
+ *   005 外へ送る口の規則: SDK の置き場・クライアント UI のファイルも、outbound.homes の外では効いていること(切れていれば赤)を見る。outbound.homes の中は免除なので赤にしない
  */
 
 import { rmSync } from 'node:fs';
@@ -71,7 +72,7 @@ describe('境界の設定は表を渡さないと手に入らない', () => {
 
 describe('配線の見張りテストの生成', () => {
   // @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-003
-  it('実装の木のある全題材(表が空の題材も)が表 3 つを読んで突き合わせる見張りを出し(出した本文は置き場のとおりに、チェックアウトとコピーの両方の形で製品の lint を通る)、実装の木が無ければ出さない', async () => {
+  it('実装の木があり範囲に持ち主が入る題材(SDK の表が空の題材も)が表 3 つを読んで突き合わせる見張りを出し(出した本文は置き場のとおりに、チェックアウトとコピーの両方の形で製品の lint を通る)、実装の木が無ければ出さない', async () => {
     const files = await Promise.all(SAMPLES.map(async (name) => [name, [...(await runSampleSystem(name)).generatedFiles].filter(([file]) => file.endsWith('/lint-wiring.unit.test.ts'))] as const));
     const none = lintWiringTestGenerator.generate({} as never, { roots: { app: null }, layout: {} } as never);
 
@@ -181,5 +182,25 @@ describe('実効の設定の突き合わせ', () => {
     expect(good).toEqual([]);
     expect(emptyTable).toEqual([]);
     expect(Object.fromEntries(found)).toEqual(Object.fromEntries(cases.map(([name]) => [name, true])));
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-005
+  it('外へ送る口の規則は、outbound.homes の外の SDK の置き場・クライアント UI のファイルで切れていれば赤で、outbound.homes の中は免除として赤にしない', async () => {
+    const wide = {
+      homes: [...TABLE.homes, { owner: 'service:pay', dir: 'src/infrastructure/pay', packages: ['@example-sdk/pay'] }],
+      clientUi: [...TABLE.clientUi, { owner: 'service:widget', file: 'src/infrastructure/mail/widget.tsx', packages: ['example-widget-ui'] }],
+      outbound: TABLE.outbound,
+    };
+    const offFile = (file: string): Linter.Config => ({ files: [file], rules: { 'layer/no-external-network': 'off' } });
+    const cases: readonly (readonly [string, Promise<readonly string[]>, string | null])[] = [
+      ['outbound.homes の外の SDK の置き場で切る', problemsOf(wide, { extra: [off('src/infrastructure/pay', 'layer/no-external-network')] }), 'src/infrastructure/pay(service:pay): layer/no-external-network が効いていない'],
+      ['outbound.homes の外のクライアント UI のファイルで切る', problemsOf(wide, { extra: [offFile('src/components/chat.tsx')] }), 'src/components/chat.tsx(service:chat): layer/no-external-network が効いていない'],
+      ['outbound.homes の中の SDK の置き場は免除(切れていて正しい)', problemsOf(wide), null],
+      ['outbound.homes の中のクライアント UI のファイルは免除(切れていて正しい)', problemsOf(wide), null],
+    ];
+    const results = await Promise.all(cases.map(async ([name, problems, text]) => [name, text === null ? (await problems).filter((line) => line.includes('mail')).length === 0 : (await problems).join('\n').includes(text)] as const));
+
+    expect(await problemsOf(wide)).toEqual([]);
+    expect(Object.fromEntries(results)).toEqual(Object.fromEntries(cases.map(([name]) => [name, true])));
   });
 });

@@ -654,7 +654,7 @@ function generatedTestRoles(): Record<string, RoleDecl> {
       key: 'none',
       generator: LINT_WIRING_TEST_GENERATOR,
       readers: ['A6'],
-      when: '`source-root` があるとき(ESLint の実効の設定が生成物の表のとおりに配線されているかの見張り。表が空でも出す。1 枚)',
+      when: '`source-root` があり、実装の範囲に持ち主が 1 つでも入るとき(`implemented` の宣言が無い製品は常に。ESLint の実効の設定が生成物の表のとおりに配線されているかの見張り。SDK の表が空でも出す。1 枚)',
       place: () => testsOf(INFRASTRUCTURE_LAYER, 'lint-wiring.unit.test.ts'),
     }),
   };

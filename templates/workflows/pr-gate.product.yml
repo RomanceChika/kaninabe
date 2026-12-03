@@ -33,6 +33,13 @@ name: pr-gate
 # comparison does the merger pass a message without the block (the same script), which is the text this gate scanned.
 # The shell is under the same class rule as the scripts it calls (tests/pr-gate/product-template.test.mjs runs it): no pipeline, no
 # `|| true`, every status checked, `pr-gate: could not run (...)` and exit 2 for what cannot be done, the passed line only last.
+# The workflow guard step (the framework's scripts/check-workflows.mjs, called from the pinned framework) reads the head's workflow files
+# from git as data and checks them against two tables that are the product's own files at the base: `required-contexts.tsv` (the check
+# names a ruleset may require, and the one workflow file that defines each) and `privileged-workflows.tsv` (the closed list of workflows
+# on `pull_request_target` or `workflow_run`, with the event and the write scopes). A product copies the two tables from the framework's
+# scripts/ and edits the rows to its own workflows. A public product needs the Actions policy that allows `pull_request_target` (the
+# repository setting, an owner's decision): without it the run ends as `startup_failure` with zero jobs, and the required check is
+# never reported.
 # Where the product has no ruleset, this check is not a required check: it detects, and the merge rule is what stops. The `cmp` of the
 # product's copy against the pinned copy is a step of the product's own CI: this repository cannot hold it.
 on:
@@ -131,6 +138,20 @@ jobs:
           case $rc in
             0|1|2) exit "$rc" ;;
             *) stop "the basis check ended with status $rc" ;;
+          esac
+      - name: The workflows of the head keep the required check names and the list of privileged workflows
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          is_hex() { case $1 in ''|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }
+          is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"
+          [ -f kaninabe/scripts/check-workflows.mjs ] || stop "the framework is not in the checkout"
+          rc=0
+          node kaninabe/scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts required-contexts.tsv --privileged privileged-workflows.tsv || rc=$?
+          case $rc in
+            0|1|2) exit "$rc" ;;
+            *) stop "the workflow check ended with status $rc" ;;
           esac
       - name: Tie the result to what was checked
         run: |

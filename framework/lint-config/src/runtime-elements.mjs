@@ -95,6 +95,13 @@ export function frameworkPackagePattern(home) {
  */
 export const FRAMEWORK_SOURCES = "@kaninabe/**";
 
+/**
+ * 外部モジュールとして解決されたのに、**指定子がパッケージ名でなく相対(`.` / `..` で始まる)**の import の出どころ。
+ * 相対の指定子で `node_modules` の中のファイル(コピーで入れた仕組みなど)を直接指すと、プラグインは出どころを `..` とだけ数える。
+ * パッケージ名ではないので `!@kaninabe/**` に当たらず、仕組みでない外部モジュールとして素通りになった。
+ */
+export const NODE_MODULES_WALK = [".", ".."];
+
 /** `to.module.source` に書く、仕組み以外の出どころ(広い外部モジュールの許可に添える)。 */
 export const NOT_FRAMEWORK_SOURCE = `!${FRAMEWORK_SOURCES}`;
 

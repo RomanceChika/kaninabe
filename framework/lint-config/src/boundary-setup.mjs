@@ -10,7 +10,7 @@
  * 製品が自分で組むと落とせてしまうので、ここで 1 か所に固定する。
  */
 
-import { BOUNDARY_POLICIES } from "./policies-boundaries.mjs";
+import { BOUNDARY_POLICIES, NODE_MODULES_WALK_POLICY } from "./policies-boundaries.mjs";
 import { sdkHomeBoundaries } from "./policies-sdk-homes.mjs";
 
 /**
@@ -41,7 +41,8 @@ export function boundarySetup(sdkHomes) {
     options: Object.freeze({
       default: "disallow",
       checkAllOrigins: true,
-      policies: [...BOUNDARY_POLICIES, ...sdk.policies],
+      // `NODE_MODULES_WALK_POLICY` は最後(最後に当たったものが勝つ。SDK の置き場のポリシーより後ろ)。
+      policies: [...BOUNDARY_POLICIES, ...sdk.policies, NODE_MODULES_WALK_POLICY],
     }),
   };
 }

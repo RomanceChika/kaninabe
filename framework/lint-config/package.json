@@ -5,6 +5,7 @@
   "description": "境界の規則のデータと自作 ESLint 規則(仕組み側の正)。製品の eslint.config.mjs と framework の各パッケージが同じ 1 本を読む。",
   "exports": {
     "./policies": "./src/policies.mjs",
+    "./wiring": "./src/wiring.mjs",
     "./oversize": "./src/oversize.mjs",
     "./rules": "./src/rules/index.mjs",
     "./framework-source": "./src/framework-source.mjs"

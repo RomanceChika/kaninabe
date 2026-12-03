@@ -277,6 +277,7 @@
     "./testing/git/without-git-env": "./testing/git/without-git-env.mts",
     "./testing/harness/ports": "./testing/harness/ports.mts",
     "./testing/http/next-async-context": "./testing/http/next-async-context.mts",
+    "./testing/http/next-request-context": "./testing/http/next-request-context.mts",
     "./testing/http/paid-gate": "./testing/http/paid-gate.mts",
     "./testing/http/route-isolation": "./testing/http/route-isolation.mts",
     "./testing/identity": {

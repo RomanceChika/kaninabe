@@ -8,7 +8,11 @@
  *   - 6 題材を通し実行にかけた後、鮮度の確認で違う file が 1 つも無い(001)
  *   - 表の等価テストの印を足した題材・印の中の行が古い題材でも、1 回で不動点に着く(002・003)
  *   - 繰り返しの上限と、繰り返すかどうかの判定の境界(004・005)
- *   - 失敗した回でループは止まり、その回の出力と終了コードが報告される(007)
+ *   - 失敗した回でループは止まり、その回の出力と終了コードが報告される。例外で終わった回の出力も報告される(007・008)
+ *   - 鮮度の確認が走らなかった結果(モデルが組めない・依存の停止・書き込みの拒否)は「違う file が無い」と読まれない(009)
+ *
+ * 繰り返すのは、出力が同じ実行の入力に戻る辺として今わかっているフロントマターの生成ブロックだけで、上限 3 回は欠陥を止める栓であり収束の証明ではない。
+ * ほかの辺を見つけるのは、生成の後の鮮度の確認(`generate:check`)である。
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,11 +21,13 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { writeUntilSettled } from '../../cli/generate-write.js';
 import { feedsInputs, frontMatterText, unsettledLines, untilFixpoint } from '../../lib/generate/fixpoint.js';
-import { runSampleSystem } from '../samples/harness.js';
+import { freshnessOf, runSampleSystem } from '../samples/harness.js';
+import type { Freshness } from '../samples/harness.js';
 
 const SAMPLES = ['archive', 'dual_actors', 'expenses', 'library', 'rooms', 'stores'] as const;
 const LOANS = 'docs/specs/backend/data/tables/loans.md';
 const SPECS = 'docs/specs';
+const ROLES = 'docs/specs/domain/roles.md';
 const MARKER_OPEN = '  # AUTO-GENERATED:data-table-eq-tests';
 const MARKER_CLOSE = '  # /AUTO-GENERATED:data-table-eq-tests';
 
@@ -53,10 +59,12 @@ const WHERE = (repoRoot: string): { readonly repoRoot: string; readonly specsRoo
 describe('generate の不動点(題材の通し実行)', () => {
   // @spec framework-guarantee-catalog @tc TC-FW-GENFIX-001
   it('6 題材を 1 回の生成にかけた後、同じ木への鮮度の確認で違う file が 1 つも無い', async () => {
-    const stale: Record<string, readonly string[]> = {};
-    for (const name of SAMPLES) stale[name] = (await runSampleSystem(name, { skipTypecheck: true, probeSettled: true })).staleAfterGenerate;
+    const stale: Record<string, Freshness | null> = {};
+    for (const name of SAMPLES) stale[name] = (await runSampleSystem(name, { skipTypecheck: true, probeSettled: true })).freshnessAfterGenerate;
 
-    expect(stale).toEqual({ archive: [], dual_actors: [], expenses: [], library: [], rooms: [], stores: [] });
+    const fresh = { checked: true, stale: [] };
+
+    expect(stale).toEqual({ archive: fresh, dual_actors: fresh, expenses: fresh, library: fresh, rooms: fresh, stores: fresh });
   }, 600_000);
 
   // @spec framework-guarantee-catalog @tc TC-FW-GENFIX-002
@@ -64,7 +72,7 @@ describe('generate の不動点(題材の通し実行)', () => {
     const run = await runSampleSystem('library', { skipTypecheck: true, probeSettled: true, rewrite: { [LOANS]: withEqMarker('') } });
 
     expect(eqTableRows(run.generatedFiles.get(LOANS) ?? '').length).toBeGreaterThan(3);
-    expect(run.staleAfterGenerate).toEqual([]);
+    expect(run.freshnessAfterGenerate).toEqual({ checked: true, stale: [] });
   }, 600_000);
 
   // @spec framework-guarantee-catalog @tc TC-FW-GENFIX-003
@@ -82,7 +90,7 @@ describe('generate の不動点(題材の通し実行)', () => {
 
     expect(text).not.toContain('古い題名の一致の証明');
     expect(eqTableRows(text).length).toBeGreaterThan(3);
-    expect(run.staleAfterGenerate).toEqual([]);
+    expect(run.freshnessAfterGenerate).toEqual({ checked: true, stale: [] });
   }, 600_000);
 });
 
@@ -159,4 +167,59 @@ describe('書き込みの繰り返し(失敗した回で止まる)', () => {
 
     expect({ code, called, logged }).toEqual({ code: 7, called: 2, logged: ['pass 2'] });
   });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-GENFIX-008
+  it('回が出力してから例外を投げても、その回の出力は報告され、例外はそのまま出る', async () => {
+    const root = tinyRoot();
+    writeFileSync(path.join(root, SPECS, 'a.md'), '---\nx: 0\n---\n本文\n');
+    const logged: string[] = [];
+    const original = { log: console.log, error: console.error };
+    console.log = (...args: unknown[]): void => {
+      logged.push(`log ${args.join(' ')}`);
+    };
+    console.error = (...args: unknown[]): void => {
+      logged.push(`error ${args.join(' ')}`);
+    };
+    let failure: unknown = null;
+    try {
+      await writeUntilSettled(
+        () => {
+          console.log('summary before the failure');
+          console.error('warning before the failure');
+          return Promise.reject(new Error('boom'));
+        },
+        WHERE(root),
+        (passes) => `done ${passes}`,
+      );
+    } catch (error) {
+      failure = error;
+    } finally {
+      Object.assign(console, original);
+    }
+
+    expect({ message: failure instanceof Error ? failure.message : String(failure), logged }).toEqual({
+      message: 'boom',
+      logged: ['log summary before the failure', 'error warning before the failure'],
+    });
+  });
+});
+
+describe('鮮度の確認が走ったか(題材の通し実行)', () => {
+  // @spec framework-guarantee-catalog @tc TC-FW-GENFIX-009
+  it('鮮度の確認が走らなかった(モデルが組めない・依存の停止・書き込みの拒否)結果は、違う file が無いことを意味しない', async () => {
+    const healthy = { generation: {}, dependencyFindings: [], refused: [], stale: [] };
+    const model = freshnessOf({ ...healthy, generation: null } as never);
+    const dependency = freshnessOf({ ...healthy, dependencyFindings: [{ severity: 'error' }] } as never);
+    const refused = freshnessOf({ ...healthy, refused: [{ file: 'x/y.md', reason: 'outside' }] } as never);
+    const ran = freshnessOf(healthy as never);
+    const broken = await runSampleSystem('library', { skipTypecheck: true, probeSettled: true, rewrite: { [ROLES]: (text) => text.replace(/^---\n/, '---\n: : [unclosed\n') } });
+
+    expect({ model, dependency, ran }).toEqual({
+      model: { checked: false, reason: expect.stringContaining('モデル') },
+      dependency: { checked: false, reason: expect.stringContaining('停止') },
+      ran: { checked: true, stale: [] },
+    });
+    expect(refused).toEqual({ checked: false, reason: expect.stringContaining('x/y.md') });
+    expect(broken.freshnessAfterGenerate).toEqual({ checked: false, reason: expect.stringContaining('モデル') });
+  }, 600_000);
 });

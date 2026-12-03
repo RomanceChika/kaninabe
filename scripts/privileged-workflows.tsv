@@ -1,0 +1,6 @@
+# The workflows that run on a privileged event (`pull_request_target`, `workflow_run`), the closed list (tab-separated: path, event, write).
+# `write` is `none`, or the comma-separated scopes the workflow may hold at write level (top level and every job).
+# Read by scripts/check-workflows.mjs from the BASE: a pull request cannot widen this list for itself.
+# A workflow on one of these events that is not listed here, or a listed one whose event or write scopes differ, is a finding.
+.github/workflows/pr-gate.yml	pull_request_target	none
+.github/workflows/tag.yml	workflow_run	contents

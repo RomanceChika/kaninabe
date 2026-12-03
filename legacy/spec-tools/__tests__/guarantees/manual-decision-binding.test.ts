@@ -16,7 +16,7 @@ import { buildOperationPlans } from '../../lib/usecase/operation-plan.js';
 import { eqCatalog, eqCatalogWithExclusions } from '../../lib/world/index.js';
 import { manualRows } from '../../lib/generate/render/book/actions-lower.js';
 import { EQ_BINDING_WORDS, EQ_COMPARISON_WORDS } from '../../lib/messages/messages-eq.js';
-import type { JobSpecModel } from '../../lib/model/job/types.js';
+import type { JobCatalogSpec, JobSpecModel } from '../../lib/model/job/types.js';
 import { outboxJob } from '../helpers/job-builder.js';
 import { compositeFunction, manualFixture, namedTransitionFunction } from '../helpers/manual-decision-fixture.js';
 import { sampleEq } from '../helpers/sample-eq-input.js';
@@ -245,10 +245,17 @@ function row(id: string, realizedBy: unknown): Record<string, unknown> {
   return { id, source: 'outbox', kind: 'transaction_effect', on_failure: 'not_queued', summary: `${id} の説明`, realized_by: realizedBy };
 }
 
+/** フロントマターをローダーと同じ読み方で読む(カタログを構築できなければ投げる)。 */
+function parseCatalog(data: Record<string, unknown>): JobCatalogSpec {
+  const parsed = parseJobCatalog(data, new SpecReporter('docs/specs/backend/jobs.md'));
+  if (parsed.value === null) throw new Error('カタログを構築できませんでした');
+  return parsed.value;
+}
+
 /** 行の並びをローダーと同じ読み方で読み、`widget.send` を手書きの操作にした入力に載せる。 */
 function withParsedCatalog(rows: readonly unknown[]): { readonly input: ReturnType<typeof manualFixture>; readonly unreadRows: number } {
-  const parsed = parseJobCatalog(catalogFrontmatter(rows), new SpecReporter('docs/specs/backend/jobs.md'));
-  return { input: { ...manualFixture({ manual: ['widget.send'] }), jobs: { available: true, catalog: parsed.value } }, unreadRows: parsed.value.unreadRows };
+  const catalog = parseCatalog(catalogFrontmatter(rows));
+  return { input: { ...manualFixture({ manual: ['widget.send'] }), jobs: { available: true, catalog } }, unreadRows: catalog.unreadRows };
 }
 
 describe('カタログの一部の行が読めていないとき、残った 1 つの名指しだけでは比べない', () => {
@@ -281,9 +288,7 @@ describe('カタログの一部の行が読めていないとき、残った 1 �
       expect(columnOf(input).get('widget.send'), `${name}: ハンドブックの欄`).toBe(EQ_COMPARISON_WORDS.notBound(EQ_BINDING_WORDS.incomplete));
     }
     // `jobs` がリストでない書き方は、行の数が分からないので、読めない行があるものとして数える。
-    const notList = parseJobCatalog({ ...catalogFrontmatter([GOOD]), jobs: { id: 'record_send' } }, new SpecReporter('docs/specs/backend/jobs.md'));
-
-    expect(notList.value.unreadRows).toBeGreaterThan(0);
+    expect(parseCatalog({ ...catalogFrontmatter([GOOD]), jobs: { id: 'record_send' } }).unreadRows).toBeGreaterThan(0);
     // 「カタログが丸ごと無い」(TC-FW-EQMANUAL-002)とは別の言い方で言う。
     expect(EQ_BINDING_WORDS.incomplete).not.toBe(EQ_BINDING_WORDS.undetermined);
   });

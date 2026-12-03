@@ -110,6 +110,7 @@ describe('deriveActionAttributes(文言)', () => {
         { id: 'anonymize_member_data', source: 'outbox', kind: 'transaction_effect', inTransaction: true, realizedBy: { 'membership.erase': 'erase_member' }, onFailure: 'wiring_error', summary: 'x', location: loc() },
       ],
       testCases: [],
+      unreadRows: 0,
       location: loc(),
     };
     const ctx: GenerateContext = {

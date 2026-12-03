@@ -248,6 +248,7 @@ describe('buildL2SweepRows: ④ 通知 / ⑤ ジョブ', () => {
       ],
       // job_close_deadline(source: schedule)を名指しする直接のテストケースを 1 本用意する。
       testCases: [tc('TC-JOB-CATALOG-001', ['job-catalog']), tc('TC-JOB-CLOSE_DEADLINE-001', ['job_close_deadline'])],
+      unreadRows: 0,
       location: { file: 'docs/specs/backend/jobs.md' },
     },
   };
@@ -336,6 +337,7 @@ describe('buildL2SweepRows: ④ 通知 / ⑤ ジョブ', () => {
           },
         ],
         testCases: [tc('TC-JOB-CATALOG-001', ['job-catalog'])],
+        unreadRows: 0,
         location: { file: 'docs/specs/backend/jobs.md' },
       },
     };
@@ -371,6 +373,7 @@ describe('buildL2SweepRows: ④ 通知 / ⑤ ジョブ', () => {
         // カタログ全体の整合テストは job-catalog 側にもあるが、通知側の規則が優先される
         // (このテストの主張点: job-catalog のこの証拠は使われない)。
         testCases: [tc('TC-JOB-CATALOG-001', ['job-catalog'])],
+        unreadRows: 0,
         location: { file: 'docs/specs/backend/jobs.md' },
       },
     };
@@ -406,6 +409,7 @@ describe('buildL2SweepRows: ④ 通知 / ⑤ ジョブ', () => {
         ],
         // 直接のテストケース(A13 が要求するもの)。
         testCases: [tc('TC-JOB-NOTIFY_ENTRY_SUBMITTED-001', ['notify_entry_submitted'])],
+        unreadRows: 0,
         location: { file: 'docs/specs/backend/jobs.md' },
       },
     };

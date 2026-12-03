@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, readFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, readFileSync, readdirSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -200,13 +200,18 @@ describe('end to end', () => {
   it('verify from a folder inside the product reads that product, and a relative path argument is resolved from where it was typed', () => {
     const { product, sub } = productTree();
 
+    // The count is read from the sample (one folder per aggregate), so a sample that gains an aggregate does not break this test.
+    const aggregates = readdirSync(path.join(SAMPLE, 'docs/specs/domain'), { withFileTypes: true }).filter((e) => e.isDirectory()).length;
+    assert.ok(aggregates > 0);
+    const line = `集約 ${aggregates} 件`;
+
     const bare = run(sub, 'verify');
     assert.equal(bare.status, 0, bare.stdout + bare.stderr);
-    assert.match(bare.stdout, /集約 4 件/);
+    assert.ok(bare.stdout.includes(line), bare.stdout);
 
     const withPath = run(product, 'verify', 'docs/specs/domain');
     assert.equal(withPath.status, 0, withPath.stdout + withPath.stderr);
-    assert.match(withPath.stdout, /集約 4 件/);
+    assert.ok(withPath.stdout.includes(line), withPath.stdout);
   });
 
   it('a path argument outside the root is refused with exit 1', () => {

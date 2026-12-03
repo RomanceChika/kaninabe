@@ -272,6 +272,13 @@ guarantees:
     status: enforced
     canaries: [TC-FW-BOUNDARY-001, TC-FW-BOUNDARY-002]
     summary: "ガードと規則の `when` の順序のある比較(`<` `<=` `>` `>=`)には、`boundaries` の行(両辺 `left` / `right` と、`left` を `right` の 1 つ手前 / ちょうど / 1 つ先に置いたときの式全体の結果 `before` / `at` / `after` と理由 `note`)が要り、V27 が式と突き合わせる。結果は評価器から借りず、比較の向きと `not` の数だけで決める(演算子を取り違えた式は意図と合わず止まる)。値域の外の点は `out_of_range` と書き(欄の `min` / `max` で断たれる点だけ)、点に届く割り当ては判定器で決める。文面は演算子も式の字面も評価した値も引用しない(変異の目録の `verify` 検出器が文面を指紋にするため)。覆わないもの: 不変条件の `formal`・`computes`・手書きのコード・画面と読み取りの `where`・`now` を持つ原子の DB 側の `at` の点(known-gaps 45)。覆いきらない形: 他の原子が比較の両辺を参照する式は、点に届くかを決められず V27 が止まる"
+  - id: fw_fk_cycle_one_statement
+    label: 必須で互いを指す外部キーの循環は、外部キーを遅延できる形にせず、1 つの文で入れる(world の作り手が循環を作れる)
+    enforced_by: [pure_function, db_scenario_test]
+    status: enforced
+    canaries: [TC-FW-FKCYCLE-001, TC-FW-FKCYCLE-002, TC-FW-FKCYCLE-003, TC-FW-FKCYCLE-004, TC-FW-FKCYCLE-005, TC-FW-FKCYCLE-006, TC-FW-FKCYCLE-007]
+    summary: "2 表以上が必須の外部キーで互いを指す循環は、2 つの文では入らない(`set constraints all deferred` は遅延できる外部キーにしか効かない)。world の作り手(`@kaninabe/runtime/testing/pg/insert-order`)は、行を「束」に分けて(遅延できない外部キーの強連結成分が 1 束・それ以外は 1 行)入れ、複数行の束はデータを変更する CTE の 1 つの文にして(値はすべて束縛変数)、普通の外部キーのまま循環の行を入れる。遅延できる外部キーの辺は束を割り、順序にも数えない。コミット時に効く制約トリガ(不変条件)は循環の world にも効き、悪い world はコミットで落ちる(`set constraints all deferred` は残す。入口は 2 つの作り手が共有する `insertWorld` 1 本で、遅延できる外部キーを持つ製品の行が先に入っても、コミットで揃う)。保証の範囲: 生成する RLS・一致の証明の world と、題材 `library` の分館と利用者カード(必須の循環)を `samples:db` が実 DB で実行する(`samples:db` だけが見るのは、生成した world 全体の実行。ローカルのスタックが要る。2 つの作り手が共有の入口 `insertWorld` で入れることは、実 DB を使わない単体テストが見る)。範囲の外(known-gaps): 循環を別々の文(別々の RPC)で作る書き込みの経路は宣言できない・循環の両側の行の BEFORE トリガが互いに相手の行を見る形は成り立たない(1 つの文の中でも行は 1 行ずつ入る)"
+
 test_cases:
   - id: TC-FW-BOUNDARY-001
     type: unit
@@ -1258,6 +1265,48 @@ test_cases:
     spec_ids: [framework-guarantee-catalog]
     implementation: "legacy/spec-tools/__tests__/guarantees/manual-decision-binding.test.ts::id が重複して落ちた行(先の行が残る)も、読めない行として数え、残った名指しだけでは比べない"
 
+  - id: TC-FW-FKCYCLE-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "framework/runtime/src/domain/__tests__/insert-cycle.test.ts::遅延できない外部キーで互いを指す 2 行は 1 つの束になり、遅延できる辺は束を割らず辺にも数えない"
+
+  - id: TC-FW-FKCYCLE-002
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "framework/runtime/src/domain/__tests__/insert-cycle.test.ts::3 行の循環は 1 つの束・自分自身への参照は 1 行の束・循環に関わらない行は 1 行ずつ元の順で束に巻き込まれない"
+
+  - id: TC-FW-FKCYCLE-003
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "framework/runtime/src/domain/__tests__/insert-cycle.test.ts::循環の 2 行は 1 つの文(データを変更する CTE)で、値はすべて束縛変数であり文字列に埋め込まれない"
+
+  - id: TC-FW-FKCYCLE-004
+    type: integration
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/fk-cycle-world.integration.test.ts::2 つの外部キーが遅延できない(普通の)ままで、循環の 2 行が 1 つの文で入る。2 つの文に分けると同じ 2 行は落ちる"
+
+  - id: TC-FW-FKCYCLE-005
+    type: integration
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/fk-cycle-world.integration.test.ts::コミット時に効く制約トリガ(不変条件)は、1 つの文で入れた循環の world にも効いて、悪い world はコミットで落ちる"
+
+  - id: TC-FW-FKCYCLE-006
+    type: integration
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "legacy/spec-tools/__tests__/guarantees/fk-cycle-world.integration.test.ts::遅延できる外部キーの辺は順序に数えず、world を入れる入口が遅延を効かせるので、後から入る行を指す行が先に入ってもコミットで揃う"
+
+  - id: TC-FW-FKCYCLE-007
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: "framework/runtime/src/domain/__tests__/insert-cycle.test.ts::RLS の world の作り手も一致の証明の world の作り手も、begin・遅延・循環の 1 文・commit の順に同じ入口で流す"
+
 ---
 
 # 仕組みの保証台帳
@@ -1315,6 +1364,7 @@ test_cases:
 | `fw_data_api_exposure_closed` | データ API が出すスキーマの設定を DB に書く文が生成され(接続ロールの設定を公開スキーマ(exposedSchema)の 1 つにし、この DB だけの行の公開スキーマの設定を消し、別の API の拡張を外す)、書き換えられなければ migration が止まる(適用して実効を確かめた範囲でだけ「閉じた」と言える) | pure_function(純関数に切り出した判定(ユニットテストが実行できる)), db_scenario_test(生成した SQL を実 DB に当て、決めた筋書きどおりの行集合が返ることを確かめる統合テスト) | enforced | `TC-FW-EXPOSURE-001`, `TC-FW-EXPOSURE-002`, `TC-FW-EXPOSURE-003`, `TC-FW-EXPOSURE-004` | 隠し列の保護は公開スキーマのビューにしか無く、ほかのスキーマや GraphQL の口は基表を素通りで読む。権限の migration(`grants_migration`)は末尾に公開面の閉世界の節を出す(`lib/sql/exposure-section.ts`): データ API の接続ロールの設定を公開スキーマだけにし、ロールとこの DB の組の行(ロール全体の設定より優先される)の公開スキーマの設定だけを消し、別の API の拡張を `cascade` なしで外し、API に設定とスキーマのキャッシュを読み直させる。節に例外の処理は無く、接続ロールが無い・書き換えられないときは migration が止まる。DB に入れた設定は設定ファイルと管理画面の値より優先されるが、設定を名指しの関数(`db-pre-config`)が上書きしうる(覆っていない)。期待は `acl-expectations.ts` の `exposureExpectation`(宣言が無い系でも出るが、その系では値を書く文は出ない。表を持つ系では T12 が宣言を必須にする)で、製品の parity テストが突き合わせた DB のカタログと照らす(ホスト先の実効の設定は保証しない)。ローカルの設定は H5 が集合の等しさで見る。強制しているのは、宣言して適用したときに DB へ書かれる設定である(生成 SQL の文と順序・設定の綴りの契約はユニットテスト)。実際の API が答える口(公開スキーマ以外の指定は PGRST106・この DB だけの行に公開スキーマの設定があっても公開スキーマだけ)は、ローカルの実 DB に当てる統合テストが見る(この木には `supabase/config.toml` が無く、CI では走らない。known-gaps)。本番の API が実際に答える口は `check:exposure`(`cli/check-exposure.ts`。公開の鍵だけで一覧・`public` の名指し・GraphQL を尋ね、0 = 一致 / 1 = 違反 / 2 = 確かめられない)が確かめる。読めない返事(最後まで読めていない返事と GraphQL の 404 を含む)は 2 で、0 にならない(返事のどの組み合わせでも 0 は全部が読めて一致のとき)。回した場所と時点の答えだけを言い、製品の deploy が呼んで初めて効く(known-gaps)。公開面を外へ出す製品は、宣言・適用・`check:exposure` が 0 の後に出す |
 | `fw_manual_decision_compared` | 手書きの操作(runner: manual)の判定は、宣言が名指す RPC でだけ engine と突き合わされ、名指しの無い操作は黙らない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)), static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-EQMANUAL-001`, `TC-FW-EQMANUAL-002`, `TC-FW-EQMANUAL-003`, `TC-FW-EQMANUAL-004`, `TC-FW-EQMANUAL-005`, `TC-FW-EQMANUAL-006`, `TC-FW-EQMANUAL-007`, `TC-FW-EQMANUAL-008`, `TC-FW-EQMANUAL-009`, `TC-FW-EQMANUAL-010`, `TC-FW-EQMANUAL-011`, `TC-FW-EQMANUAL-012`, `TC-FW-EQMANUAL-013`, `TC-FW-EQMANUAL-014`, `TC-FW-EQMANUAL-015`, `TC-FW-EQMANUAL-016`, `TC-FW-EQMANUAL-017`, `TC-FW-EQMANUAL-018`, `TC-FW-EQMANUAL-019`, `TC-FW-EQMANUAL-020` | `runner: manual` の操作は実行計画で走らないが、その判定を下す RPC が**宣言**で決まるなら、一致の証明(engine ⇔ RPC)の目録(`eqCatalog`)に判定だけを比べる操作として入る。手書きの操作は専用の RPC を自分で呼びうるので、命名規約で見つかる遷移 RPC を、その操作が呼ぶ RPC と**読まない**。操作と RPC を結ぶ宣言は、いまはジョブカタログの `realized_by`(同一トランザクションで実現される効果が、そのイベントで実現する RPC を名指す)だけで、入れる条件は 2 つ: `realized_by` が操作のイベントを、ちょうど 1 つの `shape: transition`(操作の集約の表に宣言された)の RPC(生成物の本文でも手書きの本文でも、標準の遷移の引数を持つ)に結んでいること、その RPC で計画の接地・引数・事実の 3 段が通ること(副作用の段は通さず、導出できるか・計画だけで足りるかも問わない)。計画はその名指された RPC で組み、命名規約には戻らない。判定だけの操作の計画は設計図(`eq-worlds.ts` の `eqDecisionPlans`)にだけ載り、計画が呼ぶ RPC は宣言が結ぶ RPC と同じで、`operation-plans.ts`・Server Action・Composition Root・生成の単体テスト・入力の形には載らない(生成された実行コードに判定だけの計画は入らない。手書きのコードが設計図の `eqDecisionPlans` を import するのを止める規則はまだ無い)。結べない操作(宣言が無い・同じイベントに複数の RPC が名指されている・名指された RPC が複合などで遷移の形でない・別の集約の表の RPC である・操作が遷移でない・カタログの一部の行が読めていない(読めない行が同じイベントに別の RPC を名指しているか分からないので、読めた名指しが 1 つでも比べない。id の重複で落ちた行も同じ)・ジョブカタログが読めず効果を持つイベントの名指しを確かめられない)と、3 段のどれかで止まる操作は目録に入らず、止まった段と理由つきで除外の一覧に載り、ハンドブックの「生成に乗らない操作」の表の「判定の突合」の列に出る(除外された操作が現れるのはこの列だけで、verify は数えない。比べる操作の欄は比べる RPC の名前を言い、data_table のモデルが読めず計画を組む入力が無いときは、欄が「比べるかを決められない」と理由つきで言う。理由の無い「比べない」は出ない)。入力のモデル(action_spec と data_table)が読めているとき、手書きの操作は全部、判定だけを比べる側か除外の一覧のどちらか 1 つにだけ載る(action_spec が読めて data_table のモデルが読めないときは、どちらの一覧も空で、手書きの操作はどちらにも載らない)。比べるのは判定だけで、RPC がそのイベントのために自分で行う効果は比べない。専用の複合 RPC を呼ぶ操作の判定は比べない(判定の突合の形がまだ無い)。宣言の口が無い手書きの操作は、判定を手書きの差分テストで比べる(known-gaps 48)。生成した遷移の RPC は機械の全イベントを受けるので、専用の RPC に結んだイベントも受けてしまう(known-gaps 49) |
 | `fw_boundary_rows_checked` | 順序のある比較の境界は、人が別に書いた意図と突き合わされる | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-BOUNDARY-001`, `TC-FW-BOUNDARY-002` | ガードと規則の `when` の順序のある比較(`<​` `<​=` `>` `>=`)には、`boundaries` の行(両辺 `left` / `right` と、`left` を `right` の 1 つ手前 / ちょうど / 1 つ先に置いたときの式全体の結果 `before` / `at` / `after` と理由 `note`)が要り、V27 が式と突き合わせる。結果は評価器から借りず、比較の向きと `not` の数だけで決める(演算子を取り違えた式は意図と合わず止まる)。値域の外の点は `out_of_range` と書き(欄の `min` / `max` で断たれる点だけ)、点に届く割り当ては判定器で決める。文面は演算子も式の字面も評価した値も引用しない(変異の目録の `verify` 検出器が文面を指紋にするため)。覆わないもの: 不変条件の `formal`・`computes`・手書きのコード・画面と読み取りの `where`・`now` を持つ原子の DB 側の `at` の点(known-gaps 45)。覆いきらない形: 他の原子が比較の両辺を参照する式は、点に届くかを決められず V27 が止まる |
+| `fw_fk_cycle_one_statement` | 必須で互いを指す外部キーの循環は、外部キーを遅延できる形にせず、1 つの文で入れる(world の作り手が循環を作れる) | pure_function(純関数に切り出した判定(ユニットテストが実行できる)), db_scenario_test(生成した SQL を実 DB に当て、決めた筋書きどおりの行集合が返ることを確かめる統合テスト) | enforced | `TC-FW-FKCYCLE-001`, `TC-FW-FKCYCLE-002`, `TC-FW-FKCYCLE-003`, `TC-FW-FKCYCLE-004`, `TC-FW-FKCYCLE-005`, `TC-FW-FKCYCLE-006`, `TC-FW-FKCYCLE-007` | 2 表以上が必須の外部キーで互いを指す循環は、2 つの文では入らない(`set constraints all deferred` は遅延できる外部キーにしか効かない)。world の作り手(`@kaninabe/runtime/testing/pg/insert-order`)は、行を「束」に分けて(遅延できない外部キーの強連結成分が 1 束・それ以外は 1 行)入れ、複数行の束はデータを変更する CTE の 1 つの文にして(値はすべて束縛変数)、普通の外部キーのまま循環の行を入れる。遅延できる外部キーの辺は束を割り、順序にも数えない。コミット時に効く制約トリガ(不変条件)は循環の world にも効き、悪い world はコミットで落ちる(`set constraints all deferred` は残す。入口は 2 つの作り手が共有する `insertWorld` 1 本で、遅延できる外部キーを持つ製品の行が先に入っても、コミットで揃う)。保証の範囲: 生成する RLS・一致の証明の world と、題材 `library` の分館と利用者カード(必須の循環)を `samples:db` が実 DB で実行する(`samples:db` だけが見るのは、生成した world 全体の実行。ローカルのスタックが要る。2 つの作り手が共有の入口 `insertWorld` で入れることは、実 DB を使わない単体テストが見る)。範囲の外(known-gaps): 循環を別々の文(別々の RPC)で作る書き込みの経路は宣言できない・循環の両側の行の BEFORE トリガが互いに相手の行を見る形は成り立たない(1 つの文の中でも行は 1 行ずつ入る) |
 
 ### まだ執行されていない保証
 
@@ -1492,4 +1542,11 @@ test_cases:
 | TC-FW-EQMANUAL-018 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-binding.test.ts::realized_by が別の集約の表に宣言された遷移の RPC に結んだ操作は、その RPC で比べず、操作の集約の表の RPC ではないと言う(名前が規約でも)` |
 | TC-FW-EQMANUAL-019 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-binding.test.ts::読めない行(realized_by の形が違う・realized_by に文字列でない名指しがある・id が不正・行がマッピングでない・jobs がリストでない)があるとき、読めた名指しが 1 つでも、比べず「確かめられない」と言う(生成の一覧にもハンドブックの欄にも)` |
 | TC-FW-EQMANUAL-020 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/manual-decision-binding.test.ts::id が重複して落ちた行(先の行が残る)も、読めない行として数え、残った名指しだけでは比べない` |
+| TC-FW-FKCYCLE-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/insert-cycle.test.ts::遅延できない外部キーで互いを指す 2 行は 1 つの束になり、遅延できる辺は束を割らず辺にも数えない` |
+| TC-FW-FKCYCLE-002 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/insert-cycle.test.ts::3 行の循環は 1 つの束・自分自身への参照は 1 行の束・循環に関わらない行は 1 行ずつ元の順で束に巻き込まれない` |
+| TC-FW-FKCYCLE-003 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/insert-cycle.test.ts::循環の 2 行は 1 つの文(データを変更する CTE)で、値はすべて束縛変数であり文字列に埋め込まれない` |
+| TC-FW-FKCYCLE-004 | integration | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/fk-cycle-world.integration.test.ts::2 つの外部キーが遅延できない(普通の)ままで、循環の 2 行が 1 つの文で入る。2 つの文に分けると同じ 2 行は落ちる` |
+| TC-FW-FKCYCLE-005 | integration | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/fk-cycle-world.integration.test.ts::コミット時に効く制約トリガ(不変条件)は、1 つの文で入れた循環の world にも効いて、悪い world はコミットで落ちる` |
+| TC-FW-FKCYCLE-006 | integration | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/fk-cycle-world.integration.test.ts::遅延できる外部キーの辺は順序に数えず、world を入れる入口が遅延を効かせるので、後から入る行を指す行が先に入ってもコミットで揃う` |
+| TC-FW-FKCYCLE-007 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/insert-cycle.test.ts::RLS の world の作り手も一致の証明の world の作り手も、begin・遅延・循環の 1 文・commit の順に同じ入口で流す` |
 <!-- /AUTO-GENERATED:guarantee-body -->

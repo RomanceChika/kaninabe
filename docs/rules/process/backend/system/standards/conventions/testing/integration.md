@@ -108,6 +108,7 @@ data_table の `test_cases` の生成ブロックである（[unit.md §操作�
   上限・状態依存・トリガが行の置き場を決める）は生成されず、理由を `npm run verify` の **T8** が warning で
   1 件ずつ報告する。そこに挙がった表の RLS は手書きの `{aggregate}/rls.test.ts` が受け持つ（方式と判定表の正は
   [ARCH-SP-BE-0001 §挙動の突合](../../../../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md)）。
+- **`world` の行は、遅延できない外部キーの参照先が先になる順に、束ごとに入れる。** 順序は実 DB のカタログ(`pg_constraint.condeferrable`)から決め、**必須で互いを指す循環**(2 表以上)は強連結成分ごとに 1 つの束にして、データを変更する CTE の **1 つの文**で入れる(普通の外部キーは文の終わりに検査されるので、外部キーを遅延できる形にする必要は無く、仕様に `deferrable` を宣言する欄も無い)。遅延できる外部キー(製品が手で足したもの)の辺は順序に数えない。コミット時に効く制約トリガは `set constraints all deferred` のまま循環の `world` にも効く。範囲の外は [known-gaps](../../../../../../../known-gaps.md) に書く(別々の文で循環を作る経路・循環の両側の行の BEFORE トリガが互いに相手を見る形・手で足した遅延できる外部キー)。作り手は `@kaninabe/runtime/testing/pg/insert-order`、見張りは保証 `fw_fk_cycle_one_statement`。
 - **生成テストの置き場に手で足さない。** 置き場の閉世界（設計図に載る表と実在するファイルの一致）は
   `__tests__/rls/behaviour-coverage.test.ts`（保証 `policy_body_from_spec` の見張りテスト）が見る。
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { Client as PgClient } from 'pg';
 import type { HarnessPorts, SeededUser } from '../harness/ports.mjs';
-import { orderForInsert } from '../pg/insert-order.mjs';
+import { insertWorld } from '../pg/insert-order.mjs';
+import type { InsertSpec } from '../pg/insert-order.mjs';
 import type { RlsWorld, RlsWorldRow } from './types.mjs';
 
 /**
@@ -20,9 +20,9 @@ import type { RlsWorld, RlsWorldRow } from './types.mjs';
  *    ここで振る —— 参照が循環していても(互いの行を指す外部キーのように)全部の参照を先に解けるようにする。
  *    **実行者の集約の行だけは、実行者として実行しない行でも認証ユーザを作る**(その集約の行の id は
  *    `auth.uid()` そのものであり、認証ユーザの無い行は置けない)。
- * 3. 1 トランザクションで、設計図の順(遅延できない外部キーの参照先が先に来るよう、実 DB のカタログで
- *    並べ直したもの)に挿入する。`set constraints all deferred` を掛けるのは
- *    循環の 1 辺(遅延可能な外部キー)の検査をコミットまで遅らせるためである。
+ * 3. 1 トランザクションで、設計図の行を挿入する。遅延できない外部キーの参照先が先に来るよう実 DB のカタログで
+ *    並べ直し、必須で互いを指す循環は 1 つの文(データを変更する CTE)で入れる。`set constraints all deferred` を
+ *    掛けるのは、遅延できる外部キーとコミット時に効く制約トリガ(不変条件)の検査をコミットまで遅らせるためである。
  * 4. `writeSessionProfile` でセッション属性(`app_metadata.profile`)を書き、ログインして
  *    アクセストークンを取る。写しは製品の実行計画の先読みが読むもので、**境界(`filters`)の判定は
  *    この枝を読まない** —— ポリシーは実行者自身の行を補助関数(`actor_{欄}()`)で読み、オラクルも行を見る。
@@ -138,44 +138,24 @@ function claimsOf(
 }
 
 /**
- * 設計図の順に 1 トランザクションで挿入する。
- *
- * `set constraints all deferred` は循環の 1 辺のためである —— 参照先が先に来る並びにしても、
- * 循環していれば 1 本だけは「まだ無い行」を指す。その 1 本が遅延可能な外部キーとして宣言されて
- * いれば(D-8 の出生の循環はそう宣言されている)、コミット時には両方が揃っている。
+ * 設計図の行を 1 トランザクションで挿入する。必須で互いを指す循環(遅延できない外部キー)は、1 つの文で入れる
+ * (`insertWorld`、2 つの作り手が共有する 1 本)。`set constraints all deferred` は、遅延できる外部キーとコミット時に効く制約トリガ(不変条件)のためで、
+ * 循環の外部キーを遅延できる形に宣言することは要らない。
  */
 async function insertRows(
   world: RlsWorld,
   ids: ReadonlyMap<string, string>,
   ports: HarnessPorts,
 ): Promise<void> {
-  await ports.withPg(async (pg) => {
-    await pg.query('begin');
-    try {
-      await pg.query('set constraints all deferred');
-      for (const row of await orderForInsert(pg, world.rows)) await insertRow(pg, row, ids);
-      await pg.query('commit');
-    } catch (cause) {
-      await pg.query('rollback');
-      throw cause;
-    }
-  });
+  await ports.withPg((pg) => insertWorld(pg, world.rows, (row) => insertSpec(row, ids)));
 }
 
-/** 行 1 つの挿入(列名と値は設計図が決めている)。 */
-async function insertRow(
-  pg: PgClient,
-  row: RlsWorldRow,
-  ids: ReadonlyMap<string, string>,
-): Promise<void> {
+/** 行 1 つの挿入の指定(列名と値は設計図が決めている)。 */
+function insertSpec(row: RlsWorldRow, ids: ReadonlyMap<string, string>): InsertSpec {
   const values: Record<string, unknown> = { id: ids.get(row.key), ...row.values };
   for (const [column, key] of Object.entries(row.refs)) values[column] = ids.get(key);
   const columns = Object.keys(values);
-  const placeholders = columns.map((_, index) => `$${index + 1}`);
-  await pg.query(
-    `insert into public.${row.table} (${columns.join(', ')}) values (${placeholders.join(', ')})`,
-    columns.map((column) => values[column]),
-  );
+  return { table: row.table, columns, values: columns.map((column) => values[column]) };
 }
 
 /** 入れた行を読み直す(既定値・トリガが決めた値まで含めてオラクルに渡す)。 */

@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { eqSubjectValues } from '@kaninabe/runtime/sql/eq-subject';
 import type { HarnessPorts } from '../harness/ports.mjs';
-import { orderForInsert } from '../pg/insert-order.mjs';
+import { insertWorld } from '../pg/insert-order.mjs';
+import type { InsertSpec } from '../pg/insert-order.mjs';
 import type {
   EqActor,
   EqAxisValue,
@@ -173,34 +174,25 @@ export async function resetEqWorld(ports: HarnessPorts): Promise<void> {
   if (pg !== null) await pg.end();
 }
 
-/** 設計図の順に 1 トランザクションで挿入する(循環の 1 辺は遅延可能な外部キーなので検査がコミットまで遅れる)。 */
+/**
+ * 設計図の行を 1 トランザクションで挿入する。必須で互いを指す循環(遅延できない外部キー)は、1 つの文で入れる
+ * (`insertWorld`、2 つの作り手が共有する 1 本)。`set constraints all deferred` は、遅延できる外部キーとコミット時に効く制約トリガ(不変条件)のためで、
+ * 循環の外部キーを遅延できる形に宣言することは要らない。
+ */
 async function insertRows(
   world: EqBuildableWorld,
   ids: ReadonlyMap<string, string>,
   ports: HarnessPorts,
 ): Promise<void> {
-  const pg = await eqPg(ports);
-  await pg.query('begin');
-  try {
-    await pg.query('set constraints all deferred');
-    for (const row of await orderForInsert(pg, world.rows)) await insertRow(pg, row, ids);
-    await pg.query('commit');
-  } catch (cause) {
-    await pg.query('rollback');
-    throw cause;
-  }
+  await insertWorld(await eqPg(ports), world.rows, (row) => insertSpec(row, ids));
 }
 
-/** 行 1 つの挿入(列名と値は設計図が決めている)。 */
-async function insertRow(pg: PgClient, row: EqWorldRow, ids: ReadonlyMap<string, string>): Promise<void> {
+/** 行 1 つの挿入の指定(列名と値は設計図が決めている)。 */
+function insertSpec(row: EqWorldRow, ids: ReadonlyMap<string, string>): InsertSpec {
   const values: Record<string, unknown> = { id: ids.get(row.key), ...row.values };
   for (const [column, key] of Object.entries(row.refs)) values[column] = ids.get(key);
   const columns = Object.keys(values);
-  await pg.query(
-    `insert into public.${row.table} (${columns.join(', ')}) ` +
-      `values (${columns.map((_, index) => `$${index + 1}`).join(', ')})`,
-    columns.map((column) => values[column]),
-  );
+  return { table: row.table, columns, values: columns.map((column) => values[column]) };
 }
 
 /** 入れた行を読み直す(既定値・トリガが決めた値まで含めて期待の材料にする)。 */

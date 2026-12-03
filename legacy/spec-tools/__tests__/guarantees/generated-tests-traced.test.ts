@@ -159,8 +159,15 @@ describe('生成したテストは生成の後の木で注釈の突合を通る'
 
   // @spec framework-guarantee-catalog @tc TC-FW-GENTRACE-005
   it('見張りは中身の消えた生成テストに効いている(製品の側の id の注釈を残したまま assert を全部消すと、A16 が赤になる)', async () => {
-    const { problems, messages } = await tracedProblems('library', (file, text) => (file.endsWith('.test.ts') ? text.replace(/expect/gu, 'noAssert') : null));
-    expect(problems.some((problem) => problem.endsWith(': A16')), `${messages.length} 件の指摘に A16 が無い`).toBe(true);
+    // 仕組みの台帳の id を持つファイル(配線の見張り)は触らない —— そのファイルの A16 で緑になると、製品の側の id の A16 を再び除く変異を拾えない。
+    const emptied = new Set<string>();
+    const { problems, messages } = await tracedProblems('library', (file, text) => {
+      if (!file.endsWith('.test.ts') || text.includes(`@tc ${FRAMEWORK_TC_ID_PREFIX}`) || !/@tc TC-/u.test(text)) return null;
+      emptied.add(file);
+      return text.replace(/expect/gu, 'noAssert');
+    });
+    expect(emptied.size, '製品の側の id だけを持つ生成テストが無い').toBeGreaterThan(0);
+    expect([...emptied].some((file) => problems.includes(`${file}: A16`)), `${messages.length} 件の指摘に、中身を消した製品の側の id のファイルの A16 が無い`).toBe(true);
   }, 300_000);
 
   // @spec framework-guarantee-catalog @tc TC-FW-GENTRACE-006

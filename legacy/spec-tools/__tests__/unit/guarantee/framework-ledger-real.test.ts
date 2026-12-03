@@ -54,7 +54,10 @@ describe('実物の仕組みの保証台帳', () => {
 
   it('canary(台帳の見張りテスト)と仕組みの根の注釈が過不足なく一致する(製品の台帳が置き場の下を指す宣言は注釈の側に含める)', () => {
     if (ledger.state !== 'loaded') throw new Error('仕組みの台帳を読めていない');
-    const declared = new Set((ledger.model.catalog?.testCases ?? []).map((testCase) => testCase.id));
+    // `generated_role` の行は実装の木に生成されるテストが実現する行で、仕組みの根のテストはその id を持たない(下の個別の見張りが見る)。
+    const rows = ledger.model.catalog?.testCases ?? [];
+    const declared = new Set(rows.filter((testCase) => testCase.generatedRole === undefined).map((testCase) => testCase.id));
+    const generated = rows.filter((testCase) => testCase.generatedRole !== undefined).map((testCase) => testCase.id);
     const product = productLedger();
     const productInRoots = (product?.catalog?.testCases ?? [])
       .filter((testCase) => isUnderFrameworkTestRoots(testCase.implementation.file))
@@ -63,6 +66,7 @@ describe('実物の仕組みの保証台帳', () => {
 
     expect([...annotated].filter((id) => !declared.has(id) && !productInRoots.includes(id))).toEqual([]);
     expect([...declared].filter((id) => !annotated.has(id))).toEqual([]);
+    expect(generated.filter((id) => annotated.has(id)), 'generated_role の行の id を仕組みの根のテストが持っている').toEqual([]);
     // 注釈の本数と宣言の本数も一致する(同じ @tc が 2 本あれば Set では見えない)。
     expect(scan.annotations.filter((annotation) => declared.has(annotation.tcId))).toHaveLength(declared.size);
   });
@@ -77,7 +81,7 @@ describe('実物の仕組みの保証台帳', () => {
   it('見張りテストの宣言は、すべて仕組みの根の置き場の下の、走査で見つかった実在のテストファイルを指す', () => {
     if (ledger.state !== 'loaded') throw new Error('仕組みの台帳を読めていない');
     const files = new Set(scan.testFiles);
-    for (const testCase of ledger.model.catalog?.testCases ?? []) {
+    for (const testCase of (ledger.model.catalog?.testCases ?? []).filter((row) => row.generatedRole === undefined)) {
       expect(isUnderFrameworkTestRoots(testCase.implementation.file), `${testCase.id} の置き場(${FRAMEWORK_TEST_ROOTS.join(' / ')})`).toBe(true);
       expect(files.has(testCase.implementation.file), `${testCase.id} のテストファイルの実在`).toBe(true);
     }

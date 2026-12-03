@@ -107,8 +107,10 @@ describe('配線の見張りテストの注釈', () => {
     const ledger = readFileSync(new URL('../../../../framework/guarantees.md', import.meta.url), 'utf-8');
 
     expect(at).toBeGreaterThan(0);
-    expect(lines[at - 1]?.trim()).toBe('// @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-006');
-    expect(ledger).toContain('  - id: TC-FW-LINTWIRE-006\n');
+    expect(lines[at - 1]?.trim()).toBe('// @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-007');
+    // 生成したテストの id は generated_role の行で宣言する(実装の行にすると、仕組みの根と製品の木の両方に同じ id が現れる)。
+    expect(ledger).toMatch(/- id: TC-FW-LINTWIRE-007\n(?: {4}.*\n)*? {4}generated_role: lint-wiring-test\n/u);
+    expect(ledger).not.toMatch(/- id: TC-FW-LINTWIRE-007\n(?: {4}.*\n)*? {4}implementation:/u);
     expect(text.split('@tc ').length - 1).toBe(1);
   });
 });

@@ -26,6 +26,7 @@ import {
   lintProbe,
   makeScratch,
   missingDist,
+  PRODUCTION_PLACES,
   packList,
 } from '../helpers/lint-layout.js';
 import type { FrameworkPackage, LayoutKind, ProductTree } from '../helpers/lint-layout.js';
@@ -280,7 +281,8 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
       'src/infrastructure/__tests__/probe-door.test.ts',
       'src/infrastructure/__tests__/probe-door-support.ts',
     ];
-    const PRODUCTION_PLACES = ['src/probe/door.ts', 'src/domain/door.ts', 'src/operation/door.ts', 'src/infrastructure/door.ts', 'src/composition/door.ts', 'src/app/door.ts', 'src/components/door.ts'];
+    // 本番の置き場は層の一覧(後段の配置の宣言)から導く。手で挙げた一覧は、層が増えたとき黙って古くなる。
+    expect(PRODUCTION_PLACES.length, '層の一覧が読めていない').toBeGreaterThan(5);
     for (const kind of LAYOUT_KINDS) {
       // 入口の指定子と、入口が指す実体のファイルの全部(src の形は配らないので、チェックアウトの形だけ)を、そのまま引く。置き場の深さで相対の指定子を変える。
       const probesFor = (place: string): string[] => {

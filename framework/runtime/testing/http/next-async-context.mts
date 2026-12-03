@@ -1,3 +1,4 @@
+import '../source-condition.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**

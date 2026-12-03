@@ -1046,7 +1046,7 @@ test_cases:
     type: unit
     covers: [forbidden]
     spec_ids: [framework-guarantee-catalog]
-    implementation: "legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::照らしは exports の全部の鍵を数え、test 条件の無い入口(文字列・types / default・入れ子)も型の入口を解いて照らし、解けない鍵は赤にする(差分点検 fix27 C27-1)"
+    implementation: "legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::照らしは exports の全部の鍵を数え、kaninabe-source 条件の無い入口(文字列・types / default・入れ子)も型の入口を解いて照らし、解けない鍵は赤にする(差分点検 fix27 C27-1)"
   - id: TC-FW-CONNPATH-006
     type: unit
     covers: [forbidden]
@@ -1610,7 +1610,7 @@ test_cases:
 | TC-FW-CONNPATH-002 | unit | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::照らしは生の道を名指し、表の抜け・余り・指し違い・書き方の違い・入口の抜けを赤にする(正しい形は赤にしない)` |
 | TC-FW-CONNPATH-003 | unit | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::期待した誤りの番号の照らしは、別の番号で落ちる行・落ちない行・番号の無い印・印の無い行の誤り・番号のほかの誤りを全部赤にする` |
 | TC-FW-CONNPATH-004 | unit | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::照らしは全部の多重定義と上限の深さまでたどり、上限で読み切れない口は表の理由つきの行が無ければ赤にする(多重定義の 1 本目・4 段目より深い所・auth.admin の作り物・行の有無と形・循環・値だけの型・解けない型・ベンダーの型・どの段の渡す any・クラスの protected の欄)` |
-| TC-FW-CONNPATH-005 | unit | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::照らしは exports の全部の鍵を数え、test 条件の無い入口(文字列・types / default・入れ子)も型の入口を解いて照らし、解けない鍵は赤にする(差分点検 fix27 C27-1)` |
+| TC-FW-CONNPATH-005 | unit | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::照らしは exports の全部の鍵を数え、kaninabe-source 条件の無い入口(文字列・types / default・入れ子)も型の入口を解いて照らし、解けない鍵は赤にする(差分点検 fix27 C27-1)` |
 | TC-FW-CONNPATH-006 | unit | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::型引数を持つ口は、表が書いた型引数の 1 点だけでなく宣言の型(型の引数を制約の上限)でもたどり、上限を解けない条件型は読み切れない(差分点検 fix27 C27-4)` |
 | TC-FW-CONNPATH-007 | unit | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/connection-path-closed.test.ts::宣言の行(置き場#名前)は、その宣言の中の読み切れないものだけを受け、同じ名前の別の宣言・宣言の外の any・行の中の生の道・当たらない行・理由の短い行は赤にする` |
 | TC-FW-SESSIONADMIN-001 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/session-lifecycle.test.ts::一覧は欄を絞って返し(トークンの類は通さない)、ID が UUID の形でなければ RPC を呼ばずに落とす` |

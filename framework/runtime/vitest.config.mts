@@ -9,15 +9,15 @@ import { defineConfig } from "vitest/config";
  * (ADR-0013)。ここは「このパッケージのテストをどう実行するか」だけを持つ。
  */
 export default defineConfig({
-  // **自分のソースを実行する**（`exports` の `test` 条件）。パッケージ名で自分を参照している
+  // **自分のソースを実行する**（`exports` の `kaninabe-source` 条件）。パッケージ名で自分を参照している
   // テストが配布物を読むと、カバレッジが `src/**` に戻らず閾値が掛からない（実測 2.81%）。
   resolve: {
-    conditions: ["test", "module", "node", "development|production"],
+    conditions: ["kaninabe-source", "module", "node", "development|production"],
   },
   // vitest の node 環境は SSR 側の解決を通るので、条件は**両方**に置く（片方だけでは効かない）。
   ssr: {
     resolve: {
-      conditions: ["test", "module", "node", "development|production"],
+      conditions: ["kaninabe-source", "module", "node", "development|production"],
     },
   },
   test: {

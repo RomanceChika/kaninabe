@@ -7,13 +7,13 @@ import { defineConfig } from "vitest/config";
  * 閾値もそこが 1 か所で持つ(`framework/adapters/postgrest/vitest.config.mts` と同じ構え。ADR-0013)。
  */
 export default defineConfig({
-  // **自分のソースを実行する**(`exports` の `test` 条件)。
+  // **自分のソースを実行する**(`exports` の `kaninabe-source` 条件)。
   resolve: {
-    conditions: ["test", "module", "node", "development|production"],
+    conditions: ["kaninabe-source", "module", "node", "development|production"],
   },
   ssr: {
     resolve: {
-      conditions: ["test", "module", "node", "development|production"],
+      conditions: ["kaninabe-source", "module", "node", "development|production"],
     },
   },
   test: {

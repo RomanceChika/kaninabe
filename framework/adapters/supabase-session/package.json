@@ -5,12 +5,12 @@
   "description": "Supabase のセッションをサーバーだけが持つ adapter(cookie の約束・サーバーのクライアント・前段の更新・サインインの開始とログアウトの口)。ブラウザの Supabase クライアントを使わない形(サーバーだけがセッションを持つ形の案 A)。Next.js に依らない。",
   "exports": {
     ".": {
-      "test": "./src/index.ts",
+      "kaninabe-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./cookie-policy": {
-      "test": "./src/cookie-policy.ts",
+      "kaninabe-source": "./src/cookie-policy.ts",
       "types": "./dist/cookie-policy.d.ts",
       "default": "./dist/cookie-policy.js"
     }

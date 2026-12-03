@@ -8,7 +8,7 @@
  * 1. **閉じた表**: 各 adapter の `src/__tests__/public-surface.test.ts` の `export interface PublicSurface` が、入口ごとに口の名前 → 型を
  *    持つ。入口の集合・口の集合は `exports` と入口のモジュールの輸出に両方向で一致する(足したのに表に無い・消したのに表に残るは赤)。
  *    各欄の型は、その入口を名前空間で読んだ `typeof 入口.名前`(値の口)か `入口.名前<…>`(型の口)で、欄の名前と同じ名前を指す。
- *    入口は `exports` の鍵の全部で、`test` 条件の無い入口も型の入口を解いて数え、解けない鍵は赤にする({@link entriesOf})。
+ *    入口は `exports` の鍵の全部で、`kaninabe-source` 条件の無い入口も型の入口を解いて数え、解けない鍵は赤にする({@link entriesOf})。
  * 2. **生の道**: 表の各口の型(と、型引数を持つ口は宣言の型を制約の上限で読んだもの。{@link declaredTypeOf})を、型検査器で**全部の多重定義**の引数と戻り値・構築子・欄・添字まで、上限の深さ
  *    ({@link SURFACE_DEPTH_LIMIT} 段)までたどり、たどった先の各型を規則 `RawPathRule`(`../src/rpc/read-only-client.ts`。「何が生の道か」の
  *    規則の持ち主)に掛ける。当たれば口と住所を名指す(生の `rpc`・`schema`・`from` の書き込みを返す・受け取る口)。
@@ -83,7 +83,7 @@ function compilerOptionsOf(packageDir: string, files: FileOverlay): ts.CompilerO
   const text = read(configFile);
   if (text === undefined) throw new Error(`${configFile} がありません`);
   const parsed = ts.parseJsonConfigFileContent(ts.parseConfigFileTextToJson(configFile, text).config, ts.sys, packageDir);
-  return { ...parsed.options, noEmit: true, incremental: false, customConditions: ['test'] };
+  return { ...parsed.options, noEmit: true, incremental: false, customConditions: ['kaninabe-source'] };
 }
 
 /** 差し替えを読む型検査の道具一式。 */
@@ -149,10 +149,10 @@ function memberProblems(checker: ts.TypeChecker, entry: string, module: ts.Symbo
 }
 
 /**
- * 型の入口を解く条件(型検査器が試験の条件 `customConditions: ['test']` と bundler の解決で当てる条件の全部)。
+ * 型の入口を解く条件(型検査器が試験の条件 `customConditions: ['kaninabe-source']` と bundler の解決で当てる条件の全部)。
  * ほかの条件(`node`・`browser`・`development` など)は型検査器が当てないので、その下の入口は読まない(読めない入口は下で赤にする)。
  */
-const ENTRY_CONDITIONS: ReadonlySet<string> = new Set(['test', 'types', 'import', 'require', 'default']);
+const ENTRY_CONDITIONS: ReadonlySet<string> = new Set(['kaninabe-source', 'types', 'import', 'require', 'default']);
 
 /** 型検査器が型として読むファイル(`.ts` / `.mts` / `.cts` / `.tsx` と、その `.d.ts`)。 */
 const TYPED_FILE = /\.(?:d\.)?[mc]?tsx?$/;
@@ -184,7 +184,7 @@ interface Entries {
 
 /**
  * `exports` の入口の**全部**を数える(fix27 差分点検 C27-1。黙って捨てる鍵を持たない)。
- * 文字列の入口・`{ types, default }`・入れ子の条件も、`test` 条件の入口と同じく型の入口を解いて照らす。`./testing/` の入口も外さない
+ * 文字列の入口・`{ types, default }`・入れ子の条件も、`kaninabe-source` 条件の入口と同じく型の入口を解いて照らす。`./testing/` の入口も外さない
  * (試験の基盤の口も配布の入口なので、表に載せて同じ照らしに掛ける)。`exports` が文字列か条件だけのオブジェクトなら `.` の 1 本である。
  * 解けない鍵(`*` の入口・型のファイルを指さない・ファイルが無い)は赤にする。`null` の鍵は入口を塞ぐ宣言で、口が無いので数えない。
  */

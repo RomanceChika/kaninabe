@@ -25,7 +25,8 @@ export type GeneratedTestRole =
   | 'save-harness-adapter'
   | 'cron-route-test'
   | 'browser-defense-test'
-  | 'paid-entry-test';
+  | 'paid-entry-test'
+  | 'lint-wiring-test';
 
 /** 置き場を決められないときの説明(違反に出る)。 */
 export interface TestPlacementOrigin {
@@ -67,9 +68,9 @@ export function testPlacerOf(
     });
 }
 
-/** キーを持たない役割(`cron-route-test` / `browser-defense-test` / `paid-entry-test`)は、置き場の解決にキーを渡さない(キーの形が `none`)。 */
+/** キーを持たない役割(`cron-route-test` / `browser-defense-test` / `paid-entry-test` / `lint-wiring-test`)は、置き場の解決にキーを渡さない(キーの形が `none`)。 */
 function keyOf(role: GeneratedTestRole, key: string): { readonly key?: string } {
-  return role === 'cron-route-test' || role === 'browser-defense-test' || role === 'paid-entry-test' ? {} : { key };
+  return role === 'cron-route-test' || role === 'browser-defense-test' || role === 'paid-entry-test' || role === 'lint-wiring-test' ? {} : { key };
 }
 
 /**

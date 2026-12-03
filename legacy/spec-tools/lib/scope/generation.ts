@@ -54,8 +54,12 @@ export class GenerationDependencyError extends Error {
   }
 }
 
-/** 持ち主の種類の並び(報告の安定した順)。 */
-const KIND_ORDER: readonly ScopeOwnerKind[] = ['action', 'query', 'screen', 'table', 'usecase', 'scan', 'invariant', 'catalog'];
+
+/** 種類の表(`Record` なので、種類を足して書き忘れると型検査が落ちる。並びは報告の安定した順)。 */
+const KIND_TABLE: Readonly<Record<ScopeOwnerKind, true>> = { action: true, query: true, screen: true, table: true, usecase: true, scan: true, invariant: true, catalog: true };
+
+/** 持ち主の種類の全部(`ScopeOwnerKind` の唯一の一覧。報告の順・全部の種類を要る生成物の印が読む)。 */
+export const KIND_ORDER: readonly ScopeOwnerKind[] = Object.keys(KIND_TABLE) as ScopeOwnerKind[];
 
 /** 検査 ID(頼る辺と、範囲の外の生成物がすでに木にあること)。 */
 const VERIFIER = 'C33';

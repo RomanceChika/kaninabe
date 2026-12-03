@@ -88,6 +88,7 @@ export const LAYOUT_ROLES = [
   'session-refresh',
   'browser-defense-test',
   'paid-entry-test',
+  'lint-wiring-test',
   'platform-op-entry',
   'platform-op-composition',
   'platform-binding',
@@ -121,6 +122,7 @@ export const LAYOUT_ROLES = [
  *   - `cron-route-test` … Cron 起動口の認可の見張りテスト(カタログから 1 枚)。1 つだけ
  *   - `browser-defense-test` … ブラウザ側の守りの配線の見張りテスト(全応答のヘッダの配線・cookie で認証する口の出どころの確認・要求ごとの描画。1 枚)。1 つだけ
  *   - `paid-entry-test` … 有料の口の関門の見張りテスト(未ログイン 401・役なし 403 を実物の口で叩く。1 枚)。1 つだけ
+ *   - `lint-wiring-test` … ESLint の配線の見張りテスト(実効の設定が生成物の表 `sdk-homes.json` / `lint-exceptions.json` / `framework-structure.json` のとおりか。1 枚)。1 つだけ
  *
  * 操作・保存点の入口と組み立ての根(部品化 ③-c4a。**キーの形も持ち主の生成器も違うので役割を分けた**。`composition-root`(受信の配線。キーは連携 ID)に
  * 操作・保存点の分の変種を足す形にすると、契約が「(種別, キー)」の 2 段のキーを持つことになる。③-c2 / ③-c3 と同じ判断):
@@ -221,6 +223,7 @@ export const LAYOUT_ROLE_MIN: Readonly<Record<LayoutRole, 0 | 1>> = {
   'session-refresh': 0,
   'browser-defense-test': 1,
   'paid-entry-test': 1,
+  'lint-wiring-test': 1,
   'platform-op-entry': 0,
   'platform-op-composition': 0,
   'platform-binding': 0,

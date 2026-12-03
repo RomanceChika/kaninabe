@@ -92,7 +92,8 @@ export const TEST_AXIS_POLICIES = [
   // 外部の SDK は宣言した置き場の分類からだけ許す(B9-4)ので、テストの軸の緩和をここに 1 本置く(本番コードには効かない)。
   {
     from: { file: { categories: "infrastructure-test-support" } },
-    allow: CORE_AND_NON_FRAMEWORK_EXTERNAL,
+    // 規則の置き場(`@kaninabe/lint-config/wiring`)も引ける: 生成される配線の見張りテスト(`generated/lint-wiring.unit.test.ts`)が、ESLint の実効の設定を表と突き合わせる。
+    allow: [...CORE_AND_NON_FRAMEWORK_EXTERNAL, { to: { element: { type: LINT_CONFIG_ELEMENT } } }],
   },
 
   // --- ブラウザ側の守りの配線の見張りテスト(生成物): 枠の設定と根のレイアウトを読み、リクエスト前段を実物のまま呼ぶ ---

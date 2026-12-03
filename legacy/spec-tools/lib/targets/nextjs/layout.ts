@@ -2,7 +2,7 @@
  * **アプリの枠の後段 Next.js(`role: app_frame`)の置き場の値**(`ProductLayout`)。
  *
  * コアは置き場の**役割**だけを知り(`lib/model/product/layout.ts`)、役割がどのパスに置かれるかは、ここが与える(設計メモ framework-modules §20-2)。
- * 語彙は 39 役割(移すかたまりで足す)。HTTP の入口まわりの 4 つ:
+ * 語彙は 40 役割(移すかたまりで足す)。HTTP の入口まわりの 4 つ:
  *
  * | 役割 | Next.js の置き場 | 基準 |
  * |---|---|---|
@@ -25,7 +25,7 @@
  * | `screen-test` | `app/__screens__/{ファイル名}`(手書きの screenTest) | `source-root` |
  * | `app-icon` | `app/favicon.ico`(Next のテンプレートが置く既定のアイコン。残骸として見張る)。**`design.brand` のアイコンのファイル名の規約もこの役割の持ち主(Next の Metadata Files)が受け持つ**: アイコンは `app/icon.png` または `app/icon.svg`(あれば `favicon.ico` は使われない)・共有用画像は `app/opengraph-image.png`・Apple 用は `app/apple-icon.png`。コアの検査・パーサはこの綴りを持たず、「規約は `app-icon` を与える後段が持つ」と案内する(欄の削除はしない = review-queue §28 ① の答え待ち) | `source-root` |
  *
- * 生成テストの置き場の 9 つ(部品化 ③-c3。**どれも生成器が書く**。基準は `source-root`。層の名前 `operation` / `infrastructure` / `composition` はコアの語で、この値が
+ * 生成テストの置き場(部品化 ③-c3。**どれも生成器が書く**。基準は `source-root`。層の名前 `operation` / `infrastructure` / `composition` はコアの語で、この値が
  * 「どの層の下の `__tests__/generated` に置くか」を持つ。**実 DB で実行する 3 種(`eq-test` / `eq-save-test` / `rls-test`)は逆引き**で、通し実行の走査と余分の検出が置き場の根を引く):
  *
  * | 役割 | Next.js の置き場 |
@@ -41,6 +41,7 @@
  * | `cron-route-test` | `app/api/__tests__/generated/cron-routes.test.ts`(Cron 起動口の認可の見張り。1 枚) |
  * | `browser-defense-test` | ルーティング層の `api/__tests__/generated` の下の `browser-defense.test.ts`(ブラウザ側の守りの配線の見張り。1 枚) |
  * | `paid-entry-test` | ルーティング層の `api/__tests__/generated` の下の `paid-entries.test.ts`(有料の口の関門を実物で叩く見張り。1 枚) |
+ * | `lint-wiring-test` | `infrastructure/__tests__/generated/lint-wiring.unit.test.ts`(ESLint の実効の設定を生成物の表と突き合わせる見張り。1 枚。DB を使わない。`*.unit.test.ts` は `__tests__` の中でもユニットの走りに属し、基盤の層のテストの分類 `infrastructure-test-support` が import を許す) |
  *
  * 操作・保存点の入口と組み立ての根とフォームの 5 つ(部品化 ③-c4a / ③-c4b。**生成器が書く**。基準は `source-root`。**逆引きを持つ**(読む側 = `trace/scan.ts` が走査の根を、置き場の衝突の検査が
  * キーを引く)。`operation-entry` / `operation-composition` は**製品が手で書く `runner: manual` の操作も同じ置き場に居る**(混在)):
@@ -95,7 +96,7 @@
  * この値だけを読む(後段の契約・生成器・検査には届かない。`CLOSURE_BANS`)ので、**後段の契約・生成器・検査は import しない**(型だけ。コアの土台の表も値では読まない — 依存の向きは配置 → 土台の役割)。
  *
  * @oversize 役割の宣言 39 本(6 項目 + 値)と、層と土台の表(18 行)が 1 つの配置の値で、ハンドブックの入口が読む後段のファイルは 2 本に限る(`book-entry-target-files.ts`)ので、
- *   役割も表も別のファイルへ出せない。生成テストの 9 役割と操作・保存点の 5 役割は組み立ての補助(`generatedTestRole` ・`appPartRole`)で 1 役割 10 行ほどに抑えている。
+ *   役割も表も別のファイルへ出せない。生成テストの 10 役割と操作・保存点の 5 役割は組み立ての補助(`generatedTestRole` ・`appPartRole`)で 1 役割 10 行ほどに抑えている。
  * @split-review 値のファイルを役割の群ごと(役割の宣言 / 層と土台の表)に割る案は、ハンドブックの入口が読んでよい後段のファイル(名指しの 2 本)を増やす = 閉包の禁止の表と名指しを変えることになる。
  *   表の行は役割の置き場の綴り(`SAVE_ACTIONS_DIR` ほか)を同じ定数で共有するので、別のファイルにすると定数を公開して 2 枚で追う形になる。割るなら 2 本目の名指しの設計から先にやる。
  */
@@ -131,6 +132,9 @@ const BROWSER_DEFENSE_TESTS_GENERATOR = 'code-browser-defense-tests';
 
 /** 有料の口の関門の見張りテストを書く生成器の ID(同上)。 */
 const PAID_ENTRY_TESTS_GENERATOR = 'code-paid-entry-tests';
+
+/** ESLint の配線の見張りテストの生成器(`generate/render/code-lint-wiring-test.ts`。置き場の配置の `lint-wiring-test` の持ち主)。 */
+const LINT_WIRING_TEST_GENERATOR = 'code-lint-wiring-test';
 
 /** import の起点(`source-root` の `module`)。`@/…` の `@`。**この綴りはここ 1 か所**で、ほかの役割の `module` はここから導く。 */
 const SOURCE_MODULE = '@';
@@ -558,7 +562,7 @@ function generatedTestRole(args: {
   };
 }
 
-/** 生成テストの置き場の 9 役割(キーの形も持ち主も違うので役割を分けた。実 DB で実行する 3 種は逆引きを持つ)。 */
+/** 生成テストの置き場の 10 役割(キーの形も持ち主も違うので役割を分けた。実 DB で実行する 3 種は逆引きを持つ)。 */
 function generatedTestRoles(): Record<string, RoleDecl> {
   const eqDir = testsOf('infrastructure', 'equivalence');
   const saveDir = testsOf('composition', 'equivalence');
@@ -645,6 +649,13 @@ function generatedTestRoles(): Record<string, RoleDecl> {
       readers: ['A6'],
       when: '`source-root` があり、外部連携カタログに有料の口(`spend: paid` の `endpoints`)があるとき(未ログイン 401・役なし 403 で、本文・枠の RPC・有料の宛先に触れずに閉じるかを実物の口で叩く見張り。1 枚)',
       place: () => `${ROUTING_DIR}/api/__tests__/generated/paid-entries.test.ts`,
+    }),
+    'lint-wiring-test': generatedTestRole({
+      key: 'none',
+      generator: LINT_WIRING_TEST_GENERATOR,
+      readers: ['A6'],
+      when: '`source-root` があり、実装の範囲に持ち主が 1 つでも入るとき(`implemented` の宣言が無い製品は常に。ESLint の実効の設定が生成物の表のとおりに配線されているかの見張り。SDK の表が空でも出す。1 枚)',
+      place: () => testsOf(INFRASTRUCTURE_LAYER, 'lint-wiring.unit.test.ts'),
     }),
   };
 }

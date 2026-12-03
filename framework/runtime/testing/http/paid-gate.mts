@@ -14,8 +14,8 @@
  *   1. **偽の後段**(`installFakeBackend`)… グローバルの `fetch` を差し替え、認証基盤と DB の口を**道の形で**答える。
  *      利用者の取得(`/auth/v1/user`)はログインしている人を返し、表の読み取り(`/rest/v1/{表}` の GET)は**行が 0 本**と答える
  *      (行の無い人はどの役の条件も満たさない = 役を持たない人)。RPC(`/rest/v1/rpc/{名前}`)・書き込み・ほかの宛先(有料の連携)は記録して拒む
- *   2. **要求の文脈**(`runInNextRequestContext`)… 認証は `next/headers` の `cookies()` を読むので、Next.js が要求ごとに作る文脈を最小の形で作る
- *      (非公開の内部モジュールに依る。依存はこのファイルに閉じる)
+ *   2. **要求の文脈**(`runInNextRequestContext`。`./next-request-context.mts`)… 認証は `next/headers` の `cookies()` を読むので、Next.js が要求ごとに作る文脈を最小の形で作る
+ *      (非公開の内部モジュールに依る。依存はそのファイルに閉じる)
  *   3. **ログインのセッション**(`sessionCookieHeader`)… cookie の値はセッションの adapter が読む形(`base64-` + base64url(JSON))。
  *      アクセストークンは偽物で、利用者の取得は偽の後段が答える
  *   4. **判定**(`gateLeaks`)… 状態・応答の本文(固定の語)・本文を読んだか・RPC / 書き込み / ほかの宛先に触れたかを並べる純関数
@@ -24,6 +24,8 @@
  * 限界: `fetch` を通らない外への呼び出しは観測しない。役の判定が「行が無くても立つ」役(既定のログインロールで行の条件が無い)には 403 の観測は使えない
  * (生成器がその役を名指しで外す)。
  */
+
+import { runInNextRequestContext } from './next-request-context.mjs';
 
 /** 偽の後段の環境変数(接続先と公開の鍵。どこにもつながらない。`local-supabase.mts` の `applyEnv` と同じ名前)。 */
 export const FAKE_BACKEND_ENV: Readonly<Record<string, string>> = {
@@ -154,7 +156,7 @@ const MAX_CHUNK_SIZE = 3180;
  *
  * @param cookieName - セッションの cookie の名前(セッションの adapter の約束。生成器が写す)
  * @param userId - 人の ID
- * @returns `name=value` の並び(`runInNextRequestContext` にそのまま渡す)
+ * @returns `name=value` の並び(`runInNextRequestContext` の `cookieHeader` にそのまま渡す)
  */
 export function sessionCookieHeader(cookieName: string, userId: string = FAKE_SIGNED_IN_USER_ID): string {
   const now = Math.floor(Date.now() / 1000);
@@ -164,63 +166,6 @@ export function sessionCookieHeader(cookieName: string, userId: string = FAKE_SI
   const chunks: string[] = [];
   for (let index = 0; index * MAX_CHUNK_SIZE < value.length; index += 1) chunks.push(`${cookieName}.${String(index)}=${value.slice(index * MAX_CHUNK_SIZE, (index + 1) * MAX_CHUNK_SIZE)}`);
   return chunks.join('; ');
-}
-
-/** Next.js の要求単位の文脈を作る部品(非公開の内部モジュール。型を持たないので、使う形だけを書く)。 */
-interface RequestStores {
-  readonly workAsyncStorage: { run<T>(store: unknown, callback: () => T): T };
-  readonly workUnitAsyncStorage: { run<T>(store: unknown, callback: () => T): T };
-  readonly RequestCookies: new (headers: Headers) => unknown;
-  readonly RequestCookiesAdapter: { seal(cookies: unknown): unknown };
-  readonly HeadersAdapter: { seal(headers: Headers): unknown };
-}
-
-/** 内部モジュールの指定子(変数に置くのは、型検査が内部の型に依らないため)。 */
-const NEXT_INTERNALS = {
-  work: 'next/dist/server/app-render/work-async-storage.external.js',
-  workUnit: 'next/dist/server/app-render/work-unit-async-storage.external.js',
-  cookies: 'next/dist/server/web/spec-extension/cookies.js',
-  requestCookies: 'next/dist/server/web/spec-extension/adapters/request-cookies.js',
-  headers: 'next/dist/server/web/spec-extension/adapters/headers.js',
-} as const;
-
-/** 内部モジュールを読む(動的 import。`globalThis.AsyncLocalStorage` の注入より前に評価させない)。 */
-async function loadRequestStores(): Promise<RequestStores> {
-  const load = (specifier: string): Promise<Record<string, unknown>> => import(/* @vite-ignore */ specifier) as Promise<Record<string, unknown>>;
-  const [work, workUnit, cookies, requestCookies, headers] = await Promise.all([NEXT_INTERNALS.work, NEXT_INTERNALS.workUnit, NEXT_INTERNALS.cookies, NEXT_INTERNALS.requestCookies, NEXT_INTERNALS.headers].map(load));
-  const pick = <T,>(module: Record<string, unknown> | undefined, name: string): T => module?.[name] as T;
-  return {
-    workAsyncStorage: pick(work, 'workAsyncStorage'),
-    workUnitAsyncStorage: pick(workUnit, 'workUnitAsyncStorage'),
-    RequestCookies: pick(cookies, 'RequestCookies'),
-    RequestCookiesAdapter: pick(requestCookies, 'RequestCookiesAdapter'),
-    HeadersAdapter: pick(headers, 'HeadersAdapter'),
-  };
-}
-
-/**
- * 与えた cookie が読める Next.js の要求の文脈の中で、非同期関数を 1 つ実行する(`cookies()` / `headers()` が実リクエストと同じように動く)。
- *
- * @param cookieHeader - `name=value; …` の Cookie ヘッダ(空文字 = cookie なし = 未ログイン)
- * @param fn - 文脈の中で実行する処理
- * @returns `fn` の戻り値
- */
-export async function runInNextRequestContext<T>(cookieHeader: string, fn: () => Promise<T>): Promise<T> {
-  const stores = await loadRequestStores();
-  const headers = new Headers();
-  if (cookieHeader !== '') headers.set('cookie', cookieHeader);
-  headers.set('x-request-id', 'paid-gate-request');
-  const requestCookies = new stores.RequestCookies(headers);
-  const workStore = { route: '/__paid-gate__', page: '/__paid-gate__', isStaticGeneration: false, forceStatic: false, dynamicShouldError: false };
-  const workUnitStore = {
-    type: 'request' as const,
-    phase: 'action' as const,
-    headers: stores.HeadersAdapter.seal(headers),
-    cookies: requestCookies,
-    userspaceMutableCookies: stores.RequestCookiesAdapter.seal(requestCookies),
-    url: { pathname: workStore.route, search: '' },
-  };
-  return stores.workAsyncStorage.run(workStore, () => stores.workUnitAsyncStorage.run(workUnitStore, fn));
 }
 
 /** 関門の 1 回の観測。 */
@@ -251,7 +196,9 @@ export async function observeGate(handler: (request: Request) => unknown, reques
   let result: unknown;
   let thrown: string | null = null;
   try {
-    result = await runInNextRequestContext(cookieHeader, async () => handler(request));
+    const ran = await runInNextRequestContext({ cookieHeader }, async () => handler(request));
+    result = ran.value;
+    if (ran.redirect !== null) thrown = `redirect:${ran.redirect}`;
   } catch (error) {
     thrown = error instanceof Error ? error.message : String(error);
   }

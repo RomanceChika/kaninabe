@@ -46,7 +46,7 @@ const FAKE_DIR = fakeDirOf('postgrest');
 function fakeAdapter(index: string, table: string, extraExports: Readonly<Record<string, unknown>> = {}, host = 'postgrest'): Readonly<Record<string, string>> {
   const dir = fakeDirOf(host);
   return {
-    [join(dir, 'package.json')]: JSON.stringify({ name: '@kaninabe/fake', exports: { '.': { test: './src/index.ts' }, ...extraExports } }),
+    [join(dir, 'package.json')]: JSON.stringify({ name: '@kaninabe/fake', exports: { '.': { 'kaninabe-source': './src/index.ts' }, ...extraExports } }),
     [join(dir, 'tsconfig.json')]: readFileSync(join(ADAPTERS_ROOT, host, 'tsconfig.json'), 'utf8'),
     [join(dir, 'src/index.ts')]: index,
     [join(dir, SURFACE_TABLE)]: table,
@@ -272,7 +272,7 @@ describe('接続層の道は 1 つ(adapter の公開の口の閉じた照らし)
     expect(closedSurfaceProblems({ packageDir: FAKE_DIR, files: fakeAdapter(`${CLEAN_INDEX}export type Other = number;\n`, misnamed) })).toEqual(['.: 表の Other は別の口 Shape を指す']);
     const wrongForm = CLEAN_TABLE.replace('typeof Root.LIMIT', 'Root.Shape');
     expect(closedSurfaceProblems({ packageDir: FAKE_DIR, files: fakeAdapter(CLEAN_INDEX, wrongForm) })).toEqual(['.: 表の LIMIT は別の口 Shape を指す', '.: 表の LIMIT は値の口なので typeof で書く']);
-    const missingEntry = fakeAdapter(CLEAN_INDEX, CLEAN_TABLE, { './more': { test: './src/index.ts' } });
+    const missingEntry = fakeAdapter(CLEAN_INDEX, CLEAN_TABLE, { './more': { 'kaninabe-source': './src/index.ts' } });
     expect(closedSurfaceProblems({ packageDir: FAKE_DIR, files: missingEntry })).toEqual(['入口: 口 ./more が表に載っていない']);
     const noTable = fakeAdapter(CLEAN_INDEX, CLEAN_TABLE);
     expect(closedSurfaceProblems({ packageDir: FAKE_DIR, tableFile: join(FAKE_DIR, 'src/__tests__/elsewhere.ts'), files: noTable })).toEqual([`閉じた表 ${join(FAKE_DIR, 'src/__tests__/elsewhere.ts')} がありません`]);
@@ -293,13 +293,13 @@ describe('接続層の道は 1 つ(adapter の公開の口の閉じた照らし)
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-CONNPATH-005
-  it('照らしは exports の全部の鍵を数え、test 条件の無い入口(文字列・types / default・入れ子)も型の入口を解いて照らし、解けない鍵は赤にする(差分点検 fix27 C27-1)', () => {
+  it('照らしは exports の全部の鍵を数え、kaninabe-source 条件の無い入口(文字列・types / default・入れ子)も型の入口を解いて照らし、解けない鍵は赤にする(差分点検 fix27 C27-1)', () => {
     const raw = 'interface R { rpc(n: string): Promise<unknown> }\nexport declare function createRaw(): R;\n';
     const run = (entry: unknown, table = CLEAN_TABLE): string[] => closedSurfaceProblems({ packageDir: FAKE_DIR, files: { ...fakeAdapter(CLEAN_INDEX, table, { './raw': entry }), [join(FAKE_DIR, 'src/raw.ts')]: raw } });
     const forms: readonly (readonly [string, unknown])[] = [
       ['文字列の入口', './src/raw.ts'],
       ['types と default だけ', { types: './src/raw.ts', default: './src/raw.ts' }],
-      ['入れ子の条件', { import: { test: './src/raw.ts', default: './dist/raw.js' } }],
+      ['入れ子の条件', { import: { 'kaninabe-source': './src/raw.ts', default: './dist/raw.js' } }],
       ['require だけ', { require: './src/raw.ts' }],
     ];
     const rawTable = CLEAN_TABLE.replace(ROOT_IMPORT, `${ROOT_IMPORT}\n${typeImport('* as Raw', ['..', 'raw'].join('/'))}`).replace('  };\n}\n', '  };\n  \'./raw\': {\n    createRaw: typeof Raw.createRaw;\n  };\n}\n');

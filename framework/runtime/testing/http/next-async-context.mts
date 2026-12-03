@@ -1,3 +1,4 @@
+import '../source-condition.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**
@@ -8,6 +9,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * テストファイル自身の import より先に評価される setupFiles で 1 度だけ注入する(統合テストの `../local/setup-env.mts` と同じ 1 行。
  * こちらはローカルの DB に触れないので、ユニットテストに置ける)。既定で未設定のグローバルに Node 本来の実装を入れるだけで、ほかのテストの挙動は変えない。
  *
- * 使うのは有料の口の関門の見張りテスト(`./paid-gate.mts` の `runInNextRequestContext`)である。
+ * 使うのは `./next-request-context.mts` の `runInNextRequestContext`(有料の口の関門の見張りも同じ入口を通る)である。
  */
 (globalThis as { AsyncLocalStorage?: typeof AsyncLocalStorage }).AsyncLocalStorage ??= AsyncLocalStorage;

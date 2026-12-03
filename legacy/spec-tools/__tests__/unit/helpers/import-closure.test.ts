@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutModule, layoutPath } from '../../../lib/model/product/layout.js';
 import { TEST_LAYOUT } from '../../helpers/platform.js';
-import { FRAMEWORK_PACKAGES, importClosure, importSpecifiers, matchEmitted, THIRD_PARTY_ALLOWLIST } from '../../helpers/import-closure.js';
+import { FRAMEWORK_PACKAGES, importClosure, importSpecifiers, lintWiringTestAllowance, matchEmitted, THIRD_PARTY_ALLOWLIST } from '../../helpers/import-closure.js';
 
 /** 別名の綴りと土台の置き場は配置から引く(綴りを書かない)。 */
 const ALIAS = layoutModule(TEST_LAYOUT, 'source-root') ?? '';
@@ -166,6 +166,24 @@ describe('importClosure: 裸のパッケージ', () => {
 
   it('仕組みの実行時パッケージの表は閉じた定数', () => {
     expect([...FRAMEWORK_PACKAGES].sort()).toEqual(['@kaninabe/adapter-postgrest', '@kaninabe/adapter-supabase-session', '@kaninabe/runtime']);
+  });
+
+  it('配線の見張りテスト 1 枚だけが eslint と @kaninabe/lint-config を import でき、ほかの生成物が import すれば未知として返る', () => {
+    const wiring = [...lintWiringTestAllowance(TEST_LAYOUT, 'app').keys()];
+    const source = "import { ESLint } from 'eslint';\nimport { x } from '@kaninabe/lint-config/wiring';";
+    const emitted = new Map<string, string>([
+      [wiring[0] ?? '', source],
+      [`${ALIAS_ROOT}/composition/loan/checkout.ts`, source],
+    ]);
+
+    const closure = importClosure(emitted, { ...OPTIONS, perFilePackages: lintWiringTestAllowance(TEST_LAYOUT, 'app') });
+
+    expect(wiring).toHaveLength(1);
+    expect(closure.unknownPackages.map((edge) => [edge.from, edge.specifier])).toEqual([
+      [`${ALIAS_ROOT}/composition/loan/checkout.ts`, 'eslint'],
+      [`${ALIAS_ROOT}/composition/loan/checkout.ts`, '@kaninabe/lint-config/wiring'],
+    ]);
+    expect(importClosure(emitted, OPTIONS).unknownPackages.filter((edge) => edge.from === wiring[0])).toHaveLength(2);
   });
 
   it('許可表に無い裸のパッケージは未知として返す(名前空間つきも)', () => {

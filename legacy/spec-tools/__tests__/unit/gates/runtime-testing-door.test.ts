@@ -7,12 +7,12 @@ import { detectRepoRoot } from '../../../lib/io/paths.js';
  * **実行時パッケージのテスト用の口(`./testing/*`)は、テストだけが引け、配布物だけで閉じる。**
  *
  * 識別を封じる関数は本番のコードから作れてはならないので、テストが識別を作る口(`@kaninabe/runtime/testing/identity`)は
- * 実行条件で 2 つの実体に分かれる: テスト(`test` 条件)はソース、利用側の型検査と実行(`types` / `default`)は配布物。
+ * 実行条件で 2 つの実体に分かれる: テスト(`kaninabe-source` 条件)はソース、利用側の型検査と実行(`types` / `default`)は配布物。
  * ここは、その口が配布物の外へ手を伸ばさないことを見る。
  *
  *   1. `testing/**` の TypeScript / JavaScript(`.mts` `.ts` `.mjs` `.js` など全部)の相対 import は、すべて `testing/` の中に着く(パッケージは `dist` と `testing` だけを配る。
  *      `../../src` へ伸びる import は、製品で読み込みに失敗する。`check:exports` は `.mts` の実体の有無しか見ない)
- *   2. `./testing/identity` は条件つきの口: `test` はソース、`types` / `default` は配布物。ソースを直に指す `./testing/*` は他に無い
+ *   2. `./testing/identity` は条件つきの口: `kaninabe-source` はソース、`types` / `default` は配布物。ソースを直に指す `./testing/*` は他に無い
  *
  * 本番のコードがこの口を引けないことは、境界のプラグインの分類ではなく、自作規則 `layer/no-wire-identity-keys` が見る
  * (口の指定と、最後の 2 区切りが `testing/testing-seal` の相対 import が赤。`no-wire-identity-keys.test.ts`)。
@@ -62,9 +62,9 @@ describe('testing/** は配布物の外へ手を伸ばさない', () => {
 describe('./testing/identity は条件つきの口', () => {
   const pkg = JSON.parse(readFileSync(join(runtimeDir, 'package.json'), 'utf8')) as { readonly exports: Readonly<Record<string, unknown>> };
 
-  it('test はソースの封じる口・types と default は配布物。口の実体は testing/identity/ には無い', () => {
+  it('kaninabe-source はソースの封じる口・types と default は配布物。口の実体は testing/identity/ には無い', () => {
     expect(pkg.exports['./testing/identity']).toStrictEqual({
-      test: './src/testing/testing-seal.ts',
+      'kaninabe-source': './src/testing/testing-seal.ts',
       types: './dist/testing/testing-seal.d.ts',
       default: './dist/testing/testing-seal.js',
     });

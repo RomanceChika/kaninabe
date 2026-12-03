@@ -85,6 +85,7 @@ import { externalBodyGenerator } from '../generate/render/external-body.js';
 import { actionAttributesGenerator } from '../generate/render/code-action-attributes.js';
 import { lintExceptionsGenerator } from '../generate/render/code-lint-exceptions.js';
 import { sdkHomesGenerator } from '../generate/render/code-sdk-homes.js';
+import { lintWiringTestGenerator } from '../generate/render/code-lint-wiring-test.js';
 import { structureExpectationsGenerator } from '../generate/render/code-structure-expectations.js';
 import { usecasesGenerator } from '../generate/render/code-usecases.js';
 import { usecaseRpcGenerator } from '../generate/render/code-usecase-rpc.js';
@@ -193,6 +194,7 @@ export const CORE_GENERATORS: readonly DocGenerator[] = [
   actionAttributesGenerator,
   lintExceptionsGenerator,
   sdkHomesGenerator,
+  lintWiringTestGenerator,
   structureExpectationsGenerator,
   usecasesGenerator,
   usecaseRpcGenerator,

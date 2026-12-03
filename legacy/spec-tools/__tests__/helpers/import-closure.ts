@@ -16,6 +16,8 @@
 import { builtinModules } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
+import type { ProductLayout } from '../../lib/model/product/layout.js';
+import { testPlacerOf } from '../../lib/generate/render/test-placement.js';
 
 /** 生成物が import してよい第三者のパッケージ(パッケージ名の完全一致。`next/navigation` のような部分パスは名前で見る)。 */
 export const THIRD_PARTY_ALLOWLIST: readonly string[] = ['next', 'react', 'vitest', 'zod', 'pg', 'server-only'];
@@ -50,6 +52,24 @@ export interface ImportClosureOptions {
   readonly aliasModule: string;
   /** 別名の指す土台の置き場(`layoutPath(layout, appRoot, 'source-root')`。リポジトリルート相対)。 */
   readonly aliasRoot: string;
+  /**
+   * 特定の 1 file にだけ許す第三者のパッケージ(出した file の path → パッケージ名の完全一致)。広げる理由は 1 file ごとに添える。
+   * 全部の生成物に広げる表(`THIRD_PARTY_ALLOWLIST`)とは別で、ここに無い file が同じ名前を import すれば未知として返る。
+   */
+  readonly perFilePackages?: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * 生成した ESLint の配線の見張りテスト 1 枚にだけ許すパッケージ(置き場は配置の役割 `lint-wiring-test` から引く)。
+ * `eslint` は実効の設定を問うために、`@kaninabe/lint-config` は配線の組み立てを読むために要る。ほかの生成物には許さない。
+ *
+ * @param layout 生成の文脈の配置
+ * @param appRoot 実装の木の根(無ければ空)
+ * @returns 出した file の path → 許すパッケージ名
+ */
+export function lintWiringTestAllowance(layout: ProductLayout, appRoot: string | null): ReadonlyMap<string, readonly string[]> {
+  const place = testPlacerOf(layout, { app: appRoot }, 'lint-wiring-test', { what: 'ESLint の配線の見張りテスト', location: { file: 'legacy/spec-tools/__tests__/helpers/import-closure.ts' } });
+  return place === null ? new Map() : new Map([[place(''), ['eslint', '@kaninabe/lint-config']]]);
 }
 
 /** 読む file の拡張子(これ以外は import を持たない = css・json など)。 */
@@ -75,11 +95,12 @@ function packageNameOf(specifier: string): string {
 }
 
 /** 通してよい裸のパッケージか(組み込み・仕組みの実行時・許可表)。 */
-function bareAllowed(specifier: string): boolean {
+function bareAllowed(specifier: string, from: string, perFile: ReadonlyMap<string, readonly string[]> | undefined): boolean {
   if (specifier.startsWith('node:')) return true;
   const name = packageNameOf(specifier);
   if (builtinModules.includes(name)) return true;
   if (THIRD_PARTY_ALLOWLIST.includes(name) || FRAMEWORK_PACKAGES.includes(name)) return true;
+  if (perFile?.get(from)?.includes(name) === true) return true;
   return THIRD_PARTY_ALLOWED_SCOPES.some((scope) => name.startsWith(`${scope}/`));
 }
 
@@ -122,7 +143,7 @@ export function importClosure(emitted: ReadonlyMap<string, string>, options: Imp
           ? path.posix.normalize(path.posix.join(options.aliasRoot, specifier.slice(alias.length)))
           : null;
       if (base === null) {
-        if (!bareAllowed(specifier)) unknownPackages.push({ from, specifier, resolved: null });
+        if (!bareAllowed(specifier, from, options.perFilePackages)) unknownPackages.push({ from, specifier, resolved: null });
         continue;
       }
       const resolved = matchEmitted(base, known);

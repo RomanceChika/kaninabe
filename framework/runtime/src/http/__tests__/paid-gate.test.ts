@@ -16,9 +16,9 @@ import {
   gateLeaks,
   installFakeBackend,
   observeGate,
-  runInNextRequestContext,
   sessionCookieHeader,
 } from '@kaninabe/runtime/testing/http/paid-gate';
+import { runInNextRequestContext } from '@kaninabe/runtime/testing/http/next-request-context';
 import type { BackendCall, FakeBackend, GateObservation } from '@kaninabe/runtime/testing/http/paid-gate';
 import type { AuthorizeOutcome } from '../paid-entry';
 import { runPaidEntry } from '../paid-entry';
@@ -155,8 +155,8 @@ describe('偽の後段と要求の文脈で、実物の口を叩く', () => {
 
   it('要求の文脈の中では cookie が読め、外では読めない', async () => {
     backend = installFakeBackend();
-    expect(await runInNextRequestContext(sessionCookieHeader(COOKIE), sessionUserId)).toBe(FAKE_SIGNED_IN_USER_ID);
-    expect(await runInNextRequestContext('', sessionUserId)).toBeNull();
+    expect((await runInNextRequestContext({ cookieHeader: sessionCookieHeader(COOKIE) }, sessionUserId)).value).toBe(FAKE_SIGNED_IN_USER_ID);
+    expect((await runInNextRequestContext({ cookieHeader: '' }, sessionUserId)).value).toBeNull();
     await expect(sessionUserId()).rejects.toThrow();
   });
 

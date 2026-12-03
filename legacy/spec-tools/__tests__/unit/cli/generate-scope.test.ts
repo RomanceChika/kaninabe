@@ -34,6 +34,8 @@ const NAMES = ['hold-cancel-action', 'screen-item-list', 'table-items', 'usecase
 
 /** 範囲の外の操作の生成物(入口)。`[]` では出ない。 */
 const OUT_ENTRY = 'app/src/app/_actions/hold/cancel.ts';
+/** ESLint の配線の見張りテスト(範囲に持ち主が 1 つでも入るときだけ出る)。 */
+const LINT_WIRING_TEST = 'app/src/infrastructure/__tests__/generated/lint-wiring.unit.test.ts';
 
 /** 範囲の外の持ち主(表 table-loans)の生成テスト。ハンドブックの本が写す木の状態には現れない(植えても `--check` の鮮度は動かない)。 */
 const BOOK_BLIND_FILE = 'app/src/infrastructure/__tests__/generated/rls/loans.rls.test.ts';
@@ -82,6 +84,7 @@ describe('implemented: [] の generate', () => {
 
       expect(run.status, run.stderr).toBe(0);
       expect(outsideGenerated(root)).toEqual([]);
+      expect(filesOf(root)).not.toContain(LINT_WIRING_TEST);
       expect(filesOf(root).some((file) => file.startsWith('app/src/domain/generated/'))).toBe(true);
       expect(filesOf(root).some((file) => file.startsWith('supabase/migrations/'))).toBe(true);
       const lines = summaryLines(run.stdout);
@@ -110,6 +113,7 @@ describe('implemented: [] の generate', () => {
       const outside = outsideGenerated(root);
       expect(outside).toContain(OUT_ENTRY);
       expect(outside).toContain('app/src/composition/hold/cancel.ts');
+      expect(filesOf(root)).toContain(LINT_WIRING_TEST);
       expect(outside.filter((file) => /\/(?:create|collect|prepare)\.ts$/u.test(file) && file.includes('/hold/'))).toEqual([]);
       expect(outside.some((file) => file.includes('/item/') || file.includes('/loan/'))).toBe(false);
       expect(summaryLines(run.stdout)).toHaveLength(1);

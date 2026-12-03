@@ -9,7 +9,7 @@
  *   4. 封じるときの値の検査(実行者 ID・ロール・認証の強さ)。封じる口と開ける口は、パッケージの口の外へ漏れない
  *
  * 封じる関数(`sealIdentity`)はパッケージの本番の口に出ない。このテストはソースの相対パスで読む。テストが識別を作る口は
- * `@kaninabe/runtime/testing/identity`(`test` 条件はソース・利用側は配布物。実体は 1 つの世界に 1 つ)の 1 本だけである。
+ * `@kaninabe/runtime/testing/identity`(`kaninabe-source` 条件はソース・利用側は配布物。実体は 1 つの世界に 1 つ)の 1 本だけである。
  */
 
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
@@ -36,7 +36,7 @@ function openForged(value: unknown): OpenedIdentity {
 /**
  * ソースの口で封じた識別を、パッケージの口の型として扱う。
  *
- * 封じる関数はソースの相対パスで読み、開ける口はパッケージの口(`test` 条件ではソースに解ける)から読む。実行時は同じモジュールのインスタンスで、
+ * 封じる関数はソースの相対パスで読み、開ける口はパッケージの口(`kaninabe-source` 条件ではソースに解ける)から読む。実行時は同じモジュールのインスタンスで、
  * 型は配布物の宣言とソースで封の記号が別の宣言になるので、この 1 か所で型の世界を合わせる。
  */
 function asPublic(identity: unknown): WireIdentity {

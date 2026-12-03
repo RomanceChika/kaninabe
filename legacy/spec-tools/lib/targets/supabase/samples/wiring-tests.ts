@@ -87,6 +87,9 @@ export function kindOutcomes(reportText: string, kindOf: (file: string) => strin
   return new Map([...out].map(([kind, entry]) => [kind, { passed: entry.passed, failed: entry.failed, missing: [...entry.missing].sort(), broken: entry.broken.sort() }]));
 }
 
+/** 題材の木に ESLint の設定が要る試験の生成器(題材の木は設定を持たない。表では lint の段の行で、配線の段では回さない)。 */
+const LINT_STAGE_KINDS: readonly string[] = ['code-lint-wiring-test'];
+
 /**
  * 実 DB の要らない生成した試験(実 DB に当てる 3 種の置き場の外にある `*.test.ts`)。
  *
@@ -97,7 +100,8 @@ export function kindOutcomes(reportText: string, kindOf: (file: string) => strin
  */
 export function wiringTestFiles(generatedBy: ReadonlyMap<string, string>, roots: ProductRoots, layout: ProductLayout): readonly string[] {
   const dbDirs = generatedTestDirs(layout, roots, [...EQUIVALENCE_TEST_ROLES, ...RLS_TEST_ROLES]);
-  return [...generatedBy.keys()].filter((file) => /\.test\.tsx?$/.test(file) && !dbDirs.some((dir) => file.startsWith(dir))).sort();
+  const tests = [...generatedBy].filter(([file, kind]) => /\.test\.tsx?$/.test(file) && !dbDirs.some((dir) => file.startsWith(dir)) && !LINT_STAGE_KINDS.includes(kind));
+  return tests.map(([file]) => file).sort();
 }
 
 /** import の指定子(`from '…'`・`import('…')`・副作用の import)。 */

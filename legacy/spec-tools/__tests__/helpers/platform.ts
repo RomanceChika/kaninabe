@@ -233,6 +233,7 @@ export const FOREIGN_LAYOUT: ProductLayout = {
   'cron-route-test': { ...(NEXTJS_LAYOUT['cron-route-test'] ?? failMissing()), place: () => 'checks/cron/all_routes.check.ts' },
   'browser-defense-test': { ...(NEXTJS_LAYOUT['browser-defense-test'] ?? failMissing()), place: () => 'checks/browser/defense.check.ts' },
   'paid-entry-test': { ...(NEXTJS_LAYOUT['paid-entry-test'] ?? failMissing()), place: () => 'checks/browser/paid_gate.check.ts' },
+  'lint-wiring-test': { ...(NEXTJS_LAYOUT['lint-wiring-test'] ?? failMissing()), place: () => 'checks/lint/lint_wiring.check.ts' },
   'operation-entry': {
     ...(NEXTJS_LAYOUT['operation-entry'] ?? failMissing()),
     place: (op) => `handlers/ops/${op.replace('.', '__')}.action.ts`,

@@ -90,6 +90,11 @@ describe('wiringTestFiles と kindOfPath', () => {
     expect(wiringTestFiles(generatedBy, ROOTS, TEST_LAYOUT)).toEqual(['app/src/app/api/__tests__/generated/browser-defense.test.ts', 'app/src/operation/__tests__/generated/a/b.test.ts']);
   });
 
+  it('題材の木に設定が要る lint の段の試験(配線の見張り)は配線の段で回さない', () => {
+    const withLint = new Map([...generatedBy, ['app/src/infrastructure/__tests__/generated/lint-wiring.unit.test.ts', 'code-lint-wiring-test']]);
+    expect(wiringTestFiles(withLint, ROOTS, TEST_LAYOUT)).toEqual(wiringTestFiles(generatedBy, ROOTS, TEST_LAYOUT));
+  });
+
   it('報告の絶対パスを末尾で生成物に照らす', () => {
     const kindOf = kindOfPath(generatedBy);
     expect(kindOf('/private/var/t/app/src/operation/__tests__/generated/a/b.test.ts')).toBe('op');

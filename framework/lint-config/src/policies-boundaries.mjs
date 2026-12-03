@@ -216,15 +216,3 @@ export const BOUNDARY_POLICIES = [
   // --- テストの軸の緩和(テストランナー・ハーネス・規則の単体テスト・静的走査。policies-boundaries-tests.mjs) ---
   ...TEST_AXIS_POLICIES,
 ];
-
-/**
- * 製品の `boundaries/dependencies` に渡す設定の本体(`rules: { "boundaries/dependencies": ["error", BOUNDARY_RULE_OPTIONS] }`)。
- *
- * **`checkAllOrigins: true` が要点である**: 外すと、コピーで入れた仕組み(外部モジュールとして解決される)は検査の対象に入らない。
- * 製品が自分で組むと落とせてしまうので、ポリシーと同じ形で配る。
- */
-export const BOUNDARY_RULE_OPTIONS = Object.freeze({
-  default: "disallow",
-  checkAllOrigins: true,
-  policies: BOUNDARY_POLICIES,
-});

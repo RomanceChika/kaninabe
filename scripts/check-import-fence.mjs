@@ -89,7 +89,7 @@ const FORBIDDEN_FROM_FRAMEWORK = ['legacy/', 'scripts/', 'tests/', 'formal/', 's
 const COMPUTED_SPECIFIER_ALLOWED = new Map([
   ['framework/runtime/scripts/build-offline.mjs', 'resolves an installed package name'],
   ['framework/runtime/scripts/check-exports.mjs', 'loads the package entries it checks'],
-  ['framework/runtime/testing/http/paid-gate.mts', 'loads Next.js internal modules by name'],
+  ['framework/runtime/testing/http/next-request-internals.mts', 'loads Next.js internal modules by name'],
 ]);
 const KANINABE_PACKAGE = /^@kaninabe\/([^/]+)/;
 

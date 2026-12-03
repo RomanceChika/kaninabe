@@ -22,6 +22,8 @@ import { compositeFunction, manualFixture, namedTransitionFunction } from '../he
 import { sampleEq } from '../helpers/sample-eq-input.js';
 import type { EqCatalogInput } from '../../lib/world/index.js';
 import { runSampleSystem } from '../samples/harness.js';
+import { SpecReporter } from '../../lib/model/parse-common.js';
+import { parseJobCatalog } from '../../lib/model/job/parse-jobs.js';
 
 const CONVENTION = 'apply_widget_transition';
 const WORLDS = 'app/src/domain/generated/eq-worlds.ts';
@@ -222,4 +224,77 @@ describe('手書きの操作の判定は、宣言が名指す RPC でだけ比�
     expect(library.generatedFiles.get(BOOK) ?? '').toContain(`判定だけ比べる(`);
     expect(library.generatedFiles.get(BOOK) ?? '').toContain(declared.get('loan.return_item') ?? '(結びが読めない)');
   }, 600_000);
+});
+
+/** 読めた行を 1 つ持つ、同一トランザクションの効果のカタログの入力(`rows` は読めた行と読めない行を足す)。 */
+function catalogFrontmatter(rows: readonly unknown[]): Record<string, unknown> {
+  return {
+    doc_type: 'job_spec',
+    scope: 'backend',
+    id: 'job-catalog',
+    vocabulary: {
+      kind: [{ id: 'transaction_effect', in_transaction: true }],
+      on_failure: [{ id: 'not_queued', means: 'never_queued' }],
+    },
+    jobs: rows,
+  };
+}
+
+/** 1 行(同一トランザクションの効果。`realized_by` は widget.send を `rpc` に結ぶ)。 */
+function row(id: string, realizedBy: unknown): Record<string, unknown> {
+  return { id, source: 'outbox', kind: 'transaction_effect', on_failure: 'not_queued', summary: `${id} の説明`, realized_by: realizedBy };
+}
+
+/** 行の並びをローダーと同じ読み方で読み、`widget.send` を手書きの操作にした入力に載せる。 */
+function withParsedCatalog(rows: readonly unknown[]): { readonly input: ReturnType<typeof manualFixture>; readonly unreadRows: number } {
+  const parsed = parseJobCatalog(catalogFrontmatter(rows), new SpecReporter('docs/specs/backend/jobs.md'));
+  return { input: { ...manualFixture({ manual: ['widget.send'] }), jobs: { available: true, catalog: parsed.value } }, unreadRows: parsed.value.unreadRows };
+}
+
+describe('カタログの一部の行が読めていないとき、残った 1 つの名指しだけでは比べない', () => {
+  const GOOD = row('record_send', { 'widget.send': CONVENTION });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-EQMANUAL-019
+  it('読めない行(realized_by の形が違う・realized_by に文字列でない名指しがある・id が不正・行がマッピングでない・jobs がリストでない)があるとき、読めた名指しが 1 つでも、比べず「確かめられない」と言う(生成の一覧にもハンドブックの欄にも)', () => {
+    const control = withParsedCatalog([GOOD]);
+    const lost: readonly (readonly [string, readonly unknown[]])[] = [
+      ['realized_by の形が違う行', [GOOD, row('record_other', {})]],
+      // 名指しの一部だけが読めた行(読めなかった名指しが、同じイベントに別の RPC を名指していたかもしれない)。行ごと落ちて数える。
+      ['realized_by に文字列でない名指しを持つ行', [GOOD, row('record_other', { 'widget.send': ['other_rpc'], 'widget.other': 'other_rpc' })]],
+      ['realized_by のキーが写像を値に持つ行(`<<`)', [GOOD, row('record_other', { '<<': { 'widget.send': 'other_rpc' }, 'widget.other': 'other_rpc' })]],
+      ['id がスネークケースでない行', [GOOD, row('Bad Id', { 'widget.send': 'other_rpc' })]],
+      ['マッピングでない行', [GOOD, 'not a mapping']],
+    ];
+
+    // 対照: 全部の行が読めているときは、同じ名指しで比べる(読めない行があるときだけ変わる)。
+    expect(control.unreadRows).toBe(0);
+    expect(buildOperationPlans(control.input).decisionOnly.map((operation) => operation.plan.rpcName)).toEqual([CONVENTION]);
+
+    expect(lost).toHaveLength(5);
+    for (const [name, rows] of lost) {
+      const { input, unreadRows } = withParsedCatalog(rows);
+
+      expect(unreadRows, `${name}: 読めない行の数`).toBeGreaterThan(0);
+      expect(buildOperationPlans(input).decisionOnly, `${name}: 計画`).toEqual([]);
+      expect(eqCatalog(input).flatMap((entry) => entry.decisionOnly), `${name}: 生成の一覧`).toEqual([]);
+      expect(eqCatalogWithExclusions(input).excluded.map((entry) => [entry.op, entry.stage, entry.message]), `${name}: 除外の一覧`).toEqual([['widget.send', 'binding', EQ_BINDING_WORDS.incomplete]]);
+      expect(columnOf(input).get('widget.send'), `${name}: ハンドブックの欄`).toBe(EQ_COMPARISON_WORDS.notBound(EQ_BINDING_WORDS.incomplete));
+    }
+    // `jobs` がリストでない書き方は、行の数が分からないので、読めない行があるものとして数える。
+    const notList = parseJobCatalog({ ...catalogFrontmatter([GOOD]), jobs: { id: 'record_send' } }, new SpecReporter('docs/specs/backend/jobs.md'));
+
+    expect(notList.value.unreadRows).toBeGreaterThan(0);
+    // 「カタログが丸ごと無い」(TC-FW-EQMANUAL-002)とは別の言い方で言う。
+    expect(EQ_BINDING_WORDS.incomplete).not.toBe(EQ_BINDING_WORDS.undetermined);
+  });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-EQMANUAL-020
+  it('id が重複して落ちた行(先の行が残る)も、読めない行として数え、残った名指しだけでは比べない', () => {
+    // 後ろの行は同じ id で別の RPC を名指しているが、先の行だけが残る(落とした行の中身は分からない)。
+    const { input, unreadRows } = withParsedCatalog([row('record_send', { 'widget.send': CONVENTION }), row('record_send', { 'widget.send': 'other_rpc' })]);
+
+    expect(unreadRows).toBe(1);
+    expect(buildOperationPlans(input).decisionOnly).toEqual([]);
+    expect(columnOf(input).get('widget.send')).toBe(EQ_COMPARISON_WORDS.notBound(EQ_BINDING_WORDS.incomplete));
+  });
 });

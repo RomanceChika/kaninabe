@@ -101,6 +101,7 @@ export function jobCatalog(jobs: readonly JobDecl[], kindTerms?: readonly JobTer
     },
     jobs,
     testCases: [jobTestCase('TC-JOB-CATALOG-001')],
+    unreadRows: 0,
     location: loc(CATALOG_FILE),
   };
 }

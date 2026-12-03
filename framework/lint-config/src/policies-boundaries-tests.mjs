@@ -143,5 +143,8 @@ export const TEST_AXIS_POLICIES = [
       // パッケージへの直接依存は無い（実測。期待ファイル木は `app/src/` の話しかしない）。
       ...CORE_AND_NON_FRAMEWORK_EXTERNAL,
     ],
+    // 仕組みのパッケージへの相対パスの import(`../node_modules/@kaninabe/…`。コピーの中のファイルを直接指す形)は、指定子が `@kaninabe/` で始まらないので
+    // 上の「仕組み以外の外部モジュール」に当たる。要素で明示的に止める(仕組みの要素は 1 つも引けない)。
+    disallow: { to: { element: { types: { anyOf: Object.values(RUNTIME_ELEMENTS) } } } },
   },
 ];

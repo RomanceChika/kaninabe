@@ -10,7 +10,7 @@
 import type { SourceLocation } from '../../kernel/source-location.js';
 import { specPath } from '../../model/product/paths.js';
 import type { GenerateContext } from '../../gen-kit/generator.js';
-import type { ProductLayout } from '../../model/product/layout.js';
+import { KEYLESS_GENERATED_TEST_ROLES, type ProductLayout } from '../../model/product/layout.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { LAYOUT_DEFINITION_CHECK, placedPath } from '../layout-placement.js';
 
@@ -70,7 +70,7 @@ export function testPlacerOf(
 
 /** キーを持たない役割(`cron-route-test` / `browser-defense-test` / `paid-entry-test` / `lint-wiring-test`)は、置き場の解決にキーを渡さない(キーの形が `none`)。 */
 function keyOf(role: GeneratedTestRole, key: string): { readonly key?: string } {
-  return role === 'cron-route-test' || role === 'browser-defense-test' || role === 'paid-entry-test' || role === 'lint-wiring-test' ? {} : { key };
+  return (KEYLESS_GENERATED_TEST_ROLES as readonly string[]).includes(role) ? {} : { key };
 }
 
 /**

@@ -35,6 +35,7 @@ import type { AuthConfigVerifier } from '../auth/platform-config.js';
 import { describeAuthConfigRun } from '../verify/check-run-report.js';
 import type { AuthSpecModel } from '../model/auth/types.js';
 import { runGuaranteeVerification } from '../guarantee/run.js';
+import type { GeneratedRolePlacement } from '../guarantee/verifiers/z3-generated-role.js';
 import type { GuaranteeSpecModel } from '../model/guarantee/types.js';
 import type { FrameworkLedgerLoad } from '../model/guarantee/framework-loader.js';
 import type { ExternalCatalogSpec } from '../model/external/types.js';
@@ -262,6 +263,8 @@ export interface GuaranteeRunArgs {
   readonly tests: ScanWithFramework;
   /** 仕組みの保証台帳の読み込みの結果(省略は渡していない = 未実施。CLI は必ず渡す)。 */
   readonly frameworkLedger?: FrameworkLedgerLoad;
+  /** `generated_role` の行の役割のファイルの置き場を引く材料(Z3)。 */
+  readonly placement?: GeneratedRolePlacement;
 }
 
 /**
@@ -273,13 +276,8 @@ export interface GuaranteeRunArgs {
  * (planned の件数だけ出るのが正解 — guarantee-spec-writing.md)。
  */
 export function runGuarantees(args: GuaranteeRunArgs, log: ProgressLog): Finding[] {
-  const result = runGuaranteeVerification({
-    domain: args.model,
-    guarantee: args.guarantee,
-    registry: args.registry,
-    tests: args.tests,
-    ...(args.frameworkLedger === undefined ? {} : { frameworkLedger: args.frameworkLedger }),
-  });
+  // 入力は同じ形の写し(`GuaranteeRunArgs` の欄は `GuaranteeRunInput` の欄と同じ名前で、`model` だけが `domain`)。欄を足しても配線を直さずに済む。
+  const result = runGuaranteeVerification({ ...args, domain: args.model });
   const framework = result.frameworkScanned
     ? `仕組みの保証 ${result.frameworkGuaranteeCount} 件・仕組みの注釈 ${result.frameworkMatched} 件を突き合わせ(Z3)`
     : null;

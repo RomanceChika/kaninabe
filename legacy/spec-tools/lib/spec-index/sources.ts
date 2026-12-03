@@ -15,7 +15,7 @@
 
 import type { ActionSpecModel } from '../model/trace/types.js';
 import type { ActionTestCase, RetiredTcId, SpecKind, TcRegistryEntry } from '../testcase/types.js';
-import type { NeedingTcRegistryEntry, OwnedTcRegistryEntry } from '../testcase/index.js';
+import type { GeneratedRoleTcRegistryEntry, NeedingTcRegistryEntry, OwnedTcRegistryEntry } from '../testcase/index.js';
 import type { QuerySpecModel } from '../model/query/types.js';
 import type { ScreenSpecModel } from '../model/screen/types.js';
 import type { DataTableSpecModel } from '../model/data/types.js';
@@ -213,6 +213,11 @@ function toEntry(
     location: testCase.location,
     specFile,
   };
+  // `generated_role`(仕組みの台帳の行が、実装の木に生成されるテストで実現される宣言)も同じ流儀で、書いた行のエントリにだけ載せる(読む口は `generatedRoleOf`)。
+  if (testCase.generatedRole !== undefined) {
+    const generated: GeneratedRoleTcRegistryEntry = { ...entry, generatedRole: testCase.generatedRole };
+    return generated;
+  }
   // `needs`(ADR-0021)は台帳のエントリの型に欄を足さず、書いた test case のエントリにだけ構造的な上位の型で載せる(読む口は `needsOf`)。
   if (testCase.needs === undefined) return entry;
   const needing: NeedingTcRegistryEntry = { ...entry, needs: testCase.needs };

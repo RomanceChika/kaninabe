@@ -79,7 +79,7 @@ export function parseGuaranteeCatalog(
   }
   const vocabulary = parseVocabulary(root, reporter);
   const guarantees = parseGuarantees(root, vocabulary, reporter);
-  const testCases = parseTestCases(root, reporter) ?? [];
+  const testCases = parseTestCases(root, reporter, { allowGeneratedRole: owner === 'framework' }) ?? [];
   checkCanaries(guarantees, testCases, reporter);
   checkNamespace(owner, guarantees, testCases, reporter);
 

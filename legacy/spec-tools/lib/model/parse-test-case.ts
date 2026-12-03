@@ -7,9 +7,13 @@
  * `covers`(意味クラス)も値域として読むだけで、必要な集合を満たすかの判定は A7 が行う。
  */
 
-import { COVERAGE_CLASSES, isCoverageClass, type ActionTestCase, type CoverageClass, type TestCaseType, type TestImplRef } from '../testcase/types.js';
+import { COVERAGE_CLASSES, isCoverageClass, type ActionTestCase, type CoverageClass, type TestCaseType } from '../testcase/types.js';
 import type { SpecReporter } from './parse-common.js';
 import { eachRecord, YamlReader } from './yaml-reader.js';
+import { GENERATED_ROLE_KEY, parseRealization, splitImplementation, type ParseTestCasesOptions } from './parse-test-realization.js';
+
+export { splitImplementation };
+export type { ParseTestCasesOptions };
 
 /** テストケース種別の値域。 */
 const TEST_CASE_TYPES: readonly TestCaseType[] = ['unit', 'integration'];
@@ -32,33 +36,10 @@ export const TC_ID = /^TC-[A-Z0-9_]+-[A-Z0-9_]+-\d{3,}$/;
  */
 const TEST_CASE_KEYS = ['id', 'type', 'covers', 'by_role', 'spec_ids', 'needs', 'implementation'] as const;
 
+
+
 const TEST_CASES_SUGGESTION =
   'test_cases に "- id / type / covers / spec_ids / implementation" を持つ要素を 1 つ以上並べる(template.action_spec.md 参照)';
-
-const IMPL_SUGGESTION =
-  'implementation を "{リポジトリルートからのテストファイルパス}::{テスト名}" 形式で書く' +
-  '(例: app/src/operation/__tests__/entry/submit.test.ts::下書きから提出できる)';
-
-/**
- * `implementation` を `{パス}::{テスト名}` に分解する。形式違反なら null。
- *
- * 区切りは最初の `::` とする(テスト名側に `::` を含められるようにするため)。
- *
- * @param raw implementation の生文字列
- * @returns 分解結果。区切りが無い・どちらかが空なら null
- */
-export function splitImplementation(raw: string): TestImplRef | null {
-  const sep = raw.indexOf('::');
-  if (sep < 0) return null;
-  const file = raw.slice(0, sep).trim();
-  const testName = raw.slice(sep + 2).trim();
-  if (file === '' || testName === '') return null;
-  // `.spec.mts` は app/e2e/ の Playwright スモーク(2026-09-04 拡張。screen_spec だけが指す想定だが、
-  // 形式検査はここ 1 箇所で仕様種をまたいで共有しているため、他の仕様種から書いてもここでは弾かない
-  // — 実在確認(A6/S8 の 3 段突合)がその参照を機械的に締める)。
-  if (!file.endsWith('.test.ts') && !file.endsWith('.test.tsx') && !file.endsWith('.spec.mts')) return null;
-  return { raw, file: file.split('\\').join('/'), testName };
-}
 
 /**
  * test_cases を読んで ActionTestCase のリストに変換する。
@@ -68,9 +49,10 @@ export function splitImplementation(raw: string): TestImplRef | null {
  *
  * @param root フロントマター全体の読み取り器
  * @param reporter 違反の記録先
+ * @param options 読み方(`allowGeneratedRole` は仕組みの台帳だけ)
  * @returns 読めたテストケース。test_cases 自体を読めない場合は null
  */
-export function parseTestCases(root: YamlReader, reporter: SpecReporter): readonly ActionTestCase[] | null {
+export function parseTestCases(root: YamlReader, reporter: SpecReporter, options: ParseTestCasesOptions = {}): readonly ActionTestCase[] | null {
   const items = root.requiredList('test_cases', TEST_CASES_SUGGESTION);
   if (items === null) return null;
   if (items.length === 0) {
@@ -82,7 +64,7 @@ export function parseTestCases(root: YamlReader, reporter: SpecReporter): readon
   const seen = new Set<string>();
   let duplicates = 0;
   eachRecord(items, 'test_cases', reporter, TEST_CASES_SUGGESTION, (reader, index) => {
-    const testCase = parseTestCase(reader, index, reporter);
+    const testCase = parseTestCase(reader, index, reporter, options);
     if (testCase === null) return;
     if (seen.has(testCase.id)) {
       reporter.error(
@@ -102,12 +84,13 @@ export function parseTestCases(root: YamlReader, reporter: SpecReporter): readon
 }
 
 /** test_cases の 1 要素を読む。必須項目が欠けていれば null。 */
-function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter): ActionTestCase | null {
+function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter, options: ParseTestCasesOptions): ActionTestCase | null {
   const id = reader.requiredString('id', 'id を "TC-{AGGREGATE}-{EVENT}-{NNN}" 形式で書く');
+  const allowed = options.allowGeneratedRole === true ? [...TEST_CASE_KEYS, GENERATED_ROLE_KEY] : TEST_CASE_KEYS;
   reader.rejectUnknownKeys(
-    TEST_CASE_KEYS,
+    allowed,
     `テストケース ${id ?? `test_cases[${index}]`}`,
-    `書けるのは ${TEST_CASE_KEYS.join(' / ')} だけ。綴りを直すか、鍵を消す(action-spec-writing.md §test_cases)`,
+    `書けるのは ${allowed.join(' / ')} だけ。綴りを直すか、鍵を消す(action-spec-writing.md §test_cases)`,
   );
   const type = parseType(reader, index, id, reporter);
   const specIds = reader.requiredStringList(
@@ -115,7 +98,7 @@ function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter
     'spec_ids にこのケースが守る仕様の ID(ドメインイベント ID / 不変条件 ID)を 1 つ以上並べる',
     false,
   );
-  const implementation = parseImplementation(reader, index, id, reporter);
+  const { implementation, generatedRole } = parseRealization(reader, index, id, reporter, options);
   const covers = parseCovers(reader, index, id, reporter);
   const needs = parseNeeds(reader, id, reporter);
   const byRole = reader.optionalString(
@@ -140,6 +123,7 @@ function parseTestCase(reader: YamlReader, index: number, reporter: SpecReporter
     ...(byRole === undefined ? {} : { byRole }),
     ...(needs === null ? {} : { needs }),
     implementation,
+    ...(generatedRole === null ? {} : { generatedRole }),
     location: reporter.location(pointer(index, id)),
   };
 }
@@ -233,26 +217,6 @@ function parseType(
     `type ${raw} は unit / integration のどちらでもありません`,
     suggestion,
     { actual: raw },
-  );
-  return null;
-}
-
-/** implementation を読み、`{パス}::{テスト名}` に分解する。 */
-function parseImplementation(
-  reader: YamlReader,
-  index: number,
-  id: string | null,
-  reporter: SpecReporter,
-): TestImplRef | null {
-  const raw = reader.requiredString('implementation', IMPL_SUGGESTION);
-  if (raw === null) return null;
-  const ref = splitImplementation(raw);
-  if (ref !== null) return ref;
-  reporter.error(
-    `${pointer(index, id)}.implementation`,
-    'implementation が "{テストファイルパス}::{テスト名}" の形式ではありません',
-    IMPL_SUGGESTION,
-    { value: raw },
   );
   return null;
 }

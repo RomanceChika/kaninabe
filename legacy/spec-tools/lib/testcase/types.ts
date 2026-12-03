@@ -117,6 +117,13 @@ export interface ActionTestCase {
    */
   readonly needs?: readonly string[];
   readonly implementation: TestImplRef;
+  /**
+   * 実現するテストが**実装の木に生成される**ことの宣言(置き場の配置の役割の名前。仕組みの台帳の行だけが書ける)。
+   *
+   * 書いた行は `implementation` の参照を持たない(`implementation` は `raw` に `generated_role: {役割}` を載せた空の参照で、`file` と `testName` は空)。
+   * 読む口は `testcase/generated-role.ts` の `generatedRoleOf` 1 本で、書かない行には鍵ごと無い。
+   */
+  readonly generatedRole?: string;
   readonly location: SourceLocation;
 }
 

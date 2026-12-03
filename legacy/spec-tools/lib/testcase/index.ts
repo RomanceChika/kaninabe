@@ -18,6 +18,8 @@ export { COVERAGE_CLASSES, SPEC_KIND_LIST, isCoverageClass } from './types.js';
 export { checkTestCaseTrace, groupByTcId } from './test-trace-match.js';
 export { needsOf } from './needs.js';
 export type { NeedingTcRegistryEntry } from './needs.js';
+export { generatedRoleOf } from './generated-role.js';
+export type { GeneratedRoleTcRegistryEntry } from './generated-role.js';
 export { SCAN_SPEC_ID_PREFIX, ownerOf, tcOwnerOf } from './owner.js';
 export type { LedgerOwner, OwnedTcRegistryEntry } from './owner.js';
 export { notRequestedFrameworkScan } from './types-scan-framework.js';

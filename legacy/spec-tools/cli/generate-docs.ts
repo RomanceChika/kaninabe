@@ -27,6 +27,7 @@ import type { GenerateContext } from '../lib/gen-kit/generator.js';
 import { completeGenerateContext, surfaceUnsupportedNotice } from '../lib/generate/generate-context.js';
 import { gatesInputOf, readGenerateInputsWithLoads } from '../lib/generate/generate-inputs.js';
 import { runGenerators } from './run-generators.js';
+import { writeUntilSettled } from './generate-write.js';
 import { mutationReportOfContext } from '../lib/mutation/context-report.js';
 import { resultsDir } from '../lib/generate/render/book/results-section.js';
 import { exemptionSummary, placementProblemsOf } from '../lib/generate/render/book/block-check.js';
@@ -73,8 +74,8 @@ function composeOrMessage<S extends ScopedSection>(byFile: ByFile<S>, scope: Pro
   }
 }
 
-async function main(): Promise<number> {
-  const check = process.argv.includes('--check');
+/** 入力を読んでから書く(`--check` は鮮度を見る)までの 1 回分。`--check` はこれを 1 回、書き込みは `untilFixpoint` が収束まで回す。 */
+async function passOnce(check: boolean, tally: { files: number }): Promise<number> {
   const baseRef = option(process.argv.slice(2), '--base');
   // リポジトリルートは「作業ディレクトリから製品の根の宣言を上へ探す」ことで決まり(`--root` で上書き)、
   // 仕様の木の位置はその宣言が持つ —— この CLI は `docs/specs` のようなパスの綴りを 1 つも持たない(束 ①-a)。
@@ -271,9 +272,20 @@ async function main(): Promise<number> {
 
   if (check && (result.stale.length > 0 || orphans.length > 0)) return 1;
   if (present.length > 0) return 1;
-  if (!check && filtered.kept.size === 0) console.log('生成対象がありませんでした');
-  if (!check && filtered.kept.size > 0) console.log(`✓ ${filtered.kept.size} ファイルを generate しました`);
+  tally.files = filtered.kept.size;
   return 0;
+}
+
+/** 書き込みは収束まで(`writeUntilSettled`。上限 3 回)、`--check` は 1 回。 */
+async function main(): Promise<number> {
+  const check = process.argv.includes('--check');
+  const tally = { files: 0 };
+  const repoRoot = repoRootOrExit('generate', process.argv.slice(2));
+  const roots = loadProductRoots(repoRoot).model.roots;
+  if (check || roots === null) return passOnce(check, tally); // 根を読めない失敗は 1 回目の文面で出す
+  const done = (passes: number): string =>
+    tally.files === 0 ? '生成対象がありませんでした' : `✓ ${tally.files} ファイルを generate しました${passes > 1 ? `(収束まで ${passes} 回)` : ''}`;
+  return writeUntilSettled(() => passOnce(false, tally), { repoRoot, specsRoot: roots.specs }, done);
 }
 
 const exitCode = await main();

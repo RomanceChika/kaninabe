@@ -10,7 +10,7 @@
  *   1. 層の境界: 層のフォルダ(`framework-structure.json` の `layers` が宣言する層ごとに `src/{層}/wiring-probe.ts`)と SDK の置き場・クライアント UI の
  *      ファイルで、`boundaries/dependencies` が効き、`checkAllOrigins: true`・既定 `disallow`・ポリシーが `boundarySetup(sdk-homes.json).options.policies` と
  *      **完全に一致**(足し引きしない。許可を 1 つ足しても外しても赤)。SDK の置き場の分類(`boundaries/files`)が載っている
- *   2. 外へ送る口: `layer/outbound-primitive-home` のオプションが `outbound` の表と同じ・各置き場の下で `layer/no-external-network` が止まり、
+ *   2. 外へ送る口: `layer/outbound-primitive-home` のオプションが `outbound` の表と同じ・各置き場の下(直下の代表と、下にある SDK の置き場・クライアント UI のファイルの代表のどれでも)で `layer/no-external-network` が止まり、
  *      `outbound.homes` の外(層のフォルダ全部・SDK の置き場・クライアント UI のファイルの代表のどれでも)では効いている(生成した表では SDK の置き場は全部 `outbound.homes` の中にあるので、効くのは主にクライアント UI のファイル。手で組んだ表・将来の分離にも備えて全部の代表で見る)
  *   3. 免除: `lint-exceptions.json` の行(ファイル × 規則)が実効の設定で off
  *   4. 構造: `layer/operation-naming` が操作の本体の置き場で効いている(`layer` プラグインが載っている)
@@ -30,6 +30,9 @@ function isOn(entry) {
   const level = Array.isArray(entry) ? entry[0] : entry;
   return level !== undefined && level !== "off" && level !== 0;
 }
+
+/** 外へ送ってよい置き場の下で、外へ送る口の規則が効いているときの文。 */
+const INSIDE_ON = "layer/no-external-network が置き場の下でも効いている(outbound.homes の免除が配線されていない)";
 
 /** 規則のオプション(重さの後ろの 1 つ目)。 */
 function optionOf(entry) {
@@ -60,6 +63,7 @@ export async function lintWiringProblems(input) {
     ...sdkHomes.homes.map((home) => ({ rel: `${home.dir}/wiring-probe.ts`, categories: [{ category: `sdk-home:${home.owner}`, pattern: `${home.dir}/**` }], label: `${home.dir}(${home.owner})` })),
     ...sdkHomes.clientUi.map((row) => ({ rel: row.file, categories: [{ category: `sdk-client-ui:${row.file}`, pattern: row.file }], label: `${row.file}(${row.owner})` })),
   ];
+  const judged = new Set();
   for (const probe of [...layerProbes, ...homeProbes]) {
     const config = await configOf(probe.rel);
     if (config === undefined) continue;
@@ -79,9 +83,10 @@ export async function lintWiringProblems(input) {
       if (!files.some((have) => isDeepStrictEqual(have, category))) problems.push(`${probe.label}: boundaries/files に分類 ${category.category} が無い(boundarySetup(...).files を足す)`);
     }
     const underHome = outboundHomes.some((home) => probe.rel.startsWith(`${home}/`));
-    if (!underHome && !isOn(config.rules?.["layer/no-external-network"])) {
-      problems.push(`${probe.label}: layer/no-external-network が効いていない(外へ送る口は置き場の下だけで免除する)`);
-    }
+    judged.add(probe.rel);
+    const networkOn = isOn(config.rules?.["layer/no-external-network"]);
+    if (!underHome && !networkOn) problems.push(`${probe.label}: layer/no-external-network が効いていない(外へ送る口は置き場の下だけで免除する)`);
+    if (underHome && networkOn) problems.push(`${probe.label}: ${INSIDE_ON}`);
   }
 
   if (outbound !== undefined) {
@@ -91,8 +96,9 @@ export async function lintWiringProblems(input) {
       problems.push("layer/outbound-primitive-home のオプションが sdk-homes.json の outbound と違う(表をそのまま渡す)");
     }
     for (const home of outbound.homes) {
+      if (judged.has(`${home}/wiring-probe.ts`)) continue;
       const config = await configOf(`${home}/wiring-probe.ts`);
-      if (config !== undefined && isOn(config.rules?.["layer/no-external-network"])) problems.push(`${home}: layer/no-external-network が置き場の下でも効いている(outbound.homes の免除が配線されていない)`);
+      if (config !== undefined && isOn(config.rules?.["layer/no-external-network"])) problems.push(`${home}: ${INSIDE_ON}`);
     }
   }
 

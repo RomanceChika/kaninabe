@@ -261,6 +261,14 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
     const entries = Object.entries(runtime?.exports ?? {}).filter(([key]) => key.startsWith('./testing/'));
     expect(entries.length, './testing/* の入口が読めていない').toBeGreaterThan(30);
     const shipped = SHIPPED.get('@kaninabe/runtime') ?? new Set<string>();
+    // 入口が指す先の全部(型の宣言 `.d.ts` を含む。下の import の確認は宣言のファイルを引かないので、置き場はここで見る)が、
+    // テスト基盤の要素の 3 つの置き場のどれかに住む。
+    const misplaced = entries.flatMap(([key, value]) =>
+      (typeof value === 'string' ? [value] : Object.values(value as Record<string, string>))
+        .filter((f) => !/^\.\/(?:testing|src\/testing|dist\/testing)\//u.test(f))
+        .map((f) => `${key} → ${f}`),
+    );
+    expect(misplaced, './testing/* の入口が指す先(型の宣言を含む)が testing/・src/testing/・dist/testing/ の外にある').toEqual([]);
     for (const kind of LAYOUT_KINDS) {
       // 入口の指定子と、入口が指す実体のファイルの全部(src の形は配らないので、チェックアウトの形だけ)を、そのまま引く。
       const probes = entries.flatMap(([key, value]) => {

@@ -31,7 +31,7 @@ import { tcOwnerOf } from '../../lib/testcase/owner.js';
 import { z3Stats } from '../../lib/guard/z3.js';
 import { importRefusal } from '../helpers/closed-world.js';
 import { scopeOf } from '../helpers/implemented-scope-eval.js';
-import { importClosure, matchEmitted, type ImportClosure } from '../helpers/import-closure.js';
+import { importClosure, lintWiringTestAllowance, matchEmitted, type ImportClosure } from '../helpers/import-closure.js';
 import { TEST_LAYOUT, TEST_VERIFY_INPUTS } from '../helpers/platform.js';
 import { JOBS_FILE, withSweepJob } from '../helpers/sweep-job.js';
 import { declareImplemented, runSampleSystem, type SampleRun } from './harness.js';
@@ -101,6 +101,7 @@ function closureOf(run: SampleRun): ImportClosure {
   return importClosure(run.generatedFiles, {
     aliasModule: layoutModule(TEST_LAYOUT, 'source-root') ?? '',
     aliasRoot: layoutPath(TEST_LAYOUT, app, 'source-root') ?? '',
+    perFilePackages: lintWiringTestAllowance(TEST_LAYOUT, run.roots.app),
   });
 }
 

@@ -132,13 +132,25 @@ guarantees:
     enforced_by: [static_scan]
     status: enforced
     canaries: [TC-FW-LINTLAYOUT-001, TC-FW-LINTLAYOUT-002, TC-FW-LINTLAYOUT-003, TC-FW-LINTLAYOUT-004, TC-FW-LINTLAYOUT-005, TC-FW-LINTLAYOUT-006]
-    summary: lint の設定は、仕組みのパッケージ(runtime・adapter・lint-config)の置き場を 1 つの表(`FRAMEWORK_HOMES`)から作り、チェックアウトの置き場(`framework/…`)と `install-links=true` で入れたコピー(`node_modules/@kaninabe/…`)のどちらに解決された import も同じ要素に分類する。コピーは外部モジュールなので、外部モジュールを広く許すポリシー(型だけの import・テストの軸の緩和)は `@kaninabe/**` を除き、仕組みへの import は要素だけで判定する。見張りは、`npm pack` が配る一覧どおりのコピーの木と、チェックアウトへのシンボリックリンクの木の両方に、本物の要素とポリシーを(`checkAllOrigins` を true にして)当てて ESLint を回す。公開の入口の全部が期待する要素に分類されること(コピーの形で素の外部モジュールが残らない)・層ごとの正しい import と誤った import の判定の一覧が 2 つの形で同じで誤ったものは両方で赤になり、元から許していた仕組み以外の外部モジュール(型だけの import と、テストの軸の 3 分類の値の import)は両方で緑のままであること(許可の行を消すと落ちる)・製品が自分のポリシーを足して組んだ設定(定数のスプレッド)では、足したポリシーだけが許す import が標準の設定の赤から緑に変わり、ほかの判定は変わらないこと・外部モジュールを許す選択子が全部 `source` を持ち仕組みのパッケージに当たらないこと(SDK の置き場のポリシーを含む)・仕組みの全パッケージが置き場の表に載っていること(新しいパッケージや adapter の改名で閉じる)を見る。チェックアウトの形では、パッケージの `src/<層>` に解決された import も仕組みの要素に分類される(製品の層に化けない)。他のパッケージマネージャの配置と、製品自身の設定は見ない(known-gaps 46)
+    summary: lint の設定は、仕組みのパッケージ(runtime・adapter・lint-config)の置き場を 1 つの表(`FRAMEWORK_HOMES`)から作り、チェックアウトの置き場(`framework/…`)と `install-links=true` で入れたコピー(`node_modules/@kaninabe/…`)のどちらに解決された import も同じ要素に分類する。コピーは外部モジュールなので、外部モジュールを広く許すポリシー(型だけの import・テストの軸の緩和)は `@kaninabe/**` を除き、仕組みへの import は要素だけで判定する。見張りは、`npm pack` が配る一覧どおりのコピーの木と、チェックアウトへのシンボリックリンクの木の両方に、本物の要素とポリシーを(`checkAllOrigins` を true にして)当てて ESLint を回す。公開の入口の全部が期待する要素に分類されること(コピーの形で素の外部モジュールが残らない)・層ごとの正しい import と誤った import の判定の一覧が 2 つの形で同じで誤ったものは両方で赤になり、元から許していた仕組み以外の外部モジュール(型だけの import と、テストの軸の 3 分類の値の import)は両方で緑のままであること(許可の行を消すと落ちる)・製品が自分のポリシーを足して組んだ設定(`boundarySetup(表)` が返す組みへの追加)では、足したポリシーだけが許す import が標準の設定の赤から緑に変わり、ほかの判定は変わらないこと・外部モジュールを許す選択子が全部 `source` を持ち仕組みのパッケージに当たらないこと(SDK の置き場のポリシーを含む)・仕組みの全パッケージが置き場の表に載っていること(新しいパッケージや adapter の改名で閉じる)を見る。チェックアウトの形では、パッケージの `src/<層>` に解決された import も仕組みの要素に分類される(製品の層に化けない)。他のパッケージマネージャの配置と、製品自身の設定は見ない(known-gaps 46)
   - id: fw_source_condition
     label: ソースを指す条件(`kaninabe-source`)はこのリポジトリのテストだけが付け、製品が付けたら入口を読む前に名指しで止まる
     enforced_by: [pure_function, static_scan]
     status: enforced
     canaries: [TC-FW-SRCCOND-001, TC-FW-SRCCOND-002, TC-FW-SRCCOND-003, TC-FW-SRCCOND-004, TC-FW-SRCCOND-005, TC-FW-SRCCOND-006, TC-FW-SRCCOND-007]
     summary: 実行時パッケージと adapter の `exports` は、ソースを指す条件を `kaninabe-source`(旧名 `test` は残らない)として持つ。写しの木(`install-links=true`)に `src` は無く、vitest は `ssr.resolve.conditions` をワーカーの `--conditions` に渡すので、製品がこの条件を付けると、`dist` の自己参照の `require` が入口によって `Cannot find module` で落ちる。仕組みが配る 2 つのセットアップファイル(`testing/local/setup-env.mts`・`testing/http/next-async-context.mts`)は先頭で `testing/source-condition.mts` を読み込み、ワーカーの `process.execArgv` が条件を持ち、パッケージの `src` が無ければ、入口を読む前に「`ssr.resolve.conditions` から外せ」と止まる(判定は純関数。ワーカーの `execArgv` と `NODE_OPTIONS` の両方を読む)。設定を書き出す生成器(題材の木へ書く vitest 設定)も同じ条件を書く。逆向きとして、このリポジトリの vitest 設定の全部(閉じた表)は条件を `ssr.resolve.conditions` に持つ(外れるとカバレッジがソースに戻らず閾値が掛からない)。写しの木の上の子の vitest で、守りの文言・守りが無いときの落ち方・条件が無いときの成功を実測する(重い組)
+  - id: fw_lint_wiring
+    label: 製品の ESLint の設定は、生成物の表(SDK の置き場・免除・構造)のとおりに配線されている
+    enforced_by: [static_scan, pure_function]
+    status: enforced
+    canaries: [TC-FW-LINTWIRE-001, TC-FW-LINTWIRE-002, TC-FW-LINTWIRE-003, TC-FW-LINTWIRE-004]
+    summary: 製品の `eslint.config.mjs` は生成物の表を手で配線するので、配線を外す・古い表を渡すと、検査だけが黙って緩む。対策は 2 段。①層の境界の設定は `boundarySetup(sdk-homes の表)`(`@kaninabe/lint-config/policies`)からしか手に入らない — 表の無い呼び出し・形の違う表は TypeError、空の表は通り、返す組みは既定 disallow・`checkAllOrigins` true・基盤のポリシーと表の SDK の置き場を持つ(表を要らない定数は公開の面に無い)。②生成した見張りテスト(`src/infrastructure/__tests__/generated/lint-wiring.unit.test.ts`。実装の木のある全題材が出す。表が空の題材も。DB は要らず、製品の根は自分の置き場から決める。出した本文を置き場のとおりの製品の木(チェックアウトの形とコピーの形)に置いて lint し、import が通ること(置き場の分類が許すこと)を見る)が、ESLint の `calculateConfigForFile`(`@kaninabe/lint-config/wiring` の `lintWiringProblems`)で、`framework-structure.json` の `layers` が宣言する層のフォルダ全部と SDK の置き場・クライアント UI のファイルの実効の設定を、表と突き合わせる — `boundaries/dependencies` が効き `checkAllOrigins` が true・既定 disallow で、ポリシーが `boundarySetup(...).options.policies` と完全に一致(足し引きしない)・SDK の置き場の分類が全部載り、外へ送る口の規則のオプションが `sdk-homes.json` の outbound と一致し、`layer/no-external-network` が置き場の外では効いて置き場の下では切れ、免除した規則が該当ファイルで切れ、`layer/operation-naming` が効いている。`ignores` などで引けない代表は赤になる。食い違いは名指しで赤になる。見えないものは、`createLayerPlugin(構造)` の閉包の中身(載っていて規則が効くことまで)、代表のファイルの外(層のフォルダのさらに深い置き場・`generated` や `__tests__` の下)だけを狙った緩め
+  - id: fw_next_request_context
+    label: 要求の文脈の中でしか動かないコードを試す道具は、cookie の読み書きと転送を値として観測できる
+    enforced_by: [pure_function]
+    status: enforced
+    canaries: [TC-FW-REQCTX-001, TC-FW-REQCTX-002, TC-FW-REQCTX-003, TC-FW-REQCTX-004, TC-FW-REQCTX-005, TC-FW-REQCTX-006]
+    summary: 実行時パッケージの `@kaninabe/runtime/testing/http/next-request-context` の `runInNextRequestContext` は、渡した cookie とヘッダを要求のものとして `cookies()` / `headers()` に見せ、`cookies().set` / `delete` を属性つきで呼んだ順に `setCookies` として返し、`redirect()` を投げずに行き先の値(`redirect`)として返す(それまでに書いた cookie は残る。redirect でない例外はそのまま出る。文脈の外では `cookies()` が投げる)。Next.js の内部への依存はこの 1 か所に閉じ、有料の口の関門の観測(`paid-gate`)は同じ入口を通る。Next の内部(非公開)が無い版では、道具は内部の名前と動作を確かめた版(16.4.2)を挙げて投げる。有料の口の関門の観測は、口が転送したとき行き先を `thrown` に名指す
   - id: fw_refusal_codes_parity
     label: 拒否の分類の語は検証器・生成器と実行時パッケージで 1 つである
     enforced_by: [parity_test]
@@ -410,6 +422,65 @@ test_cases:
     covers: [other]
     spec_ids: [framework-guarantee-catalog]
     implementation: legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::題材の木へ書き出す vitest 設定の 2 つの書き手は、conditions の 2 行ともに kaninabe-source を持ち、旧名の test を持たない
+  - id: TC-FW-LINTWIRE-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::表の無い呼び出し・形の違う表は投げ、空の表は通り、設定は既定 disallow・checkAllOrigins・基盤のポリシーを持つ
+
+  - id: TC-FW-LINTWIRE-002
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::`@kaninabe/lint-config/policies` の公開面に、表を要らない境界の設定の定数は無い
+
+  - id: TC-FW-LINTWIRE-003
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::実装の木のある全題材(表が空の題材も)が表 3 つを読んで突き合わせる見張りを出し(出した本文は置き場のとおりに、チェックアウトとコピーの両方の形で製品の lint を通る)、実装の木が無ければ出さない
+
+  - id: TC-FW-LINTWIRE-004
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::正しく配線した設定(表が空の製品も)は通り、配線の外し方(分類・outbound・checkAllOrigins・免除・境界の設定・層のフォルダだけの緩め・無視・足したポリシー)は名指しで落ちる
+
+  - id: TC-FW-REQCTX-001
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/http/__tests__/next-request-context.test.ts::cookie と足したヘッダは文脈の中で読め、文脈の外では読めない
+
+  - id: TC-FW-REQCTX-002
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/http/__tests__/next-request-context.test.ts::cookies().set と delete は、属性つきで呼んだ順に setCookies に返り、読み直すと書いた値が見える
+
+  - id: TC-FW-REQCTX-003
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/http/__tests__/next-request-context.test.ts::redirect() は投げずに行き先の値として返り(それまでに書いた cookie も残る)、redirect でない例外はそのまま出る
+
+  - id: TC-FW-REQCTX-004
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/http/__tests__/next-request-context.test.ts::有料の口の関門の観測は同じ入口を通る(cookie が口に届く)。関門は文脈の部品を自前で持たない
+
+  - id: TC-FW-REQCTX-005
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/http/__tests__/next-request-context-missing.test.ts::使う部品(関数・メソッド)が無いと、内部の名前と動作を確かめた版を挙げて投げる
+
+  - id: TC-FW-REQCTX-006
+    type: unit
+    covers: [other]
+    spec_ids: [framework-guarantee-catalog]
+    implementation: framework/runtime/src/http/__tests__/next-request-context.test.ts::有料の口の関門の観測は、口が転送したとき行き先を thrown に名指す(転送を黙って捨てない)
 
   - id: TC-FW-ENGINE-001
     type: unit
@@ -1447,8 +1518,10 @@ test_cases:
 | `fw_scope_walk_fail_safe` | 範囲の表を読んで持ち主を回す手書きのテストは、食い違いも空の一覧も黙って通さない | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-SCOPEWALK-001`, `TC-FW-SCOPEWALK-002`, `TC-FW-SCOPEWALK-003`, `TC-FW-SCOPEWALK-004`, `TC-FW-SCOPEWALK-005` | 持ち主を 1 つずつ回す手書きのテストが範囲の表(`implemented-scope.ts` の `owners`)を読む助け `@kaninabe/runtime/testing/scope` の `walkInScope` は、回す id が表の id と食い違えば両側の id を名指して投げ(古い表・手で作った一覧・別の出どころを通さない)、回す id が空でも投げ(0 件の合格にしない)、製品が範囲を宣言していない(全部が真のはず)のに偽の値があれば投げる(表が壊れている)。製品が範囲を宣言した上で範囲の中が空なのは宣言なので、空の範囲の中を返す。範囲の中の持ち主に実装があるかは、返した範囲の中の全部についてテスト自身が確かめる(実装の実在で絞らない)。助けを使うことは決まりで、機械は確かめない(known-gaps 35) |
 | `fw_runtime_dependency_closed` | runtime の核はベンダーの依存もサーバー専用の印も持たず、ベンダー依存は adapters にだけ住み、依存は adapter → runtime の一方通行 | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-CLOSURE-001`, `TC-FW-CLOSURE-002` | 実行時パッケージ(`@kaninabe/runtime`)の宣言した依存にも配布するソースの import にも @supabase / PostgREST / server-only が無く、DB への口は中立のポートである。runtime の核(framework/runtime)はベンダーの依存(@supabase など)を持たず、ベンダー依存は adapters(framework/adapters/*)にだけ住む。依存は adapter → runtime の一方通行で、どの adapter もサーバー専用の印を持たない。PostgREST の adapter は @supabase も持たず(接続層は製品が渡す)、認証基盤ごとの adapter はその認証基盤のライブラリに依存してよい(静的な import の閉包を読む。配布物ではなくソースが正) |
 | `fw_peer_boundary_deps` | 製品と仕組みの境界を型や実体が渡るパッケージは、仕組みの peer 依存であり、仕組みの写しを持たない | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-PEERDEPS-001`, `TC-FW-PEERDEPS-002`, `TC-FW-PEERDEPS-003` | セッションの adapter のデータベースのクライアント(`@supabase/supabase-js`)とセッションの補助(`@supabase/ssr`)、runtime の入力のスキーマの型を作る `zod` と、`testing/*` の入口が渡す `pg`・その型の `@types/pg`・`vitest`(この 3 つは optional)は、`peerDependencies` に版の範囲で書き、`dependencies` にも `optionalDependencies` にも置かず、仕組み自身のテストのために `devDependencies` に同じ範囲で置く(範囲は `^x.y.z` で、下限は lockfile が解く版に一致する)。仕組みのどのパッケージも、表の外のパッケージを peer にせず、境界を渡る名前を `dependencies` にも `optionalDependencies` にも持たない。さらに、各パッケージの配布物の型(dist の `.d.ts` / `.d.mts` / `.d.cts`)と配る `testing/` が import する素の指定子(`node:`・組み込み・`@types/node` と `@kaninabe/*` を除く)は、そのパッケージの `peerDependencies` にある(表が今日の名前だけを固定しないための、型の側からの見張り。`dist` が無ければ落ちる)。`file` 参照の依存はシンボリックリンクで仕組みが自分の写しを解くので、peer でなければクライアントのクラスが 2 つの写しに分かれて型検査が落ちる。製品への入れ方(`install-links=true`)で 1 つに畳まれることは、レジストリが要るので機械では見ていない(known-gaps 46) |
-| `fw_lint_install_layout` | 層の境界は、仕組みのパッケージがチェックアウトにあってもコピーとして入っていても、その import を同じに判定する | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-LINTLAYOUT-001`, `TC-FW-LINTLAYOUT-002`, `TC-FW-LINTLAYOUT-003`, `TC-FW-LINTLAYOUT-004`, `TC-FW-LINTLAYOUT-005`, `TC-FW-LINTLAYOUT-006` | lint の設定は、仕組みのパッケージ(runtime・adapter・lint-config)の置き場を 1 つの表(`FRAMEWORK_HOMES`)から作り、チェックアウトの置き場(`framework/…`)と `install-links=true` で入れたコピー(`node_modules/@kaninabe/…`)のどちらに解決された import も同じ要素に分類する。コピーは外部モジュールなので、外部モジュールを広く許すポリシー(型だけの import・テストの軸の緩和)は `@kaninabe/**` を除き、仕組みへの import は要素だけで判定する。見張りは、`npm pack` が配る一覧どおりのコピーの木と、チェックアウトへのシンボリックリンクの木の両方に、本物の要素とポリシーを(`checkAllOrigins` を true にして)当てて ESLint を回す。公開の入口の全部が期待する要素に分類されること(コピーの形で素の外部モジュールが残らない)・層ごとの正しい import と誤った import の判定の一覧が 2 つの形で同じで誤ったものは両方で赤になり、元から許していた仕組み以外の外部モジュール(型だけの import と、テストの軸の 3 分類の値の import)は両方で緑のままであること(許可の行を消すと落ちる)・製品が自分のポリシーを足して組んだ設定(定数のスプレッド)では、足したポリシーだけが許す import が標準の設定の赤から緑に変わり、ほかの判定は変わらないこと・外部モジュールを許す選択子が全部 `source` を持ち仕組みのパッケージに当たらないこと(SDK の置き場のポリシーを含む)・仕組みの全パッケージが置き場の表に載っていること(新しいパッケージや adapter の改名で閉じる)を見る。チェックアウトの形では、パッケージの `src/<​層>` に解決された import も仕組みの要素に分類される(製品の層に化けない)。他のパッケージマネージャの配置と、製品自身の設定は見ない(known-gaps 46) |
+| `fw_lint_install_layout` | 層の境界は、仕組みのパッケージがチェックアウトにあってもコピーとして入っていても、その import を同じに判定する | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-LINTLAYOUT-001`, `TC-FW-LINTLAYOUT-002`, `TC-FW-LINTLAYOUT-003`, `TC-FW-LINTLAYOUT-004`, `TC-FW-LINTLAYOUT-005`, `TC-FW-LINTLAYOUT-006` | lint の設定は、仕組みのパッケージ(runtime・adapter・lint-config)の置き場を 1 つの表(`FRAMEWORK_HOMES`)から作り、チェックアウトの置き場(`framework/…`)と `install-links=true` で入れたコピー(`node_modules/@kaninabe/…`)のどちらに解決された import も同じ要素に分類する。コピーは外部モジュールなので、外部モジュールを広く許すポリシー(型だけの import・テストの軸の緩和)は `@kaninabe/**` を除き、仕組みへの import は要素だけで判定する。見張りは、`npm pack` が配る一覧どおりのコピーの木と、チェックアウトへのシンボリックリンクの木の両方に、本物の要素とポリシーを(`checkAllOrigins` を true にして)当てて ESLint を回す。公開の入口の全部が期待する要素に分類されること(コピーの形で素の外部モジュールが残らない)・層ごとの正しい import と誤った import の判定の一覧が 2 つの形で同じで誤ったものは両方で赤になり、元から許していた仕組み以外の外部モジュール(型だけの import と、テストの軸の 3 分類の値の import)は両方で緑のままであること(許可の行を消すと落ちる)・製品が自分のポリシーを足して組んだ設定(`boundarySetup(表)` が返す組みへの追加)では、足したポリシーだけが許す import が標準の設定の赤から緑に変わり、ほかの判定は変わらないこと・外部モジュールを許す選択子が全部 `source` を持ち仕組みのパッケージに当たらないこと(SDK の置き場のポリシーを含む)・仕組みの全パッケージが置き場の表に載っていること(新しいパッケージや adapter の改名で閉じる)を見る。チェックアウトの形では、パッケージの `src/<​層>` に解決された import も仕組みの要素に分類される(製品の層に化けない)。他のパッケージマネージャの配置と、製品自身の設定は見ない(known-gaps 46) |
 | `fw_source_condition` | ソースを指す条件(`kaninabe-source`)はこのリポジトリのテストだけが付け、製品が付けたら入口を読む前に名指しで止まる | pure_function(純関数に切り出した判定(ユニットテストが実行できる)), static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)) | enforced | `TC-FW-SRCCOND-001`, `TC-FW-SRCCOND-002`, `TC-FW-SRCCOND-003`, `TC-FW-SRCCOND-004`, `TC-FW-SRCCOND-005`, `TC-FW-SRCCOND-006`, `TC-FW-SRCCOND-007` | 実行時パッケージと adapter の `exports` は、ソースを指す条件を `kaninabe-source`(旧名 `test` は残らない)として持つ。写しの木(`install-links=true`)に `src` は無く、vitest は `ssr.resolve.conditions` をワーカーの `--conditions` に渡すので、製品がこの条件を付けると、`dist` の自己参照の `require` が入口によって `Cannot find module` で落ちる。仕組みが配る 2 つのセットアップファイル(`testing/local/setup-env.mts`・`testing/http/next-async-context.mts`)は先頭で `testing/source-condition.mts` を読み込み、ワーカーの `process.execArgv` が条件を持ち、パッケージの `src` が無ければ、入口を読む前に「`ssr.resolve.conditions` から外せ」と止まる(判定は純関数。ワーカーの `execArgv` と `NODE_OPTIONS` の両方を読む)。設定を書き出す生成器(題材の木へ書く vitest 設定)も同じ条件を書く。逆向きとして、このリポジトリの vitest 設定の全部(閉じた表)は条件を `ssr.resolve.conditions` に持つ(外れるとカバレッジがソースに戻らず閾値が掛からない)。写しの木の上の子の vitest で、守りの文言・守りが無いときの落ち方・条件が無いときの成功を実測する(重い組) |
+| `fw_lint_wiring` | 製品の ESLint の設定は、生成物の表(SDK の置き場・免除・構造)のとおりに配線されている | static_scan(静的走査(ファイルと import を読むテスト。型情報は使わない)), pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-LINTWIRE-001`, `TC-FW-LINTWIRE-002`, `TC-FW-LINTWIRE-003`, `TC-FW-LINTWIRE-004` | 製品の `eslint.config.mjs` は生成物の表を手で配線するので、配線を外す・古い表を渡すと、検査だけが黙って緩む。対策は 2 段。①層の境界の設定は `boundarySetup(sdk-homes の表)`(`@kaninabe/lint-config/policies`)からしか手に入らない — 表の無い呼び出し・形の違う表は TypeError、空の表は通り、返す組みは既定 disallow・`checkAllOrigins` true・基盤のポリシーと表の SDK の置き場を持つ(表を要らない定数は公開の面に無い)。②生成した見張りテスト(`src/infrastructure/__tests__/generated/lint-wiring.unit.test.ts`。実装の木のある全題材が出す。表が空の題材も。DB は要らず、製品の根は自分の置き場から決める。出した本文を置き場のとおりの製品の木(チェックアウトの形とコピーの形)に置いて lint し、import が通ること(置き場の分類が許すこと)を見る)が、ESLint の `calculateConfigForFile`(`@kaninabe/lint-config/wiring` の `lintWiringProblems`)で、`framework-structure.json` の `layers` が宣言する層のフォルダ全部と SDK の置き場・クライアント UI のファイルの実効の設定を、表と突き合わせる — `boundaries/dependencies` が効き `checkAllOrigins` が true・既定 disallow で、ポリシーが `boundarySetup(...).options.policies` と完全に一致(足し引きしない)・SDK の置き場の分類が全部載り、外へ送る口の規則のオプションが `sdk-homes.json` の outbound と一致し、`layer/no-external-network` が置き場の外では効いて置き場の下では切れ、免除した規則が該当ファイルで切れ、`layer/operation-naming` が効いている。`ignores` などで引けない代表は赤になる。食い違いは名指しで赤になる。見えないものは、`createLayerPlugin(構造)` の閉包の中身(載っていて規則が効くことまで)、代表のファイルの外(層のフォルダのさらに深い置き場・`generated` や `__tests__` の下)だけを狙った緩め |
+| `fw_next_request_context` | 要求の文脈の中でしか動かないコードを試す道具は、cookie の読み書きと転送を値として観測できる | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-REQCTX-001`, `TC-FW-REQCTX-002`, `TC-FW-REQCTX-003`, `TC-FW-REQCTX-004`, `TC-FW-REQCTX-005`, `TC-FW-REQCTX-006` | 実行時パッケージの `@kaninabe/runtime/testing/http/next-request-context` の `runInNextRequestContext` は、渡した cookie とヘッダを要求のものとして `cookies()` / `headers()` に見せ、`cookies().set` / `delete` を属性つきで呼んだ順に `setCookies` として返し、`redirect()` を投げずに行き先の値(`redirect`)として返す(それまでに書いた cookie は残る。redirect でない例外はそのまま出る。文脈の外では `cookies()` が投げる)。Next.js の内部への依存はこの 1 か所に閉じ、有料の口の関門の観測(`paid-gate`)は同じ入口を通る。Next の内部(非公開)が無い版では、道具は内部の名前と動作を確かめた版(16.4.2)を挙げて投げる。有料の口の関門の観測は、口が転送したとき行き先を `thrown` に名指す |
 | `fw_refusal_codes_parity` | 拒否の分類の語は検証器・生成器と実行時パッケージで 1 つである | parity_test(2 か所の写しが過不足なく一致することの突合) | enforced | `TC-FW-REFUSALCODES-001`, `TC-FW-REFUSALCODES-002` | errcode と接頭辞の組、およびエンジンの拒否理由 → errcode の写像が、検証器・生成器の側(lib/sql/refusal-codes.ts。生成される plpgsql が使う)と実行時パッケージの側(refusal-codes.ts。実行時側の唯一の写し)で過不足なく一致する。ずれると「DB は 403 のつもり・アプリは競合と読む」が黙って作れる |
 | `fw_form_refresh_pure` | refresh で届いた他者の変更を、触っていない欄の再送で上書きしない判定は純関数として成り立つ | pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-FORMREFRESH-001`, `TC-FW-FORMREFRESH-002`, `TC-FW-FORMREFRESH-003`, `TC-FW-FORMREFRESH-004`, `TC-FW-FORMREFRESH-005`, `TC-FW-FORMREFRESH-006` | 編集フォームの下書きを baseline との差で決める純関数(`reconcileFormDraft` / `changedFields` / `acceptSaved` / `held`)は、触っていない欄は最新へ追従し、触った欄は手元を守り、両方が変えた欄は競合として残して黙って解決しない。自分の保存の直後の refresh は競合にせず、保存してから最新が届くまでの旧い props での再描画でも欄は旧い値に戻らない。2 欄の全状態の列挙（729 通り）で、触っていない欄は dirty にならず、競合の集合は定義どおりで、冪等で、入力を書き換えない。画面がその判定を使っていること(配線)は製品の台帳の見張りテストが見る |
 | `fw_tenant_boundary_reads_actor_row` | テナント境界の RLS は実行者の行で判定し、親の列で書いた境界も他社の行を返さない | db_scenario_test(生成した SQL を実 DB に当て、決めた筋書きどおりの行集合が返ることを確かめる統合テスト), pure_function(純関数に切り出した判定(ユニットテストが実行できる)) | enforced | `TC-FW-TENANTRLS-001`, `TC-FW-TENANTRLS-002`, `TC-FW-TENANTRLS-003`, `TC-FW-TENANTRLS-004` | reads[].filters の右辺 actor.{​欄} は、生成した RLS の中で security definer の補助関数 public.actor_{​欄}() が実行者自身の行から読む(トークンの属性の写しは読まない)。だから運営が所属を付け替えたあとは、写しが古いトークンでも元のテナントの行を読めない。左辺に context で 2 段まで辿れる親の列({​集約}.{​列})を書いた境界は、参照の鎖をスカラー副問い合わせで辿って比べ、テナントの列を持たない子表でも他のテナントの行を返さない。実行者の集約そのものに境界を書いた表も、補助関数が所有者の権限で読むので再帰しない。生成する RLS の挙動テストのオラクルも同じ正(参照列の鎖を実 DB の行で辿り、実行者の行の欄と比べる)で期待を計算する |
@@ -1503,6 +1576,16 @@ test_cases:
 | TC-FW-SRCCOND-005 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition-copy.test.ts::条件を付けると、守りの文言で止まる(Cannot find module ではない)。対照として、守りが無ければ落ち、条件が無ければ読める` |
 | TC-FW-SRCCOND-006 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::仕組みのどのパッケージの exports にも、旧名の test 条件は無く、ソースを指す条件は kaninabe-source だけである` |
 | TC-FW-SRCCOND-007 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/source-condition.test.ts::題材の木へ書き出す vitest 設定の 2 つの書き手は、conditions の 2 行ともに kaninabe-source を持ち、旧名の test を持たない` |
+| TC-FW-LINTWIRE-001 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::表の無い呼び出し・形の違う表は投げ、空の表は通り、設定は既定 disallow・checkAllOrigins・基盤のポリシーを持つ` |
+| TC-FW-LINTWIRE-002 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::`@kaninabe/lint-config/policies` の公開面に、表を要らない境界の設定の定数は無い` |
+| TC-FW-LINTWIRE-003 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::実装の木のある全題材(表が空の題材も)が表 3 つを読んで突き合わせる見張りを出し(出した本文は置き場のとおりに、チェックアウトとコピーの両方の形で製品の lint を通る)、実装の木が無ければ出さない` |
+| TC-FW-LINTWIRE-004 | unit | other | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/lint-wiring.test.ts::正しく配線した設定(表が空の製品も)は通り、配線の外し方(分類・outbound・checkAllOrigins・免除・境界の設定・層のフォルダだけの緩め・無視・足したポリシー)は名指しで落ちる` |
+| TC-FW-REQCTX-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/http/__tests__/next-request-context.test.ts::cookie と足したヘッダは文脈の中で読め、文脈の外では読めない` |
+| TC-FW-REQCTX-002 | unit | other | framework-guarantee-catalog | `framework/runtime/src/http/__tests__/next-request-context.test.ts::cookies().set と delete は、属性つきで呼んだ順に setCookies に返り、読み直すと書いた値が見える` |
+| TC-FW-REQCTX-003 | unit | other | framework-guarantee-catalog | `framework/runtime/src/http/__tests__/next-request-context.test.ts::redirect() は投げずに行き先の値として返り(それまでに書いた cookie も残る)、redirect でない例外はそのまま出る` |
+| TC-FW-REQCTX-004 | unit | other | framework-guarantee-catalog | `framework/runtime/src/http/__tests__/next-request-context.test.ts::有料の口の関門の観測は同じ入口を通る(cookie が口に届く)。関門は文脈の部品を自前で持たない` |
+| TC-FW-REQCTX-005 | unit | other | framework-guarantee-catalog | `framework/runtime/src/http/__tests__/next-request-context-missing.test.ts::使う部品(関数・メソッド)が無いと、内部の名前と動作を確かめた版を挙げて投げる` |
+| TC-FW-REQCTX-006 | unit | other | framework-guarantee-catalog | `framework/runtime/src/http/__tests__/next-request-context.test.ts::有料の口の関門の観測は、口が転送したとき行き先を thrown に名指す(転送を黙って捨てない)` |
 | TC-FW-ENGINE-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/engine/__tests__/fire-allowed.test.ts::遷移の中身を並べただけのオブジェクトは FireAllowed として代入できない` |
 | TC-FW-FNACL-001 | integration | forbidden | framework-guarantee-catalog | `legacy/spec-tools/__tests__/guarantees/function-acl-empty-plan.integration.test.ts::呼べる側も必須の作成主体も空の計画から生成した SQL は、型の解決で止まらずに流れる(対照: 型の付与を外すと止まる)` |
 | TC-FW-FORMREFRESH-001 | unit | other | framework-guarantee-catalog | `framework/runtime/src/domain/__tests__/form-refresh.test.ts::旧い判定は触っていない欄を送り、新しい判定は触った欄だけを送る` |

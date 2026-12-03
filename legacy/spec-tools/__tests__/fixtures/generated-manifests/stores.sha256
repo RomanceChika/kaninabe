@@ -128,6 +128,7 @@ b9062940e069487897b8cda289e93340de74b12a5a513d5f0c444388ecb3c211  app/src/infras
 b93f79dad4f363b0611d78cc5b896edb02717727f2e6f753bb8be8f13329af4d  app/src/infrastructure/__tests__/generated/equivalence/shelf.eq.test.ts
 dbb5075b0e9335baa99b10197cb403c343cc67a112570fe1bd198ea3bcac1c9b  app/src/infrastructure/__tests__/generated/equivalence/stock_receipt.eq.test.ts
 65c5665e5d4113558630fe624212e62037abb610ff1af48a398a7d5bf00b2329  app/src/infrastructure/__tests__/generated/equivalence/store.eq.test.ts
+e8038adbec6a569572a19d2275983c1128b85d3d379a5b4dd01efb6b9177467e  app/src/infrastructure/__tests__/generated/lint-wiring.unit.test.ts
 cee9c645c161017c5c6256c393d866a89e5f3926b8bff64837328f855b724eb9  app/src/infrastructure/__tests__/generated/rls/companies.rls.test.ts
 cb1a872a4a595317591b8861e44edddcea92f918f08a4c512d06cbf49d4ad395  app/src/infrastructure/__tests__/generated/rls/payment_notices.rls.test.ts
 01ebb73651a57cf7afa961a7aafc6ddd9552a4a0eb6b905debc99f2466ea20bb  app/src/infrastructure/__tests__/generated/rls/products.rls.test.ts

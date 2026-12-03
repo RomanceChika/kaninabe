@@ -40,6 +40,9 @@ const ESLINT: CoverageRow = { stage: 'lint', gate: '未対応', runs: 0, pending
 /** 有料の口の行(どの題材も有料の連携を持たない)。 */
 const X8_NA: CoverageRow = { stage: 'generated-tree', gate: 'pre-commit', runs: 0, na: { reason: '題材に spend: paid の連携が無い(見る相手が無い)', when: 'no-paid-integration' } };
 
+/** ESLint の設定が要る生成した試験の行(題材の木は設定を持たないので、lint の段が来るまで回さない)。 */
+const LINT_WIRING: CoverageRow = { stage: 'lint', gate: '未対応', runs: 0, pending: '生成した配線の見張り(ESLint の実効の設定を生成物の表と突き合わせる)は題材の木に eslint の設定が要る。lint の段(`lint:eslint`)が設定を書く段で、配線の段へ移して回す' };
+
 /** 生成の後の木の J2(回数 = 生成した HTTP の入口 + リクエスト前段)。 */
 function j2(runs: number): CoverageRow {
   return { stage: 'generated-tree', gate: 'pre-commit', runs };
@@ -77,32 +80,32 @@ const ROLLBACK_NA: CoverageRow = {
 /** 題材 → 行の鍵 → 行。 */
 export const SAMPLE_COVERAGE: Readonly<Record<string, Readonly<Record<string, CoverageRow>>>> = {
   archive: {
-    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
+    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED, 'test:code-operation-tests': wiring(36),
     'test:code-equivalence-tests': db(8), 'test:code-eq-save-tests': db(5), 'test:code-rls-behaviour-tests': db(17),
   },
   dual_actors: {
-    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
+    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE,
   },
   expenses: {
-    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
+    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED,
     'test:code-operation-tests': wiring(49, { absent: { modules: ['domain/computes/claimTotalAmount'], reason: '計算値の純関数(claimTotalAmount)は製品が手で書く部品で、題材にもホストにも無い(それを呼ぶ操作の試験は読み込みで落ちる)' } }),
     'test:code-equivalence-tests': db(13), 'test:code-eq-save-tests': db(5), 'test:code-rls-behaviour-tests': db(19),
   },
   library: {
-    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
+    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED, 'test:code-operation-tests': wiring(69),
     'test:code-equivalence-tests': db(18), 'test:code-eq-save-tests': db(11), 'test:code-rls-behaviour-tests': db(22),
   },
   rooms: {
-    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
+    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-operation-tests': wiring(64),
     'test:code-equivalence-tests': db(18), 'test:code-eq-save-tests': db(5), 'test:code-rls-behaviour-tests': db(22),
   },
   stores: {
-    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(2), 'check:X8': X8_NA, 'lint:eslint': ESLINT, [ROLLBACK_KEY]: ROLLBACK_NA,
+    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(2), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE,
     'test:code-cron-route-tests': wiring(0, { absent: { modules: ['app/api/stocktake/remind/route'], reason: 'ジョブ stocktake_reminder_scan の起動口(route.ts)は製品が手で書く口で、題材にもホストにも無い' } }),
     'test:code-operation-tests': wiring(82),

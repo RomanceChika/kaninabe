@@ -16,6 +16,7 @@
 import { rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  EMPTY_SDK_HOMES,
   LAYOUT_KINDS,
   NON_FRAMEWORK_EXTERNAL,
   POLICIES,
@@ -180,7 +181,7 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
     // 製品が自分のポリシーを足すときの組み方(README)。定数は凍結されていてもスプレッドで組め、足したポリシーは効き、ほかの判定は変わらない。
     // 足すのは「domain 層から仕組みでない外部モジュール 1 つの値 import」だけ(標準の domain のポリシーは外部モジュールを何も許さない)。
     const extra = { from: { element: { type: 'domain' } }, allow: { to: { module: { origin: 'external', source: NON_FRAMEWORK_EXTERNAL } } } };
-    const base = POLICIES.BOUNDARY_RULE_OPTIONS as { policies: readonly object[] };
+    const base = POLICIES.boundarySetup(EMPTY_SDK_HOMES).options;
     const composed = { ...base, policies: [...base.policies, extra] };
     const probe = { 'src/domain/probe-extra-external.ts': `import { x } from '${NON_FRAMEWORK_EXTERNAL}';\n` };
     for (const kind of LAYOUT_KINDS) {
@@ -210,7 +211,7 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
       .filter((s) => s.source !== undefined)
       .flatMap((s) => names.filter((name) => isMatch(name, s.source as string | string[])).map((name) => `${s.path} が ${name} に当たる`));
     expect(matching, '仕組みのパッケージに当たる source').toEqual([]);
-    expect(POLICIES.BOUNDARY_RULE_OPTIONS, '製品に渡す設定は checkAllOrigins を true にして BOUNDARY_POLICIES を持つ').toEqual({
+    expect(POLICIES.boundarySetup(EMPTY_SDK_HOMES).options, '製品に渡す設定は checkAllOrigins を true にして BOUNDARY_POLICIES を持つ').toEqual({
       default: 'disallow',
       checkAllOrigins: true,
       policies: POLICIES.BOUNDARY_POLICIES,

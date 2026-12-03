@@ -37,10 +37,19 @@ export type LayoutKind = 'checkout' | 'copy';
 /** 2 つの形(この順に並べて比べる)。 */
 export const LAYOUT_KINDS: readonly LayoutKind[] = ['checkout', 'copy'];
 
+/** 生成物 `sdk-homes.json` のうち、境界の設定が読む分(外へ送る口の `outbound` は配線の見張りが読む)。 */
+export interface SdkHomesTableShape {
+  readonly homes: readonly { readonly owner: string; readonly dir: string; readonly packages: readonly string[] }[];
+  readonly clientUi: readonly { readonly owner: string; readonly file: string; readonly packages: readonly string[] }[];
+}
+
+/** SDK の置き場が無い製品が渡す空の表(生成物が空のときの形)。 */
+export const EMPTY_SDK_HOMES: SdkHomesTableShape = { homes: [], clientUi: [] };
+
 /** `@kaninabe/lint-config/policies` が出すもののうち、このテストが使う分。 */
 export interface LintPolicies {
   readonly BOUNDARY_POLICIES: readonly object[];
-  readonly BOUNDARY_RULE_OPTIONS: unknown;
+  readonly boundarySetup: (table: SdkHomesTableShape) => { readonly files: readonly object[]; readonly options: { readonly policies: readonly object[] } };
   readonly RUNTIME_ELEMENTS: Readonly<Record<'domain' | 'operation' | 'infrastructure' | 'testing' | 'navigation' | 'adapter', string>>;
   readonly runtimeBoundaryElements: (structure: { readonly baseDirs: readonly { readonly root: string; readonly path: string }[] }) => readonly object[];
   readonly lintConfigBoundaryElement: () => object;
@@ -193,7 +202,7 @@ export type Findings = ReadonlyMap<string, readonly { readonly line: number; rea
  * 製品の木に `files`(`app` からの相対パス → 本文)を書き、全部を lint して、ファイルごとの違反を返す。
  * 構文エラーなど `boundaries/dependencies` 以外のメッセージが出たら投げる(黙って緑にしない)。
  */
-export async function lintProbe(tree: ProductTree, files: Readonly<Record<string, string>>, options: unknown = POLICIES.BOUNDARY_RULE_OPTIONS): Promise<Findings> {
+export async function lintProbe(tree: ProductTree, files: Readonly<Record<string, string>>, options: unknown = POLICIES.boundarySetup(EMPTY_SDK_HOMES).options): Promise<Findings> {
   for (const [rel, text] of Object.entries(files)) {
     mkdirSync(dirname(join(tree.app, rel)), { recursive: true });
     writeFileSync(join(tree.app, rel), text);

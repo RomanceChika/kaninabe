@@ -81,6 +81,8 @@ export const TEST_AXIS_POLICIES = [
           },
         },
       },
+      // 実行時パッケージのテスト基盤(`runInNextRequestContext` など。integration.md)。`.test.ts` でない補助(要求の文脈を作る補助)も同じ分類に入る。
+      { to: { element: { type: RUNTIME_ELEMENTS.testing } } },
       ...CORE_AND_NON_FRAMEWORK_EXTERNAL,
     ],
     message:
@@ -93,7 +95,8 @@ export const TEST_AXIS_POLICIES = [
   {
     from: { file: { categories: "infrastructure-test-support" } },
     // 規則の置き場(`@kaninabe/lint-config/wiring`)も引ける: 生成される配線の見張りテスト(`generated/lint-wiring.unit.test.ts`)が、ESLint の実効の設定を表と突き合わせる。
-    allow: [...CORE_AND_NON_FRAMEWORK_EXTERNAL, { to: { element: { type: LINT_CONFIG_ELEMENT } } }],
+    // 実行時パッケージのテスト基盤も引ける: リポジトリの単体テストと seed が `testing/identity` などを使う(server-actions.md)。`.test.ts` でない支援コードも同じ分類に入る。
+    allow: [...CORE_AND_NON_FRAMEWORK_EXTERNAL, { to: { element: { type: LINT_CONFIG_ELEMENT } } }, { to: { element: { type: RUNTIME_ELEMENTS.testing } } }],
   },
 
   // --- ブラウザ側の守りの配線の見張りテスト(生成物): 枠の設定と根のレイアウトを読み、リクエスト前段を実物のまま呼ぶ ---
@@ -140,5 +143,8 @@ export const TEST_AXIS_POLICIES = [
       // パッケージへの直接依存は無い（実測。期待ファイル木は `app/src/` の話しかしない）。
       ...CORE_AND_NON_FRAMEWORK_EXTERNAL,
     ],
+    // 仕組みのパッケージへの相対パスの import(`../node_modules/@kaninabe/…`。コピーの中のファイルを直接指す形)は、指定子が `@kaninabe/` で始まらないので
+    // 上の「仕組み以外の外部モジュール」に当たる。要素で明示的に止める(仕組みの要素は 1 つも引けない)。
+    disallow: { to: { element: { types: { anyOf: Object.values(RUNTIME_ELEMENTS) } } } },
   },
 ];

@@ -37,7 +37,7 @@ export const GUARANTEE_STEPS: readonly GuaranteeStep[] = [
   {
     id: Z3,
     title: '仕組みの走査 ⇔ 仕組みの台帳(製品の採る種類・台帳・実装の木に依らず、仕組み自身の見張りテストを突き合わせる)',
-    run: (i) => verifyFrameworkGuarantees(i.registry, i.tests, i.frameworkLedger ?? NOT_REQUESTED),
+    run: (i) => verifyFrameworkGuarantees(i.registry, i.tests, i.frameworkLedger ?? NOT_REQUESTED, i.placement),
   },
 ];
 

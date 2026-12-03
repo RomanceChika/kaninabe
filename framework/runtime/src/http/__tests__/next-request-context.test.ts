@@ -13,8 +13,8 @@
 import { readFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { runInNextRequestContext } from '@kaninabe/runtime/testing/http/next-request-context';
+import { beforeAll, describe, expect, expectTypeOf, it } from 'vitest';
+import { runInNextRequestContext, type CapturedCookie } from '@kaninabe/runtime/testing/http/next-request-context';
 import { installFakeBackend, observeGate } from '@kaninabe/runtime/testing/http/paid-gate';
 
 beforeAll(() => {
@@ -89,6 +89,19 @@ describe('要求の文脈', () => {
     expect(redirected.value).toBeUndefined();
     expect(redirected.setCookies.map((cookie) => cookie.name)).toEqual(['after']);
     expect(failure).toBe('boom');
+
+    // 型: 結果は `redirect` で分かれる和である。`redirect === null` の枝の `value` は `T`(型の断定なし)、redirect の枝は `value: undefined` と `redirect: string`。
+    const plain = await runInNextRequestContext({ cookieHeader: '' }, async () => 42);
+    if (plain.redirect === null) {
+      expectTypeOf(plain.value).toEqualTypeOf<number>();
+      const doubled: number = plain.value * 2;
+      expect(doubled).toBe(84);
+    } else {
+      expectTypeOf(plain.value).toEqualTypeOf<undefined>();
+      expectTypeOf(plain.redirect).toEqualTypeOf<string>();
+    }
+    expectTypeOf(redirected.setCookies).toEqualTypeOf<readonly CapturedCookie[]>();
+    expectTypeOf(plain.setCookies).toEqualTypeOf<readonly CapturedCookie[]>();
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-REQCTX-004

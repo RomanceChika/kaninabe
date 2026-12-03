@@ -10,7 +10,8 @@
  *
  *   - `fn` の中で、`cookies()` と `headers()` は Server Action の要求と同じように動く(cookie は読める。外では読めない)
  *   - `cookies().set(…)` と `cookies().delete(…)` は、呼んだ順に `setCookies` に記録される(名前・値・属性)
- *   - `redirect(…)` は**投げずに**、結果の `redirect`(行き先の文字列)として返る。`redirect` が無ければ `null`
+ *   - `redirect(…)` は**投げずに**、結果の `redirect`(行き先の文字列)として返り、そのとき `value` は `undefined` になる。`redirect` が無ければ `null`(`value` は `fn` の戻り値)。結果の型は `redirect` で分かれる和で、`redirect === null` を確かめると `value` は `T` になる
+ *   - 入口 `@kaninabe/runtime/testing/http/next-request-context` が指すのはこの `.mts`(パッケージの `testing/` の下)で、`dist/` の下には無い
  *   - ほかの Next の仕組み(`revalidatePath` / `after()` など)は契約の外で、Next 自身のエラーがそのまま出る
  *
  * 前提: `globalThis.AsyncLocalStorage` を、Next の内部モジュールが読み込まれる前に注入しておく
@@ -48,15 +49,29 @@ export interface CapturedCookie {
   readonly options: Readonly<Record<string, unknown>>;
 }
 
-/** 要求の文脈の中で実行した結果。 */
-export interface RequestContextResult<T> {
-  /** `fn` の戻り値(`redirect` で終わったときは undefined)。 */
-  readonly value: T | undefined;
+/** 要求の文脈の中で実行した結果のうち、どちらの枝にもある欄。 */
+interface RequestContextRecord {
   /** 書いた cookie(呼んだ順)。 */
   readonly setCookies: readonly CapturedCookie[];
-  /** `redirect(…)` で終わったときの行き先(終わらなければ null)。 */
-  readonly redirect: string | null;
 }
+
+/**
+ * 要求の文脈の中で実行した結果。`redirect` で分かれる和である(設計: `fn` は redirect で終わる Server Action でもよい)。
+ * `redirect === null` を確かめると `value` は `T` になる(型の断定は要らない)。
+ */
+export type RequestContextResult<T> =
+  | (RequestContextRecord & {
+      /** `fn` の戻り値。 */
+      readonly value: T;
+      /** `redirect(…)` で終わらなかった。 */
+      readonly redirect: null;
+    })
+  | (RequestContextRecord & {
+      /** `redirect(…)` で終わったので、戻り値は無い。 */
+      readonly value: undefined;
+      /** `redirect(…)` の行き先。 */
+      readonly redirect: string;
+    });
 
 /** `cookies().set` / `delete` の引数(`(name, value, options)` か `({ name, value, …options })`)を記録の 1 件にする。 */
 function capturedOf(op: 'set' | 'delete', args: readonly unknown[]): CapturedCookie {

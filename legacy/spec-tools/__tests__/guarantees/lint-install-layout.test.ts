@@ -26,6 +26,9 @@ import {
   lintProbe,
   makeScratch,
   missingDist,
+  CATEGORY_PROBE_PLACES,
+  FILE_CATEGORIES,
+  PRODUCTION_PLACES,
   packList,
 } from '../helpers/lint-layout.js';
 import type { FrameworkPackage, LayoutKind, ProductTree } from '../helpers/lint-layout.js';
@@ -270,23 +273,51 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
         .map((f) => `${key} → ${f}`),
     );
     expect(misplaced, './testing/* の入口が指す先(型の宣言を含む)が testing/・src/testing/・dist/testing/ の外にある').toEqual([]);
+    // テストの軸の置き場(文書が使ってよいと言うもの): テスト本体(`test`)・セッションのハーネス(`src/app/__tests__`。integration.md が
+    // `runInNextRequestContext` を使うと言う)・基盤の層のテストと支援コード(`src/infrastructure/__tests__`。server-actions.md が、リポジトリの
+    // 単体テストが `testing/identity` を使うと言う)。どちらも、`.test.ts` でない支援コード(セッションの補助・seed)を含む。
+    const TEST_PLACES = [
+      'src/domain/probe-door.test.ts',
+      'src/app/__tests__/probe-door.test.ts',
+      'src/app/__tests__/probe-door-support.ts',
+      'src/infrastructure/__tests__/probe-door.test.ts',
+      'src/infrastructure/__tests__/probe-door-support.ts',
+    ];
+    // ファイル分類(ポリシーの `from.file.categories` の全部)ごとに、テスト基盤を引いてよいかを**決める**。決定は文書とポリシーの文言に基づく:
+    // テスト本体・ハーネスのアダプタ(生成テストが呼ぶ住所。口を渡す層)・world の設計図(生成物。型の再輸出)・セッションのハーネス・基盤のテスト支援は引ける。
+    // それ以外(リクエスト前段 `proxy` は本番の側・ブラウザ側の守りの見張り・画面の静的走査・規則の単体テスト・期待の木の静的走査)は、
+    // 引く理由が無く、ポリシーも許さない。分類が増えたのに決定が無いと、下の閉世界の確認が赤になる(許す側にも許さない側にも入れない)。
+    const MAY_IMPORT_TESTING = ['test', 'harness-adapter', 'test-world-declaration', 'session-harness', 'infrastructure-test-support'];
+    const MAY_NOT_IMPORT_TESTING = ['proxy', 'browser-defense-wiring-test', 'screen-static-scan', 'eslint-rule-test', 'structure-static-scan'];
+    expect(FILE_CATEGORIES.length, 'ファイル分類の一覧が読めていない').toBeGreaterThan(5);
+    expect([...MAY_IMPORT_TESTING, ...MAY_NOT_IMPORT_TESTING].sort(), 'ファイル分類の決定が、ポリシーの分類の全部と 1 対 1 でない(増えた分類に決定が無い・消えた分類の決定が残っている・両方に入っている)').toEqual(FILE_CATEGORIES);
+    // 本番の置き場は層の一覧(後段の配置の宣言)から導く。手で挙げた一覧は、層が増えたとき黙って古くなる。
+    expect(PRODUCTION_PLACES.length, '層の一覧が読めていない').toBeGreaterThan(5);
+    const categoryPlace = (category: string): string => CATEGORY_PROBE_PLACES.get(category) ?? '(分類の置き場が無い)';
     for (const kind of LAYOUT_KINDS) {
-      // 入口の指定子と、入口が指す実体のファイルの全部(src の形は配らないので、チェックアウトの形だけ)を、そのまま引く。
-      const probes = entries.flatMap(([key, value]) => {
-        const files = (typeof value === 'string' ? [value] : Object.values(value as Record<string, string>)).map((f) => f.replace(/^\.\//u, '')).filter((f) => !f.endsWith('.d.ts'));
-        const reachable = files.filter((f) => kind === 'checkout' || shipped.has(f));
-        return [`@kaninabe/runtime${key.slice(1)}`, ...reachable.map((f) => `../../node_modules/@kaninabe/runtime/${f}`)];
+      // 入口の指定子と、入口が指す実体のファイルの全部(src の形は配らないので、チェックアウトの形だけ)を、そのまま引く。置き場の深さで相対の指定子を変える。
+      const probesFor = (place: string): string[] => {
+        const up = '../'.repeat(place.split('/').length - 1);
+        return entries.flatMap(([key, value]) => {
+          const files = (typeof value === 'string' ? [value] : Object.values(value as Record<string, string>)).map((f) => f.replace(/^\.\//u, '')).filter((f) => !f.endsWith('.d.ts'));
+          const reachable = files.filter((f) => kind === 'checkout' || shipped.has(f));
+          return [`@kaninabe/runtime${key.slice(1)}`, ...reachable.map((f) => `${up}node_modules/@kaninabe/runtime/${f}`)];
+        });
+      };
+      const textFor = (place: string): string => `${probesFor(place).map((spec) => `import '${spec}';`).join('\n')}\n`;
+      const places = [...TEST_PLACES, ...PRODUCTION_PLACES, ...FILE_CATEGORIES.map(categoryPlace)];
+      const found = await lintProbe(TREES.get(kind) as ProductTree, Object.fromEntries(places.map((place) => [place, textFor(place)])));
+      for (const place of [...TEST_PLACES, ...MAY_IMPORT_TESTING.map(categoryPlace)]) expect(found.get(place), `${kind} の形で、${place} の製品のテストが ./testing/* を引けない`).toEqual([]);
+      // 引けない置き場(本番の層の代表と、引けないと決めた分類)は、全部の入口がテスト基盤の要素として赤になる。
+      const wrong = [...PRODUCTION_PLACES, ...MAY_NOT_IMPORT_TESTING.map(categoryPlace)].flatMap((place) => {
+        const production = found.get(place) ?? [];
+        return probesFor(place).flatMap((spec, i) => {
+          const message = production.find((m) => m.line === i + 1)?.message ?? '(違反なし)';
+          const element = [...message.matchAll(/elements of type "([^"]+)"/gu)].at(-1)?.[1];
+          return element === POLICIES.RUNTIME_ELEMENTS.testing ? [] : [`${place} ${spec}: 期待 ${POLICIES.RUNTIME_ELEMENTS.testing} の赤 / 実際 ${element ?? message}`];
+        });
       });
-      const text = `${probes.map((spec) => `import '${spec}';`).join('\n')}\n`;
-      const found = await lintProbe(TREES.get(kind) as ProductTree, { 'src/domain/probe-door.test.ts': text, 'src/probe/door.ts': text });
-      expect(found.get('src/domain/probe-door.test.ts'), `${kind} の形で、製品のテストが ./testing/* を引けない`).toEqual([]);
-      const production = found.get('src/probe/door.ts') ?? [];
-      const wrong = probes.flatMap((spec, i) => {
-        const message = production.find((m) => m.line === i + 1)?.message ?? '(違反なし)';
-        const element = /elements of type "([^"]+)"[^"]*$/u.exec(message)?.[1];
-        return element === POLICIES.RUNTIME_ELEMENTS.testing ? [] : [`${spec}: 期待 ${POLICIES.RUNTIME_ELEMENTS.testing} の赤 / 実際 ${element ?? message}`];
-      });
-      expect(wrong, `${kind} の形で、本番のコードが ./testing/* を引いても赤にならない、またはテスト基盤の要素に分類されない`).toEqual([]);
+      expect(wrong, `${kind} の形で、引けない置き場が ./testing/* を引いても赤にならない、またはテスト基盤の要素に分類されない`).toEqual([]);
     }
   });
 });

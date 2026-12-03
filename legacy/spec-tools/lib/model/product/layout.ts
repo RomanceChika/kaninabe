@@ -96,6 +96,14 @@ export const LAYOUT_ROLES = [
 ] as const;
 
 /**
+ * 生成テストの役割のうち、**キーを持たない**もの(実装の木に高々 1 つのファイルを出す。置き場の解決にキーを渡さない)。
+ *
+ * 仕組みの台帳の `generated_role` が名指せる役割の閉じた一覧であり、`test-placement.ts` の `keyOf` も同じ一覧を読む(綴りの正は 1 つ)。
+ * 後段の配置の宣言と食い違わないことは、`z3-generated-role.test.ts` が見る(一覧の役割は宣言があって生成物・キー無し・全部がこの一覧に載る)。
+ */
+export const KEYLESS_GENERATED_TEST_ROLES = ['cron-route-test', 'browser-defense-test', 'paid-entry-test', 'lint-wiring-test', 'platform-op-test'] as const;
+
+/**
  * 置き場の役割。
  *
  *   - `product-root` … 実装の木の根(製品の宣言 `product.md` の `roots.app`。リポジトリルートからの相対)

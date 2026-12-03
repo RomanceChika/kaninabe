@@ -22,11 +22,12 @@
 import { makeFinding, type Finding } from '../../kernel/finding.js';
 import type { TcRegistry, TcRegistryEntry, TestAnnotation } from '../../testcase/types.js';
 import type { FrameworkScan, ScanWithFramework } from '../../testcase/index.js';
-import { assertionFindings, checkTestCaseTrace, groupByTcId, ownerOf } from '../../testcase/index.js';
+import { assertionFindings, checkTestCaseTrace, generatedRoleOf, groupByTcId, ownerOf } from '../../testcase/index.js';
 import { FRAMEWORK_GUARANTEES_FILE, FRAMEWORK_TEST_ROOTS, isUnderFrameworkTestRoots } from '../../io/framework-paths.js';
 import { FRAMEWORK_GUARANTEE_CATALOG_ID } from '../../model/guarantee/namespace.js';
 import type { FrameworkLedgerLoad } from '../../model/guarantee/framework-loader.js';
 import { annotationShapeFindings } from './z3-annotation-shape.js';
+import { generatedRoleShapeFindings, generatedRoleTraceFindings, type GeneratedRolePlacement } from './z3-generated-role.js';
 
 /** この検証器の ID。 */
 export const VERIFIER_ID = 'Z3';
@@ -58,12 +59,14 @@ function scanNotRequested(tests: ScanWithFramework): boolean {
  * @param registry テストケース ID 台帳(両方の保証台帳のエントリを載せている)
  * @param tests 走査結果(`framework` に仕組みの根の走査を持つ)
  * @param ledger 仕組みの台帳の読み込みの結果
+ * @param placement `generated_role` の行の役割のファイルが製品の木のどこに出るかを引く材料(省略は「出ていない」扱い。CLI は必ず渡す)
  * @returns 違反のリスト(走査も台帳も渡していなければ空 — 未実施は `frameworkNotRequestedNote` が言う)
  */
 export function verifyFrameworkGuarantees(
   registry: TcRegistry,
   tests: ScanWithFramework,
   ledger: FrameworkLedgerLoad,
+  placement?: GeneratedRolePlacement,
 ): Finding[] {
   const findings: Finding[] = [];
   // 台帳の阻害は**根を渡した証拠**である —— 走査を渡していなくても(配線の誤り)、黙って未実施にしない。
@@ -80,7 +83,12 @@ export function verifyFrameworkGuarantees(
   if (ledger.state === 'loaded' && entries.length === 0) findings.push(ledgerEmptyFinding());
   findings.push(...entries.flatMap(checkEntryShape));
   if (scan.state.state !== 'scanned') return findings;
-  return [...findings, ...checkEntryTrace(registry, scan), ...checkAnnotations(registry, tests, scan, ledger.state === 'loaded')];
+  return [
+    ...findings,
+    ...checkEntryTrace(registry, scan),
+    ...checkAnnotations(registry, tests, scan, ledger.state === 'loaded'),
+    ...generatedRoleTraceFindings(registry, tests, scan, placement),
+  ];
 }
 
 /** 仕組みの台帳の `test_cases` 1 件の宣言の形(`spec_ids` と置き場。走査に依らない)。 */
@@ -95,6 +103,7 @@ function checkEntryShape(entry: TcRegistryEntry): Finding[] {
         counterexample: { test_case: entry.tcId, spec_id: id },
       }),
     );
+  if (generatedRoleOf(entry) !== null) return [...findings, ...generatedRoleShapeFindings(entry)];
   if (!isUnderFrameworkTestRoots(entry.implementation.file)) {
     findings.push(
       makeFinding(VERIFIER_ID, {
@@ -113,7 +122,7 @@ function checkEntryTrace(registry: TcRegistry, scan: FrameworkScan): Finding[] {
   const byTcId = groupByTcId(scan.annotations);
   const files = new Set(scan.testFiles);
   return registry.entries
-    .filter((entry) => ownerOf(entry) === 'framework' && isUnderFrameworkTestRoots(entry.implementation.file))
+    .filter((entry) => ownerOf(entry) === 'framework' && generatedRoleOf(entry) === null && isUnderFrameworkTestRoots(entry.implementation.file))
     .flatMap((entry) => checkTestCaseTrace(entry, byTcId.get(entry.tcId) ?? [], files, VERIFIER_ID, null));
 }
 

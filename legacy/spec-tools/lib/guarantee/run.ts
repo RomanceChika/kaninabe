@@ -14,6 +14,7 @@ import type { GuaranteeSpecModel } from '../model/guarantee/types.js';
 import type { FrameworkLedgerLoad } from '../model/guarantee/framework-loader.js';
 import { GUARANTEE_STEPS } from './checks.js';
 import { frameworkNotRequestedNote, isDeclared } from './verifiers/z3-framework-scan.js';
+import type { GeneratedRolePlacement } from './verifiers/z3-generated-role.js';
 
 /** runGuaranteeVerification の入力。 */
 export interface GuaranteeRunInput {
@@ -30,6 +31,8 @@ export interface GuaranteeRunInput {
    * 製品の台帳(`guarantee`)とは独立に読む: 仕組みの台帳は製品が外せない義務で、製品の台帳が無くても Z3 は走る。
    */
   readonly frameworkLedger?: FrameworkLedgerLoad;
+  /** `generated_role` の行の役割のファイルが製品の木のどこに出るかを引く材料(省略は「出ていない」扱い。CLI は必ず渡す)。 */
+  readonly placement?: GeneratedRolePlacement;
 }
 
 /** runGuaranteeVerification の結果。 */

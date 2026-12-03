@@ -13,7 +13,7 @@
  *       中にある代表(置き場の直下の代表だけでなく、中のクライアント UI のファイル・深い階層の SDK の置き場)で効いていれば赤
  */
 
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
@@ -94,6 +94,24 @@ describe('配線の見張りテストの生成', () => {
     const rel = (placed?.[0] ?? '').replace(/^app\//, '');
     const linted = await Promise.all(LAYOUT_KINDS.map(async (kind) => [kind, (await lintProbe(TREES.get(kind) as ProductTree, { [rel]: placed?.[1] ?? '' })).get(rel)] as const));
     expect(Object.fromEntries(linted)).toEqual({ checkout: [], copy: [] });
+  });
+});
+
+describe('配線の見張りテストの注釈', () => {
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-006
+  it('生成した見張りテストは仕組みの台帳の id の注釈を `it` の直前の行に持つ(製品の台帳に行を書かせない)', async () => {
+    const run = await runSampleSystem('library', { skipTypecheck: true });
+    const text = [...run.generatedFiles].find(([file]) => file.endsWith('/lint-wiring.unit.test.ts'))?.[1] ?? '';
+    const lines = text.split('\n');
+    const at = lines.findIndex((line) => line.trimStart().startsWith('it('));
+    const ledger = readFileSync(new URL('../../../../framework/guarantees.md', import.meta.url), 'utf-8');
+
+    expect(at).toBeGreaterThan(0);
+    expect(lines[at - 1]?.trim()).toBe('// @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-007');
+    // 生成したテストの id は generated_role の行で宣言する(実装の行にすると、仕組みの根と製品の木の両方に同じ id が現れる)。
+    expect(ledger).toMatch(/- id: TC-FW-LINTWIRE-007\n(?: {4}.*\n)*? {4}generated_role: lint-wiring-test\n/u);
+    expect(ledger).not.toMatch(/- id: TC-FW-LINTWIRE-007\n(?: {4}.*\n)*? {4}implementation:/u);
+    expect(text.split('@tc ').length - 1).toBe(1);
   });
 });
 

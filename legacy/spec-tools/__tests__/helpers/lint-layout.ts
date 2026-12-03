@@ -19,6 +19,8 @@ import { dirname, join } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { detectRepoRoot } from '../../lib/io/paths.js';
+import { frameworkLayers } from '../../lib/model/framework-base-dirs.js';
+import { NEXTJS_LAYOUT } from '../../lib/targets/nextjs/layout.js';
 
 const require = createRequire(import.meta.url);
 
@@ -112,22 +114,40 @@ export interface ProductTree {
   readonly app: string;
 }
 
-/** 製品の層の要素(仕組みの要素の後ろ)。 */
-const PRODUCT_ELEMENTS: readonly object[] = [
-  { type: 'probe', pattern: 'src/probe' },
-  { type: 'domain', pattern: 'src/domain' },
-  { type: 'operation', pattern: 'src/operation' },
-  { type: 'infrastructure', pattern: 'src/infrastructure' },
-  { type: 'composition', pattern: 'src/composition' },
-  { type: 'app', pattern: 'src/app' },
-  { type: 'components', pattern: 'src/components' },
-];
+/** 製品の層の名前(層の一覧の正は後段の配置の宣言。`framework-structure.json` の `layers` と同じ関数が返す)。 */
+export const PRODUCT_LAYER_NAMES: readonly string[] = frameworkLayers(NEXTJS_LAYOUT).map((layer) => layer.name);
+
+/** 層の要素の外に置く、どの層にも入らない要素(本物の分類に当たらない代表。検査が「未分類の置き場」を拾うかの見張り)。 */
+const PROBE_ELEMENT = 'probe';
+
+/** 製品の層の要素(仕組みの要素の後ろ)。層の要素は層の一覧から作る(手で挙げない)。 */
+const PRODUCT_ELEMENTS: readonly object[] = [PROBE_ELEMENT, ...PRODUCT_LAYER_NAMES].map((name) => ({ type: name, pattern: `src/${name}` }));
+
+/** 製品の本番のコードの置き場の代表(要素ごとに 1 つ。`__tests__` でも `.test.ts` でもない)。層の一覧から導くので、層が増えれば代表も増える。 */
+export const PRODUCTION_PLACES: readonly string[] = [PROBE_ELEMENT, ...PRODUCT_LAYER_NAMES].map((name) => `src/${name}/door.ts`);
+
+/**
+ * ファイル分類の全部(ポリシーの `from.file.categories` が名指すもの。分類の表の正は仕組みのポリシーで、ここは読むだけ)。
+ * 分類が増えれば、ここも増える。
+ */
+export const FILE_CATEGORIES: readonly string[] = [
+  ...new Set(
+    (POLICIES.BOUNDARY_POLICIES as readonly { from?: { file?: { categories?: string | readonly string[] } } }[]).flatMap((policy) => {
+      const categories = policy.from?.file?.categories;
+      return categories === undefined ? [] : [categories].flat();
+    }),
+  ),
+].sort();
+
+/** 分類ごとの探りの置き場(層の一覧にも本物の分類にも当たらない `probe` の要素の下。分類だけが判定を分ける)。 */
+export const CATEGORY_PROBE_PLACES: ReadonlyMap<string, string> = new Map(FILE_CATEGORIES.map((category) => [category, `src/${PROBE_ELEMENT}/category-${category}.ts`]));
 
 /**
  * テストの軸の分類(`BOUNDARY_POLICIES` の `from.file.categories` が名指すもの)。**ファイルは先に当たった 1 つの分類だけを持つ**ので、
- * 絞った分類を先に・広い `test` を後ろに置く。
+ * 絞った分類を先に・広い `test` を後ろに置く。分類ごとの探りの置き場は、分類の一覧(上)から作る。
  */
 const PRODUCT_FILES: readonly object[] = [
+  ...[...CATEGORY_PROBE_PLACES].map(([category, place]) => ({ category, pattern: `**/${place}` })),
   { category: 'structure-static-scan', pattern: '**/structure-static-scan.test.ts' },
   { category: 'eslint-rule-test', pattern: '**/eslint-rule.test.ts' },
   { category: 'session-harness', pattern: '**/src/app/__tests__/**' },

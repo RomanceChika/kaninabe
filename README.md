@@ -2,7 +2,7 @@
 
 A spec-driven framework for building web apps with a small team and AI. The specs under `docs/specs/` are the source of truth. Verification, documents, implementation parts and tests are derived from them.
 
-Status: pre-1.0 (0.1.17). The spec DSL, the checks and the shape of generated output can still change.
+Status: pre-1.0 (0.1.18). The spec DSL, the checks and the shape of generated output can still change.
 
 ## Layout
 
@@ -26,9 +26,9 @@ npm run test:unit
 npm run test:spec-tools
 npm run check:fence && npm run test:bin
 
-# from a product that mounts kaninabe as ./kaninabe
-node kaninabe/bin/kaninabe.mjs verify
+# from a product that mounts kaninabe as ./kaninabe (generate first, then verify: a verify before generate judges the old tree)
 node kaninabe/bin/kaninabe.mjs generate
+node kaninabe/bin/kaninabe.mjs verify --fail-on-unclassified
 ```
 
 `scripts/check-import-fence.mjs` checks who may import whom (see its header for the rules).
@@ -49,6 +49,7 @@ The packages are linked with `file:`. A `file:` link is a symlink by default, so
 1. In the framework checkout, update, run `npm ci` and `npm run build:framework`.
 2. In the product, run `npm ci`. It replaces the copies with the new build. `npm install` reports "up to date" and keeps the old copies.
 3. If a framework `package.json` changed (a dependency or peer range), refresh the lockfile first with `npm install file:<path to that package>` for each changed package, then `npm ci`. `npm ci` alone, `npm install` and `npm update @kaninabe/runtime` all keep the old lockfile entries. For a package the product does not list itself (one reached through another framework package), this command adds it to the product's `dependencies`; keep it, pointing at the same checkout.
+4. Run `generate`, then `verify --fail-on-unclassified` (that order): a `verify` before `generate` judges the old tree, so a generated file that fails a check (for example a test without its annotation) shows up only after `generate`.
 
 **Testing peers.** `pg`, `@types/pg` and `vitest` are needed only if the product's tests import `@kaninabe/runtime/testing/*`. They may go in `devDependencies`: npm resolves a peer from the product's tree wherever it is declared. Note that npm still installs them with `npm ci --omit=dev` (they are optional peers of a production package, which the lockfile records as `devOptional`); add `--omit=optional` if a production image must not contain them. Keep the runtime peers that production code imports (`@supabase/supabase-js`, `@supabase/ssr` and `zod`) in `dependencies`. If the product declares none of the three, npm does not install them, and a test that imports a testing entry fails to resolve them. This install (`install-links=true` with `vitest` in the tree) needs npm 11 or later: npm 10 fails on it. Node 24 ships npm 11.
 

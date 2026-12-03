@@ -127,10 +127,27 @@ const PRODUCT_ELEMENTS: readonly object[] = [PROBE_ELEMENT, ...PRODUCT_LAYER_NAM
 export const PRODUCTION_PLACES: readonly string[] = [PROBE_ELEMENT, ...PRODUCT_LAYER_NAMES].map((name) => `src/${name}/door.ts`);
 
 /**
+ * ファイル分類の全部(ポリシーの `from.file.categories` が名指すもの。分類の表の正は仕組みのポリシーで、ここは読むだけ)。
+ * 分類が増えれば、ここも増える。
+ */
+export const FILE_CATEGORIES: readonly string[] = [
+  ...new Set(
+    (POLICIES.BOUNDARY_POLICIES as readonly { from?: { file?: { categories?: string | readonly string[] } } }[]).flatMap((policy) => {
+      const categories = policy.from?.file?.categories;
+      return categories === undefined ? [] : [categories].flat();
+    }),
+  ),
+].sort();
+
+/** 分類ごとの探りの置き場(層の一覧にも本物の分類にも当たらない `probe` の要素の下。分類だけが判定を分ける)。 */
+export const CATEGORY_PROBE_PLACES: ReadonlyMap<string, string> = new Map(FILE_CATEGORIES.map((category) => [category, `src/${PROBE_ELEMENT}/category-${category}.ts`]));
+
+/**
  * テストの軸の分類(`BOUNDARY_POLICIES` の `from.file.categories` が名指すもの)。**ファイルは先に当たった 1 つの分類だけを持つ**ので、
- * 絞った分類を先に・広い `test` を後ろに置く。
+ * 絞った分類を先に・広い `test` を後ろに置く。分類ごとの探りの置き場は、分類の一覧(上)から作る。
  */
 const PRODUCT_FILES: readonly object[] = [
+  ...[...CATEGORY_PROBE_PLACES].map(([category, place]) => ({ category, pattern: `**/${place}` })),
   { category: 'structure-static-scan', pattern: '**/structure-static-scan.test.ts' },
   { category: 'eslint-rule-test', pattern: '**/eslint-rule.test.ts' },
   { category: 'session-harness', pattern: '**/src/app/__tests__/**' },

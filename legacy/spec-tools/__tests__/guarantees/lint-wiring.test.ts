@@ -9,7 +9,8 @@
  *   002 `@kaninabe/lint-config/policies` の公開面に、表を要らない境界の設定の定数は無い
  *   003 見張りテストの生成: 実装の木のある全題材が表 3 つを読む形で出し(本文は置き場のとおりに製品の lint を両方の形で通る)、実装の木が無ければ出さない
  *   004 突き合わせ: 正しく配線した設定は通り、分類を落とす・古い outbound・checkAllOrigins を落とす・免除の配線漏れ・境界の設定が無いは、名指しで落ちる
- *   005 外へ送る口の規則: SDK の置き場・クライアント UI のファイルも、outbound.homes の外では効いていること(切れていれば赤)を見る。outbound.homes の中は免除なので赤にしない
+ *   005 外へ送る口の規則: SDK の置き場・クライアント UI のファイルも、outbound.homes の外では効いていること(切れていれば赤)を見る。outbound.homes の中は免除で、
+ *       中にある代表(置き場の直下の代表だけでなく、中のクライアント UI のファイル・深い階層の SDK の置き場)で効いていれば赤
  */
 
 import { rmSync } from 'node:fs';
@@ -185,18 +186,23 @@ describe('実効の設定の突き合わせ', () => {
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-005
-  it('外へ送る口の規則は、outbound.homes の外の SDK の置き場・クライアント UI のファイルで切れていれば赤で、outbound.homes の中は免除として赤にしない', async () => {
+  it('外へ送る口の規則は、どの代表でも outbound.homes の外で切れていれば赤・中で効いていれば赤で、中で切れているのは免除として赤にしない', async () => {
     const wide = {
-      homes: [...TABLE.homes, { owner: 'service:pay', dir: 'src/infrastructure/pay', packages: ['@example-sdk/pay'] }],
+      homes: [...TABLE.homes, { owner: 'service:pay', dir: 'src/infrastructure/pay', packages: ['@example-sdk/pay'] }, { owner: 'service:relay', dir: 'src/infrastructure/mail/relay', packages: ['@example-sdk/relay'] }],
       clientUi: [...TABLE.clientUi, { owner: 'service:widget', file: 'src/infrastructure/mail/widget.tsx', packages: ['example-widget-ui'] }],
       outbound: TABLE.outbound,
     };
     const offFile = (file: string): Linter.Config => ({ files: [file], rules: { 'layer/no-external-network': 'off' } });
+    const on = (files: string): Linter.Config => ({ files: [files], rules: { 'layer/no-external-network': 'error' } });
+    const inside = 'layer/no-external-network が置き場の下でも効いている';
     const cases: readonly (readonly [string, Promise<readonly string[]>, string | null])[] = [
       ['outbound.homes の外の SDK の置き場で切る', problemsOf(wide, { extra: [off('src/infrastructure/pay', 'layer/no-external-network')] }), 'src/infrastructure/pay(service:pay): layer/no-external-network が効いていない'],
       ['outbound.homes の外のクライアント UI のファイルで切る', problemsOf(wide, { extra: [offFile('src/components/chat.tsx')] }), 'src/components/chat.tsx(service:chat): layer/no-external-network が効いていない'],
       ['outbound.homes の中の SDK の置き場は免除(切れていて正しい)', problemsOf(wide), null],
       ['outbound.homes の中のクライアント UI のファイルは免除(切れていて正しい)', problemsOf(wide), null],
+      ['outbound.homes の中のクライアント UI のファイルだけで効かせる', problemsOf(wide, { extra: [on('src/infrastructure/mail/widget.tsx')] }), `src/infrastructure/mail/widget.tsx(service:widget): ${inside}`],
+      ['outbound.homes の中の深い階層の SDK の置き場だけで効かせる', problemsOf(wide, { extra: [on('src/infrastructure/mail/relay/**')] }), `src/infrastructure/mail/relay(service:relay): ${inside}`],
+      ['outbound.homes の置き場の全体で効かせる(免除の配線漏れ)', problemsOf(wide, { extra: [on('src/infrastructure/mail/**')] }), `src/infrastructure/mail(service:mail): ${inside}`],
     ];
     const results = await Promise.all(cases.map(async ([name, problems, text]) => [name, text === null ? (await problems).filter((line) => line.includes('mail')).length === 0 : (await problems).join('\n').includes(text)] as const));
 

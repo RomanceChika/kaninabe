@@ -162,6 +162,17 @@ const LAYER_ROOTS = [`${PACKAGE}/src`, `${PACKAGE}/dist`];
 const TESTING_DIR = `${PACKAGE}/testing`;
 
 /**
+ * **テスト基盤の入口の実体のうち、配布物の側に住むもの**(`src/testing` と、その成果物 `dist/testing`)。
+ *
+ * テストが識別を作る口(`@kaninabe/runtime/testing/identity`)は、識別を封じる手(`src/operation/actor` の非公開の部品)を使うので、
+ * `testing/`(配布物の外の木)には置けず、`src` の下に住む。**`./testing/*` の入口は、実体がどこに住んでいてもテスト基盤の要素である**
+ * (`exports` の全部の `./testing/*` が `TC-FW-LINTLAYOUT-006` の対象)。入口の実体を `src/operation/` の下など別の層に置くと、
+ * その層の要素に分類されて製品のテストが引けなくなるので、置き場はここ(`src/testing`)に揃える。
+ * `src/` の直下にファイルを置かない約束({@link PURE_AXIS_DIRS})のとおり、フォルダとして立てる。
+ */
+const TESTING_SOURCE_DIRS = LAYER_ROOTS.map((root) => `${root}/testing`);
+
+/**
  * **層に属さない純粋な軸**（`domain` の要素に畳むもの）。
  *
  * 畳む相手は 2 つある。どちらも**依存が 0 本の純関数と型**であり、別の要素にするとポリシーが
@@ -232,7 +243,7 @@ export function runtimeBoundaryElements(frameworkStructure) {
   const testing = {
     type: RUNTIME_ELEMENTS.testing,
     partialMatch: false,
-    pattern: [TESTING_DIR],
+    pattern: [TESTING_DIR, ...TESTING_SOURCE_DIRS],
   };
   const adapter = {
     type: RUNTIME_ELEMENTS.adapter,

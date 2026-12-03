@@ -9,10 +9,10 @@
  *   2. 識別を開く口(`@kaninabe/runtime/actor/wire`)の import(静的・動的リテラル・式の無いテンプレートの動的 import・再輸出・型の import・import 型・
  *      `require(…)`・`import x = require(…)`)
  *   3. テストが識別を封じる口の import(`@kaninabe/runtime/testing/identity` の指定、または最後の 2 区切りが
- *      `actor/testing-seal` の相対の指定。拡張子は付いても付かなくてもよい。パスの解決はしない)
+ *      `testing/testing-seal` の相対の指定。拡張子は付いても付かなくてもよい。パスの解決はしない)
  *
  * **見ない下限**は、連結や変数で組んだ名前・文字列に書いた JSON・式を持つテンプレート・外から受けた引数の展開と、import の指定の側の
- * 連結・変数・式を持つテンプレート・`createRequire` の戻りを別名で呼ぶ形・正規化していない相対の指定(`../actor/./testing-seal`)である。
+ * 連結・変数・式を持つテンプレート・`createRequire` の戻りを別名で呼ぶ形・正規化していない相対の指定(`../testing/./testing-seal`)である。
  * ここは実行時の拒否(adapter の `identityArgs` と、引数の表が識別を載せる関数への識別なしの口の拒否)が受け持つ。
  *
  * 免除は設定の側(`framework-identity-blocks.mjs`)が持つ: 鍵と識別を開く口は {@link WIRE_IDENTITY_HOMES} のファイルだけ、
@@ -35,8 +35,8 @@ const KEY = /^p_actor_/u;
 const WIRE_SPECIFIER = "@kaninabe/runtime/actor/wire";
 /** テストの封じる口の指定(パッケージの口)。 */
 const DOOR_SPECIFIER = "@kaninabe/runtime/testing/identity";
-/** テストの封じる口の相対の指定(最後の 2 区切りが `actor/testing-seal`。拡張子は任意)。 */
-const DOOR_RELATIVE = /^\.\.?\/(?:.*\/)?actor\/testing-seal(?:\.[cm]?[jt]s)?$/u;
+/** テストの封じる口の相対の指定(最後の 2 区切りが `testing/testing-seal`。拡張子は任意)。 */
+const DOOR_RELATIVE = /^\.\.?\/(?:.*\/)?testing\/testing-seal(?:\.[cm]?[jt]s)?$/u;
 
 /**
  * テストの封じる口の指定かを返す。
@@ -69,7 +69,7 @@ export const noWireIdentityKeys = {
     messages: {
       key: "`p_actor_*` を書くのは識別の口(adapter の `identityArgs`)だけである。識別は `WireIdentity` で渡し、`callWithIdentity` に任せる(S23)。",
       wire: "識別を開く口(`@kaninabe/runtime/actor/wire`)を import してよいのは adapter の識別の口だけである(S23)。",
-      door: "テストが識別を封じる口(`@kaninabe/runtime/testing/identity`・`actor/testing-seal`)は本番のコードから引けない。免除は無い(S23)。",
+      door: "テストが識別を封じる口(`@kaninabe/runtime/testing/identity`・`testing/testing-seal`)は本番のコードから引けない。免除は無い(S23)。",
     },
   },
   create(context) {

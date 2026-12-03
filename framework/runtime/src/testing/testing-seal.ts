@@ -4,14 +4,14 @@
  * 本番の識別は定型(`_template/`)と受信口(`inbound/`)だけが封じる。リポジトリの単体テストは、定型を通さずに
  * 「この実行者・このロールの識別」を渡したいので、封じる手をここに 1 本だけ置く。
  *
- * **これはテストのためだけの封じる口である。** 型では守れず、守るのはリンタ規則 `layer/no-wire-identity-keys` だけ
- * (本番のコードがこの口の指定や `actor/testing-seal` の相対の指定を import すると赤。免除は無い)。
+ * **これはテストのためだけの封じる口である。** 型では守れず、守るのは境界の分類(テスト基盤の要素)とリンタ規則 `layer/no-wire-identity-keys`
+ * (本番のコードがこの口の指定や `testing/testing-seal` の相対の指定を import すると赤。免除は無い)。
  * 口の実体は条件で 2 つに分かれる(`test` 条件はソース・利用側は配布物)。1 つの世界に実体は 1 つなので、
  * この口で作った識別は、同じ世界の開ける口(`@kaninabe/runtime/actor/wire`)で開ける。
  */
 
-import { sealIdentity } from './wire-identity';
-import type { Assurance, WireIdentity } from './wire-identity';
+import { sealIdentity } from '../operation/actor/wire-identity';
+import type { Assurance, WireIdentity } from '../operation/actor/wire-identity';
 
 /**
  * テストの識別を封じる。

@@ -10,7 +10,8 @@
  *
  *   - `fn` の中で、`cookies()` と `headers()` は Server Action の要求と同じように動く(cookie は読める。外では読めない)
  *   - `cookies().set(…)` と `cookies().delete(…)` は、呼んだ順に `setCookies` に記録される(名前・値・属性)
- *   - `redirect(…)` は**投げずに**、結果の `redirect`(行き先の文字列)として返る。`redirect` が無ければ `null`
+ *   - `redirect(…)` は**投げずに**、結果の `redirect`(行き先の文字列)として返り、そのとき `value` は `undefined` になる。`redirect` が無ければ `null`(`value` は `fn` の戻り値)
+ *   - 入口 `@kaninabe/runtime/testing/http/next-request-context` が指すのはこの `.mts`(パッケージの `testing/` の下)で、`dist/` の下には無い
  *   - ほかの Next の仕組み(`revalidatePath` / `after()` など)は契約の外で、Next 自身のエラーがそのまま出る
  *
  * 前提: `globalThis.AsyncLocalStorage` を、Next の内部モジュールが読み込まれる前に注入しておく
@@ -50,7 +51,7 @@ export interface CapturedCookie {
 
 /** 要求の文脈の中で実行した結果。 */
 export interface RequestContextResult<T> {
-  /** `fn` の戻り値(`redirect` で終わったときは undefined)。 */
+  /** `fn` の戻り値。`redirect(…)` で終わったとき(`redirect` が文字列のとき)は undefined(設計: `fn` は redirect で終わる Server Action でもよい)。`redirect` が null のときだけ `fn` の戻り値である。 */
   readonly value: T | undefined;
   /** 書いた cookie(呼んだ順)。 */
   readonly setCookies: readonly CapturedCookie[];

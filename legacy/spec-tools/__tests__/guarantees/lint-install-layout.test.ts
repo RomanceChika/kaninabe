@@ -270,21 +270,37 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
         .map((f) => `${key} → ${f}`),
     );
     expect(misplaced, './testing/* の入口が指す先(型の宣言を含む)が testing/・src/testing/・dist/testing/ の外にある').toEqual([]);
+    // テストの軸の置き場(文書が使ってよいと言うもの): テスト本体(`test`)・セッションのハーネス(`src/app/__tests__`。integration.md が
+    // `runInNextRequestContext` を使うと言う)・基盤の層のテストと支援コード(`src/infrastructure/__tests__`。server-actions.md が、リポジトリの
+    // 単体テストが `testing/identity` を使うと言う)。どちらも、`.test.ts` でない支援コード(セッションの補助・seed)を含む。本番の要素は 1 つも引けない(置き場の分類 `probe` は要素の宣言の無い本番の置き場)。
+    const TEST_PLACES = [
+      'src/domain/probe-door.test.ts',
+      'src/app/__tests__/probe-door.test.ts',
+      'src/app/__tests__/probe-door-support.ts',
+      'src/infrastructure/__tests__/probe-door.test.ts',
+      'src/infrastructure/__tests__/probe-door-support.ts',
+    ];
+    const PRODUCTION_PLACES = ['src/probe/door.ts', 'src/domain/door.ts', 'src/operation/door.ts', 'src/infrastructure/door.ts', 'src/composition/door.ts', 'src/app/door.ts', 'src/components/door.ts'];
     for (const kind of LAYOUT_KINDS) {
-      // 入口の指定子と、入口が指す実体のファイルの全部(src の形は配らないので、チェックアウトの形だけ)を、そのまま引く。
-      const probes = entries.flatMap(([key, value]) => {
-        const files = (typeof value === 'string' ? [value] : Object.values(value as Record<string, string>)).map((f) => f.replace(/^\.\//u, '')).filter((f) => !f.endsWith('.d.ts'));
-        const reachable = files.filter((f) => kind === 'checkout' || shipped.has(f));
-        return [`@kaninabe/runtime${key.slice(1)}`, ...reachable.map((f) => `../../node_modules/@kaninabe/runtime/${f}`)];
-      });
-      const text = `${probes.map((spec) => `import '${spec}';`).join('\n')}\n`;
-      const found = await lintProbe(TREES.get(kind) as ProductTree, { 'src/domain/probe-door.test.ts': text, 'src/probe/door.ts': text });
-      expect(found.get('src/domain/probe-door.test.ts'), `${kind} の形で、製品のテストが ./testing/* を引けない`).toEqual([]);
-      const production = found.get('src/probe/door.ts') ?? [];
-      const wrong = probes.flatMap((spec, i) => {
-        const message = production.find((m) => m.line === i + 1)?.message ?? '(違反なし)';
-        const element = /elements of type "([^"]+)"[^"]*$/u.exec(message)?.[1];
-        return element === POLICIES.RUNTIME_ELEMENTS.testing ? [] : [`${spec}: 期待 ${POLICIES.RUNTIME_ELEMENTS.testing} の赤 / 実際 ${element ?? message}`];
+      // 入口の指定子と、入口が指す実体のファイルの全部(src の形は配らないので、チェックアウトの形だけ)を、そのまま引く。置き場の深さで相対の指定子を変える。
+      const probesFor = (place: string): string[] => {
+        const up = '../'.repeat(place.split('/').length - 1);
+        return entries.flatMap(([key, value]) => {
+          const files = (typeof value === 'string' ? [value] : Object.values(value as Record<string, string>)).map((f) => f.replace(/^\.\//u, '')).filter((f) => !f.endsWith('.d.ts'));
+          const reachable = files.filter((f) => kind === 'checkout' || shipped.has(f));
+          return [`@kaninabe/runtime${key.slice(1)}`, ...reachable.map((f) => `${up}node_modules/@kaninabe/runtime/${f}`)];
+        });
+      };
+      const textFor = (place: string): string => `${probesFor(place).map((spec) => `import '${spec}';`).join('\n')}\n`;
+      const found = await lintProbe(TREES.get(kind) as ProductTree, Object.fromEntries([...TEST_PLACES, ...PRODUCTION_PLACES].map((place) => [place, textFor(place)])));
+      for (const place of TEST_PLACES) expect(found.get(place), `${kind} の形で、${place} の製品のテストが ./testing/* を引けない`).toEqual([]);
+      const wrong = PRODUCTION_PLACES.flatMap((place) => {
+        const production = found.get(place) ?? [];
+        return probesFor(place).flatMap((spec, i) => {
+          const message = production.find((m) => m.line === i + 1)?.message ?? '(違反なし)';
+          const element = /elements of type "([^"]+)"[^"]*$/u.exec(message)?.[1];
+          return element === POLICIES.RUNTIME_ELEMENTS.testing ? [] : [`${place} ${spec}: 期待 ${POLICIES.RUNTIME_ELEMENTS.testing} の赤 / 実際 ${element ?? message}`];
+        });
       });
       expect(wrong, `${kind} の形で、本番のコードが ./testing/* を引いても赤にならない、またはテスト基盤の要素に分類されない`).toEqual([]);
     }

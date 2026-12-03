@@ -25,6 +25,13 @@ export const LINT_WIRING_TEST_GENERATOR_ID = 'code-lint-wiring-test';
 /** 前提の失敗が指す位置(値の正)。 */
 const PROFILE_LOCATION: SourceLocation = { file: 'legacy/spec-tools/lib/generate/render/code-lint-wiring-test.ts' };
 
+/**
+ * このテストが付ける注釈の持ち主と id。**仕組み自身の保証台帳の行**(`framework/guarantees.md` の `TC-FW-LINTWIRE-006`)に結ぶ。これは製品の仕様に
+ * 行を持たない、仕組みが製品の設定について持つ見張りなので、製品の台帳に行を書かせる道(固定の id を製品の行に宣言させる `TC-GUAR-` の道)ではなく、
+ * 仕組みの台帳の id を使う(製品の検証は仕組みの台帳の行をテストケースの台帳に入れるので、製品は何も宣言せずに A6 の突合を通る)。
+ */
+export const LINT_WIRING_TEST_ANNOTATION = '// @spec framework-guarantee-catalog @tc TC-FW-LINTWIRE-006';
+
 /** 配線を見る生成物の表(ファイル名)。 */
 export const LINT_WIRING_TABLES = ['sdk-homes.json', 'lint-exceptions.json', 'framework-structure.json'] as const;
 
@@ -69,6 +76,7 @@ function renderFile(ctx: GenerateContext, appRoot: string, placed: string): stri
     '}',
     '',
     "describe('lint wiring', () => {",
+    `  ${LINT_WIRING_TEST_ANNOTATION}`,
     "  it('the effective ESLint config matches the generated tables (sdk-homes, lint-exceptions, framework-structure)', async () => {",
     '    const problems = await lintWiringProblems({',
     '      eslint: new ESLint({ cwd: root }),',

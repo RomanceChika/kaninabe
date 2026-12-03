@@ -28,6 +28,8 @@ export type OperationBinding =
   | { readonly kind: 'unbound' }
   /** ジョブカタログが読めず、効果を持つイベントの名指しの有無を確かめられない。 */
   | { readonly kind: 'undetermined' }
+  /** ジョブカタログの一部の行が読めていない(読めた名指しが 1 つでも、読めない行が別の RPC を名指していないとは言えない)。 */
+  | { readonly kind: 'incomplete' }
   /** 同じイベントについて、別々の RPC が名指されている(どれが呼ばれるか決められない)。 */
   | { readonly kind: 'several'; readonly rpcs: readonly string[] }
   /** 名指された RPC が data_table の `kind: rpc` に無い(T19 が error にする。ここでは比べない)。 */
@@ -50,6 +52,8 @@ export type BindingInput = Pick<OperationBuildInput, 'domain' | 'dataTables' | '
  * @returns 宣言の読み
  */
 export function bindingOf(op: string, input: BindingInput): OperationBinding {
+  // 読めない行があるカタログからは、名指しを数えない(数える前に決める。1 つの名指しだけが残る形が `bound` に行かない)。
+  if ((input.jobs?.catalog?.unreadRows ?? 0) > 0) return { kind: 'incomplete' };
   const grounding = groundOperation(input.domain, op);
   const names = [...new Set((input.jobs?.catalog?.jobs ?? []).flatMap((job) => job.realizedBy?.[op] ?? []))].sort();
   if (names.length === 0) {
@@ -77,6 +81,8 @@ function reasonOf(binding: Exclude<OperationBinding, { kind: 'bound' }>): string
       return EQ_BINDING_WORDS.unbound;
     case 'undetermined':
       return EQ_BINDING_WORDS.undetermined;
+    case 'incomplete':
+      return EQ_BINDING_WORDS.incomplete;
     case 'several':
       return EQ_BINDING_WORDS.several(binding.rpcs);
     case 'missing':

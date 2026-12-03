@@ -47,11 +47,11 @@ export function parseJobCatalog(
     });
   }
   const vocabulary = parseVocabulary(root, reporter);
-  const jobs = parseJobs(root, vocabulary, reporter);
+  const { jobs, unread } = parseJobs(root, vocabulary, reporter);
   const testCases = parseTestCases(root, reporter) ?? [];
 
   return {
-    value: { id: JOB_CATALOG_ID, vocabulary, jobs, testCases, location: reporter.location() },
+    value: { id: JOB_CATALOG_ID, vocabulary, jobs, testCases, unreadRows: unread, location: reporter.location() },
     findings: reporter.findings(),
   };
 }
@@ -61,7 +61,8 @@ function parseJobs(
   root: YamlReader,
   vocabulary: Readonly<Record<JobVocabularyAxis, readonly JobTermDecl[]>>,
   reporter: SpecReporter,
-): readonly JobDecl[] {
+): { readonly jobs: readonly JobDecl[]; readonly unread: number } {
+  const droppedBefore = reporter.droppedCount();
   const items = root.optionalList(
     'jobs',
     'jobs は "- id / source / kind / on_failure / summary" のリストで書く',
@@ -82,11 +83,17 @@ function parseJobs(
       return;
     }
     seen.add(id);
+    // 行を読んでいる間に落とした数が増えたら(リストや写像の一部の要素を読み飛ばした・既定値に戻した)、その行は残さない。
+    // 一部だけ読めた行を残すと、読めなかった部分(例: 同じイベントに別の RPC を名指す `realized_by` の要素)が無いものとして使われる。
+    const rowStart = reporter.droppedCount();
     const decl = buildDecl(item, id, vocabulary, reporter);
-    if (decl !== null) jobs.push(decl);
+    if (decl !== null && reporter.droppedCount() === rowStart) jobs.push(decl);
   });
   reporter.settleRows(items.length, jobs.length, duplicates);
-  return jobs;
+  // 読めなかったジョブの行 = リストの要素のうち `jobs` に入らなかったもの(落とした行も、id の重複で落ちた行も)。
+  // `jobs` がリストでないときは行の数が分からないので 1 と数える(リストを読む口が、そのとき行を落としたと数える)。
+  const notAList = reporter.droppedCount() > droppedBefore && items.length === 0;
+  return { jobs, unread: items.length - jobs.length + (notAList ? 1 : 0) };
 }
 
 /** 1 行分を読む。1 つでも読めなければ行ごと落とす。 */

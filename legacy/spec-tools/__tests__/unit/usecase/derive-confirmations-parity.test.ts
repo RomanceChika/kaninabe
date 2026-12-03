@@ -71,6 +71,7 @@ const JOBS: JobCatalogSpec = {
     location: loc(),
   })),
   testCases: [],
+  unreadRows: 0,
   location: loc(),
 };
 

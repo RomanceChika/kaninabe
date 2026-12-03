@@ -237,6 +237,14 @@ export interface JobCatalogSpec {
   readonly jobs: readonly JobDecl[];
   /** テストケース宣言(実装側の突合テストを指す)。 */
   readonly testCases: readonly ActionTestCase[];
+  /**
+   * 読めずにモデルへ入れなかった行の数(落とした行 + id の重複で落ちた行)。0 のときだけ、`jobs` はファイルの全部の行である。
+   *
+   * **カタログの全部の行を読めたことを前提にする判定は、この欄が 0 のときだけ `jobs` を事実として読む**(落ちた行が何を宣言していたかは
+   * 分からない)。入力の状態(阻害)は落とした行しか数えず、id の重複で落ちた行は数えない。生成器やハンドブックの入口は部分のモデルをそのまま
+   * 持つので、モデル自身が不完全さを持ち運ぶ。
+   */
+  readonly unreadRows: number;
   /** 仕様ファイルの位置。 */
   readonly location: SourceLocation;
 }

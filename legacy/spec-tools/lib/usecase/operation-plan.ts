@@ -21,12 +21,13 @@
 import type { SourceLocation, SpecModel } from '../model/types.js';
 import type { GuardServices } from '../guard/ast.js';
 import type { ActionSpec, ActionSpecModel } from '../model/trace/types.js';
-import type { DataTableSpecModel } from '../model/data/types.js';
+import type { DataFunctionDecl, DataTableSpecModel } from '../model/data/types.js';
 import type { JobSpecModel } from '../model/job/types.js';
 import type { UsecaseSaveDecl, UsecaseSpec } from '../model/usecase/types.js';
 import { isInTransactionJob } from '../semantics/operation-catalogs.js';
 import { resolveSaveParams } from './param-source.js';
 import { planSave } from './step-plan.js';
+import { bindingOf, bindingProblem } from './operation-binding.js';
 import type { PlanProblem, SavePlan } from './step-plan.js';
 import { resolveSaveFacts } from './plan-facts.js';
 import type {
@@ -80,8 +81,10 @@ export function buildOperationPlans(input: OperationBuildInput): OperationBuildR
       const pending: string[] = [];
       const decision = decisionOf(action, input);
       const attempted = decision.ok ? realize(decision.built, input, [], pending) : null;
-      if (decision.ok) decisionOnly.push(decision.built);
-      else decisionExcluded.push(decision.problem);
+      // 判定だけを比べる計画は、**宣言が結ぶ RPC** で組む(`derivable` の試しは命名規約のままでよい)。
+      const compared = decisionOnlyOf(action, input);
+      if (compared.ok) decisionOnly.push(compared.built);
+      else decisionExcluded.push(compared.problem);
       if (pending.length > 0) undecided.push({ op, manual: true, effects: pending });
       manual.push({
         op,
@@ -195,10 +198,10 @@ export type DecisionResult =
  * 副作用の実現機構はここでは見ない(`realize`)。**手書きの操作もこの段までは同じ導出器を通る**ので、実行計画で走る操作と
  * 手書きの操作の判定は同じ計画から出る(2 つの導出器が食い違うことが原理的に起こらない)。
  */
-export function decisionOf(action: ActionSpec, input: OperationBuildInput): DecisionResult {
+export function decisionOf(action: ActionSpec, input: OperationBuildInput, bound?: DataFunctionDecl): DecisionResult {
   const op = action.handles.raw;
   const { usecase, save } = syntheticSave(action);
-  const planned = planSave(usecase, save, { domain: input.domain, actions: input.actions ?? null, dataTables: input.dataTables }, true);
+  const planned = planSave(usecase, save, { domain: input.domain, actions: input.actions ?? null, dataTables: input.dataTables, ...(bound === undefined ? {} : { bound }) }, true);
   if (!planned.ok) return stopped(op, 'ground', planned.problems);
   const resolved = resolveSaveParams(planned.plan, input.domain);
   if (!resolved.ok) return stopped(op, 'params', resolved.problems);
@@ -219,6 +222,22 @@ export function decisionOf(action: ActionSpec, input: OperationBuildInput): Deci
       incomplete: crossAggregateHooks(planned.plan, facts.facts.invariantHooks, input.domain),
     },
   };
+}
+
+/**
+ * 手書きの操作の**判定だけを比べる計画**(宣言が結ぶ RPC で組む)。
+ *
+ * 命名規約で見つかる RPC には**戻らない**: 手書きの操作は専用の RPC を自分で呼びうるので、宣言(ジョブカタログの `realized_by`)が
+ * 遷移の RPC(`shape: transition`)に結んだ操作だけが、その RPC で接地・引数・事実の 3 段を通る。結べない操作は `binding` の段で止まり、理由を言う。
+ */
+export function decisionOnlyOf(action: ActionSpec, input: OperationBuildInput): DecisionResult {
+  const binding = bindingOf(action.handles.raw, input);
+  const problem = bindingProblem(action.handles.raw, binding);
+  if (problem !== null || binding.kind !== 'bound') {
+    const unnamed = stopped(action.handles.raw, 'binding', []);
+    return unnamed.ok ? unnamed : { ok: false, problem: problem ?? unnamed.problem, all: [problem ?? unnamed.problem] };
+  }
+  return decisionOf(action, input, binding.fn);
 }
 
 /** 止まった段の問題を、結果の形にする(問題が空で止まることは無いが、空でも黙らせず名指す)。 */

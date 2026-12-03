@@ -9,7 +9,8 @@ import type { GuardServices } from '../../lib/guard/ast.js';
 import type { EqCatalogInput } from '../../lib/world/index.js';
 import type { ActionSpec, ActionSpecModel } from '../../lib/model/trace/types.js';
 import type { DataTableSpecModel } from '../../lib/model/data/types.js';
-import type { JobSpecModel } from '../../lib/model/job/types.js';
+import type { JobDecl, JobSpecModel } from '../../lib/model/job/types.js';
+import type { DataFunctionDecl } from '../../lib/model/data/types.js';
 import type { SpecModel } from '../../lib/model/types.js';
 import { dataTable, dataTableModel } from './data-builder.js';
 import { jobModel, outboxJob } from './job-builder.js';
@@ -32,7 +33,7 @@ const CROSS_AGGREGATE_INVARIANT = invariantSpec([
 ]);
 
 /** `widget.send`(副作用 `notify` を持つ)と `widget.touch` の 2 遷移を持つドメイン。 */
-export function widgetDomain(init: { readonly crossAggregate?: boolean; readonly touchBy?: string } = {}): SpecModel {
+export function widgetDomain(init: { readonly crossAggregate?: boolean; readonly touchBy?: string; readonly effectEvents?: readonly string[] } = {}): SpecModel {
   return specModel({
     roles: [role('anonymous'), role('member'), role('system')],
     aggregates: [
@@ -53,7 +54,7 @@ export function widgetDomain(init: { readonly crossAggregate?: boolean; readonly
                 event({ id: 'touch', from: ['sent'], to: 'sent', by: [init.touchBy ?? 'member'] }),
               ],
             }),
-            effects: [{ on: 'send', do: ['notify'], location: { file: 'docs/specs/domain/widget/states.md' } }],
+            effects: (init.effectEvents ?? ['send']).map((on) => ({ on, do: ['notify'], location: { file: 'docs/specs/domain/widget/states.md' } })),
           },
         ],
         access: accessSpec('widget', { transitionWrites: ['amount'] }),
@@ -64,7 +65,15 @@ export function widgetDomain(init: { readonly crossAggregate?: boolean; readonly
 }
 
 /** 遷移 RPC 1 本を持つ data_table。`handwritten` を渡すと本文を手書きと宣言する。 */
-export function widgetTables(init: { readonly extraParams?: readonly string[]; readonly handwritten?: string } = {}): DataTableSpecModel {
+export function widgetTables(
+  init: {
+    readonly extraParams?: readonly string[];
+    readonly handwritten?: string;
+    readonly extraFunctions?: readonly DataFunctionDecl[];
+    /** 別の集約の表(`gadgets`)に宣言する RPC(名指しの先が、操作の集約の表の外にある形)。 */
+    readonly otherTableFunctions?: readonly DataFunctionDecl[];
+  } = {},
+): DataTableSpecModel {
   const params = [...WIDGET_PARAMS, ...(init.extraParams ?? [])];
   return dataTableModel([
     dataTable('widgets', {
@@ -79,9 +88,21 @@ export function widgetTables(init: { readonly extraParams?: readonly string[]; r
           alsoWrites: [],
           ...(init.handwritten === undefined ? {} : { handwritten: init.handwritten }),
         },
+        ...(init.extraFunctions ?? []),
       ],
     }),
+    ...(init.otherTableFunctions === undefined ? [] : [dataTable('gadgets', { entity: 'gadget', functions: init.otherTableFunctions })]),
   ]);
+}
+
+/** 引数なしの複合 RPC(専用の RPC。判定の突合の形を持たない)。 */
+export function compositeFunction(name: string): DataFunctionDecl {
+  return { name, args: [], params: [], kind: 'rpc', shape: 'composite', alsoWrites: [] };
+}
+
+/** 遷移の定型の形で、規約の名前とは別の名前の RPC(手書きの操作が呼ぶ、名指しされた遷移の RPC)。 */
+export function namedTransitionFunction(name: string): DataFunctionDecl {
+  return { name, args: WIDGET_PARAMS.map(() => 'text'), params: [...WIDGET_PARAMS], kind: 'rpc', shape: 'transition', alsoWrites: [], handwritten: '専用の呼び手のために手で書いた遷移' };
 }
 
 /** 追加の失敗(実行器が返せない種類)を契約にした action_spec。 */
@@ -130,6 +151,16 @@ export function manualFixture(
     readonly jobsBlocked?: boolean;
     /** `widget.touch` の `by` に、ドメインに無い役を書く(計画の事実の段で止まる形)。 */
     readonly touchBy?: string;
+    /** 同一トランザクションの効果 `notify` の `realized_by`(イベント ID → RPC 名。`inTransaction: true` のときだけ効く)。 */
+    readonly realizedBy?: Readonly<Record<string, string>>;
+    /** 効果 `notify` を載せるイベント(既定は `send` だけ)。 */
+    readonly effectEvents?: readonly string[];
+    /** 追加の RPC(名指しの先)。 */
+    readonly extraFunctions?: readonly DataFunctionDecl[];
+    /** 別の集約の表(`gadgets`)の RPC(別の表の遷移 RPC を名指す形)。 */
+    readonly otherTableFunctions?: readonly DataFunctionDecl[];
+    /** 追加のジョブ(同じイベントに載せる 2 つ目の効果など)。ドメインの `effects` には載らない。 */
+    readonly extraJobs?: readonly JobDecl[];
   } = {},
 ): ManualFixture {
   const manual = new Set([...(init.manual ?? []), ...(init.extraManual ?? [])]);
@@ -139,6 +170,7 @@ export function manualFixture(
     domain: widgetDomain({
       ...(init.crossAggregate === undefined ? {} : { crossAggregate: init.crossAggregate }),
       ...(init.touchBy === undefined ? {} : { touchBy: init.touchBy }),
+      ...(init.effectEvents === undefined ? {} : { effectEvents: init.effectEvents }),
     }),
     guards: stubContext().guards,
     actions: {
@@ -148,8 +180,16 @@ export function manualFixture(
       unscanned: [],
       testTagBaseline: [],
     },
-    dataTables: widgetTables({ ...(init.extraParams === undefined ? {} : { extraParams: init.extraParams }), ...(init.handwritten === undefined ? {} : { handwritten: init.handwritten }) }),
-    jobs: jobModel([outboxJob('notify', init.inTransaction === true ? { kind: 'transaction_effect', inTransaction: true } : {})]),
+    dataTables: widgetTables({
+      ...(init.extraParams === undefined ? {} : { extraParams: init.extraParams }),
+      ...(init.handwritten === undefined ? {} : { handwritten: init.handwritten }),
+      ...(init.extraFunctions === undefined ? {} : { extraFunctions: init.extraFunctions }),
+      ...(init.otherTableFunctions === undefined ? {} : { otherTableFunctions: init.otherTableFunctions }),
+    }),
+    jobs: jobModel([
+      outboxJob('notify', init.inTransaction === true ? { kind: 'transaction_effect', inTransaction: true, ...(init.realizedBy === undefined ? {} : { realizedBy: init.realizedBy }) } : {}),
+      ...(init.extraJobs ?? []),
+    ]),
     ...(init.jobsBlocked === true ? { jobsBlocked: true } : {}),
   };
 }

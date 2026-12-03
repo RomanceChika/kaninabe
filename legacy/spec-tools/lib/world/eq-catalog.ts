@@ -62,7 +62,7 @@ export interface EqCatalogEntry {
 export interface EqExcluded {
   readonly op: string;
   /** どの段で止まったか。 */
-  readonly stage: 'ground' | 'params' | 'facts' | 'effects';
+  readonly stage: 'ground' | 'params' | 'facts' | 'effects' | 'binding';
   /** 止まった理由(計画の組み立てが返した文面)。 */
   readonly message: string;
 }

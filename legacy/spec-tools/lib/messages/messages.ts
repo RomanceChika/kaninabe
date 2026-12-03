@@ -213,7 +213,7 @@ export const FIXED_FRAGMENTS: readonly string[] = [
   ': clears が personal 列 ',
   ' を空にする',
   ...CASCADE_FIXED_FRAGMENTS,
-  ' 効果が実現する RPC ',
+  '同一トランザクションで実現される効果が実現する RPC ',
   ' の also_writes(',
   ')を伴う',
   '(空)',

@@ -318,6 +318,7 @@ describe('deriveOperationAttributes', () => {
         },
       ],
       testCases: [],
+      unreadRows: 0,
       location: loc(),
     };
     const ctx: OperationCatalogs = {

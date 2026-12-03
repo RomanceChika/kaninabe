@@ -1,7 +1,7 @@
 /**
  * **仕組み側の配布物(`dist`)の鮮度と、依存の置き場の前置き**(点検 19 回目 C19-1 / C19-2)。
  *
- * `@kaninabe/runtime` と adapters の `exports` は、`test` 条件(vitest)だけがソースを読み、ほかの入口(`tsx` で回す `verify` /
+ * `@kaninabe/runtime` と adapters の `exports` は、`kaninabe-source` 条件(vitest)だけがソースを読み、ほかの入口(`tsx` で回す `verify` /
  * `generate`・tsc の型検査・題材のハーネス)は `dist` の JS と `.d.ts` を読む。`dist` はコミットしないので、pull や合流のあとは
  * 古いまま残る。古い評価器の JS で判定と生成物を作ると、生成物も古い評価器で作られているので一致して**誤って緑**になりうる。
  * 依存を入れていない作業木では、Node の解決が親のディレクトリを上へ辿り、**別のチェックアウトの** `node_modules` と `dist` を黙って使う。

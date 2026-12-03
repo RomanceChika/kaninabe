@@ -51,17 +51,17 @@ export function includeVitestConfig(includes: readonly string[]): readonly strin
     ' * 実行する本数は題材の宣言・生成物から導かれるので、ここには固定の一覧が無い。',
     ' */',
     'export default defineConfig({',
-    // **テストはソースを実行する**(`@kaninabe/runtime` の `exports` の `test` 条件。ADR-0013 の
+    // **テストはソースを実行する**(`@kaninabe/runtime` の `exports` の `kaninabe-source` 条件。ADR-0013 の
     // 配り方 A)。配布物(CommonJS)の `require('server-only')` は下の alias を通らないので、
     // 条件を指定しないとマーカーが本物のまま届いて落ちる(実測)。node 環境は SSR 側の解決を
     // 通るので、条件は `ssr.resolve` にも置く。
     '  ssr: {',
     '    resolve: {',
-    "      conditions: ['test', 'module', 'node', 'development|production'],",
+    "      conditions: ['kaninabe-source', 'module', 'node', 'development|production'],",
     '    },',
     '  },',
     '  resolve: {',
-    "    conditions: ['test', 'module', 'node', 'development|production'],",
+    "    conditions: ['kaninabe-source', 'module', 'node', 'development|production'],",
     '    alias: {',
     "      '@': fileURLToPath(new URL('./src', import.meta.url)),",
     // サーバー専用マーカーは Node では例外を投げるので、テストでは空の実体に差し替える

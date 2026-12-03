@@ -2,7 +2,7 @@
  * `generate` の書き込みモード: 1 回分(`pass`)を収束まで回し、**最後の 1 回分の出力だけ**を出す(束 F21)。
  *
  * 回ごとの出力(要約・警告・余分の指摘)は同じ内容の繰り返しになるので、標準出力・標準エラーへ出す行を回ごとに溜めて、
- * 最後の回の分だけを元の順で流す。収束しなかったときの指摘は、その後ろに足す。
+ * 最後の回の分だけを元の順で流す。収束しなかったときの指摘は、その後ろに足す。回が例外で終わったときも、その回の出力を流してから例外を上げる。
  */
 
 import { unsettledLines, untilFixpoint } from '../lib/generate/fixpoint.js';
@@ -42,14 +42,21 @@ export async function writeUntilSettled(
   summary: (passes: number) => string,
 ): Promise<number> {
   let replay: () => void = () => undefined;
-  const run = await untilFixpoint(async () => {
-    const capture = captureConsole();
-    try {
-      return await pass();
-    } finally {
-      replay = capture.stop();
-    }
-  }, where, undefined, (code) => code !== 0);
+  let run: Awaited<ReturnType<typeof untilFixpoint<number>>>;
+  try {
+    run = await untilFixpoint(async () => {
+      const capture = captureConsole();
+      try {
+        return await pass();
+      } finally {
+        replay = capture.stop();
+      }
+    }, where, undefined, (code) => code !== 0);
+  } catch (error) {
+    // 例外で終わった回も、その回が出した行(診断)は失わずに流してから、例外をそのまま上げる。
+    replay();
+    throw error;
+  }
   replay();
   const failed = run.results.at(-1) ?? 0;
   if (failed !== 0) return failed;

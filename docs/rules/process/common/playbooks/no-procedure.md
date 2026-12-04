@@ -14,7 +14,7 @@ applies_when:
 read_first:
   - PRIN-0012
   - docs/rules/process/common/playbook-ledger.md
-  - docs/rules/process/common/development-flow.md の「product: 仕様の PR と、test と実装の PR」の「test が仕様と矛盾して見えたとき」
+  - "docs/rules/process/common/development-flow.md の「product: 仕様の PR と、test と実装の PR」の「test が仕様と矛盾して見えたとき」"
 steps:
   - id: stop
     do: 手順が覆っていない部分について変更を足さない。commit も push もしない。それまでに終えた段の成果物は、消さず戻さずに残す。いまの commit の sha と、commit していない変更の一覧を報告に書き留める。

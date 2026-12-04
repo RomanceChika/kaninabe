@@ -271,3 +271,40 @@ describe('the checks refuse a broken ledger', () => {
     assert.throws(() => parseLedger([...head, good, 'text', '### 次'].join('\n')), /without a blank line or text between rows/);
   });
 });
+
+// A plain YAML scalar is cut at " #" and split at ": ". Free text in a playbook's front matter must be quoted,
+// or a reader gets half a sentence or a mapping where the schema says a string.
+function unquotedHazards(text) {
+  const end = text.indexOf('\n---', 4);
+  const out = [];
+  if (!text.startsWith('---\n') || end < 0) return out;
+  text.slice(4, end).split('\n').forEach((line, i) => {
+    const m = /^\s*(?:- )?(?:[A-Za-z_][A-Za-z0-9_]*:)?\s*(.*)$/.exec(line);
+    let value = m ? m[1] : '';
+    if (/^- [A-Za-z_][A-Za-z0-9_]*: /.test(line.trim())) value = line.trim().replace(/^- [A-Za-z_][A-Za-z0-9_]*: /, '');
+    if (value === '' || /^["'\[{|>]/.test(value)) return;
+    if (/ #/.test(value) || /: /.test(value) || /:$/.test(value)) out.push(`line ${i + 2}: ${line.trim()}`);
+  });
+  return out;
+}
+
+describe('playbook front matter: free text is quoted', () => {
+  it('no playbook or playbook template under a playbooks root has a plain value that YAML would cut or split', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+    const bad = [];
+    for (const dir of playbookRoots(root)) {
+      for (const name of readdirSync(path.join(root, dir))) {
+        if (!name.endsWith('.md')) continue;
+        const rel = path.join(dir, name);
+        for (const h of unquotedHazards(readFileSync(path.join(root, rel), 'utf8'))) bad.push(`${rel} ${h}`);
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+  it('the check fires on a cut value, a split value, and passes quoted ones', () => {
+    assert.equal(unquotedHazards('---\nrecord_in_pr:\n  - PR の ## Procedure に書く\n---\n').length, 1);
+    assert.equal(unquotedHazards('---\nread_first:\n  - a.md の「product: x」\n---\n').length, 1);
+    assert.equal(unquotedHazards('---\nsteps:\n  - id: stop\n    do: a: b\n---\n').length, 1);
+    assert.equal(unquotedHazards('---\nrecord_in_pr:\n  - "PR の ## Procedure に書く"\nnorms: [PRIN-0012, PRIN-0004]\nsteps:\n  - id: stop\n    do: 止まる\n---\n').length, 0);
+  });
+});

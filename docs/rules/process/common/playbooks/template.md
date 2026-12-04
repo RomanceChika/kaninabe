@@ -15,7 +15,7 @@ steps:
 stop_conditions:
   - どの事態に当たったら止まって人に報告するか。
 record_in_pr:
-  - PR の本文の ## Procedure に何を書くか。
+  - "PR の本文の ## Procedure に何を書くか。"
 ---
 
 # {手順の名前}

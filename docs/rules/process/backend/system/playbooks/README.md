@@ -43,7 +43,7 @@ worktree の管理・PR の作成・PR の評価に相当する決まりは、�
 
 ## テンプレート
 
-新規文書は**同階層の `template.md`** に従う。このテンプレートは process 配下で唯一 `id` / `norms` / `standards` をフロントマターに持つ。`standards` はこの手順が依存する実装ルールの ID を並べる欄で、**手順から規約への依存を機械が辿れるようにする**ためにある。本文の手順節にも「参照」ラベルで同じ ID を書き、メタと本文の両方で対応を保つ。
+新規文書は**同階層の `template.md`** に従う。playbook の形は 1 つで、frontmatter の構造(`steps` と各段の `done_when` ほか)が手順の中身を持つ。規約への依存は `read_first` に並べる(形の正は [template_policy.md](../../../../meta/standards/template_policy.md) の「playbook の形」)。
 
 ## 参照するもの
 

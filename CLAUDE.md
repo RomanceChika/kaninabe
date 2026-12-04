@@ -9,6 +9,7 @@
 2. **作業を始める前に、下のルーティング表で該当する文書を読む**。ルールの背景は各文書の frontmatter(`norms:` / `decisions:`)を上に辿る。原則の一覧は [docs/rules/principles/common/README.md](docs/rules/principles/common/README.md)。
 3. 製品の宣言は [product.md](product.md)(仕様・生成物の置き場、使う仕様の種類)。この木ではデモ製品(図書館の題材)が置かれている。自分の製品に使うときは、`product.md` と `docs/specs` を差し替える。
 4. サブエージェントはこのファイルを読まない。**オーケストレーターが必読文書のパスをプロンプトに明示する責務を持つ**。
+5. **作業は書かれた playbook に従う**。従う手順は [playbook の台帳](docs/rules/process/common/playbook-ledger.md) から引き、手順が覆わなければ止まって報告する([PRIN-0012](docs/rules/principles/common/PRIN-0012-follow-written-procedures.md))。下のスキルは、playbook ができるまで台帳の `interim` として従う文書であり、playbook への移しを待っている。
 
 ## タスク種別ごとのルーティング(必読の文書)
 
@@ -51,7 +52,7 @@
 
 ## スキル
 
-手順の索引であり、正典ではない(内容の正は上の表の文書。食い違ったら文書が正)。サブエージェントに投げる場合は、オーケストレーターがこのパスをプロンプトに明示する。
+台帳の `to-be-written` の行の `interim` であり、playbook ができるまで書かれたとおりに従う([playbook の台帳](docs/rules/process/common/playbook-ledger.md))。standard や規則の文書と食い違ったら、その文書が勝つ。サブエージェントに投げる場合は、オーケストレーターがこのパスをプロンプトに明示する。
 
 | スキル | 使い時 |
 |--------|-------|

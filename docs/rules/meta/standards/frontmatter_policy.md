@@ -65,6 +65,36 @@ decisions: [ADR-0005, ADR-0009]
 | `term_id` | 必須 | 用語の識別子。英語スネークケース(`product` / `business_relationship`) |
 | `aliases` | 推奨 | 別名の一覧(日本語表記・英語表記・表記ゆれ)。検索と参照の精度を上げるためのもので、**別名が明確な場合にのみ**書く |
 
+### 6. playbook 専用
+
+playbook(`playbooks` という名の directory に置く `doc_type: process` の手順書)は、**手順の中身を frontmatter の構造だけで持つ**。本文は題の行(H1)だけで、節を書かない。人が読む文は、別の置き場へ生成する(この file には書き戻さない)。決定は [ADR-0022](../../decisions/common/ADR-0022-written-procedures.md)、形の決まりは [template_policy.md](./template_policy.md) の「playbook の形」。対象は playbook だけで、ほかのルール文書の形は変えない(広げるのは別の決定)。
+
+| キー | 必須 | 値の形 |
+|---|---|---|
+| `purpose` | 必須 | 1 行の文字列。この手順を終えると何が達成されているか |
+| `applies_when` | 必須 | 文字列の並び(1 つ以上)。この手順を使う事態。台帳の行の `situation` はこの並びのどれかと同じ文字列である |
+| `read_first` | 必須 | 文字列の並び(1 つ以上)。各要素は文書の id(`PRIN-0012` など、[id_policy.md](./id_policy.md) の形)か path。path のあとに ` の「{見出し}」` を続けて節を、さらに ` の「{太字の項目}」` を続けて節の中の項目を指してよい |
+| `steps` | 必須 | 写像の並び(1 つ以上)。各要素の key は下の表のものだけ |
+| `stop_conditions` | 必須 | 文字列の並び(1 つ以上)。いつ止まって人に報告するか |
+| `record_in_pr` | 必須 | 文字列の並び(1 つ以上)。PR の本文の `## Procedure` に何を書くか |
+| `note` | 任意 | 文字列。補足の自由文 |
+
+`steps` の各要素:
+
+| キー | 必須 | 値の形 |
+|---|---|---|
+| `id` | 必須 | 小文字・数字・ハイフンの語。同じ playbook の中で重ならない |
+| `do` | 必須 | 文字列。何をするか |
+| `done_when` | 必須 | 写像の並び(1 つ以上。全部が満たされて段が終わる)。各要素は `{command, expect}`(実行するコマンドと、その期待の結果。どちらも文字列)か `{artifact}` のどちらか一方の形。`artifact` は自由文ではなく、`path:{path}`・`url:{URL}`・`pr-section:## {見出し}`(PR の本文の名前つきの節)・`report:{項目}`(頼んだ者に返す報告。その session の最後の出力を含む)のどれかの形で書く |
+| `stop_if` | 任意 | 文字列の並び。この段で止まる条件 |
+| `note` | 任意 | 文字列。この段の補足の自由文 |
+
+- **自由文を書いてよいのは `note` だけである**(全体と各段)。ほかの key は規範であり、`note` は機械が読み分けて飛ばせる。
+- **道具の名前を規範の key に書かない。** 特定の agent・editor・AI のサービスの名前は、例として `note` にだけ書く。`done_when` の `command` に書くのは、どの agent でも同じく実行できるコマンドである。
+- **path は framework の根からの相対で書く**(`read_first` と `command`)。product で使うときは、pin した folder の名前(`kaninabe/`)を前に付けて読む。
+- 共通のキー(`doc_type` / `scope` / `norms` / `decisions`)はほかの process と同じである。
+- **執行者はまだ無い。** 必須の欠け・`done_when` の無い段・値の形の誤りを見る検査(M13)は後の PR で入る([known-gaps.md](../../../known-gaps.md) の 57)。それまでは書き手と review が守る。
+
 ## meta ドキュメント専用ルール
 
 - **meta が使う項目:** `doc_type`(必須)/ `scope`(必須)/ `stability` / `norms` / `decisions` / `definitions` / `dependencies`(いずれも任意)

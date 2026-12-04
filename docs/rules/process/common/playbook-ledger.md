@@ -1,0 +1,96 @@
+---
+doc_type: process
+scope: common
+norms: [PRIN-0012, PRIN-0006, PRIN-0007]
+decisions: [ADR-0022]
+---
+
+# playbook の台帳 — 事態から従う手順を引く唯一の入口
+
+作業を始めるとき、どの playbook に従うかをこの台帳 1 枚から引く。**この file の path(`docs/rules/process/common/playbook-ledger.md`)は動かさない**([ADR-0022](../../decisions/common/ADR-0022-written-procedures.md) の D4)。
+
+## 目的
+
+- どの agent も、道具に依らず、同じ表から同じ playbook に着く([PRIN-0012](../../principles/common/PRIN-0012-follow-written-procedures.md))。
+- まだ書かれていない手順を、`to-be-written` の行として見えるようにする。
+- playbook の全数をここに集め、playbook の file と両方向に突き合わせる。
+
+## 全体の手順・流れ（概要）
+
+0. いまの事態を 1 つに決める(何をしようとしているか)。
+1. 下の「台帳」の表で、`situation` がその事態の行を引く。
+2. 行が `exists` なら、その playbook を読み、書かれたとおりに従う。読むのは framework の読み取りのコマンド `kaninabe playbook <名前>` である(product では `node kaninabe/bin/kaninabe.mjs playbook <名前>`。`<名前>` は file 名から `.md` を除いたもの。`note` は `--notes` を付けたときだけ出る)。コマンドが入るまでは、playbook の file の frontmatter を直接読む([known-gaps.md](../../../known-gaps.md) の 57)。
+3. 行が `to-be-written` で `interim` が書いてあれば、playbook ができるまで、`interim` が指す文書の節に書かれたとおりに従う。
+4. 行が `to-be-written` で `interim` が空なら、または行が無いなら、[no-procedure.md](./playbooks/no-procedure.md) に従って止まり、報告する。
+5. PR の本文の `## Procedure` に、従った playbook(または行と `interim`)と、各段の結果を書く(形は [development-flow.md](./development-flow.md)「書かれた手順に従う」)。
+
+1 つの変更が複数の事態にまたがるときは、当たる行を全部引き、それぞれに従う。
+
+## 関連ドキュメント
+
+- [ADR-0022](../../decisions/common/ADR-0022-written-procedures.md) — この台帳と playbook の形を決めた記録
+- [template_policy.md](../../meta/standards/template_policy.md) — playbook の形(「playbook の形」)
+- [placement_policy.md](../../meta/standards/placement_policy.md) — playbook の根と、この台帳の置き場
+
+## 詳細（任意）
+
+### 台帳
+
+列は 5 つで、順も名前も固定である。
+
+- `situation`: 事態。1 行に 1 つ。
+- `playbook`: `exists` の行では file へのリンク(この file からの相対)、`to-be-written` の行ではリポジトリの根からの path をコードの書式で書く。
+- `status`: `exists` か `to-be-written`。
+- `scope`: 1 行の範囲。
+- `interim`: `to-be-written` の行にだけ書く。playbook ができるまで書かれたとおりに従う、いまある書かれた文書を指す。1 つの出典は、文書へのリンクと、節を指すときはそのあとに `の「{見出し}」` を続けたもの(あいだの空白は任意)で、ほかの文字を書かない。2 つ以上は `・` で区切る。この repository の作業にだけ当たる出典(この repository の `AGENTS.md` など)は、その旨を `scope` の列に書く。書かれた出典が無い行は空にする。product の release note のような、手順として書かれていない文書は出典にしない。
+
+| situation | playbook | status | scope | interim |
+|---|---|---|---|---|
+| ドメイン仕様を足す・変える | [domain-spec-change.md](./specification/playbooks/domain-spec-change.md) | exists | 仕様の編集から verify・generate・意味の確認・判断の記録まで |  |
+| システム全体を仕様化する(新規・全面改訂) | [system-spec-route.md](./specification/playbooks/system-spec-route.md) | exists | 構想からシミュレーション・案・決定・本採用まで |  |
+| 仕様の DSL に書けない形に当たった | [dsl-extension-triage.md](./specification/playbooks/dsl-extension-triage.md) | exists | 迂回パターンとの突合・別の見方・2 実例・起票 |  |
+| 仕様を人が review する | [human-review-guide.md](./specification/playbooks/human-review-guide.md) | exists | ハンドブックの読み方と判断の落とし先 |  |
+| ドメイン操作を 1 つ足す | `docs/rules/process/backend/system/playbooks/add-operation.md` | to-be-written | いま skill の add-operation が持つ段を移す(action_spec・generate・RPC の migration・test・全検査) | [SKILL.md](../../../../.claude/skills/add-operation/SKILL.md) |
+| 読み取り経路を 1 本足す | `docs/rules/process/backend/system/playbooks/add-query.md` | to-be-written | いま skill の add-query が持つ段を移す(query_spec・写像と配線・統合テスト・全検査) | [SKILL.md](../../../../.claude/skills/add-query/SKILL.md) |
+| 画面を 1 枚足す | `docs/rules/process/frontend/system/playbooks/add-screen.md` | to-be-written | いま skill の add-screen が持つ段を移す(screen_spec・実装・画面の test・全検査) | [SKILL.md](../../../../.claude/skills/add-screen/SKILL.md) |
+| 作業を計画する | `docs/rules/process/common/playbooks/plan-work.md` | to-be-written | 事態から台帳の行を選び、PR の切り方(設計の PR・仕様の PR・test と実装の PR)と順を決めて書き出す | [development-flow.md](./development-flow.md) の「全体の手順・流れ（概要）」・[development-flow.md](./development-flow.md) の「仕様・test・実装の関係」 |
+| 変更を実装する | `docs/rules/process/common/playbooks/implement-change.md` | to-be-written | 基準(仕様・test)を先に積んで記録し、生成物に手を触れずに generate で作り直し、検査を決まった順に回す。`AGENTS.md` はこの repository の作業だけ | [development-flow.md](./development-flow.md) の「仕様・test・実装の関係」・[AGENTS.md](../../../../AGENTS.md) の「守ること」 |
+| review を頼み、指摘を裁く | `docs/rules/process/common/playbooks/review.md` | to-be-written | 結論を見せない依頼・変更の種類ごとの観点・指摘の仕分け・再 review・収束の記録。`AGENTS.md` はこの repository の作業だけ | [development-flow.md](./development-flow.md) の「review」・[AGENTS.md](../../../../AGENTS.md) の「守ること」 |
+| PR を merge まで運ぶ | `docs/rules/process/common/playbooks/pr-to-merge.md` | to-be-written | draft で作り、ready・proof・merge の条件の確認を経て squash で入れる。`AGENTS.md` はこの repository の作業だけ | [development-flow.md](./development-flow.md) の「全体の手順・流れ（概要）」・[development-flow.md](./development-flow.md) の「merge の条件」・[AGENTS.md](../../../../AGENTS.md) の「守ること」 |
+| pin を動かす(product が新しい版に追従する) | `docs/rules/process/common/playbooks/move-pin.md` | to-be-written | pin の PR の形・意味を変えない書き直しの確認・生成し直し・追従の最小の修正 |  |
+| release する | `docs/rules/process/common/playbooks/release.md` | to-be-written | release する commit を選び、関門を確かめて release の workflow を起動する。`interim` はこの repository の版(version を上げる PR と、tag の workflow が付ける tag)だけで、product の release には出典が無い | [development-flow.md](./development-flow.md) の「全体の手順・流れ（概要）」・[development-flow.md](./development-flow.md) の「2 種類のリポジトリ」 |
+| 欠陥のある release の後始末をする | `docs/rules/process/common/playbooks/defective-release-cleanup.md` | to-be-written | 欠陥の範囲の特定・利用者への知らせ・直した版・すり抜けを捕まえる検査の追加 |  |
+| 関門や CI が壊れている | `docs/rules/process/common/playbooks/gate-broken.md` | to-be-written | 赤の原因の切り分け・直す PR の通し方・持ち主の出口を使う条件 | [development-flow.md](./development-flow.md) の「いつ回すか」・[development-flow.md](./development-flow.md) の「基準の commit の記録」 |
+| どの手順も覆わない・段が書かれたとおりに行えない | [no-procedure.md](./playbooks/no-procedure.md) | exists | 止まり、事態を書き出して報告し、判断を受ける |  |
+| ルール文書を足す | [how-to-create-rules.md](../../meta/playbooks/how-to-create-rules.md) | exists | doc_type・配置・frontmatter・ID・参照・上位との整合 |  |
+| ルール文書を直す | [rule-update.md](../../meta/playbooks/rule-update.md) | exists | 影響の分析・参照の整合・廃止の作法 |  |
+| 書いたルール文書を評価する | [rule-evaluation.md](../../meta/playbooks/rule-evaluation.md) | exists | 独立の目で見るチェックリスト |  |
+| ルール文書の作成と評価を繰り返す | [rule-generation-workflow.md](../../meta/playbooks/rule-generation-workflow.md) | exists | 作成と評価のループの段取り |  |
+
+### 台帳の決まり
+
+- **playbook の根**は、`docs/rules/` の下の `playbooks` という名の directory 全部である。根の直下の `.md` のうち、`README.md` と `template.md`・`template.*.md` を除いたものが playbook である。根の下の directory に `.md` を置かない。
+- 根にある playbook は、どれも**ちょうど 1 行**に載る。`exists` の行は実在する playbook を指す。`to-be-written` の行は、まだ無い path を根の中に持ち、`scope` が空でない。`situation` も path も file 名(`.md` を除いた部分)も、2 行で重ならない。
+- `situation` は、その playbook の frontmatter の `applies_when` のどれかと同じ文字列である(frontmatter の構造で書いた playbook について。この一致を見る検査 M13 は後の PR。構造に書き直す前の 8 本は対象外)。
+- `interim` は `to-be-written` の行にだけ書く。リンクは実在する file を指し、`の「{見出し}」` を添えたら、その file にその見出しがある。
+- `interim` は、playbook ができた行から 1 行ずつ消える(`exists` にする PR で消す)。1.0 の時点で `interim` の列は全部空である([ADR-0022](../../decisions/common/ADR-0022-written-procedures.md) の D7)。
+- **食い違ったとき。** standard や規則の文書と `interim` の文書が食い違えば、standard や規則の文書が勝つ。同じ行の 2 つの `interim` が食い違う、または `interim` が規則と食い違ってその段を書かれたとおりに行えないときは、[no-procedure.md](./playbooks/no-procedure.md) に従う。
+- playbook を書いたら、同じ PR で行を `to-be-written` から `exists` に変える。playbook を足す・消す・動かすときも、同じ PR で行を直す。
+- この repository では、document の test(`tests/playbook-ledger/`)がこの決まりを見る。
+
+### skill と道具ごとの補助
+
+- 手順の正は playbook だけである。skill や、ある道具だけが読む指示の file は、playbook を指すだけで、段も条件も足さない。
+- skill が playbook に無い段を持つときは、その段を playbook に書き、skill を playbook を指すだけに縮める。いまの 3 本(add-operation・add-query・add-screen)は、上の表の `to-be-written` の行の `interim` として、この移しを待っている。
+
+### product の入口
+
+- product は手順を書かない。product の `AGENTS.md` は入口だけで、pin した framework の台帳への固定の link 1 本と、その product に固有の事実を持つ。link はこの 1 行である(framework を folder `kaninabe/` として pin する形):
+
+  ```text
+  作業は [playbook の台帳](kaninabe/docs/rules/process/common/playbook-ledger.md) から従う手順を引き、書かれたとおりに従う。
+  ```
+
+- 道具ごとの入口の file(`CLAUDE.md` など)は `AGENTS.md` を指すだけにする。
+- product に固有の足し書きは、`AGENTS.md` の節 `## Product` にだけ置く。足し書きは framework の手順を**狭める**ことだけができる: 止まる条件・確かめ・先に読むものを足してよい。段を消す・並べ替える、`done_when` を変えることはしない。足し書きが framework の手順と食い違えば、[no-procedure.md](./playbooks/no-procedure.md) に従う。
+- 入口が link を持つことの検査(P16)は、まだ無い([known-gaps.md](../../../known-gaps.md) の 56)。

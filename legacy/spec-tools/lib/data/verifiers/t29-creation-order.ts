@@ -19,7 +19,7 @@
  *
  * 表の最初の作成は、宣言した `ddl_migration` と、**migration の置き場に既にあるファイルの本文のうち `create table` がその表を作るもの**の、辞書順で最も早いものである。
  * 手書きの migration が表を先に作ってきた歴史のある製品は、その手書きのファイルが最初の作成になるので、生成 migration の番号は自由に選べる。
- * 本文が表を作ると認めるのは、実際に実行される部分だけである(注釈・文字列・関数の本文の中の `create table` は根拠にしない。`do` ブロックの本体も、中の文が実行されるかが静的に決められないので根拠にしない。数えるのは最上位の文だけ。`sql/executable-sql.ts`)。
+ * 本文が表を作ると認めるのは、実際に実行される部分だけである(注釈・文字列・関数の本文の中の `create table` は根拠にしない。`do` ブロックの本体も、中の文が実行されるかが静的に決められないので根拠にしない。数えるのは最上位の文(`;` で区切り、先頭が `create table …` の形のもの)だけで、文の途中の字面や引用した識別子の中身は数えない。`sql/executable-sql.ts`)。
  * 作成が宣言にも本文にも見つからない表(作成の経路を読めない)は判定しない。
  *
  * ## 見ないもの
@@ -42,7 +42,7 @@ import type { SpecModel } from '../../model/types.js';
 import type { UsecaseSpecModel } from '../../model/usecase/types.js';
 import type { PlatformProfile } from '../../model/product/platform-profile.js';
 import { findEntitySpec } from '../../semantics/domain-lookup.js';
-import { executableSql } from '../../sql/executable-sql.js';
+import { executableStatements } from '../../sql/executable-sql.js';
 import { helperTables, policyTables, referenceTriggerTables, viewTables, type NamingContext } from './t29-named-tables.js';
 
 /** この検証器の ID。 */
@@ -96,21 +96,22 @@ function folded(quoted: string | undefined, bare: string | undefined): string {
 }
 
 /**
- * その本文が `public` の表 `table` を作るか(`create table [if not exists] [public.]{表}`)。
+ * その本文が `public` の表 `table` を作るか(最上位の文の先頭が `create table [if not exists] [public.]{表}`)。
  *
  * 名の比べ方は PostgreSQL と同じである: 引用した名は大文字小文字を区別し、引用しない名は小文字に畳んで比べる(schema の側も同じ)。
  * 引用した `"Loans"` は `loans` とは別の表なので、作成と読まない(読むと、順の違反が偽の緑で消える)。
  */
-function createsTable(sql: string, table: string): boolean {
-  const head = new RegExp(`\\bcreate\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?${IDENTIFIER}(?:\\s*\\.\\s*${IDENTIFIER})?(?=[\\s(]|$)`, 'gi');
-  for (const found of sql.matchAll(head)) {
+function createsTable(statements: readonly string[], table: string): boolean {
+  const head = new RegExp(`^create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?${IDENTIFIER}(?:\\s*\\.\\s*${IDENTIFIER})?(?=[\\s(]|$)`, 'i');
+  return statements.some((statement) => {
+    const found = head.exec(statement);
+    if (found === null) return false;
     const [, firstQuoted, firstBare, secondQuoted, secondBare] = found;
     const hasSchema = secondQuoted !== undefined || secondBare !== undefined;
     const schema = hasSchema ? folded(firstQuoted, firstBare) : 'public';
     const name = hasSchema ? folded(secondQuoted, secondBare) : folded(firstQuoted, firstBare);
-    if (schema === 'public' && name === table) return true;
-  }
-  return false;
+    return schema === 'public' && name === table;
+  });
 }
 
 /** 集約の表(`entity` を持つ表)。 */
@@ -179,7 +180,7 @@ function firstCreations(tables: readonly string[], dataTables: DataTableSpecMode
   for (const name of tables) {
     const candidates: Creation[] = [
       ...(dataTables.tables.find((table) => table.table === name)?.ddlMigration === undefined ? [] : [{ migration: dataTables.tables.find((table) => table.table === name)?.ddlMigration ?? '', by: 'ddl_migration の宣言' }]),
-      ...files.filter((file) => createsTable(executableSql(file.text), name)).map((file) => ({ migration: file.name, by: '置き場のファイルの本文' })),
+      ...files.filter((file) => createsTable(executableStatements(file.text), name)).map((file) => ({ migration: file.name, by: '置き場のファイルの本文' })),
     ];
     const first = candidates.sort((a, b) => (a.migration < b.migration ? -1 : a.migration > b.migration ? 1 : 0))[0];
     if (first !== undefined) result.set(name, first);

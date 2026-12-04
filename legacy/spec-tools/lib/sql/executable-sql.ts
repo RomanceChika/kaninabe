@@ -113,3 +113,35 @@ export function executableSql(sql: string): string {
   }
   return out;
 }
+
+/**
+ * 実行される部分だけの SQL を、最上位の文に分ける。
+ *
+ * `;` で区切る(引用した識別子の中の `;` では区切らない。文字列とドル引用は `executableSql` が空にしてある)。
+ * 表の最初の作成は、この文の**先頭**から読む —— 文の途中の字面(`create schema … create table` の複合文など)や、
+ * 引用した識別子の中身に `create table` と書いてあるだけのものは、作成ではない。
+ *
+ * @param sql migration の本文
+ * @returns 前後の空白を除いた、空でない文の並び
+ */
+export function executableStatements(sql: string): string[] {
+  const code = executableSql(sql);
+  const statements: string[] = [];
+  let start = 0;
+  let index = 0;
+  while (index < code.length) {
+    const char = code[index];
+    if (char === '"') {
+      const end = code.indexOf('"', index + 1);
+      index = end === -1 ? code.length : end + 1;
+      continue;
+    }
+    if (char === ';') {
+      statements.push(code.slice(start, index));
+      start = index + 1;
+    }
+    index += 1;
+  }
+  statements.push(code.slice(start));
+  return statements.map((statement) => statement.trim()).filter((statement) => statement !== '');
+}

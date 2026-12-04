@@ -13,6 +13,7 @@
     "refusalOrThrow",
     "retryRollbacks",
     "retryTableWrites",
-    "toOutcome"
+    "toOutcome",
+    "unexpectedRefusal"
   ]
 }

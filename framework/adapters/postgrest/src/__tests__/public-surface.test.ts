@@ -41,6 +41,7 @@ export interface PublicSurface {
     HandwrittenFunctionShape: Root.HandwrittenFunctionShape;
     HandwrittenRpc: Root.HandwrittenRpc<Fns>;
     dbFailure: typeof Root.dbFailure;
+    unexpectedRefusal: typeof Root.unexpectedRefusal;
     refusalOrThrow: typeof Root.refusalOrThrow;
     toOutcome: typeof Root.toOutcome;
     HandwrittenRefusal: Root.HandwrittenRefusal;

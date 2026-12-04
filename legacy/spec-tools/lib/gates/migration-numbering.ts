@@ -115,7 +115,7 @@ export function numberingViolations(
     if (tail !== undefined && tailSequence !== null) {
       if (byName(file, tail) <= 0) {
         // 台帳が名指したファイルだけは「末尾より前」を免除する。免除したファイルは列に入らない(末尾を後ろへ動かさない)ので、
-        // 後に続く追加は引き続き基点の末尾と比べられる。免除は辞書順の判定だけで、名前の形と連番の判定は上と下がそのまま掛ける。
+        // 後に続く追加は引き続き基点の末尾と比べられる。免除は「末尾より前」に並ぶ名だけで(名前の形は上で見ており、末尾より後ろの名は連番の判定がそのまま掛かる)、前に並ぶ名は連番の判定にも列にも入らない。
         if (beforeTailAllowed.has(file)) continue;
         violations.push({ file, kind: '末尾より前', tail });
       }

@@ -10,7 +10,7 @@
  * - 関数の本文(ドル引用 `$タグ$…$タグ$`)の中 —— 呼ぶまで実行されないので落とす
  *
  * **例外は `do` ブロックの本文**(`do $$ … $$` / `do language x $$ … $$`)で、migration を当てるときにその場で実行されるので、
- * 同じ読み方で読み直して残す。引用した識別子(`"public"."loans"`)はそのまま残す。閉じない文字列・ドル引用は、
+ * 同じ読み方で読み直して残す。引用した識別子(`"public"."loans"`)はそのまま残す。閉じない文字列・ドル引用・引用した識別子は、
  * 末尾までを落とす(読み落とす側 = 作成と認めない側に倒す。ここは「作った」と認める根拠を狭める側の前処理である)。
  *
  * 純関数であり throw しない。**アプリの語彙は 1 語も持たない。**
@@ -107,9 +107,10 @@ export function executableSql(sql: string): string {
     }
     if (char === '"') {
       const end = sql.indexOf('"', index + 1);
-      const stop = end === -1 ? sql.length : end + 1;
-      out += sql.slice(index, stop);
-      index = stop;
+      // 閉じない引用符は後ろを全部落とす(残すと、後ろの `create table` を作成と数える偽の緑になる向き)。
+      if (end === -1) break;
+      out += sql.slice(index, end + 1);
+      index = end + 1;
       continue;
     }
     out += char;

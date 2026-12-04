@@ -100,12 +100,11 @@ repository の根に置き、commit する。top level の key は、`env_prefix
 
 - `env_prefix`: 必須。この file が名指す環境変数の名前の prefix で、大文字・数字・`_` からなり、末尾が `_` である(この repository では `KANINABE_`)。1 台の機械に複数の repository があっても環境変数が衝突しないためである。`public` でない slot の参照(環境変数の名前)は、どれもこの prefix で始まる。複数の repository で同じ値を使うときは、いまはそれぞれの prefix の名前で重ねて持つ。prefix の規則が掛かるのは `bindings.yaml` の参照だけで、既存の口(`SCAN_WORDS_FILE`・`SCAN_OWNER` など、prefix の無いいまの名前)は変えない。
 
-- 役の slot の値は写像で、key は次のものだけである。値は二重引用符で囲んだ 1 行の文字列、`true` / `false`、または `[...]` の語の並びで書く。
-  - `actor`: その役を担う者(自由文 1 行)。
-  - `request`: 頼み方。`session`・`subagent`・`pr-comment`・`chat`・`cli` のどれか 1 つ。
+- 役の slot の値は写像で、key は次のものだけである。`actor` と `request` は、どの役でも必須である。値は二重引用符で囲んだ 1 行の文字列、`true` / `false`、または `[...]` の語の並びで書く。
+  - `actor`: 必須。その役を担う者(自由文 1 行)。
+  - `request`: 必須。頼み方。`session`・`subagent`・`pr-comment`・`chat`・`cli` のどれか 1 つ。
   - `mention`: `request` が `pr-comment` のときだけ書き、そのときは必須。comment に付ける mention を空白で区切って書く。
   - `writes`: 書き込むか。`reviewer-a` と `reviewer-b` では必須で `false`。
-  - `unwritten`: この repository の書かれた運用に値が無い key の並び(`actor`・`request` のどれか)。並べた key は書かない。値を作らずに、無いことを見えるようにするための key である。
 - `required: yes` の役の slot は、どれも `bindings.yaml` に結ぶ。`reviewer-a` と `reviewer-b` の `actor` は異なる。
 - `private` と `secret` の slot を `bindings.yaml` に書くときは、値の代わりに、値を持つ環境変数の名前を二重引用符で囲んで書く(`^[A-Z][A-Z0-9_]*$` の形で、`env_prefix` で始まる)。
 

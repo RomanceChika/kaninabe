@@ -45,7 +45,7 @@ accepted (2026-12-04)
 
 **D2 役の語彙。** 最初の役は 5 つである: `planner`・`implementer`・`reviewer-a`・`reviewer-b`・`owner`。reviewer は書き込まない(`writes: false`)。`reviewer-a` と `reviewer-b` は別の actor である。reviewer は依頼する側の結論を見せられずに読む(機械では見られないので、台帳の `constraint` に宣言し、決まりで守る)。
 
-**D3 `bindings.yaml`。** repository の根に置き、commit する。役ごとに `actor`(自由文 1 行)、`request`(閉じた種類: `session`・`subagent`・`pr-comment`・`chat`・`cli`)、`mention`(`request` が `pr-comment` のときだけ必須)、`writes`(reviewer は必須で `false`)を書く。値は、その repository の書かれた運用から書く。書かれた運用に値が無い key は、作らずに `unwritten` に並べる(並べた key を要る段は止まる)。product では product の根の file を読み、framework の folder の中の file は読まない。
+**D3 `bindings.yaml`。** repository の根に置き、commit する。役ごとに `actor`(自由文 1 行)、`request`(閉じた種類: `session`・`subagent`・`pr-comment`・`chat`・`cli`)、`mention`(`request` が `pr-comment` のときだけ必須)、`writes`(reviewer は必須で `false`)を書く。`actor` と `request` はどの役でも必須で、binding の file は全部の役を結ぶ(欠けを許す key は置かない。穴になるため)。値は、その repository の実際の運用から書く。product では product の根の file を読み、framework の folder の中の file は読まない。
 
 **D4 sensitivity。** 値の置き場を、値の扱いの 3 分類で分ける。公開の repository でも同じ台帳で扱うためである。
 
@@ -114,7 +114,6 @@ accepted (2026-12-04)
 ### Negative（デメリット・トレードオフ）
 
 - 記録の行の名前は、段階 2 まで道具の名前のままで、playbook に狭い例外が残る。
-- この repository の書かれた運用に無い値(planner の actor、いくつかの役の頼み方)は `unwritten` のままで、それを要る段は止まる。
 - product の `bindings.yaml` は、段階 4 のコマンドが入るまで決まりと review で守る。
 
 ### Neutral（その他の影響）

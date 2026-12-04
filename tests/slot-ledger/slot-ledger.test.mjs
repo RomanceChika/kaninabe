@@ -28,8 +28,8 @@ const READERS = new Set(['agent', 'gate', 'generator', 'scan']);
 const REQUIRED = new Set(['yes', 'no']);
 const SENSITIVITY = new Set(['public', 'private', 'secret']);
 const REQUESTS = new Set(['session', 'subagent', 'pr-comment', 'chat', 'cli']);
-const ROLE_KEYS = new Set(['actor', 'request', 'mention', 'writes', 'unwritten']);
-const UNWRITABLE = new Set(['actor', 'request']);
+const ROLE_KEYS = new Set(['actor', 'request', 'mention', 'writes']);
+const ROLE_REQUIRED = ['actor', 'request'];
 const REVIEWERS = ['reviewer-a', 'reviewer-b'];
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 const ENV_PREFIX = /^[A-Z][A-Z0-9_]*_$/;
@@ -169,15 +169,9 @@ function checkBindings(bindings, rows) {
     if (r.kind === 'role') {
       if (typeof v !== 'object' || Array.isArray(v)) { problems.push(`role "${key}" must be a block of keys`); continue; }
       for (const k of Object.keys(v)) if (!ROLE_KEYS.has(k)) problems.push(`role "${key}": unknown key ${k}`);
-      const unwritten = v.unwritten ?? [];
-      if (!Array.isArray(unwritten)) problems.push(`role "${key}": unwritten must be a list`);
-      for (const k of Array.isArray(unwritten) ? unwritten : []) {
-        if (!UNWRITABLE.has(k)) problems.push(`role "${key}": unwritten may list actor and request only, not ${k}`);
-        if (k in v) problems.push(`role "${key}": ${k} is listed as unwritten and also written`);
-      }
-      for (const k of UNWRITABLE) {
-        if (!(k in v) && !unwritten.includes(k)) problems.push(`role "${key}": ${k} is missing (write it, or list it under unwritten)`);
-        if (k in v && (typeof v[k] !== 'string' || v[k].trim() === '')) problems.push(`role "${key}": ${k} must be a non-empty string`);
+      for (const k of ROLE_REQUIRED) {
+        if (!(k in v)) problems.push(`role "${key}": ${k} is missing`);
+        else if (typeof v[k] !== 'string' || v[k].trim() === '') problems.push(`role "${key}": ${k} must be a non-empty string`);
       }
       if ('request' in v && !REQUESTS.has(v.request)) problems.push(`role "${key}": unknown request "${v.request}"`);
       if (v.request === 'pr-comment' && (typeof v.mention !== 'string' || !/^@\S+( @\S+)*$/.test(v.mention))) problems.push(`role "${key}": a pr-comment request needs a mention (@names separated by spaces)`);
@@ -343,7 +337,7 @@ describe('the checks refuse broken input', () => {
   const ledgerProblems = (...lines) => checkSlotLedger(rowsOf(...lines), ok).join('\n');
   const good = {
     env_prefix: 'APP_',
-    planner: { unwritten: ['actor', 'request'] },
+    planner: { actor: 'p', request: 'session' },
     implementer: { actor: 'i', request: 'session' },
     'reviewer-a': { actor: 'a', request: 'subagent', writes: false },
     'reviewer-b': { actor: 'b', request: 'pr-comment', mention: '@b', writes: false },
@@ -418,12 +412,12 @@ describe('the checks refuse broken input', () => {
     assert.match(bindingProblems((b) => { b.x = 'v'; }, ['| x | value | gate | `a.tsv` | yes | public |  | no | c |']), /"x" is not bound in bindings\.yaml/);
   });
 
-  it('refuses a missing required role, an unknown key, and an actor or request neither written nor listed as unwritten', () => {
+  it('refuses a missing required role, an unknown key, and a missing or empty actor or request', () => {
     assert.match(bindingProblems((b) => { delete b.owner; }), /required role "owner" is not bound/);
     assert.match(bindingProblems((b) => { b.owner.model = 'x'; }), /unknown key model/);
     assert.match(bindingProblems((b) => { delete b.owner.request; }), /role "owner": request is missing/);
-    assert.match(bindingProblems((b) => { b.planner.unwritten = ['actor', 'writes']; }), /unwritten may list actor and request only/);
-    assert.match(bindingProblems((b) => { b.planner.actor = 'p'; }), /actor is listed as unwritten and also written/);
+    assert.match(bindingProblems((b) => { delete b.planner.actor; }), /role "planner": actor is missing/);
+    assert.match(bindingProblems((b) => { b.planner.unwritten = ['actor']; }), /unknown key unwritten/);
     assert.match(bindingProblems((b) => { b.owner.actor = ' '; }), /actor must be a non-empty string/);
   });
 
@@ -451,7 +445,7 @@ describe('the checks refuse broken input', () => {
 
   it('reads only the YAML subset, and refuses the rest', () => {
     assert.deepEqual(parseBindings('env_prefix: "APP_"\n'), { env_prefix: 'APP_' });
-    assert.deepEqual(parseBindings('# c\nowner:\n  actor: "o"\n  writes: false\n  unwritten: [request]\n'), { owner: { actor: 'o', writes: false, unwritten: ['request'] } });
+    assert.deepEqual(parseBindings('# c\nowner:\n  actor: "o"\n  writes: false\n  list: [a, b]\n'), { owner: { actor: 'o', writes: false, list: ['a', 'b'] } });
     assert.throws(() => parseBindings('owner:\n  actor: o\n'), /a value must be/);
     assert.throws(() => parseBindings('owner:\n  actor: "o" # c\n'), /a value must be/);
     assert.throws(() => parseBindings('owner:\n    actor: "o"\n'), /unsupported line/);

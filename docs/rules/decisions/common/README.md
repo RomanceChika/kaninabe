@@ -71,7 +71,7 @@ scope: common
 ### Development Process
 
 - **ADR-0022** — 作業は書かれた playbook に従い、手順が覆わない事態では止まって報告する。playbook は frontmatter の構造で書き(自由文は `note` だけ)、入口は位置の動かない台帳 1 枚。skill は playbook を指すだけ。代償は、手順が書かれるまで報告が増えること、各段を順に行ったかを機械が見ないこと、台帳の path を動かせないこと。
-- **ADR-0023** — playbook は役だけを書き、役と値は slot の台帳に載せて repository ごとの `bindings.yaml` で結ぶ。公開しない値は環境変数の名前だけを commit する。代償は、記録の行の名前が関門の PR まで道具の名前のままであること、書かれた運用に無い値が `unwritten` のまま止まる段になること。
+- **ADR-0023** — playbook は役だけを書き、役と値は slot の台帳に載せて repository ごとの `bindings.yaml` で結ぶ。公開しない値は環境変数の名前だけを commit する。代償は、記録の行の名前が関門の PR まで道具の名前のままであること。
 
 実運用では、ビルダー×レビュアー体制（設計凍結 → 実装 → 独立レビュー → 裁定）、3 台帳の分業（`NOTES.md` / `BACKLOG.md` / `review-queue.md`）、「わざと壊す確認」による検査自体の検査、`.claude/skills/` の 3 スキル（add-operation / add-query / add-screen）といったプロセス上の決定が確立しているが、ADR にはなっていない。ここは記録漏れである。
 

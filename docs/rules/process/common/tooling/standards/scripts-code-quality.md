@@ -128,7 +128,7 @@ norms: [PRIN-0002, PRIN-0003, PRIN-0005, PRIN-0007, PRIN-0008]
 | `docs` → `app` の静的 import | **0 本** | 仕組みが要るものは依存(`@kaninabe/runtime/**`)で解ける |
 | `app` → `docs` / `legacy/spec-tools` の静的 import | **0 本** | 最後の 2 本(差分テスト `guard-sql-parity` `refusal-codes-parity`)は、写しの側を持つ検証器・生成器の木(`legacy/spec-tools/__tests__/`)へ移した(束 分離 ②-b2)。B14 の例外は 0 行 |
 | 通し実行の symlink | **依存の解決だけ** | 規約が認めている借り方 |
-| 通し実行のコピー | **1 本** | 口の実装(`harness-ports.ts`)。実 DB とセッションに触る手を束ねる**製品の接続層**であり、通し実行がシード・接続層の stub を置くのと同じ性格である(仕組みの写しではない) |
+| 通し実行のコピー | **通し実行の支えの置き場だけ** | 口の実装(`harness-ports.ts`)・操作の生成テストが辿る `plan-harness` / `plan-property`・構造の突合のテストと部品。置き場は `legacy/spec-tools/__tests__/fixtures/samples-harness/host/`(製品の `app/` と同じ相対の位置)で、製品の語を持たない。**製品の `app/` からは 1 本も写さない**(この木に `app/` は無い。あっても製品の実装であって通し実行の支えではない)。依存の解決の第 2 段は `legacy/spec-tools/node_modules` である |
 
 **「口の実装 1 本」が借用に数えられない理由**は、それが**製品の側の実物**だからである ——
 一時ツリーには「そのアプリの DB に触る手足」が要り、通し実行はそれを stub として書くか、

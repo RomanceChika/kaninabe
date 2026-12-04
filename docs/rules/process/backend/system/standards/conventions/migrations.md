@@ -109,6 +109,24 @@ RPC 本文の突合(`rpc-parity`)を「生成 SQL で置き換えず、追記専
 | **公開スキーマの土台**（1 枚） | `{14 桁}_{公開スキーマ}_base.sql` | surface_spec（`docs/specs/backend/surface.md`）の `surface_base_migration` | 同上（中身はどのアプリでも同じなので、仕様が宣言するのはファイル名だけである。連番は公開スキーマに関数・ビューを作るどの生成 migration よりも前にする — T12。土台を手書きの migration が持つ歴史のある構成は、これを宣言せず `hand_written_base` でその migration を名指す。どちらかを必ず宣言する。公開スキーマの名前は後段の設定 `exposedSchema`〔いまの後段なら `api`〕から導く） |
 | **SQL の公開面 `surface` のビュー**（表ごと） | `{14 桁}_{公開スキーマ}_view_{テーブル名}.sql` | data_table の `surface_migration` | [surface-spec-writing.md](../../../specification/standards/surface-spec-writing.md)。名前の規則は適用済みでない migration にだけ効く（適用済みは歴史的な識別子 = C23）。列と並びの正は entity_spec、隠し列の正は access_spec の `fields_hidden`。**ビューは `create or replace` で並びを変えられない**ので `drop view if exists` → `create view` で置き換える（`surface` のビューは外の口が読む葉であり、ほかから参照されていない） |
 
+#### 空の DB に辞書順で当てて通る(T29)
+
+**コミットした `supabase/migrations/` を、ファイル名の辞書順で空の DB に当てると、スキーマが組み上がらなければならない。**
+Supabase はそう当てる(手元の DB は歴史が積み上がっているので、番号の誤りは空の DB から作り直す日まで見えない)。
+そこで次を規則にする: **表を名指す生成 migration は、その表を最初に作るファイルより後ろに並ぶ。**
+
+- **名指すもの。** `policies_migration` / `surface_migration` / `functions[].migration`(補助関数・トリガ・RPC・送信の上限)は宣言を持つ表を、
+  保存点の複合 RPC(`saves[].migration`)は手順が書く集約の表を、受信の RPC(`migration`)は `event_id_table` と `emits` が起こす遷移の集約の表を、
+  表の権限(`grants_migration`)は全 data_table を名指す。権限は存在ガードつきなので、表より前に当たると**剥奪が 1 行も出ないまま**通ってしまう。
+- **最初の作成。** 宣言した `ddl_migration` と、置き場にあるファイルの本文のうち `create table` がその表を作るもの(手書きの歴史のある migration)の、辞書順で最も早いもの。
+  作成が宣言にも本文にも見つからない表は判定しない。
+- **見ないもの。** 表どうしの順序(外部キーは両側に存在ガードつきで出る)・列の順序(再発行した DDL が足した列を、先の生成 migration が使う形)。後者は SQL を実際に当てる段が見る。
+- **執行。** `verify` の T29(error)が宣言だけで止め、`samples:db` が 6 題材を**宣言した番号のまま**(種類で並べ替えずに)空の DB へ当てて、実際に通ることを確かめる。
+- **直し方(まだ適用していない migration)。** 各表の `docs/specs/backend/data/tables/{表}.md` の `ddl_migration` を、`surface_migration` の土台(surface_spec の `surface_base_migration`)の**すぐ後ろの連番**へ付け替える
+  (デモ製品では土台の `20260911080000` の後ろへ `20260911080001` … `20260911080007` と表の数だけ振り、ほかの種類の番号は動かさなかった)。
+  保存点・受信の番号が表より前になるときは、その `migration` の宣言も表より後ろへ移す。そのうえで `npm run generate` を回し、古い名前の生成ファイルを消す。
+  **適用済みの migration は改名できない**(C23)。適用済みの履歴を持つ製品は、表を最初に作る手書きの migration を名指しできる番号にするか、まだ適用していない範囲だけを付け替える。
+
 RLS のポリシーが生成物なのも同じ理由である —— 誰にどの行が見えるかは `access_spec` の `reads`
 （`scope` / `filters`）とロールの根拠（`kind` / `claim` / `binding`）で決まりきっている。名前だけを
 生成していたあいだは、`..._within_{列}` という名前のポリシーに `USING (true)` と書いても全部緑だった。
@@ -265,7 +283,7 @@ migration が動き、表ごとの差分は 4 行だった（2,893 行を書き�
     **適用済み migration は改名できない**以上そこは直せない。)免除リストではない ——
     名前を並べた表はどこにも無く、判定の母集合が「足したファイル」なので基点どうしの比較が
     1 度も起きないだけである。
-  - **生成 migration の名前の形式と一意性は Y7 / T6 / T7 / T12**、鮮度は `generate:check`、
+  - **生成 migration の名前の形式と一意性は Y7 / T6 / T7 / T12・表より前に当たらないことは T29**、鮮度は `generate:check`、
     実 DB との一致は `usecase-rpc-parity` が別に見る(こちらは連番の前後関係だけを見る)。
   [enforcement-matrix.md](./enforcement/enforcement-matrix.md) の D19 と C23 が対応する行である。
 

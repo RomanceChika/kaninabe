@@ -14,7 +14,7 @@ import { WireIdentityError } from '@kaninabe/runtime/actor';
 import { DbInfrastructureError } from '@kaninabe/runtime/ports';
 import type { WireIdentity } from '@kaninabe/runtime/ports';
 import { testIdentity } from '@kaninabe/runtime/testing/identity';
-import { createHandwrittenRpc, invariantResolverOf, unexpectedRefusal } from '../handwritten-rpc';
+import { createHandwrittenRpc, invariantResolverOf } from '../handwritten-rpc';
 import type { HandwrittenRpc } from '../handwritten-rpc';
 import type { IdentitySignatures } from '../identity-args';
 import { HOSTILE_PATCHES, underHostileGlobals } from '../../__tests__/fakes/hostile-globals';
@@ -75,15 +75,6 @@ describe('createHandwrittenRpc', () => {
     expect(await ok.rpcOrThrow('erase_widget', { p_id: 'w1' })).toEqual([{ id: 'w1' }]);
     const refused = createHandwrittenRpc<WidgetFunctions>(sourceOf({ data: null, error: pgError({ code: 'UC409' }), status: 400 }).source, resolver);
     expect(await rejection(refused.rpcOrThrow('erase_widget', { p_id: 'w1' }))).toMatchObject({ kind: 'unknown_failure', commit: 'not_committed', sqlstate: 'UC409' });
-  });
-
-  it('予期しない拒否を、手書きのリポジトリが公開の入口の `unexpectedRefusal` で not_committed の失敗にできる(`dbFailure` の unknown に倒さない)', async () => {
-    const refused = createHandwrittenRpc<WidgetFunctions>(sourceOf({ data: null, error: pgError({ code: 'UC409' }), status: 400 }).source, resolver);
-    const result = await refused.rpc('erase_widget', { p_id: 'w1' });
-    if (result.refused === null) throw new Error('refused expected');
-    const failure = unexpectedRefusal('erase_widget', result);
-    expect(failure).toBeInstanceOf(DbInfrastructureError);
-    expect(failure).toMatchObject({ where: 'erase_widget', kind: 'unknown_failure', commit: 'not_committed', sqlstate: 'UC409' });
   });
 
   it('invariantResolverOf は表に無い字面なら undefined', () => {

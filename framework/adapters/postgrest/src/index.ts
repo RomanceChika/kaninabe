@@ -17,7 +17,7 @@
 export { createFactReader } from './facts/fact.reader';
 export type { RowSource } from './facts/fact.reader';
 export { createRpcCaller } from './rpc/rpc.caller';
-export { createHandwrittenRpc, invariantResolverOf } from './rpc/handwritten-rpc';
+export { createHandwrittenRpc, invariantResolverOf, unexpectedRefusal } from './rpc/handwritten-rpc';
 export type { HandwrittenCall, HandwrittenFunctionShape, HandwrittenRpc } from './rpc/handwritten-rpc';
 export { identityArgs } from './rpc/identity-args';
 export type { IdentitySignature, IdentitySignatures, ParamsWithoutIdentity } from './rpc/identity-args';

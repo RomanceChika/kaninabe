@@ -241,7 +241,7 @@ PR をどう切るか、どの順に書くか、review で何を読むかを決�
 - **実装を複数の PR に分けるとき。** どの PR のあとも `dev` は緑で、規約と code が一致していること。新しい検査は、まず名指しの warning として入れ、題材と product が追従してから error に上げてよい。
 - **product への効き方。** product の生成物や検査の結果を変える変更は、同じ PR で version を上げる(手順 1)。product は pin の PR で追従する。framework の PR が product の仕様を書き換えることは無い。
 - **版を上げる PR の本文。** version を上げる PR の本文は `## Action for a product` の節を持ち(`## Review` より上)、その版に pin する product がすることを書く。することが無ければ `none` と書く。前の版に欠陥があって飛ばすべきときは、飛ばす版をこの節に書く。この節が決まりになる前の版の PR は、遡って直さない。
-- **欠陥のある版の台帳。** product が pin してはいけない版は、リポジトリの根の `defective-versions.tsv` に載せる。列は `version`・`fixed_in`・`reason` の 3 つで、tab で区切り、1 行目は header、`reason` は 1 行である。欠陥を直す PR で、欠陥を持つ版を全部、直した版(`fixed_in`)とともに足す。pin する版が欠陥を持たないかを確かめるのは、framework の `dev` の先端の台帳である(版の木の台帳には、その版自身の欠陥は載らない)。欠陥のある版の tag は消さず、動かさない。利用者に欠陥を知らせる先は、この台帳と、直した版の PR の `## Action for a product` の 2 つだけである。手順は [defective-release-cleanup.md](./playbooks/defective-release-cleanup.md)、台帳の形は document の test(`tests/defective-versions/`)が見る。
+- **欠陥のある版の台帳。** product が pin してはいけない版は、リポジトリの根の `defective-versions.tsv` に載せる。列は `version`・`fixed_in`・`reason` の 3 つで、tab で区切り、1 行目は header、`reason` は 1 行である。欠陥を直す PR で、欠陥を持つ版を全部、直した版(`fixed_in`)とともに足す。pin する版が欠陥を持たないかを確かめるのは、framework の `dev` の先端の台帳である(版の木の台帳には、その版自身の欠陥は載らない)。欠陥のある版の tag は消さず、動かさない。利用者に欠陥を知らせる先は、この台帳と、直した版の PR の `## Action for a product`(直した版がすでに出ていて台帳の行だけを足すときは、その PR の同じ節)だけである。手順は [defective-release-cleanup.md](./playbooks/defective-release-cleanup.md)、台帳の形は document の test(`tests/defective-versions/`)が見る。
 
 #### 本数と速さへの効き方
 

@@ -32,7 +32,7 @@ steps:
     stop_if:
       - "欠陥を入れた commit を特定できない"
   - id: fix
-    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足し、直した版の PR の本文の ## Action for a product に飛ばす版を書く(台帳の行と version を上げる変更は基準の commit に入れ、基準の記録より前に書く。利用者に知らせる先は、この台帳とこの節の 2 つだけである)、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。直しがすでに dev にあり、直した版の tag も付いているときは、code は直さず、台帳の行だけを足す PR を出し、飛ばす版は次に version を上げる PR の ## Action for a product に書く。急ぎでも経路は同じにし、近道を作らない。"
+    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足し、直した版の PR の本文の ## Action for a product に飛ばす版を書く(台帳の行と version を上げる変更は基準の commit に入れ、基準の記録より前に書く。利用者に知らせる先は、この台帳とこの節だけである)、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。直しがすでに dev にあり、直した版の tag も付いているときは、code は直さず、台帳の行だけを足す PR を出し、その PR の本文にも ## Action for a product を置いて飛ばす版を書く(次に version を上げる PR の節にも同じことを書く)。急ぎでも経路は同じにし、近道を作らない。"
     done_when:
       - command: "cut -f1,2 defective-versions.tsv"
         expect: "range の段で挙げた版が全部、直した版を fixed_in として出る(基準の記録の commit の木で)"
@@ -47,7 +47,9 @@ steps:
     do: "直した版の tag が、tag の workflow によって付いたことを確かめる。tag は、tag の無い version を持つ dev の commit で full が緑になったときにだけ付く。"
     done_when:
       - command: "git ls-remote --tags origin 'v<直した版>^{}'"
-        expect: "行が 1 つ出て、その sha が dev の first-parent の上の、fix の段の PR の squash commit か、それより後の commit を指す"
+        expect: "行が 1 つ出て、その sha が dev の first-parent の上の commit を指す"
+      - command: "git merge-base --is-ancestor <直した commit の sha> 'v<直した版>^{commit}'"
+        expect: "exit 0(直した版の tag が、直した commit を含む)"
     stop_if:
       - "dev に入った直しの commit の full が赤で、tag が付かない(台帳の「関門や CI が壊れている」の行に当たるかを確かめ、当たらなければ止まって報告する)"
 stop_conditions:

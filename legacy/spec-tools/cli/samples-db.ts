@@ -193,7 +193,8 @@ async function main(): Promise<number> {
   const argv = withoutRootOption(process.argv.slice(2));
   // `--no-restore`: 実行のあとリポジトリの形へ戻さない。CI の runner は使い捨てで、戻しは
   // 「このあと統合テストを回す手元」のための段だから(CI では戻しの `db reset` 後に GoTrue が
-  // 180 秒上がらない実測が 3 回あり、題材 5/5 が緑なのに戻しだけで赤になっていた)。
+  // 180 秒上がらない実測が 3 回あり、題材 5/5 が緑なのに戻しだけで赤になっていた。原因は reset で認証のコンテナの IP が入れ替わり、
+  // 入口 Kong が古い IP を覚えたままだったこと。今は reset のたびに Kong を起こし直す — supabase-ready.mts。この戻しを省く理由は、使い捨ての runner では戻しが要らないことだけ)。
   const restore = !argv.includes('--no-restore');
   const tabled = Object.keys(SAMPLE_COVERAGE).sort();
   if (tabled.join(' ') !== SAMPLES.join(' ')) {

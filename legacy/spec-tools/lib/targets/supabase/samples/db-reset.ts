@@ -35,10 +35,10 @@ import path from 'node:path';
 import { childEnvOutsideRoot } from '../../../io/safe-path.js';
 import {
   describeWait,
-  localServiceProbes,
-  waitForServices,
+  readyAfterReset,
   type WaitResult,
 } from '@kaninabe/runtime/testing/local/supabase-ready';
+import { projectIdAt } from '@kaninabe/runtime/testing/local/expected-project';
 import { requireStackMark } from '@kaninabe/runtime/testing/local/stack-mark';
 
 /** ロックを保持する子プロセスの入口(この通し実行と同じディレクトリ)。 */
@@ -209,10 +209,8 @@ export async function resetWithWorkdir(workdir: string, stack: LocalStack, repoR
       ready: null,
     };
   }
-  const ready = await waitForServices({
-    probes: localServiceProbes(stack.apiUrl),
-    apiKey: stack.anonKey,
-  });
+  // 入口 Kong を起こし直してから待つ(reset で認証のコンテナの IP が入れ替わると、Kong が古い IP を覚えたまま 502 になる。supabase-ready.mts)。
+  const ready = await readyAfterReset({ apiUrl: stack.apiUrl, apiKey: stack.anonKey, projectId: projectIdAt(workdir) });
   return {
     ok: ready.ok,
     elapsedMs: Date.now() - started,

@@ -29,10 +29,13 @@ import { systemRoleId } from '../../model/role-hierarchy.js';
 import { makeFinding, type Finding } from '../../kernel/finding.js';
 import { collectGrounds, holdersOf, type Ground } from './r2-grounds.js';
 import { declaredAccepts, sitesOf, type AcceptHolder, type SiteInput, type WriteSite } from './r2-sites.js';
-import { tracedCreator, tracedSources, type TraceCatalogs } from './r2-trace.js';
+import { VERIFIER_ID } from './r2-id.js';
+import type { TraceCatalogs } from './r2-trace.js';
+import { CREATE_PATHS, groundText, placeText, systemFinding, systemVerdict, untracedEntryFinding } from './r2-verdict.js';
+import { mirrorFindings, suppressedCreators } from './r2-mirror.js';
 
-/** この検証器の ID。 */
-export const VERIFIER_ID = 'R2';
+/** この検証器の ID(綴りの正は `r2-id.ts`)。 */
+export { VERIFIER_ID };
 
 /** R2 の材料。 */
 export interface GroundWritersInput {
@@ -54,17 +57,6 @@ export interface GroundWritersRun {
   readonly withheld: string[];
 }
 
-/** 遷移の経路(内部実行の追跡がイベントの入口を見るもの)。 */
-const EVENT_PATHS: ReadonlySet<WriteSite['path']> = new Set(['transition', 'transition_input', 'records_actor']);
-
-/** 根拠の欄の名前(メッセージ用)。 */
-function groundText(ground: Ground): string {
-  const place = `${ground.entity}.${ground.field}`;
-  if (ground.kind === 'claim') return `役 ${ground.role ?? ''} の根拠の欄 ${place}(claim)`;
-  if (ground.kind === 'binding') return `役 ${ground.role ?? ''} の根拠の欄 ${place}(binding)`;
-  return `実行者の属性 ${place}(actor.${ground.field} の欄)`;
-}
-
 /** 攻撃の一文。 */
 function attackText(site: WriteSite): string {
   const ground = site.ground;
@@ -72,11 +64,6 @@ function attackText(site: WriteSite): string {
   if (ground.kind === 'claim') return `役 ${ground.role ?? ''} を持たない人が、自分にその役を与えられます(自己昇格)`;
   if (ground.kind === 'binding') return `役 ${ground.role ?? ''} を持たない人が、任意の行のその役に自分を据えられます(所有者のすり替え)`;
   return '実行者が自分の側の境界を書き換え、別の境界の行を読み書きできます(境界の乗り換え)';
-}
-
-/** 規則の場所の名前(メッセージ用)。 */
-function placeText(site: WriteSite): string {
-  return site.holder.kind === 'event' ? `${site.holder.label}(by: ${site.writer})` : site.holder.label;
 }
 
 /** 書き手が役の根拠を書いてよい役の一覧(メッセージ用)。 */
@@ -105,46 +92,6 @@ function humanFinding(roles: readonly RoleDef[], site: WriteSite, accepted: Set<
       `("- field: ${ground.entity}.${ground.field}${ground.role === undefined ? '' : ` / role: ${ground.role}`} / by: [${site.writer}] / reason: {何を得て、何に及ばないか}"。` +
       '受け入れは名指した欄 × 役 × 書き手にだけ効く。別の書き手のために書いた理由をこの書き手に広げるなら、その理由がこの書き手にも当てはまるかを確かめてから by に足す)',
     counterexample: { writer: site.writer, field: `${ground.entity}.${ground.field}`, kind: ground.kind, path: site.path },
-  });
-}
-
-/**
- * 内部実行の書き込みが追えるか(追える入口の説明。追えなければ null)。
- *
- * 編集の規則(`writes`)は、それ自身には入口が無い。通すのは、**同じ欄を書く遷移のうち、書き手が同じ内部実行で、
- * かつその遷移に追える入口がある**ものがあるときだけである。同じ欄の遷移が「在る」だけで通すと、許可された人の
- * 遷移や、入口の無い内部実行の遷移を借りて、内部実行の入口が分からないまま通ってしまう(2026-10-20 外部レビュー の指摘)。
- */
-function systemTrace(catalogs: TraceCatalogs, site: WriteSite, all: readonly WriteSite[]): string | null {
-  if (EVENT_PATHS.has(site.path)) {
-    const sources = tracedSources(catalogs, site.event ?? '');
-    return sources.length === 0 ? null : sources.join('・');
-  }
-  if (site.path === 'writes' || site.path === 'edit_computes') {
-    for (const other of all) {
-      if (other === site || !EVENT_PATHS.has(other.path) || other.ground !== site.ground || other.writer !== site.writer) continue;
-      const sources = tracedSources(catalogs, other.event ?? '');
-      if (sources.length > 0) return `遷移 ${other.event ?? ''} が書く列(${sources.join('・')})`;
-    }
-    return null;
-  }
-  return tracedCreator(catalogs, site.creator ?? site.ground.entity);
-}
-
-/** 内部実行の書き込みの指摘。 */
-function systemFinding(site: WriteSite): Finding {
-  return makeFinding(VERIFIER_ID, {
-    message:
-      `${placeText(site)} は、内部実行が${groundText(site.ground)}を書く形ですが、誰の指示で書くのかが仕様から追えません` +
-      '(内部実行のロールは呼び手を問わないので、入口の宣言が無ければ仕組みのどこからでもこの欄を書けます)',
-    location: site.holder.location,
-    suggestion:
-      '入口を宣言する —— サインインの決定表の runs(主語以外の軸の条件つき)・受信 Webhook の emits / event_id_table・' +
-      '発火時刻の供給元(due_from)つきの走査のどれか。入口が無いなら by から内部実行のロールを外す(内部実行の書き込みに受け入れの口は無い)' +
-      (site.path === 'writes'
-        ? '。遷移だけが書く列の印として by: system の行を置いているなら、access_spec の transition_writes へ移す(編集の経路を作らない宣言)'
-        : ''),
-    counterexample: { field: `${site.ground.entity}.${site.ground.field}`, kind: site.ground.kind, path: site.path },
   });
 }
 
@@ -227,6 +174,7 @@ export function verifyGroundWriters(input: GroundWritersInput): GroundWritersRun
   );
   const withheld: string[] = [];
   const accepted = new Set<string>();
+  const mirrored = suppressedCreators(input.model, grounds.grounds);
   for (const ground of grounds.grounds) {
     const sites = sitesOf(siteInput, ground);
     for (const site of sites) {
@@ -235,11 +183,17 @@ export function verifyGroundWriters(input: GroundWritersInput): GroundWritersRun
         if (found !== null) findings.push(found);
         continue;
       }
-      if (systemTrace(input.catalogs, site, sites) !== null) continue;
-      if (input.blockedSources.length > 0) withheld.push(`${placeText(site)} の ${site.ground.entity}.${site.ground.field}`);
+      // 写しの作成の経路は snapshot の未対応として 1 件に寄せる(その時点のモデルから毎回導く)。
+      // 別の集約の作成が computes で写しの欄を書く経路は、作る側(site.creator)の経路なので消さない。
+      if (CREATE_PATHS.has(site.path) && mirrored.has(site.creator ?? site.ground.entity)) continue;
+      const verdict = systemVerdict(input.catalogs, site, sites);
+      if (verdict.kind === 'untraced') findings.push(untracedEntryFinding(site, verdict.entries));
+      else if (verdict.kind === 'traced' && (verdict.borrowed || input.blockedSources.length === 0)) continue;
+      else if (input.blockedSources.length > 0) withheld.push(`${placeText(site)} の ${site.ground.entity}.${site.ground.field}`);
       else findings.push(systemFinding(site));
     }
   }
+  findings.push(...mirrorFindings(input.model, grounds.grounds));
   findings.push(...acceptFindings(input.model, accepted));
   return { findings, withheld };
 }

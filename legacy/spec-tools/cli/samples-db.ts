@@ -48,8 +48,11 @@ import { orderMigrations, writeDbWorkdir } from '../lib/targets/supabase/samples
 import {
   acquireDbLease,
   readLocalStack,
+  leaseHeld,
+  LEASE_LOST,
   releaseDbLease,
   resetWithWorkdir,
+  type DbLease,
   type LocalStack,
 } from '../lib/targets/supabase/samples/db-reset.js';
 import { generatedTestFiles, runGeneratedTests, tablesOf } from '../lib/targets/supabase/samples/db-tests.js';
@@ -82,7 +85,7 @@ const SAMPLES: readonly string[] = ['archive', 'dual_actors', 'expenses', 'libra
  * @param name 題材の名前
  * @returns migration の本数と `db reset` の結末
  */
-async function buildSample(name: string, stack: LocalStack): Promise<SampleOutcome> {
+async function buildSample(name: string, stack: LocalStack, lease: DbLease): Promise<SampleOutcome> {
   // 型検査のために組んだツリーをそのまま使う(同じ段取りを 2 か所に持たない)。
   const run = await runSampleSystem(name, { keepRoot: true });
   const tree = run.root;
@@ -124,7 +127,7 @@ async function buildSample(name: string, stack: LocalStack): Promise<SampleOutco
   try {
     const placed = writeDbWorkdir({ root: workdir, repoRoot: REPO_ROOT, migrations, roots: run.roots });
     console.log(`  ${name}: migration ${placed.length} 本を一時 workdir に並べました`);
-    const reset = await resetWithWorkdir(workdir, stack, REPO_ROOT);
+    const reset = await resetWithWorkdir(workdir, stack, REPO_ROOT, lease);
     for (const line of readyLines(reset)) console.log(`  ${name}: ${line}`);
     const base = { name, migrations: placed.length, reset, rlsFiles: generated.rls.length, wiring, noDb: null };
     if (!reset.ok) return { ...base, tests: null, parity: null };
@@ -221,15 +224,23 @@ async function main(): Promise<number> {
   try {
     for (const name of names) {
       console.log(`samples:db: ${name} を空の DB に構築します`);
-      outcomes.push(await buildSample(name, stack));
+      outcomes.push(await buildSample(name, stack, lease));
+      // 許可を失ったら、次の題材にも戻しにも進まない(DB を作り直す口は許可を持たない限り閉じているが、ここで止めて理由を出す)。
+      if (!leaseHeld(lease)) {
+        console.error(`samples:db: ${LEASE_LOST}`);
+        break;
+      }
     }
   } finally {
-    if (restore) {
+    if (!leaseHeld(lease)) {
+      console.log('');
+      console.log('samples:db: 許可を失ったので、リポジトリの形への戻しはしません(DB には触れません)');
+    } else if (restore) {
       // **リポジトリの形へ戻す。** ここを通らないと、この実行のあとの統合テストは
       // 「表が 1 つも無い DB」を相手にすることになる。
       console.log('');
       console.log('samples:db: リポジトリの workdir で DB を作り直します(統合テストの前提へ戻す)');
-      const restored = await resetWithWorkdir(REPO_ROOT, stack, REPO_ROOT);
+      const restored = await resetWithWorkdir(REPO_ROOT, stack, REPO_ROOT, lease);
       console.log(`  戻し: ${restored.ok ? '通った' : '落ちた'} / ${seconds(restored.elapsedMs)}`);
       for (const line of readyLines(restored)) console.log(`  戻し: ${line}`);
       if (!restored.ok) {
@@ -258,7 +269,7 @@ async function main(): Promise<number> {
   // 走り手が段の子に渡す件数のファイル(開発用リポジトリの走り手の口。無ければ何もしない)。題材の試験は生成した vitest の設定で回るので、
   // 走り手の globalSetup の件数が届かない。通った数を配線・生成テスト・突合の内訳ごとにここで返す(読めない内訳は null。fix27 差分点検 5 回目 A5-1)。
   writeStepCounts(outcomes, process.env);
-  return report(outcomes) === 0 ? 0 : 1;
+  return report(outcomes) === 0 && leaseHeld(lease) ? 0 : 1;
 }
 
 process.exit(await main());

@@ -63,9 +63,22 @@ export interface LocalStack {
   readonly databaseUrl: string;
 }
 
-/** 実 DB を破壊的に使ってよいことの証拠(ロックを持つ子プロセス)。 */
+/** 実 DB を破壊的に使ってよいことの証拠(ロックを持つ子プロセス。`db reset` で接続が切れるので、取り直すと差し替わる)。 */
 export interface DbLease {
-  readonly holder: ChildProcess;
+  holder: ChildProcess;
+  /** 取り直せなかった(別の実行が入り込んだ)。**一度立ったら下ろさない** — 以後、この許可で DB を作り直す口は閉じる。 */
+  lost: boolean;
+}
+
+/**
+ * いま許可を持っているか(取り直しに失敗していない・ロックを持つ子が生きている)。DB を作り直す口(`resetWithWorkdir`)は、
+ * これが偽なら CLI も docker も呼ばずに失敗を返す。
+ *
+ * @param lease 許可
+ * @returns 持っていれば true
+ */
+export function leaseHeld(lease: DbLease): boolean {
+  return !lease.lost && lease.holder.exitCode === null && lease.holder.signalCode === null;
 }
 
 /**
@@ -135,7 +148,7 @@ export async function acquireDbLease(databaseUrl: string, repoRoot: string): Pro
     holder.stdout?.on('data', (chunk: Buffer) => settle(chunk.toString().includes('locked')));
     holder.on('exit', () => settle(false));
   });
-  if (locked) return { holder };
+  if (locked) return { holder, lost: false };
   holder.kill();
   return null;
 }
@@ -146,16 +159,50 @@ export async function acquireDbLease(databaseUrl: string, repoRoot: string): Pro
  * @param lease `acquireDbLease` が返した許可
  */
 export async function releaseDbLease(lease: DbLease): Promise<void> {
-  lease.holder.stdin?.end();
+  // 終わらせる相手は呼んだ時点の子に固定する(取り直しで `lease.holder` が新しい子に差し替わっても、遅れて動く後始末が新しい子を殺さない)。
+  const holder = lease.holder;
+  if (holder.exitCode !== null || holder.signalCode !== null) return;
+  holder.stdin?.end();
   await new Promise<void>((resolve) => {
-    lease.holder.on('exit', () => resolve());
     // 子が応答しない場合でも通し実行を止めない(ロックはセッションが切れれば外れる)。
-    setTimeout(() => {
-      lease.holder.kill();
+    const timer = setTimeout(() => {
+      holder.kill();
       resolve();
-    }, 5_000).unref();
+    }, 5_000);
+    timer.unref();
+    holder.on('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
   });
 }
+
+/**
+ * `db reset` のあとに許可を**取り直す**(reset は接続を切るので、ロックはそこで外れている)。古い子を終わらせてから新しい子で取る。
+ * 取れなければ別の実行が入り込んでいる。
+ *
+ * @param lease 取り直す許可(取れたら `holder` が新しい子に差し替わる)
+ * @param databaseUrl ローカル Postgres への接続文字列
+ * @param repoRoot リポジトリルート
+ * @param acquire 許可を取る実装(既定は実物。単体テストが差し替える)
+ * @returns 取れたか
+ */
+export async function reacquireDbLease(lease: DbLease, databaseUrl: string, repoRoot: string, acquire: typeof acquireDbLease = acquireDbLease): Promise<boolean> {
+  await releaseDbLease(lease);
+  const next = await acquire(databaseUrl, repoRoot);
+  if (next === null) {
+    lease.lost = true;
+    return false;
+  }
+  lease.holder = next.holder;
+  lease.lost = false;
+  return true;
+}
+
+/** 許可を持っていないときの理由(出力に出す)。 */
+export const LEASE_LOST =
+  '別の実 DB の実行が入り込み、多重起動ガードのロックを持てなくなりました(`db reset` は接続を切るので、その間だけロックが外れます)。' +
+  '以後、DB の作り直しも docker の操作もしません。DB の状態は信用できないので、別の実行が終わってからやり直してください';
 
 /** `db reset` 1 回の結末。 */
 export interface ResetResult {
@@ -184,16 +231,25 @@ export interface ResetResult {
  * @param workdir `supabase/` を持つディレクトリ
  * @param stack ローカルスタックの接続情報(応答を確かめる口とキー)
  * @param repoRoot リポジトリの根(PATH の濾しの根。一時ツリーと両方を落とす)
+ * @param lease 許可(**DB を作り直す口はここだけ**。`leaseHeld` が証すのは「取り直しに失敗しておらず、ロックを持つ子が生きている」ことで、偽なら CLI も docker も呼ばずに失敗を返す。reset を打ったあとは成功でも失敗でも取り直し、取れなければ以後閉じる)
+ * @param acquire 許可を取る実装(既定は実物。単体テストが差し替える)
  * @returns 通ったか・所要・落ちたときの出力・待ち合わせの結末
  */
-export async function resetWithWorkdir(workdir: string, stack: LocalStack, repoRoot: string): Promise<ResetResult> {
+export async function resetWithWorkdir(workdir: string, stack: LocalStack, repoRoot: string, lease: DbLease, acquire: typeof acquireDbLease = acquireDbLease): Promise<ResetResult> {
   const started = Date.now();
+  if (!leaseHeld(lease)) {
+    return { ok: false, elapsedMs: 0, output: LEASE_LOST, ready: null };
+  }
+  // CLI を打った(DB に触れた)か。打たなかった失敗(印の照らしで止まる等)は DB を触っていないので、取り直さない。
+  let touched = false;
+  let failure: string | null = null;
   try {
     // 名指し(か使い捨ての runner)があり、写した設定が名指しの stack を指したままかを見る(無い・違えば作り直さずに赤。照らしの本体は
     // @kaninabe/runtime の stack-mark / expected-project。点検 20 回目 C20-1・safety1 = 包まずに起こした samples:db が共用を作り直した事故の再発止め)。
     requireStackMark(workdir);
     // 一時ツリーの外の CLI を、リポジトリの根と一時ツリーの両方の中と依存の置き場を落とした PATH で引く(7 回目 C7-6・8 回目 C8-6:
     // 一時ツリーだけを根にすると、人が PATH に入れたリポジトリの中の置き場 — `<根>/bin` など — が残る)。
+    touched = true;
     execFileSync('supabase', ['db', 'reset', '--workdir', workdir], {
       cwd: workdir,
       env: childEnvOutsideRoot(process.env, [repoRoot, workdir]),
@@ -201,16 +257,29 @@ export async function resetWithWorkdir(workdir: string, stack: LocalStack, repoR
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (error) {
-    const failure = error as { readonly stdout?: string; readonly stderr?: string };
-    return {
-      ok: false,
-      elapsedMs: Date.now() - started,
-      output: `${failure.stdout ?? ''}${failure.stderr ?? ''}` || String(error),
-      ready: null,
-    };
+    const out = error as { readonly stdout?: string; readonly stderr?: string };
+    failure = `${out.stdout ?? ''}${out.stderr ?? ''}` || String(error);
+  } finally {
+    // **reset を打ったあとは、成功でも失敗でも必ず取り直す**(reset は DB の接続を切るのでロックはそこで外れている。失敗した reset でも同じ)。
+    // 取り直しはここ 1 か所で、取れなければ `lease.lost` が立ち、以後この口は開かない。docker には触れない(Kong の再起動はそのあと、取れたときだけ)。
+    if (touched && !(await reacquireDbLease(lease, stack.databaseUrl, repoRoot, acquire))) {
+      failure = `${failure === null ? '' : `${failure}\n`}${LEASE_LOST}`;
+    }
   }
+  if (failure !== null) return { ok: false, elapsedMs: Date.now() - started, output: failure, ready: null };
   // 入口 Kong を起こし直してから待つ(reset で認証のコンテナの IP が入れ替わると、Kong が古い IP を覚えたまま 502 になる。supabase-ready.mts)。
-  const ready = await readyAfterReset({ apiUrl: stack.apiUrl, apiKey: stack.anonKey, projectId: projectIdAt(workdir) });
+  let ready: WaitResult;
+  try {
+    ready = await readyAfterReset({
+      apiUrl: stack.apiUrl,
+      apiKey: stack.anonKey,
+      projectId: projectIdAt(workdir),
+      // 取り直しは reset の直後に済んでいる。ここは「その結果がいま持てている」ことだけを見る(helper の順の入口)。
+      guard: () => (leaseHeld(lease) ? Promise.resolve() : Promise.reject(new Error(LEASE_LOST))),
+    });
+  } catch (error) {
+    return { ok: false, elapsedMs: Date.now() - started, output: error instanceof Error ? error.message : String(error), ready: null };
+  }
   return {
     ok: ready.ok,
     elapsedMs: Date.now() - started,

@@ -100,6 +100,40 @@ describe('T29: 表の最初の作成より前に当たる生成 migration', () =
     expect(found[0]?.counterexample?.first_creation).toBe(DDL_LOANS);
   });
 
+  describe('実際に表を作る SQL だけが最初の作成の根拠になる', () => {
+    const lateInput = { domain: DOMAIN, dataTables: tables({ policiesMigration: '20260911070000_policies_loans.sql' }) };
+    const stillLate = (text: string) => {
+      const found = verify({ ...lateInput, files: files(['20260901000000_hand.sql', text]) });
+      expect(found).toHaveLength(1);
+      expect(found[0]?.counterexample?.first_creation).toBe(DDL_LOANS);
+    };
+
+    it('文字列の中の create table は作成ではない', () => {
+      stillLate("comment on table public.items is 'create table public.loans (id uuid)';");
+      stillLate("insert into notes (body) values ('create table public.loans (id uuid);');");
+    });
+
+    it('関数の本文(ドル引用)の中の create table は、実行時まで表を作らないので作成ではない', () => {
+      stillLate('create function f() returns void language plpgsql as $$ begin create table public.loans (id uuid); end $$;');
+      stillLate("create function g() returns void language plpgsql as $body$ begin execute 'create table public.loans (id uuid)'; end $body$;");
+    });
+
+    it('do ブロックの中の create table は migration を当てるときに実行されるので作成である', () => {
+      const early = files(['20260901000000_hand.sql', 'do $$ begin create table public.loans (id uuid); end $$;']);
+      expect(verify({ ...lateInput, files: early })).toEqual([]);
+    });
+
+    it('文字列の中の `--` が、同じ行の本物の create table を消さない', () => {
+      const early = files(['20260901000000_hand.sql', "select 'a -- b'; create table public.loans (id uuid);"]);
+      expect(verify({ ...lateInput, files: early })).toEqual([]);
+    });
+
+    it('引用した識別子の create table は作成である', () => {
+      const early = files(['20260901000000_hand.sql', 'create table "public"."loans" (id uuid);']);
+      expect(verify({ ...lateInput, files: early })).toEqual([]);
+    });
+  });
+
   it('作成が宣言にも本文にも見つからない表は判定しない', () => {
     const model = dataTableModel([dataTable('loans', { entity: 'loan', policiesMigration: '20260911070000_policies_loans.sql' })]);
     expect(verify({ domain: DOMAIN, dataTables: model, files: NO_MIGRATION_FILES })).toEqual([]);

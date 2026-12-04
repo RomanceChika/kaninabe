@@ -261,6 +261,46 @@ describe('台帳の new にも、採番の「末尾より前」以外の判定�
   });
 });
 
+describe('台帳が外すのは「辞書順で末尾より前」だけで、連番の検査は残る', () => {
+  it('辞書順では末尾より後だが、日付をまたいで連番が逆行する new は赤', () => {
+    commitBase();
+    git('mv', DIR + A, DIR + '20260102000003_a.sql');
+    ledger(`${A}\t20260102000003_a.sql\tre-number across a date`);
+    commitHead();
+    const out = text(judgeRange());
+    expect(out).toContain('[連番の逆行]');
+    expect(out).toContain('20260102000003_a.sql');
+  });
+
+  it('末尾より後で連番も進む new は緑', () => {
+    commitBase();
+    git('mv', DIR + A, DIR + '20260102000010_a.sql');
+    ledger(`${A}\t20260102000010_a.sql\tre-number after the tail`);
+    commitHead();
+    expect(judgeRange()).toEqual([]);
+  });
+
+  it('末尾より後の台帳つきの new は、後に続く追加の連番を比べる列に入る', () => {
+    commitBase();
+    git('mv', DIR + A, DIR + '20260102000020_a.sql');
+    write(DIR + '20260103000012_x.sql', 'select 1;\n');
+    ledger(`${A}\t20260102000020_a.sql\tre-number after the tail`);
+    commitHead();
+    const out = text(judgeRange());
+    expect(out).toContain('[連番の逆行] supabase/migrations/20260103000012_x.sql');
+    expect(out).not.toContain('20260102000020_a.sql(');
+  });
+
+  it('末尾より前の台帳つきの new は列に入らない(後に続く追加は基点の末尾と比べる)', () => {
+    commitBase();
+    git('mv', DIR + A, DIR + '20251231000001_a.sql');
+    write(DIR + '20260101000010_x.sql', 'select 1;\n');
+    ledger(`${A}\t20251231000001_a.sql\tre-number before the tail`);
+    commitHead();
+    expect(judgeRange()).toEqual([]);
+  });
+});
+
 describe('余った行・壊れた台帳', () => {
   it('旧名がそのまま残っている行は余り = 赤', () => {
     commitBase();

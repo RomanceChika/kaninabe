@@ -7,11 +7,12 @@
  *
  * - 注釈(`--` の行注釈・`/* *\/` の塊。塊は入れ子を数える)の中
  * - 文字列(`'…'`。`''` と `E'…'` の `\` のエスケープ)の中 —— 中身は空にして残す(`''`)
- * - 関数の本文(ドル引用 `$タグ$…$タグ$`)の中 —— 呼ぶまで実行されないので落とす
+ * - ドル引用(`$タグ$…$タグ$`)の本体の中 —— 関数の本文は呼ぶまで実行されず、`do` ブロックの本体も、中の文が実行されるかが
+ *   分岐しだいで静的には決められない(plpgsql の制御の流れは読まない)ので、例外なく落とす。数えるのは**最上位に書かれた文**だけで、
+ *   向きは偽の赤の側(安全)である。逃げ道は `create table` を最上位に書くこと
  *
- * **例外は `do` ブロックの本文**(`do $$ … $$` / `do language x $$ … $$`)で、migration を当てるときにその場で実行されるので、
- * 同じ読み方で読み直して残す。引用した識別子(`"public"."loans"`)はそのまま残す。閉じない文字列・ドル引用・引用した識別子は、
- * 末尾までを落とす(読み落とす側 = 作成と認めない側に倒す。ここは「作った」と認める根拠を狭める側の前処理である)。
+ * 引用した識別子(`"public"."loans"`)はそのまま残す。閉じない文字列・ドル引用・引用した識別子は、末尾までを落とす
+ * (読み落とす側 = 作成と認めない側に倒す。ここは「作った」と認める根拠を狭める側の前処理である)。
  *
  * 純関数であり throw しない。**アプリの語彙は 1 語も持たない。**
  */
@@ -63,16 +64,11 @@ function blockEnd(sql: string, start: number): number {
   return sql.length;
 }
 
-/** 直前までに読んだ文が `do`(と省略できる `language x`)の途中か(次のドル引用が実行される本文か)。 */
-function isDoBlock(readSoFar: string): boolean {
-  return /\bdo\s+(?:language\s+[A-Za-z_"][A-Za-z0-9_"]*\s+)?$/i.test(readSoFar);
-}
-
 /**
  * 実行される部分だけの SQL にする。
  *
  * @param sql migration の本文
- * @returns 注釈・文字列の中身・関数の本文を落とした本文(`do` の本文は読み直して残す)
+ * @returns 注釈・文字列の中身・ドル引用の本体を落とした本文(最上位の文だけが残る)
  */
 export function executableSql(sql: string): string {
   let out = '';
@@ -94,8 +90,7 @@ export function executableSql(sql: string): string {
     if (tag !== null) {
       const bodyStart = index + tag.length;
       const close = sql.indexOf(tag, bodyStart);
-      const body = sql.slice(bodyStart, close === -1 ? sql.length : close);
-      out += isDoBlock(out) ? ` ${executableSql(body)} ` : " '' ";
+      out += " '' ";
       index = close === -1 ? sql.length : close + tag.length;
       continue;
     }

@@ -12,7 +12,7 @@ done: claim.state == draft
 saves:
   - id: register
     label: 申請と明細をまとめて作る
-    migration: 20260911000001_usecase_claim_with_lines_register.sql
+    migration: 20260911000101_usecase_claim_with_lines_register.sql
     steps:
       - op: claim.create
         label: 申請

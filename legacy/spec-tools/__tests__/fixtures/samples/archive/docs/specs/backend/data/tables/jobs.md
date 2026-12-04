@@ -7,7 +7,7 @@ table: jobs
 internal: true                    # ドメイン仕様に現れない outbox。読み取りポリシー 0 本 = 全不可視が期待
 
 framework: jobs
-ddl_migration: 20260922120204_ddl_jobs.sql
+ddl_migration: 20260922070004_ddl_jobs.sql
 
 indexes:
   - name: jobs_due_idx            # 取り出し(status = pending and next_run_at <= now())用

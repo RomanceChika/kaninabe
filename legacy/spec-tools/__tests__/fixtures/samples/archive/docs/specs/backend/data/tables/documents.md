@@ -7,7 +7,7 @@ table: documents
 entity: document
 
 policies_migration: 20260922110103_policies_documents.sql
-ddl_migration: 20260922120203_ddl_documents.sql
+ddl_migration: 20260922070003_ddl_documents.sql
 surface_migration: 20260922130103_api_view_documents.sql
 
 indexes:

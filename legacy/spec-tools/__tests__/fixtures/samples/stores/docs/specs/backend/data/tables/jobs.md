@@ -9,7 +9,7 @@ internal: true                    # ドメイン仕様に現れない outbox。�
 # 仕組みが自分で持つ表。列・型・NOT NULL・既定値・CHECK の正は設計図
 # (legacy/spec-tools/lib/sql/framework-tables.ts)にあり、ここはそれを名指すだけである
 framework: jobs
-ddl_migration: 20260912120212_ddl_jobs.sql
+ddl_migration: 20260911000012_ddl_jobs.sql
 
 indexes:
   - name: jobs_due_idx            # 取り出し(status = pending and next_run_at <= now())用

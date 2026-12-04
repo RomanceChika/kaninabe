@@ -12,7 +12,7 @@ done: booking.state == confirmed
 saves:
   - id: reserve
     label: 予約して確定する
-    migration: 20260911000001_usecase_book_room_reserve.sql
+    migration: 20260911000101_usecase_book_room_reserve.sql
     steps:
       - op: booking.create
         label: 予約の内容

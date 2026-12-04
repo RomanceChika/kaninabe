@@ -12,7 +12,7 @@ policies_migration: 20260912110103_policies_rooms.sql
 
 # 表の DDL（列・型・NOT NULL・主キー・導出 CHECK・索引・外部キー・RLS・comment on）は
 # entity_spec と この宣言から生成する
-ddl_migration: 20260912120203_ddl_rooms.sql
+ddl_migration: 20260911000003_ddl_rooms.sql
 
 # 外から届く `surface` のビュー(列は entity_spec、隠し列は access_spec の fields_hidden が正)
 surface_migration: 20260912130103_api_view_rooms.sql

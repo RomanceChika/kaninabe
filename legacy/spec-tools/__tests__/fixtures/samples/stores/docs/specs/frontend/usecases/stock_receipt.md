@@ -12,7 +12,7 @@ done: stock_move.state == posted
 saves:
   - id: record_moves
     label: 入庫をまとめて記帳する
-    migration: 20260911000001_usecase_stock_receipt_record_moves.sql
+    migration: 20260911000101_usecase_stock_receipt_record_moves.sql
     steps:
       - op: stock_receipt.create
         label: 入荷伝票

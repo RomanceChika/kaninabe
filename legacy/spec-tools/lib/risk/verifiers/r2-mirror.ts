@@ -54,8 +54,9 @@ export function mirrorFindings(model: SpecModel, grounds: readonly Ground[]): Fi
           '(ほかに追える入口があっても、snapshot がその欄に値を写さなくても通しません)',
         location: snapshot.location,
         suggestion:
-          '写しの行が役を立てないようにする(写しの集約の欄を役の根拠にしない)か、その作成を追える入口' +
-          '(主語以外の軸の条件を持つ runs の行・受信の event_id_table)に移し、この snapshot を外す。別の入口を足すだけでは直らない',
+          '写しの行が役を立てないようにする(役の根拠の欄を写しの集約から外す)か、その作成を追える入口に移して snapshot を外す' +
+          '(この版で作成の追える入口は、受信の記録の表 event_id_table だけ)。その集約への最後の snapshot を外すときは、' +
+          'entity_spec の mirror: true も外す(V12)。別の入口を足すだけでは直らない',
         counterexample: { event: snapshot.eventId, mirror: snapshot.mirror, fields: fields.join(', ') },
       }),
     ];

@@ -31,7 +31,7 @@ import { collectGrounds, holdersOf, type Ground } from './r2-grounds.js';
 import { declaredAccepts, sitesOf, type AcceptHolder, type SiteInput, type WriteSite } from './r2-sites.js';
 import { VERIFIER_ID } from './r2-id.js';
 import type { TraceCatalogs } from './r2-trace.js';
-import { groundText, placeText, systemFinding, systemVerdict, untracedEntryFinding } from './r2-verdict.js';
+import { CREATE_PATHS, groundText, placeText, systemFinding, systemVerdict, untracedEntryFinding } from './r2-verdict.js';
 import { mirrorFindings, suppressedCreators } from './r2-mirror.js';
 
 /** この検証器の ID(綴りの正は `r2-id.ts`)。 */
@@ -56,9 +56,6 @@ export interface GroundWritersRun {
   /** 入口の材料が阻害のため判定を出さなかった書き込み(人が読む 1 行ずつ)。 */
   readonly withheld: string[];
 }
-
-/** 作成の経路(写しの未対応が置き換えるもの)。 */
-const CREATE_PATHS: ReadonlySet<WriteSite['path']> = new Set(['create_input', 'create_initial', 'create_system', 'create_owner']);
 
 /** 攻撃の一文。 */
 function attackText(site: WriteSite): string {

@@ -22,6 +22,9 @@ import { createEntries, eventEntries, type OperationEntry, type TraceCatalogs } 
 /** 遷移の経路(内部実行の追跡がイベントの入口を見るもの)。 */
 export const EVENT_PATHS: ReadonlySet<WriteSite['path']> = new Set(['transition', 'transition_input', 'records_actor']);
 
+/** 作成の経路(追える入口は受信の記録の表だけ)。 */
+export const CREATE_PATHS: ReadonlySet<WriteSite['path']> = new Set(['create_input', 'create_initial', 'create_system', 'create_owner']);
+
 /** 内部実行の書き込みの判定。 */
 export type SystemVerdict =
   | { readonly kind: 'traced'; readonly borrowed: boolean }
@@ -72,8 +75,11 @@ export function systemFinding(site: WriteSite): Finding {
       '(内部実行のロールは呼び手を問わないので、入口の宣言が無ければ仕組みのどこからでもこの欄を書けます)',
     location: site.holder.location,
     suggestion:
-      '入口を宣言する —— サインインの決定表の runs(主語以外の軸の条件つき)・受信 Webhook の emits / event_id_table・' +
-      '発火時刻の供給元(due_from)つきの走査のどれか。入口が無いなら by から内部実行のロールを外す(内部実行の書き込みに受け入れの口は無い)' +
+      (CREATE_PATHS.has(site.path)
+        ? '入口を宣言する —— 受信 Webhook の event_id_table(その表がこの行を作る記録の表であること)。'
+        : '入口を宣言する —— サインインの決定表の runs(主語以外の軸の条件つき)・受信 Webhook の emits・' +
+          '発火時刻の供給元(due_from)つきの走査のどれか。') +
+      '入口が無いなら by から内部実行のロールを外す(内部実行の書き込みに受け入れの口は無い)' +
       (site.path === 'writes'
         ? '。遷移だけが書く列の印として by: system の行を置いているなら、access_spec の transition_writes へ移す(編集の経路を作らない宣言)'
         : ''),

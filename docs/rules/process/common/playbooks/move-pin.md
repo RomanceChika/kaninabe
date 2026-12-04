@@ -26,11 +26,13 @@ steps:
         expect: "160000 の行の sha が、書き留めた sha と同じである"
       - command: "git -C kaninabe rev-parse HEAD"
         expect: "書き留めた sha と同じ sha が出る"
+      - command: "git -C kaninabe fetch origin --tags"
+        expect: "exit 0(手元の submodule に tag が無いために、次の確認が誤って止まるのを防ぐ)"
       - command: "git -C kaninabe describe --tags --exact-match <書き留めた sha>"
         expect: "いまの pin の tag の名前(v と版)が出る。書き留める"
     stop_if:
       - "submodule の HEAD または index の sha が、product の木の gitlink の sha と食い違う(手元の submodule が pin と違う commit にある。直さずに止まって報告する)"
-      - "書き留めた sha に tag が無い"
+      - "tag を取得したあとでも、書き留めた sha に tag が無い"
   - id: check-ledger
     do: "pin する先の版を 1 つ選び、pin を動かす前に、framework の dev の先端の台帳にその版が載っていないことを確かめる。版の木の台帳には、その版自身の欠陥は載らないので、読むのは dev の先端の台帳である。dev を取得した直後に、取得した commit の sha を書き留め(このあとの tag の取得で FETCH_HEAD は書き換わるので、その前に)、台帳はその sha から読む。台帳が読めない・出力が空のときを「載っていない」と扱わない。あわせて、選んだ版の tag が指す commit の sha を書き留める。tag は、tag の無い version を持つ dev の commit で full が緑になったときにだけ、tag の workflow が付けたものである。tag の付いていない commit は pin しない。"
     done_when:

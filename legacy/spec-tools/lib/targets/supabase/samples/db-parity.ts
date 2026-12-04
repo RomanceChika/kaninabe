@@ -71,13 +71,13 @@ export interface ParityVerdict {
 /**
  * 構造の突合のテストを全部拾う(分類の母集合)。
  *
- * @param repoRoot このリポジトリのルート
- * @returns テストのパス(リポジトリルート相対。名前順)
+ * @param hostRoot 通し実行が持つ支えの根(突合のテストの置き場。リポジトリの `app/` ではない)
+ * @returns テストのパス(支えの根からの相対。名前順)
  */
-export function parityTestFiles(repoRoot: string, roots: ProductRoots, layout: ProductLayout): readonly string[] {
-  const root = path.join(repoRoot, parityRoot(roots, layout));
+export function parityTestFiles(hostRoot: string, roots: ProductRoots, layout: ProductLayout): readonly string[] {
+  const root = path.join(hostRoot, parityRoot(roots, layout));
   return walkFiles(root, (name) => name.endsWith(PARITY_SUFFIX))
-    .map((absolute) => path.relative(repoRoot, absolute))
+    .map((absolute) => path.relative(hostRoot, absolute))
     .sort();
 }
 
@@ -112,7 +112,7 @@ export function hostDeclaredNames(repoRoot: string, roots: ProductRoots): Readon
  * 生成 migration は「印 + 対象の名前」で示す(`_ddl_{表}` / `_rpc_{関数}`)ので、
  * 宣言から導ける名前はここに全部出る。印の表は `db-migrations.ts` が 1 つだけ持つ。
  *
- * @param migrations 依存順に並べた migration の `[パス, 内容]`
+ * @param migrations 宣言順に並べた migration の `[パス, 内容]`
  * @returns この題材が宣言した名前の集合
  */
 export function sampleDeclaredNames(
@@ -148,7 +148,7 @@ function foreignReason(foreign: readonly string[]): string {
  */
 export function classifyParityTest(args: {
   readonly file: string;
-  readonly repoRoot: string;
+  readonly hostRoot: string;
   readonly treeRoot: string;
   readonly hostNames: ReadonlySet<string>;
   readonly sampleNames: ReadonlySet<string>;
@@ -174,14 +174,16 @@ export function classifyParityTest(args: {
  * @returns テストごとの判定(名前順)
  */
 export function classifyParityTests(args: {
+  /** このリポジトリのルート(リポジトリ自身の製品が宣言する名前を引く)。 */
   readonly repoRoot: string;
+  readonly hostRoot: string;
   readonly treeRoot: string;
   readonly sampleNames: ReadonlySet<string>;
   readonly roots: ProductRoots;
   readonly layout: ProductLayout;
 }): readonly ParityVerdict[] {
   const hostNames = hostDeclaredNames(args.repoRoot, args.roots);
-  return parityTestFiles(args.repoRoot, args.roots, args.layout).map((file) =>
+  return parityTestFiles(args.hostRoot, args.roots, args.layout).map((file) =>
     classifyParityTest({ ...args, file, hostNames }),
   );
 }
@@ -223,7 +225,7 @@ function nothingToFire(verdicts: readonly ParityVerdict[]): TestRunResult {
 /**
  * 構造の突合の段を回す —— 分類して、実行できるものを一時ツリーへ写して、実 DB に当てる。
  *
- * @param args 一時ツリー・リポジトリルート・依存順の migration・接続情報
+ * @param args 一時ツリー・リポジトリルート・宣言順の migration・接続情報
  * @returns 判定と実行の結末
  */
 export function runParityStage(args: {
@@ -233,6 +235,8 @@ export function runParityStage(args: {
   readonly pairs: { readonly fired: Readonly<Record<string, readonly string[]>>; readonly skipped: Readonly<Record<string, Readonly<Record<string, string>>>> };
   readonly tree: string;
   readonly repoRoot: string;
+  /** 突合のテストと部品の置き場(通し実行が持つ支えの根。絶対パス)。 */
+  readonly hostRoot: string;
   readonly migrations: readonly (readonly [string, string])[];
   readonly stack: LocalStack;
   readonly roots: ProductRoots;
@@ -240,6 +244,7 @@ export function runParityStage(args: {
 }): ParityStage {
   const verdicts = classifyParityTests({
     repoRoot: args.repoRoot,
+    hostRoot: args.hostRoot,
     treeRoot: args.tree,
     sampleNames: sampleDeclaredNames(args.migrations),
     roots: args.roots,
@@ -252,7 +257,7 @@ export function runParityStage(args: {
   if (fired.length === 0) return { verdicts, fired, pairProblems, run: withPairProblems(nothingToFire(verdicts), pairProblems) };
   const harness = writeParityHarness({
     root: args.tree,
-    repoRoot: args.repoRoot,
+    hostRoot: args.hostRoot,
     files: fired,
     carried: [...new Set(fit.flatMap((verdict) => verdict.carries ?? []))].sort(),
     roots: args.roots,

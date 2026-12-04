@@ -1,21 +1,14 @@
 /**
- * 題材の生成 SQL を**依存順に並べ直し**、一時 workdir の `supabase/` を組む。
+ * 題材の生成 SQL を**宣言された名前の順(ファイル名の辞書順)のまま**、一時 workdir の `supabase/` に置く。
  *
- * ## なぜ並べ直すのか
+ * ## 並べ直さない
  *
- * 生成 migration のファイル名(= 連番)は仕様が宣言する。宣言された番号は**追記専用の歴史**の
- * ための名前であり、「空の DB に順に当てて通る順序」とは別物である —— 4 題材の宣言では
- * 表の DDL が一番後ろに来るので、宣言の番号どおりに当てるとポリシーが「まだ無い表」に
- * 掛かって落ちる。
+ * Supabase は migration をファイル名の辞書順で当てる。製品はその順で空の DB から作られるので、通し実行も同じ順で当てる ——
+ * 種類(`_ddl_` など)で並べ直して当てると、宣言した番号が「空の DB に順に当てて通る」ことを誰も確かめない
+ * (番号の付け方を誤った題材が緑になる)。通る番号であること自体は T29(表は、その表を名指す生成 migration より前に作られる)が
+ * 宣言の段で見て、ここは**実際に当てて**それを確かめる。
  *
- * 当てられる順序は仕様から機械的に決まる: **土台 → 表 → 権限 → 補助関数 → ポリシー →
- * surface のビュー → RPC → 保存点の複合 RPC → 受信口**。種類はファイル名の印(`_ddl_` 等)が示して
- * おり、種類の中の順序は宣言の番号で決まる。**表どうしの順序はもう意味を持たない** ——
- * 外部キーは両側のファイルに存在ガードつきで出るので、どちらが先でも最後には張られる
- * (`lib/sql/ddl-placement.ts`)。
- *
- * ここで振り直す番号は**一時 workdir の中だけ**のものである。リポジトリの
- * `supabase/migrations/` には触らない(適用済みの歴史は凍結されている)。
+ * ここで一時 workdir に置くのは写しである。リポジトリの `supabase/migrations/` には触らない(適用済みの歴史は凍結されている)。
  */
 
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -24,17 +17,17 @@ import { stackConfigPath, stackDirPath } from '../../../model/product/paths.js';
 import type { ProductRoots } from '../../../model/product/types.js';
 
 /**
- * 当てる順序(**依存の向き**)。ファイル名の印で種類が決まる。
+ * 生成 migration の種類を示すファイル名の印(**当てる順序ではない**。順序は宣言した番号 = ファイル名の辞書順が決める)。
  *
- *   - `_api_base` … スキーマと呼び出し主体を解決する関数(RPC を `api` に作る前に要る)
- *   - `_ddl_` … 表そのもの(以降の全部が表に掛かる)
- *   - `_grants` … 表の権限(系に 1 本。`grant … on public.{表}` は表が在ってはじめて通る)
- *   - `_helper_` … RLS 補助関数(ポリシーの述語が呼ぶ)
+ *   - `_api_base` … スキーマと呼び出し主体を解決する関数
+ *   - `_ddl_` … 表そのもの
+ *   - `_grants` … 表の権限(系に 1 本)
+ *   - `_helper_` … RLS 補助関数
  *   - `_policies_` … RLS のポリシーと権限
- *   - `_api_view_` … 外から届く surface のビュー(隠し列の述語が補助関数を呼ぶので `_helper_` より後)
+ *   - `_api_view_` … 外から届く surface のビュー
  *   - `_rpc_` … 定型 5 形の RPC の本体
- *   - `_usecase_` … 保存点の複合 RPC(定型 RPC と同じ表に掛かる)
- *   - `_inbound_` … 受信口(記録と遷移を 1 トランザクションで起こす RPC)
+ *   - `_usecase_` … 保存点の複合 RPC
+ *   - `_inbound_` … 受信口
  *
  * **印の後ろは対象の名前である**(`_ddl_{表}` / `_rpc_{関数}`)。構造の突合の判定
  * (`db-parity.ts`)はここから「この題材が宣言した名前」を引くので、印の表はここ 1 つに置く。
@@ -53,18 +46,12 @@ export const MIGRATION_ORDER: readonly string[] = [
   '_inbound_',
 ];
 
-/** その名前がどの種類か(順序の添字。印が無ければ最後に回す)。 */
-function orderOf(file: string): number {
-  const index = MIGRATION_ORDER.findIndex((infix) => file.includes(infix));
-  return index === -1 ? MIGRATION_ORDER.length : index;
-}
-
 /**
- * 生成物から SQL を取り出し、依存順に並べる。
+ * 生成物から SQL を取り出し、宣言された名前の順(ファイル名の辞書順)に並べる。
  *
  * @param generatedFiles 生成物(リポジトリルート相対パス → 内容)
  * @param roots 製品が宣言した根(migration の置き場)
- * @returns 当てる順の `[パス, 内容]`
+ * @returns 当てる順(ファイル名の辞書順)の `[パス, 内容]`
  */
 export function orderMigrations(
   generatedFiles: ReadonlyMap<string, string>,
@@ -73,15 +60,15 @@ export function orderMigrations(
   const sql = [...generatedFiles.entries()].filter(
     ([file]) => file.startsWith(`${roots.migrations}/`) && file.endsWith('.sql'),
   );
-  // 種類 → 宣言の番号、の 2 段で並べる(種類の中の順序は宣言がすでに正しい)。
   return sql.sort(([left], [right]) => {
-    const kind = orderOf(left) - orderOf(right);
-    return kind === 0 ? left.localeCompare(right) : kind;
+    const a = path.basename(left);
+    const b = path.basename(right);
+    return a < b ? -1 : a > b ? 1 : 0;
   });
 }
 
 /**
- * 一時 workdir に `supabase/`(設定 + 依存順の migrations + 空のシード)を組む。
+ * 一時 workdir に `supabase/`(設定 + 宣言した名前のままの migrations + 空のシード)を組む。
  *
  * 設定は**リポジトリのものをそのまま写す** —— `project_id` とポートが同じであることが
  * 「同じローカルスタックを使い回す」ことの条件であり、別の値にすると別のコンテナが上がる。
@@ -90,7 +77,7 @@ export function orderMigrations(
  * 名指した `db reset` は落ちる)。**題材の行は挿さない** —— world を作るのはテストの仕事であり、
  * ここが固定データを置くと「テストが自分で作った world」でなくなる。
  *
- * @param args 一時ルート・リポジトリルート・依存順の migration
+ * @param args 一時ルート・リポジトリルート・宣言順の migration
  * @returns 置いた migration の名前(当てる順)
  */
 export function writeDbWorkdir(args: {
@@ -104,10 +91,9 @@ export function writeDbWorkdir(args: {
   cpSync(path.join(args.repoRoot, stackConfigPath(args.roots)), path.join(supabase, 'config.toml'));
   writeFileSync(path.join(supabase, 'seed.sql'), '');
   const placed: string[] = [];
-  for (const [index, [file, content]] of args.migrations.entries()) {
-    // 宣言の名前から連番だけを差し替える(**種類と対象が読める名前を保つ** —— 落ちたときに
-    // `supabase` が示すのはこの名前であり、番号だけの名前にすると何が落ちたか読めない)。
-    const name = `${String(index + 1).padStart(14, '0')}_${path.basename(file).replace(/^\d+_/, '')}`;
+  for (const [file, content] of args.migrations) {
+    // 宣言した名前のまま置く(落ちたときに `supabase` が示す名前が、仕様の宣言と同じになる)。
+    const name = path.basename(file);
     writeFileSync(path.join(supabase, 'migrations', name), content);
     placed.push(name);
   }

@@ -6,7 +6,7 @@
  * ## 製品の実物を写す
  *
  * 生成した試験は、製品が手で書く支え(操作の試験の偽の口と性質の照らし・リクエスト前段のセッションの更新)を import する。題材はそれを持たないので、
- * 解けない import を**ホストの製品の同じ置き場**から写す(口の実装 `harness-ports.ts` を写すのと同じ扱い。写した先の import も同じ規則で辿る)。
+ * 解けない import を**通し実行の支えの置き場**(`__tests__/fixtures/samples-harness/host/`。製品の `app/` ではない)から写す(口の実装 `harness-ports.ts` を写すのと同じ扱い。写した先の import も同じ規則で辿る)。
  * ホストにも無いもの(題材ごとの手書きの口 = ジョブの起動口など)は写さず、その試験は読み込みで落ちる —— 表はそれを「n/a(ホストに無い部品)」の行で
  * 名指し、読み込みの失敗が名指す部品が表と食い違えば赤にする(n/a を免除の口にしない)。
  *
@@ -113,15 +113,15 @@ function resolveAt(base: string): string | null {
 }
 
 /**
- * 生成した試験が(木にある生成物を経て)import するのに一時ツリーで解けないモジュールを、ホストの製品の同じ置き場から写す(写した先の import も辿る)。
+ * 生成した試験が(木にある生成物を経て)import するのに一時ツリーで解けないモジュールを、通し実行の支えの置き場(`__tests__/fixtures/samples-harness/host/`。製品の同じ置き場と同じ相対の位置)から写す(写した先の import も辿る)。
  * 辿るのは相対の指定子とソースの根の別名だけで、ソースの根の外へは出ない。
  *
- * @param args 一時ツリー・ホストのリポジトリ・起点のファイル・根と配置
+ * @param args 一時ツリー・ホストの支えの根(`hostRoot`。通し実行が自分で持つ支えの置き場で、リポジトリの `app/` ではない)・起点のファイル・根と配置
  * @returns 写したファイル(リポジトリルート相対。名前順)
  */
 export function carryHostSupport(args: {
   readonly tree: string;
-  readonly repoRoot: string;
+  readonly hostRoot: string;
   readonly files: readonly string[];
   readonly roots: ProductRoots;
   readonly layout: ProductLayout;
@@ -149,9 +149,9 @@ export function carryHostSupport(args: {
         queue.push(path.relative(args.tree, inTree));
         continue;
       }
-      const host = resolveAt(path.join(args.repoRoot, relative));
+      const host = resolveAt(path.join(args.hostRoot, relative));
       if (host === null) continue;
-      const target = path.relative(args.repoRoot, host);
+      const target = path.relative(args.hostRoot, host);
       mkdirSync(path.dirname(path.join(args.tree, target)), { recursive: true });
       cpSync(host, path.join(args.tree, target));
       carried.add(target);
@@ -228,7 +228,7 @@ export function kindOfPath(generatedBy: ReadonlyMap<string, string>): (file: str
 }
 
 /**
- * 配線の段: 実 DB の要らない生成した試験を、ホストの支えを写した一時ツリーで実行し、拒否の観測を宣言した行があれば関門を外した木でもう一度実行して、
+ * 配線の段: 実 DB の要らない生成した試験を、通し実行の支えを写した一時ツリーで実行し、拒否の観測を宣言した行があれば関門を外した木でもう一度実行して、
  * 表と照らす。
  *
  * @param args 題材・一時ツリー・ホスト・生成物の出どころ・根と配置
@@ -238,6 +238,7 @@ export function runWiringStage(args: {
   readonly sample: string;
   readonly tree: string;
   readonly repoRoot: string;
+  readonly hostRoot: string;
   readonly generatedBy: ReadonlyMap<string, string>;
   readonly roots: ProductRoots;
   readonly layout: ProductLayout;
@@ -245,7 +246,7 @@ export function runWiringStage(args: {
   readonly table: CoverageTable;
 }): CoverageRunStage {
   const files = wiringTestFiles(args.generatedBy, args.roots, args.layout);
-  carryHostSupport({ tree: args.tree, repoRoot: args.repoRoot, files, roots: args.roots, layout: args.layout });
+  carryHostSupport({ tree: args.tree, hostRoot: args.hostRoot, files, roots: args.roots, layout: args.layout });
   const harness = writeWiringHarness({ tree: args.tree, app: sampleAppRootOf(args.roots), files });
   const reportFile = path.join(args.tree, 'samples-wiring.json');
   const execute = (): { readonly run: TestRunResult; readonly kinds: ReadonlyMap<string, KindOutcome>; readonly exit: readonly string[] } => {

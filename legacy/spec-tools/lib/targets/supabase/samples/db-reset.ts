@@ -40,11 +40,20 @@ import {
   type WaitResult,
 } from '@kaninabe/runtime/testing/local/supabase-ready';
 import { requireStackMark } from '@kaninabe/runtime/testing/local/stack-mark';
-import { appPath } from '../../../model/product/paths.js';
-import type { ProductRoots } from '../../../model/product/types.js';
 
 /** ロックを保持する子プロセスの入口(この通し実行と同じディレクトリ)。 */
 const LOCK_HOLDER = 'db-lock-holder.mjs';
+
+/**
+ * 錠を持つ子プロセスを起こす設定。作業ディレクトリは**リポジトリルート**である(製品の実装の木 `app/` は、この木には無い。
+ * 子は `@kaninabe/runtime` を自分の置き場から解くので、どの作業ディレクトリでも動く)。
+ *
+ * @param repoRoot リポジトリルート
+ * @returns `spawn` の設定
+ */
+export function lockHolderSpawnOptions(repoRoot: string): { readonly cwd: string; readonly stdio: ['pipe', 'pipe', 'inherit'] } {
+  return { cwd: repoRoot, stdio: ['pipe', 'pipe', 'inherit'] };
+}
 
 /** ローカルスタックの接続情報のうち、ここで使う項目。 */
 export interface LocalStack {
@@ -111,22 +120,11 @@ export function readLocalStack(repoRoot: string): LocalStack | null {
  * こと自体が見えなくなる(`db-lock.mts` と同じ判断)。
  *
  * @param databaseUrl ローカル Postgres への接続文字列
- * @param repoRoot リポジトリルート(`pg` を借りる app の位置を解くのに使う)
+ * @param repoRoot リポジトリルート(子プロセスの作業ディレクトリ。`@kaninabe/runtime` と `pg` は子の置き場から依存として解ける)
  * @returns ロックを持つ子プロセス。取れなければ null
  */
-export async function acquireDbLease(
-  databaseUrl: string,
-  repoRoot: string,
-  roots: ProductRoots,
-): Promise<DbLease | null> {
-  // 錠取りは**ホストの実装の木で** npm を回す(依存はそこにある)。位置は宣言から来る。
-  const appRoot = appPath(roots);
-  if (appRoot === null) return null;
-  const holder = spawn(
-    process.execPath,
-    [path.join(import.meta.dirname, LOCK_HOLDER), databaseUrl],
-    { cwd: path.join(repoRoot, appRoot), stdio: ['pipe', 'pipe', 'inherit'] },
-  );
+export async function acquireDbLease(databaseUrl: string, repoRoot: string): Promise<DbLease | null> {
+  const holder = spawn(process.execPath, [path.join(import.meta.dirname, LOCK_HOLDER), databaseUrl], lockHolderSpawnOptions(repoRoot));
   const locked = await new Promise<boolean>((resolve) => {
     let answered = false;
     const settle = (value: boolean): void => {

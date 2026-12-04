@@ -84,22 +84,23 @@ export function includeVitestConfig(includes: readonly string[]): readonly strin
 }
 
 /** 1 ファイルを一時ツリーの同じ位置へ写す(置いた先の絶対パスを返す)。 */
-function place(root: string, repoRoot: string, file: string): string {
+function place(root: string, hostRoot: string, file: string): string {
   const target = path.join(root, file);
   mkdirSync(path.dirname(target), { recursive: true });
-  cpSync(path.join(repoRoot, file), target);
+  cpSync(path.join(hostRoot, file), target);
   return target;
 }
 
 /**
  * 実行すると決めた構造の突合を一時ツリーへ写し、それだけを実行する設定を置く。
  *
- * @param args 一時ツリーのルート・リポジトリルート・実行するテストと持ち込む部品(リポジトリルート相対)
+ * @param args 一時ツリーのルート・支えの根・実行するテストと持ち込む部品(支えの根からの相対)
  * @returns vitest に渡す設定と root
  */
 export function writeParityHarness(args: {
   readonly root: string;
-  readonly repoRoot: string;
+  /** 突合のテストと部品の置き場(通し実行が持つ支えの根。絶対パス)。`files` / `carried` はここからの相対。 */
+  readonly hostRoot: string;
   readonly files: readonly string[];
   readonly carried?: readonly string[];
   readonly roots: ProductRoots;
@@ -107,9 +108,9 @@ export function writeParityHarness(args: {
   const app = path.join(args.root, sampleAppRoot(args.roots));
   const includes: string[] = [];
   // 部品を先に置く(テストが import する先が在ってから実行する)。どちらも写すだけである。
-  for (const file of args.carried ?? []) place(args.root, args.repoRoot, file);
+  for (const file of args.carried ?? []) place(args.root, args.hostRoot, file);
   for (const file of args.files) {
-    includes.push(path.relative(app, place(args.root, args.repoRoot, file)));
+    includes.push(path.relative(app, place(args.root, args.hostRoot, file)));
   }
   writeServerOnlyStub(app);
   const configFile = path.join(app, 'vitest.samples-parity.mts');

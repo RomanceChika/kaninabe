@@ -19,7 +19,7 @@ scope: repository
 エージェントに作業を渡すときの前提が 2 つある。
 
 - **サブエージェントは CLAUDE.md を読まない。** 必読文書のパスをプロンプトに明示するのはオーケストレーターの責務である。
-- **`.claude/skills/{add-operation,add-query,add-screen}/SKILL.md` は手順の索引であって正典ではない。** 内容の正はルーティング表のリンク先(=この層の standards と architecture)にある。食い違ったらリンク先が正であり、**`docs/rules/` 側にスキルの規約は作らない**。
+- **作業は書かれた playbook に従う**([PRIN-0012](../principles/common/PRIN-0012-follow-written-procedures.md))。従う playbook は [台帳](./common/playbook-ledger.md) 1 枚から引く。手順の正は playbook だけで、`.claude/skills/{add-operation,add-query,add-screen}/SKILL.md` のような skill は playbook を指すだけである(決まりは台帳の「skill と道具ごとの補助」。いまの 3 本は、playbook ができるまで台帳の `interim` で、移しを待つ)。
 
 ## 何を書くか
 
@@ -78,6 +78,8 @@ scope: repository
 | パス | 中身 | 状態 |
 |---|---|---|
 | [common/](./common/README.md) | スコープに閉じない共通プロセス。`ai_execution_guidelines.md` を持つ | 整備済み |
+| [common/playbook-ledger.md](./common/playbook-ledger.md) | playbook の台帳。事態から従う手順を引く唯一の入口で、path は動かさない | 整備済み |
+| [common/playbooks/](./common/playbooks/README.md) | スコープに閉じない playbook(計画・実装・review・merge・pin・release)。playbook の形の正のテンプレート | 一部整備 |
 | [common/specification/](./common/specification/README.md) | スコープに閉じない仕様プロセス | 整備済み |
 | [common/specification/standards/](./common/specification/standards/README.md) | 仕様書のスキーマ・文法・基準(`domain-spec-writing.md`) | 整備済み |
 | [common/specification/playbooks/](./common/specification/playbooks/README.md) | ドメイン仕様を変える手順(`domain-spec-change.md`) | 整備済み |
@@ -128,6 +130,8 @@ scope: repository
 process/
 ├── common/
 │   ├── ai_execution_guidelines.md
+│   ├── playbook-ledger.md   # playbook の台帳(path は動かさない)
+│   ├── playbooks/
 │   ├── specification/{standards,playbooks}/
 │   └── tooling/{standards,playbooks,guides}/
 ├── backend/

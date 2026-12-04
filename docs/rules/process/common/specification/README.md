@@ -21,7 +21,7 @@ backend / frontend に閉じない仕様の書き方・基準・手順を置く�
 - **[standards/domain-spec-writing.md](./standards/domain-spec-writing.md)** — ドメイン仕様(`docs/specs/domain/`)の書き方。収録は4点で、5つの doc_type ぶんの YAML スキーマ、ガード式の文法、検証チェック V1〜V12 の範囲、そして DSL の外に置く情報との線引きである。
 - **[playbooks/domain-spec-change.md](./playbooks/domain-spec-change.md)** — ドメイン仕様の追加・変更の標準手順。編集 → verify ループ → generate → 意味レビュー → 判断の記録 → コミット。人間が手で回すときの手順書であり、同時に **Skill が実行する台本**でもある(`.claude/skills/add-operation/SKILL.md` はこの手順を踏む)。
 
-なお、`playbooks/` には `template.md` が無い。新規の playbook は上位の [process/template.md](../../template.md) で解決される。
+なお、`playbooks/` には `template.md` が無い。いまある散文の playbook は上位の [process/template.md](../../template.md) で解決される。新しい playbook は構造の形で書く(置き方とテンプレートは [template_policy.md](../../../meta/standards/template_policy.md) の「playbook の形」)。
 
 ## 参照するもの
 

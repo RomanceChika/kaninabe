@@ -49,4 +49,4 @@ scope: backend
 
 ## テンプレート
 
-新しい playbook は**同階層の `template.md`** に従う。目的 → 前提条件 → 番号付きの手順概要 → H3 での手順展開、という二段構えが手順文書の共通形である。この形が崩れると、基準(standards)と手順(playbooks)の書き分けが見た目から消える。
+新しい playbook は**同階層の `template.md`** に従う。playbook の形は 1 つで、手順の中身は frontmatter の構造(`steps` と各段の `done_when` ほか)が持つ(形の正は [template_policy.md](../../../../meta/standards/template_policy.md) の「playbook の形」)。

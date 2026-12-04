@@ -67,9 +67,22 @@ CI の起動は 2 種類のリポジトリで違う。framework は push のた�
 
 - [AGENTS.md](../../../../AGENTS.md) — review の頼み方と Codex の決まり
 - [known-gaps.md](../../../known-gaps.md) — いまの CI に欠けているもの
+- [playbook-ledger.md](./playbook-ledger.md) — 事態から従う playbook を引く台帳
 - [dependency-patch-policy.md](./tooling/standards/dependency-patch-policy.md) — 依存の脆弱性を直す期限
 
 ## 詳細
+
+### 書かれた手順に従う
+
+- **作業は書かれた playbook に従う**([PRIN-0012](../../principles/common/PRIN-0012-follow-written-procedures.md)。決定は [ADR-0022](../../decisions/common/ADR-0022-written-procedures.md))。この文書の流れも、従う playbook も、[台帳](./playbook-ledger.md) から引く。`to-be-written` の行で `interim` が書いてあれば、playbook ができるまで、`interim` が指す文書の節に書かれたとおりに従う。行が無い、または `interim` の無い `to-be-written` の行なら、[no-procedure.md](./playbooks/no-procedure.md) に従って止まり、報告する。
+- **PR の本文に `## Procedure` を置く**(`## Review` より上)。行の形は次の 4 つに決める。
+  - playbook に従ったとき: `- <playbook の名前>` の 1 行と、その下に段ごとに `  - <playbook の名前>.<段の id>: <結果>`。frontmatter の構造に書き直す前の playbook では、段の id の代わりに、その文書の手順の番号を書く。
+  - `interim` に従ったとき: `- <situation>(interim: <file>「<節>」)` の 1 行と、その下に、行った決まりごとに `  - interim.<番号>: <行った決まりと結果>`(番号は 1 から)。
+  - 結果は、コマンドならその出力の要点、成果物ならその場所を書く。
+  - 段の行の頭を `<playbook の名前>.` か `interim.` に決めているのは、`## Review` の記録の名前(`opus:` など)で始まる行を本文に書かないためである。
+- **reviewer は「差分が、宣言した手順と合っているか」を見る**: 名指した playbook が変更の種類に合っているか、書いた結果が差分と食い違っていないか。あわせて、各段を本当に行ったか、`note` に規範が入っていないかも見る。この 2 つは、いまは機械で見ない review の観点である。
+- **止まったあとの判断の記録。** (a) 手順を書く、または直す PR は、台帳の「ルール文書を足す」「ルール文書を直す」の行に従って通し、元の作業には触れない(元の作業は止まった sha のまま、その PR の merge まで動かさない)。止まった原因が関門や CI 自身の故障のときは、(a) ではなく、台帳の「関門や CI が壊れている」の行の事態である。(b) 持ち主だけが出せる、この 1 件だけの進め方の指示は、`## Procedure` に、指示の要約(公開の PR に載せてよい形)、覆う作業の範囲と有効な期間(この作業 1 件、またはこの PR)、承認の記録の置き場を書く。この指示は、要る検査や承認(2 人の review・CI・関門)の代わりにならない。private な指示の文面は公開の PR に写さない。
+- **関門はまだ見ない。** pr-gate が base の側から、節があること・名指した項目が台帳に載っていること・変更された path の種類と playbook が合っていることを確かめる検査は、後の PR で入る。移行のあいだ、この検査は `## Procedure` の項目として 3 種類を受ける: `exists` の playbook、`interim` の出典を名指した `to-be-written` の行、no-procedure の記録(止まった事態と受けた判断)。`interim` の列が全部空になったら、受けるのは `exists` の行と no-procedure の記録だけである([known-gaps.md](../../../known-gaps.md) の 58)。各段を書かれた順に行ったかは、検査が入っても機械では見られない。
 
 ### review
 
@@ -460,6 +473,7 @@ merge-check は merge する側が回すので、回さずに merge すること
 | test が仕様と矛盾して見えたら、test を通すためだけの抜け道を書かず、test も仕様も直さず、止まって頼んだ者に報告する。手書きの実装に抜け道が無い(注入は抜け道ではない) | **決まり**と review の観点(実装を頼む文に出口と報告の先を書く) | 決まり |
 | 順序のある値と比べる条件は、境界ちょうど、1 つ手前、1 つ先の test case が仕様にあり、それぞれに test がある(計画で走る操作のガードには手で unit を足さない)。比べる条件まで届かない値は数えず、届かない理由を仕様に書く。入力の検査か DB の制約で止まる値は、止まることを別に確かめる | **決まり**と review の観点(仕様の PR で test case を、test の PR で test を見る。その条件に触れる PR だけで見る。検査は足していない) | 決まり |
 | 結論を見せずに頼む、直しを 1 回の push にまとめる | **決まり** | 決まり |
+| 作業は書かれた playbook に従い、手順が覆わなければ止まって報告する。PR の本文の `## Procedure` に従った playbook と完了の条件の結果を書く | 台帳と playbook の file の突き合わせは document の test。`## Procedure` は **決まり**と review の観点(関門の確認は後の PR。known gaps の 58)。各段を順に行ったかは機械では見られない | 決まり |
 
 ### 導入の順序
 

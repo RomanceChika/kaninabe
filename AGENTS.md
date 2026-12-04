@@ -6,6 +6,7 @@
 
 ## 守ること
 
+- **作業は [playbook の台帳](docs/rules/process/common/playbook-ledger.md) から従う手順を引き、書かれたとおりに従います。** どの agent・道具でも同じです。`to-be-written` の行で `interim` が書いてあれば、playbook ができるまでその文書に書かれたとおりに従います。台帳に行が無い・`interim` の無い `to-be-written` の行・段が書かれたとおりに行えないときは、自分で手順を作らずに止まって報告します([PRIN-0012](docs/rules/principles/common/PRIN-0012-follow-written-procedures.md))。skill などの道具ごとの補助は playbook を指すだけで、手順の正ではありません。PR の本文には `## Procedure` を書きます(形は [development-flow.md](docs/rules/process/common/development-flow.md) の「書かれた手順に従う」)。
 - **仕様が正です**(`docs/specs/`)。実装・テスト・文書は仕様から導かれるもので、実装を先に変えて仕様を後追いさせません。
 - 生成物(`<!-- AUTO-GENERATED -->` のブロックと、`generate` が書き出したファイル)を手で編集しません。仕様を直して `generate` します。
 - 変更を確定させる前に、`npm run verify -- --fail-on-unclassified` と `npm run test:unit` と `npm run test:spec-tools` を通します(この木のデモ製品は実装の木を持たないので、`generate:check` はまだ回しません。docs/known-gaps.md の 1)。エラーを黙らせるための雑な定義を書きません。

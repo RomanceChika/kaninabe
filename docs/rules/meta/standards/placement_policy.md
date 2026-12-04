@@ -117,6 +117,8 @@ A15 / A19 を全体の阻害にしなかったのは、判定の大半(接地・
 
 **process の箱。** backend / frontend ともに **4 箱**である —— `specification/standards` / `specification/playbooks` / `system/standards` / `system/playbooks`。`system/standards/` の配下には `conventions/` を置き、backend にはさらに `layers/` を置く(**frontend に `layers/` は無い**。層構造を持つのは backend 側だからである)。なお frontend の playbooks は現状テンプレートだけが置かれており README を持たない —— 実物が要るときに README ごと足す。
 
+**playbook の根と台帳。** playbook の根は、`docs/rules/` の下の `playbooks` という名の directory 全部である(process の各箱と `meta/playbooks/`)。新しい playbook のうち scope に閉じないものは `docs/rules/process/common/playbooks/` に置く。playbook の全数と入口は、台帳 **`docs/rules/process/common/playbook-ledger.md`**(`doc_type: process`)の 1 枚が持つ。**台帳の path は動かさない**: product の入口の file が framework の pin の下でこの path を名指すので、動かすとすべての product の入口が行き先を失う。文書の木を組み替えるときも、台帳はこの path に残す([ADR-0022](../../decisions/common/ADR-0022-written-procedures.md))。playbook の file 名(`.md` を除いた部分)は、根をまたいで重ならない(読み取りのコマンドが名前で引くため)。人が読む playbook の文は、生成器がハンドブックの側へ書き、playbook の file には置かない。
+
 **ドメイン知識(W)は rules 配下に置かない。** `domain_glossary` / `domain_invariant` / `domain_example` / `domain_design_context` は業務知識であり、規範ではなくプロジェクトの所有物である。住所は `docs/specs/` の隣の **`docs/knowledge/`**(下記)であり、`docs/rules` には置かない。
 
 ## 個別のコーディングルールと例の置き場所

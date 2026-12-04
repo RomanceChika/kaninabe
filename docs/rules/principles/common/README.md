@@ -26,6 +26,7 @@ scope: common
 | [PRIN-0009](./PRIN-0009-secure-by-default.md) | セキュリティはデフォルトで担保する |
 | [PRIN-0010](./PRIN-0010-least-privilege.md) | 最小権限と責務分離を守る |
 | [PRIN-0011](./PRIN-0011-document-layer-separation.md) | ドキュメントレイヤーの分離 |
+| [PRIN-0012](./PRIN-0012-follow-written-procedures.md) | 作業は書かれた手順に従う |
 
 **この表を実体と一致させ続けることが、このディレクトリの README の義務である。** 原則を足したら、この表に 1 行足す。
 

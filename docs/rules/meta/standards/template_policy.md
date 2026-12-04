@@ -67,9 +67,21 @@ scope: repository
 | ルート | `process/template.md` |
 | backend(8 枚) | `specification/playbooks` / `specification/standards` / `system/playbooks` / `system/standards` / `system/standards/layers` / `system/standards/conventions` / 同 `conventions/enforcement` / 同 `conventions/testing` |
 | frontend(4 枚) | `specification/playbooks` / `specification/standards` / `system/playbooks` / `system/standards/conventions` |
-| common(4 枚) | `specification/standards` / `tooling/guides` / `tooling/playbooks` / `tooling/standards` |
+| common(5 枚) | `playbooks` / `specification/standards` / `tooling/guides` / `tooling/playbooks` / `tooling/standards` |
 
-**common に `system/` は無い**(common に置くのは仕様の書き方とツールの規約だけで、プロダクトコードの実装規約はスコープ側にある)。逆に **backend だけが `layers` と `conventions` の下位 3 種を持つ**。「どのスコープにも同じ形がある」と思って探すと外れる。
+**common に `system/` は無い**(common に置くのは仕様の書き方・ツールの規約・scope に閉じない playbook と台帳で、プロダクトコードの実装規約はスコープ側にある)。`common/specification/playbooks` には `template.md` が無く、そこにある散文の playbook は `process/template.md` で解決される。逆に **backend だけが `layers` と `conventions` の下位 3 種を持つ**。「どのスコープにも同じ形がある」と思って探すと外れる。
+
+## playbook の形
+
+**playbook(手順書)の形は 1 つである。** 手順の中身は frontmatter の構造だけが持ち(key と値の形の正は [frontmatter_policy.md](./frontmatter_policy.md) の「playbook 専用」)、本文は題の行(H1)だけにする。決定は [ADR-0022](../../decisions/common/ADR-0022-written-procedures.md)。
+
+- 正のテンプレートは `docs/rules/process/common/playbooks/template.md` の 1 枚である。いま playbook を 1 本も持たない `playbooks` の箱(backend・frontend の 4 箱と `common/tooling/playbooks`)の `template.md` は、その 1 枚を指すだけの短い file で、形を持ち直さない。
+- **散文のまま残る playbook は、いまのテンプレートと M5 の検査のままにする。** `common/specification/playbooks` に H2 を持たないテンプレートを置くと、そこの 4 本が黙って M5 から外れるので、置かない。散文の playbook が M5 から外れるのは、構造の形に書き直したときだけである。同じ箱の散文の playbook は、まとめて書き直す(1 本だけ書き直すと、題の行だけの本文が古いテンプレートの M5 に当たる)。最後の 1 本を書き直す PR が、その箱に H2 を持たないテンプレートを置く。
+- どの playbook も、目的(`purpose`)・いつ使うか(`applies_when`)・先に読むもの(`read_first`)・番号の順の段(`steps`。各段に外から確かめられる完了の条件 `done_when`)・止まる条件(`stop_conditions`)・PR に書くこと(`record_in_pr`)を持つ。
+- **構造の形の playbook のテンプレートは H2 を持たない。** そのため M5 は構造の形の playbook を検査しない(下の「M5 が検査しない文書」の「テンプレートが H2 を持たない」)。中身の形は M13 が見る(後の PR)。
+- 人が読む文は、frontmatter から別の置き場(ハンドブックの側)へ生成する。playbook の file には書かない(agent が直接読む file を小さく保つため)。生成器と、agent が使う読み取りのコマンドは後の PR で入る([known-gaps.md](../../../known-gaps.md) の 57)。
+- 全数と入口は台帳 `docs/rules/process/common/playbook-ledger.md` が持つ([placement_policy.md](./placement_policy.md) の「playbook の根と台帳」)。
+- 対象は playbook だけである。standards・原則・決定などほかのルール文書は、いまの節の形のままにする。広げるのは別の決定である。
 
 ## H2 の語彙（closed / open）
 
@@ -90,6 +102,7 @@ scope: repository
 
 - **`docs/specs/` の仕様文書**(`action_spec` / `state_spec` などの doc_type)。本文は `<!-- AUTO-GENERATED -->` の生成物が主で、節の構成を決めているのは生成器である。テンプレートとの H2 突合は「人が書く文書」への検査としての意味を持たない。仕様がテンプレートどおりかは A0 / Q0 / V1 のスキーマ検査が実質的に担う。ただし `docs/specs/` にあっても README(directory_guide)は人が書く案内なので対象に残る
 - **テンプレートが解決できない文書**(該当する doc_type のテンプレートがどの階層にも無い場合)
+- **テンプレートが H2 を持たない文書**。いまの該当は、構造の形で書いた playbook だけである(上の「playbook の形」)
 - **繰り返しパターンのテンプレート**の配下。H2 に `{リソース名}` のようなプレースホルダーや `N:` の連番を含むテンプレートは、H2 の集合が文書ごとに変わるため突合できない。**見出しに `{}` を書くと、そのテンプレート配下の M5 検査が丸ごと外れる**ことに注意する(末尾のアンカー `{#statement}` は繰り返しとは判定されない)
 
 ## 運用メモ

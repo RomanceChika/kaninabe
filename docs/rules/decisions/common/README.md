@@ -37,6 +37,7 @@ scope: common
 | [ADR-0020](./ADR-0020-boundary-rows.md) | 順序のある比較に `boundaries` の行を書き、V27 が意図と式を突き合わせる | accepted | 2026-12-02 | 生成されるテストの期待値は同じガードを評価して決まるので、`>` と `>=` の取り違えに賛成してしまう。`state_spec` の `events[]` と `access_spec` の `creates` / `writes` / `deletes` / `reads` に任意の `boundaries`(両辺で引き、演算子は書かない。`before` / `at` / `after` の結果を人が書き、点は導く)を足し、V27(error)が不足・余り・不完全・曖昧・不一致・届かない点・範囲の取り違え・動かない比較を見る。文面は演算子を引用しない。不変条件・`computes`・手書きのコード・`where`・`now` の DB 側の `at` は覆わない。順序は A1 → B → A2 |
 | [ADR-0021](./ADR-0021-test-case-needs.md) | test case が入口のあとにカタログの実装も走らせるとき、`needs` でそのカタログを名指す | accepted | 2026-12-02 | test は 1 つの持ち主の実装だけを走らせるとは限らず、持ち主が 1 つのままでは、依存先が範囲の外のとき通らない test が求められ続ける。全種類の `test_cases[]` に任意の `needs`(書けるのは実行時の実装を持つカタログの id だけ。test は最初に呼ぶ入口の持ち主の仕様に置く)を足し、純粋な不在だけを、`needs` のどれか 1 つが範囲の外のあいだ免除する(P15 が error にする id は免除しない・推移しない・印を作らない・宣言が無ければ効かない・自然に切れる)。P15(error)が形を見て、test case のキーは閉集合になる。件数は範囲を宣言した製品で毎回出し、免除が残ったままの release は止めない(穴)。順序は設計の PR → PR 2b |
 | [ADR-0022](./ADR-0022-written-procedures.md) | 作業は書かれた playbook に従う — 入口は位置の動かない台帳 1 枚 | accepted | 2026-12-04 | AI が作業するので、product と framework の作業は書かれた手順に従い、agent の判断では進めない(PRIN-0012)。手順の正は playbook だけで、skill は playbook を指すだけ。playbook は frontmatter の構造(`steps` と各段の `done_when` ほか)で書き、人が読む文は別の置き場へ生成し、agent は 1 つのコマンドで読む。入口は位置の動かない台帳 `playbook-ledger.md` 1 枚で、playbook の file と両方向に突き合わせる。playbook がまだ無い行は、あれば `interim` の文書に従い、無ければ止まって報告する(1.0 で列は空)。product の入口は台帳への固定の link 1 本で、生成しない。PR は `## Procedure` に従った手順を書く。コマンド・生成器・M13・P16・関門の確認は後の PR |
+| [ADR-0023](./ADR-0023-slots-and-bindings.md) | playbook は役だけを書く — 役と値は slot の台帳に載せ、repository ごとの file で結ぶ | accepted | 2026-12-04 | playbook は道具(model・service)を名指さず、役(`planner`・`implementer`・`reviewer-a`・`reviewer-b`・`owner`)だけを書く。役と repository ごとの値の全数は slot の台帳 1 枚が持ち、役は repository の根の `bindings.yaml` で結ぶ。関門・生成器・走査の値は既存の置き場のまま台帳に載せる。値の置き場は sensitivity(`public`・`private`・`secret`)で分け、公開しない値の契約は環境変数だけ。記録の行の改名・product の検査・環境変数の欠けの報告は後の PR |
 
 ## カテゴリ別
 
@@ -70,6 +71,7 @@ scope: common
 ### Development Process
 
 - **ADR-0022** — 作業は書かれた playbook に従い、手順が覆わない事態では止まって報告する。playbook は frontmatter の構造で書き(自由文は `note` だけ)、入口は位置の動かない台帳 1 枚。skill は playbook を指すだけ。代償は、手順が書かれるまで報告が増えること、各段を順に行ったかを機械が見ないこと、台帳の path を動かせないこと。
+- **ADR-0023** — playbook は役だけを書き、役と値は slot の台帳に載せて repository ごとの `bindings.yaml` で結ぶ。公開しない値は環境変数の名前だけを commit する。代償は、記録の行の名前が関門の PR まで道具の名前のままであること、書かれた運用に無い値が `unwritten` のまま止まる段になること。
 
 実運用では、ビルダー×レビュアー体制（設計凍結 → 実装 → 独立レビュー → 裁定）、3 台帳の分業（`NOTES.md` / `BACKLOG.md` / `review-queue.md`）、「わざと壊す確認」による検査自体の検査、`.claude/skills/` の 3 スキル（add-operation / add-query / add-screen）といったプロセス上の決定が確立しているが、ADR にはなっていない。ここは記録漏れである。
 

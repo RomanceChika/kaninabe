@@ -1,0 +1,182 @@
+---
+doc_type: decision
+scope: common
+id: ADR-0023
+status: accepted
+targets: [development_process, documentation_structure]
+date: 2026-12-04
+norms: [PRIN-0006, PRIN-0007, PRIN-0012, ADR-0022]
+---
+
+# ADR-0023: playbook は役だけを書く — 役と値は slot の台帳に載せ、repository ごとの file で結ぶ
+
+## Status
+
+accepted (2026-12-04)
+
+設計の PR の merge が採択である。review が収束しないうちは merge しない([development-flow.md](../../process/common/development-flow.md)「設計の PR を先に分ける場合」)。
+
+---
+
+## Context
+
+### 背景
+
+- [ADR-0022](./ADR-0022-written-procedures.md) で、作業は書かれた playbook に従うことにした。playbook は道具に依らない形で書く。
+- それでも、review の手順を書くと、誰に・どう頼むかが要る。いまの [development-flow.md](../../process/common/development-flow.md) の「review」と、この repository の `AGENTS.md` は、2 つの reviewer を model と service の名前で名指し、頼み方(PR の comment と mention)も書いている。これを playbook に写すと、playbook がこの repository の道具に結び付き、product や後から増える道具では書き換えが要る。
+- repository ごとに違う値は、ほかにもある: 関門が base から読む TSV(`required-contexts.tsv`・`privileged-workflows.tsv`・`basis-paths.tsv`)、走査が読む一覧と git config・環境変数・CI の secret、生成器が読む `product.md`、pin で読む `defective-versions.tsv`。どれも口はあるが、全部を名指す索引が無い。
+- 値には、公開してよいもの、公開したくないもの(秘密ではない)、秘密のものがある。公開の repository でも同じ扱いができる置き場の決まりが要る。
+
+持ち主の決定(2026-12-04): playbook は具体的な道具(model・service)に依らず役だけを書く。役に model・service・頼み方を結ぶのは repository ごとの file で、仕組みは自前で作る。同じように注入にした方が clean な箇所も含めて汎用的に設計する。値の置き場は、公開寄りの値と秘密寄りの値が混ざらないように分ける。
+
+### 前提条件
+
+- 関門は、PR が自分の規則を緩められないように、表を base から読む。この性質は TSV のまま保つ。
+- 走査の語の一覧は、commit される file に書かない(CI の secret と、手元の git config・環境変数で渡す)。
+- 「その actor が本当にその model か」「reviewer が結論を見せられずに読んだか」は、機械では見られない(同じ account から投稿される)。
+
+---
+
+## Decision
+
+### 決定内容
+
+**D1 slot の台帳。** playbook・関門・生成器・走査が名指す、repository ごとに結ぶ役と値を **slot** と呼び、その全数を台帳 1 枚に載せる: [`docs/rules/process/common/slot-ledger.md`](../../process/common/slot-ledger.md)(playbook の台帳の隣)。列は `slot` / `kind`(`role`・`value`)/ `read_by`(`agent`・`gate`・`generator`・`scan`)/ `bound_in`(結ぶ場所)/ `required` / `sensitivity` / `constraint` である。台帳は唯一の索引で、結ぶ場所は読む者で分ける: agent が読む役は新しい `bindings.yaml`、関門が読むものは既存の TSV(base から読む性質を保つ)、生成器が読むものは `product.md`、走査は既存の git config・環境変数・secret。既存の口は形を変えずに行として載せる。
+
+**D2 役の語彙。** 最初の役は 5 つである: `planner`・`implementer`・`reviewer-a`・`reviewer-b`・`owner`。reviewer は書き込まない(`writes: false`)。`reviewer-a` と `reviewer-b` は別の actor である。reviewer は依頼する側の結論を見せられずに読む(機械では見られないので、台帳の `constraint` に宣言し、決まりで守る)。
+
+**D3 `bindings.yaml`。** repository の根に置き、commit する。役ごとに `actor`(自由文 1 行)、`request`(閉じた種類: `session`・`subagent`・`pr-comment`・`chat`・`cli`)、`mention`(`request` が `pr-comment` のときだけ必須)、`writes`(reviewer は必須で `false`)を書く。値は、その repository の書かれた運用から書く。書かれた運用に値が無い key は、作らずに `unwritten` に並べる(並べた key を要る段は止まる)。product では product の根の file を読み、framework の folder の中の file は読まない。
+
+**D4 sensitivity。** 値の置き場を、値の扱いの 3 分類で分ける。公開の repository でも同じ台帳で扱うためである。
+
+- `public`: 値を commit される file に書く。
+- `private`: 秘密ではないが公開したくない値。手元では表示してよいが、commit も公開もしない。
+- `secret`: 値を出力・log・PR に出さない。
+
+`private` と `secret` の契約は**環境変数だけ**である。commit される `bindings.yaml` には環境変数の名前(参照)だけを書き、値は実行する環境の環境変数から読む。手元の Mac・Linux、cloud の container、CI、後から増える agent のどれでも同じ形になり、どの開発環境からも等しく届く。値を環境変数に入れる方法(git が無視する `.env`、keychain、password manager の CLI、CI の secret)は環境の側の選択で、この契約の外である。手元だけの binding の file は作らない(環境ごとに置き場と読み方が割れるため)。
+
+**D4a 複数の repository。** slot の台帳は framework に 1 つで(product では pin した版のもの)、binding は repository ごとである。1 台の機械に複数の repository があっても環境変数が衝突しないように、`bindings.yaml` の最上位に `env_prefix`(大文字・数字・`_` で、末尾が `_`)を必須で書き、`public` でない slot の参照は全部その prefix で始める。この repository の prefix は framework の名前から `KANINABE_` である。prefix の規則は `bindings.yaml` の参照にだけ掛け、既存の口(`SCAN_WORDS_FILE`・`SCAN_OWNER` など、prefix の無いいまの名前)はこの PR では変えない。
+
+役の 5 つは `public` である。既存の口では、走査の語の一覧(`kaninabe.scanWords`・`SCAN_WORDS_FILE`・secret `SCAN_WORDS`)が `secret`、走査が許す持ち主の名前(`kaninabe.scanOwner`・`SCAN_OWNER`)が `private` である。既存の口は、この PR では形を変えず、いまの置き場のまま台帳に載せる(git config を消すと push の関門が変わるので、環境変数だけの契約に寄せるのは別の PR。下の「段階」)。
+
+**D5 playbook は役だけを名指す。** playbook の段は任意の `by: <役>` を持つ(書くなら語彙のどれか。[frontmatter_policy.md](../../meta/standards/frontmatter_policy.md) の「playbook 専用」)。playbook は `bindings.yaml` の `actor` と `mention` の文字列を書かない。例外は、関門が読む `## Review` の記録の行の名前(`- opus:`・`- codex:`・`- basis-opus:`・`- basis-codex:`)を、その記号つきの形で書くことだけで、関門を変える PR まで続く([known-gaps.md](../../../known-gaps.md) の 59)。
+
+**D6 review の playbook。** 台帳の「review を頼み、指摘を裁く」の行の playbook([review.md](../../process/common/playbooks/review.md))を役だけで書く。出典は development-flow の「review」と、この repository の `AGENTS.md` の「守ること」である。development-flow の「review」の節は、名指す reviewer がこの repository での binding であることを示す 1 文だけを足し、節の全面の書き直しは関門の PR に回す。
+
+### 注入にしないもの
+
+次は repository ごとに変えない。slot にしない。
+
+- reviewer が独立の 2 者であること。
+- 収束の定義。
+- `## Review` の記録の形と、関門の照合。
+- tag の形(`v` と版)。
+- pin の folder(`kaninabe/`)。
+- code hosting が GitHub であること。
+
+### 機械で確かめられないこと
+
+- 答えた actor が、本当に結ばれた model・service か(同じ account から投稿される)。
+- reviewer が依頼する側の結論を見せられずに読んだか。
+- `private` と `secret` の値そのものが別の場所に漏れていないか(test が見るのは、commit される `bindings.yaml` でその slot の値が環境変数の名前の形だけであることと、`.env` が無視されていて追跡されていないことまで。漏れは既存の secret の走査と語の走査が見る)。
+
+### 段階
+
+1. この PR: slot の台帳、`bindings.yaml`、sensitivity と環境変数の契約、playbook の `by`、review の playbook、document の test。
+2. 関門の記録の行の名前を役の名前に変える(script・product の template・test と一緒に)。
+3. PR の本文の末尾に書き込みの service が足す署名の bytes と、後段の選択を `product.md` の slot にする。
+4. product の側で `bindings.yaml` を pin した台帳と突き合わせるコマンド。
+5. いまの環境で、要る `private` と `secret` の slot の環境変数が欠けているかを、値を出さずに報告するコマンド。
+6. 既存の口(走査の語の一覧と持ち主の名前の git config)を、環境変数だけの契約に寄せる(push の関門の変更と一緒に)。
+7. 複数の repository で同じ値を使うときの共有の既定(いまは repository ごとの prefix の名前で重ねて持つ)。
+
+### 適用範囲
+
+- framework: slot の台帳、`bindings.yaml`(この repository のもの)、frontmatter_policy の `by`、review の playbook、placement_policy の 1 段落、development-flow の「review」の 1 文、document の test。
+- product: 自分の根に `bindings.yaml` を置き、役を結ぶ。検査のコマンドは段階 4。
+- この PR は関門・生成器・CLI の code を変えない。
+
+---
+
+## Consequences
+
+### Positive（メリット）
+
+- playbook が道具の名前を持たないので、同じ playbook を product と後から増える道具で使える。
+- repository ごとに結ぶ値の全数が 1 か所に見え、結ぶ場所の実在を test が見る。
+- 公開の値と公開したくない値・秘密の値の置き場が、台帳の列で決まる。
+
+### Negative（デメリット・トレードオフ）
+
+- 記録の行の名前は、段階 2 まで道具の名前のままで、playbook に狭い例外が残る。
+- この repository の書かれた運用に無い値(planner の actor、いくつかの役の頼み方)は `unwritten` のままで、それを要る段は止まる。
+- product の `bindings.yaml` は、段階 4 のコマンドが入るまで決まりと review で守る。
+
+### Neutral（その他の影響）
+
+- 既存の TSV・git config・環境変数・secret は、形も置き場も変わらない。
+
+---
+
+## Alternatives Considered
+
+### Option 1: `product.md` に役と頼み方を足す
+
+- **Pros**: 製品の宣言が 1 枚に集まる。
+- **Cons**: `product.md` は生成器が読む製品の宣言で、framework の repository 自身にもある。agent の運用と生成の入力が混ざり、生成器の schema に手が入る。
+- **Why rejected**: 読む者が違う値を 1 つの file に寄せると、片方の変更がもう片方の検査を動かす。
+
+### Option 2: TSV だけで結ぶ
+
+- **Pros**: 関門と同じ形で、base から読む性質をそのまま持てる。
+- **Cons**: 役の値は入れ子(頼み方と mention の組)で、1 行の表に押し込むと列が役ごとに意味を変える。
+- **Why rejected**: agent が読む値は関門が base から読む必要が無く、構造を持つ file の方が誤りを test で見つけやすい。
+
+### Option 3: 全部を 1 つの YAML に寄せる
+
+- **Pros**: 結ぶ場所が 1 つになる。
+- **Cons**: 関門が base から読む TSV の性質を失うか、関門の code を書き直すことになる。語の一覧のような secret を同じ file に置けない。
+- **Why rejected**: 台帳を唯一の索引にすれば、結ぶ場所を読む者ごとに分けたままでも全数が見える。
+
+---
+
+## Implementation
+
+### Tasks
+
+- [x] slot の台帳・`bindings.yaml`・sensitivity と環境変数の契約・frontmatter_policy の `by`・review の playbook・document の test(この PR)
+- [ ] 関門の記録の行の名前を役の名前に変える
+- [ ] 署名の bytes と後段の選択を `product.md` の slot にする
+- [ ] product の側で `bindings.yaml` を確かめるコマンド
+- [ ] 要る環境変数の欠けを、値を出さずに報告するコマンド
+- [ ] 既存の口を環境変数だけの契約に寄せる
+
+### Timeline
+
+- 開始: 2026-12-04
+- 完了予定: 未定
+
+---
+
+## Related Decisions
+
+- **Supersedes**: None
+- **Superseded by**: None
+- **Related**: [ADR-0022](./ADR-0022-written-procedures.md)(書かれた playbook に従う。台帳と playbook の形)
+- **Blocks**: None
+- **Blocked by**: None
+
+---
+
+## References
+
+- [slot-ledger.md](../../process/common/slot-ledger.md)
+- [review.md](../../process/common/playbooks/review.md)
+- [development-flow.md](../../process/common/development-flow.md)
+- [known-gaps.md](../../../known-gaps.md)(59・60)
+
+---
+
+## Notes
+
+- 用語: slot・binding・actor・playbook・PR は英語のまま使う。新しい日本語の造語は足さない。

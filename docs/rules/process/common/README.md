@@ -15,6 +15,7 @@ backend にも frontend にも属さないプロセス文書の置き場であ�
 |---|---|
 | [ai_execution_guidelines.md](./ai_execution_guidelines.md) | 全 Skill・playbook 実行時の共通ガイドライン。個別の手順書に先立って読む |
 | [playbook-ledger.md](./playbook-ledger.md) | playbook の台帳。事態から従う手順を引く唯一の入口(path は動かさない) |
+| [slot-ledger.md](./slot-ledger.md) | slot の台帳。playbook・関門・生成器が名指す役と値と、repository ごとに結ぶ場所の唯一の索引 |
 | [playbooks/](./playbooks/README.md) | スコープに閉じない playbook と、playbook の形の正のテンプレート |
 | [development-flow.md](./development-flow.md) | 開発の流れ。branch・review・CI の段と起動の条件・merge の条件・release の関門 |
 | [specification/](./specification/README.md) | スコープに閉じない仕様の standards(基準)と playbooks(手順)。ドメイン仕様(`docs/specs/domain/`)の書き方の置き場 |

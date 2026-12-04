@@ -86,10 +86,12 @@ playbook(`playbooks` という名の directory に置く `doc_type: process` の
 | `id` | 必須 | 小文字・数字・ハイフンの語。同じ playbook の中で重ならない |
 | `do` | 必須 | 文字列。何をするか |
 | `done_when` | 必須 | 写像の並び(1 つ以上。全部が満たされて段が終わる)。各要素は `{command, expect}`(実行するコマンドと、その期待の結果。どちらも文字列)か `{artifact}` のどちらか一方の形。`artifact` は自由文ではなく、`path:{path}`・`url:{URL}`・`pr-section:## {見出し}`(PR の本文の名前つきの節)・`report:{項目}@{届け先}`(頼んだ者に返す報告)のどれかの形で書く。`report:` は届けた先を名指す: `reply`(頼んだ者に返した返信)・`pr-section`(PR の本文の節。PR の URL を添える)・`final-output`(その session の最後の出力で、「報告」と明示した見出しを付けたもの)。届けた先が 2 つ以上あるときは `,` で並べて全部を名指す。まだ届けていない下書きは `report:` ではなく `path:` で書く。届け先の無い `report:` は、報告の本文があるだけで届いたことを確かめられないので書かない |
+| `by` | 任意 | 文字列。この段を行う役。[slot の台帳](../../process/common/slot-ledger.md) の `kind: role` の slot の名前のどれか(`planner`・`implementer`・`reviewer-a`・`reviewer-b`・`owner`) |
 | `stop_if` | 任意 | 文字列の並び。この段で止まる条件 |
 | `note` | 任意 | 文字列。この段の補足の自由文 |
 
 - **自由文を書いてよいのは `note` だけである**(全体と各段)。ほかの key は規範であり、`note` は機械が読み分けて飛ばせる。
+- **playbook は役だけを書き、actor を名指さない。** どの model・service・人がその役を担い、どう頼むかは、repository ごとの `bindings.yaml` が結ぶ([ADR-0023](../../decisions/common/ADR-0023-slots-and-bindings.md))。playbook の file に `bindings.yaml` の `actor` と `mention` の文字列を書かない。例外は、関門が読む `## Review` の記録の行の名前(`- opus:` と `- codex:`、`- basis-opus:` と `- basis-codex:`)を、その記号つきの形で書くことだけで、関門を変える PR まで続く([known-gaps.md](../../../known-gaps.md) の 59)。
 - **道具の名前を規範の key に書かない。** 特定の agent・editor・AI のサービスの名前は、例として `note` にだけ書く。`done_when` の `command` に書くのは、どの agent でも同じく実行できるコマンドである。
 - **path は framework の根からの相対で書く**(`read_first` と `command`)。product で使うときは、pin した folder の名前(`kaninabe/`)を前に付けて読む。ただし、product の作業だけに当たる playbook(pin の移動など)の `command` は、product の根で文字どおり走る形で書く(framework の CLI と script は `kaninabe/` の下、`basis-paths.tsv` などは product の根)。その playbook は、そのことを `note` でも示す。
 - 共通のキー(`doc_type` / `scope` / `norms` / `decisions`)はほかの process と同じである。

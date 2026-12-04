@@ -200,7 +200,8 @@ function lateCreation(dependent: Dependent, table: string, creation: Creation): 
     suggestion:
       `表 ${table} を作る ${creation.migration} の番号を、${dependent.migration} より前にする(作るファイルに、このファイルより前の番号を付ける。` +
       '宣言した名前を付け替え、`generate` し直して古い名前の生成ファイルを消す)。' +
-      '付け替えが通るのはコミットしていない migration だけである: コミット済みの migration の改名・削除と、末尾より前に並ぶ追加は C23(`check:migrations`)が赤にする' +
+      'コミット済みの migration を付け替えると C23(`check:migrations`)が赤にするので、**まだどの永続環境にも当てていないものに限り**、' +
+      '旧名ごとに `migration-renames.tsv` へ 1 行(old / new / reason。削除は new を `-`)書く。当てたことのあるものの付け替えは扱えない' +
       '(migrations.md §空の DB に辞書順で当てて通る)',
     counterexample: { table, migration: dependent.migration, first_creation: creation.migration },
   };

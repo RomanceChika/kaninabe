@@ -32,7 +32,7 @@ steps:
     stop_if:
       - "欠陥を入れた commit を特定できない"
   - id: fix
-    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足し、直した版の PR の本文の ## Action for a product に飛ばす版を書く(台帳の行と version を上げる変更は基準の commit に入れ、基準の記録より前に書く。利用者に知らせる先は、この台帳とこの節だけである)、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。直しがすでに dev にあり、直した版の tag も付いているときは、code は直さず、台帳の行だけを足す PR を出し、その PR の本文にも ## Action for a product を置いて飛ばす版を書く(次に version を上げる PR の節にも同じことを書く)。急ぎでも経路は同じにし、近道を作らない。"
+    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足し、直した版の PR の本文の ## Action for a product に飛ばす版を書く(台帳の行と version を上げる変更は基準の commit に入れ、基準の記録より前に書く。利用者に知らせる先は、この台帳とこの節だけである)、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。直しがすでに dev にあり、直した版の tag も付いているときは、code は直さず、台帳の行だけを足す PR を出し、その PR の本文にも ## Action for a product を置いて飛ばす版を書く。急ぎでも経路は同じにし、近道を作らない。"
     done_when:
       - command: "cut -f1,2 defective-versions.tsv"
         expect: "range の段で挙げた版が全部、直した版を fixed_in として出る(基準の記録の commit の木で)"

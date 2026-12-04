@@ -141,6 +141,18 @@ describe('T29: 表の最初の作成より前に当たる生成 migration', () =
       expect(verify({ ...lateInput, files: early })).toEqual([]);
     });
 
+    it('引用した識別子は大文字小文字を区別する(`"Loans"` は `loans` とは別の表なので作成に数えない)', () => {
+      stillLate('create table public."Loans" (id uuid);');
+      stillLate('create table "public"."Loans" (id uuid);');
+      stillLate('create table "PUBLIC".loans (id uuid);');
+    });
+
+    it('引用した小文字の名と、引用しない大文字の名は数える(陽性対照。引用しない名は小文字に畳まれる)', () => {
+      for (const text of ['create table "loans" (id uuid);', 'create table LOANS (id uuid);', 'create table PUBLIC.Loans (id uuid);', 'create table if not exists "public"."loans" (id uuid);']) {
+        expect(verify({ ...lateInput, files: files(['20260901000000_hand.sql', text]) })).toEqual([]);
+      }
+    });
+
     it('引用した識別子の create table は作成である', () => {
       const early = files(['20260901000000_hand.sql', 'create table "public"."loans" (id uuid);']);
       expect(verify({ ...lateInput, files: early })).toEqual([]);

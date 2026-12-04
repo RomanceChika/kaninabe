@@ -8,16 +8,18 @@
 
 import { describe, expect, it } from 'vitest';
 import { verifyGroundWriters, type GroundWritersInput } from '../../../lib/risk/verifiers/r2-ground-writers.js';
-import type { AccessSpec, AggregateSpecs, EventDef, FieldDef, RoleDef, SelfAssignDecl, SpecModel } from '../../../lib/model/types.js';
+import type { AccessSpec, AggregateSpecs, CreateRule, EffectDef, EventDef, FieldDef, RoleDef, SelfAssignDecl, SpecModel } from '../../../lib/model/types.js';
 import type { ActionSpecModel } from '../../../lib/model/trace/types.js';
 import type { TraceCatalogs } from '../../../lib/risk/verifiers/r2-trace.js';
 import {
   accessSpec,
   aggregate,
   create,
+  effect,
   entitySpec,
   event,
   field,
+  loc,
   machine,
   read,
   role,
@@ -572,5 +574,268 @@ describe('R2 計算値の経路(writes に行を持たない computes)', () => {
     const value = input({ events, actions: actions(actionSpec({ handles: 'membership.reassign', computes: { 'thing.owner_id': 'pickOwner' } })) });
 
     expect(messages(value)).toEqual([expect.stringContaining('遷移 membership.reassign(by: self)')]);
+  });
+});
+
+describe('R2 内部実行の入口は入口ごとに判定する(ADR-0024 D4)', () => {
+  const systemGrant = [...SAFE_EVENTS, event('auto_activate', { from: ['guest'], to: 'active', by: ['system'] })];
+  const OP = 'membership.auto_activate';
+  const conditioned = authBranch('guest_ok', { values: { member: 'guest', guild: 'joined' }, runs: [OP] });
+  const unconditioned = authBranch('guest_any', { values: { member: 'guest' }, runs: [OP] });
+  const hook = (emits: string) => externalCatalog([integration('hook', { direction: 'inbound', emits, signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-x' })]);
+  const untracedTail = 'が追えません(入口は 1 つずつ判定します。追える入口が別にあっても、追えない入口から役を立てられます)';
+
+  it('条件つきの行と条件の無い行の両方が同じ遷移を runs に持つと、条件の無い行を名指して止まる', () => {
+    const auth = authFlow({ branches: [conditioned, unconditioned] });
+    const found = messages(input({ events: systemGrant, catalogs: { auth } }));
+
+    expect(found).toHaveLength(1);
+    // 入口の文は、固定の前後(場所・根拠の欄・「入口のうち」・結びの括弧)を一字一句で見て、間に並ぶ入口の名前は要素で見る。
+    expect(found[0]).toMatch(/^遷移 membership\.auto_activate\(by: system\) は、内部実行が役 member の根拠の欄 member\.state\(claim\)を書く形ですが、入口のうち /u);
+    expect(found[0]?.endsWith(untracedTail)).toBe(true);
+    expect(found[0]).toContain('guest_any');
+    expect(found[0]).not.toContain('guest_ok');
+  });
+
+  it('追えない入口だけ(条件の無い行 1 本)でも、その行を名指して止まる', () => {
+    const auth = authFlow({ branches: [unconditioned] });
+    const found = messages(input({ events: systemGrant, catalogs: { auth } }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('入口のうち');
+    expect(found[0]).toContain('guest_any');
+  });
+
+  it('条件つきの行だけが runs に持つなら通る', () => {
+    const auth = authFlow({ branches: [conditioned] });
+
+    expect(messages(input({ events: systemGrant, catalogs: { auth } }))).toEqual([]);
+  });
+
+  it('due_from の無い job と受信の emits の両方が起こすと、その job を名指して止まり、追える受信は並べない', () => {
+    const jobs = jobCatalog([scheduledJob('scan', { fires: OP })]);
+    const found = messages(input({ events: systemGrant, catalogs: { jobs, external: hook(OP) } }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('走査 scan');
+    expect(found[0]).toContain('due_from');
+    expect(found[0]).not.toContain('受信 hook');
+  });
+
+  it('due_from つきの job と受信の emits の両方なら通る', () => {
+    const jobs = jobCatalog([scheduledJob('scan', { fires: OP, dueFrom: 'member.created_at' })]);
+
+    expect(messages(input({ events: systemGrant, catalogs: { jobs, external: hook(OP) } }))).toEqual([]);
+  });
+
+  it('追えない入口の指摘は、直し方に入口ごとの直しを書く', () => {
+    const auth = authFlow({ branches: [conditioned, unconditioned] });
+    const jobs = jobCatalog([scheduledJob('scan', { fires: OP })]);
+    const byRow = verifyGroundWriters(input({ events: systemGrant, catalogs: { auth } })).findings;
+    const byJob = verifyGroundWriters(input({ events: systemGrant, catalogs: { jobs, external: hook(OP) } })).findings;
+
+    expect(byRow).toHaveLength(1);
+    expect(byJob).toHaveLength(1);
+    expect(byRow[0]?.suggestion).toContain('主語以外の軸の条件を足す');
+    expect(byJob[0]?.suggestion).toContain('due_from を宣言する');
+  });
+
+  it('追えない入口は経路ごとに 1 件で、全部並べる(入口ごとに件数を増やさず、追える受信は並べない)', () => {
+    const auth = authFlow({ branches: [authBranch('guest_a', { values: { member: 'guest' }, runs: [OP] }), authBranch('guest_b', { values: { member: 'guest' }, runs: [OP] })] });
+    const jobs = jobCatalog([scheduledJob('scan', { fires: OP })]);
+    const found = messages(input({ events: systemGrant, catalogs: { auth, jobs, external: hook(OP) } }));
+
+    expect(found).toHaveLength(1);
+    for (const name of ['guest_a', 'guest_b', '走査 scan']) expect(found[0]).toContain(name);
+    expect(found[0]).not.toContain('受信 hook');
+  });
+
+  describe('編集の規則は、追える入口を持つ遷移の入口を今までどおり借りる', () => {
+    const thingWithMachine = (events: readonly EventDef[], catalogs: Partial<TraceCatalogs>): GroundWritersInput => {
+      const base = input({ thingAccess: { writes: [write('system', ['owner_id'])] }, catalogs });
+      const thing = base.model.aggregates.get('thing') as AggregateSpecs;
+      const aggregates = new Map(base.model.aggregates);
+      aggregates.set('thing', { ...thing, stateMachines: [machine('thing_flow', { states: ['guest'], initial: 'guest', events })] });
+      return { ...base, model: { ...base.model, aggregates } };
+    };
+
+    it('借りる先の遷移に追えない入口が混じっても、借りる側は通り、その遷移自身が名指される', () => {
+      const assign = [event('assign', { from: ['guest'], to: 'guest', by: ['system'], recordsActor: ['owner_id'] })];
+      const auth = authFlow({
+        branches: [authBranch('row_ok', { values: { member: 'guest', guild: 'joined' }, runs: ['thing_flow.assign'] }), authBranch('row_any', { values: { member: 'guest' }, runs: ['thing_flow.assign'] })],
+      });
+      const found = messages(thingWithMachine(assign, { auth }));
+
+      expect(found).toHaveLength(1);
+      expect(found[0]).toContain('遷移 thing_flow.assign(by: system)');
+      expect(found[0]).toContain('thing.owner_id');
+      expect(found[0]).toContain('row_any');
+      expect(found[0]).not.toContain('writes[0]');
+    });
+  });
+
+  it('入口の材料が阻害のとき、追えない入口が見えれば error、見えている入口がどれも追えるなら見ていない書き込みに回す', () => {
+    const untraced = verifyGroundWriters(input({ events: systemGrant, catalogs: { auth: authFlow({ branches: [unconditioned] }) }, blockedSources: ['external'] }));
+    const traced = verifyGroundWriters(input({ events: systemGrant, catalogs: { auth: authFlow({ branches: [conditioned] }) }, blockedSources: ['external'] }));
+
+    expect(untraced.findings).toHaveLength(1);
+    expect(untraced.withheld).toEqual([]);
+    expect(traced.findings).toEqual([]);
+    expect(traced.withheld).toEqual([expect.stringContaining(OP)]);
+  });
+});
+
+describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (4))', () => {
+  const MIRROR_ROLES: readonly RoleDef[] = [
+    role('anonymous'),
+    { ...role('member'), implies: ['anonymous'] },
+    role('staff', undefined, ['member']),
+    role('system'),
+    role('copy_owner', 'copy.owner_id == actor.id', ['member']),
+  ];
+  /** 写しの集約 1 つ(役の根拠の欄 owner_id。access は引数)。 */
+  function mirrorAggregate(name: string, extraFields: readonly FieldDef[], creates: readonly CreateRule[] | 'no_access'): AggregateSpecs {
+    return aggregate(name, {
+      entity: { ...entitySpec(name, { fields: [field('id', { kind: 'uuid' }, { auto: true }), field('owner_id', { kind: 'ref', entity: 'member' }, { required: true }), ...extraFields] }), mirror: true },
+      ...(creates === 'no_access' ? {} : { access: accessSpec(name, { creates }) }),
+    });
+  }
+  /** 遷移の effect(snapshot が写す先の列は引数)。 */
+  function snapshotEffect(on: string, to: string, fields: readonly string[]): EffectDef {
+    return {
+      ...effect(on, []),
+      snapshot: { to, fields: fields.map((target) => ({ from: `source.${target}`, to: target, location: loc('docs/specs/domain/source/states.md', `snapshot.${to}.${target}`) })), location: loc('docs/specs/domain/source/states.md', `effects.${on}.${to}.snapshot`) },
+    };
+  }
+  /** 写しを作る遷移を持つ集約 source と、写し copy(役の根拠の欄 owner_id)の小さな world。 */
+  function mirrorWorld(opts: {
+    readonly copyCreates?: readonly CreateRule[] | 'no_access';
+    readonly snapshotFields?: readonly string[];
+    readonly snapshotOn?: readonly string[];
+    readonly ownerRole?: boolean;
+    readonly claim?: boolean;
+    readonly second?: boolean;
+    readonly catalogs?: Partial<TraceCatalogs>;
+    readonly blockedSources?: readonly string[];
+  } = {}): GroundWritersInput {
+    const snapshotOn = opts.snapshotOn ?? ['publish'];
+    const snapshotFields = opts.snapshotFields ?? ['owner_id'];
+    const effects: EffectDef[] = [
+      ...['publish', 'republish'].map((on) => (snapshotOn.includes(on) ? snapshotEffect(on, 'copy', snapshotFields) : effect(on, []))),
+      ...(opts.second === true ? [snapshotEffect('publish', 'archive', ['owner_id'])] : []),
+    ];
+    const source = aggregate('source', {
+      entity: entitySpec('source', { fields: [field('id', { kind: 'uuid' }, { auto: true }), field('owner_id', { kind: 'ref', entity: 'member' })] }),
+      stateMachines: [
+        machine('source_flow', {
+          states: ['draft', 'published'],
+          initial: 'draft',
+          events: [event('publish', { from: ['draft'], to: 'published', by: ['staff'] }), event('republish', { from: ['published'], to: 'published', by: ['staff'] })],
+          effects,
+        }),
+      ],
+      access: accessSpec('source'),
+    });
+    const member = aggregate('member', {
+      entity: entitySpec('member', { fields: [field('id', { kind: 'uuid' }, { auto: true }), field('tenant_id', { kind: 'uuid' }, { session: true })] }),
+      access: accessSpec('member'),
+    });
+    const copy = mirrorAggregate('copy', opts.claim === true ? [field('is_active', { kind: 'boolean' }, { required: true })] : [], opts.copyCreates ?? [create('system')]);
+    const archive = mirrorAggregate('archive', [], [create('system')]);
+    const extraRoles: RoleDef[] = [
+      ...(opts.claim === true ? [{ ...role('copy_staff'), claim: 'copy.is_active' } as RoleDef] : []),
+      ...(opts.second === true ? [role('archive_owner', 'archive.owner_id == actor.id', ['member'])] : []),
+    ];
+    const roles = [...MIRROR_ROLES.filter((candidate) => opts.ownerRole !== false || candidate.id !== 'copy_owner'), ...extraRoles];
+    return {
+      model: specModel([source, member, copy, ...(opts.second === true ? [archive] : [])], roleSpec(roles)),
+      actions: undefined,
+      dataTables: opts.catalogs?.dataTables,
+      catalogs: { auth: undefined, external: undefined, jobs: undefined, dataTables: undefined, ...opts.catalogs },
+      blockedSources: opts.blockedSources ?? [],
+    };
+  }
+  const publishFinding =
+    '遷移 source_flow.publish の effects[].snapshot が作る写し copy は、役の根拠の欄(copy.owner_id)を持ちます。R2 は snapshot の入口(この遷移を起こす発火元)をまだ確かめないので、この形を未対応として止めます' +
+    '(ほかに追える入口があっても、snapshot がその欄に値を写さなくても通しません)';
+  /** 全文は 1 本だけで固定し、ほかは要素(遷移・写し・欄・「未対応」)と件数で見る。 */
+  function expectUnsupported(found: readonly string[], event = 'source_flow.publish', mirror = 'copy'): void {
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(event);
+    expect(found[0]).toContain(`写し ${mirror} は`);
+    expect(found[0]).toContain(`${mirror}.owner_id`);
+    expect(found[0]).toContain('未対応');
+  }
+
+  it('役の根拠の欄を持つ写しを snapshot が作ると、遷移と写しを名指して 1 件止まる', () => {
+    expect(messages(mirrorWorld())).toEqual([publishFinding]);
+  });
+
+  it('creates に規則の無い写しでも止まる', () => {
+    expectUnsupported(messages(mirrorWorld({ copyCreates: [] })));
+  });
+
+  it('access_spec の無い写しでも止まる', () => {
+    expectUnsupported(messages(mirrorWorld({ copyCreates: 'no_access' })));
+  });
+
+  it('写しの表が受信の記録の表を兼ねても止まる', () => {
+    const dataTables = dataTableModel([dataTable('copies', { entity: 'copy' })]);
+    const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'source_flow.publish', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-copies' })]);
+
+    expectUnsupported(messages(mirrorWorld({ catalogs: { dataTables, external } })));
+  });
+
+  it('snapshot が根拠の欄に値を写さなくても止まる', () => {
+    expectUnsupported(messages(mirrorWorld({ snapshotFields: [] })));
+  });
+
+  it('2 つの遷移が同じ写しを作ると、組ごとに 1 件ずつ止まる', () => {
+    const found = messages(mirrorWorld({ snapshotOn: ['publish', 'republish'] }));
+
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain('source_flow.publish');
+    expect(found[1]).toContain('source_flow.republish');
+    for (const line of found) expect(line).toContain('写し copy は');
+  });
+
+  it('1 つの遷移が 2 つの写しを作ると、組ごとに 1 件ずつ止まる', () => {
+    const found = messages(mirrorWorld({ second: true }));
+
+    expect(found).toHaveLength(2);
+    for (const line of found) expect(line).toContain('source_flow.publish');
+    expect(found.some((line) => line.includes('写し copy は') && line.includes('copy.owner_id'))).toBe(true);
+    expect(found.some((line) => line.includes('写し archive は') && line.includes('archive.owner_id'))).toBe(true);
+  });
+
+  it('claim の根拠の欄を持つ写し(既定値が役を立てる形)も、snapshot の未対応 1 件に置き換わり、初期値の経路の指摘は出ない', () => {
+    const dataTables = dataTableModel([dataTable('copies', { entity: 'copy', defaults: { is_active: 'true' } })]);
+    const found = messages(mirrorWorld({ ownerRole: false, claim: true, catalogs: { dataTables } }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('source_flow.publish');
+    expect(found[0]).toContain('写し copy は');
+    expect(found[0]).toContain('copy.is_active');
+    expect(found[0]).toContain('未対応');
+    expect(found[0]).not.toContain('既定値');
+  });
+
+  it('入力に阻害があっても、写しの未対応は見ていない書き込みに回さず error で出す', () => {
+    const run = verifyGroundWriters(mirrorWorld({ blockedSources: ['auth', 'external', 'jobs'] }));
+
+    expect(run.withheld).toEqual([]);
+    expectUnsupported(run.findings.map((finding) => finding.message));
+  });
+
+  it('役の根拠の欄を持たない写しは対象にならない', () => {
+    expect(messages(mirrorWorld({ ownerRole: false }))).toEqual([]);
+  });
+
+  it('snapshot を外すと抑制は残らず、写しの作成の経路は通常の入口の検査で名指される', () => {
+    const found = messages(mirrorWorld({ snapshotOn: [] }));
+
+    expect(found).toEqual([expect.stringContaining('copy の creates[0](by: system)')]);
+    expect(found[0]).toContain('copy.owner_id');
+    expect(found[0]).not.toContain('effects[].snapshot');
   });
 });

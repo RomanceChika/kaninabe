@@ -1,0 +1,3 @@
+version	fixed_in	reason
+0.1.15	0.1.16	the decision of a runner: manual operation was compared with the RPC that the naming convention finds, not with the RPC the operation calls
+0.1.17	0.1.18	after generate, verify reported A12 on the generated lint wiring test, which carried no @spec / @tc annotation

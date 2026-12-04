@@ -10,6 +10,8 @@ read_first:
   - "PRIN-0012"
   - "docs/rules/process/common/development-flow.md の「全体の手順・流れ（概要）」"
   - "docs/rules/process/common/development-flow.md の「product: 仕様の PR と、test と実装の PR」の「pin の PR は別の種類である。」"
+  - "docs/rules/process/common/development-flow.md の「framework: 規約と test が先、code があと」の「版を上げる PR の本文。」"
+  - "docs/rules/process/common/development-flow.md の「framework: 規約と test が先、code があと」の「欠陥のある版の台帳。」"
   - "docs/rules/process/common/development-flow.md の「基準の commit の記録」"
   - "docs/rules/process/common/development-flow.md の「変更の種類と検査(product)」"
   - "README.md の「Using the packages in a product」の「Updating the framework afterwards.」"
@@ -19,8 +21,15 @@ steps:
     done_when:
       - command: "git submodule status"
         expect: "framework の submodule の行の sha が、選んだ tag の commit の sha である。行の頭に記号(+ や -)が無く、括弧の中が選んだ tag の名前(v と版)そのものである(tag からの距離の付いた名前ではない)"
+      - command: "cut -f1 defective-versions.tsv"
+        expect: "選んだ版が出ない(選んだ tag の木の台帳に、その版が欠陥のある版として載っていない)。選んだ tag の木にこの file が無い(台帳より古い版の)ときは、framework の dev の先頭の defective-versions.tsv で同じことを確かめる"
     stop_if:
+      - "選んだ版が defective-versions.tsv に載っている(その行の fixed_in 以降の版を選び直す)"
       - "動かしたい commit に tag が無い(framework の直しを pin する必要があれば、framework の側で version を上げる PR が先である)"
+  - id: read-actions
+    do: "いまの pin の次の版から、新しく pin する版までの各版について、version を上げた PR の本文の ## Action for a product を読み、product がすることを版ごとに並べて PR の本文に書く。その節の無い古い版の PR は「節なし」と書いて先へ進む(過去の版の PR を遡って直さない)。"
+    done_when:
+      - artifact: "pr-section:## Procedure"
   - id: setup
     do: "framework の folder の依存を入れ直し、framework の package を使う product では、product の依存を lockfile から入れる(npm install ではなく npm ci)。framework の package.json(依存か peer の範囲)が変わった版では、先に、変わった package ごとに product の lockfile を書き直してから入れる(README の手順の 3)。"
     done_when:
@@ -69,8 +78,8 @@ stop_conditions:
   - "新しい版で増えた検査や変わった検査に従うために、product の仕様の意味の判断が要る(仕様の意味の判断は product の持ち主のものであり、この PR の中で決めない)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(move-pin)と、段ごとの結果を書く: pin した tag の名前と commit の sha、変更した path の種類、generate と verify の結果、rewrite-spec の道具の出力の要点(仕様の木に差分が無かったときはその旨)、最小の修正の範囲、proof の run の URL。"
-note: "framework の path は framework の根からの相対で書いてあり、product では pin した folder の名前(kaninabe/)を前に付けて読む(たとえば node kaninabe/bin/kaninabe.mjs setup)。basis-paths.tsv は product の根の file なので、前に付けない。"
+  - "## Procedure に、この playbook の名前(move-pin)と、段ごとの結果を書く: pin した tag の名前と commit の sha、defective-versions.tsv を確かめた結果、read-actions の版ごとのすることの一覧(節の無い版は「節なし」)、変更した path の種類、generate と verify の結果、rewrite-spec の道具の出力の要点(仕様の木に差分が無かったときはその旨)、最小の修正の範囲、proof の run の URL。"
+note: "framework の path は framework の根からの相対で書いてあり、product では pin した folder の名前(kaninabe/)を前に付けて読む(たとえば node kaninabe/bin/kaninabe.mjs setup)。basis-paths.tsv は product の根の file なので、前に付けない。defective-versions.tsv は framework の根の file なので、product では kaninabe/defective-versions.tsv である。"
 ---
 
 # pin を動かす — product を新しい版に追従させる

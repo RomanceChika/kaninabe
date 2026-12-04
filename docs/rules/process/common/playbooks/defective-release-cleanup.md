@@ -3,7 +3,7 @@ doc_type: process
 scope: common
 norms: [PRIN-0012]
 decisions: [ADR-0022]
-purpose: "欠陥のある framework の版(tag)を、tag を消さず動かさずに残したまま、通常の経路で直した版に置き換え、その欠陥がすり抜けた種類を捕まえる検査を一番早い段に足す。"
+purpose: "欠陥のある framework の版(tag)を、tag を消さず動かさずに残したまま、欠陥を持つ版を全部特定して台帳と直した版の PR で利用者に知らせ、通常の経路で直した版に置き換え、その欠陥がすり抜けた種類を捕まえる検査を一番早い段に足す。"
 applies_when:
   - "欠陥のある release の後始末をする"
 read_first:
@@ -11,6 +11,8 @@ read_first:
   - "docs/rules/process/common/development-flow.md の「原則」"
   - "docs/rules/process/common/development-flow.md の「全体の手順・流れ（概要）」"
   - "docs/rules/process/common/development-flow.md の「framework: 規約と test が先、code があと」"
+  - "docs/rules/process/common/development-flow.md の「framework: 規約と test が先、code があと」の「版を上げる PR の本文。」"
+  - "docs/rules/process/common/development-flow.md の「framework: 規約と test が先、code があと」の「欠陥のある版の台帳。」"
   - "docs/rules/process/common/development-flow.md の「speed」"
   - "AGENTS.md の「push の前の関門(public)」"
   - ".github/workflows/tag.yml"
@@ -22,11 +24,24 @@ steps:
         expect: "書き留めた sha の行が出る(tag が残っていて、指す commit が変わっていない)"
     stop_if:
       - "後始末に tag の削除・移動・付け直し、または dev の履歴の書き換えが要るように見える"
+  - id: range
+    do: "欠陥を入れた commit を特定し、その commit を含む tag を全部挙げる。挙がった tag の版が、欠陥を持つ版の全部である。"
+    done_when:
+      - command: "git tag --contains <欠陥を入れた commit の sha>"
+        expect: "欠陥を持つ版の tag が全部出る。出た一覧を、record の段で台帳に載せる版の一覧として書き留める"
+    stop_if:
+      - "欠陥を入れた commit を特定できない"
   - id: fix
     do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。急ぎでも経路は同じにし、近道を作らない。"
     done_when:
       - artifact: "url:{直しと version を上げる変更を含む PR。merge 済み}"
       - artifact: "pr-section:## Review"
+  - id: record
+    do: "fix の段の PR で、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足す。直した版の PR の本文の ## Action for a product に、飛ばす版を書く。利用者に知らせる先は、この台帳とこの節の 2 つだけである。"
+    done_when:
+      - command: "cut -f1,2 defective-versions.tsv"
+        expect: "range の段で挙げた版が全部、直した版を fixed_in として出る"
+      - artifact: "pr-section:## Action for a product"
   - id: catch-class
     do: "欠陥がどの段をすり抜けたかを特定し、その種類を捕まえられた一番早い段に検査を足す。足すのは、直すのと同じ PR か、その直後の PR である。product に依らない種類なら、題材を足して framework の側で閉じる。検査を足せない種類は known gaps に書く。"
     done_when:
@@ -42,7 +57,7 @@ stop_conditions:
   - "欠陥のある release が product の release(main に入った commit)である。この playbook が覆うのは framework の版だけで、product の release の後始末には書かれた手順が無い(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(defective-release-cleanup)と、段ごとの結果を書く: 欠陥のある版の tag の名前と sha(残っていること)、直した PR の URL と直した版、すり抜けた段と検査を足した段(または known gaps の番号)、直した版の tag の名前と sha。"
+  - "## Procedure に、この playbook の名前(defective-release-cleanup)と、段ごとの結果を書く: 欠陥のある版の tag の名前と sha(残っていること)、欠陥を入れた commit と欠陥を持つ版の一覧、defective-versions.tsv に足した行と ## Action for a product に書いた飛ばす版、直した PR の URL と直した版、すり抜けた段と検査を足した段(または known gaps の番号)、直した版の tag の名前と sha。"
 ---
 
 # 欠陥のある release の後始末をする

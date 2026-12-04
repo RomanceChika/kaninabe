@@ -53,6 +53,7 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 | required-contexts | value | gate | `scripts/required-contexts.tsv` | yes | public |  | no | ruleset が求めてよい check の名前と、それを定める workflow。関門は base から読む |
 | privileged-workflows | value | gate | `scripts/privileged-workflows.tsv` | yes | public |  | no | 特権の event で動く workflow の閉じた一覧。関門は base から読む |
 | basis-paths | value | gate | `basis-paths.tsv` | yes | public |  | no | path を基準・生成物・実装に分ける一覧。関門は base から読む |
+| migration-renames | value | gate | `supabase/migration-renames.tsv` | no | public |  | no | まだどの永続環境にも当てていない migration の振り直し(改名・削除)の宣言の表。置き場は migration の置き場と同じ親の直下(製品は `product.md` の宣言から引く)。無ければ何も許さない。関門(C23)は比較先の版から読む |
 | scan-exclusions | value | scan | `scripts/scan-exclusions.tsv` | yes | public |  | no | 走査から外す file の名指しの一覧 |
 | defective-versions | value | agent | `defective-versions.tsv` | yes | public |  | no | product が pin してはいけない版の台帳。framework の dev の先端から読む |
 | product-declaration | value | generator | `product.md` | yes | public |  | no | 製品の宣言(仕様・生成物の置き場、使う仕様の種類) |

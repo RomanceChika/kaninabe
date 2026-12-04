@@ -38,17 +38,17 @@ describe('executableSql', () => {
     expect(squash('create function f() returns void as $outer$ begin execute $inner$create table a (id int)$inner$; end $outer$; select 2;')).toContain("as '' ; select 2;");
   });
 
-  it('do ブロックの本文は実行されるので残す(`language` の指定があっても、タグつきでも)', () => {
-    expect(squash('do $$ begin create table a (id int); end $$;')).toContain('create table a (id int);');
-    expect(squash('do language plpgsql $x$ begin create table a (id int); end $x$;')).toContain('create table a (id int);');
+  it('do ブロックの本文も落とす(実行されるかは静的には決められない。`language` の指定があっても、タグつきでも)', () => {
+    expect(squash('do $$ begin create table a (id int); end $$;')).toBe("do '' ;");
+    expect(squash('do language plpgsql $x$ begin create table a (id int); end $x$;')).toBe("do language plpgsql '' ;");
+    expect(squash('do $$ begin if x then create table a (id int); end if; end $$; create table b (id int);')).toBe("do '' ; create table b (id int);");
   });
 
-  it('do ブロックの中でも、注釈と文字列は同じ読み方で落とす', () => {
-    const out = squash("do $$ begin -- create table a (id int);\n perform 'create table b (id int)'; end $$;");
-    expect(out).not.toContain('create table');
+  it('閉じていない do の本体も、後ろを全部落とす', () => {
+    expect(squash('select 1; do $$ begin create table a (id int);')).toBe("select 1; do ''");
   });
 
-  it('識別子の一部の `undo` は do ではない(後ろのドル引用は本文として落とす)', () => {
+  it('識別子の一部の `undo` の後ろのドル引用も本文として落とす', () => {
     expect(squash('select undo $$ create table a (id int) $$;')).toBe("select undo '' ;");
   });
 

@@ -118,9 +118,22 @@ describe('T29: 表の最初の作成より前に当たる生成 migration', () =
       stillLate("create function g() returns void language plpgsql as $body$ begin execute 'create table public.loans (id uuid)'; end $body$;");
     });
 
-    it('do ブロックの中の create table は migration を当てるときに実行されるので作成である', () => {
-      const early = files(['20260901000000_hand.sql', 'do $$ begin create table public.loans (id uuid); end $$;']);
+    it('do ブロックの中にしか無い create table は、無条件でも作成に数えない(block の中の文が実行されるかは静的には決められない)', () => {
+      stillLate('do $$ begin create table public.loans (id uuid); end $$;');
+      stillLate('do language plpgsql $x$ begin create table public.loans (id uuid); end $x$;');
+    });
+
+    it('do ブロックの中の分岐の中にしか無い create table も、作成に数えない', () => {
+      stillLate('do $$ begin if not exists (select 1 from pg_class where relname = \'loans\') then create table public.loans (id uuid); end if; end $$;');
+    });
+
+    it('最上位の create table は数える(陽性対照。逃げ道は create table を最上位に書くこと)', () => {
+      const early = files(['20260901000000_hand.sql', 'do $$ begin perform 1; end $$;\ncreate table public.loans (id uuid);']);
       expect(verify({ ...lateInput, files: early })).toEqual([]);
+    });
+
+    it('閉じていない dollar-quote が do の本体でも、後ろを読まない', () => {
+      stillLate('do $$ begin perform 1; create table public.loans (id uuid);');
     });
 
     it('文字列の中の `--` が、同じ行の本物の create table を消さない', () => {

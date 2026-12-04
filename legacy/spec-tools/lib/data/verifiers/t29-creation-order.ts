@@ -19,6 +19,7 @@
  *
  * 表の最初の作成は、宣言した `ddl_migration` と、**migration の置き場に既にあるファイルの本文のうち `create table` がその表を作るもの**の、辞書順で最も早いものである。
  * 手書きの migration が表を先に作ってきた歴史のある製品は、その手書きのファイルが最初の作成になるので、生成 migration の番号は自由に選べる。
+ * 本文が表を作ると認めるのは、実際に実行される部分だけである(注釈・文字列・関数の本文の中の `create table` は根拠にしない。`do` ブロックは当てるときに実行されるので根拠にする。`sql/executable-sql.ts`)。
  * 作成が宣言にも本文にも見つからない表(作成の経路を読めない)は判定しない。
  *
  * ## 見ないもの
@@ -41,6 +42,7 @@ import type { SpecModel } from '../../model/types.js';
 import type { UsecaseSpecModel } from '../../model/usecase/types.js';
 import type { PlatformProfile } from '../../model/product/platform-profile.js';
 import { findEntitySpec } from '../../semantics/domain-lookup.js';
+import { executableSql } from '../../sql/executable-sql.js';
 import { helperTables, policyTables, referenceTriggerTables, viewTables, type NamingContext } from './t29-named-tables.js';
 
 /** この検証器の ID。 */
@@ -83,11 +85,6 @@ interface Dependent {
 interface Creation {
   readonly migration: string;
   readonly by: string;
-}
-
-/** SQL のコメントを空白にする(コメントの中の `create table` を数えない)。 */
-function withoutComments(sql: string): string {
-  return sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
 }
 
 /** その本文が `public` の表 `table` を作るか(`create table [if not exists] [public.]{表}`。引用符つきも読む)。 */
@@ -162,7 +159,7 @@ function firstCreations(tables: readonly string[], dataTables: DataTableSpecMode
   for (const name of tables) {
     const candidates: Creation[] = [
       ...(dataTables.tables.find((table) => table.table === name)?.ddlMigration === undefined ? [] : [{ migration: dataTables.tables.find((table) => table.table === name)?.ddlMigration ?? '', by: 'ddl_migration の宣言' }]),
-      ...files.filter((file) => createsTable(withoutComments(file.text), name)).map((file) => ({ migration: file.name, by: '置き場のファイルの本文' })),
+      ...files.filter((file) => createsTable(executableSql(file.text), name)).map((file) => ({ migration: file.name, by: '置き場のファイルの本文' })),
     ];
     const first = candidates.sort((a, b) => (a.migration < b.migration ? -1 : a.migration > b.migration ? 1 : 0))[0];
     if (first !== undefined) result.set(name, first);

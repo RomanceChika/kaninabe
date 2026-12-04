@@ -92,12 +92,14 @@ function byName(a: string, b: string): number {
  *
  * @param baseFiles 基点のコミットに存在した migration(パス)
  * @param addedFiles この変更が足した migration(パス)
+ * @param beforeTailAllowed 「末尾より前」だけを免除するファイル(改名の台帳の新しい名。列に入らない)
  * @returns 破れの一覧(ファイル名順)
  */
 export function numberingViolations(
   baseFiles: readonly string[],
   addedFiles: readonly string[],
   roots: ProductRoots,
+  beforeTailAllowed: ReadonlySet<string> = new Set(),
 ): NumberingViolation[] {
   const added = [...new Set(addedFiles.filter((file) => isMigration(file, roots)))].sort(byName);
   const violations: NumberingViolation[] = [];
@@ -111,7 +113,12 @@ export function numberingViolations(
     }
     const tailSequence = tail === undefined ? null : sequenceOf(tail);
     if (tail !== undefined && tailSequence !== null) {
-      if (byName(file, tail) <= 0) violations.push({ file, kind: '末尾より前', tail });
+      if (byName(file, tail) <= 0) {
+        // 台帳が名指したファイルだけは「末尾より前」を免除する。免除したファイルは列に入らない(末尾を後ろへ動かさない)ので、
+        // 後に続く追加は引き続き基点の末尾と比べられる。免除は辞書順の判定だけで、名前の形と連番の判定は上と下がそのまま掛ける。
+        if (beforeTailAllowed.has(file)) continue;
+        violations.push({ file, kind: '末尾より前', tail });
+      }
       else if (sequence <= tailSequence) violations.push({ file, kind: '連番の逆行', tail });
     }
     // 次の追加はこのファイルを末尾として見る(2 本以上足したときに互いの順序も見るため)。

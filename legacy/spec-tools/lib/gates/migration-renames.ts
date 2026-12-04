@@ -271,8 +271,9 @@ export function judgeMigrations(input: JudgeInput): JudgeResult {
   );
   const numbering = numberingViolations(
     baseFiles,
-    addedPaths(changes).filter((file) => !ledger.exemptNew.has(file)),
+    addedPaths(changes),
     input.roots,
+    ledger.exemptNew,
   );
   const lines = [
     ...formatViolations(frozen, input.base),

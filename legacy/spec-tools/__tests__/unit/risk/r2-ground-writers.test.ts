@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { verifyGroundWriters, type GroundWritersInput } from '../../../lib/risk/verifiers/r2-ground-writers.js';
 import type { AccessSpec, AggregateSpecs, CreateRule, EffectDef, EventDef, FieldDef, RoleDef, SelfAssignDecl, SpecModel } from '../../../lib/model/types.js';
 import type { ActionSpecModel } from '../../../lib/model/trace/types.js';
+import type { IntegrationDecl } from '../../../lib/model/external/types.js';
 import type { TraceCatalogs } from '../../../lib/risk/verifiers/r2-trace.js';
 import {
   accessSpec,
@@ -640,6 +641,28 @@ describe('R2 内部実行の入口は入口ごとに判定する(ADR-0024 D4)', 
     expect(byJob[0]?.suggestion).toContain('due_from を宣言する');
   });
 
+  it('入口の材料が阻害されていて見える入口が 0 本なら、判定を出さず見ていない書き込みに回す', () => {
+    const run = verifyGroundWriters(input({ events: systemGrant, catalogs: {}, blockedSources: ['auth'] }));
+
+    expect(run.findings).toEqual([]);
+    expect(run.withheld).toEqual([expect.stringContaining(OP)]);
+  });
+
+  it('入口の材料が全部読めていて入口が 0 本なら、今までどおり「誰の指示で書くのかが追えない」の error', () => {
+    const found = messages(input({ events: systemGrant, catalogs: {} }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('誰の指示で書くのかが仕様から追えません');
+  });
+
+  it('outbound の連携は emits を持っても入口に数えない(inbound だけ)', () => {
+    const outbound = { ...integration('hook', {}), emits: OP } as unknown as IntegrationDecl;
+    const found = messages(input({ events: systemGrant, catalogs: { external: externalCatalog([outbound]) } }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('誰の指示で書くのかが仕様から追えません');
+  });
+
   it('追えない入口は経路ごとに 1 件で、全部並べる(入口ごとに件数を増やさず、追える受信は並べない)', () => {
     const auth = authFlow({ branches: [authBranch('guest_a', { values: { member: 'guest' }, runs: [OP] }), authBranch('guest_b', { values: { member: 'guest' }, runs: [OP] })] });
     const jobs = jobCatalog([scheduledJob('scan', { fires: OP })]);
@@ -694,10 +717,10 @@ describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (
     role('copy_owner', 'copy.owner_id == actor.id', ['member']),
   ];
   /** 写しの集約 1 つ(役の根拠の欄 owner_id。access は引数)。 */
-  function mirrorAggregate(name: string, extraFields: readonly FieldDef[], creates: readonly CreateRule[] | 'no_access'): AggregateSpecs {
+  function mirrorAggregate(name: string, extraFields: readonly FieldDef[], creates: readonly CreateRule[] | 'no_access', more: { readonly writes?: AccessSpec['writes']; readonly mirror?: boolean } = {}): AggregateSpecs {
     return aggregate(name, {
-      entity: { ...entitySpec(name, { fields: [field('id', { kind: 'uuid' }, { auto: true }), field('owner_id', { kind: 'ref', entity: 'member' }, { required: true }), ...extraFields] }), mirror: true },
-      ...(creates === 'no_access' ? {} : { access: accessSpec(name, { creates }) }),
+      entity: { ...entitySpec(name, { fields: [field('id', { kind: 'uuid' }, { auto: true }), field('owner_id', { kind: 'ref', entity: 'member' }, { required: true }), ...extraFields] }), ...(more.mirror === false ? {} : { mirror: true }) },
+      ...(creates === 'no_access' ? {} : { access: accessSpec(name, { creates, ...(more.writes === undefined ? {} : { writes: more.writes }) }) }),
     });
   }
   /** 遷移の effect(snapshot が写す先の列は引数)。 */
@@ -715,6 +738,12 @@ describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (
     readonly ownerRole?: boolean;
     readonly claim?: boolean;
     readonly second?: boolean;
+    /** 写しの writes に by: system の行を足す。 */
+    readonly copyWrites?: boolean;
+    /** false なら写像先の集約に mirror: true を宣言しない。 */
+    readonly mirror?: boolean;
+    /** 別の集約 other の作成(by: system)が computes で写しの欄を書く。 */
+    readonly otherCreate?: boolean;
     readonly catalogs?: Partial<TraceCatalogs>;
     readonly blockedSources?: readonly string[];
   } = {}): GroundWritersInput {
@@ -740,7 +769,8 @@ describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (
       entity: entitySpec('member', { fields: [field('id', { kind: 'uuid' }, { auto: true }), field('tenant_id', { kind: 'uuid' }, { session: true })] }),
       access: accessSpec('member'),
     });
-    const copy = mirrorAggregate('copy', opts.claim === true ? [field('is_active', { kind: 'boolean' }, { required: true })] : [], opts.copyCreates ?? [create('system')]);
+    const copy = mirrorAggregate('copy', opts.claim === true ? [field('is_active', { kind: 'boolean' }, { required: true })] : [], opts.copyCreates ?? [create('system')], { ...(opts.copyWrites === true ? { writes: [write('system', ['owner_id'])] } : {}), ...(opts.mirror === false ? { mirror: false } : {}) });
+    const other = aggregate('other', { entity: entitySpec('other', { fields: [field('id', { kind: 'uuid' }, { auto: true })] }), access: accessSpec('other', { creates: [create('system')] }) });
     const archive = mirrorAggregate('archive', [], [create('system')]);
     const extraRoles: RoleDef[] = [
       ...(opts.claim === true ? [{ ...role('copy_staff'), claim: 'copy.is_active' } as RoleDef] : []),
@@ -748,8 +778,8 @@ describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (
     ];
     const roles = [...MIRROR_ROLES.filter((candidate) => opts.ownerRole !== false || candidate.id !== 'copy_owner'), ...extraRoles];
     return {
-      model: specModel([source, member, copy, ...(opts.second === true ? [archive] : [])], roleSpec(roles)),
-      actions: undefined,
+      model: specModel([source, member, copy, ...(opts.second === true ? [archive] : []), ...(opts.otherCreate === true ? [other] : [])], roleSpec(roles)),
+      actions: opts.otherCreate === true ? actions(actionSpec({ handles: 'other.create', computes: { 'copy.owner_id': 'pickOwner' } })) : undefined,
       dataTables: opts.catalogs?.dataTables,
       catalogs: { auth: undefined, external: undefined, jobs: undefined, dataTables: undefined, ...opts.catalogs },
       blockedSources: opts.blockedSources ?? [],
@@ -817,7 +847,10 @@ describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (
     expect(found[0]).toContain('写し copy は');
     expect(found[0]).toContain('copy.is_active');
     expect(found[0]).toContain('未対応');
-    expect(found[0]).not.toContain('既定値');
+    // 抑制が効いていれば、初期値の経路(create_initial)の指摘は出ない。
+    const paths = verifyGroundWriters(mirrorWorld({ ownerRole: false, claim: true, catalogs: { dataTables } })).findings.map((finding) => finding.counterexample?.['path']);
+    expect(paths).not.toContain('create_initial');
+    expect(paths).not.toContain('create_system');
   });
 
   it('入力に阻害があっても、写しの未対応は見ていない書き込みに回さず error で出す', () => {
@@ -825,6 +858,29 @@ describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (
 
     expect(run.withheld).toEqual([]);
     expectUnsupported(run.findings.map((finding) => finding.message));
+  });
+
+  it('写しに追えない writes の by: system があると、写しの未対応に加えて、その writes は今までどおり名指される(作成の経路だけを抑制する)', () => {
+    const found = messages(mirrorWorld({ copyWrites: true }));
+
+    expect(found).toHaveLength(2);
+    expect(found.filter((line) => line.includes('未対応'))).toHaveLength(1);
+    expect(found.filter((line) => line.includes('copy の writes[0](by: system)'))).toHaveLength(1);
+  });
+
+  it('snapshot.to が mirror: true でない集約を指すなら、写しの未対応は出さず、作成の経路の error も抑制しない', () => {
+    const found = messages(mirrorWorld({ mirror: false }));
+
+    expect(found).toEqual([expect.stringContaining('copy の creates[0](by: system)')]);
+    expect(found[0]).toContain('copy.owner_id');
+  });
+
+  it('別の集約の作成が computes で写しの欄を書く経路は、写しの作成の経路ではないので抑制せず、作る側として名指される', () => {
+    const found = messages(mirrorWorld({ otherCreate: true }));
+
+    expect(found).toHaveLength(2);
+    expect(found.filter((line) => line.includes('未対応'))).toHaveLength(1);
+    expect(found.filter((line) => line.includes('other の creates[0](by: system)') && line.includes('copy.owner_id'))).toHaveLength(1);
   });
 
   it('役の根拠の欄を持たない写しは対象にならない', () => {

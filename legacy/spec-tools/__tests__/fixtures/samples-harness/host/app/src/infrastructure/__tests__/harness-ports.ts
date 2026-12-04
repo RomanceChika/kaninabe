@@ -6,7 +6,7 @@ import { writeSessionProfile } from '../supabase/session';
 import { connectPg, createRlsClient, resetDatabase, seedAuthUser, signIn, withPg } from './seed';
 
 /**
- * ハーネスに渡す**口の実装**(ADR-0013 の裏返し。設計メモ `runtime-package.md` §3-1)。
+ * ハーネスに渡す**口の実装**(ADR-0013 の裏返し)。
  *
  * 一致の証明と RLS のハーネス本体は `@kaninabe/runtime/testing/**` に住み、実 DB とセッションに触る手を
  * ここから受け取る。**この 1 ファイルだけが両側を知っている** —— パッケージは製品の接続層の型を

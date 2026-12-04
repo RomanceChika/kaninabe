@@ -68,6 +68,7 @@ import {
   type ReadableBody,
 } from './rpc-body-writes';
 import { actorBindProblems } from './actor-bind-check';
+import { missingEffectMarkers } from './effect-marker';
 import { resendInputProblems } from './resend-input-check';
 import { unscrubbedColumns } from './scrub-columns';
 
@@ -237,7 +238,7 @@ function scrubProblems(name: string, expected: RpcExpectation, body: ReadableBod
  * - 呼び出し: 本文の `api.f(…)` / `public.f(…)` と宣言（calls）が一致すること。宣言の無い呼び出しは、呼び先の書き込みが
  *   操作の属性に合流しないので「読めない」で赤にする
  * - 動的 SQL: `execute` は書き込み先が読めない。宣言（dynamic_sql）の無い `execute` は「読めない」で赤にする
- * - 効果の目印: realized_by でこの RPC を名指す効果 ID のリテラルが本文にあること（名指しが本当にその効果を実現しているか）。生成する遷移の RPC は除く
+ * - 効果の目印: realized_by でこの RPC を名指す効果 ID のリテラルが本文にあること（名指しが本当にその効果を実現しているか。手書きの本文だけ。`effect-marker.ts`）
  */
 function unreadableProblems(name: string, expected: RpcExpectation, body: ReadableBody): string[] {
   const problems: string[] = [];
@@ -253,15 +254,7 @@ function unreadableProblems(name: string, expected: RpcExpectation, body: Readab
     problems.push(`[読めない] ${name}: 本文が動的 SQL（execute）を使っていますが、data_table に dynamic_sql の宣言がありません（書き込み先を本文から読めない）`);
   }
   if (!dynamic && expected.dynamicSql) problems.push(`[余分] ${name}: dynamic_sql を宣言していますが、本文に execute がありません`);
-  // 遷移(transition)の RPC の本文は生成器が書き、効果は同じトランザクションの記録(イベント表への挿入)で実現する。
-  // 生成した本文に効果 ID のリテラルは出ないので、目印を要るのは手で書く本文(遷移以外の形)に限る。
-  const markerRequired = expected.shape !== 'transition';
-  for (const effect of expected.realizes.filter((item) => markerRequired && !hasLiteral(body, item))) {
-    problems.push(
-      `[不足] ${name}: realized_by でこの RPC を名指す効果 ${effect} の目印（'${effect}' のリテラル）が本文にありません` +
-        '（名指した RPC が本当にその効果を実現しているかを確かめられない）',
-    );
-  }
+  problems.push(...missingEffectMarkers(name, expected, (effect) => hasLiteral(body, effect)));
   return problems;
 }
 

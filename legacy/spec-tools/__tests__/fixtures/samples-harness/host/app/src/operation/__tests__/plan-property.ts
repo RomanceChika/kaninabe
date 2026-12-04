@@ -204,7 +204,7 @@ function rolesOf(
   }
   for (const claim of step.claimFacts) {
     const profile = options.actorClaims;
-    if (profile !== null && profile[claim.field as keyof SessionProfile] === true) roles.push(claim.role);
+    if (profile !== null && (profile as Readonly<Record<string, unknown>>)[claim.field] === true) roles.push(claim.role);
   }
   return roles;
 }

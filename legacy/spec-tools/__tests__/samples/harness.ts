@@ -497,7 +497,7 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
       typecheck:
         options.skipTypecheck === true || dependencyFindings.length > 0
           ? { ok: true, diagnostics: [] }
-          : typecheckGenerated(root, options.withoutStubs === true),
+          : typecheckGenerated(root, roots, options.withoutStubs === true),
       sql: checkSql(generatedFiles),
       vocabularyLeaks: HOST_IS_PRODUCT
         ? findVocabularyLeaks({
@@ -1123,6 +1123,8 @@ function tsconfigFor(root: string, everything: boolean): string {
         // 「宣言を 1 行足したら生成テストが型エラーになる」経路が誰にも踏まれないまま残る
         // (独立レビュー ⑳-4b ⑦)。
         'app/src/infrastructure/**/*.ts',
+        // 持ち込んだ支え(`samples-harness/host`)のうち、計画の試験の部品(実行器を呼ぶ手書きの部品)。
+        'app/src/operation/__tests__/*.ts',
         // **保存点の一致の証明も生成物である**(束 ⑳-5a2)。期待は実行器(`operation/_template`)、
         // 実測は実 DB(`infrastructure`)なので、置き場は配線の層である。呼び先のハーネス 4 本を
         // 写してつなぎ、実行器は本物への symlink で借りる。
@@ -1151,7 +1153,13 @@ function tsconfigFor(root: string, everything: boolean): string {
  * @param root 一時ツリーのルート
  * @returns 型エラーの有無と `tsc` の出力
  */
-function typecheckGenerated(root: string, everything: boolean): TypecheckResult {
+function typecheckGenerated(root: string, roots: ProductRoots, everything: boolean): TypecheckResult {
+  // 持ち込んだ支え(構造の突合のテストと部品・計画の試験の部品)も型検査に入れる(木にあるファイルは上書きしない)。
+  // 代用(stub)を置かない通し(`everything`)には入れない: 支えが読む `supabase/client`・`seed` はその代用が置くので、
+  // 代用の無い木では解けない(出す範囲を絞った通しの型検査がここで落ちた)。
+  if (!everything) {
+    cpSync(path.join(SAMPLES_HOST_ROOT, 'app/src'), path.join(root, sampleAppRoot(roots), 'src'), { recursive: true, force: false });
+  }
   const configPath = path.join(root, 'tsconfig.samples.json');
   writeFileSync(configPath, tsconfigFor(root, everything));
   // 型検査の道具は**自分のパッケージの `typescript`**(名前で解く。住所の綴りを持たない)。

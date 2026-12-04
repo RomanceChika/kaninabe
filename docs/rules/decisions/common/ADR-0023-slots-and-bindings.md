@@ -41,7 +41,7 @@ accepted (2026-12-04)
 
 ### 決定内容
 
-**D1 slot の台帳。** playbook・関門・生成器・走査が名指す、repository ごとに結ぶ役と値を **slot** と呼び、その全数を台帳 1 枚に載せる: [`docs/rules/process/common/slot-ledger.md`](../../process/common/slot-ledger.md)(playbook の台帳の隣)。列は `slot` / `kind`(`role`・`value`)/ `read_by`(`agent`・`gate`・`generator`・`scan`)/ `bound_in`(結ぶ場所)/ `required` / `sensitivity` / `constraint` である。台帳は唯一の索引で、結ぶ場所は読む者で分ける: agent が読む役は新しい `bindings.yaml`、関門が読むものは既存の TSV(base から読む性質を保つ)、生成器が読むものは `product.md`、走査は既存の git config・環境変数・secret。既存の口は形を変えずに行として載せる。
+**D1 slot の台帳。** playbook・関門・生成器・走査が名指す、repository ごとに結ぶ役と値を **slot** と呼び、その全数を台帳 1 枚に載せる: [`docs/rules/process/common/slot-ledger.md`](../../process/common/slot-ledger.md)(playbook の台帳の隣)。列は `slot` / `kind`(`role`・`value`)/ `read_by`(`agent`・`gate`・`generator`・`scan`)/ `bound_in`(結ぶ場所)/ `required` / `sensitivity` / `default` / `overridable` / `constraint` である。台帳は唯一の索引で、結ぶ場所は読む者で分ける: agent が読む役は新しい `bindings.yaml`、関門が読むものは既存の TSV(base から読む性質を保つ)、生成器が読むものは `product.md`、走査は既存の git config・環境変数・secret。既存の口は形を変えずに行として載せる。
 
 **D2 役の語彙。** 最初の役は 5 つである: `planner`・`implementer`・`reviewer-a`・`reviewer-b`・`owner`。reviewer は書き込まない(`writes: false`)。`reviewer-a` と `reviewer-b` は別の actor である。reviewer は依頼する側の結論を見せられずに読む(機械では見られないので、台帳の `constraint` に宣言し、決まりで守る)。
 
@@ -54,6 +54,10 @@ accepted (2026-12-04)
 - `secret`: 値を出力・log・PR に出さない。
 
 `private` と `secret` の契約は**環境変数だけ**である。commit される `bindings.yaml` には環境変数の名前(参照)だけを書き、値は実行する環境の環境変数から読む。手元の Mac・Linux、cloud の container、CI、後から増える agent のどれでも同じ形になり、どの開発環境からも等しく届く。値を環境変数に入れる方法(git が無視する `.env`、keychain、password manager の CLI、CI の secret)は環境の側の選択で、この契約の外である。手元だけの binding の file は作らない(環境ごとに置き場と読み方が割れるため)。
+
+**D4b 名前・見本・既定値。** 環境変数の名前は commit する(`bindings.yaml` の参照)。値は commit しない。`.env.example` は commit してよい file で、中身は `bindings.yaml` の `public` でない参照の名前と空の値(`NAME=`)だけであり、名前の集合は参照の集合と過不足なく一致する。参照が 1 つも無い repository は `.env.example` を置かない(空の file を作らない)。既定値を持てるのは `public` の slot だけで、slot の台帳の列 `default` に書く。`private` と `secret` の slot は既定値を持たない(既定値を台帳に書くと、値が commit されるため)。
+
+**D4c 手元での上書き。** slot の台帳の列 `overridable` が `yes` の slot は、手元でだけ、環境変数 `<env_prefix>BIND_<slot を大文字にし、- を _ にした名前>` で上書きできる。在れば、手元ではその値が commit された binding に勝つ。CI と関門は上書きを読まず、commit された binding だけで判定する。`reviewer-a`・`reviewer-b`・`owner` は `no` である(review の独立と記録は、commit された binding に対して約束するものだから)。`planner` と `implementer` は `yes` である。既存の口の行は `no` である(上書きの変数を読まない)。上書きした値にも slot の `constraint` が掛かる。上書きが有効なとき、binding を読むコマンドは警告を出し、PR の本文の `## Procedure` に上書きした slot の名前を書く(`private` と `secret` の値は書かない)。いまは決まりだけで、機械は見ない(読むコマンドは段階 5)。
 
 **D4a 複数の repository。** slot の台帳は framework に 1 つで(product では pin した版のもの)、binding は repository ごとである。1 台の機械に複数の repository があっても環境変数が衝突しないように、`bindings.yaml` の最上位に `env_prefix`(大文字・数字・`_` で、末尾が `_`)を必須で書き、`public` でない slot の参照は全部その prefix で始める。この repository の prefix は framework の名前から `KANINABE_` である。prefix の規則は `bindings.yaml` の参照にだけ掛け、既存の口(`SCAN_WORDS_FILE`・`SCAN_OWNER` など、prefix の無いいまの名前)はこの PR では変えない。
 
@@ -86,9 +90,10 @@ accepted (2026-12-04)
 2. 関門の記録の行の名前を役の名前に変える(script・product の template・test と一緒に)。
 3. PR の本文の末尾に書き込みの service が足す署名の bytes と、後段の選択を `product.md` の slot にする。
 4. product の側で `bindings.yaml` を pin した台帳と突き合わせるコマンド。
-5. いまの環境で、要る `private` と `secret` の slot の環境変数が欠けているかを、値を出さずに報告するコマンド。
+5. binding を読むコマンド(同じ PR): いまの環境で、要る `private` と `secret` の slot の環境変数が欠けているかを、値を出さずに報告する。`bindings.yaml` から `.env.example` を書き出す。slot の値を使うコマンドは、値が欠けていれば、欠けた名前だけを挙げて止まる(値は出さない)。手元の上書き(D4c)を読み、上書きが有効なら警告を出し、`## Procedure` に上書きした slot の名前があることを確かめる。
 6. 既存の口(走査の語の一覧と持ち主の名前の git config)を、環境変数だけの契約に寄せる(push の関門の変更と一緒に)。
 7. 複数の repository で同じ値を使うときの共有の既定(いまは repository ごとの prefix の名前で重ねて持つ)。
+8. `secret` の slot の値の取り方を選べるように広げる(`env` のほかに `oidc`。audience や provider のような公開してよい設定は `bindings.yaml` に書き、token は CI では OIDC で取り、手元では service の CLI の login か環境変数で取る)。この PR では key を足さない(使う slot が 1 つも無いものを schema に入れない)。実際に OIDC を使う service が出たときに、その service の対応を確かめてから key を足す。
 
 ### 適用範囲
 

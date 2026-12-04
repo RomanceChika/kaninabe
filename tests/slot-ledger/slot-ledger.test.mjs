@@ -21,7 +21,8 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const LEDGER = 'docs/rules/process/common/slot-ledger.md';
 const BINDINGS = 'bindings.yaml';
-const HEADER = ['slot', 'kind', 'read_by', 'bound_in', 'required', 'sensitivity', 'constraint'];
+const HEADER = ['slot', 'kind', 'read_by', 'bound_in', 'required', 'sensitivity', 'default', 'overridable', 'constraint'];
+const NOT_OVERRIDABLE = ['reviewer-a', 'reviewer-b', 'owner'];
 const KINDS = new Set(['role', 'value']);
 const READERS = new Set(['agent', 'gate', 'generator', 'scan']);
 const REQUIRED = new Set(['yes', 'no']);
@@ -54,8 +55,8 @@ function parseSlotLedger(text) {
   if (!separator || cells(separator).length !== HEADER.length || !cells(separator).every((c) => /^-+$/.test(c))) throw new Error('separator row missing');
   return rows.map((line) => {
     const c = cells(line);
-    const [slot, kind, readBy, boundIn, required, sensitivity, constraint] = c;
-    return { slot, kind, readBy, boundIn, required, sensitivity, constraint, cellCount: c.length, line };
+    const [slot, kind, readBy, boundIn, required, sensitivity, def, overridable, constraint] = c;
+    return { slot, kind, readBy, boundIn, required, sensitivity, def, overridable, constraint, cellCount: c.length, line };
   });
 }
 
@@ -96,6 +97,9 @@ function checkSlotLedger(rows, { tracked, readsConfig, readsEnv, readsSecret }) 
     if (!REQUIRED.has(r.required)) problems.push(`${at}: required must be yes or no`);
     if (!SENSITIVITY.has(r.sensitivity)) problems.push(`${at}: unknown sensitivity "${r.sensitivity}"`);
     if (!r.constraint) problems.push(`${at}: constraint is empty`);
+    if (r.def && r.sensitivity !== 'public') problems.push(`${at}: a ${r.sensitivity} slot has no default`);
+    if (!REQUIRED.has(r.overridable)) problems.push(`${at}: overridable must be yes or no`);
+    if (NOT_OVERRIDABLE.includes(r.slot) && r.overridable !== 'no') problems.push(`${at}: the reviewers and the owner are not overridable`);
     const places = parsePlaces(r.boundIn);
     if (places === null || places.length === 0) { problems.push(`${at}: bound_in must be code spans joined by ・ (a path, git config <key>, env <NAME> or secret <NAME>)`); continue; }
     if (r.kind === 'role' && (r.readBy !== 'agent' || places.length !== 1 || places[0].name !== BINDINGS)) problems.push(`${at}: a role is read by agent and bound in ${BINDINGS} only`);
@@ -196,6 +200,29 @@ function checkBindings(bindings, rows) {
   return problems;
 }
 
+/** The environment variable names that bindings.yaml refers to for slots that are not public. */
+function envReferences(bindings, rows) {
+  const bySlot = new Map(rows.map((r) => [r.slot, r]));
+  return Object.entries(bindings).filter(([k, v]) => bySlot.get(k)?.kind === 'value' && bySlot.get(k)?.sensitivity !== 'public' && typeof v === 'string').map(([, v]) => v).sort();
+}
+
+/** Checks `.env.example` (null when it does not exist) against the references: `NAME=` lines only, the same set of names. */
+function checkEnvExample(text, references) {
+  if (text === null) return references.length === 0 ? [] : ['.env.example is missing: it lists the names that bindings.yaml refers to'];
+  if (references.length === 0) return ['.env.example exists although bindings.yaml refers to no environment variable (do not keep an empty one)'];
+  const problems = [];
+  const names = [];
+  text.replace(/\n$/, '').split('\n').forEach((line, i) => {
+    const m = /^([A-Z][A-Z0-9_]*)=$/.exec(line);
+    if (!m) problems.push(`.env.example line ${i + 1}: must be NAME= with an empty value`);
+    else names.push(m[1]);
+  });
+  const want = [...references].sort();
+  const got = [...names].sort();
+  if (JSON.stringify(want) !== JSON.stringify(got)) problems.push(`.env.example names ${got.join(',')} must be the references ${want.join(',')}`);
+  return problems;
+}
+
 // ---- playbooks ----
 
 /** The `by:` values of a playbook's steps, read from its front matter. */
@@ -269,6 +296,17 @@ describe("this repository's slot ledger and bindings", () => {
     assert.deepEqual(checkBindings(bindings, rows), []);
   });
 
+  it('has a .env.example only when bindings.yaml refers to environment variables, with exactly those names', () => {
+    const file = path.join(repoRoot, '.env.example');
+    assert.deepEqual(checkEnvExample(existsSync(file) ? readFileSync(file, 'utf8') : null, envReferences(bindings, rows)), []);
+    assert.equal(git('check-ignore', '-q', '.env.example').status, 1, '.env.example may be committed');
+  });
+
+  it('marks the reviewers and the owner as not overridable, and the planner and the implementer as overridable', () => {
+    const o = Object.fromEntries(rows.filter((r) => r.kind === 'role').map((r) => [r.slot, r.overridable]));
+    assert.deepEqual(o, { planner: 'yes', implementer: 'yes', 'reviewer-a': 'no', 'reviewer-b': 'no', owner: 'no' });
+  });
+
   it('keeps .env and .envrc ignored and untracked', () => {
     for (const f of ['.env', '.envrc']) {
       assert.equal(git('check-ignore', '-q', f).status, 0, `${f} is ignored by .gitignore`);
@@ -299,7 +337,7 @@ describe("this repository's slot ledger and bindings", () => {
 describe('the checks refuse broken input', () => {
   const head = ['### 台帳', '', `| ${HEADER.join(' | ')} |`, `|${HEADER.map(() => '---').join('|')}|`];
   const rowsOf = (...lines) => parseSlotLedger([...head, ...lines, '', '### 次'].join('\n'));
-  const role = (name, required = 'yes') => `| ${name} | role | agent | \`bindings.yaml\` | ${required} | public | c |`;
+  const role = (name, required = 'yes') => `| ${name} | role | agent | \`bindings.yaml\` | ${required} | public |  | ${NOT_OVERRIDABLE.includes(name) ? 'no' : 'yes'} | c |`;
   const roleRows = ['planner', 'implementer', 'reviewer-a', 'reviewer-b', 'owner'].map((r) => role(r));
   const ok = { tracked: (p) => ['bindings.yaml', 'a.tsv'].includes(p), readsConfig: (k) => k === 'kaninabe.scanWords', readsEnv: (n) => n === 'SCAN_WORDS_FILE', readsSecret: (n) => n === 'SCAN_WORDS' };
   const ledgerProblems = (...lines) => checkSlotLedger(rowsOf(...lines), ok).join('\n');
@@ -318,37 +356,55 @@ describe('the checks refuse broken input', () => {
   };
 
   it('passes a ledger and bindings that hold', () => {
-    assert.equal(ledgerProblems(...roleRows, '| x | value | gate | `a.tsv` | yes | public | c |', '| w | value | scan | `git config kaninabe.scanWords`・`env SCAN_WORDS_FILE`・`secret SCAN_WORDS` | yes | secret | c |'), '');
+    assert.equal(ledgerProblems(...roleRows, '| x | value | gate | `a.tsv` | yes | public |  | no | c |', '| w | value | scan | `git config kaninabe.scanWords`・`env SCAN_WORDS_FILE`・`secret SCAN_WORDS` | yes | secret |  | no | c |'), '');
     assert.equal(bindingProblems(() => {}), '');
   });
 
   it('refuses a ledger with a wrong header or a missing cell', () => {
     assert.throws(() => parseSlotLedger(['### 台帳', '', '| slot | kind |', '|---|---|'].join('\n')), /header must be/);
-    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | public |'), /must have 7 cells/);
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | public |  | no |'), /must have 9 cells/);
   });
 
   it('refuses unknown kinds, readers, required values and sensitivities, and a duplicate or badly named slot', () => {
-    assert.match(ledgerProblems('| x | thing | gate | `a.tsv` | yes | public | c |'), /unknown kind/);
-    assert.match(ledgerProblems('| x | value | human | `a.tsv` | yes | public | c |'), /unknown read_by/);
-    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | maybe | public | c |'), /required must be yes or no/);
-    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | internal | c |'), /unknown sensitivity/);
-    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | public | c |', '| x | value | gate | `a.tsv` | yes | public | c |'), /duplicate slot/);
-    assert.match(ledgerProblems('| X_1 | value | gate | `a.tsv` | yes | public | c |'), /lowercase words/);
-    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | public |  |'), /constraint is empty/);
+    assert.match(ledgerProblems('| x | thing | gate | `a.tsv` | yes | public |  | no | c |'), /unknown kind/);
+    assert.match(ledgerProblems('| x | value | human | `a.tsv` | yes | public |  | no | c |'), /unknown read_by/);
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | maybe | public |  | no | c |'), /required must be yes or no/);
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | internal |  | no | c |'), /unknown sensitivity/);
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | public |  | no | c |', '| x | value | gate | `a.tsv` | yes | public |  | no | c |'), /duplicate slot/);
+    assert.match(ledgerProblems('| X_1 | value | gate | `a.tsv` | yes | public |  | no | c |'), /lowercase words/);
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | public |  | no |  |'), /constraint is empty/);
   });
 
   it('refuses a bound_in that is not code spans, names an untracked file, or a key, variable or secret nothing reads', () => {
-    assert.match(ledgerProblems('| x | value | gate | a.tsv | yes | public | c |'), /bound_in must be code spans/);
-    assert.match(ledgerProblems('| x | value | gate | `b.tsv` | yes | public | c |'), /not tracked: b\.tsv/);
-    assert.match(ledgerProblems('| x | value | scan | `git config kaninabe.other` | yes | public | c |'), /no script reads git config/);
-    assert.match(ledgerProblems('| x | value | scan | `env OTHER` | yes | public | c |'), /environment variable OTHER/);
-    assert.match(ledgerProblems('| x | value | scan | `secret OTHER` | yes | secret | c |'), /no workflow reads the secret OTHER/);
+    assert.match(ledgerProblems('| x | value | gate | a.tsv | yes | public |  | no | c |'), /bound_in must be code spans/);
+    assert.match(ledgerProblems('| x | value | gate | `b.tsv` | yes | public |  | no | c |'), /not tracked: b\.tsv/);
+    assert.match(ledgerProblems('| x | value | scan | `git config kaninabe.other` | yes | public |  | no | c |'), /no script reads git config/);
+    assert.match(ledgerProblems('| x | value | scan | `env OTHER` | yes | public |  | no | c |'), /environment variable OTHER/);
+    assert.match(ledgerProblems('| x | value | scan | `secret OTHER` | yes | secret |  | no | c |'), /no workflow reads the secret OTHER/);
+  });
+
+  it('refuses a default on a private or secret slot, an overridable that is not yes or no, and an overridable reviewer or owner', () => {
+    assert.match(ledgerProblems('| w | value | scan | `env SCAN_WORDS_FILE` | yes | secret | x | no | c |'), /a secret slot has no default/);
+    assert.equal(ledgerProblems('| x | value | gate | `a.tsv` | yes | public | d | no | c |'), '');
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | public |  | maybe | c |'), /overridable must be yes or no/);
+    assert.match(ledgerProblems('| owner | role | agent | `bindings.yaml` | yes | public |  | yes | c |'), /not overridable/);
+    assert.match(ledgerProblems('| reviewer-b | role | agent | `bindings.yaml` | yes | public |  | yes | c |'), /not overridable/);
+  });
+
+  it('checks .env.example against the references', () => {
+    assert.deepEqual(checkEnvExample(null, []), []);
+    assert.deepEqual(checkEnvExample('APP_A=\nAPP_B=\n', ['APP_A', 'APP_B']), []);
+    assert.match(checkEnvExample(null, ['APP_A']).join(), /is missing/);
+    assert.match(checkEnvExample('', []).join(), /exists although/);
+    assert.match(checkEnvExample('APP_A=v\n', ['APP_A']).join(), /must be NAME= with an empty value/);
+    assert.match(checkEnvExample('APP_A=\n', ['APP_A', 'APP_B']).join(), /must be the references/);
+    assert.match(checkEnvExample('APP_A=\nAPP_C=\n', ['APP_A']).join(), /must be the references/);
   });
 
   it('refuses a role bound elsewhere, and a private or secret value bound in a committed file', () => {
-    assert.match(ledgerProblems('| r | role | agent | `a.tsv` | yes | public | c |'), /a role is read by agent and bound in bindings\.yaml only/);
-    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | private | c |'), /a private value is not bound in a committed file/);
-    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | secret | c |'), /a secret value is not bound in a committed file/);
+    assert.match(ledgerProblems('| r | role | agent | `a.tsv` | yes | public |  | no | c |'), /a role is read by agent and bound in bindings\.yaml only/);
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | private |  | no | c |'), /a private value is not bound in a committed file/);
+    assert.match(ledgerProblems('| x | value | gate | `a.tsv` | yes | secret |  | no | c |'), /a secret value is not bound in a committed file/);
   });
 
   it('refuses a missing or malformed env_prefix', () => {
@@ -359,7 +415,7 @@ describe('the checks refuse broken input', () => {
 
   it('refuses a key that is not a slot, or a slot the ledger does not bind in bindings.yaml', () => {
     assert.match(bindingProblems((b) => { b.helper = { actor: 'h' }; }), /"helper" is not a slot of the ledger/);
-    assert.match(bindingProblems((b) => { b.x = 'v'; }, ['| x | value | gate | `a.tsv` | yes | public | c |']), /"x" is not bound in bindings\.yaml/);
+    assert.match(bindingProblems((b) => { b.x = 'v'; }, ['| x | value | gate | `a.tsv` | yes | public |  | no | c |']), /"x" is not bound in bindings\.yaml/);
   });
 
   it('refuses a missing required role, an unknown key, and an actor or request neither written nor listed as unwritten', () => {
@@ -385,7 +441,7 @@ describe('the checks refuse broken input', () => {
   });
 
   it('refuses a value of a private or secret slot in bindings.yaml unless it is the name of an environment variable', () => {
-    const rows = ['| p | value | agent | `bindings.yaml` | no | private | c |', '| s | value | agent | `bindings.yaml` | no | secret | c |', '| u | value | agent | `bindings.yaml` | no | public | c |'];
+    const rows = ['| p | value | agent | `bindings.yaml` | no | private |  | no | c |', '| s | value | agent | `bindings.yaml` | no | secret |  | no | c |', '| u | value | agent | `bindings.yaml` | no | public |  | no | c |'];
     assert.equal(bindingProblems((b) => { b.p = 'APP_OWNER_NAME'; b.s = 'APP_API_TOKEN'; b.u = 'plain value'; }, rows), '');
     assert.match(bindingProblems((b) => { b.s = 'API_TOKEN'; }, rows), /API_TOKEN does not start with env_prefix APP_/);
     assert.match(bindingProblems((b) => { b.p = 'someone'; }, rows), /"p" is private/);

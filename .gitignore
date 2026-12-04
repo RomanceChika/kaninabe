@@ -2,6 +2,8 @@ tmp
 .idea/
 .vercel
 .env*
+# 環境変数の名前だけを並べる見本は commit してよい(docs/rules/process/common/slot-ledger.md の「sensitivity」)。
+!.env.example
 
 # ワークスペースの依存(ルートの node_modules)。
 # 個々のパッケージ側の .gitignore(app/ docs/)と同じ扱い。

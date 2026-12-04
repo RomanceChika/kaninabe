@@ -12,6 +12,7 @@ import { verifyPoliciesMigration } from '../../../../lib/data/verifiers/t7-polic
 import type { DataFunctionDecl } from '../../../../lib/model/data/types.js';
 import { dataTable, dataTableModel } from '../../../helpers/data-builder.js';
 import { accessSpec, aggregate, entitySpec, field, read, role, roleSpec, specModel } from '../../../helpers/model-builder.js';
+import { invariant, invariantSpec } from '../../../helpers/model-builder-v8plus.js';
 import { TEST_PLATFORM } from '../../../helpers/platform.js';
 
 /** 本番と同じプラットフォームの設定で回す。 */
@@ -109,5 +110,52 @@ describe('T29 生成器が問い合わせる表を名指す表に数える', () 
     const found = verify({ domain: domain(reads), dataTables: make('20260911080005_api_view_bookings.sql') });
     expect(found.map((f) => [f.location.pointer, f.counterexample?.table])).toEqual([['surface_migration', 'rooms']]);
     expect(verify({ domain: domain(reads), dataTables: make('20260911080010_api_view_bookings.sql') })).toEqual([]);
+  });
+});
+
+describe('T29 参照の欄が指す行を読む条件のトリガの本文が、相手の表を名指す', () => {
+  /** 予約(booking)は部屋(room)の行を読む条件のトリガを持つ。本文は `declare v public.rooms;` で相手の表の型を使う。 */
+  function triggerDomain() {
+    return specModel(
+      [
+        aggregate('room', { entity: entitySpec('room', { fields: [field('id', { kind: 'uuid' }, { auto: true }), field('state', { kind: 'enum', values: ['open', 'closed'] }, { required: true })] }) }),
+        aggregate('booking', {
+          entity: entitySpec('booking', {
+            context: { room: 'booking.room_id' },
+            fields: [field('id', { kind: 'uuid' }, { auto: true }), field('room_id', { kind: 'ref', entity: 'room' }, { required: true }), field('note', { kind: 'string' }, { required: true })],
+          }),
+          invariants: invariantSpec([invariant({ id: 'INV-BOOKING-001', entities: ['booking', 'room'], statement: '閉じた部屋には予約できない', formal: { kind: 'check', expr: 'room.state == open' } })]),
+        }),
+      ],
+      roleSpec(['anonymous', 'member', 'system']),
+    );
+  }
+  const trigger = { name: 'check_booking_room', functionName: 'check_booking_room', fires: 'before insert or update of room_id', deferred: false, supplies: [], params: {}, invariant: 'INV-BOOKING-001' };
+
+  it('トリガを持つ表の DDL が、相手の表の DDL より前なら error', () => {
+    const tables = dataTableModel([
+      dataTable('bookings', { entity: 'booking', ddlMigration: '20260911080001_ddl_bookings.sql', triggers: [trigger] }),
+      dataTable('rooms', { entity: 'room', ddlMigration: '20260911080002_ddl_rooms.sql' }),
+    ]);
+    const found = verify({ domain: triggerDomain(), dataTables: tables });
+    expect(found.map((f) => f.counterexample)).toEqual([
+      { table: 'rooms', migration: '20260911080001_ddl_bookings.sql', first_creation: '20260911080002_ddl_rooms.sql' },
+    ]);
+  });
+
+  it('相手の表の DDL が先なら通る', () => {
+    const tables = dataTableModel([
+      dataTable('bookings', { entity: 'booking', ddlMigration: '20260911080002_ddl_bookings.sql', triggers: [trigger] }),
+      dataTable('rooms', { entity: 'room', ddlMigration: '20260911080001_ddl_rooms.sql' }),
+    ]);
+    expect(verify({ domain: triggerDomain(), dataTables: tables })).toEqual([]);
+  });
+
+  it('生成できない形のトリガ(本文が相手の表を使わない)は名指さない', () => {
+    const tables = dataTableModel([
+      dataTable('bookings', { entity: 'booking', ddlMigration: '20260911080001_ddl_bookings.sql', triggers: [{ ...trigger, deferred: true }] }),
+      dataTable('rooms', { entity: 'room', ddlMigration: '20260911080002_ddl_rooms.sql' }),
+    ]);
+    expect(verify({ domain: triggerDomain(), dataTables: tables })).toEqual([]);
   });
 });

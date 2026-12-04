@@ -221,6 +221,46 @@ describe('「末尾より前」', () => {
   });
 });
 
+describe('台帳の new にも、採番の「末尾より前」以外の判定は掛かる', () => {
+  it('既にある file と 14 桁の版が同じ new は赤(名前が違っても版が同じなら Supabase の履歴の鍵が重なる)', () => {
+    commitBase();
+    git('mv', DIR + B, DIR + '20260101000001_b.sql');
+    ledger(`${B}\t20260101000001_b.sql\tre-number onto an existing version`);
+    commitHead();
+    const out = text(judgeRange());
+    expect(out).toContain('版');
+    expect(out).toContain('20260101000001_b.sql');
+  });
+
+  it('台帳の new どうしで 14 桁の版が同じなら赤', () => {
+    commitBase();
+    git('mv', DIR + A, DIR + '20251231000001_a.sql');
+    git('mv', DIR + B, DIR + '20251231000001_b.sql');
+    ledger(`${A}\t20251231000001_a.sql\tre-number`, `${B}\t20251231000001_b.sql\tre-number`);
+    commitHead();
+    expect(text(judgeRange())).toContain('版');
+  });
+
+  it('台帳に無い追加と版が同じ new は赤', () => {
+    commitBase();
+    git('mv', DIR + A, DIR + '20251231000001_a.sql');
+    write(DIR + '20260101000010_other.sql', 'select 1;\n');
+    git('mv', DIR + B, DIR + '20260101000010_b.sql');
+    ledger(`${B}\t20260101000010_b.sql\tre-number onto an added version`);
+    commitHead();
+    expect(text(judgeRange())).toContain('版');
+  });
+
+  it('版が互いに違えば、複数の new は緑のまま', () => {
+    commitBase();
+    git('mv', DIR + A, DIR + '20251231000001_a.sql');
+    git('mv', DIR + B, DIR + '20251231000002_b.sql');
+    ledger(`${A}\t20251231000001_a.sql\tre-number`, `${B}\t20251231000002_b.sql\tre-number`);
+    commitHead();
+    expect(judgeRange()).toEqual([]);
+  });
+});
+
 describe('余った行・壊れた台帳', () => {
   it('旧名がそのまま残っている行は余り = 赤', () => {
     commitBase();

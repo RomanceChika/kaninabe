@@ -76,16 +76,18 @@ accepted (2026-12-04)
 
 **D6 従ったことの記録。** PR の本文に節 `## Procedure` を置き、従った playbook と、各段の完了の条件の結果を書く(`## Review` より上。形は [development-flow.md](../../process/common/development-flow.md)「書かれた手順に従う」)。reviewer の観点に「差分が、宣言した手順と合っているか」を足す(この PR)。あとで足すもの(この PR では作らない):
 
-- 関門(pr-gate)が base の側から、節があること、名指した playbook が台帳に `exists` で載っていること、変更された path の種類と playbook が合っていることを確かめる([known-gaps.md](../../../known-gaps.md) の 58)。
+- 関門(pr-gate)が base の側から、節があること、名指した項目が台帳に載っていること、変更された path の種類と playbook が合っていることを確かめる([known-gaps.md](../../../known-gaps.md) の 58)。移行のあいだ、この検査は `## Procedure` の項目として 3 種類を受ける: `exists` の playbook、`interim` の出典を名指した `to-be-written` の行、no-procedure の記録(止まった事態と受けた判断)。`interim` の列が全部空になったら、受けるのは `exists` の行と no-procedure の記録だけである。
 
-**機械で見られないこと**: 各段を書かれた順に本当に行ったか、完了の条件の結果が本当にその commit で出たか。記録は作り手が書く。見られるのは、記録が無い・台帳に無い playbook を名指す・path の種類と合わない、までである。残りは決まりと review が守る。
+**機械で見られないこと**: 各段を書かれた順に本当に行ったか、完了の条件の結果が本当にその commit で出たか。記録は作り手が書く。見られるのは、記録が無い・台帳に無い playbook を名指す・path の種類と合わない、までである。残りは決まりと review が守る。review の観点として、各段を本当に行ったか、`note` に規範が入っていないか(`note` は機械が読み飛ばす)を見る。この 2 つは、いまは機械で見ない。
 
 **D7 移行: `interim`。** 計画・実装・review・merge・関門の故障などの手順は、playbook の形ではないが、いまも書かれた文書にある(development-flow の節、この repository の `AGENTS.md`、3 本の skill)。`to-be-written` の行を全部「止まって報告する」にすると、手順を書く PR そのものも止まり、どちらのリポジトリも merge した日に動かなくなる。そこで台帳の `to-be-written` の行に、`interim` の列で、playbook ができるまで書かれたとおりに従う文書と節を名指す。
 
 - `interim` のある `to-be-written` の行は、その文書の節に書かれたとおりに従い、`## Procedure` に行と `interim` を名指す。`interim` の無い `to-be-written` の行と、行の無い事態は、止まって報告する([no-procedure.md](../../process/common/playbooks/no-procedure.md))。
+- 止まったあとの判断は 2 つである。(a) 手順を書く、または直す PR を先に出す。この PR は「ルール文書を足す・直す」の行に従って通し、元の作業には触れない(元の作業は止まった sha のまま、PR の merge まで動かさない)。(b) 持ち主だけが出せる、この 1 件だけの進め方の指示。PR の本文の `## Procedure` に、指示の要約(公開の PR に載せてよい形)、覆う作業の範囲と有効な期間(この作業 1 件、またはこの PR)、承認の記録の置き場を書く。この指示は、要る検査や承認(2 人の review・CI・関門)の代わりにならない。private な指示の文面は公開の PR に写さない。止まった原因が関門や CI 自身の故障のときは、(a) の PR も同じ関門で止まるので、(a) ではなく「関門や CI が壊れている」の行の事態として扱う。
 - `interim` にできるのは、手順として書かれた文書だけである。product の release note は書かない。書くのは、実際にその文書がその事態の段取りを書いているときだけで、無い行は空にし、その playbook を先に書く。
 - standard や規則の文書と `interim` の文書が食い違えば、standard や規則の文書が勝つ。同じ行の 2 つの `interim` が食い違う、または `interim` が規則と食い違ってその段を書かれたとおりに行えないときは、no-procedure に従う。
 - `interim` は `exists` の行には書かない。リンクは実在する file を、節の名は実在する見出しを指す(document の test が見る)。
+- 「関門や CI が壊れている」の行の `interim` が覆うのは 2 つだけである: base の branch の proof が赤のとき([development-flow.md](../../process/common/development-flow.md)「いつ回すか」。原因の commit を revert する PR か、赤の検査の名前を名指して直す PR だけが merge できる)と、関門が動かせないときの持ち主の出口(同「基準の commit の記録」の bypass。持ち主だけが行う)。これ以外の関門や CI の故障で、書かれた回復手順が無いものは、その playbook ができるまで止まって報告する。
 - `interim` は、playbook ができた行から 1 行ずつ消える。**1.0 の時点で `interim` の列は全部空である。**
 
 ### 適用範囲
@@ -107,7 +109,7 @@ accepted (2026-12-04)
 
 ### Negative（デメリット・トレードオフ）
 
-- `interim` も無い事態(いまは pin の移動・欠陥のある release の後始末・product の release)は、playbook が書かれるまで止まって報告する作業になる。この playbook を先に書く。
+- `interim` も無い事態(いまは pin の移動・欠陥のある release の後始末・product の release、および関門や CI の故障のうち書かれた回復手順が無いもの)は、playbook が書かれるまで止まって報告する作業になる。この playbook を先に書く。
 - `interim` の文書は playbook の形ではなく、段と完了の条件の書き方が文書ごとにまちまちである。従ったことの記録も、playbook の段の id ではなく、行った決まりの番号(`interim.<番号>`)で書く。
 - 各段を書かれた順に行ったかは機械が見ない。記録の偽りは決まりと review が止める。
 - 台帳の path は、文書の木を組み替えても動かせない。

@@ -22,7 +22,7 @@ decisions: [ADR-0022]
 2. 行が `exists` なら、その playbook を読み、書かれたとおりに従う。読むのは framework の読み取りのコマンド `kaninabe playbook <名前>` である(product では `node kaninabe/bin/kaninabe.mjs playbook <名前>`。`<名前>` は file 名から `.md` を除いたもの。`note` は `--notes` を付けたときだけ出る)。コマンドが入るまでは、playbook の file の frontmatter を直接読む([known-gaps.md](../../../known-gaps.md) の 57)。
 3. 行が `to-be-written` で `interim` が書いてあれば、playbook ができるまで、`interim` が指す文書の節に書かれたとおりに従う。
 4. 行が `to-be-written` で `interim` が空なら、または行が無いなら、[no-procedure.md](./playbooks/no-procedure.md) に従って止まり、報告する。
-5. PR の本文の `## Procedure` に、従った playbook(または行と `interim`)と、各段の結果を書く(形は [development-flow.md](./development-flow.md)「書かれた手順に従う」)。
+5. PR の本文の `## Procedure` に、従った playbook(または行と `interim`)と、各段の結果を書く(形は [development-flow.md](./development-flow.md)「書かれた手順に従う」)。後の PR で入る関門の検査は、移行のあいだ、`## Procedure` の項目として 3 種類を受ける: `exists` の playbook、`interim` の出典を名指した `to-be-written` の行、no-procedure の記録(止まった事態と受けた判断)。`interim` の列が全部空になったら、受けるのは `exists` の行と no-procedure の記録だけである。
 
 1 つの変更が複数の事態にまたがるときは、当たる行を全部引き、それぞれに従う。
 
@@ -60,7 +60,7 @@ decisions: [ADR-0022]
 | pin を動かす(product が新しい版に追従する) | `docs/rules/process/common/playbooks/move-pin.md` | to-be-written | pin の PR の形・意味を変えない書き直しの確認・生成し直し・追従の最小の修正 |  |
 | release する | `docs/rules/process/common/playbooks/release.md` | to-be-written | release する commit を選び、関門を確かめて release の workflow を起動する。`interim` はこの repository の版(version を上げる PR と、tag の workflow が付ける tag)だけで、product の release には出典が無い | [development-flow.md](./development-flow.md) の「全体の手順・流れ（概要）」・[development-flow.md](./development-flow.md) の「2 種類のリポジトリ」 |
 | 欠陥のある release の後始末をする | `docs/rules/process/common/playbooks/defective-release-cleanup.md` | to-be-written | 欠陥の範囲の特定・利用者への知らせ・直した版・すり抜けを捕まえる検査の追加 |  |
-| 関門や CI が壊れている | `docs/rules/process/common/playbooks/gate-broken.md` | to-be-written | 赤の原因の切り分け・直す PR の通し方・持ち主の出口を使う条件 | [development-flow.md](./development-flow.md) の「いつ回すか」・[development-flow.md](./development-flow.md) の「基準の commit の記録」 |
+| 関門や CI が壊れている | `docs/rules/process/common/playbooks/gate-broken.md` | to-be-written | 赤の原因の切り分け・直す PR の通し方・持ち主の出口を使う条件。`interim` が覆うのは 2 つだけ: (1) base の branch の proof が赤のとき(原因の commit を revert する PR か、赤の検査の名前を本文で名指して直す PR だけが merge でき、回し直しは基盤側の障害のときだけ)、(2) 関門が動かせないときの持ち主の出口(bypass。持ち主だけが行う)。これ以外の関門や CI の故障で、書かれた回復手順が無いものは、この playbook ができるまで止まって報告する | [development-flow.md](./development-flow.md) の「いつ回すか」・[development-flow.md](./development-flow.md) の「基準の commit の記録」 |
 | どの手順も覆わない・段が書かれたとおりに行えない | [no-procedure.md](./playbooks/no-procedure.md) | exists | 止まり、事態を書き出して報告し、判断を受ける |  |
 | ルール文書を足す | [how-to-create-rules.md](../../meta/playbooks/how-to-create-rules.md) | exists | doc_type・配置・frontmatter・ID・参照・上位との整合 |  |
 | ルール文書を直す | [rule-update.md](../../meta/playbooks/rule-update.md) | exists | 影響の分析・参照の整合・廃止の作法 |  |
@@ -73,7 +73,7 @@ decisions: [ADR-0022]
 - 根にある playbook は、どれも**ちょうど 1 行**に載る。`exists` の行は実在する playbook を指す。`to-be-written` の行は、まだ無い path を根の中に持ち、`scope` が空でない。`situation` も path も file 名(`.md` を除いた部分)も、2 行で重ならない。
 - `situation` は、その playbook の frontmatter の `applies_when` のどれかと同じ文字列である(frontmatter の構造で書いた playbook について。この一致を見る検査 M13 は後の PR。構造に書き直す前の 8 本は対象外)。
 - `interim` は `to-be-written` の行にだけ書く。リンクは実在する file を指し、`の「{見出し}」` を添えたら、その file にその見出しがある。
-- `interim` は、playbook ができた行から 1 行ずつ消える(`exists` にする PR で消す)。1.0 の時点で `interim` の列は全部空である([ADR-0022](../../decisions/common/ADR-0022-written-procedures.md) の D7)。
+- `interim` は、playbook ができた行から 1 行ずつ消える(`exists` にする PR で消す)。1.0 の時点で `interim` の列は全部空である([ADR-0022](../../decisions/common/ADR-0022-written-procedures.md) の D7)。「関門や CI が壊れている」の行の `interim` は、`scope` に書いた 2 つの場合だけを覆う。
 - **食い違ったとき。** standard や規則の文書と `interim` の文書が食い違えば、standard や規則の文書が勝つ。同じ行の 2 つの `interim` が食い違う、または `interim` が規則と食い違ってその段を書かれたとおりに行えないときは、[no-procedure.md](./playbooks/no-procedure.md) に従う。
 - playbook を書いたら、同じ PR で行を `to-be-written` から `exists` に変える。playbook を足す・消す・動かすときも、同じ PR で行を直す。
 - この repository では、document の test(`tests/playbook-ledger/`)がこの決まりを見る。

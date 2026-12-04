@@ -104,6 +104,10 @@ handles: loan.create              # 予約 ID。実在条件は loan の access_
 - **すべきこと:** `input` には作成時に受け取るフィールドを `{entity}.{field}` で列挙する。`{entity}.id`（`auto: true`）と `{entity}.state`（初期状態は `state_spec` の `initial`）と実行者（actor）は**書かない**。
 - **してはいけないこと:** `create` 以外の名前で作成操作を表す（`add` / `new` / `register` 等）。予約 ID を 1 つに固定することで、A1 / A4 が「作成」を機械的に判別できる。
 - **してはいけないこと:** 作成と最初の状態遷移（例: 作って即提出）を 1 つのアクションに混ぜる。1 アクション 1 操作は作成でも変わらない。
+- **system だけが起こす作成**（`creates` の規則がすべて内部実行のロール）は、遷移と同じ発火元の宣言で起こす: auth の `sign_in[].runs` に `{entity}.create` を書き、actions の README の `scans` に同じ id の行を書く（J2 が行ごとに発火元ちょうど 1 つを見る。作成は job の `fires` に書けないので、発火元は `runs` だけ）。受信の記録として作る作成は `event_id_table`、写しは `effects[].snapshot` がそれぞれ宣言である（A10）。action_spec は、その作成を実行計画に載せたいときだけ書く。
+- system 専用の作成（`creates` が空でなく、規則がすべて内部実行のロール）には、Server Action を生成も期待もしない（遷移と同じ。`isSystemOnlyOperation`）。Composition Root は action_spec があれば作る。人と system の両方が `creates` に居る作成（混在）は、人の入口として Server Action を持ち、人の側の A4 / A7 と system の側の A10 / R2 が両方効く。
+- 名前は予約 ID に決め打ちである。置き場は `{aggregate}/create.ts`、主 export 名は operation が `create{Entity}`、Composition Root が `createCreate{Entity}`、Server Action が `create{Entity}Action`（system 専用の作成では生成されない）。別名（`register` など）は A11 の閉世界の外になる。
+- 主語の集約の作成は、主語の軸が `absent` の値の行の `runs` にだけ書ける（H1）。
 
 ##### 予約 ID: `{entity}.delete`（物理削除）
 
@@ -428,7 +432,7 @@ ux:
 - **すべきこと:** 宣言に並ぶ人間ロールの**すべて**について、`by_role` 付きの `success` のケースを 1 つ以上用意する。代理の口（`staff` が `librarian` の操作を代理する形）も 1 ケースずつ要る。
 - **してはいけないこと:** 拒否のケース（`forbidden` など）に `by_role` を書いて義務を満たしたつもりになる。数えるのは `success` を覆うケースだけである。
 - **してはいけないこと:** 宣言に無いロールを指定する（綴り違い・宣言から消したのにテストだけ残っている場合はエラーになる）。
-- **`system` は義務にしない。** 内部実行（Webhook / Cron）の経路には Server Action の入口が無く、「誰が起こすのか」は A10（走査実装の宣言）が別に見ている。ここで要求すると、宣言上 `system` が書ける列について**実在しない経路**のテストを求めることになる。
+- **`system` は義務にしないが、書いてよい。** 内部実行のロールが操作を許されている（遷移の `by`・`creates` / `writes` / `deletes` の `by` に居る）なら、`by_role: system` の `success` のケースは余分にならない。義務の集合は人間ロールだけのままで、許される集合はそれに操作が許す内部実行のロールを足したものである（A7 は不足を義務の集合で、余分を許される集合で見る）。許されていない操作の `by_role: system` は今までどおり余分である。内部実行の経路には Server Action の入口が無く、「誰が起こすのか」は A10（走査実装の宣言）が別に見ているので、ここでは要求しない。
 
 ### 薄さの基準
 
@@ -506,13 +510,14 @@ unscanned:
     reason: 取り置き期限後の自動取消は未実装。現状は司書の手動 cancel のみ
 ```
 
-- **母集合**は `by` に `system` を**含む**全遷移イベント。人間ロールとの混在（`by: [librarian, system]`）も含める — 「人間が実行する経路もあるが、時刻が来たら自動でも実行されるはず」であり、走査が無いならその自動の側は存在しないからである。
+- **母集合**は `by` に `system` を含む全遷移イベントと、`creates` に内部実行の規則を持つ全作成（`{entity}.create`。人との混在も含む）である。人間ロールとの混在（`by: [librarian, system]`）も含める — 「人間が実行する経路もあるが、時刻が来たら自動でも実行されるはず」であり、走査が無いならその自動の側は存在しないからである。
+- **作成の充足は 4 つ**: `scans` の行（発火元は J2）・`unscanned` の理由（**免除であって発火元ではない**。作る行が役を立てるなら R2 が別に止まる）・受信の `event_id_table`（有効な受信の行から、表が実在し、その表の entity が作る集約であるものに限る）・写しの snapshot（`effects[].snapshot.to` がその entity を指し、その entity が `mirror: true` を宣言しているものに限る）。A10 が見るのは宣言の網羅で、権限の根拠は R2 が見る。`creates` に内部実行の規則を持たない写しは母集合に入らない。
 - **`scans[].implementation`** はリポジトリルートからの相対パスで、`app/src/operation/` 配下のモジュールを指す。走査の実体は起こすイベントの operation に同居させる（ARCH-BE-0015「時間駆動のドメインイベント」）。**実在も検査する** — 宣言だけが残って実装が消えた状態を作らない。
 - **`scans[].test_cases`（テスト義務の全域化。任意）** — 走査で起こすイベントは `action_spec` を持たないのが既定なので、`test_cases` の通常の置き場（A6）が無い。ここに書けば、書式は `test_cases`（§test_cases）とまったく同じで、A10 が A6 と同じ 3 段（実装ファイルの実在 → `@tc` の存在 → テスト名の一致）で突合する。**書かなくてもエラーにはならない** — このキーは「書けるようにする」追加であり、既存の走査宣言に新しい義務を課さない。
-- **`scans` の行ごとに、発火元がちょうど 1 つ要る(J2)。** `scans` は「画面以外から起きる遷移」の実装の宣言で、起こす主体は (1) 時刻起点のジョブ(jobs.md の `fires: {イベント}`)か (2) サインイン時の同期の実行(auth.md の `sign_in[].runs` に名指されたイベント)のどちらかである。**0 本も 2 本以上も落ちる**(ジョブから `fires` を消す・`runs` を書き忘れる・同じイベントを 2 本のジョブが起こす・ジョブが起こす走査を `runs` も名指す)。受信 Webhook と画面の `emits` は `scans` の外の発火元なので、そちらで起きるイベントは `scans` に書かない。新しい欄は無く、jobs.md と auth.md の既存の宣言を読むだけである(job-spec-writing.md「起動口・`fires`・`due_from` の実装への接地」)。
+- **`scans` の行ごとに、発火元がちょうど 1 つ要る(J2)。** `scans` は「画面以外から起きる遷移と作成」の実装の宣言で、起こす主体は (1) 時刻起点のジョブ(jobs.md の `fires: {イベント}`)か (2) サインイン時の同期の実行(auth.md の `sign_in[].runs` に名指されたイベント)のどちらかである。**0 本も 2 本以上も落ちる**(ジョブから `fires` を消す・`runs` を書き忘れる・同じイベントを 2 本のジョブが起こす・ジョブが起こす走査を `runs` も名指す)。受信 Webhook と画面の `emits` は `scans` の外の発火元なので、そちらで起きるイベントは `scans` に書かない。新しい欄は無く、jobs.md と auth.md の既存の宣言を読むだけである(job-spec-writing.md「起動口・`fires`・`due_from` の実装への接地」)。
 - **`unscanned[].reason`** は「なぜ今は実行しないか」。`unhandled` と同じく、この一覧がそのまま「これから作る走査」の一覧になる。
-- **掃除漏れは警告**（A4 と同型）。走査ができたのに `unscanned` が残っている／`by` に `system` が無いイベントの宣言がある／実在しないイベントの宣言がある、の 3 つ。
-- **Server Action は生成されない。** `by` が system **だけ**のイベントには `'use server'` の入口が無い（実行者が system に解決される経路が Server Action には無いので、作っても常に forbidden で終わる死んだ口になる）。生成器（`code-operation-app.ts`）と期待ファイル木（`code-structure-expectations.ts`）が同じ判定でその 1 ファイルを落とす。**Composition Root は作る** —— 実行する経路（走査・受信口）から呼ぶ配線はどの操作にも 1 つある。
+- **掃除漏れは警告**（A4 と同型）。走査ができたのに `unscanned` が残っている／`by` に `system` が無いイベントの宣言がある／実在しないイベントの宣言がある、の 3 つ。作成の id も既知の集合に入れて見る（`scans` / `unscanned` に書いた作成の id が、内部実行の規則を持つ作成でなければ警告）。
+- **Server Action は生成されない。** `by` が system **だけ**のイベントと、`creates` がすべて system の作成には `'use server'` の入口が無い（実行者が system に解決される経路が Server Action には無いので、作っても常に forbidden で終わる死んだ口になる）。生成器（`code-operation-app.ts`）と期待ファイル木（`code-structure-expectations.ts`）が同じ判定でその 1 ファイルを落とす。**Composition Root は作る** —— 実行する経路（走査・受信口）から呼ぶ配線はどの操作にも 1 つある。
 - **`action_spec` は、その操作を実行計画に載せたいときだけ作る。** 走査（`scans`）で起こすイベントは宣言 1 行が「入口の代わり」であり、`action_spec` を持たないのが既定である（`handles` する仕様も、境界で受ける `input` も無い）。テストは走査の実装に対して直接書き、`scans[].test_cases` を書かない場合は `@spec` / `@tc` の注釈も付かない（突合する `test_cases` の宣言が無いため）。
   - **受信 Webhook（`external_spec` の `emits`）で起こすイベントも `action_spec` を持たない。** 受信口は実行計画ではなく**生成された受信の RPC**（記録と遷移を 1 トランザクションで起こす）を 1 回実行するので、計画の出どころが要らない（external-spec-writing.md §受け取る側の軸 / ARCH-BE-0014 §インバウンド）。
 

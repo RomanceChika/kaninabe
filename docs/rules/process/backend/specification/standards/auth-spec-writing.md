@@ -41,7 +41,7 @@ decisions: [ADR-0003]
 |---|---|---|
 | `kind`（`state` / `field` / `enum`）/ `guards` / `on_fail` | **体系（`lib/model/auth/types.ts`）** | H1〜H4 と生成物が**この値で分岐する**。「主語は状態機械か enum の欄」「関門は requires_auth かロール」「通れない人は送り返すか無いものとして扱う」という 3 つの三分は、認証フローという 1 本の流れの形そのものであってアプリごとに増える語ではない |
 | **軸の ID・値・表示名・「どの行が持つか」** | **カタログの `axes`** | すべてこのアプリの事情である。かつては `member`（`kind: state`）と `invitation`（`kind: enum`）の**2 語が必須の軸名**として体系側に固定されており、招待制でないシステムは決定表を 1 行も書けなかった（束 ⑱ の実測 → 束 ⑲-2a で開いた）。`card_status` のような補助条件の語も、体系の値域ではなく `axes` の 1 本である |
-| `lands` / `screen` / `variant` / `runs` | **他の仕様に接地する** | 状態は `state_spec`（または entity_spec の `enum`）、着地先は `screen_spec`、実行する操作はドメインイベント。ここで語彙を宣言し直すと二重の正になる |
+| `lands` / `screen` / `variant` / `runs` | **他の仕様に接地する** | 状態は `state_spec`（または entity_spec の `enum`）、着地先は `screen_spec`、実行する操作はドメインイベントか作成の予約 ID。ここで語彙を宣言し直すと二重の正になる |
 
 ### 共通形式
 
@@ -242,7 +242,7 @@ axes:
 |---|:---:|---|
 | `id` | ○ | 分岐 ID（スネークケース）。生成物とテストの突合キー |
 | **宣言した軸の ID** | 軸の宣言に従う | その軸の値。主語の軸は全行で必須、`when` の軸はその条件の行だけ、`optional` の軸は任意。**体系は `patron` / `invitation` のような特定の鍵を知らない** |
-| `runs` | △ | この行で**起こす**ドメインイベント。「起こす」であって「成立する」ではない（拒否された受諾も起こしてはいる） |
+| `runs` | △ | この行で**起こす**操作。状態機械のイベント（`by` に内部実行のロール）か、作成の予約 ID `{entity}.create`（その entity の `creates` に内部実行の規則）。主語の集約の作成は主語の軸が `absent` の値の行だけが書け、主語でない集約の作成は主語の値に依らない。R2 は、主語以外の軸の条件を持つ行だけを追えた入口に数える（行ごとに判定）。「起こす」であって「成立する」ではない（拒否された受諾も起こしてはいる） |
 | `lands` | ○ | 着地（`landings` の id） |
 | `summary` | ○ | 何が起きるかを 1 行で |
 
@@ -406,7 +406,7 @@ secret_field_words: [token, refresh, secret, jwt]   # shapes を書くなら必�
 | ID | 何を見るか | 実行場所 |
 |---|---|---|
 | **H0** | スキーマ適合。`providers`（必須・空不可・スネークケース・重複なし）と `local_only`（任意・`providers` と重ならない）・`sessions`（必須。3 欄・期間の形・`inactivity` < `absolute`・空でない理由・`concurrent`〔同時に持てるセッションの数。上限なしなら `unbounded` と理由、あれば `max` / `on_limit` / `reason`〕）・`idp_session`（必須。`logout` / `idp_ends` / `lifetime` / `reason`。いまの仕組みが支えられる語だけ通す）・`mfa`（必須。外す宣言は空でない理由だけ・要求なら `to` / `implementation` / `summary` と `require` の形）・`callback` / `start` / `logout`（任意。`callback` があるなら `start` と `logout` も要る）がマッピングで `endpoint` / `summary` を持つこと・`id` の固定値・行の id の形式と重複・**主語の軸（`kind: state` / `field`）がちょうど 1 本でその `of` が `subject` と一致すること**・`when` / `optional` の排他と前方参照・`enum` の軸の値が `values` に載っていること・行に宣言されていない鍵が無いこと・**条件の組の一意性**・`to` と `on_fail` の対応 | ローダー（`lib/model/auth/loader.ts` / `lib/model/auth/parse-auth-axes.ts`） |
-| **H1** | 分岐の**全域性と接地**。主語の値の全体（状態機械の `states`、または `enum` の `values`）+ `absent` が尽くされていること・`lands` の接地・誰も落ちてこない着地・`runs` の実在と `by: system`・**`when` を宣言した軸がその条件の行だけに現れること**・`labels` / `when` の値が実在すること | `lib/auth/verifiers/h1-branch-totality.ts` |
+| **H1** | 分岐の**全域性と接地**。主語の値の全体（状態機械の `states`、または `enum` の `values`）+ `absent` が尽くされていること・`lands` の接地・誰も落ちてこない着地・`runs` の実在（遷移か作成）・内部実行が起こせること（遷移の `by`・作成の `creates`）・主語の集約の作成は `absent` の行だけ・**`when` を宣言した軸がその条件の行だけに現れること**・`labels` / `when` の値が実在すること | `lib/auth/verifiers/h1-branch-totality.ts` |
 | **H2** | 着地と関門の接地。着地先の画面の実在と引数なし route・**排他表示（`variants`）との双方向一致（着地が `variant` を名指した画面だけが対象。束 ⑲-2b）**・関門の送り先が実在しそれ自身がログインを要求しないこと・実装の実在（**`app/` が無い構成では実装の項だけ飛ばす** — 仕様だけのリポジトリは正当な形である。束 ⑲-1 #2 の一般則） | `lib/auth/verifiers/h2-landing-grounding.ts` |
 | **H3** | テスト突合（`test_cases` ⇔ `@tc`）と `spec_ids` の実在 | `lib/auth/verifiers/h3-test-trace.ts` |
 

@@ -658,6 +658,67 @@ describe('A7 ロールの義務(by_role)', () => {
     expect(roleFindings(domainModel, spec)).toEqual([]);
   });
 
+  it('内部実行が許されている遷移では、by_role: system の success を余分にしない', () => {
+    const spec = actionSpec({
+      handles: 'entry.submit',
+      testCases: [
+        testCase({ id: 'TC-X-Y-001', implementation: 'app/x.test.ts::本人', covers: ['success'], byRole: 'performer' }),
+        testCase({ id: 'TC-X-Y-002', implementation: 'app/x.test.ts::内部実行', covers: ['success'], byRole: 'system' }),
+      ],
+    });
+
+    expect(roleFindings(transitionDomain({ from: ['draft', 'submitted'], by: ['performer', 'system'] }), spec)).toEqual([]);
+  });
+
+  it('内部実行の規則を持つ作成でも、by_role: system の success を余分にしない', () => {
+    const domainModel = specModel({
+      roles: ROLES,
+      aggregates: [aggregate({ name: 'entry', access: accessSpec('entry', { creates: [createRule('member'), createRule('system')] }) })],
+    });
+    const spec = actionSpec({
+      handles: 'entry.create',
+      testCases: [
+        testCase({ id: 'TC-X-Y-001', implementation: 'app/x.test.ts::メンバー', covers: ['success'], byRole: 'member' }),
+        testCase({ id: 'TC-X-Y-002', implementation: 'app/x.test.ts::内部実行', covers: ['success'], byRole: 'system' }),
+      ],
+    });
+
+    expect(roleFindings(domainModel, spec)).toEqual([]);
+  });
+
+  it('内部実行が許されていない操作の by_role: system は、今までどおり余分として落ちる', () => {
+    const spec = actionSpec({
+      handles: 'entry.submit',
+      testCases: [
+        testCase({ id: 'TC-X-Y-001', implementation: 'app/x.test.ts::本人', covers: ['success'], byRole: 'performer' }),
+        testCase({ id: 'TC-X-Y-002', implementation: 'app/x.test.ts::内部実行', covers: ['success'], byRole: 'system' }),
+      ],
+    });
+
+    const findings = roleFindings(transitionDomain({ from: ['draft', 'submitted'], by: ['performer'] }), spec);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.counterexample).toMatchObject({ by_role: 'system' });
+    expect(findings[0]?.counterexample?.['allowed']).not.toContain('system');
+  });
+
+  it('余分の指摘は、許される集合(内部実行のロールを含む)を並べる', () => {
+    const spec = actionSpec({
+      handles: 'entry.submit',
+      testCases: [
+        testCase({ id: 'TC-X-Y-001', implementation: 'app/x.test.ts::本人', covers: ['success'], byRole: 'performer' }),
+        testCase({ id: 'TC-X-Y-002', implementation: 'app/x.test.ts::綴り違い', covers: ['success'], byRole: 'staffs' }),
+      ],
+    });
+
+    const findings = roleFindings(transitionDomain({ from: ['draft', 'submitted'], by: ['performer', 'system'] }), spec);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.counterexample).toMatchObject({ by_role: 'staffs' });
+    expect(findings[0]?.counterexample?.['allowed']).toContain('system');
+    expect(findings[0]?.counterexample?.['allowed']).toContain('performer');
+  });
+
   it('creates / writes / deletes の by も同じ義務を生む', () => {
     const domainModel = specModel({
       roles: ROLES,

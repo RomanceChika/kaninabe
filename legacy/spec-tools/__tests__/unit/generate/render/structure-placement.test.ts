@@ -18,6 +18,8 @@ import { EMPTY_LAYOUT } from '../../../../lib/model/product/layout.js';
 import type { ProductLayout } from '../../../../lib/model/product/layout.js';
 import type { ScanDecl } from '../../../../lib/model/trace/types.js';
 import { GEN_CTX } from '../../../helpers/generate-context.js';
+import { accessSpec, create } from '../../../helpers/model-builder.js';
+import type { SpecModel } from '../../../../lib/model/types.js';
 import { FOREIGN_LAYOUT, leaksNextjsEntrySpelling, TEST_LAYOUT } from '../../../helpers/platform.js';
 import { actionSpec } from '../../../helpers/trace-builder.js';
 import { querySpec } from '../../../helpers/query-builder.js';
@@ -70,6 +72,16 @@ function context(layout: ProductLayout = TEST_LAYOUT, app: string | null = GEN_C
 function expectedFiles(ctx: GenerateContext): string[] {
   const content = structureExpectationsGenerator.generate(rpcDomain(), ctx)[0]?.content ?? '';
   return [...content.matchAll(/file: '([^']+)'/g)].map((match) => match[1] ?? '');
+}
+
+/** container の作成を内部実行だけにした rpcDomain(`container.create` はシステム専用の作成)。 */
+function systemCreateDomain(): SpecModel {
+  const base = rpcDomain();
+  const container = base.aggregates.get('container');
+  if (container === undefined) throw new Error('テストの材料が組めない');
+  const aggregates = new Map(base.aggregates);
+  aggregates.set('container', { ...container, access: accessSpec('container', { creates: [create('system')] }) });
+  return { ...base, aggregates };
 }
 
 /** 止まったときの例外(止まらなければテストの失敗)。 */
@@ -263,3 +275,14 @@ describe('保存点の手書きの hooks の置き場: 配置が宣言する土�
 function failMissing(): never {
   throw new Error('配置に必要な宣言がありません');
 }
+
+describe('システム専用の作成(ADR-0024 D5)', () => {
+  it('システム専用の作成の action_spec は、Server Action の期待を持たない(Composition Root の期待は持つ)', () => {
+    const content = structureExpectationsGenerator.generate(systemCreateDomain(), context())[0]?.content ?? '';
+    const files = [...content.matchAll(/file: '([^']+)'/g)].map((match) => match[1] ?? '');
+
+    expect(files).not.toContain('src/app/_actions/container/create.ts');
+    expect(files).toContain('src/composition/container/create.ts');
+    expect(files).toContain('src/app/_actions/item/create.ts');
+  });
+});

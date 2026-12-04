@@ -10,13 +10,15 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { crossAggregateHooks, hasExtraErrors } from '../../../lib/usecase/operation-plan-marks.js';
+import { crossAggregateHooks, hasExtraErrors, isSystemOnlyOperation } from '../../../lib/usecase/operation-plan-marks.js';
 import type { ActionSpec } from '../../../lib/model/trace/types.js';
 import type { EnforcementDef } from '../../../lib/model/types.js';
 import type { SavePlan } from '../../../lib/usecase/step-plan.js';
 import { actionSpec } from '../../helpers/trace-builder.js';
 import {
+  accessSpec,
   aggregate,
+  createRule,
   entitySpec,
   invariant,
   invariantSpec,
@@ -98,5 +100,24 @@ describe('自集約の外を参照する application 執行の不変条件', () 
   it('保存点(単発でない)には印を置かない(数える相手をその保存点自身が書く)', () => {
     const save = { single: false, steps: [{ entity: 'widget' }] } as unknown as SavePlan;
     expect(crossAggregateHooks(save, ['INV-W-002'], domain)).toEqual([]);
+  });
+});
+
+describe('isSystemOnlyOperation(作成。ADR-0024 D5)', () => {
+  /** creates の規則だけが違う集約 entry の仕様。 */
+  function withCreates(creates: readonly ReturnType<typeof createRule>[]) {
+    return specModel({ aggregates: [aggregate({ name: 'entry', access: accessSpec('entry', { creates }) })] });
+  }
+
+  it('creates の規則がすべて内部実行のロールの作成は、システム専用である', () => {
+    expect(isSystemOnlyOperation(withCreates([createRule('system')]), 'entry.create')).toBe(true);
+  });
+
+  it('人と内部実行が混在する作成は、システム専用ではない', () => {
+    expect(isSystemOnlyOperation(withCreates([createRule('performer'), createRule('system')]), 'entry.create')).toBe(false);
+  });
+
+  it('creates の無い作成の id は、システム専用ではない(規則が 0 本と system だけを区別する)', () => {
+    expect(isSystemOnlyOperation(withCreates([]), 'entry.create')).toBe(false);
   });
 });

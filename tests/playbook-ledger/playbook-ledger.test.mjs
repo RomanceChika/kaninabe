@@ -279,11 +279,13 @@ function unquotedHazards(text) {
   const out = [];
   if (!text.startsWith('---\n') || end < 0) return out;
   text.slice(4, end).split('\n').forEach((line, i) => {
+    // A tab reads like a space to YAML (it cuts before '#' and splits after ':'); front matter here has none.
+    if (line.includes('\t')) { out.push(`line ${i + 2}: tab`); return; }
     const m = /^\s*(?:- )?(?:[A-Za-z_][A-Za-z0-9_]*:)?\s*(.*)$/.exec(line);
     let value = m ? m[1] : '';
     if (/^- [A-Za-z_][A-Za-z0-9_]*: /.test(line.trim())) value = line.trim().replace(/^- [A-Za-z_][A-Za-z0-9_]*: /, '');
     if (value === '' || /^["'\[{|>]/.test(value)) return;
-    if (/ #/.test(value) || /: /.test(value) || /:$/.test(value)) out.push(`line ${i + 2}: ${line.trim()}`);
+    if (/[ \t]#/.test(value) || /:[ \t]/.test(value) || /:$/.test(value)) out.push(`line ${i + 2}: ${line.trim()}`);
   });
   return out;
 }
@@ -305,6 +307,8 @@ describe('playbook front matter: free text is quoted', () => {
     assert.equal(unquotedHazards('---\nrecord_in_pr:\n  - PR の ## Procedure に書く\n---\n').length, 1);
     assert.equal(unquotedHazards('---\nread_first:\n  - a.md の「product: x」\n---\n').length, 1);
     assert.equal(unquotedHazards('---\nsteps:\n  - id: stop\n    do: a: b\n---\n').length, 1);
+    assert.equal(unquotedHazards('---\nrecord_in_pr:\n  - x\t#y\n---\n').length, 1);
+    assert.equal(unquotedHazards('---\nread_first:\n  - x:\ty\n---\n').length, 1);
     assert.equal(unquotedHazards('---\nrecord_in_pr:\n  - "PR の ## Procedure に書く"\nnorms: [PRIN-0012, PRIN-0004]\nsteps:\n  - id: stop\n    do: 止まる\n---\n').length, 0);
   });
 });

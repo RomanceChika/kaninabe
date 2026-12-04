@@ -37,7 +37,7 @@ const ENV_PREFIX = /^[A-Z][A-Z0-9_]*_$/;
 const PREFIX_KEY = 'env_prefix';
 // The record lines that pr-gate reads keep their tool names until the gate changes (known gaps 59). A playbook may write
 // them only in this record-line form; they are removed before the text is searched for actor names.
-const RECORD_LINE = /- (?:basis-)?(?:opus|codex):/gi;
+const RECORD_LINE = /- (?:basis-)?(?:opus|codex):/g;
 
 // ---- the ledger ----
 
@@ -173,7 +173,7 @@ function checkBindings(bindings, rows) {
         if (!(k in v)) problems.push(`role "${key}": ${k} is missing`);
         else if (typeof v[k] !== 'string' || v[k].trim() === '') problems.push(`role "${key}": ${k} must be a non-empty string`);
       }
-      if ('request' in v && !REQUESTS.has(v.request)) problems.push(`role "${key}": unknown request "${v.request}"`);
+      if ('request' in v && !REQUESTS.has(v.request)) problems.push(`role "${key}": unknown request`);
       if (v.request === 'pr-comment' && (typeof v.mention !== 'string' || !/^@\S+( @\S+)*$/.test(v.mention))) problems.push(`role "${key}": a pr-comment request needs a mention (@names separated by spaces)`);
       if (v.request !== 'pr-comment' && 'mention' in v) problems.push(`role "${key}": mention is only for a pr-comment request`);
       if ('writes' in v && typeof v.writes !== 'boolean') problems.push(`role "${key}": writes must be true or false`);
@@ -194,10 +194,11 @@ function checkBindings(bindings, rows) {
   return problems;
 }
 
-/** The environment variable names that bindings.yaml refers to for slots that are not public. */
+/** The environment variable names that bindings.yaml refers to for slots that are not public. A value that is not in the
+ * form of a name is left out (checkBindings reports it by its slot), so that no message prints it. */
 function envReferences(bindings, rows) {
   const bySlot = new Map(rows.map((r) => [r.slot, r]));
-  return Object.entries(bindings).filter(([k, v]) => bySlot.get(k)?.kind === 'value' && bySlot.get(k)?.sensitivity !== 'public' && typeof v === 'string').map(([, v]) => v).sort();
+  return Object.entries(bindings).filter(([k, v]) => bySlot.get(k)?.kind === 'value' && bySlot.get(k)?.sensitivity !== 'public' && typeof v === 'string' && ENV_NAME.test(v)).map(([, v]) => v).sort();
 }
 
 /** Checks `.env.example` (null when it does not exist) against the references: `NAME=` lines only, the same set of names. */
@@ -226,13 +227,15 @@ function stepRoles(text) {
   return [...text.slice(4, end).matchAll(/^ {4}by: *"?([^"\n]*)"?\s*$/gm)].map((m) => m[1]);
 }
 
-/** The actor and mention strings of the bindings that a playbook's text contains, after the record-line names are removed. */
+/** The names of the bindings that a playbook's text contains, after the record-line names are removed: the actor of each
+ * role with `writes: false` (the reviewers) and every token of every mention. The actors of the other roles are general
+ * phrases (who plans, who implements, who owns the repository), so they are not searched for. */
 function namedActors(text, bindings) {
   const stripped = text.replace(RECORD_LINE, '').toLowerCase();
   const words = [];
   for (const v of Object.values(bindings)) {
     if (typeof v !== 'object' || v === null || Array.isArray(v)) continue;
-    if (typeof v.actor === 'string') words.push(v.actor);
+    if (v.writes === false && typeof v.actor === 'string') words.push(v.actor);
     if (typeof v.mention === 'string') words.push(...v.mention.split(' '));
   }
   return words.filter((w) => stripped.includes(w.toLowerCase()));
@@ -422,7 +425,8 @@ describe('the checks refuse broken input', () => {
   });
 
   it('refuses an unknown request, a pr-comment without a mention, and a mention without a pr-comment', () => {
-    assert.match(bindingProblems((b) => { b.owner.request = 'mail'; }), /unknown request "mail"/);
+    assert.match(bindingProblems((b) => { b.owner.request = 'mail'; }), /role "owner": unknown request$/);
+    assert.doesNotMatch(bindingProblems((b) => { b.owner.request = 'mail'; }), /mail/);
     assert.match(bindingProblems((b) => { delete b['reviewer-b'].mention; }), /needs a mention/);
     assert.match(bindingProblems((b) => { b['reviewer-b'].mention = 'b'; }), /needs a mention/);
     assert.match(bindingProblems((b) => { b.owner.mention = '@o'; }), /mention is only for a pr-comment request/);
@@ -440,6 +444,8 @@ describe('the checks refuse broken input', () => {
     assert.match(bindingProblems((b) => { b.s = 'API_TOKEN'; }, rows), /API_TOKEN does not start with env_prefix APP_/);
     assert.match(bindingProblems((b) => { b.p = 'someone'; }, rows), /"p" is private/);
     assert.match(bindingProblems((b) => { b.s = 'sk-123'; }, rows), /"s" is secret/);
+    assert.doesNotMatch(bindingProblems((b) => { b.p = 'someone'; b.s = 'sk-123'; }, rows), /someone|sk-123/);
+    assert.deepEqual(envReferences({ p: 'someone', s: 'APP_API_TOKEN' }, rowsOf(...rows)), ['APP_API_TOKEN']);
     assert.match(bindingProblems((b) => { b.u = true; }, rows), /"u" must be a double-quoted string/);
   });
 
@@ -456,11 +462,13 @@ describe('the checks refuse broken input', () => {
 
   it('finds roles outside the vocabulary in by, and actors or mentions in a playbook, but not the record-line names', () => {
     const text = (by, body) => `---\nsteps:\n  - id: a\n    by: "${by}"\n    do: "${body}"\n---\n`;
-    const b = { 'reviewer-a': { actor: 'Opus' }, 'reviewer-b': { actor: 'Codex', mention: '@codex @dot' } };
+    const b = { 'reviewer-a': { actor: 'Opus', writes: false }, 'reviewer-b': { actor: 'Codex', mention: '@codex @dot', writes: false }, owner: { actor: 'the owner' } };
     assert.deepEqual(stepRoles(text('reviewer', 'x')), ['reviewer']);
     assert.deepEqual(namedActors(text('reviewer-a', 'ask Codex'), b), ['Codex']);
     assert.deepEqual(namedActors(text('reviewer-a', 'ask with @dot'), b), ['@dot']);
     assert.deepEqual(namedActors(text('reviewer-a', 'write - opus: and - codex: and - basis-codex:'), b), []);
     assert.deepEqual(namedActors(text('reviewer-a', 'the opus line'), b), ['Opus']);
+    assert.deepEqual(namedActors(text('reviewer-a', 'write - OPUS: here'), b), ['Opus']);
+    assert.deepEqual(namedActors(text('owner', 'ask the owner'), b), []);
   });
 });

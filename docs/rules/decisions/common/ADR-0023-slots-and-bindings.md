@@ -63,9 +63,9 @@ accepted (2026-12-04)
 
 役の 5 つは `public` である。既存の口では、走査の語の一覧(`kaninabe.scanWords`・`SCAN_WORDS_FILE`・secret `SCAN_WORDS`)が `secret`、走査が許す持ち主の名前(`kaninabe.scanOwner`・`SCAN_OWNER`)が `private` である。既存の口は、この PR では形を変えず、いまの置き場のまま台帳に載せる(git config を消すと push の関門が変わるので、環境変数だけの契約に寄せるのは別の PR。下の「段階」)。
 
-**D5 playbook は役だけを名指す。** playbook の段は任意の `by: <役>` を持つ(書くなら語彙のどれか。[frontmatter_policy.md](../../meta/standards/frontmatter_policy.md) の「playbook 専用」)。playbook は `bindings.yaml` の `actor` と `mention` の文字列を書かない。例外は、関門が読む `## Review` の記録の行の名前(`- opus:`・`- codex:`・`- basis-opus:`・`- basis-codex:`)を、その記号つきの形で書くことだけで、関門を変える PR まで続く([known-gaps.md](../../../known-gaps.md) の 59)。
+**D5 playbook は役だけを名指す。** playbook の段は任意の `by: <役>` を持つ(書くなら語彙のどれか。[frontmatter_policy.md](../../meta/standards/frontmatter_policy.md) の「playbook 専用」)。playbook は、`bindings.yaml` の `writes: false` の役(reviewer)の `actor` と、全部の `mention` の語を書かない(ほかの役の `actor` は一般の句なので、突き合わせない)。例外は、関門が読む `## Review` の記録の行の名前(`- opus:`・`- codex:`・`- basis-opus:`・`- basis-codex:`)を、その記号つきの形で書くことだけで、関門を変える PR まで続く([known-gaps.md](../../../known-gaps.md) の 59)。
 
-**D6 review の playbook。** 台帳の「review を頼み、指摘を裁く」の行の playbook([review.md](../../process/common/playbooks/review.md))を役だけで書く。出典は development-flow の「review」と、この repository の `AGENTS.md` の「守ること」である。development-flow の「review」の節は、名指す reviewer がこの repository での binding であることを示す 1 文だけを足し、節の全面の書き直しは関門の PR に回す。
+**D6 review の playbook。** 台帳の「review を頼み、指摘を裁く」の行の playbook([review.md](../../process/common/playbooks/review.md))を役だけで書く。出典は development-flow の「review」と、この repository の `AGENTS.md` の「守ること」と「push の前の関門(public)」(`scripts/push-range.sh` の範囲を読み、`kaninabe.contentReviewed` を記録してから push する手順)である。push の前の内容の review をどの役が行うかは binding の事実なので、playbook の段には役を書かず、`note` に 1 文で書く。development-flow の「review」の節は、名指す reviewer がこの repository での binding であることを示す 1 文だけを足し、節の全面の書き直しは関門の PR に回す。
 
 ### 注入にしないもの
 
@@ -77,6 +77,7 @@ accepted (2026-12-04)
 - tag の形(`v` と版)。
 - pin の folder(`kaninabe/`)。
 - code hosting が GitHub であること。
+- review の 3 往復と、答えを待つ 3 時間の閾値(いまは固定。slot にしない)。
 
 ### 機械で確かめられないこと
 

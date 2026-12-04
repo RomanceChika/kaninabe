@@ -28,44 +28,73 @@ export interface TraceCatalogs {
   readonly dataTables: DataTableSpecModel | undefined;
 }
 
+/** 内部実行の操作を起こす宣言 1 つと、その判定。 */
+export interface OperationEntry {
+  readonly kind: 'sign_in' | 'inbound_emits' | 'inbound_table' | 'job';
+  /** 行の id・連携の id・job の id。 */
+  readonly id: string;
+  readonly traced: boolean;
+  /** 人が読む 1 行。 */
+  readonly label: string;
+  /** 追えないときの直し方の 1 文(追えるときは空)。 */
+  readonly fix: string;
+}
+
 /**
- * 内部実行が起こすイベントの、追える入口(人が読む 1 行ずつ。無ければ空)。
+ * 内部実行が起こすイベントの入口(その遷移を起こす宣言の全部。宣言の順。追えないものも落とさない)。
  *
  * @param catalogs 追跡の材料
  * @param eventId `{機械}.{イベント}`
  */
-export function tracedSources(catalogs: TraceCatalogs, eventId: string): string[] {
-  const sources: string[] = [];
+export function eventEntries(catalogs: TraceCatalogs, eventId: string): OperationEntry[] {
+  const entries: OperationEntry[] = [];
   const flow = catalogs.auth;
   if (flow !== undefined) {
     const subject = subjectAxis(flow)?.id;
     for (const branch of flow.branches) {
       if (!branch.runs.includes(eventId)) continue;
       const gates = Object.keys(branch.values).filter((axis) => axis !== subject);
-      if (gates.length > 0) sources.push(`サインインの決定表 ${branch.id}(${gates.join('・')} の条件)`);
+      const traced = gates.length > 0;
+      entries.push({
+        kind: 'sign_in',
+        id: branch.id,
+        traced,
+        label: traced ? `サインインの決定表 ${branch.id}(${gates.join('・')} の条件)` : `サインインの決定表 ${branch.id}(主語以外の軸の条件が無い)`,
+        fix: traced ? '' : `決定表の行 ${branch.id} に主語以外の軸の条件を足すか、その行の runs から ${eventId} を外す`,
+      });
     }
   }
   for (const integration of catalogs.external?.integrations ?? []) {
-    if (integration.direction === 'inbound' && integration.emits === eventId) sources.push(`受信 ${integration.id}`);
+    if (integration.direction === 'inbound' && integration.emits === eventId) {
+      entries.push({ kind: 'inbound_emits', id: integration.id, traced: true, label: `受信 ${integration.id}`, fix: '' });
+    }
   }
   for (const job of catalogs.jobs?.jobs ?? []) {
-    if (job.schedule?.fires === eventId && job.schedule.dueFrom !== undefined) sources.push(`走査 ${job.id}(${job.schedule.dueFrom})`);
+    if (job.schedule?.fires !== eventId) continue;
+    const dueFrom = job.schedule.dueFrom;
+    entries.push({
+      kind: 'job',
+      id: job.id,
+      traced: dueFrom !== undefined,
+      label: dueFrom === undefined ? `走査 ${job.id}(due_from が無い)` : `走査 ${job.id}(${dueFrom})`,
+      fix: dueFrom === undefined ? `job ${job.id} に due_from を宣言するか、fires を外す` : '',
+    });
   }
-  return sources;
+  return entries;
 }
 
 /**
- * 内部実行が作る行の、追える入口(受信 Webhook が冪等の記録として作る表)。
+ * 内部実行が作る行の入口(受信 Webhook が冪等の記録として作る表の全部。作成の `runs` の行は別の変更(ADR-0024)で読む)。
  *
  * @param catalogs 追跡の材料
  * @param entity 作られる行の集約
- * @returns 入口の 1 行(無ければ null)
  */
-export function tracedCreator(catalogs: TraceCatalogs, entity: string): string | null {
+export function createEntries(catalogs: TraceCatalogs, entity: string): OperationEntry[] {
+  const entries: OperationEntry[] = [];
   for (const integration of catalogs.external?.integrations ?? []) {
     if (integration.direction !== 'inbound' || integration.eventIdTable === undefined) continue;
     const table = catalogs.dataTables?.tables.find((candidate) => candidate.id === integration.eventIdTable);
-    if (table?.entity === entity) return `受信 ${integration.id} の記録の表`;
+    if (table?.entity === entity) entries.push({ kind: 'inbound_table', id: integration.id, traced: true, label: `受信 ${integration.id} の記録の表`, fix: '' });
   }
-  return null;
+  return entries;
 }

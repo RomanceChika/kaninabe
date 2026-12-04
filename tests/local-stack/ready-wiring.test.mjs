@@ -21,10 +21,15 @@ for (const file of CALLERS) {
   });
 }
 
-// The samples CLI must stop on a lost lease: leave the sample loop, skip the restoring reset, and exit 1.
-test('samples-db.ts stops the loop and skips the restore when the lease is lost', () => {
+// The samples CLI goes through runSamples / exitCodeOf (the behaviour is pinned by db-run.test.ts), and globalSetup wraps its
+// post-lock work in runLocked (pinned by lock-scope.test.ts).
+test('samples-db.ts runs through runSamples and exitCodeOf', () => {
   const code = readFileSync(join(ROOT, 'legacy/spec-tools/cli/samples-db.ts'), 'utf-8');
-  assert.match(code, /if \(!leaseHeld\(lease\)\) \{[\s\S]{0,300}?break;/su, 'the sample loop breaks on a lost lease');
-  assert.match(code, /if \(!leaseHeld\(lease\)\) \{[\s\S]{0,300}?\} else if \(restore\)/su, 'the restoring reset is skipped on a lost lease');
-  assert.match(code, /leaseHeld\(lease\) \? 0 : 1/u, 'the exit code is 1 on a lost lease');
+  assert.match(code, /\brunSamples\(/u);
+  assert.match(code, /\bexitCodeOf\(/u);
+});
+
+test('global-setup.mts wraps the work after the lock in runLocked', () => {
+  const code = readFileSync(join(ROOT, 'framework/runtime/testing/local/global-setup.mts'), 'utf-8');
+  assert.match(code, /\brunLocked\(/u);
 });

@@ -87,10 +87,30 @@ interface Creation {
   readonly by: string;
 }
 
-/** その本文が `public` の表 `table` を作るか(`create table [if not exists] [public.]{表}`。引用符つきも読む)。 */
+/** 識別子 1 つ(引用した名か、しない名)。引用した名の中の `""` は 1 文字の `"`。 */
+const IDENTIFIER = '(?:"((?:[^"]|"")*)"|([A-Za-z_][A-Za-z0-9_$]*))';
+
+/** 識別子を比べる形にする(引用した名はそのまま・引用しない名は小文字に畳む。PostgreSQL と同じ)。 */
+function folded(quoted: string | undefined, bare: string | undefined): string {
+  return quoted === undefined ? (bare ?? '').toLowerCase() : quoted.replace(/""/g, '"');
+}
+
+/**
+ * その本文が `public` の表 `table` を作るか(`create table [if not exists] [public.]{表}`)。
+ *
+ * 名の比べ方は PostgreSQL と同じである: 引用した名は大文字小文字を区別し、引用しない名は小文字に畳んで比べる(schema の側も同じ)。
+ * 引用した `"Loans"` は `loans` とは別の表なので、作成と読まない(読むと、順の違反が偽の緑で消える)。
+ */
 function createsTable(sql: string, table: string): boolean {
-  const name = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`\\bcreate\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?(?:"?public"?\\.)?"?${name}"?(?=[\\s(]|$)`, 'i').test(sql);
+  const head = new RegExp(`\\bcreate\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?${IDENTIFIER}(?:\\s*\\.\\s*${IDENTIFIER})?(?=[\\s(]|$)`, 'gi');
+  for (const found of sql.matchAll(head)) {
+    const [, firstQuoted, firstBare, secondQuoted, secondBare] = found;
+    const hasSchema = secondQuoted !== undefined || secondBare !== undefined;
+    const schema = hasSchema ? folded(firstQuoted, firstBare) : 'public';
+    const name = hasSchema ? folded(secondQuoted, secondBare) : folded(firstQuoted, firstBare);
+    if (schema === 'public' && name === table) return true;
+  }
+  return false;
 }
 
 /** 集約の表(`entity` を持つ表)。 */

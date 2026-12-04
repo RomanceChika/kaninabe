@@ -44,7 +44,7 @@ describe('carryHostSupport', () => {
     put(lab.host, 'app/src/infrastructure/supabase/proxy-session.ts', 'export const s = 1;\n');
     put(lab.host, 'app/outside.ts', 'export const o = 1;\n');
 
-    const carried = carryHostSupport({ tree: lab.tree, repoRoot: lab.host, files: ['app/src/operation/__tests__/generated/a.test.ts'], roots: ROOTS, layout: TEST_LAYOUT });
+    const carried = carryHostSupport({ tree: lab.tree, hostRoot: lab.host, files: ['app/src/operation/__tests__/generated/a.test.ts'], roots: ROOTS, layout: TEST_LAYOUT });
 
     expect(carried).toEqual(['app/src/infrastructure/supabase/proxy-session.ts', 'app/src/operation/__tests__/plan-dep.ts', 'app/src/operation/__tests__/plan-harness.ts']);
     expect(existsSync(path.join(lab.tree, 'app/src/app/api/job/route.ts'))).toBe(false);
@@ -55,7 +55,7 @@ describe('carryHostSupport', () => {
     put(lab.tree, 'app/src/x.test.ts', "import { a } from './a';\n");
     put(lab.tree, 'app/src/a.ts', 'export const a = "tree";\n');
     put(lab.host, 'app/src/a.ts', 'export const a = "host";\n');
-    expect(carryHostSupport({ tree: lab.tree, repoRoot: lab.host, files: ['app/src/x.test.ts'], roots: ROOTS, layout: TEST_LAYOUT })).toEqual([]);
+    expect(carryHostSupport({ tree: lab.tree, hostRoot: lab.host, files: ['app/src/x.test.ts'], roots: ROOTS, layout: TEST_LAYOUT })).toEqual([]);
     expect(readFileSync(path.join(lab.tree, 'app/src/a.ts'), 'utf-8')).toContain('tree');
   });
 });

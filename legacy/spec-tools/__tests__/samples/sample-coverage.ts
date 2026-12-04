@@ -97,7 +97,7 @@ export const SAMPLE_COVERAGE: Readonly<Record<string, Readonly<Record<string, Co
   library: {
     'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
     'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED, 'test:code-operation-tests': wiring(69),
-    'test:code-equivalence-tests': db(18), 'test:code-eq-save-tests': db(11), 'test:code-rls-behaviour-tests': db(22),
+    'test:code-equivalence-tests': db(18), 'test:code-eq-save-tests': db(11), 'test:code-rls-behaviour-tests': db(32),
   },
   rooms: {
     'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,

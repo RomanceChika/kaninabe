@@ -106,7 +106,7 @@ describe('R5 未ログインの書き込みの歯止め(壊すと鳴る)', () =>
   });
 
   it('rooms: 表の DDL が生成物でない(ddl_migration を消す)と、生成器が天井を出せない宣言として R5-4 が鳴る', async () => {
-    const findings = await verifySample('rooms', { [ROOM_TABLE]: replace('ddl_migration: 20260912120207_ddl_feedbacks.sql\n', '') });
+    const findings = await verifySample('rooms', { [ROOM_TABLE]: replace('ddl_migration: 20260911000007_ddl_feedbacks.sql\n', '') });
 
     expect(errorsOf(findings, 'R5')).toEqual([expect.stringContaining('feedback.creates[0](by: anonymous) の abuse は、生成器が制約トリガにできません: 表 feedbacks の DDL が生成物ではありません')]);
   });
@@ -114,8 +114,8 @@ describe('R5 未ログインの書き込みの歯止め(壊すと鳴る)', () =>
   it('rooms: 同名のトリガを手で宣言すると(二重になるので)R5-4 が鳴る', async () => {
     const findings = await verifySample('rooms', {
       [ROOM_TABLE]: replace(
-        'ddl_migration: 20260912120207_ddl_feedbacks.sql\n',
-        'ddl_migration: 20260912120207_ddl_feedbacks.sql\ntriggers:\n  - name: check_feedback_rate_limit\n    function: check_feedback_rate_limit\n    fires: after insert\n    deferred: true\n',
+        'ddl_migration: 20260911000007_ddl_feedbacks.sql\n',
+        'ddl_migration: 20260911000007_ddl_feedbacks.sql\ntriggers:\n  - name: check_feedback_rate_limit\n    function: check_feedback_rate_limit\n    fires: after insert\n    deferred: true\n',
       ),
     });
 

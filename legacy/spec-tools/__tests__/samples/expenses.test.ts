@@ -31,7 +31,7 @@ const REPRESENTATIVE_FILES: readonly string[] = [
   'app/src/domain/generated/operation-plans.ts', // 単発の操作の実行計画
   'app/src/domain/generated/usecase-plans.ts', // 保存点の実行計画
   'app/src/domain/generated/testids.ts', // 画面の骨格
-  'supabase/migrations/20260911000001_usecase_claim_with_lines_register.sql', // 複合 RPC
+  'supabase/migrations/20260911000101_usecase_claim_with_lines_register.sql', // 複合 RPC
   'docs/book/domain/claim.html', // ハンドブックの章
 ];
 
@@ -118,7 +118,7 @@ describe('サンプルシステム expenses(経費精算)が本物の仕組み�
   it('sql: 保存点の複合 RPC が骨格を満たす', () => {
     expect(run.sql.problems).toEqual([]);
     expect(run.sql.usecaseFiles).toEqual([
-      'supabase/migrations/20260911000001_usecase_claim_with_lines_register.sql',
+      'supabase/migrations/20260911000101_usecase_claim_with_lines_register.sql',
     ]);
   });
 
@@ -142,12 +142,12 @@ describe('サンプルシステム expenses(経費精算)が本物の仕組み�
   it('generate: 表の DDL が data_table ごとに 1 本出て、2 度流せる字面である', () => {
     expect(run.sql.problems).toEqual([]);
     expect(run.sql.ddlFiles).toEqual([
-      'supabase/migrations/20260912120201_ddl_employees.sql',
-      'supabase/migrations/20260912120202_ddl_claims.sql',
-      'supabase/migrations/20260912120203_ddl_lines.sql',
-      'supabase/migrations/20260912120204_ddl_jobs.sql',
-      'supabase/migrations/20260912120205_ddl_domain_events.sql',
-      'supabase/migrations/20260912120290_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
+      'supabase/migrations/20260911000001_ddl_employees.sql',
+      'supabase/migrations/20260911000002_ddl_claims.sql',
+      'supabase/migrations/20260911000003_ddl_lines.sql',
+      'supabase/migrations/20260911000004_ddl_jobs.sql',
+      'supabase/migrations/20260911000005_ddl_domain_events.sql',
+      'supabase/migrations/20260911000006_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
     ]);
     // 束 ③-1: 仕組みが持つ 2 表(outbox・監査ログ)と api スキーマの土台は、題材が変わっても
     // 同じ 1 組が出る —— 列の正は設計図にあり、entity の値域だけがこの題材の集約から出る。

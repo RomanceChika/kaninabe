@@ -31,6 +31,8 @@ import { declaredOversize } from '../../framework/lint-config/src/rules/declared
 import { DISABLED_TEST_SELECTORS, EXPECT_MATCHER_SELECTORS } from '../../framework/lint-config/src/policies-syntax.mjs';
 
 export default [
+  // samples:db が一時の製品の木へ写す支え(host/)。製品の木の規約で書かれ、その木の側で検査される(ここの規約の外)。
+  { ignores: ['__tests__/fixtures/samples-harness/**'] },
   {
     files: ['lib/**/*.ts', 'cli/**/*.ts', '__tests__/**/*.ts'],
     languageOptions: { parser: tsParser, ecmaVersion: 2022, sourceType: 'module' },

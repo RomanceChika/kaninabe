@@ -954,8 +954,8 @@ describe('classify-paths.sh: the output is complete, and agrees with an independ
  */
 const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions.tsv', '.gitignore', '.gitleaksignore', '.nvmrc', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'README.md', 'package-lock.json', 'package.json', 'product.md', 'vitest.config.mts',
   'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', 'scripts/required-contexts.tsv', 'scripts/privileged-workflows.tsv', '.github/pull_request_template.md'];
-// supabase/migrations/ is here on purpose: a directory is trusted as generated only once CI proves its files fresh (known-gaps)
-const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/migrations/'];
+// supabase/ is here on purpose: its migrations are trusted as generated only once CI proves them fresh (known-gaps), and its config.toml and .gitignore are written by hand
+const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/'];
 describe('classify-paths.sh: this repository (7)', () => {
   const listFile = path.join(repoRoot, 'basis-paths.tsv');
   const tracked = () => {
@@ -1012,6 +1012,7 @@ describe('classify-paths.sh: this repository (7)', () => {
     assert.equal(cls('templates/workflows/sub/x.yml'), 'implementation', 'the * crosses /: a template in a directory below is code too');
     assert.equal(cls('templates/workflows/x.yaml'), 'basis', 'templates are written as .yml only: no line matches .yaml, and the unmatched test above turns red on such a file');
     assert.equal(cls('supabase/migrations/20260912120201_ddl_items.sql'), 'basis', 'migrations are basis until CI proves them fresh');
+    assert.equal(cls('supabase/config.toml'), 'basis', 'the local stack settings are data that a check reads');
     assert.equal(cls('.github/pull_request_template.md'), 'basis', 'prose, not code');
     assert.equal(cls('framework/runtime/scripts/check-node.mjs'), 'implementation');
     assert.equal(cls('framework/runtime/scripts/check-node.d.mts'), 'implementation');

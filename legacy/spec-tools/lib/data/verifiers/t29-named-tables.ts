@@ -11,6 +11,7 @@
 import type { DataFunctionDecl, DataTableSpec, DataTableSpecModel } from '../../model/data/types.js';
 import type { PlatformProfile } from '../../model/product/platform-profile.js';
 import type { SpecModel } from '../../model/types.js';
+import { refCheckOf } from '../../model/data/ref-check-shape.js';
 import { findAccessSpec, findEntitySpec } from '../../semantics/domain-lookup.js';
 import { apiViewPlan } from '../../sql/api-views.js';
 import { buildBoundaryHelperMigration, buildHelperMigration, buildPolicyMigration } from '../../sql/rls-migration.js';
@@ -94,4 +95,21 @@ export function helperTables(fn: DataFunctionDecl, context: NamingContext): read
     buildBoundaryHelperMigration({ field: fn.actorField, domain: context.domain, tableOf: recorder.tableOf, specFiles: [], platform: context.platform });
   }
   return recorder.seen();
+}
+
+/**
+ * 表の DDL(`ddl_migration`)に出る、**参照の欄が指す行を読む条件のトリガ**の本文が型として名指す相手の表(自表を除く)。
+ * 本文は `declare v public.{相手の表};` で相手の表の行の型を使うので、相手の表が先に無いと、空の DB で関数の作成が落ちる。
+ * どのトリガがこの形で、どの表を読むかは、生成器が使う判定(`refCheckOf`)の計画の行そのものである。
+ *
+ * @param table 対象の表
+ * @param context 文脈
+ * @returns 本文が読む相手の表
+ */
+export function referenceTriggerTables(table: DataTableSpec, context: NamingContext): readonly string[] {
+  const names = table.triggers.flatMap((trigger) => {
+    const judged = refCheckOf(trigger, table, context.domain, context.dataTables.tables);
+    return judged.kind === 'ok' ? judged.plan.rows.map((row) => row.table) : [];
+  });
+  return [...new Set(names)].filter((name) => name !== table.table);
 }

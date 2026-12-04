@@ -181,6 +181,28 @@ function judgeRow(row: RenameRow, input: LedgerInput, headFiles: ReadonlySet<str
   out.exemptNew.add(newPath);
 }
 
+/** ファイル名の先頭 14 桁(Supabase が履歴の鍵にする版)。 */
+function versionOf(file: string): string {
+  return file.slice(file.lastIndexOf('/') + 1).slice(0, 14);
+}
+
+/**
+ * 台帳の new の版(14 桁)が、比較先のほかの file と重なる件。
+ *
+ * 台帳が外すのは採番の「末尾より前」だけである。版の重なりは、新名どうしでも既存の file とでも、Supabase の履歴の鍵が
+ * 重なるので通さない(末尾より後ろの追加では、採番の判定が連番の逆行として止めてきた形)。
+ */
+function versionCollisions(exempt: ReadonlySet<string>, headFiles: readonly string[]): string[] {
+  const problems: string[] = [];
+  for (const file of [...exempt].sort()) {
+    const clash = headFiles.filter((other) => other !== file && versionOf(other) === versionOf(file));
+    if (clash.length > 0) {
+      problems.push(`新名の版が重なります: ${file} の 14 桁の版 ${versionOf(file)} は ${clash.join(' / ')} と同じです(台帳が外すのは「末尾より前」だけ。版は 1 本ずつ別の番号にする)`);
+    }
+  }
+  return problems;
+}
+
 /** 台帳を読んで歴史に当てる。 */
 function readLedger(input: LedgerInput): LedgerOutcome {
   const out: LedgerOutcome = { allowedOld: new Set(), exemptNew: new Set(), problems: [] };
@@ -208,6 +230,7 @@ function readLedger(input: LedgerInput): LedgerOutcome {
   }
   const headSet = new Set(headFiles);
   for (const row of parsed.rows) judgeRow(row, input, headSet, out);
+  out.problems.push(...versionCollisions(out.exemptNew, headFiles));
   return out;
 }
 

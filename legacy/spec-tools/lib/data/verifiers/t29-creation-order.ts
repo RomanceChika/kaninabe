@@ -11,6 +11,7 @@
  *
  * | 生成 migration | 名指す表 |
  * |---|---|
+ * | 表の DDL(`ddl_migration`) | トリガを持つ表だけ: 参照の欄が指す行を読む条件のトリガ(`refCheckOf` が生成できると判定したもの)の本文が読む相手の表 |
  * | `policies_migration` / `surface_migration` / `functions[].migration`(補助関数・トリガ・RPC・送信の上限) | 宣言を持つ表。加えて、**生成器が述語・本文の組み立てで問い合わせる表**(参照の鎖の親・ロールの束縛が指す集約・役の補助関数が読む実行者の表。`t29-named-tables.ts`) |
  * | 保存点の複合 RPC(usecase_spec の `saves[].migration`) | 手順(`steps[].op`)が書く集約の表 |
  * | 受信の RPC(external_spec の `migration`) | `event_id_table` と、`emits` が起こす遷移の集約の表 |
@@ -22,7 +23,8 @@
  *
  * ## 見ないもの
  *
- * - **表どうしの順序**。外部キーは両側のファイルに存在ガードつきで出るので、表の DDL どうしはどちらが先でもよい(T12)。
+ * - **外部キーによる表どうしの順序**。外部キーは両側のファイルに存在ガードつきで出るので、表の DDL どうしはどちらが先でもよい(T12)。
+ *   ただし**参照の欄が指す行を読む条件のトリガ**を持つ表の DDL は、本文が相手の表の行の型を使うので、相手の表を名指す(上の表)。
  * - **列の順序**(再発行した DDL が足した列を、先の生成 migration が使う)。列の前後は SQL を実際に当てる段(`samples:db` と製品の `db` 段)が見る。
  * - **表を名指さない土台**(公開スキーマの土台。順序は T12)。
  *
@@ -39,7 +41,7 @@ import type { SpecModel } from '../../model/types.js';
 import type { UsecaseSpecModel } from '../../model/usecase/types.js';
 import type { PlatformProfile } from '../../model/product/platform-profile.js';
 import { findEntitySpec } from '../../semantics/domain-lookup.js';
-import { helperTables, policyTables, viewTables, type NamingContext } from './t29-named-tables.js';
+import { helperTables, policyTables, referenceTriggerTables, viewTables, type NamingContext } from './t29-named-tables.js';
 
 /** この検証器の ID。 */
 export const VERIFIER_ID = 'T29';
@@ -119,6 +121,7 @@ function tableDependents(table: DataTableSpec, context: NamingContext): readonly
   const at = (pointer: string): SourceLocation => ({ ...table.location, pointer });
   const withOwn = (names: readonly string[]): readonly string[] => [...new Set([table.table, ...names])];
   return [
+    ...(table.ddlMigration === undefined ? [] : [{ migration: table.ddlMigration, origin: `表 ${table.table} の ddl_migration(参照の欄が指す行を読む条件のトリガの本文)`, tables: withOwn(referenceTriggerTables(table, context)), location: at('ddl_migration') }]),
     ...(table.policiesMigration === undefined ? [] : [{ migration: table.policiesMigration, origin: `表 ${table.table} の policies_migration`, tables: withOwn(policyTables(table, context)), location: at('policies_migration') }]),
     ...(table.surfaceMigration === undefined ? [] : [{ migration: table.surfaceMigration, origin: `表 ${table.table} の surface_migration`, tables: withOwn(viewTables(table, context)), location: at('surface_migration') }]),
     ...table.functions.flatMap((fn) => (fn.migration === undefined ? [] : [{ migration: fn.migration, origin: `関数 ${fn.name}`, tables: withOwn(helperTables(fn, context)), location: at(`functions.${fn.name}.migration`) }])),

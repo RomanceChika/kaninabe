@@ -44,19 +44,20 @@ steps:
     do: "採用した指摘の直しを、1 回の push にまとめる。指摘 1 件ごとに push しない。"
     done_when:
       - command: "git log --oneline --first-parent <前回見てもらった head の sha>..HEAD"
-        expect: "dev を取り込んでいないときは、採用した指摘の直しの commit だけが出る。dev を取り込んだときは、そのほかに取り込みの merge の commit が 1 つだけ出る(取り込んだ dev の側の commit は出ない)。積み直した PR では前回の head が道の上に無いので、この段ではなく re-review の取り直しに従う"
+        expect: "dev を取り込んでいないときは、採用した指摘の直しの commit だけが出る。dev を取り込んだときは、そのほかに、取り込んだ回数だけ取り込みの merge の commit が出る(取り込んだ dev の側の commit は出ない)。履歴を書き換えて前回の head が道の上に無いときは、この確かめではなく re-review の最初の確かめ(git merge-base --is-ancestor)に従う"
   - id: re-review
     by: "implementer"
     do: "直した差分を、同じ 2 つの役にもう一度頼む。範囲は前回見てもらった commit から head までの差分と、前回の指摘が直っているかである。渡してよいのは、その reviewer 自身の前回の指摘までである。dev は衝突があるときだけ取り込む(squash は branch が最新でなくても入る)。取り込んだら head が動くので再 review が要り、取り込みについて見てもらうのは衝突の解消で、その差分は git show --remerge-diff <取り込みの merge commit の sha> で出す。基準の commit の記録がある PR は、merge せず、新しい dev の上に積み直して記録を全部取り直す(範囲は development-flow.md の「基準の commit の記録」のとおり)。ready のあとの proof が赤で直したときは、範囲は直した差分だけで、観点はその直しが正しいかの 1 つである。収束するまで sort・fix・re-review を繰り返す。"
     done_when:
       - command: "git merge-base --is-ancestor <前回見てもらった head の sha> HEAD"
-        expect: "exit 0 なら、積み直していない(下の 2 つで範囲を確かめる)。exit 1 なら積み直した PR で、記録を全部取り直し、development-flow.md の「基準の commit の記録」の範囲を 2 つの役に頼み直す(下の 2 つは当てはまらない)"
+        expect: "exit 0 なら、前回の head は道の上にあり、下の 2 つで範囲を確かめる。exit 1 なら前回の head が道の上に無い(履歴を書き換えた)。基準の commit の記録がある PR なら、それは衝突のための積み直しで、記録を全部取り直し、development-flow.md の「基準の commit の記録」の範囲を 2 つの役に頼み直す(下の 2 つは当てはまらない)。基準の commit の記録が無い PR(amend や積み直し)では、出典は書き換えた履歴の再 review の範囲を決めていないので、範囲を作らずに止まる(stop_if)"
       - command: "git log -p --first-parent --no-merges <前回見てもらった head の sha>..HEAD"
         expect: "出た差分(取り込みの merge を除いた、この PR の直しの差分)が、2 つの役に渡した再 review の範囲と同じである。dev を取り込んでいないときは、git diff <前回見てもらった head の sha>..HEAD と同じ差分である"
       - command: "git show --remerge-diff <取り込みの merge commit の sha>"
-        expect: "dev を取り込んだときは、出た差分(衝突の解消)が、2 つの役に渡した範囲に入っている。取り込んでいないときは、この確かめは当てはまらない"
+        expect: "dev を取り込んだときは、取り込みの merge commit ごとに、出た差分(衝突の解消)が、2 つの役に渡した範囲に入っている。取り込んでいないときは、この確かめは当てはまらない"
     stop_if:
       - "【重大】か【普通】の指摘が 3 往復しても残る(続けずに、PR を分けるか設計に戻る)"
+      - "基準の commit の記録が無い PR で、前回見てもらった head が道の上に無い(git merge-base --is-ancestor が exit 1)。再 review の範囲は出典に無いので、docs/rules/process/common/playbooks/no-procedure.md に従って止まり、報告する"
   - id: converge
     by: "implementer"
     do: "収束を確かめる。収束とは、その head に対する 2 つの役の最後の答えが「指摘なし」であるか、残っているのが【細かい】だけで、その全部に採否と根拠を返してあることである。【細かい】を採って直したら head が動くので、その差分をもう一度見てもらう。"

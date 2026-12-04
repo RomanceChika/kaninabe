@@ -132,7 +132,7 @@ function parseBindings(text) {
     if (raw === 'true') return true;
     if (raw === 'false') return false;
     if ((m = /^\[([a-z0-9, -]*)\]$/.exec(raw))) return m[1].split(',').map((x) => x.trim()).filter((x) => x !== '');
-    throw new Error(`bindings: ${where}: a value must be a double-quoted string, true, false or a list of words: ${raw}`);
+    throw new Error(`bindings: ${where}: a value must be a double-quoted string, true, false or a list of words`);
   };
   text.split('\n').forEach((line, i) => {
     const where = `line ${i + 1}`;
@@ -149,7 +149,7 @@ function parseBindings(text) {
       current[m[1]] = value(m[2], where);
       return;
     }
-    throw new Error(`bindings: ${where}: unsupported line: ${line}`);
+    throw new Error(`bindings: ${where}: unsupported line`);
   });
   return out;
 }
@@ -183,7 +183,7 @@ function checkBindings(bindings, rows) {
     } else if (typeof v !== 'string' || !ENV_NAME.test(v)) {
       problems.push(`value "${key}" is ${r.sensitivity}: ${BINDINGS} may hold only the name of the environment variable that has it`);
     } else if (typeof prefix === 'string' && !v.startsWith(prefix)) {
-      problems.push(`value "${key}": the environment variable ${v} does not start with ${PREFIX_KEY} ${prefix}`);
+      problems.push(`value "${key}": the environment variable does not start with ${PREFIX_KEY}`);
     }
   }
   for (const r of rows) {
@@ -214,7 +214,7 @@ function checkEnvExample(text, references) {
   });
   const want = [...references].sort();
   const got = [...names].sort();
-  if (JSON.stringify(want) !== JSON.stringify(got)) problems.push(`.env.example names ${got.join(',')} must be the references ${want.join(',')}`);
+  if (JSON.stringify(want) !== JSON.stringify(got)) problems.push(`.env.example must list exactly the ${want.length} environment variable names that ${BINDINGS} refers to (it lists ${got.length})`);
   return problems;
 }
 
@@ -227,18 +227,19 @@ function stepRoles(text) {
   return [...text.slice(4, end).matchAll(/^ {4}by: *"?([^"\n]*)"?\s*$/gm)].map((m) => m[1]);
 }
 
-/** The names of the bindings that a playbook's text contains, after the record-line names are removed: the actor of each
+/** Which names of the bindings a playbook's text contains, after the record-line names are removed: the actor of each
  * role with `writes: false` (the reviewers) and every token of every mention. The actors of the other roles are general
- * phrases (who plans, who implements, who owns the repository), so they are not searched for. */
+ * phrases (who plans, who implements, who owns the repository), so they are not searched for. Each finding names the slot
+ * and the key, never the value, so that no value of bindings.yaml is printed. */
 function namedActors(text, bindings) {
   const stripped = text.replace(RECORD_LINE, '').toLowerCase();
-  const words = [];
-  for (const v of Object.values(bindings)) {
+  const found = [];
+  for (const [slot, v] of Object.entries(bindings)) {
     if (typeof v !== 'object' || v === null || Array.isArray(v)) continue;
-    if (v.writes === false && typeof v.actor === 'string') words.push(v.actor);
-    if (typeof v.mention === 'string') words.push(...v.mention.split(' '));
+    if (v.writes === false && typeof v.actor === 'string' && stripped.includes(v.actor.toLowerCase())) found.push(`the actor of ${slot}`);
+    if (typeof v.mention === 'string' && v.mention.split(' ').some((w) => stripped.includes(w.toLowerCase()))) found.push(`a mention of ${slot}`);
   }
-  return words.filter((w) => stripped.includes(w.toLowerCase()));
+  return found;
 }
 
 /** Every `.md` file directly in a directory named `playbooks` below docs/rules. */
@@ -316,7 +317,7 @@ describe("this repository's slot ledger and bindings", () => {
     for (const rel of playbookFiles(repoRoot)) {
       const text = read(rel);
       for (const role of stepRoles(text)) if (!roles.has(role)) bad.push(`${rel}: by "${role}" is not a role of the ledger`);
-      for (const w of namedActors(text, bindings)) bad.push(`${rel}: names "${w}"`);
+      for (const w of namedActors(text, bindings)) bad.push(`${rel}: names ${w}`);
     }
     assert.deepEqual(bad, []);
   });
@@ -394,8 +395,9 @@ describe('the checks refuse broken input', () => {
     assert.match(checkEnvExample(null, ['APP_A']).join(), /is missing/);
     assert.match(checkEnvExample('', []).join(), /exists although/);
     assert.match(checkEnvExample('APP_A=v\n', ['APP_A']).join(), /must be NAME= with an empty value/);
-    assert.match(checkEnvExample('APP_A=\n', ['APP_A', 'APP_B']).join(), /must be the references/);
-    assert.match(checkEnvExample('APP_A=\nAPP_C=\n', ['APP_A']).join(), /must be the references/);
+    assert.match(checkEnvExample('APP_A=\n', ['APP_A', 'APP_B']).join(), /must list exactly the/);
+    assert.match(checkEnvExample('APP_A=\nAPP_C=\n', ['APP_A']).join(), /must list exactly the/);
+    assert.doesNotMatch(checkEnvExample('APP_A=\nAPP_C=\n', ['APP_A']).join() + checkEnvExample('APP_A=v\n', ['APP_A']).join(), /APP_/);
   });
 
   it('refuses a role bound elsewhere, and a private or secret value bound in a committed file', () => {
@@ -441,7 +443,8 @@ describe('the checks refuse broken input', () => {
   it('refuses a value of a private or secret slot in bindings.yaml unless it is the name of an environment variable', () => {
     const rows = ['| p | value | agent | `bindings.yaml` | no | private |  | no | c |', '| s | value | agent | `bindings.yaml` | no | secret |  | no | c |', '| u | value | agent | `bindings.yaml` | no | public |  | no | c |'];
     assert.equal(bindingProblems((b) => { b.p = 'APP_OWNER_NAME'; b.s = 'APP_API_TOKEN'; b.u = 'plain value'; }, rows), '');
-    assert.match(bindingProblems((b) => { b.s = 'API_TOKEN'; }, rows), /API_TOKEN does not start with env_prefix APP_/);
+    assert.match(bindingProblems((b) => { b.s = 'API_TOKEN'; }, rows), /value "s": the environment variable does not start with env_prefix$/);
+    assert.doesNotMatch(bindingProblems((b) => { b.s = 'API_TOKEN'; }, rows), /API_TOKEN|APP_/);
     assert.match(bindingProblems((b) => { b.p = 'someone'; }, rows), /"p" is private/);
     assert.match(bindingProblems((b) => { b.s = 'sk-123'; }, rows), /"s" is secret/);
     assert.doesNotMatch(bindingProblems((b) => { b.p = 'someone'; b.s = 'sk-123'; }, rows), /someone|sk-123/);
@@ -455,6 +458,8 @@ describe('the checks refuse broken input', () => {
     assert.throws(() => parseBindings('owner:\n  actor: o\n'), /a value must be/);
     assert.throws(() => parseBindings('owner:\n  actor: "o" # c\n'), /a value must be/);
     assert.throws(() => parseBindings('owner:\n    actor: "o"\n'), /unsupported line/);
+    assert.throws(() => parseBindings('owner:\n  actor: sekrit\n'), (e) => /line 2: a value must be/.test(e.message) && !e.message.includes('sekrit'));
+    assert.throws(() => parseBindings('owner:\n    actor: "sekrit"\n'), (e) => /line 2: unsupported line$/.test(e.message) && !e.message.includes('sekrit'));
     assert.throws(() => parseBindings('owner:\n  actor: "o"\nowner:\n  actor: "p"\n'), /duplicate key owner/);
     assert.throws(() => parseBindings('owner:\n\tactor: "o"\n'), /a tab/);
     assert.throws(() => parseBindings('  actor: "o"\n'), /outside a block/);
@@ -464,11 +469,11 @@ describe('the checks refuse broken input', () => {
     const text = (by, body) => `---\nsteps:\n  - id: a\n    by: "${by}"\n    do: "${body}"\n---\n`;
     const b = { 'reviewer-a': { actor: 'Opus', writes: false }, 'reviewer-b': { actor: 'Codex', mention: '@codex @dot', writes: false }, owner: { actor: 'the owner' } };
     assert.deepEqual(stepRoles(text('reviewer', 'x')), ['reviewer']);
-    assert.deepEqual(namedActors(text('reviewer-a', 'ask Codex'), b), ['Codex']);
-    assert.deepEqual(namedActors(text('reviewer-a', 'ask with @dot'), b), ['@dot']);
+    assert.deepEqual(namedActors(text('reviewer-a', 'ask Codex'), b), ['the actor of reviewer-b']);
+    assert.deepEqual(namedActors(text('reviewer-a', 'ask with @dot'), b), ['a mention of reviewer-b']);
     assert.deepEqual(namedActors(text('reviewer-a', 'write - opus: and - codex: and - basis-codex:'), b), []);
-    assert.deepEqual(namedActors(text('reviewer-a', 'the opus line'), b), ['Opus']);
-    assert.deepEqual(namedActors(text('reviewer-a', 'write - OPUS: here'), b), ['Opus']);
+    assert.deepEqual(namedActors(text('reviewer-a', 'the opus line'), b), ['the actor of reviewer-a']);
+    assert.deepEqual(namedActors(text('reviewer-a', 'write - OPUS: here'), b), ['the actor of reviewer-a']);
     assert.deepEqual(namedActors(text('owner', 'ask the owner'), b), []);
   });
 });

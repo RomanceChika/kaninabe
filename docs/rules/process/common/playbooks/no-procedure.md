@@ -28,7 +28,7 @@ steps:
   - id: describe
     do: 報告の本文に 4 つを書く(届ける先は次の report の段で決める)。(1) 何をしようとしていたか。(2) 台帳のどの行に当たったか(行が無い / to-be-written の行 / 従っていた playbook と段の id、または interim の文書と節)。(3) 何が書かれたとおりにできなかったか。根拠として、実行したコマンドとその出力、または食い違う 2 つの文の場所を添える。(4) どこまで終えたか(stop の sha と、commit していない変更の一覧)。選択肢が見えていれば並べてよいが、選ばない。
     done_when:
-      - artifact: "path:{(1)〜(4) を書いた下書きの file。working tree の外(git status に出ない場所)に置き、path を次の段の報告に書く}"
+      - artifact: "path:{(1)〜(4) を書いた下書きの file。working tree の外(git status に出ない場所)に置き、path は手元の作業の記録に残す。公開の PR に載せる報告には、手元の絶対 path を書かない}"
   - id: report
     do: "頼んだ者に報告する。sub-agent はオーケストレーターに、オーケストレーターは持ち主に報告する。届けた先を名指す。頼んだ者がいれば (1) は必ず、PR があれば (2) も必ず行い、両方あるときは両方に届ける。(3) はどちらも無いときだけである。(1) reply(頼んだ者に返した返信)。(2) pr-section(PR の本文の節。## Review より上の ## Procedure。PR の URL を添える)。PR があれば、この節にも報告を書き、PR を draft のままにして merge しない。(3) final-output(その session または turn の最後の出力で、先頭に「報告」と明示した見出しを付けたもの)。頼んだ者に届ける口も PR も無いときの、push を要らない最後の置き場である。"
     done_when:

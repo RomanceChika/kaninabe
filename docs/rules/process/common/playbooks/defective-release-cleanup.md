@@ -18,30 +18,27 @@ read_first:
   - ".github/workflows/tag.yml"
 steps:
   - id: keep-tags
-    do: "欠陥のある版の tag を消さない・動かさない・付け直さない。tag は tag の workflow だけが作り、手で push する tag(削除を含む)は push の前の関門が断る。欠陥のある版の tag の名前と、それが指す commit の sha を書き留める。"
+    do: "欠陥のある版の tag を消さない・動かさない・付け直さない。tag は tag の workflow だけが作り、手で push する tag(削除を含む)は push の前の関門が断る。欠陥のある版の tag の名前と、それが指す commit の sha を書き留める(tag は annotated tag なので、tag の object ではなく commit の sha を見る)。"
     done_when:
-      - command: "git ls-remote --tags origin v<欠陥のある版>"
+      - command: "git ls-remote --tags origin 'v<欠陥のある版>^{}'"
         expect: "書き留めた sha の行が出る(tag が残っていて、指す commit が変わっていない)"
     stop_if:
       - "後始末に tag の削除・移動・付け直し、または dev の履歴の書き換えが要るように見える"
   - id: range
-    do: "欠陥を入れた commit を特定し、その commit を含む tag を全部挙げる。挙がった tag の版が、欠陥を持つ版の全部である。"
+    do: "欠陥を入れた commit を特定し、その commit を含み、直した commit を含まない tag を全部挙げる。直しがまだ dev に無いときは、欠陥を入れた commit を含む tag が、その時点で全部欠陥を持つ。挙がった tag の版が、欠陥を持つ版の全部である。"
     done_when:
-      - command: "git tag --contains <欠陥を入れた commit の sha>"
-        expect: "欠陥を持つ版の tag が全部出る。出た一覧を、record の段で台帳に載せる版の一覧として書き留める"
+      - command: "git tag --contains <欠陥を入れた commit の sha> --no-contains <直した commit の sha>"
+        expect: "欠陥を持つ版の tag が全部出る(直しがまだ dev に無いときは --no-contains を外して回す)。出た一覧を、fix の段で台帳に載せる版の一覧として書き留める"
     stop_if:
       - "欠陥を入れた commit を特定できない"
   - id: fix
-    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。急ぎでも経路は同じにし、近道を作らない。"
-    done_when:
-      - artifact: "url:{直しと version を上げる変更を含む PR。merge 済み}"
-      - artifact: "pr-section:## Review"
-  - id: record
-    do: "fix の段の PR で、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足す。直した版の PR の本文の ## Action for a product に、飛ばす版を書く。利用者に知らせる先は、この台帳とこの節の 2 つだけである。"
+    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足し、直した版の PR の本文の ## Action for a product に飛ばす版を書く(台帳の行は基準の commit に入れ、基準の記録より前に書く。利用者に知らせる先は、この台帳とこの節の 2 つだけである)、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。急ぎでも経路は同じにし、近道を作らない。"
     done_when:
       - command: "cut -f1,2 defective-versions.tsv"
-        expect: "range の段で挙げた版が全部、直した版を fixed_in として出る"
+        expect: "range の段で挙げた版が全部、直した版を fixed_in として出る(基準の記録の commit の木で)"
       - artifact: "pr-section:## Action for a product"
+      - artifact: "pr-section:## Review"
+      - artifact: "url:{直しと version を上げる変更と台帳の行を含む PR。上の 3 つを満たしたあとで merge 済み}"
   - id: catch-class
     do: "欠陥がどの段をすり抜けたかを特定し、その種類を捕まえられた一番早い段に検査を足す。足すのは、直すのと同じ PR か、その直後の PR である。product に依らない種類なら、題材を足して framework の側で閉じる。検査を足せない種類は known gaps に書く。"
     done_when:
@@ -49,7 +46,7 @@ steps:
   - id: new-tag
     do: "直した版の tag が、tag の workflow によって付いたことを確かめる。tag は、tag の無い version を持つ dev の commit で full が緑になったときにだけ付く。"
     done_when:
-      - command: "git ls-remote --tags origin v<直した版>"
+      - command: "git ls-remote --tags origin 'v<直した版>^{}'"
         expect: "行が 1 つ出て、その sha が dev の first-parent の上の、fix の段の PR の squash commit か、それより後の commit を指す"
     stop_if:
       - "dev に入った直しの commit の full が赤で、tag が付かない(台帳の「関門や CI が壊れている」の行に当たるかを確かめ、当たらなければ止まって報告する)"

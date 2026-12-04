@@ -17,18 +17,22 @@ read_first:
   - "README.md の「Using the packages in a product」の「Updating the framework afterwards.」"
 steps:
   - id: choose-tag
-    do: "pin する先を framework の tag 1 つに決め、submodule をその tag の commit に動かす。tag は、tag の無い version を持つ dev の commit で full が緑になったときにだけ、tag の workflow が付けたものである。tag の付いていない commit は pin しない。"
+    do: "pin する先を framework の tag 1 つに決め、submodule をその tag の commit に動かし、pin の commit をこの段で作る(commit する前は git submodule status の行の頭に + が付く)。tag は、tag の無い version を持つ dev の commit で full が緑になったときにだけ、tag の workflow が付けたものである。tag の付いていない commit は pin しない。"
     done_when:
       - command: "git submodule status"
         expect: "framework の submodule の行の sha が、選んだ tag の commit の sha である。行の頭に記号(+ や -)が無く、括弧の中が選んだ tag の名前(v と版)そのものである(tag からの距離の付いた名前ではない)"
-      - command: "cut -f1 defective-versions.tsv"
-        expect: "選んだ版が出ない(選んだ tag の木の台帳に、その版が欠陥のある版として載っていない)。選んだ tag の木にこの file が無い(台帳より古い版の)ときは、framework の dev の先頭の defective-versions.tsv で同じことを確かめる"
+      - command: "git -C <submodule の path> fetch origin dev"
+        expect: "exit 0"
+      - command: "git -C <submodule の path> show origin/dev:defective-versions.tsv | cut -f1"
+        expect: "選んだ版が出ない(framework の dev の先端の台帳に、その版が欠陥のある版として載っていない)"
     stop_if:
       - "選んだ版が defective-versions.tsv に載っている(その行の fixed_in 以降の版を選び直す)"
       - "動かしたい commit に tag が無い(framework の直しを pin する必要があれば、framework の側で version を上げる PR が先である)"
   - id: read-actions
     do: "いまの pin の次の版から、新しく pin する版までの各版について、version を上げた PR の本文の ## Action for a product を読み、product がすることを版ごとに並べて PR の本文に書く。その節の無い古い版の PR は「節なし」と書いて先へ進む(過去の版の PR を遡って直さない)。"
     done_when:
+      - command: "git -C <submodule の path> log --first-parent --format=%s v<いまの pin の版>..v<新しい版> -- package.json"
+        expect: "版を上げた commit の題が版ごとに 1 行ずつ出る(package.json の依存だけを変えた commit の題も出うるので、版を上げたものを選ぶ)。題の末尾の (#番号) が、その版の PR の番号である"
       - artifact: "pr-section:## Procedure"
   - id: setup
     do: "framework の folder の依存を入れ直し、framework の package を使う product では、product の依存を lockfile から入れる(npm install ではなく npm ci)。framework の package.json(依存か peer の範囲)が変わった版では、先に、変わった package ごとに product の lockfile を書き直してから入れる(README の手順の 3)。"
@@ -79,7 +83,7 @@ stop_conditions:
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
   - "## Procedure に、この playbook の名前(move-pin)と、段ごとの結果を書く: pin した tag の名前と commit の sha、defective-versions.tsv を確かめた結果、read-actions の版ごとのすることの一覧(節の無い版は「節なし」)、変更した path の種類、generate と verify の結果、rewrite-spec の道具の出力の要点(仕様の木に差分が無かったときはその旨)、最小の修正の範囲、proof の run の URL。"
-note: "framework の path は framework の根からの相対で書いてあり、product では pin した folder の名前(kaninabe/)を前に付けて読む(たとえば node kaninabe/bin/kaninabe.mjs setup)。basis-paths.tsv は product の根の file なので、前に付けない。defective-versions.tsv は framework の根の file なので、product では kaninabe/defective-versions.tsv である。"
+note: "framework の path は framework の根からの相対で書いてあり、product では pin した folder の名前(kaninabe/)を前に付けて読む(たとえば node kaninabe/bin/kaninabe.mjs setup)。basis-paths.tsv は product の根の file なので、前に付けない。<submodule の path> は product の中の framework の folder(kaninabe)である。"
 ---
 
 # pin を動かす — product を新しい版に追従させる

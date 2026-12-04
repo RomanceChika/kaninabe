@@ -51,6 +51,7 @@ export const EMPTY_SDK_HOMES: SdkHomesTableShape = { homes: [], clientUi: [] };
 /** `@kaninabe/lint-config/policies` が出すもののうち、このテストが使う分。 */
 export interface LintPolicies {
   readonly BOUNDARY_POLICIES: readonly object[];
+  readonly NODE_MODULES_WALK_POLICY: object;
   readonly boundarySetup: (table: SdkHomesTableShape) => { readonly files: readonly object[]; readonly options: { readonly policies: readonly object[] } };
   readonly RUNTIME_ELEMENTS: Readonly<Record<'domain' | 'operation' | 'infrastructure' | 'testing' | 'navigation' | 'adapter', string>>;
   readonly runtimeBoundaryElements: (structure: { readonly baseDirs: readonly { readonly root: string; readonly path: string }[] }) => readonly object[];

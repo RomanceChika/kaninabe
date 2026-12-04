@@ -3,7 +3,7 @@
  * `policies-docs-imports.mjs`、構文の禁止は `policies-syntax.mjs` が持つ。入口は `policies.mjs`。
  */
 
-import { NOT_FRAMEWORK_SOURCE, RUNTIME_ELEMENTS } from "./runtime-elements.mjs";
+import { NODE_MODULES_WALK, NOT_FRAMEWORK_SOURCE, RUNTIME_ELEMENTS } from "./runtime-elements.mjs";
 import { TEST_AXIS_POLICIES } from "./policies-boundaries-tests.mjs";
 import {
   COMPOSITION_EXTERNAL_PACKAGES,
@@ -11,6 +11,21 @@ import {
   UI_FOUNDATION_PACKAGES,
   UI_LAYER_EXTERNAL_PACKAGES,
 } from "./policies-external-packages.mjs";
+
+/**
+ * 外部モジュールとして解決された import のうち、指定子がパッケージ名でなく相対のもの(`../../node_modules/@kaninabe/…` のように、
+ * コピーの中のファイルを直接指す形)は書けない。**全ポリシーの最後**に置く(最後に当たったものが勝つ。`BOUNDARY_POLICIES` には入れない: 製品の SDK の置き場のポリシーが後ろに足されるので、`boundarySetup` がその後ろに足す)。
+ *
+ * 仕組みのパッケージのコピーは外部モジュールとして解決され、広く許すポリシーは `!@kaninabe/**` で仕組みを除く。ところが相対の指定子は
+ * 出どころが `..` と数えられ、`@kaninabe/` で始まらないので、仕組みでない外部モジュールとして通り、要素のポリシーが素通りになった。
+ * 依存は**パッケージ名**で書く(`@kaninabe/runtime/…`・`zod`)。チェックアウトの形では同じ指定子が実体の要素に解決され、要素のポリシーが判定する。
+ */
+export const NODE_MODULES_WALK_POLICY = Object.freeze({
+  from: { file: { path: "**" } },
+  disallow: { to: { module: { origin: "external", source: NODE_MODULES_WALK } } },
+  message:
+    "`node_modules` の中へ歩き込む指定子は使えない。依存はパッケージ名で書く(`@kaninabe/runtime/…`・`zod`)。相対の指定子は、仕組みのパッケージを外部モジュールとして通してしまう。",
+});
 
 /**
  * 層境界のポリシー（boundaries/dependencies、default: disallow の allowlist）。
@@ -215,4 +230,5 @@ export const BOUNDARY_POLICIES = [
 
   // --- テストの軸の緩和(テストランナー・ハーネス・規則の単体テスト・静的走査。policies-boundaries-tests.mjs) ---
   ...TEST_AXIS_POLICIES,
+
 ];

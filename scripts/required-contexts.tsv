@@ -1,0 +1,6 @@
+# The names a ruleset may require, and the one workflow file that defines each (tab-separated: context, owner file).
+# Read by scripts/check-workflows.mjs from the BASE: a pull request cannot widen this list for itself.
+# A job whose id or `name:` equals a context, in any other workflow file, is a forged check. The owner file must define it.
+gate	.github/workflows/pr-gate.yml
+secrets	.github/workflows/ci.yml
+checks	.github/workflows/ci.yml

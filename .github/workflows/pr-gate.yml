@@ -4,6 +4,9 @@ name: pr-gate
 #   - the title and body, which become the squash commit message (scan-pr-text.sh)
 #   - the review record: Opus and Codex both said nothing more needs fixing at the current head
 #   - the basis record (scripts/check-basis-record.sh): the order basis commits first, then implementation, over the commits of the pull request
+#   - the workflow guard (scripts/check-workflows.mjs): the head's workflow files, read from git as data, keep the required check
+#     names (scripts/required-contexts.tsv) and the closed list of privileged workflows (scripts/privileged-workflows.tsv); both
+#     tables are the base's own files. It needs the head's commits, which the basis step before it has fetched.
 # `pull_request_target` runs this workflow and its scripts from the base branch, so a pull request cannot switch the
 # gate off by editing it. The pull request's code is never checked out or run here: only the event's title, body and
 # head sha are read, as data. A change to this file or to the scripts takes effect once it is on the base branch.
@@ -139,6 +142,19 @@ jobs:
           case $rc in
             0|1|2) exit "$rc" ;;
             *) stop "the basis check ended with status $rc" ;;
+          esac
+      - name: The workflows of the head keep the required check names and the list of privileged workflows
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          is_hex() { case $1 in ''|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }
+          is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"
+          rc=0
+          node scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts scripts/required-contexts.tsv --privileged scripts/privileged-workflows.tsv || rc=$?
+          case $rc in
+            0|1|2) exit "$rc" ;;
+            *) stop "the workflow check ended with status $rc" ;;
           esac
       - name: Tie the result to what was checked
         run: |

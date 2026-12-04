@@ -153,6 +153,12 @@ function externalSelectors(node: unknown, path: string, out: { path: string; sou
   for (const [key, child] of Object.entries(record)) if (key !== 'module') externalSelectors(child, `${path}.${key}`, out);
 }
 
+const TEST_PLACES_WALK = [
+  'src/domain/probe-door.test.ts',
+  'src/app/__tests__/probe-door.test.ts',
+  'src/infrastructure/__tests__/probe-door.test.ts',
+];
+
 describe('層の境界はチェックアウトでもコピーでも仕組みの import を同じに判定する(ADR-0013 の細目 7)', () => {
   // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-001
   it('どちらの置き場の形でも、公開の入口の全部が期待する要素に分類される(素の外部モジュールが残らない)', async () => {
@@ -217,8 +223,12 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
     expect(POLICIES.boundarySetup(EMPTY_SDK_HOMES).options, '製品に渡す設定は checkAllOrigins を true にして BOUNDARY_POLICIES を持つ').toEqual({
       default: 'disallow',
       checkAllOrigins: true,
-      policies: POLICIES.BOUNDARY_POLICIES,
+      policies: [...POLICIES.BOUNDARY_POLICIES, POLICIES.NODE_MODULES_WALK_POLICY],
     });
+    // 製品の SDK の置き場のポリシーが足されても、`node_modules` の中へ歩き込む指定子の拒否は最後に残る(最後に当たったものが勝つ)
+    const withSdk = POLICIES.boundarySetup({ homes: [{ owner: 'mail', dir: 'src/infrastructure/mail', packages: ['@example-sdk/mail'] }], clientUi: [] }).options.policies as readonly unknown[];
+    expect(withSdk.length, 'SDK の置き場のポリシーが足されていない').toBeGreaterThan(POLICIES.BOUNDARY_POLICIES.length + 1);
+    expect(withSdk.at(-1), 'node_modules の拒否が最後のポリシーでない').toBe(POLICIES.NODE_MODULES_WALK_POLICY);
   });
 
   // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-005
@@ -264,7 +274,6 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
     expect(runtime, 'runtime のパッケージが読めない').toBeDefined();
     const entries = Object.entries(runtime?.exports ?? {}).filter(([key]) => key.startsWith('./testing/'));
     expect(entries.length, './testing/* の入口が読めていない').toBeGreaterThan(30);
-    const shipped = SHIPPED.get('@kaninabe/runtime') ?? new Set<string>();
     // 入口が指す先の全部(型の宣言 `.d.ts` を含む。下の import の確認は宣言のファイルを引かないので、置き場はここで見る)が、
     // テスト基盤の要素の 3 つの置き場のどれかに住む。
     const misplaced = entries.flatMap(([key, value]) =>
@@ -300,7 +309,9 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
         const up = '../'.repeat(place.split('/').length - 1);
         return entries.flatMap(([key, value]) => {
           const files = (typeof value === 'string' ? [value] : Object.values(value as Record<string, string>)).map((f) => f.replace(/^\.\//u, '')).filter((f) => !f.endsWith('.d.ts'));
-          const reachable = files.filter((f) => kind === 'checkout' || shipped.has(f));
+          // 実体のファイルを相対パスで指す形は、チェックアウトの形でだけここで見る(実体の要素で判定される)。コピーの形では、`node_modules` の中へ歩き込む指定子は
+          // どの置き場からも赤で、その見張りは 007 が持つ。
+          const reachable = kind === 'checkout' ? files : [];
           return [`@kaninabe/runtime${key.slice(1)}`, ...reachable.map((f) => `${up}node_modules/@kaninabe/runtime/${f}`)];
         });
       };
@@ -320,4 +331,43 @@ describe('層の境界はチェックアウトでもコピーでも仕組みの 
       expect(wrong, `${kind} の形で、引けない置き場が ./testing/* を引いても赤にならない、またはテスト基盤の要素に分類されない`).toEqual([]);
     }
   });
+
+  // @spec framework-guarantee-catalog @tc TC-FW-LINTLAYOUT-007
+  it('node_modules の中へ歩き込む指定子は、どの置き場からも(型だけの import も、テストの分類も)、仕組みの全入口でも仕組み以外のモジュールでも赤になる', async () => {
+    const WALK = '`node_modules` の中へ歩き込む指定子は使えない';
+    const places = [...TEST_PLACES_WALK, ...PRODUCTION_PLACES, ...FILE_CATEGORIES.map((category) => CATEGORY_PROBE_PLACES.get(category) ?? '(分類の置き場が無い)')];
+    expect(places.length, '置き場の一覧が読めていない').toBeGreaterThan(15);
+    // コピーの形だけ: コピーの中のファイルを相対パスで指すと、プラグインは出どころを外部モジュールの `..` と数え、パッケージ名でないので仕組みを除く `source` に当たらず素通りになった
+    // 。チェックアウトの形は、同じ指定子が実体(シンボリックリンクの先)の要素に解決され、要素のポリシーが判定する(001〜006 が見る)ので、穴ではない。
+    for (const kind of LAYOUT_KINDS.filter((candidate) => candidate === 'copy')) {
+      const tree = TREES.get(kind) as ProductTree;
+      const runtimeFiles = PACKAGES.filter((pkg) => pkg.name.startsWith('@kaninabe/')).flatMap((pkg) =>
+        Object.values(pkg.exports)
+          .map((value) => targetOf(value))
+          .filter((target) => target !== '' && !target.endsWith('.d.ts') && (SHIPPED.get(pkg.name) ?? new Set<string>()).has(target))
+          .map((target) => `node_modules/${pkg.name}/${target}`),
+      );
+      expect(runtimeFiles.length, '仕組みの入口の実体が読めていない').toBeGreaterThan(30);
+      const targets = [...new Set([...runtimeFiles, `node_modules/${NON_FRAMEWORK_EXTERNAL}/index.js`])];
+      // 行の並び: 相対の指定子(値・型だけ)を全部、そのあとに絶対パスの指定子(値・型だけ)を全部。絶対パスの指定子は出どころが空になり、最後のポリシーの
+      // 対象にならない(known-gaps 52)。要素のポリシーが許す置き場(テストの置き場・要素で許す分類)では、パッケージ名で書いたときと同じに通り、それ以外では
+      // 許可に当たらず赤になる。ここでは、後者(本番の層と、引けない分類)が赤のままであることを見る。
+      const ABSOLUTE_BY_ELEMENT = new Set([...TEST_PLACES_WALK, ...['test', 'harness-adapter', 'test-world-declaration', 'session-harness', 'infrastructure-test-support', 'eslint-rule-test'].map((category) => CATEGORY_PROBE_PLACES.get(category) ?? '')]);
+      const textFor = (place: string): string => {
+        const up = '../'.repeat(place.split('/').length - 1);
+        const relative = targets.flatMap((target) => [`import '${up}${target}';`, `import type {} from '${up}${target}';`]);
+        const absolute = targets.flatMap((target) => [`import '${tree.app}/${target}';`, `import type {} from '${tree.app}/${target}';`]);
+        return `${[...relative, ...absolute].join('\n')}\n`;
+      };
+      const found = await lintProbe(tree, Object.fromEntries(places.map((place) => [place, textFor(place)])));
+      const quiet = places.flatMap((place) => {
+        const rows = found.get(place) ?? [];
+        const relativeQuiet = Array.from({ length: targets.length * 2 }, (_, i) => i + 1).flatMap((line) => (rows.some((m) => m.line === line && m.message.includes(WALK)) ? [] : [`${place}:${line}`]));
+        const absoluteQuiet = ABSOLUTE_BY_ELEMENT.has(place) ? [] : Array.from({ length: targets.length * 2 }, (_, i) => targets.length * 2 + i + 1).flatMap((line) => (rows.some((m) => m.line === line) ? [] : [`${place}:${line} (絶対パス)`]));
+        return [...relativeQuiet, ...absoluteQuiet];
+      });
+      expect(quiet.slice(0, 20), `${kind} の形で、node_modules の中へ歩き込む指定子が(この置き場・この行で)赤にならない(全 ${quiet.length} 件)`).toEqual([]);
+    }
+  });
 });
+

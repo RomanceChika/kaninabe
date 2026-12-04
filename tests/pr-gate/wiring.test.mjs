@@ -199,13 +199,13 @@ describe('pr-gate.yml: wiring', () => {
     assert.equal(job.env ?? null, null);
   });
 
-  it('has no expression inside any run block, and the expressions it has are exactly the known four (the head sha is read twice: by the review step and by the basis step)', () => {
+  it('has no expression inside any run block, and the expressions it has are exactly the known five (the head sha is read three times: by the review, basis and workflow guard steps)', () => {
     // An expression is substituted into the script text before the shell runs, so one that holds text from the pull request
     // (a branch name, a label) is script injection in a job that runs with the base repository's rights.
     for (const s of runs) assert.ok(!s.run.includes('${{'), `the run block of "${s.name}" holds an expression`);
     const code = workflowText.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
     const found = [...code.matchAll(/\$\{\{\s*(.*?)\s*\}\}/g)].map((m) => m[1]).sort();
-    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha', 'secrets.SCAN_WORDS']);
+    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha', 'secrets.SCAN_WORDS']);
     assert.equal(code.split('${{').length - 1, found.length, 'an expression that the pattern did not read');
   });
 
@@ -216,7 +216,7 @@ describe('pr-gate.yml: wiring', () => {
     assert.deepEqual(parseYaml('name: x\njobs:\n  gate:\n    steps: [opened, edited]\n').jobs.gate.steps, ['opened', 'edited']);
   });
 
-  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, review, basis, tie (the passed line is printed last)', () => {
+  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, review, basis, workflow guard, tie (the passed line is printed last)', () => {
     const kinds = [
       ['name the pull request', (s) => s.run?.includes('pr-gate: pr ')],
       ['checkout', (s) => (s.uses ?? '').startsWith('actions/checkout@')],
@@ -225,6 +225,7 @@ describe('pr-gate.yml: wiring', () => {
       ['scan', (s) => s.run?.includes('scripts/scan-pr-text.sh')],
       ['review', (s) => s.run?.includes('scripts/check-review-record.sh')],
       ['basis', (s) => s.run?.includes('scripts/check-basis-record.sh')],
+      ['workflow guard', (s) => s.run?.includes('scripts/check-workflows.mjs')],
       ['tie', (s) => s.run?.includes('pr-gate: passed')],
     ];
     assert.equal(steps.length, kinds.length, `${steps.length} steps`);
@@ -315,7 +316,7 @@ describe('pr-gate.yml: wiring', () => {
     if (gitLines.length !== 1) out.push(`the word git is on ${gitLines.length} lines`);
     for (const s of rs) {
       for (const l of codeLines(s.run)) {
-        if (/\b(tar|unzip|bash|source|eval|exec|curl|wget|gh|node|python3?|perl|ruby|xargs|nohup)\b|\/(sh|dash|zsh|ksh|busybox)(?![\w.-])/.test(l)) out.push(`a command that must not be here: ${l}`);
+        if (l !== GUARD_CALL && /\b(tar|unzip|bash|source|eval|exec|curl|wget|gh|node|python3?|perl|ruby|xargs|nohup)\b|\/(sh|dash|zsh|ksh|busybox)(?![\w.-])/.test(l)) out.push(`a command that must not be here: ${l}`);
         if (/(^|[;&({]\s*|\bthen\s+|\bdo\s+)\.\s/.test(l)) out.push(`a dot command: ${l}`);
         for (const m of l.matchAll(/(?<![\w./$-])sh(?![\w.-])/g)) {
           if (!/^ scripts\/[a-z][a-z0-9-]*\.sh(?: |$)/.test(l.slice(m.index + 2))) out.push(`a sh that is not "sh scripts/NAME.sh": ${l}`);
@@ -447,6 +448,7 @@ describe('pr-gate.yml: the class rule on every run block', () => {
  *   ok      one commit: a basis path only
  *   mixed   a basis commit, then an implementation commit (a mixed change)
  *   record  the same shape as mixed; its first commit is the one a record names as `basis`
+ *   forged  one commit that adds a second workflow with a job named gate (the workflow guard step must turn it red)
  *   evil    one commit that rewrites check-basis-record.sh to `exit 0` and the list to all-implementation, and adds a basis file
  */
 const FIX = (() => {
@@ -458,6 +460,7 @@ const FIX = (() => {
   g(seed, 'init', '-q', '-b', 'main');
   cpSync(path.join(repoRoot, 'scripts'), path.join(seed, 'scripts'), { recursive: true });
   cpSync(path.join(repoRoot, 'basis-paths.tsv'), path.join(seed, 'basis-paths.tsv'));
+  cpSync(path.join(repoRoot, '.github/workflows'), path.join(seed, '.github/workflows'), { recursive: true });
   mkdirSync(path.join(seed, 'docs'));
   writeFileSync(path.join(seed, 'docs/seed.md'), 'seed\n');
   g(seed, 'add', '-A'); g(seed, 'commit', '-q', '-m', 'base');
@@ -474,6 +477,7 @@ const FIX = (() => {
   const ok = branch('ok', [{ 'docs/ok.md': 'ok\n' }]);
   const mixed = branch('mixed', [{ 'docs/m.md': 'm\n' }, { 'scripts/m.sh': 'echo m\n' }]);
   const record = branch('record', [{ 'docs/r.md': 'r\n' }, { 'scripts/r.sh': 'echo r\n' }]);
+  const forged = branch('forged', [{ '.github/workflows/extra.yml': 'name: extra\non: pull_request\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n' }]);
   const evil = branch('evil', [{ 'scripts/check-basis-record.sh': 'exit 0\n', 'basis-paths.tsv': 'implementation\t*\teverything is implementation\n', 'docs/e.md': 'e\n' }]);
   g(seed, 'checkout', '-q', 'main');
   const origin = path.join(root, 'origin.git');
@@ -483,7 +487,7 @@ const FIX = (() => {
   g(root, 'clone', '-q', '--single-branch', '--branch', 'main', `file://${origin}`, 'work');
   // a plain clone: every branch is already there before the fetch (the other shape a checkout can have)
   g(root, 'clone', '-q', `file://${origin}`, 'work-all');
-  return { work: path.join(root, 'work'), workAll: path.join(root, 'work-all'), base, heads: { ok: ok[0], mixed: mixed[1], record: record[1], evil: evil[0] }, recordBasis: record[0] };
+  return { work: path.join(root, 'work'), workAll: path.join(root, 'work-all'), base, heads: { ok: ok[0], mixed: mixed[1], record: record[1], evil: evil[0], forged: forged[0] }, recordBasis: record[0] };
 })();
 
 const HEAD = FIX.heads.ok;
@@ -506,9 +510,10 @@ function event({ title = TITLE, body = BODY, number = 42, head = HEAD, repo = RE
  * pre, rawEvent, runnerName as there. The steps run in `work`, a copy of the fixture base checkout; with `all`, a copy of a plain
  * clone that has every branch.
  */
-function runJob({ ev = event(), words = LIST, base = BASE, shims = {}, only = () => true, pre = () => {}, rawEvent, runnerName = 'runner-temp', all = false } = {}) {
+function runJob({ ev = event(), words = LIST, base = BASE, shims = {}, only = () => true, pre = () => {}, rawEvent, runnerName = 'runner-temp', all = false, guard = false } = {}) {
+  // the workflow guard step runs only when asked for (`guard`): most runs below leave the basis step out, and then the head commit is not in the workspace
   return runJobWith({
-    steps, ev, base, repo: REPO, shims, only, pre, rawEvent, runnerName,
+    steps, ev, base, repo: REPO, shims: { node: `exec "${process.execPath}" "$@"`, ...shims }, only: (s) => (guard || !isGuard(s)) && only(s), pre, rawEvent, runnerName,
     ctx: { 'secrets.SCAN_WORDS': words, 'github.event.pull_request.head.sha': ev.pull_request?.head?.sha ?? '', 'github.sha': base },
     makeWork: (dir) => { const work = path.join(dir, 'work'); cpSync(all ? FIX.workAll : FIX.work, work, { recursive: true }); return work; },
   });
@@ -517,6 +522,9 @@ function runJob({ ev = event(), words = LIST, base = BASE, shims = {}, only = ()
 const isScan = (s) => s.run.includes('scripts/scan-pr-text.sh');
 const isReview = (s) => s.run.includes('scripts/check-review-record.sh');
 const isBasis = (s) => s.run.includes('scripts/check-basis-record.sh');
+/** The one line that runs node: the workflow guard, with the base's own two tables. */
+const GUARD_CALL = 'node scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts scripts/required-contexts.tsv --privileged scripts/privileged-workflows.tsv || rc=$?';
+const isGuard = (s) => s.run.includes('scripts/check-workflows.mjs');
 const isStrip = (s) => s.run.includes('scripts/strip-pr-signature.sh');
 const scanOnly = (s) => isStrip(s) || isScan(s);
 
@@ -911,5 +919,47 @@ describe('pr-gate.yml: the trailing signature block, executed', () => {
   it('prints neither the title nor the body', () => {
     const r = runJob({ ev: event({ title: 'qjtitlemarker', body: `qjbodymarker${SIG}` }), only: (s) => isStrip(s) || isScan(s) || isReview(s) });
     assert.ok(!r.out.includes('qjtitlemarker') && !r.out.includes('qjbodymarker'), r.out);
+  });
+});
+
+// ---- 5. the workflow guard step: the base's script, the base's tables, the head only as data ----
+
+describe('pr-gate.yml: the workflow guard step', () => {
+  const guardStep = () => steps.find((s) => s.run?.includes('scripts/check-workflows.mjs'));
+
+  it('is one step after the basis step and before the tie step, whose env is HEAD_SHA only, and that calls the base\'s script with the base\'s two tables', () => {
+    const g = guardStep();
+    assert.ok(g, 'no guard step');
+    assert.equal(steps.indexOf(g), steps.findIndex((s) => s.run?.includes('scripts/check-basis-record.sh')) + 1);
+    assert.deepEqual(g.env, { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' });
+    const calls = logicalLines(g.run).map((l) => l.trim()).filter((l) => l.includes('check-workflows.mjs'));
+    assert.deepEqual(calls, ['node scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts scripts/required-contexts.tsv --privileged scripts/privileged-workflows.tsv || rc=$?']);
+    assert.ok(!g.run.includes('git '), 'the step makes no git call itself (the one fetch is the basis step\'s)');
+    assert.ok(!/RUNNER_TEMP[^"\s]*(scripts|tsv)/.test(g.run), 'the tables are the base checkout\'s own files');
+  });
+
+  it('validates the head sha before the script runs, and passes 0, 1 and 2 on; any other status is "could not run"', () => {
+    const lines = logicalLines(guardStep().run).map((l) => l.trim());
+    const at = (re) => lines.findIndex((l) => re.test(l));
+    assert.ok(at(/is_hex "\$HEAD_SHA" 40/) >= 0 && at(/is_hex "\$HEAD_SHA" 40/) < at(/^node /));
+    assert.ok(lines.includes('0|1|2) exit "$rc" ;;'));
+    assert.ok(lines.some((l) => /^\*\) stop "the workflow check ended with status \$rc" ;;$/.test(l)));
+  });
+
+  it('passes on a head of one kind of path and is red on a head that forges a required check name, with no passed line', () => {
+    const ok = runJob({ guard: true });
+    assert.equal(ok.status, 0, ok.out);
+    assert.ok(PASSED.test(ok.out) && ok.out.includes('workflow-guard: passed'), ok.out);
+    const forged = runJob({ guard: true, all: true, ev: event({ head: FIX.heads.forged }), only: (s) => !isReview(s) && !isBasis(s) });
+    assert.equal(forged.status, 1, forged.out);
+    assert.ok(!PASSED.test(forged.out), forged.out);
+  });
+
+  it('is "could not run" (exit 2) when node is missing from the runner or the script ends with another status', () => {
+    for (const body of ['exit 127', 'exit 9']) {
+      const r = runJob({ guard: true, shims: { node: body } });
+      assert.equal(r.status, 2, r.out);
+      assert.ok(!PASSED.test(r.out) && COULD_NOT.test(r.out), r.out);
+    }
   });
 });

@@ -53,10 +53,10 @@ describe('境界の設定は表を渡さないと手に入らない', () => {
     expect(missing(null)).toThrow(TypeError);
     expect(missing({})).toThrow(TypeError);
     expect(missing({ homes: [] })).toThrow(TypeError);
-    expect(empty.options).toEqual({ default: 'disallow', checkAllOrigins: true, policies: POLICIES.BOUNDARY_POLICIES });
+    expect(empty.options).toEqual({ default: 'disallow', checkAllOrigins: true, policies: [...POLICIES.BOUNDARY_POLICIES, POLICIES.NODE_MODULES_WALK_POLICY] });
     expect(empty.files).toEqual([]);
     expect(sdk.files).toEqual([{ category: 'sdk-home:service:mail', pattern: 'src/infrastructure/mail/**' }]);
-    expect(sdk.options.policies.length).toBe(POLICIES.BOUNDARY_POLICIES.length + 1);
+    expect(sdk.options.policies.length).toBe(POLICIES.BOUNDARY_POLICIES.length + 2);
     expect(Object.isFrozen(sdk.options)).toBe(true);
   });
 

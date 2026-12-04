@@ -189,6 +189,7 @@ const STEP_KINDS = [
   ['scan', (s) => s.run?.includes('scan-pr-text.sh')],
   ['review', (s) => s.run?.includes('check-review-record.sh')],
   ['basis', (s) => s.run?.includes('check-basis-record.sh')],
+  ['workflow guard', (s) => s.run?.includes('check-workflows.mjs')],
   ['tie', (s) => s.run?.includes('pr-gate: passed')],
 ];
 
@@ -204,7 +205,7 @@ describe('the product template: wiring', () => {
 
   it('puts the head sha, and nothing else, in an env, and only for the review step and the basis step', () => {
     const withEnv = need().steps.filter((s) => s.env !== undefined);
-    assert.deepEqual(withEnv.map((s) => s.name), ['The review record names the head commit', 'The basis record matches the commits of the pull request']);
+    assert.deepEqual(withEnv.map((s) => s.name), ['The review record names the head commit', 'The basis record matches the commits of the pull request', GUARD_NAME]);
     for (const s of withEnv) assert.deepEqual(s.env, { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' });
   });
 
@@ -214,7 +215,7 @@ describe('the product template: wiring', () => {
     for (const s of need().runs) assert.ok(!s.run.includes('${{'), `the run block of "${s.name}" holds an expression`);
     const code = withoutComments(need().text);
     const found = [...code.matchAll(/\$\{\{\s*(.*?)\s*\}\}/g)].map((m) => m[1]).sort();
-    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha']);
+    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha']);
     assert.equal(code.split('${{').length - 1, found.length, 'an expression that the pattern did not read');
   });
 
@@ -231,7 +232,7 @@ describe('the product template: wiring', () => {
     }
   });
 
-  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, review, basis, tie (the passed line is printed last)', () => {
+  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, review, basis, workflow guard, tie (the passed line is printed last)', () => {
     const { steps } = need();
     assert.equal(steps.length, STEP_KINDS.length, `${steps.length} steps`);
     STEP_KINDS.forEach(([what, is], k) => {
@@ -253,18 +254,18 @@ describe('the product template: wiring', () => {
     const names = [];
     for (const l of lines) {
       for (const m of l.matchAll(/scripts\/[A-Za-z0-9._-]+/g)) {
-        if (!/(^|[^\w./$-])sh kaninabe\/$/.test(l.slice(0, m.index))) out.push(`a script that is not called as "sh kaninabe/scripts/NAME": ${l}`);
+        if (!/(^|[^\w./$-])(sh|node|\[ -f) kaninabe\/$/.test(l.slice(0, m.index)) || (/(node|\[ -f) kaninabe\/$/.test(l.slice(0, m.index)) && m[0] !== 'scripts/check-workflows.mjs')) out.push(`a script that is not called as "sh kaninabe/scripts/NAME": ${l}`);
         names.push(m[0].slice('scripts/'.length));
       }
     }
-    if (JSON.stringify(names.sort()) !== JSON.stringify(['check-basis-record.sh', 'check-review-record.sh', 'scan-pr-text.sh', 'strip-pr-signature.sh'])) out.push(`the scripts called are not exactly the four: ${names.join(' ')}`);
+    if (JSON.stringify(names.sort()) !== JSON.stringify(['check-basis-record.sh', 'check-review-record.sh', 'check-workflows.mjs', 'check-workflows.mjs', 'scan-pr-text.sh', 'strip-pr-signature.sh'])) out.push(`the scripts called are not exactly the five: ${names.join(' ')}`);
     for (const n of names) if (!existsSync(path.join(repoRoot, 'scripts', n))) out.push(`scripts/${n} does not exist`);
     const lists = lines.filter((l) => l.includes('basis-paths.tsv'));
     if (lists.length !== 1 || !lists[0].endsWith('--list basis-paths.tsv || rc=$?')) out.push('the list is read once, as --list basis-paths.tsv (the base checkout\'s own file)');
     if (runs.some((s) => s.run.includes('GITHUB_WORKSPACE') || /RUNNER_TEMP\/[^"\s]*(scripts|basis-paths)/.test(s.run))) out.push('something is taken from another directory');
     return out;
   }
-  it('calls four scripts, each as `sh kaninabe/scripts/NAME`, that exist in this repository, and reads the product\'s list from the base checkout', () => {
+  it('calls five scripts, each as `sh kaninabe/scripts/NAME` (the workflow check as `node kaninabe/scripts/check-workflows.mjs`), that exist in this repository, and reads the product\'s list from the base checkout', () => {
     assert.deepEqual(scriptCallProblems(need().runs), []);
   });
   it('sees a script called without the kaninabe/ prefix, by another shell, from a path of the head, a fourth script, and another list', () => {
@@ -366,7 +367,7 @@ describe('the product template: the steps it shares with the framework gate do n
 
 describe('the product template: the class rule on every run block', () => {
   it('has run blocks to look at, and a live detector', () => {
-    assert.equal(need().runs.length, 7, `${need().runs.length} run blocks`);
+    assert.equal(need().runs.length, 8, `${need().runs.length} run blocks`);
     assert.ok(inspect('x=$(a | b)').problems.length > 0 && inspect('a || true').problems.length > 0, 'the detector is live');
   });
 
@@ -447,7 +448,7 @@ function runClosureProblems(list) {
   else if (gitLines[0] !== GIT_LINE) out.push(`the one git line is not the pinned line: ${gitLines[0]}`);
   for (const s of rs) {
     for (const l of codeLines(s.run)) {
-      if (/\b(tar|unzip|bash|source|eval|exec|curl|wget|gh|node|python3?|perl|ruby|xargs|nohup)\b|\/(sh|dash|zsh|ksh|busybox)(?![\w.-])/.test(l)) out.push(`a command that must not be here: ${l}`);
+      if (!GUARD_CALLS.includes(l) && /\b(tar|unzip|bash|source|eval|exec|curl|wget|gh|node|python3?|perl|ruby|xargs|nohup)\b|\/(sh|dash|zsh|ksh|busybox)(?![\w.-])/.test(l)) out.push(`a command that must not be here: ${l}`);
       if (/(^|[;&({]\s*|\bthen\s+|\bdo\s+)\.\s/.test(l)) out.push(`a dot command: ${l}`);
       for (const m of l.matchAll(/(?<![\w./$-])sh(?![\w.-])/g)) {
         if (!/^ kaninabe\/scripts\/[a-z][a-z0-9-]*\.sh(?: |$)/.test(l.slice(m.index + 2))) out.push(`a sh that is not "sh kaninabe/scripts/NAME.sh": ${l}`);
@@ -565,6 +566,11 @@ describe('the product template: the run blocks are of the closed shape', () => {
 const HEAD_ENV = { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' };
 const STOP = 'stop() { echo "pr-gate: could not run ($1)"; exit 2; }';
 const NUMBER_CHECK = 'case $n in \'\'|*[!0-9]*) stop "the pull request number is not a number" ;; esac';
+/** The one line that runs node: the workflow guard, called from the pinned framework with the product's own two tables. */
+const GUARD_CALL = 'node kaninabe/scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts required-contexts.tsv --privileged privileged-workflows.tsv || rc=$?';
+/** The same line of the framework's own gate (shared steps are compared with it): the base's own tables under scripts/. */
+const GUARD_CALLS = [GUARD_CALL, GUARD_CALL.replace('kaninabe/scripts', 'scripts').replace('required-contexts', 'scripts/required-contexts').replace('privileged-workflows', 'scripts/privileged-workflows')];
+const GUARD_NAME = 'The workflows of the head keep the required check names and the list of privileged workflows';
 const SPEC_STEPS = [
   { name: 'Name the pull request (first, so that a run that fails later can still be told apart)', lines: [
     STOP,
@@ -613,6 +619,18 @@ const SPEC_STEPS = [
     'sh kaninabe/scripts/check-review-record.sh "$body" "$HEAD_SHA"',
   ] },
   { name: BASIS_STEP.name, env: BASIS_STEP.env, lines: BASIS_STEP_LINES },
+  { name: GUARD_NAME, env: HEAD_ENV, lines: [
+    STOP,
+    'is_hex() { case $1 in \'\'|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }',
+    'is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"',
+    '[ -f kaninabe/scripts/check-workflows.mjs ] || stop "the framework is not in the checkout"',
+    'rc=0',
+    'node kaninabe/scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts required-contexts.tsv --privileged privileged-workflows.tsv || rc=$?',
+    'case $rc in',
+    '0|1|2) exit "$rc" ;;',
+    '*) stop "the workflow check ended with status $rc" ;;',
+    'esac',
+  ] },
   { name: 'Tie the result to what was checked', lines: [
     STOP,
     'is_hex() { case $1 in \'\'|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }',
@@ -682,7 +700,7 @@ describe('the product template: every step is pinned as exact lines', () => {
     ['the scan call with another argument', 'sh kaninabe/scripts/scan-pr-text.sh "$text" || rc=$?', 'sh kaninabe/scripts/scan-pr-text.sh "$text" x || rc=$?'],
     ['the scan exit mapping widened', 'case $rc in\n            0|1|2) exit "$rc" ;;\n            *) stop "the scan ended', 'case $rc in\n            0|1|2|3) exit "$rc" ;;\n            *) stop "the scan ended'],
     ['the framework check removed', '          for f in strip-pr-signature scan-pr-text check-review-record check-basis-record; do\n            [ -f "kaninabe/scripts/$f.sh" ] || stop "the framework is not in the checkout"\n          done\n', ''],
-    ['the framework check with another message', 'stop "the framework is not in the checkout"', 'stop "no framework"'],
+    ['the framework check with another message', 'stop "the framework is not in the checkout"\n          done', 'stop "no framework"\n          done'],
     ['the framework check without a script', 'for f in strip-pr-signature scan-pr-text check-review-record check-basis-record; do', 'for f in strip-pr-signature scan-pr-text check-basis-record; do'],
     ['the signature script call with another output', 'sh kaninabe/scripts/strip-pr-signature.sh "$raw" "$body" || rc=$?', 'sh kaninabe/scripts/strip-pr-signature.sh "$raw" "$raw" || rc=$?'],
     ['the signature script status widened', '            0|1) ;;\n', '            0|1|2) ;;\n'],
@@ -728,6 +746,7 @@ describe('the product template: every step is pinned as exact lines', () => {
  *   ok      one commit: a basis path only
  *   mixed   a basis commit, then an implementation commit (a mixed change)
  *   record  the same shape as mixed; its first commit is the one a record names as `basis`
+ *   forged  one commit that adds a second workflow with a job named gate
  *   evil    one commit that moves the gitlink to another commit, rewrites basis-paths.tsv to all-implementation, and adds a basis file
  *           and an implementation file (a head that tries to be judged by its own list and its own framework)
  */
@@ -742,8 +761,8 @@ const FIX = (() => {
   const write = (files) => { for (const [f, c] of Object.entries(files)) { mkdirSync(path.dirname(path.join(seed, f)), { recursive: true }); writeFileSync(path.join(seed, f), c); } };
   const FRAMEWORK_ONE = 'a1'.repeat(20);
   const FRAMEWORK_TWO = 'b2'.repeat(20);
-  write({ 'basis-paths.tsv': PRODUCT_LIST, '.gitmodules': '[submodule "kaninabe"]\n\tpath = kaninabe\n\turl = ../framework.git\n', 'docs/seed.md': 'seed\n' });
-  g(seed, 'add', '--', 'basis-paths.tsv', '.gitmodules', 'docs/seed.md');
+  write({ 'required-contexts.tsv': 'gate\t.github/workflows/pr-gate.yml\nchecks\t.github/workflows/ci.yml\n', 'privileged-workflows.tsv': '.github/workflows/pr-gate.yml\tpull_request_target\tnone\n', '.github/workflows/pr-gate.yml': readFileSync(path.join(repoRoot, TEMPLATE_PATH), 'utf8'), '.github/workflows/ci.yml': 'name: ci\non: push\npermissions:\n  contents: read\njobs:\n  checks:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n', 'basis-paths.tsv': PRODUCT_LIST, '.gitmodules': '[submodule "kaninabe"]\n\tpath = kaninabe\n\turl = ../framework.git\n', 'docs/seed.md': 'seed\n' });
+  g(seed, 'add', '--', 'basis-paths.tsv', '.gitmodules', 'docs/seed.md', 'required-contexts.tsv', 'privileged-workflows.tsv', '.github/workflows/pr-gate.yml', '.github/workflows/ci.yml');
   g(seed, 'update-index', '--add', '--cacheinfo', `160000,${FRAMEWORK_ONE},kaninabe`);
   g(seed, 'commit', '-q', '-m', 'base');
   const base = g(seed, 'rev-parse', 'HEAD');
@@ -760,6 +779,7 @@ const FIX = (() => {
   const ok = branch('ok', [{ files: { 'docs/ok.md': 'ok\n' } }]);
   const mixed = branch('mixed', [{ files: { 'docs/m.md': 'm\n' } }, { files: { '.github/workflows/m.yml': 'name: m\n' } }]);
   const record = branch('record', [{ files: { 'docs/r.md': 'r\n' } }, { files: { '.github/workflows/r.yml': 'name: r\n' } }]);
+  const forged = branch('forged', [{ files: { '.github/workflows/extra.yml': 'name: extra\non: pull_request\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n' } }]);
   const evil = branch('evil', [{ files: { 'basis-paths.tsv': 'implementation\t*\teverything is implementation\n', 'docs/e.md': 'e\n', '.github/workflows/e.yml': 'name: e\n' }, gitlink: FRAMEWORK_TWO }]);
   g(seed, 'checkout', '-q', 'main');
   const origin = path.join(root, 'origin.git');
@@ -771,7 +791,7 @@ const FIX = (() => {
   };
   return {
     workAll: workspace('work-all'), workMain: workspace('work-main', '--single-branch', '--branch', 'main'),
-    base, heads: { ok: ok[0], mixed: mixed[1], record: record[1], evil: evil[0] }, recordBasis: record[0],
+    base, heads: { ok: ok[0], mixed: mixed[1], record: record[1], evil: evil[0], forged: forged[0] }, recordBasis: record[0],
   };
 })();
 
@@ -792,14 +812,16 @@ function event({ title = TITLE, body = BODY, number = 42, head = HEAD, repo = RE
  * Runs the run blocks of the template with the shared executor. Options: ev, base (GITHUB_SHA), shims, only, pre, rawEvent,
  * runnerName as there; `main` runs in the workspace that has the base's branch only (the head commits are not in its object store).
  */
-function runJob({ ev = event(), base = BASE, shims = {}, only = () => true, pre = () => {}, rawEvent, runnerName = 'runner-temp', main = false, env } = {}) {
+function runJob({ ev = event(), base = BASE, shims = {}, only = () => true, pre = () => {}, rawEvent, runnerName = 'runner-temp', main = false, env, guard = false } = {}) {
+  // the workflow guard step runs only when asked for: most runs leave the basis step out, and the head commit is then not in the workspace of `main`
   return runJobWith({
-    steps: need().steps, ev, base, repo: REPO, shims, only, pre, rawEvent, runnerName, env,
+    steps: need().steps, ev, base, repo: REPO, shims: { node: `exec "${process.execPath}" "$@"`, ...shims }, only: (s) => (guard || !isGuard(s)) && only(s), pre, rawEvent, runnerName, env,
     ctx: { 'github.event.pull_request.head.sha': ev.pull_request?.head?.sha ?? '', 'github.sha': base },
     makeWork: (dir) => { const work = path.join(dir, 'work'); cpSync(main ? FIX.workMain : FIX.workAll, work, { recursive: true }); return work; },
   });
 }
 
+const isGuard = (s) => s.run.includes('check-workflows.mjs');
 const isScan = (s) => s.run.includes('scan-pr-text.sh');
 const isReview = (s) => s.run.includes('check-review-record.sh');
 const isBasis = (s) => s.run.includes('check-basis-record.sh');
@@ -1183,6 +1205,37 @@ describe('the product template: the trailing signature block is set aside, not e
       const r = runJob({ ev: event({ body: withSig }), pre: ({ work }) => writeFileSync(path.join(work, 'kaninabe/scripts/strip-pr-signature.sh'), `${body}\n`) });
       assert.equal(r.status, 2, r.out);
       assert.ok(COULD_NOT.test(r.out) && !PASSED.test(r.out), r.out);
+    }
+  });
+});
+
+// ---- the workflow guard step ----
+
+describe('the product template: the workflow guard step', () => {
+  it('reads the product\'s own two tables at the base, calls the pinned framework\'s script, and its comment says a public product needs the Actions policy', () => {
+    const g = need().steps.find((st) => st.run?.includes('check-workflows.mjs'));
+    assert.ok(g, 'no guard step');
+    assert.ok(g.run.includes('--contexts required-contexts.tsv --privileged privileged-workflows.tsv'));
+    const comments = need().text.split('\n').filter((l) => l.trim().startsWith('#')).join('\n').replace(/\n#\s*/g, ' ');
+    assert.match(comments, /public product needs the Actions policy that allows `pull_request_target`/);
+    assert.match(comments, /`startup_failure` with zero jobs/);
+  });
+
+  it('passes on a head of one kind of path, and is red on a head that forges a required check name, with no passed line', () => {
+    const ok = runJob({ guard: true });
+    assert.equal(ok.status, 0, ok.out);
+    assert.ok(PASSED.test(ok.out) && ok.out.includes('workflow-guard: passed'), ok.out);
+    const forged = runJob({ guard: true, ev: event({ head: FIX.heads.forged }), only: (s) => !isReview(s) && !isBasis(s) });
+    assert.equal(forged.status, 1, forged.out);
+    assert.ok(!PASSED.test(forged.out), forged.out);
+  });
+
+  it('is "could not run" (exit 2) when the framework script is not in the checkout, when a table is missing, and when node ends with another status', () => {
+    const rmIn = (rel) => ({ pre: ({ work }) => rmSync(path.join(work, rel), { recursive: true }) });
+    for (const opts of [rmIn('kaninabe/scripts/check-workflows.mjs'), rmIn('required-contexts.tsv'), rmIn('privileged-workflows.tsv'), { shims: { node: 'exit 9' } }]) {
+      const r = runJob({ guard: true, only: isGuard, ...opts });
+      assert.equal(r.status, 2, r.out);
+      assert.ok(!PASSED.test(r.out) && COULD_NOT.test(r.out), r.out);
     }
   });
 });

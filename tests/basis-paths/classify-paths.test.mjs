@@ -953,7 +953,7 @@ describe('classify-paths.sh: the output is complete, and agrees with an independ
  * basis-paths.tsv (implementation, generated) or a group here (basis on purpose). A stale group fails too.
  */
 const UNMATCHED_FILES = ['basis-paths.tsv', '.gitignore', '.gitleaksignore', '.nvmrc', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'README.md', 'package-lock.json', 'package.json', 'product.md', 'vitest.config.mts',
-  'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', '.github/pull_request_template.md'];
+  'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', 'scripts/required-contexts.tsv', 'scripts/privileged-workflows.tsv', '.github/pull_request_template.md'];
 // supabase/migrations/ is here on purpose: a directory is trusted as generated only once CI proves its files fresh (known-gaps)
 const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/migrations/'];
 describe('classify-paths.sh: this repository (7)', () => {

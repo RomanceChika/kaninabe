@@ -26,7 +26,7 @@ export {
   LINK_RESTRICTED_SYNTAX,
   ERROR_KIND_RESTRICTED_SYNTAX,
 } from "./policies-ux.mjs";
-export { BOUNDARY_POLICIES } from "./policies-boundaries.mjs";
+export { BOUNDARY_POLICIES, NODE_MODULES_WALK_POLICY } from "./policies-boundaries.mjs";
 export { boundarySetup } from "./boundary-setup.mjs";
 export { INFRASTRUCTURE_EXTERNAL_PACKAGES, UI_FOUNDATION_PACKAGES } from "./policies-external-packages.mjs";
 export { sdkHomeBoundaries } from "./policies-sdk-homes.mjs";
@@ -35,6 +35,7 @@ export {
   ANY_PREFIX,
   FRAMEWORK_HOMES,
   FRAMEWORK_SOURCES,
+  NODE_MODULES_WALK,
   NOT_FRAMEWORK_SOURCE,
   RUNTIME_ELEMENTS,
   frameworkPackagePattern,

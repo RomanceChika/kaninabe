@@ -23,7 +23,18 @@
  * 時計と `fetch` は引数で受ける(単体で実行できるようにするため)。この口は実 DB を使う
  * テスト基盤の共有部品であり、統合テストの globalSetup と 4 題材の通し実行の両方が呼ぶ ——
  * 待ち合わせを 2 つ持つと、片方だけ直す非対称ができる。
+ *
+ * ## 待っても直らない 502 がある(入口 Kong の古い IP)
+ *
+ * `db reset` は認証と storage のコンテナを作り直すが、入口の Kong は作り直さない。IP が入れ替わる(認証の旧 IP を storage が受け取る、など)と
+ * Kong は旧 IP を覚えたままなので、認証が健全でも `/auth/v1/health` は 502 のまま(実測した待ち時間 90 秒・180 秒では戻らず、Kong の log は
+ * 旧 IP への `Connection refused`。手元の連続 reset の 2 回目以降で再現し、Kong の再起動で直る。CI の `db` job が 4 回に 1 回落ちた原因)。
+ * そこで `readyAfterReset` は reset の直後に Kong を再起動してから待つ(コンテナは CLI の label で project を・名前で service を引き、1 つに
+ * 決まらなければ赤)。上限を超えたら、認証と Kong のコンテナの状態と log の末尾を診断に載せる(鍵・token は伏せる)。
  */
+
+import { spawnSync } from 'node:child_process';
+import { withPathOutsideRoot } from './search-path.mjs';
 
 /** 応答を確かめる口 1 つ(名前は診断に出る)。 */
 export interface ServiceProbe {
@@ -160,4 +171,118 @@ export function describeWait(
       `認証(GoTrue)が REST より遅れて上がる`,
     ...result.problems.map((problem) => `  - ${problem}`),
   ];
+}
+
+/** 伏せ字(診断に鍵・token を出さない)。 */
+const REDACTED = '[伏せ字]';
+
+/** 名前に含まれていたら、代入の右辺を伏せる語(secret / key / password / pass / token / auth / credential / cookie)。 */
+const SECRET_NAME = '[\\w."-]*(?:secret|key|passw(?:or)?d|pass|token|auth|credential|cookie)[\\w."-]*';
+
+/**
+ * 診断の文から鍵・token を伏せる。**値の形を当てるのではなく、出してよい形を絞る**: 次を順に伏せる。
+ * (1) URL の userinfo(`scheme://user:pw@host`)・(2) `Bearer` / `Basic` / `apikey` の次の値・(3) `sb_secret_` / `sb_publishable_` の key・
+ * (4) 名前に secret / key / password / pass / token / auth / credential / cookie を含む項目の代入(値は引用符つき・空白入りも)・
+ * (5) 大文字か数字を含む 32 字以上の token 状の文字列(JWT は 2 部分でも 3 部分でも、未知の形の鍵もここで落ちる。小文字だけの識別子は残す)。
+ *
+ * @param text - 伏せる前の文
+ * @returns 伏せたあとの文
+ */
+export function redactSecrets(text: string): string {
+  return text
+    .replace(/(:\/\/)[^/\s@]*@/gu, `$1${REDACTED}@`)
+    .replace(/\b(bearer|basic|apikey|api-key)\s+\S+/giu, `$1 ${REDACTED}`)
+    .replace(/\bsb_(?:secret|publishable)_[\w-]+/giu, REDACTED)
+    .replace(new RegExp(`(${SECRET_NAME})\\s*[:=]\\s*(?:"[^"]*"|'[^']*'|[^\\s",]+)`, 'giu'), `$1=${REDACTED}`)
+    .replace(/(?=[\w+=.~-]*[0-9A-Z])[\w+=.~-]{32,}/gu, REDACTED);
+}
+
+/** docker CLI を回して出力(標準出力と標準エラー)を返す実装。失敗したら例外。 */
+export type DockerRunner = (args: readonly string[]) => string;
+
+/** `docker` を PATH の濾しつき(根の中と依存の置き場を拾わない)で回す既定の実装。 */
+const runDocker: DockerRunner = (args) =>
+  withPathOutsideRoot([process.cwd()], () => {
+    const done = spawnSync('docker', [...args], { encoding: 'utf-8', timeout: 60_000 });
+    const output = `${done.stdout ?? ''}${done.stderr ?? ''}`;
+    if (done.error !== undefined) throw done.error;
+    if (done.status !== 0) throw new Error(output.trim() || `docker ${args[0] ?? ''} が ${String(done.status)} で終わりました`);
+    return output;
+  });
+
+/** CLI がコンテナに付ける、project の label(`docker inspect` で確かめた名前)。service の label は付かないので、service は CLI の命名 `supabase_<service>_` で絞る。 */
+const PROJECT_LABEL = 'com.supabase.cli.project';
+
+/**
+ * その project の、ある service のコンテナを 1 つに決める(label で project を、名前の `supabase_<service>_` で service を絞る)。
+ *
+ * @param projectId - 設定の `project_id`
+ * @param service - service 名(`kong` / `auth`)
+ * @param docker - docker を回す実装
+ * @returns コンテナの ID
+ * @throws 見つからない・複数あるとき(理由つき)
+ */
+export function containerOf(projectId: string, service: string, docker: DockerRunner): string {
+  const listed = docker(['ps', '-a', '--filter', `label=${PROJECT_LABEL}=${projectId}`, '--filter', `name=^/?supabase_${service}_`, '--format', '{{.ID}}'])
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+  if (listed.length === 0) throw new Error(`project ${projectId} の ${service} のコンテナが見つかりません(label ${PROJECT_LABEL}=${projectId})`);
+  if (listed.length > 1) throw new Error(`project ${projectId} の ${service} のコンテナが ${String(listed.length)} 個あり、1 つに決められません(${listed.join(' / ')})`);
+  return listed[0] ?? '';
+}
+
+/** 認証と Kong のコンテナの状態と log の末尾(応答しなかったときの診断。読めない部分はその旨を書く。1 行は 300 字で切る)。 */
+function containerDiagnostics(projectId: string, docker: DockerRunner): readonly string[] {
+  const clip = (text: string): string =>
+    redactSecrets(text.trim())
+      .split('\n')
+      .map((line) => (line.length > 300 ? `${line.slice(0, 300)}…` : line))
+      .join('\n');
+  const read = (service: string, run: (id: string) => readonly string[]): string => {
+    try {
+      return clip(docker(run(containerOf(projectId, service, docker))));
+    } catch (error) {
+      return `(読めません: ${clip(error instanceof Error ? error.message : String(error))})`;
+    }
+  };
+  const state = '{{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} ip={{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}';
+  return [
+    `認証のコンテナの状態: ${read('auth', (id) => ['inspect', id, '--format', state])}`,
+    `認証の log の末尾:\n${read('auth', (id) => ['logs', '--tail', '20', id])}`,
+    `Kong の log の末尾(上流の IP が古いと Connection refused になる):\n${read('kong', (id) => ['logs', '--tail', '5', id])}`,
+  ];
+}
+
+/**
+ * `db reset` の直後に、入口(Kong)を起こし直してから、面が応答するまで待つ。
+ *
+ * @param args - 叩く先・キー・project_id・調整
+ * @param args.apiUrl - API のベース URL
+ * @param args.apiKey - surface を叩くための apikey
+ * @param args.projectId - 設定の `project_id`(コンテナを引く label の値。読めなければ null)
+ * @param args.docker - docker を回す実装(既定は実物)
+ * @param args.options - 待ち方の調整
+ * @returns 待ち合わせの結末(応答しなかったときの problems にコンテナの診断が続く)
+ */
+export async function readyAfterReset(args: {
+  readonly apiUrl: string;
+  readonly apiKey: string;
+  readonly projectId: string | null;
+  readonly docker?: DockerRunner;
+  readonly options?: WaitOptions;
+}): Promise<WaitResult> {
+  const docker = args.docker ?? runDocker;
+  if (args.projectId === null) {
+    return { ok: false, waitedMs: 0, problems: ['設定の project_id が読めないので、再起動する Kong のコンテナを決められません(supabase/config.toml の project_id を確かめてください)'] };
+  }
+  try {
+    docker(['restart', containerOf(args.projectId, 'kong', docker)]);
+  } catch (error) {
+    const reason = redactSecrets(error instanceof Error ? error.message : String(error));
+    return { ok: false, waitedMs: 0, problems: [`Kong のコンテナを再起動できませんでした: ${reason}`] };
+  }
+  const ready = await waitForServices({ probes: localServiceProbes(args.apiUrl), apiKey: args.apiKey, ...(args.options === undefined ? {} : { options: args.options }) });
+  if (ready.ok) return ready;
+  return { ...ready, problems: [...ready.problems, ...containerDiagnostics(args.projectId, docker)] };
 }

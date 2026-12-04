@@ -50,6 +50,20 @@ export function projectIdOf(configText: string): string | null {
 }
 
 /**
+ * 設定の根(`supabase/config.toml` を持つディレクトリ)の `project_id`。
+ *
+ * @param root - `supabase/` を持つディレクトリ
+ * @returns project_id(読めなければ null)
+ */
+export function projectIdAt(root: string): string | null {
+  try {
+    return projectIdOf(readFileSync(join(root, 'supabase', 'config.toml'), 'utf-8'));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 設定の `project_id` が期待と違えば、止める 1 行を返す(期待が無い・同じなら null)。
  *
  * @param configText - `config.toml` の本文

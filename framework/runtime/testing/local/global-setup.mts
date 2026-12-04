@@ -5,7 +5,8 @@ import { acquireDbLock, releaseDbLock, type DbLock } from './db-lock.mjs';
 import { applyEnv, applyMigrations, ensureLocalSupabase, withSupabaseCli } from './local-supabase.mjs';
 import type { SupabaseRoot } from './local-supabase.mjs';
 import { requireStackMark } from './stack-mark.mjs';
-import { describeWait, localServiceProbes, waitForServices } from './supabase-ready.mjs';
+import { describeWait, readyAfterReset } from './supabase-ready.mjs';
+import { projectIdAt } from './expected-project.mjs';
 
 /**
  * 統合テストのグローバルセットアップ。
@@ -71,9 +72,10 @@ function declaredString(project: TestProject, key: 'schemaProbeQuery' | 'supabas
  *
  * @param apiUrl - API のベース URL
  * @param anonKey - surface を叩くための apikey
+ * @param root - `supabase/` を持つ根(project_id を読む)
  */
-async function waitForServicesOrThrow(apiUrl: string, anonKey: string): Promise<void> {
-  const ready = await waitForServices({ probes: localServiceProbes(apiUrl), apiKey: anonKey });
+async function waitForServicesOrThrow(apiUrl: string, anonKey: string, root: string): Promise<void> {
+  const ready = await readyAfterReset({ apiUrl, apiKey: anonKey, projectId: projectIdAt(root) });
   const lines = describeWait(ready);
   if (ready.ok) {
     console.log(lines.join('\n'));
@@ -131,7 +133,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     // `auth.admin.*` が Kong の 502（上流が応答しない旨のエラー）で落ちる。ここで reset を
     // 挟まない CI の統合ジョブでは露見しないが、穴は同じ
     // なので同じ待ち合わせ（supabase-ready.mts）を通す。
-    await waitForServicesOrThrow(status.API_URL, status.ANON_KEY);
+    await waitForServicesOrThrow(status.API_URL, status.ANON_KEY, root);
     // reset で接続が切れていれば、ロックもそこで外れている。取り直して、
     // その隙に別の実行が入り込んでいないことを確かめる。
     await releaseDbLock(lock, true);

@@ -259,10 +259,6 @@ PR をどう切るか、どの順に書くか、review で何を読むかを決�
 | `db` | ローカルの Supabase を起動し、migration の適用、権限・RLS の test、integration test | 10〜15 分 |
 | `full` | `light` + `db` + e2e + build + 時間のかかる検査(題材の通し実行、依存の監査、あとで足す非機能の検査) | 20〜30 分 |
 
-**framework の `db`**(`.github/workflows/ci.yml` の `db` job)は、runner の上で local Supabase を `supabase start` で起こし(この木のデモ製品の migration が空の DB に file 名の順で当たる。落ちれば赤 = デモの実 DB の段)、検証器・生成器の統合テスト(`npm --prefix legacy/spec-tools run test:integration`)を回し、最後に題材の通し実行(`npm run samples:db -- --no-restore`。各題材の fixture を空の DB に構築する。配線・実 DB・構造の突合の 3 段)を回す。通し実行は stack を起こさず、DB の中身を題材のもので置き換えるので最後に回し、使い捨ての runner では最後の戻し(リポジトリの形への `db reset`)を省く。supabase CLI は version を固定し(`framework/runtime/testing/local/supabase-cli-version.mts` と同じ文字列。一致は `tests/ci-db/supabase-version.test.mjs` が見る)、配布物の checksum を確かめて入れる。時間を抑える工夫(image の cache など)は、最初の実測のあとに足す。
-
-表(`scripts/required-contexts.tsv`)に `db` を載せてから、ruleset が `db` を必須にするまでのあいだは、merge-check の「CI の run 全体の success」と tag の待ち合わせが代わりに効く。
-
 時間は実測で直す(product の `db` と `full` は、実装の木ができてから測る)。`scan` は `light` 以上のどの段にも含まれる。
 
 pr-gate は段とは別の workflow で、PR が merge で書き込むもの(題と本文 = squash commit の message)と、review の記録と head の一致を確かめ、検査した題と本文の hash を出力に残す。base 側の定義で動く。本文の末尾に書き込みの service が足す署名の block 1 つは、脇へ置いた文を検査し、hash は置く前の保存されたままの題と本文で取る(「review」。product の template も同じ)。起動は、framework では PR の作成・push・題と本文の編集・ready・reopen のたび、product では draft でない PR の作成(draft にせずに作ったとき)・ready・題と本文の編集・base の変更・reopen のたびである(product で draft のあいだ起動しないのは分数のため。ready の PR への push では起動しない: 最後の passed の行は古い head を指すので、merge の条件が head と比べて止める)。 **pr-gate の shell も、merge を許すかどうかを決める script と同じ決まりの下にある**(pipeline も `|| true` も使わず、外のコマンドの status を 1 つずつ見る。合格の行に入れる値は、変数に受けて status を見たうえで、形(番号は数字、sha は 16 進 40 桁、hash は 16 進 64 桁)を確かめてから使う)。走れなかったときは固定の文言 `pr-gate: could not run (…)` と exit 2 で止まり(語の一覧が無いときもそうで、「見つけた」の exit 1 にはしない)、合格の行は出さない。語の一覧を書いた一時 file は、走査が通っても落ちても消し、消せなければ走れなかったことにする。workflow の組み方と、この決まりは、`tests/pr-gate/wiring.test.mjs` が workflow を実際に動かして確かめる。

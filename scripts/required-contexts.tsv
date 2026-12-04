@@ -4,4 +4,3 @@
 gate	.github/workflows/pr-gate.yml
 secrets	.github/workflows/ci.yml
 checks	.github/workflows/ci.yml
-db	.github/workflows/ci.yml

@@ -7,9 +7,9 @@
  * 失った。NOTES.md 束 ⑯c-1b の「環境事故」）。**PATH の `supabase`（brew）だけを使い、
  * `npx supabase` は使わない。**
  *
- * CI 側（`.github/workflows/ci.yml` と `nightly.yml` の `supabase/setup-cli` の `version:`）は YAML から
- * この値を読めないので、同じ文字列を書いたうえでコメントからここを指している。食い違いに
- * 気づく口はローカル側にあり、`ensureLocalSupabase` が起動時に手元の版を確かめて、
+ * CI 側（`.github/workflows/ci.yml` の `db` job が、CLI の配布物を `v{この版}` の URL から取り、checksum を確かめて入れる）は
+ * YAML からこの値を読めないので、同じ文字列を書いている。2 か所の一致は `tests/ci-db/supabase-version.test.mjs` が見る。
+ * 食い違いに気づく口はローカル側にもあり、`ensureLocalSupabase` が起動時に手元の版を確かめて、
  * 違えば警告する（**止めない** —— 版が違っても大抵は動くし、作業を止める理由には弱い）。
  */
 export const SUPABASE_CLI_VERSION = '2.111.0';

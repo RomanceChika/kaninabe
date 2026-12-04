@@ -408,6 +408,7 @@ DB の関数が信用する 2 つの値(`p_actor_id` と `p_actor_roles`)は、*
 - 手書きのリポジトリは `rpc.callWithIdentity(関数名, 宣言された引数(p_actor_* を除く), identity)` で呼ぶ。
 - 製品の接続の組み立て(`createDbPorts`)は `createHandwrittenRpc(source, invariants, { signatures: rpcSignatures })` と書く。
 - リポジトリの単体テストは `@kaninabe/runtime/testing/identity` の `testIdentity` で識別を作る(本番のコードからは import できない。上の規則が止める)。
+- `rpc` / `callWithIdentity` が返した拒否(`refused` が null でない結果)が、**その呼び出しで起こりうると宣言された拒否のどれでもない**ときは、`unexpectedRefusal(関数名, 結果)`(`@kaninabe/adapter-postgrest` の公開の入口)で `DbInfrastructureError`(`unknown_failure`・`commit: 'not_committed'`)にして投げる。拒否は DB が書く前に断ったもの(txn ごと戻る)なので、`dbFailure` の「書けたか分からない(`unknown`)」に倒さない(倒すと、読み直さずに再試行してよい失敗が、確かめるまで再試行できない失敗として画面に出る)。拒否を持たない約束の `rpcOrThrow` / `callWithIdentityOrThrow` は、同じ失敗を自分で投げる。
 
 **してはいけないこと**
 

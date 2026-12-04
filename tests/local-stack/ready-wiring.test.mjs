@@ -16,6 +16,15 @@ for (const file of CALLERS) {
     const code = readFileSync(join(ROOT, file), 'utf-8').split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/u.test(line)).join('\n');
     assert.match(code, /import\s*\{[^}]*\breadyAfterReset\b[^}]*\}\s*from\s*'[^']*supabase-ready/u, 'readyAfterReset is imported');
     assert.match(code, /\breadyAfterReset\(/u, 'readyAfterReset is called');
+    assert.match(code, /\bguard\b/u, 'the lock re-acquire is passed as the guard');
     assert.doesNotMatch(code, /\bwaitForServices\b/u, 'the bare wait is not used by a caller');
   });
 }
+
+// The samples CLI must stop on a lost lease: leave the sample loop, skip the restoring reset, and exit 1.
+test('samples-db.ts stops the loop and skips the restore when the lease is lost', () => {
+  const code = readFileSync(join(ROOT, 'legacy/spec-tools/cli/samples-db.ts'), 'utf-8');
+  assert.match(code, /if \(!leaseHeld\(lease\)\) \{[\s\S]{0,300}?break;/su, 'the sample loop breaks on a lost lease');
+  assert.match(code, /if \(!leaseHeld\(lease\)\) \{[\s\S]{0,300}?\} else if \(restore\)/su, 'the restoring reset is skipped on a lost lease');
+  assert.match(code, /leaseHeld\(lease\) \? 0 : 1/u, 'the exit code is 1 on a lost lease');
+});

@@ -73,9 +73,10 @@ function declaredString(project: TestProject, key: 'schemaProbeQuery' | 'supabas
  * @param apiUrl - API のベース URL
  * @param anonKey - surface を叩くための apikey
  * @param root - `supabase/` を持つ根(project_id を読む)
+ * @param guard - ロックの取り直し(取れなければ例外。docker に触れる前に通る)
  */
-async function waitForServicesOrThrow(apiUrl: string, anonKey: string, root: string): Promise<void> {
-  const ready = await readyAfterReset({ apiUrl, apiKey: anonKey, projectId: projectIdAt(root) });
+async function waitForServicesOrThrow(apiUrl: string, anonKey: string, root: string, guard: () => Promise<void>): Promise<void> {
+  const ready = await readyAfterReset({ apiUrl, apiKey: anonKey, projectId: projectIdAt(root), guard });
   const lines = describeWait(ready);
   if (ready.ok) {
     console.log(lines.join('\n'));
@@ -133,11 +134,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
     // `auth.admin.*` が Kong の 502（上流が応答しない旨のエラー）で落ちる。ここで reset を
     // 挟まない CI の統合ジョブでは露見しないが、穴は同じ
     // なので同じ待ち合わせ（supabase-ready.mts）を通す。
-    await waitForServicesOrThrow(status.API_URL, status.ANON_KEY, root);
-    // reset で接続が切れていれば、ロックもそこで外れている。取り直して、
-    // その隙に別の実行が入り込んでいないことを確かめる。
-    await releaseDbLock(lock, true);
-    lock = await acquireDbLock(status.DB_URL, CONFLICT_AFTER_RESET);
+    // reset で接続が切れていれば、ロックもそこで外れている。**待つ前に(Kong を再起動する前に)取り直し**、その隙に別の実行が入り込んでいれば、
+    // 別の実行が守っている stack の docker に一切触れずに中断する(順は readyAfterReset が持つ)。
+    await waitForServicesOrThrow(status.API_URL, status.ANON_KEY, root, async () => {
+      await releaseDbLock(lock, true);
+      lock = await acquireDbLock(status.DB_URL, CONFLICT_AFTER_RESET);
+    });
   }
   // スキーマの「存在」だけでは新しいマイグレーションの取り込み漏れを検出できない
   // （テーブルが 1 つでもあれば ok になってしまう）。適用済みの版はスキップされるので、

@@ -147,8 +147,29 @@ describe('T29: 表の最初の作成より前に当たる生成 migration', () =
       stillLate('create table "PUBLIC".loans (id uuid);');
     });
 
+    it('引用した識別子の中身に create table という字面があるだけでは、作成に数えない(`""` のエスケープを含む中身でも)', () => {
+      stillLate('create table "create table public.loans (" (id int);');
+      stillLate('comment on column items."create table loans (" is \'x\';');
+      stillLate('alter table items rename column a to "create table loans (";');
+      stillLate('create table "a""create table public.loans (" (id int);');
+    });
+
+    it('文の途中の create table は作成に数えない(`create schema … create table` の複合文は別の schema に作れる)', () => {
+      stillLate('create schema app create table loans (id uuid);');
+      stillLate('create schema app create table public.loans (id uuid);');
+    });
+
     it('引用した小文字の名と、引用しない大文字の名は数える(陽性対照。引用しない名は小文字に畳まれる)', () => {
       for (const text of ['create table "loans" (id uuid);', 'create table LOANS (id uuid);', 'create table PUBLIC.Loans (id uuid);', 'create table if not exists "public"."loans" (id uuid);']) {
+        expect(verify({ ...lateInput, files: files(['20260901000000_hand.sql', text]) })).toEqual([]);
+      }
+    });
+
+    it('最上位の文の先頭からの create table は数える(前の文に引用した名の `;` があっても。陽性対照)', () => {
+      for (const text of [
+        'comment on column items."a;b" is \'x\'; create table loans (id uuid);',
+        'begin;\ncreate table "my ""t""" (id int);\ncreate table if not exists "public"."loans" (id uuid);\ncommit;',
+      ]) {
         expect(verify({ ...lateInput, files: files(['20260901000000_hand.sql', text]) })).toEqual([]);
       }
     });

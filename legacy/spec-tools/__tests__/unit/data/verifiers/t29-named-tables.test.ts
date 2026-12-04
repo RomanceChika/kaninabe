@@ -34,7 +34,7 @@ function domain(reads: Parameters<typeof read>[]) {
         entity: entitySpec('booking', {
           fields: [field('id', { kind: 'uuid' }), field('room_id', { kind: 'ref', entity: 'room' }, { required: true }), field('tenant', { kind: 'string' })],
         }),
-        access: accessSpec('booking', { reads: reads.map((args) => read(...args)) }),
+        access: accessSpec('booking', { reads: reads.map((args) => read(...args)), fieldsHidden: [{ field: 'tenant', from: ['user'], location: { file: 'docs/specs/domain/test/access.md', pointer: 'fields_hidden.tenant' } }] }),
       }),
       aggregate('room', {
         entity: entitySpec('room', { fields: [field('id', { kind: 'uuid' }), field('owner_id', { kind: 'ref', entity: 'user' }, { required: true })] }),
@@ -96,5 +96,18 @@ describe('T29 生成器が問い合わせる表を名指す表に数える', () 
     const found = verify({ domain: domain(reads), dataTables: early });
     expect(found.map((f) => f.counterexample)).toEqual([{ table: 'rooms', migration: '20260911080005_policies_bookings.sql', first_creation: '20260911080009_ddl_rooms.sql' }]);
     expect(verify({ domain: domain(reads), dataTables: make('20260911080010_policies_bookings.sql') })).toEqual([]);
+  });
+
+  it('surface のビューの隠し列の述語が辿る親の表(会議室)も名指す表で、その DDL より前のビューは error', () => {
+    const reads: Parameters<typeof read>[] = [['room_owner', 'context(room)'], ['user', 'all']];
+    const make = (view: string) =>
+      dataTableModel([
+        dataTable('bookings', { entity: 'booking', ddlMigration: '20260911080001_ddl_bookings.sql', surfaceMigration: view }),
+        dataTable('rooms', { entity: 'room', ddlMigration: '20260911080009_ddl_rooms.sql' }),
+        dataTable('users', { entity: 'user', ddlMigration: '20260911080002_ddl_users.sql' }),
+      ]);
+    const found = verify({ domain: domain(reads), dataTables: make('20260911080005_api_view_bookings.sql') });
+    expect(found.map((f) => [f.location.pointer, f.counterexample?.table])).toEqual([['surface_migration', 'rooms']]);
+    expect(verify({ domain: domain(reads), dataTables: make('20260911080010_api_view_bookings.sql') })).toEqual([]);
   });
 });

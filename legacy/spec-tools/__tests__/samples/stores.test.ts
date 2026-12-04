@@ -41,7 +41,7 @@ const REPRESENTATIVE_FILES: readonly string[] = [
   'app/src/composition/inbound/payment_notice_webhook.ts', // Webhook の口の配線(external_spec の inbound)
   'app/src/app/api/inbound/payment_notice_webhook/route.ts', // Webhook の口(Route Handler)
   'docs/book/domain/stock_balance.html', // ハンドブックの集約の章
-  'supabase/migrations/20260911000001_usecase_stock_receipt_record_moves.sql', // 複合 RPC
+  'supabase/migrations/20260911000101_usecase_stock_receipt_record_moves.sql', // 複合 RPC
 ];
 
 /**
@@ -156,8 +156,8 @@ describe('サンプルシステム stores(複数店舗の在庫と入金通知)�
   it('generate: 1 トランザクションの RPC が 3 本、骨格を満たす SQL として出る', () => {
     expect(run.sql.problems).toEqual([]);
     expect([...run.sql.usecaseFiles, ...inboundFiles(run)]).toEqual([
-      'supabase/migrations/20260911000001_usecase_stock_receipt_record_moves.sql',
-      'supabase/migrations/20260911000002_usecase_order_intake_place_order.sql',
+      'supabase/migrations/20260911000101_usecase_stock_receipt_record_moves.sql',
+      'supabase/migrations/20260911000102_usecase_order_intake_place_order.sql',
       // 受信も同じ形である —— 記録と遷移は 1 トランザクションでなければならない(束 ⑲-2b-b)。
       'supabase/migrations/20260912000002_inbound_payment_notice_webhook.sql',
     ]);
@@ -197,7 +197,7 @@ describe('サンプルシステム stores(複数店舗の在庫と入金通知)�
     expect(apiBase).toContain('create or replace function api.actor_id() returns uuid');
     expect(apiBase).toContain('create or replace function api.is_end_user() returns boolean');
     // 規則を仕様が持つ CHECK(`checks[].rule`)も生成 DDL に載る。
-    const moves = run.generatedFiles.get('supabase/migrations/20260912120211_ddl_stock_moves.sql') ?? '';
+    const moves = run.generatedFiles.get('supabase/migrations/20260911000011_ddl_stock_moves.sql') ?? '';
     // `rule` の式は計画の段で丸括弧に包まれる(`check (…)` の字面にする)。宣言の字面は
     // `pg_get_constraintdef` の**正準表記**で書く(突合は文字列一致であり、Postgres は
     // 書いたままではなく畳んだ形を印字する。束 ③-4 の実測)。

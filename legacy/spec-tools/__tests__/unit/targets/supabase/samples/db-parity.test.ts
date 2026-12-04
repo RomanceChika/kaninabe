@@ -56,7 +56,7 @@ function classify(source: string, hostNames: readonly string[] = ['members', 'up
   writeFileSync(path.join(repoRoot, TEST_FILE), source);
   return classifyParityTest({
     file: TEST_FILE,
-    repoRoot,
+    hostRoot: repoRoot,
     treeRoot,
     hostNames: new Set(hostNames),
     sampleNames: sampleDeclaredNames(migrations()), roots: TEST_ROOTS, layout: TEST_LAYOUT });

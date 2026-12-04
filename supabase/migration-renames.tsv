@@ -1,0 +1,9 @@
+old	new	reason
+20260912120201_ddl_items.sql	20260911080001_ddl_items.sql	Re-numbered so file-name order creates each table before the generated files that name it; never applied to a persistent environment
+20260912120202_ddl_patrons.sql	20260911080002_ddl_patrons.sql	Re-numbered so file-name order creates each table before the generated files that name it; never applied to a persistent environment
+20260912120203_ddl_holds.sql	20260911080003_ddl_holds.sql	Re-numbered so file-name order creates each table before the generated files that name it; never applied to a persistent environment
+20260912120204_ddl_loans.sql	20260911080004_ddl_loans.sql	Re-numbered so file-name order creates each table before the generated files that name it; never applied to a persistent environment
+20260912120205_ddl_jobs.sql	20260911080005_ddl_jobs.sql	Re-numbered so file-name order creates each table before the generated files that name it; never applied to a persistent environment
+20260912120206_ddl_domain_events.sql	20260911080006_ddl_domain_events.sql	Re-numbered so file-name order creates each table before the generated files that name it; never applied to a persistent environment
+20260912120290_ddl_resend_digests.sql	20260911080007_ddl_resend_digests.sql	Re-numbered so file-name order creates each table before the generated files that name it; never applied to a persistent environment
+20260912130200_grants.sql	-	Duplicate of the later grants file; never applied to a persistent environment

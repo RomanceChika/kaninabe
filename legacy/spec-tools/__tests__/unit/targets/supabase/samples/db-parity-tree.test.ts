@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe('構造の突合の一時ツリーへの配置', () => {
   it('実行するテストを写し(symlink にしない)、app からの相対で include に並べる', () => {
-    const harness = writeParityHarness({ root: treeRoot, repoRoot, files: FILES, roots: TEST_ROOTS });
+    const harness = writeParityHarness({ root: treeRoot, hostRoot: repoRoot, files: FILES, roots: TEST_ROOTS });
 
     expect(harness.root).toBe(path.join(treeRoot, 'app'));
     for (const file of FILES) {
@@ -52,7 +52,7 @@ describe('構造の突合の一時ツリーへの配置', () => {
   });
 
   it('実行するものが無ければ include は空になる(緑の報告は呼び側が止める)', () => {
-    const harness = writeParityHarness({ root: treeRoot, repoRoot, files: [], roots: TEST_ROOTS });
+    const harness = writeParityHarness({ root: treeRoot, hostRoot: repoRoot, files: [], roots: TEST_ROOTS });
     expect(readFileSync(harness.configFile, 'utf-8')).toContain('include: []');
   });
 });

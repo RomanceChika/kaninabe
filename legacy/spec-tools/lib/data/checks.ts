@@ -26,7 +26,7 @@ import { VERIFIER_ID as T10, verifyContextReadable } from './verifiers/t10-conte
 import { VERIFIER_ID as T11, verifyEqWorlds } from './verifiers/t11-eq-world.js';
 import { VERIFIER_ID as T12, verifyDdlMigration } from './verifiers/t12-ddl-migration.js';
 import { surfacePlatformOf } from './verifiers/t12-surface-naming-input.js';
-import { migrationTextReader } from '../io/migration-text.js';
+import { migrationFileLister, migrationTextReader } from '../io/migration-text.js';
 import { VERIFIER_ID as T13, verifySequenceGrounding } from './verifiers/t13-sequence-grounding.js';
 import { VERIFIER_ID as T14, verifyRpcArgTypes } from './verifiers/t14-rpc-arg-types.js';
 import { VERIFIER_ID as T15, verifySuppliedMechanism } from './verifiers/t15-supplied-mechanism.js';
@@ -43,6 +43,7 @@ import { VERIFIER_ID as T27, verifyLockDecls } from './verifiers/t27-lock-decls.
 import { VERIFIER_ID as T28, verifyCopyOwnerMemory } from './verifiers/t28-copy-owner-memory.js';
 import { VERIFIER_ID as T25, verifyPersonalPlaceholders } from './verifiers/t25-personal-placeholder.js';
 import { VERIFIER_ID as T26, verifySendLimits } from './verifiers/t26-send-limit.js';
+import { VERIFIER_ID as T29, verifyCreationOrder } from './verifiers/t29-creation-order.js';
 
 /**
  * 段が**ほかの種類の入力**に依る部分の宣言(どの入力に依るか・使えないと見ていないこと)。
@@ -187,6 +188,26 @@ export const DATA_STEPS: readonly DataStep[] = [
     needsWhole: true,
     run: (i) => verifyCopyOwnerMemory(i.domain, i.dataTables, i.jobs),
     reads: [{ kind: 'jobs', unseen: '消去の効果(anonymizes)の集約を直に指す、作った後に書ける持ち主の列' }],
+  }),
+  dataStep({
+    id: T29,
+    title: '表は、その表を名指す生成 migration(ポリシー・ビュー・関数・保存点・受信・権限)より前に作られる(空の DB に辞書順で当てて通る)',
+    needsWhole: true,
+    run: (i) =>
+      verifyCreationOrder({
+        domain: i.domain,
+        dataTables: i.dataTables,
+        platform: i.platform,
+        usecases: i.usecases,
+        external: i.external,
+        surface: i.surface,
+        files: migrationFileLister(i.repoRoot, i.roots.migrations),
+      }),
+    reads: [
+      { kind: 'usecases', unseen: '保存点の複合 RPC が表より前に当たらないか' },
+      { kind: 'external', unseen: '受信の RPC が表より前に当たらないか' },
+      { kind: 'surface', unseen: '表の権限の migration が表より前に当たらないか' },
+    ],
   }),
   dataStep({
     id: T26,

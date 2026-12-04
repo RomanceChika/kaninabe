@@ -13,5 +13,6 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["cli/**/*.ts", "lib/**/*.ts", "__tests__/**/*.ts"]
+  "include": ["cli/**/*.ts", "lib/**/*.ts", "__tests__/**/*.ts"],
+  "exclude": ["__tests__/fixtures/samples-harness/**"]
 }

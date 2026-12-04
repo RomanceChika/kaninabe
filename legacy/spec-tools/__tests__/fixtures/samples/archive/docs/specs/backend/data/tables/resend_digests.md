@@ -8,7 +8,7 @@ internal: true                    # ドメイン仕様に現れない短命の�
 
 # 仕組みが自分で持つ表(保存点の再送の入力の要約)。列の正は設計図、読み書きの字面の正は仕組みの側にある
 framework: resend_digests
-ddl_migration: 20260922120290_ddl_resend_digests.sql
+ddl_migration: 20260922070006_ddl_resend_digests.sql
 
 # 押し直しを受け付ける時間。過ぎた行は比べに使わず、次に保存点が 1 回目を書くときに消す
 retention_hours: 24

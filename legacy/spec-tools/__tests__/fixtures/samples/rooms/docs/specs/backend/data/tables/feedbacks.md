@@ -11,7 +11,7 @@ entity: feedback
 policies_migration: 20260912110105_policies_feedbacks.sql
 
 # 表の DDL は entity_spec と この宣言から生成する
-ddl_migration: 20260912120207_ddl_feedbacks.sql
+ddl_migration: 20260911000007_ddl_feedbacks.sql
 
 # 外から届く `surface` のビュー
 surface_migration: 20260912130105_api_view_feedbacks.sql

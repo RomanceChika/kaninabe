@@ -24,6 +24,14 @@ const CLI = path.join(TOOL_TREE, 'cli', 'check-exposure.ts');
 /** 危ない状態が API に届くまで・閉じるまでの待ちの上限(API が前の状態の読み込みに失敗していると、再接続の間隔が最大 32 秒)。 */
 const WAIT_MS = 60_000;
 
+/**
+ * 1 つの `it` の上限。**問い合わせの回数 × 待ちの上限**に、準備(拡張・設定の変更)の余裕を足す。
+ * 既定の上限(30 秒)は待ちの上限 1 回分にも満たず、反映が遅い環境で待ちの途中で落ちる。
+ */
+function probeBudget(probes: number): number {
+  return probes * WAIT_MS + 30_000;
+}
+
 interface SettingRows {
   readonly roleLevel: string | null;
   readonly databaseSpecific: string | null;
@@ -211,7 +219,7 @@ describe('check:exposure(実 DB・実際の API)', () => {
     const afterSection = await probeUntil({ status: 0, lines: ['rest: ok (exposed: api)', 'check:exposure: passed'] });
     expect(afterSection.status, `${afterSection.stdout}${afterSection.stderr}`).toBe(0);
     expect((await currentSettings()).databaseSpecific).toBeNull();
-  });
+  }, probeBudget(5));
 
   it('拡張が既に無く GraphQL のスキーマだけが出ている状態は、一覧の違反として 1 になる(GraphQL は答えない)', async () => {
     await admin.query('drop extension if exists pg_graphql');
@@ -220,5 +228,5 @@ describe('check:exposure(実 DB・実際の API)', () => {
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(1);
     expect(result.stdout).toContain('extra: graphql_public');
     expect(result.stdout).toContain('graphql: not served');
-  });
+  }, probeBudget(1));
 });

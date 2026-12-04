@@ -37,7 +37,7 @@ const REPRESENTATIVE_FILES: readonly string[] = [
   'app/src/domain/generated/testids.ts', // testid の骨格(screen_spec)
   'app/src/app/_actions/usecase/book_room/reserve.ts', // 保存点の Server Action
   'docs/book/domain/booking.html', // ハンドブックの集約の章
-  'supabase/migrations/20260911000001_usecase_book_room_reserve.sql', // 複合 RPC
+  'supabase/migrations/20260911000101_usecase_book_room_reserve.sql', // 複合 RPC
 ];
 
 /**
@@ -136,7 +136,7 @@ describe('サンプルシステム rooms(会議室の予約)を仕組みに通�
   it('generate: 保存点の複合 RPC が 1 本、骨格を満たす SQL として出る', () => {
     expect(run.sql.problems).toEqual([]);
     expect(run.sql.usecaseFiles).toEqual([
-      'supabase/migrations/20260911000001_usecase_book_room_reserve.sql',
+      'supabase/migrations/20260911000101_usecase_book_room_reserve.sql',
     ]);
   });
 
@@ -161,14 +161,14 @@ describe('サンプルシステム rooms(会議室の予約)を仕組みに通�
     // 束「DDL 生成」。排他制約を持つ bookings は btree_gist の拡張と `exclude using gist` を持つ。
     expect(run.sql.problems).toEqual([]);
     expect(run.sql.ddlFiles).toEqual([
-      'supabase/migrations/20260912120201_ddl_users.sql',
-      'supabase/migrations/20260912120202_ddl_departments.sql',
-      'supabase/migrations/20260912120203_ddl_rooms.sql',
-      'supabase/migrations/20260912120204_ddl_bookings.sql',
-      'supabase/migrations/20260912120205_ddl_jobs.sql',
-      'supabase/migrations/20260912120206_ddl_domain_events.sql',
-      'supabase/migrations/20260912120207_ddl_feedbacks.sql',
-      'supabase/migrations/20260912120290_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
+      'supabase/migrations/20260911000001_ddl_users.sql',
+      'supabase/migrations/20260911000002_ddl_departments.sql',
+      'supabase/migrations/20260911000003_ddl_rooms.sql',
+      'supabase/migrations/20260911000004_ddl_bookings.sql',
+      'supabase/migrations/20260911000005_ddl_jobs.sql',
+      'supabase/migrations/20260911000006_ddl_domain_events.sql',
+      'supabase/migrations/20260911000007_ddl_feedbacks.sql',
+      'supabase/migrations/20260911000008_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
     ]);
     // 束 ③-1: 仕組みが持つ 2 表(outbox・監査ログ)と api スキーマの土台は、題材が変わっても
     // 同じ 1 組が出る —— 列の正は設計図にあり、entity の値域だけがこの題材の集約から出る。
@@ -176,7 +176,7 @@ describe('サンプルシステム rooms(会議室の予約)を仕組みに通�
     expect(apiBase).toContain('create schema if not exists api;');
     expect(apiBase).toContain('create or replace function api.actor_id() returns uuid');
     expect(apiBase).toContain('create or replace function api.is_end_user() returns boolean');
-    const bookings = run.generatedFiles.get('supabase/migrations/20260912120204_ddl_bookings.sql') ?? '';
+    const bookings = run.generatedFiles.get('supabase/migrations/20260911000004_ddl_bookings.sql') ?? '';
     expect(bookings).toContain('create extension if not exists btree_gist with schema extensions;');
     expect(bookings).toContain('exclude using gist (');
     expect(bookings).toContain("tstzrange(starts_at, ends_at, '[)') with &&");

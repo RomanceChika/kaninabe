@@ -43,7 +43,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { PARITY_FIRED_PAIRS, PARITY_SKIPPED_PAIRS, SAMPLE_COVERAGE, runSampleSystem } from '../__tests__/samples/harness.js';
+import { PARITY_FIRED_PAIRS, PARITY_SKIPPED_PAIRS, SAMPLES_HOST_ROOT, SAMPLE_COVERAGE, runSampleSystem } from '../__tests__/samples/harness.js';
 import { orderMigrations, writeDbWorkdir } from '../lib/targets/supabase/samples/db-migrations.js';
 import {
   acquireDbLease,
@@ -61,9 +61,7 @@ import { sampleSourceAlias } from '../lib/targets/supabase/samples/db-places.js'
 import { existsSync, readFileSync } from 'node:fs';
 import { readyLines, report, seconds, writeStepCounts, type SampleOutcome } from '../lib/targets/supabase/samples/db-report.js';
 import { writeRealHarness } from '../lib/targets/supabase/samples/db-tree.js';
-import { PRODUCT_DECL_FILE } from '../lib/io/paths.js';
 import { repoRootOrExit, withoutRootOption } from './repo-root.js';
-import { loadProductRoots } from '../lib/model/product/loader.js';
 import { selectPlatformTargets } from './select-platform.js';
 
 /** リポジトリルート(作業ディレクトリから製品の根の宣言を上へ探す。`--root <path>` で上書き)。 */
@@ -115,7 +113,7 @@ async function buildSample(name: string, stack: LocalStack): Promise<SampleOutco
   const selection = selectPlatformTargets('samples:db', run.roots);
   const generated = generatedTestFiles(run.generatedFiles, run.roots, selection.layout);
   // **配線の段**(実 DB の要らない生成した試験)は DB を作る前に回す(DB に依らない。fix27 A2)。
-  const wiring: CoverageRunStage = runWiringStage({ sample: name, tree, repoRoot: REPO_ROOT, generatedBy: run.generatedBy, roots: run.roots, layout: selection.layout, table: SAMPLE_COVERAGE });
+  const wiring: CoverageRunStage = runWiringStage({ sample: name, tree, repoRoot: REPO_ROOT, hostRoot: SAMPLES_HOST_ROOT, generatedBy: run.generatedBy, roots: run.roots, layout: selection.layout, table: SAMPLE_COVERAGE });
   console.log(`  ${name}: 生成した試験(配線の段)${[...wiring.kinds].map(([kind, outcome]) => `${kind} ${outcome.passed} 件`).join(' / ') || '0 件'}`);
   if (migrations.length === 0) {
     rmSync(tree, { recursive: true, force: true });
@@ -167,7 +165,7 @@ async function buildSample(name: string, stack: LocalStack): Promise<SampleOutco
     // **3 段目は 2 段目が緑のときだけ。** 構築も world の組み立ても通っていない DB を相手に
     // 構造だけを突き合わせても、読める失敗にならない。
     if (!tests.ok) return { ...base, tests, parity: null };
-    const parity = runParityStage({ sample: name, pairs: { fired: PARITY_FIRED_PAIRS, skipped: PARITY_SKIPPED_PAIRS }, tree, repoRoot: REPO_ROOT, migrations, stack, roots: run.roots, layout: selection.layout });
+    const parity = runParityStage({ sample: name, pairs: { fired: PARITY_FIRED_PAIRS, skipped: PARITY_SKIPPED_PAIRS }, tree, repoRoot: REPO_ROOT, hostRoot: SAMPLES_HOST_ROOT, migrations, stack, roots: run.roots, layout: selection.layout });
     for (const line of describeParity(parity)) console.log(`  ${name}: ${line}`);
     return { ...base, tests, parity };
   } finally {
@@ -209,19 +207,13 @@ async function main(): Promise<number> {
   if (stack === null) {
     console.error('samples:db: ローカル Supabase の接続情報が読めません。');
     console.error(
-      '  この通し実行はコンテナを起動しません(勝手に上げるより先に `cd app && npm run test:integration` を\n' +
+      '  この通し実行はコンテナを起動しません(勝手に上げるより先に `npm --prefix legacy/spec-tools run test:integration` を\n' +
         '  通すべき局面である)。起動してからもう一度実行してください',
     );
     return 1;
   }
 
-  // 錠取りは**ホストの**実装の木で回す(題材ごとの宣言ではなく、このリポジトリの宣言)。
-  const hostRoots = loadProductRoots(REPO_ROOT).model.roots;
-  if (hostRoots === null) {
-    console.error(`samples:db: 製品の根の宣言(${PRODUCT_DECL_FILE})を読めません`);
-    return 1;
-  }
-  const lease = await acquireDbLease(stack.databaseUrl, REPO_ROOT, hostRoots);
+  const lease = await acquireDbLease(stack.databaseUrl, REPO_ROOT);
   if (lease === null) return 1;
 
   const outcomes: SampleOutcome[] = [];

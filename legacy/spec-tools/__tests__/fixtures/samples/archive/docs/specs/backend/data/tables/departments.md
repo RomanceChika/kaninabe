@@ -7,7 +7,7 @@ table: departments
 entity: department
 
 policies_migration: 20260922110101_policies_departments.sql
-ddl_migration: 20260922120201_ddl_departments.sql
+ddl_migration: 20260922070001_ddl_departments.sql
 surface_migration: 20260922130101_api_view_departments.sql
 
 test_cases:

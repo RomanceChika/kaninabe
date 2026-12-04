@@ -169,15 +169,15 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
   it('generate: 表の DDL が data_table ごとに 1 本出て、2 度流せる字面である', () => {
     expect(run.sql.problems).toEqual([]);
     expect(run.sql.ddlFiles).toEqual([
-      'supabase/migrations/20260912120201_ddl_items.sql',
-      'supabase/migrations/20260912120202_ddl_patrons.sql',
-      'supabase/migrations/20260912120203_ddl_holds.sql',
-      'supabase/migrations/20260912120204_ddl_loans.sql',
-      'supabase/migrations/20260912120205_ddl_jobs.sql',
-      'supabase/migrations/20260912120206_ddl_domain_events.sql',
-      'supabase/migrations/20260912120207_ddl_branches.sql',
-      'supabase/migrations/20260912120208_ddl_cards.sql',
-      'supabase/migrations/20260912120290_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
+      'supabase/migrations/20260911080001_ddl_items.sql',
+      'supabase/migrations/20260911080002_ddl_patrons.sql',
+      'supabase/migrations/20260911080003_ddl_holds.sql',
+      'supabase/migrations/20260911080004_ddl_loans.sql',
+      'supabase/migrations/20260911080005_ddl_jobs.sql',
+      'supabase/migrations/20260911080006_ddl_domain_events.sql',
+      'supabase/migrations/20260911080007_ddl_branches.sql',
+      'supabase/migrations/20260911080008_ddl_cards.sql',
+      'supabase/migrations/20260911080009_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
     ]);
     // 束 ③-1: 仕組みが持つ 2 表(outbox・監査ログ)と api スキーマの土台は、題材が変わっても
     // 同じ 1 組が出る —— 列の正は設計図にあり、entity の値域だけがこの題材の集約から出る。

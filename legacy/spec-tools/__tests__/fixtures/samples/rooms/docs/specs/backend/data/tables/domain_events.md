@@ -8,7 +8,7 @@ internal: true                    # ドメイン仕様に現れない監査ロ�
 
 # 仕組みが自分で持つ表。entity の値域はドメイン仕様の集約の全数から出る
 framework: domain_events
-ddl_migration: 20260912120206_ddl_domain_events.sql
+ddl_migration: 20260911000006_ddl_domain_events.sql
 
 # 索引は 1 本だけ持つ: 作成 RPC は行を入れた後に、同じ鍵の作成が監査ログに既にあるかを (entity_id, event_id) で引く
 # (1 回目の行が消された後の押し直しを作り直さない。点検 23 回目 O23-2。製品の domain_events.md と同じ判断)

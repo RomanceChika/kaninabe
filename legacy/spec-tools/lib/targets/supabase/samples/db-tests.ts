@@ -85,7 +85,7 @@ export function generatedTestFiles(
  * 参照する側が先**になる。1 文の `truncate` は順序に依らないが、逆順にしておくと逐次削除へ
  * 切り替えたときも同じ並びが使える。
  *
- * @param migrations 依存順に並べた migration の `[パス, 内容]`
+ * @param migrations 宣言順に並べた migration の `[パス, 内容]`
  * @returns 表の名前(空にする順)
  */
 export function tablesOf(migrations: readonly (readonly [string, string])[]): readonly string[] {

@@ -135,12 +135,12 @@ describe('サンプルシステム archive(社内文書の保管庫)を仕組み
   it('generate: 表の DDL・補助関数・ポリシー・定型 RPC・複合 RPC が骨格を満たす SQL として出る', () => {
     expect(run.sql.problems).toEqual([]);
     expect(run.sql.ddlFiles).toEqual([
-      'supabase/migrations/20260922120201_ddl_departments.sql',
-      'supabase/migrations/20260922120202_ddl_staffs.sql',
-      'supabase/migrations/20260922120203_ddl_documents.sql',
-      'supabase/migrations/20260922120204_ddl_jobs.sql',
-      'supabase/migrations/20260922120205_ddl_domain_events.sql',
-      'supabase/migrations/20260922120290_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
+      'supabase/migrations/20260922070001_ddl_departments.sql',
+      'supabase/migrations/20260922070002_ddl_staffs.sql',
+      'supabase/migrations/20260922070003_ddl_documents.sql',
+      'supabase/migrations/20260922070004_ddl_jobs.sql',
+      'supabase/migrations/20260922070005_ddl_domain_events.sql',
+      'supabase/migrations/20260922070006_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
     ]);
     expect(run.sql.helperFiles).toEqual([
       'supabase/migrations/20260922110001_helper_is_staff.sql',
@@ -278,7 +278,7 @@ describe('サンプルシステム archive(社内文書の保管庫)を仕組み
   it('generate: INV-DOCUMENT-002 の執行点(行の CHECK)が DDL に反映される(束 ㉖)', () => {
     // 束 ㉓ では「写せるのに生やせない 1 本」だった —— 生やすと `document.archive` が失敗した。
     // `records_time` を買ったので、式は `formal` からそのまま反映される(`rule` は書かない)。
-    const ddl = run.generatedFiles.get('supabase/migrations/20260922120203_ddl_documents.sql') ?? '';
+    const ddl = run.generatedFiles.get('supabase/migrations/20260922070003_ddl_documents.sql') ?? '';
     expect(ddl).toContain(
       "add constraint documents_archive_sync check (COALESCE((((state = 'archived'::text)" +
         " AND (archived_at IS NOT NULL) AND (archived_by IS NOT NULL)) OR ((state <> 'archived'::text)" +

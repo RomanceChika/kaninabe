@@ -193,24 +193,34 @@ function dbPortsStub(bindingsModule: string): readonly string[] {
 }
 
 /**
- * ハーネスの**口の実装**(製品側の手書き。束 ①-d 手 2)の写し元。
+ * 通し実行が持つ**ホストの支え**(口の実装・操作の生成テストが辿る `plan-harness` / `plan-property`・構造の突合のテストと部品)の置き場(絶対パス)。
+ *
+ * 製品の `app/` と同じ相対の位置(`{置き場}/app/src/…`)に置く。**通し実行はここだけから写す** —— `<リポジトリ>/app/` は読まない
+ * (この木に `app/` は無く、あっても製品の実装であって通し実行の支えではない)。支えは製品の語を持たない(どの題材でも同じ)。
+ */
+export const SAMPLES_HOST_ROOT = fileURLToPath(new URL('../fixtures/samples-harness/host', import.meta.url));
+
+/** 通し実行の木が依存を解く第 2 段の置き場(検証器・生成器の依存。`fast-check` など支えが使うものはここにある)。 */
+export const SAMPLES_MODULES_ROOT = fileURLToPath(new URL('../../node_modules', import.meta.url));
+
+/** 口の実装の写し元(通し実行の支えの中)。 */
+export const SAMPLES_HARNESS_PORTS = path.join(SAMPLES_HOST_ROOT, 'app/src/infrastructure/__tests__/harness-ports.ts');
+
+/**
+ * ハーネスの**口の実装**(束 ①-d 手 2)の写し元。
  *
  * **ハーネス本体も、住所を保つアダプタ 6 本も、もう写さない** ——
  * 本体は実行時パッケージ(`@kaninabe/runtime/testing/**`。ADR-0013)にあって依存として解け、アダプタは
  * `npm run generate` が一時ツリーにも書き出す(生成器 `code-harness-adapters`)。写しは **1 本だけ**
  * であり、それは口の実装(`harness-ports.ts` = 実 DB とセッションに触る製品の接続層)である。
  *
- * 写し元は**明示の分岐**で選ぶ: 製品に `app/` の実物があればそれを(開発用リポジトリ)、無ければ
- * `fixtures/samples-harness/` の代用を(配布の木。型を満たすだけで、実 DB の口は呼ばれたら throw する)。
- * どちらを使ったかは実行ログに 1 行出す(プロセスで 1 回)。
+ * 写し元は**1 つだけ**である(`SAMPLES_HARNESS_PORTS`。実 DB に触る本物の口)。リポジトリに製品の `app/` があるかは写し元を変えない
+ * (あるときだけ、語の漏れの走査が加わる)。
  *
  * **symlink ではなく写す** —— TypeScript は既定で symlink の実体(realpath)を基準に相対 import を
  * 解くので、symlink にすると `./seed` が**ホストの製品の**シードを指してしまい、fixture の木の外へ出る。
  */
 const PRODUCT_HARNESS_PORTS = path.join(REPO_ROOT, 'app/src/infrastructure/__tests__/harness-ports.ts');
-
-/** 製品に実物が無いときの代用(型を満たすだけ)。 */
-const FIXTURE_HARNESS_PORTS = fileURLToPath(new URL('../fixtures/samples-harness/harness-ports.ts', import.meta.url));
 
 /**
  * 通し実行を載せているリポジトリが、実装の木を持つ**製品**か(開発用リポジトリ = true / 配布の木 = false)。
@@ -221,25 +231,6 @@ const FIXTURE_HARNESS_PORTS = fileURLToPath(new URL('../fixtures/samples-harness
  */
 const HOST_IS_PRODUCT = existsSync(PRODUCT_HARNESS_PORTS);
 
-/** 口の実装の写し元の選択を、プロセスで 1 回だけ実行ログに出したか。 */
-let announcedPortsSource = false;
-
-/**
- * 口の実装の写し元を選ぶ。
- *
- * @returns 写し元のファイル(絶対パス)
- */
-function harnessPortsSource(): string {
-  if (!announcedPortsSource) {
-    announcedPortsSource = true;
-    console.info(
-      HOST_IS_PRODUCT
-        ? '通し実行の口の実装: 製品の app/ の実物(app/src/infrastructure/__tests__/harness-ports.ts)を写します'
-        : '通し実行の口の実装: app/ が無いので fixtures/samples-harness/harness-ports.ts の代用を写します(ホストの語の漏れの走査は行いません)',
-    );
-  }
-  return HOST_IS_PRODUCT ? PRODUCT_HARNESS_PORTS : FIXTURE_HARNESS_PORTS;
-}
 
 /** 生成 SQL(複合 RPC の migration)の置き場(リポジトリルート相対)。 */
 const MIGRATIONS_DIR = 'supabase/migrations';
@@ -506,7 +497,7 @@ export async function runSampleSystem(name: string, options: SampleRunOptions = 
       typecheck:
         options.skipTypecheck === true || dependencyFindings.length > 0
           ? { ok: true, diagnostics: [] }
-          : typecheckGenerated(root, options.withoutStubs === true),
+          : typecheckGenerated(root, roots, options.withoutStubs === true),
       sql: checkSql(generatedFiles),
       vocabularyLeaks: HOST_IS_PRODUCT
         ? findVocabularyLeaks({
@@ -591,14 +582,13 @@ function prepareApp(root: string, roots: ProductRoots): void {
   // 依存の解決も本物と同じにする。node_modules ごと借りるのが最も素直である ——
   // **これは実物の借用ではなく依存の解決**であり、規約が認めている借り方である
   // (scripts-code-quality.md §借りる向き「借りてよいのは…依存の解決だけである」)。
-  // CI の docs ジョブは、このために app の依存も入れる(.github/workflows/ci.yml)。
   //
   // 2 段ある。ワークスペースのパッケージ(`@kaninabe/runtime`)はリポジトリルートの `node_modules` に
-  // 居て、製品の依存(zod・pg・@supabase/**)は `app/node_modules` に居る。Node と TypeScript は
+  // 居て、検証器・生成器の依存(`fast-check` など支えが使うもの)は `legacy/spec-tools/node_modules` に居る。Node と TypeScript は
   // 親へ遡って探すので、**両方を同じ入れ子で置けばどちらの配置でも解ける** ——
   // hoist される版でも hoist されない版でも同じ結果になる(CI と手元で解決が変わらない)。
   symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'));
-  symlinkSync(path.join(REPO_ROOT, 'app/node_modules'), path.join(root, app, 'node_modules'));
+  symlinkSync(SAMPLES_MODULES_ROOT, path.join(root, app, 'node_modules'));
 }
 
 /**
@@ -671,7 +661,7 @@ function writeHarnessPorts(root: string, roots: ProductRoots): void {
   const app = sampleAppRoot(roots);
   const testsDir = path.join(root, app, 'src/infrastructure/__tests__');
   mkdirSync(testsDir, { recursive: true });
-  cpSync(harnessPortsSource(), path.join(testsDir, 'harness-ports.ts'));
+  cpSync(SAMPLES_HARNESS_PORTS, path.join(testsDir, 'harness-ports.ts'));
   writeFileSync(path.join(testsDir, 'seed.ts'), SEED_STUB.join('\n'));
   mkdirSync(path.join(root, app, 'src/composition/__tests__'), { recursive: true });
   const supabaseDir = path.join(root, app, 'src/infrastructure/supabase');
@@ -1133,6 +1123,8 @@ function tsconfigFor(root: string, everything: boolean): string {
         // 「宣言を 1 行足したら生成テストが型エラーになる」経路が誰にも踏まれないまま残る
         // (独立レビュー ⑳-4b ⑦)。
         'app/src/infrastructure/**/*.ts',
+        // 持ち込んだ支え(`samples-harness/host`)のうち、計画の試験の部品(実行器を呼ぶ手書きの部品)。
+        'app/src/operation/__tests__/*.ts',
         // **保存点の一致の証明も生成物である**(束 ⑳-5a2)。期待は実行器(`operation/_template`)、
         // 実測は実 DB(`infrastructure`)なので、置き場は配線の層である。呼び先のハーネス 4 本を
         // 写してつなぎ、実行器は本物への symlink で借りる。
@@ -1161,7 +1153,13 @@ function tsconfigFor(root: string, everything: boolean): string {
  * @param root 一時ツリーのルート
  * @returns 型エラーの有無と `tsc` の出力
  */
-function typecheckGenerated(root: string, everything: boolean): TypecheckResult {
+function typecheckGenerated(root: string, roots: ProductRoots, everything: boolean): TypecheckResult {
+  // 持ち込んだ支え(構造の突合のテストと部品・計画の試験の部品)も型検査に入れる(木にあるファイルは上書きしない)。
+  // 代用(stub)を置かない通し(`everything`)には入れない: 支えが読む `supabase/client`・`seed` はその代用が置くので、
+  // 代用の無い木では解けない(出す範囲を絞った通しの型検査がここで落ちた)。
+  if (!everything) {
+    cpSync(path.join(SAMPLES_HOST_ROOT, 'app/src'), path.join(root, sampleAppRoot(roots), 'src'), { recursive: true, force: false });
+  }
   const configPath = path.join(root, 'tsconfig.samples.json');
   writeFileSync(configPath, tsconfigFor(root, everything));
   // 型検査の道具は**自分のパッケージの `typescript`**(名前で解く。住所の綴りを持たない)。

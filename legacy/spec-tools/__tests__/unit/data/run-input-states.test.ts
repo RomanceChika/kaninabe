@@ -142,9 +142,9 @@ describe('項目 3 — T 群が裏づけに読むほかの種類', () => {
   const AFFECTED: Readonly<Record<DataBackingKind, readonly string[]>> = {
     actions: ['T6', 'T17', 'T11'],
     jobs: ['T19', 'T22', 'T28', 'T26', 'T24', 'T11'],
-    usecases: ['T12', 'T11'],
-    external: ['T12'],
-    surface: ['T12'],
+    usecases: ['T12', 'T29', 'T11'],
+    external: ['T12', 'T29'],
+    surface: ['T12', 'T29'],
   };
 
   it.each(Object.entries(AFFECTED))('%s が阻害: 依る段 %j を名指す(段ごとに 1 件・阻害された入力として)', (kind, steps) => {
@@ -265,6 +265,9 @@ describe('項目 1(c2) — 段へ渡る入力は reads に宣言した裏づけ�
       ['T19', 'jobs'],
       ['T22', 'jobs'],
       ['T28', 'jobs'],
+      ['T29', 'usecases'],
+      ['T29', 'external'],
+      ['T29', 'surface'],
       ['T26', 'jobs'],
       ['T24', 'jobs'],
       ['T11', 'actions'],
@@ -290,8 +293,8 @@ describe('項目 3(c2) — 仕様を落としたとき、自己完結の段は�
   const whole = DATA_STEPS.filter((step) => step.needsWhole).map((step) => step.id);
   const selfContained = DATA_STEPS.filter((step) => !step.needsWhole).map((step) => step.id);
 
-  it('段の分類は登録の宣言(needsWhole)に乗り、T1(エンティティに表があるか)・T2・T3・T5〜T8・T11〜T14・T16・T19〜T28 は全体を前提とする', () => {
-    expect([...whole].sort()).toEqual(['T1', 'T11', 'T12', 'T13', 'T14', 'T16', 'T19', 'T2', 'T20', 'T21', 'T22', 'T23', 'T24', 'T25', 'T26', 'T27', 'T28', 'T3', 'T5', 'T6', 'T7', 'T8']);
+  it('段の分類は登録の宣言(needsWhole)に乗り、T1(エンティティに表があるか)・T2・T3・T5〜T8・T11〜T14・T16・T19〜T29 は全体を前提とする', () => {
+    expect([...whole].sort()).toEqual(['T1', 'T11', 'T12', 'T13', 'T14', 'T16', 'T19', 'T2', 'T20', 'T21', 'T22', 'T23', 'T24', 'T25', 'T26', 'T27', 'T28', 'T29', 'T3', 'T5', 'T6', 'T7', 'T8']);
     expect([...selfContained].sort()).toEqual(['T10', 'T15', 'T17', 'T18', 'T4', 'T9']);
   });
 

@@ -12,7 +12,7 @@ done: sales_order.state == awaiting_payment
 saves:
   - id: place_order
     label: 注文を登録する
-    migration: 20260911000002_usecase_order_intake_place_order.sql
+    migration: 20260911000102_usecase_order_intake_place_order.sql
     steps:
       - op: sales_order.create
 

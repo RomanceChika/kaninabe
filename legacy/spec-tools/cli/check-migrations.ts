@@ -15,7 +15,8 @@
  * 「片方だけ直す」非対称を作らないため(scope-parity.test.ts と同じ流儀)。
  *
  * 見る判定は 3 つである。
- *   1. **不変則**: 基点に存在する migration を動かしていないこと
+ *   1. **不変則**: 基点に存在する migration を動かしていないこと(まだ当てていない migration の振り直しだけ、
+ *      改名の台帳 `migration-renames.tsv` の行として宣言すれば通る。lib/gates/migration-renames.ts)
  *   2. **採番**: 新しく足した migration の 6 桁連番が、辞書順で 1 つ前より大きいこと
  *      (日付をまたいでも振り直さない。migrations.md §採番)
  *   3. **拡張の置き場**: 新しく足した migration の `create extension` / `alter extension … set schema` が
@@ -26,20 +27,15 @@ import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import type { GitResult } from '../lib/gates/migration-diff.js';
 import { diffSourceOf } from '../lib/gates/migration-diff.js';
-import { migrationDir, formatViolations, frozenViolations, parseNameStatus } from '../lib/gates/migration-immutability.js';
-import {
-  addedPaths,
-  dateStamp,
-  formatNumberingViolations,
-  numberingViolations,
-} from '../lib/gates/migration-numbering.js';
+import { parseNameStatus } from '../lib/gates/migration-immutability.js';
+import { judgeMigrations } from '../lib/gates/migration-renames.js';
+import { addedPaths, dateStamp } from '../lib/gates/migration-numbering.js';
 import { extensionViolations, formatExtensionViolations } from '../lib/gates/migration-extensions.js';
 import type { ExtensionViolation } from '../lib/gates/migration-extensions.js';
 import { PRODUCT_DECL_FILE } from '../lib/io/paths.js';
 import { childEnvOutsideRoot } from '../lib/io/safe-path.js';
 import { repoRootOrExit } from './repo-root.js';
 import { loadProductRoots } from '../lib/model/product/loader.js';
-import type { ProductRoots } from '../lib/model/product/types.js';
 
 /** リポジトリルート(作業ディレクトリから製品の根の宣言を上へ探す。`--root <path>` で上書き。git の cwd と宣言の読み先で同じ 1 本を使う)。 */
 const REPO_ROOT = repoRootOrExit('check:migrations', process.argv.slice(2));
@@ -80,19 +76,6 @@ function option(args: readonly string[], key: string): string | undefined {
   if (index === -1) return undefined;
   const value = args[index + 1];
   return value === undefined || value.startsWith('--') ? undefined : value;
-}
-
-/**
- * 基点のコミットに存在した migration のパスを読む(採番の判定の母集合)。
- *
- * @param base 基点の ref
- * @param roots 製品が宣言した根(migration の置き場)
- * @returns パスの一覧。git が答えなければ null(= 判定できない)
- */
-function migrationsAt(base: string, roots: ProductRoots): string[] | null {
-  const result = gitRunner(['ls-tree', '-r', '--name-only', '--full-name', base, '--', migrationDir(roots)]);
-  if (!result.ok) return null;
-  return result.stdout.split('\n').filter((line) => line !== '');
 }
 
 /**
@@ -139,36 +122,34 @@ function main(): number {
   for (const note of source.notes) console.log(`check:migrations: ${note}`);
   if (source.kind === 'skip') return 0;
 
-  const changes = parseNameStatus(source.raw);
-  const lines = formatViolations(frozenViolations(changes, roots), source.base);
-
-  // 採番の判定は「基点に何があったか」を要る(辞書順で 1 つ前を引くため)。読めなければ
-  // 「違反 0 件」ではなく「判定できない」である(不変則の側と同じ挙動)。
-  const baseFiles = migrationsAt(source.base, roots);
-  if (baseFiles === null) {
-    console.error(`check:migrations: 基点 ${source.base} の migration の一覧を読めませんでした`);
-    console.error('  C23 の採番の判定ができません。基点の ref が実在するかを確かめてください');
+  const revision = args.includes('--staged') ? '' : (option(args, '--head') ?? 'HEAD');
+  // 不変則・採番・改名の台帳は 1 つの判定にまとめて回す。基点の一覧が読めなければ
+  // 「違反 0 件」ではなく「判定できない」である。
+  const judged = judgeMigrations({
+    run: gitRunner,
+    base: source.base,
+    raw: source.raw,
+    revision,
+    roots,
+    // 「次に使う番号」の日付部分は今日である(時計を持つのはこの CLI だけ)。
+    today: dateStamp(new Date()),
+  });
+  if (judged.kind === 'unavailable') {
+    console.error(`check:migrations: ${judged.reason}`);
+    console.error('  C23 を判定できません。基点の ref が実在するかを確かめてください');
     return 1;
   }
-  const numbering = formatNumberingViolations(
-    numberingViolations(baseFiles, addedPaths(changes), roots),
-    source.base,
-    // 「次に使う番号」の日付部分は今日である(時計を持つのはこの CLI だけ)。
-    dateStamp(new Date()),
-  );
+  const lines = judged.lines;
 
   const extensions = formatExtensionViolations(
-    addedExtensionViolations(
-      addedPaths(changes),
-      args.includes('--staged') ? '' : (option(args, '--head') ?? 'HEAD'),
-    ),
+    addedExtensionViolations(addedPaths(parseNameStatus(source.raw)), revision),
   );
 
-  if (lines.length === 0 && numbering.length === 0 && extensions.length === 0) {
+  if (lines.length === 0 && extensions.length === 0) {
     console.log('check:migrations: 適用済み migration は動いていません / 採番は単調増加です / 拡張の置き場は extensions だけです');
     return 0;
   }
-  for (const line of [...lines, ...numbering, ...extensions]) console.error(line);
+  for (const line of [...lines, ...extensions]) console.error(line);
   return 1;
 }
 

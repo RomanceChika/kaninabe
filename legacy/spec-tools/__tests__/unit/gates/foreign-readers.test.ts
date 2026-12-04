@@ -261,9 +261,12 @@ const FOREIGN_FIELDS: readonly ForeignField[] = [
   { file: 'lib/generality/run.ts', type: 'GeneralityRunInput', field: 'config', kind: 'config', readers: ['W1', 'W2'], via: 'operation-input-notes', scanDir: 'lib/generality/', readerFiles: { 'lib/generality/run.ts': ['W1', 'W2'] } },
   { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'actions', kind: 'actions', readers: ['T6', 'T17', 'T11'], via: 'data-step-reads', unscanned: 'declared' },
   { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'jobs', kind: 'jobs', readers: ['T19', 'T22', 'T28', 'T26', 'T24', 'T11'], via: 'data-step-reads', unscanned: 'declared' },
-  { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'usecases', kind: 'usecases', readers: ['T11', 'T12'], via: 'data-step-reads', unscanned: 'declared' },
-  { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'external', kind: 'external', readers: ['T12'], via: 'data-step-reads', unscanned: 'declared' },
-  { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'surface', kind: 'surface', readers: ['T12'], via: 'data-step-reads', unscanned: 'declared' },
+  { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'usecases', kind: 'usecases', readers: ['T11', 'T12', 'T29'], via: 'data-step-reads', unscanned: 'declared' },
+  { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'external', kind: 'external', readers: ['T12', 'T29'], via: 'data-step-reads', unscanned: 'declared' },
+  { file: 'lib/data/input.ts', type: 'DataBackingValues', field: 'surface', kind: 'surface', readers: ['T12', 'T29'], via: 'data-step-reads', unscanned: 'declared' },
+  { file: 'lib/data/verifiers/t29-creation-order.ts', type: 'CreationOrderInput', field: 'usecases', kind: 'usecases', readers: ['T11', 'T12', 'T29'], via: 'data-step-reads', unscanned: 'declared' },
+  { file: 'lib/data/verifiers/t29-creation-order.ts', type: 'CreationOrderInput', field: 'external', kind: 'external', readers: ['T12', 'T29'], via: 'data-step-reads', unscanned: 'declared' },
+  { file: 'lib/data/verifiers/t29-creation-order.ts', type: 'CreationOrderInput', field: 'surface', kind: 'surface', readers: ['T12', 'T29'], via: 'data-step-reads', unscanned: 'declared' },
   { file: 'lib/trace/placement-claims.ts', type: 'PlacementClaimSources', field: 'actions', kind: 'actions', readers: ['A2'], via: 'placement-notes', scanDir: 'lib/trace/placement-claims.ts', accessor: 'sources', readerFiles: { 'lib/trace/placement-claims.ts': ['A2'] } },
   { file: 'lib/trace/placement-claims.ts', type: 'PlacementClaimSources', field: 'usecases', kind: 'usecases', readers: ['A2'], via: 'placement-notes', scanDir: 'lib/trace/placement-claims.ts', accessor: 'sources', readerFiles: { 'lib/trace/placement-claims.ts': ['A2'] } },
   { file: 'lib/trace/verifiers/a2-placement-collision.ts', type: 'PlacementCollisionInput', field: 'actions', kind: 'actions', readers: ['A2'], via: 'placement-notes', scanDir: 'lib/trace/verifiers/a2-placement-collision.ts' },
@@ -586,7 +589,7 @@ describe('検証器のファイルで input.{欄} を読むものは、表の読
     const classes = { scanned: 0, wiring: 0, derive: 0, declared: 0 };
     for (const entry of FOREIGN_FIELDS) classes[entry.unscanned ?? 'scanned'] += 1;
 
-    expect(classes).toEqual({ scanned: 30, wiring: 6, derive: 13, declared: 5 });
+    expect(classes).toEqual({ scanned: 30, wiring: 6, derive: 13, declared: 8 });
     // T 群は段の `reads` との過不足で閉じている(別のテスト)ので、declared はそこだけ
     for (const entry of FOREIGN_FIELDS.filter((candidate) => candidate.unscanned === 'declared')) expect(entry.via).toBe('data-step-reads');
   });

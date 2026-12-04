@@ -7,7 +7,7 @@ table: staffs
 entity: staff
 
 policies_migration: 20260922110102_policies_staffs.sql
-ddl_migration: 20260922120202_ddl_staffs.sql
+ddl_migration: 20260922070002_ddl_staffs.sql
 surface_migration: 20260922130102_api_view_staffs.sql
 
 foreign_keys:

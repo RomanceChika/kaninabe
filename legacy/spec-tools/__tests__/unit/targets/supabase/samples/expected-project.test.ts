@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EXPECT_PROJECT_ENV, projectIdOf, refuseUnexpectedProject, unexpectedProject } from '@kaninabe/runtime/testing/local/expected-project';
+import { heldLease } from '../../../../helpers/db-lease.js';
 import { resetWithWorkdir } from '../../../../../lib/targets/supabase/samples/db-reset.js';
 
 describe('project_id を読む', () => {
@@ -98,7 +99,7 @@ describe('題材の通し実行の db reset は、設定が期待と違えば CL
     writeFileSync(join(workdir, 'supabase', 'config.toml'), 'project_id = "kaninabe-sample"\n');
     process.env[EXPECT_PROJECT_ENV] = 'mc-x';
 
-    const result = await resetWithWorkdir(workdir, stack, workdir);
+    const result = await resetWithWorkdir(workdir, stack, workdir, heldLease());
 
     expect(result.ok).toBe(false);
     expect(result.output).toContain('kaninabe-sample');
@@ -109,7 +110,7 @@ describe('題材の通し実行の db reset は、設定が期待と違えば CL
     writeFileSync(join(workdir, 'supabase', 'config.toml'), 'project_id = "mc-x"\n');
     process.env[EXPECT_PROJECT_ENV] = 'mc-x';
 
-    const result = await resetWithWorkdir(workdir, stack, workdir);
+    const result = await resetWithWorkdir(workdir, stack, workdir, heldLease());
 
     expect(result.ok).toBe(false);
     expect(existsSync(join(bin, 'called'))).toBe(true);

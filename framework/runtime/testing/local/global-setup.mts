@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import type { TestProject } from 'vitest/node';
 import { assertDockerResponds } from './docker-alive.mjs';
-import { acquireDbLock, releaseDbLock, type DbLock } from './db-lock.mjs';
+import { acquireDbLock, type DbLock } from './db-lock.mjs';
 import { applyEnv, applyMigrations, ensureLocalSupabase, withSupabaseCli } from './local-supabase.mjs';
 import type { SupabaseRoot } from './local-supabase.mjs';
+import { held, retake, runLocked } from './lock-scope.mjs';
 import { requireStackMark } from './stack-mark.mjs';
-import { describeWait, localServiceProbes, waitForServices } from './supabase-ready.mjs';
+import { describeWait, readyAfterReset } from './supabase-ready.mjs';
+import { projectIdAt } from './expected-project.mjs';
 
 /**
  * 統合テストのグローバルセットアップ。
@@ -71,9 +73,11 @@ function declaredString(project: TestProject, key: 'schemaProbeQuery' | 'supabas
  *
  * @param apiUrl - API のベース URL
  * @param anonKey - surface を叩くための apikey
+ * @param root - `supabase/` を持つ根(project_id を読む)
+ * @param guard - ロックの取り直し(取れなければ例外。docker に触れる前に通る)
  */
-async function waitForServicesOrThrow(apiUrl: string, anonKey: string): Promise<void> {
-  const ready = await waitForServices({ probes: localServiceProbes(apiUrl), apiKey: anonKey });
+async function waitForServicesOrThrow(apiUrl: string, anonKey: string, root: string, guard: () => Promise<void>): Promise<void> {
+  const ready = await readyAfterReset({ apiUrl, apiKey: anonKey, projectId: projectIdAt(root), guard });
   const lines = describeWait(ready);
   if (ready.ok) {
     console.log(lines.join('\n'));
@@ -119,29 +123,28 @@ export default async function setup(project: TestProject): Promise<() => Promise
   project.provide('supabaseStatus', status);
 
   // スキーマを触る前にロックを取る（破壊的な操作が並行しないことがこのガードの目的）。
-  let lock: DbLock = await acquireDbLock(status.DB_URL, CONFLICT_AT_START);
+  const lock: DbLock = await acquireDbLock(status.DB_URL, CONFLICT_AT_START);
 
-  const probeQuery = declaredString(project, 'schemaProbeQuery', '"{表}?select={列}&limit=1"');
-  if (!(await schemaApplied(status.API_URL, status.SERVICE_ROLE_KEY, probeQuery))) {
-    // 作り直す直前に、名指しがあり設定が名指しの stack を指したままかを見る(道具が設定を戻した後に走り続けた命令が、共用を作り直さない。C20-1・safety1)。
-    requireStackMark(root);
-    withSupabaseCli(root, () => execFileSync('supabase', ['db', 'reset'], { cwd: root, stdio: 'inherit' }));
-    // **作り直した直後は、まだ全部の口が応答しない。** REST は先に上がり、認証（GoTrue）は
-    // 数秒遅れる — 速い手元では間に合うが、遅い実行環境ではテストの最初の
-    // `auth.admin.*` が Kong の 502（上流が応答しない旨のエラー）で落ちる。ここで reset を
-    // 挟まない CI の統合ジョブでは露見しないが、穴は同じ
-    // なので同じ待ち合わせ（supabase-ready.mts）を通す。
-    await waitForServicesOrThrow(status.API_URL, status.ANON_KEY);
-    // reset で接続が切れていれば、ロックもそこで外れている。取り直して、
-    // その隙に別の実行が入り込んでいないことを確かめる。
-    await releaseDbLock(lock, true);
-    lock = await acquireDbLock(status.DB_URL, CONFLICT_AFTER_RESET);
-  }
-  // スキーマの「存在」だけでは新しいマイグレーションの取り込み漏れを検出できない
-  // （テーブルが 1 つでもあれば ok になってしまう）。適用済みの版はスキップされるので、
-  // 常に流して差分だけを適用する（口は local-supabase.mts の applyMigrations 1 つ。
-  // E2E の db-guard.mts も同じ口を通る）。
-  applyMigrations(lock, root);
-
-  return () => releaseDbLock(lock, true);
+  // 取ったあとの準備の全体を包む: 例外で終わったら、いま持っている自分のロックを返してから元の例外を投げ直す(lock-scope.mts)。
+  return runLocked({
+    lock,
+    body: async (slot) => {
+      const probeQuery = declaredString(project, 'schemaProbeQuery', '"{表}?select={列}&limit=1"');
+      if (!(await schemaApplied(status.API_URL, status.SERVICE_ROLE_KEY, probeQuery))) {
+        // 作り直す直前に、名指しがあり設定が名指しの stack を指したままかを見る(道具が設定を戻した後に走り続けた命令が、共用を作り直さない。C20-1・safety1)。
+        requireStackMark(root);
+        withSupabaseCli(root, () => execFileSync('supabase', ['db', 'reset'], { cwd: root, stdio: 'inherit' }));
+        // **作り直した直後は、まだ全部の口が応答しない。** REST は先に上がり、認証（GoTrue）は数秒遅れる — 遅い実行環境ではテストの最初の
+        // `auth.admin.*` が Kong の 502 で落ちるので、同じ待ち合わせ（supabase-ready.mts）を通す。
+        // reset で接続が切れていれば、ロックもそこで外れている。**待つ前に(Kong を再起動する前に)取り直し**、その隙に別の実行が入り込んでいれば、
+        // 別の実行が守っている stack の docker に一切触れずに中断する(順は readyAfterReset が持つ)。
+        await waitForServicesOrThrow(status.API_URL, status.ANON_KEY, root, () => retake(slot, () => acquireDbLock(status.DB_URL, CONFLICT_AFTER_RESET)));
+      }
+      // スキーマの「存在」だけでは新しいマイグレーションの取り込み漏れを検出できない
+      // （テーブルが 1 つでもあれば ok になってしまう）。適用済みの版はスキップされるので、
+      // 常に流して差分だけを適用する（口は local-supabase.mts の applyMigrations 1 つ。
+      // E2E の db-guard.mts も同じ口を通る）。
+      applyMigrations(held(slot), root);
+    },
+  });
 }

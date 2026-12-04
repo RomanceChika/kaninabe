@@ -48,8 +48,11 @@ import { orderMigrations, writeDbWorkdir } from '../lib/targets/supabase/samples
 import {
   acquireDbLease,
   readLocalStack,
+  leaseHeld,
+  LEASE_LOST,
   releaseDbLease,
   resetWithWorkdir,
+  type DbLease,
   type LocalStack,
 } from '../lib/targets/supabase/samples/db-reset.js';
 import { generatedTestFiles, runGeneratedTests, tablesOf } from '../lib/targets/supabase/samples/db-tests.js';
@@ -61,6 +64,7 @@ import { sampleSourceAlias } from '../lib/targets/supabase/samples/db-places.js'
 import { existsSync, readFileSync } from 'node:fs';
 import { readyLines, report, seconds, writeStepCounts, type SampleOutcome } from '../lib/targets/supabase/samples/db-report.js';
 import { writeRealHarness } from '../lib/targets/supabase/samples/db-tree.js';
+import { exitCodeOf, runSamples } from '../lib/targets/supabase/samples/db-run.js';
 import { repoRootOrExit, withoutRootOption } from './repo-root.js';
 import { selectPlatformTargets } from './select-platform.js';
 
@@ -82,7 +86,7 @@ const SAMPLES: readonly string[] = ['archive', 'dual_actors', 'expenses', 'libra
  * @param name 題材の名前
  * @returns migration の本数と `db reset` の結末
  */
-async function buildSample(name: string, stack: LocalStack): Promise<SampleOutcome> {
+async function buildSample(name: string, stack: LocalStack, lease: DbLease): Promise<SampleOutcome> {
   // 型検査のために組んだツリーをそのまま使う(同じ段取りを 2 か所に持たない)。
   const run = await runSampleSystem(name, { keepRoot: true });
   const tree = run.root;
@@ -124,7 +128,7 @@ async function buildSample(name: string, stack: LocalStack): Promise<SampleOutco
   try {
     const placed = writeDbWorkdir({ root: workdir, repoRoot: REPO_ROOT, migrations, roots: run.roots });
     console.log(`  ${name}: migration ${placed.length} 本を一時 workdir に並べました`);
-    const reset = await resetWithWorkdir(workdir, stack, REPO_ROOT);
+    const reset = await resetWithWorkdir(workdir, stack, REPO_ROOT, lease);
     for (const line of readyLines(reset)) console.log(`  ${name}: ${line}`);
     const base = { name, migrations: placed.length, reset, rlsFiles: generated.rls.length, wiring, noDb: null };
     if (!reset.ok) return { ...base, tests: null, parity: null };
@@ -193,7 +197,8 @@ async function main(): Promise<number> {
   const argv = withoutRootOption(process.argv.slice(2));
   // `--no-restore`: 実行のあとリポジトリの形へ戻さない。CI の runner は使い捨てで、戻しは
   // 「このあと統合テストを回す手元」のための段だから(CI では戻しの `db reset` 後に GoTrue が
-  // 180 秒上がらない実測が 3 回あり、題材 5/5 が緑なのに戻しだけで赤になっていた)。
+  // 180 秒上がらない実測が 3 回あり、題材 5/5 が緑なのに戻しだけで赤になっていた。原因は reset で認証のコンテナの IP が入れ替わり、
+  // 入口 Kong が古い IP を覚えたままだったこと。今は reset のたびに Kong を起こし直す — supabase-ready.mts。この戻しを省く理由は、使い捨ての runner では戻しが要らないことだけ)。
   const restore = !argv.includes('--no-restore');
   const tabled = Object.keys(SAMPLE_COVERAGE).sort();
   if (tabled.join(' ') !== SAMPLES.join(' ')) {
@@ -216,48 +221,21 @@ async function main(): Promise<number> {
   const lease = await acquireDbLease(stack.databaseUrl, REPO_ROOT);
   if (lease === null) return 1;
 
-  const outcomes: SampleOutcome[] = [];
-  try {
-    for (const name of names) {
-      console.log(`samples:db: ${name} を空の DB に構築します`);
-      outcomes.push(await buildSample(name, stack));
-    }
-  } finally {
-    if (restore) {
-      // **リポジトリの形へ戻す。** ここを通らないと、この実行のあとの統合テストは
-      // 「表が 1 つも無い DB」を相手にすることになる。
-      console.log('');
-      console.log('samples:db: リポジトリの workdir で DB を作り直します(統合テストの前提へ戻す)');
-      const restored = await resetWithWorkdir(REPO_ROOT, stack, REPO_ROOT);
-      console.log(`  戻し: ${restored.ok ? '通った' : '落ちた'} / ${seconds(restored.elapsedMs)}`);
-      for (const line of readyLines(restored)) console.log(`  戻し: ${line}`);
-      if (!restored.ok) {
-        console.error(restored.output);
-        console.error(
-          'samples:db: リポジトリの migration の再適用が落ちました。' +
-            'この DB には題材のスキーマが残っています(統合テストの前に作り直してください)',
-        );
-        outcomes.push({
-          name: '(リポジトリへの戻し)',
-          migrations: 0,
-          reset: restored,
-          tests: null,
-          rlsFiles: 0,
-          parity: null,
-          wiring: null,
-          noDb: null,
-        });
-      }
-    } else {
-      console.log('');
-      console.log('samples:db: --no-restore のためリポジトリの形へは戻しません(この DB には最後の題材のスキーマが残ります)');
-    }
-    await releaseDbLease(lease);
-  }
+  const { outcomes, lost } = await runSamples(names, restore, {
+    build: (name) => buildSample(name, stack, lease),
+    restoreReset: () => resetWithWorkdir(REPO_ROOT, stack, REPO_ROOT, lease),
+    release: () => releaseDbLease(lease),
+    held: () => leaseHeld(lease),
+    log: (line) => console.log(line),
+    error: (line) => console.error(line),
+    lostMessage: LEASE_LOST,
+    restoreLines: readyLines,
+    seconds,
+  });
   // 走り手が段の子に渡す件数のファイル(開発用リポジトリの走り手の口。無ければ何もしない)。題材の試験は生成した vitest の設定で回るので、
   // 走り手の globalSetup の件数が届かない。通った数を配線・生成テスト・突合の内訳ごとにここで返す(読めない内訳は null。fix27 差分点検 5 回目 A5-1)。
   writeStepCounts(outcomes, process.env);
-  return report(outcomes) === 0 ? 0 : 1;
+  return exitCodeOf(report(outcomes), lost);
 }
 
 process.exit(await main());

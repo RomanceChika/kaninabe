@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { heldLease } from '../../helpers/db-lease.js';
 import { realDepsIo } from '../../../cli/deps-check-io.js';
 import { readLocalStack, resetWithWorkdir } from '../../../lib/targets/supabase/samples/db-reset.js';
 
@@ -70,7 +71,7 @@ describe('外部コマンドの名前は根の外から引く(C7-6)', () => {
   it('題材の実 DB の supabase db reset(resetWithWorkdir。落ちる偽物の出力で、どちらが動いたかを見る)', async () => {
     plant('supabase', 'FAKE', 'REAL', 1);
     named(root);
-    const result = await resetWithWorkdir(root, { apiUrl: 'http://127.0.0.1:9', anonKey: 'a', serviceRoleKey: 's', databaseUrl: 'd' }, root);
+    const result = await resetWithWorkdir(root, { apiUrl: 'http://127.0.0.1:9', anonKey: 'a', serviceRoleKey: 's', databaseUrl: 'd' }, root, heldLease());
     expect(result.ok).toBe(false);
     expect(result.output).toContain('REAL');
     expect(result.output).not.toContain('FAKE');
@@ -81,7 +82,7 @@ describe('外部コマンドの名前は根の外から引く(C7-6)', () => {
     const workdir = mkdtempSync(join(tmpdir(), 'safe-callers-workdir-'));
     named(workdir);
     try {
-      const result = await resetWithWorkdir(workdir, { apiUrl: 'http://127.0.0.1:9', anonKey: 'a', serviceRoleKey: 's', databaseUrl: 'd' }, root);
+      const result = await resetWithWorkdir(workdir, { apiUrl: 'http://127.0.0.1:9', anonKey: 'a', serviceRoleKey: 's', databaseUrl: 'd' }, root, heldLease());
       expect(result.output).toContain('REAL');
       expect(result.output).not.toContain('FAKE');
     } finally {

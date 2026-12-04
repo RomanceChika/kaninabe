@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DbLock } from '@kaninabe/runtime/testing/local/db-lock';
 import { applyMigrations, ensureLocalSupabase } from '@kaninabe/runtime/testing/local/local-supabase';
 import { onHostedRunner, requireStackMark, stackMarkEnv, stackMarkRefusal, type StackMarkEnv } from '@kaninabe/runtime/testing/local/stack-mark';
+import { heldLease } from '../../../../helpers/db-lease.js';
 import { resetWithWorkdir } from '../../../../../lib/targets/supabase/samples/db-reset.js';
 
 /** 印の 3 つ(既定は全部無し)。 */
@@ -127,7 +128,7 @@ describe('足場の 3 つの口は、印なしでは supabase を 1 度も呼ば
   });
 
   it('題材の通し実行(resetWithWorkdir): 印なしは ok: false と理由で、作り直さない', async () => {
-    const result = await resetWithWorkdir(workdir, stack, workdir);
+    const result = await resetWithWorkdir(workdir, stack, workdir, heldLease());
     expect(result.ok).toBe(false);
     expect(result.output).toContain('名指し');
     expect(called()).toBe(false);
@@ -141,7 +142,7 @@ describe('足場の 3 つの口は、印なしでは supabase を 1 度も呼ば
     expect(() => applyMigrations(lock, workdir)).toThrow(/migration の適用に失敗/);
     expect(called()).toBe(true);
     rmSync(join(bin, 'called'));
-    expect((await resetWithWorkdir(workdir, stack, workdir)).ok).toBe(false);
+    expect((await resetWithWorkdir(workdir, stack, workdir, heldLease())).ok).toBe(false);
     expect(called()).toBe(true);
   });
 });

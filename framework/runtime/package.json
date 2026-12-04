@@ -289,6 +289,7 @@
     "./testing/local/docker-alive": "./testing/local/docker-alive.mts",
     "./testing/local/expected-project": "./testing/local/expected-project.mts",
     "./testing/local/global-setup": "./testing/local/global-setup.mts",
+    "./testing/local/lock-scope": "./testing/local/lock-scope.mts",
     "./testing/local/local-supabase": "./testing/local/local-supabase.mts",
     "./testing/local/setup-env": "./testing/local/setup-env.mts",
     "./testing/local/stack-mark": "./testing/local/stack-mark.mts",

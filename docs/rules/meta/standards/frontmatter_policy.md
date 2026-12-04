@@ -91,7 +91,7 @@ playbook(`playbooks` という名の directory に置く `doc_type: process` の
 
 - **自由文を書いてよいのは `note` だけである**(全体と各段)。ほかの key は規範であり、`note` は機械が読み分けて飛ばせる。
 - **道具の名前を規範の key に書かない。** 特定の agent・editor・AI のサービスの名前は、例として `note` にだけ書く。`done_when` の `command` に書くのは、どの agent でも同じく実行できるコマンドである。
-- **path は framework の根からの相対で書く**(`read_first` と `command`)。product で使うときは、pin した folder の名前(`kaninabe/`)を前に付けて読む。
+- **path は framework の根からの相対で書く**(`read_first` と `command`)。product で使うときは、pin した folder の名前(`kaninabe/`)を前に付けて読む。ただし、product の作業だけに当たる playbook(pin の移動など)の `command` は、product の根で文字どおり走る形で書く(framework の CLI と script は `kaninabe/` の下、`basis-paths.tsv` などは product の根)。その playbook は、そのことを `note` でも示す。
 - 共通のキー(`doc_type` / `scope` / `norms` / `decisions`)はほかの process と同じである。
 - **執行者はまだ無い。** 必須の欠け・`done_when` の無い段・値の形の誤りを見る検査(M13)は後の PR で入る([known-gaps.md](../../../known-gaps.md) の 57)。それまでは書き手と review が守る。
 

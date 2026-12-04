@@ -3,7 +3,7 @@
  *
  * `defective-versions.tsv` at the repository root lists the versions a product must not pin: a header line
  * `version<TAB>fixed_in<TAB>reason`, then one line per version with exactly three fields. `version` and `fixed_in` have the form of
- * a version the tag workflow accepts, `fixed_in` is newer than `version`, `reason` is one non-empty line, and no version appears
+ * a version the tag workflow accepts (a pre-release part included), `fixed_in` is newer than `version` in semantic version order, `reason` is one non-empty line, and no version appears
  * twice. The check is a pure function over the text, so the same function runs on this repository's file and on small texts that
  * must fail.
  */
@@ -17,13 +17,37 @@ const HEADER = 'version\tfixed_in\treason';
 // The form the tag workflow (.github/workflows/tag.yml) accepts for package.json's version.
 const VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/;
 
-/** Orders two versions by their numeric core; a version with a pre-release part is older than the same core without one. */
+/**
+ * Orders two versions as semantic versioning does: the numeric core first; then a version with a pre-release part is older than
+ * the same core without one; then the pre-release identifiers one by one, a numeric identifier by its number and before any
+ * alphanumeric one, an alphanumeric one by ASCII order, and a shorter list before a longer one that it begins.
+ */
 function compareVersions(a, b) {
-  const [ca, pa] = [a.split('-')[0].split('.').map(Number), a.includes('-')];
-  const [cb, pb] = [b.split('-')[0].split('.').map(Number), b.includes('-')];
-  for (let i = 0; i < 3; i += 1) if (ca[i] !== cb[i]) return ca[i] - cb[i];
-  if (pa !== pb) return pa ? -1 : 1;
-  return 0;
+  const [coreA, preA] = splitVersion(a);
+  const [coreB, preB] = splitVersion(b);
+  for (let i = 0; i < 3; i += 1) if (coreA[i] !== coreB[i]) return coreA[i] - coreB[i];
+  if (preA === null || preB === null) return preA === preB ? 0 : preA === null ? 1 : -1;
+  for (let i = 0; i < Math.min(preA.length, preB.length); i += 1) {
+    const order = compareIdentifiers(preA[i], preB[i]);
+    if (order !== 0) return order;
+  }
+  return preA.length - preB.length;
+}
+
+/** The numeric core and the pre-release identifiers (null without a pre-release part) of a version. */
+function splitVersion(v) {
+  const dash = v.indexOf('-');
+  const core = (dash < 0 ? v : v.slice(0, dash)).split('.').map(Number);
+  return [core, dash < 0 ? null : v.slice(dash + 1).split('.')];
+}
+
+/** Orders two pre-release identifiers. */
+function compareIdentifiers(x, y) {
+  const nx = /^[0-9]+$/.test(x);
+  const ny = /^[0-9]+$/.test(y);
+  if (nx && ny) return Number(x) - Number(y);
+  if (nx !== ny) return nx ? -1 : 1;
+  return x < y ? -1 : x > y ? 1 : 0;
 }
 
 /** Returns the problems of a ledger text (empty when it holds). */
@@ -66,6 +90,10 @@ describe('the check refuses a broken ledger', () => {
     assert.deepEqual(checkDefectiveVersions(good), []);
     assert.deepEqual(checkDefectiveVersions(`${HEADER}\n`), []);
     assert.deepEqual(checkDefectiveVersions(`${HEADER}\n1.0.0-rc.1\t1.0.0\tr\n`), []);
+    assert.deepEqual(checkDefectiveVersions(`${HEADER}\n1.0.0-rc.1\t1.0.0-rc.2\tr\n`), []);
+    assert.deepEqual(checkDefectiveVersions(`${HEADER}\n1.0.0-rc.9\t1.0.0-rc.10\tr\n`), []);
+    assert.deepEqual(checkDefectiveVersions(`${HEADER}\n1.0.0-1\t1.0.0-rc\tr\n`), []);
+    assert.deepEqual(checkDefectiveVersions(`${HEADER}\n1.0.0-rc\t1.0.0-rc.1\tr\n`), []);
   });
   it('refuses a missing or different header', () => {
     fails('0.1.15\t0.1.16\tr\n', /first line must be the header/);
@@ -83,6 +111,10 @@ describe('the check refuses a broken ledger', () => {
     fails(`${HEADER}\n0.1.15\t0.1.15\tr\n`, /is not newer than/);
     fails(`${HEADER}\n0.1.15\t0.1.9\tr\n`, /is not newer than/);
     fails(`${HEADER}\n1.0.0\t1.0.0-rc.1\tr\n`, /is not newer than/);
+    fails(`${HEADER}\n1.0.0-rc.2\t1.0.0-rc.1\tr\n`, /is not newer than/);
+    fails(`${HEADER}\n1.0.0-rc.1\t1.0.0-rc.1\tr\n`, /is not newer than/);
+    fails(`${HEADER}\n1.0.0-rc.10\t1.0.0-rc.9\tr\n`, /is not newer than/);
+    fails(`${HEADER}\n1.0.0-rc\t1.0.0-1\tr\n`, /is not newer than/);
   });
   it('refuses an empty reason, a duplicate version, a missing last line feed and a carriage return', () => {
     fails(`${HEADER}\n0.1.15\t0.1.16\t \n`, /reason is empty/);

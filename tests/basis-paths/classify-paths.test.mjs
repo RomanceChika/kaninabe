@@ -952,7 +952,7 @@ describe('classify-paths.sh: the output is complete, and agrees with an independ
  * top-level directory, a new package or a new kind of file therefore fails this test until its place is chosen: a line in
  * basis-paths.tsv (implementation, generated) or a group here (basis on purpose). A stale group fails too.
  */
-const UNMATCHED_FILES = ['basis-paths.tsv', 'defective-versions.tsv', '.gitignore', '.gitleaksignore', '.nvmrc', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'README.md', 'package-lock.json', 'package.json', 'product.md', 'vitest.config.mts',
+const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions.tsv', '.gitignore', '.gitleaksignore', '.nvmrc', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'README.md', 'package-lock.json', 'package.json', 'product.md', 'vitest.config.mts',
   'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', 'scripts/required-contexts.tsv', 'scripts/privileged-workflows.tsv', '.github/pull_request_template.md'];
 // supabase/migrations/ is here on purpose: a directory is trusted as generated only once CI proves its files fresh (known-gaps)
 const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/migrations/'];

@@ -1,0 +1,22 @@
+# The bindings of this repository: which actor takes each role named by the playbooks, and how it is asked.
+# The slots, the keys and their rules are in docs/rules/process/common/slot-ledger.md.
+# The prefix of every environment variable name this file refers to, so that two repositories on one machine do not collide.
+env_prefix: "KANINABE_"
+planner:
+  actor: "計画と設計を行う agent"
+  request: "session"
+implementer:
+  actor: "実装を行う agent"
+  request: "session"
+reviewer-a:
+  actor: "Opus"
+  request: "subagent"
+  writes: false
+reviewer-b:
+  actor: "Codex"
+  request: "pr-comment"
+  mention: "@codex @dot"
+  writes: false
+owner:
+  actor: "repository の持ち主"
+  request: "chat"

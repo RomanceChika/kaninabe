@@ -197,6 +197,7 @@ export const DATA_STEPS: readonly DataStep[] = [
       verifyCreationOrder({
         domain: i.domain,
         dataTables: i.dataTables,
+        platform: i.platform,
         usecases: i.usecases,
         external: i.external,
         surface: i.surface,

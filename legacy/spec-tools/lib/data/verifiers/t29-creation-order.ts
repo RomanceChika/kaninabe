@@ -11,7 +11,7 @@
  *
  * | 生成 migration | 名指す表 |
  * |---|---|
- * | `policies_migration` / `surface_migration` / `functions[].migration`(補助関数・トリガ・RPC・送信の上限) | 宣言を持つ表 |
+ * | `policies_migration` / `surface_migration` / `functions[].migration`(補助関数・トリガ・RPC・送信の上限) | 宣言を持つ表。加えて、**生成器が述語・本文の組み立てで問い合わせる表**(参照の鎖の親・ロールの束縛が指す集約・役の補助関数が読む実行者の表。`t29-named-tables.ts`) |
  * | 保存点の複合 RPC(usecase_spec の `saves[].migration`) | 手順(`steps[].op`)が書く集約の表 |
  * | 受信の RPC(external_spec の `migration`) | `event_id_table` と、`emits` が起こす遷移の集約の表 |
  * | 表の権限(surface_spec の `grants_migration`) | 全 data_table(権限は表が在るときだけ流す存在ガードつきなので、表より前に当たると**剥奪が出ない**) |
@@ -37,7 +37,9 @@ import type { DataTableSpec, DataTableSpecModel } from '../../model/data/types.j
 import type { SurfaceSpecModel } from '../../model/surface/types.js';
 import type { SpecModel } from '../../model/types.js';
 import type { UsecaseSpecModel } from '../../model/usecase/types.js';
+import type { PlatformProfile } from '../../model/product/platform-profile.js';
 import { findEntitySpec } from '../../semantics/domain-lookup.js';
+import { helperTables, policyTables, viewTables, type NamingContext } from './t29-named-tables.js';
 
 /** この検証器の ID。 */
 export const VERIFIER_ID = 'T29';
@@ -58,6 +60,8 @@ export const NO_MIGRATION_FILES: MigrationFiles = () => [];
 export interface CreationOrderInput {
   readonly domain: SpecModel;
   readonly dataTables: DataTableSpecModel;
+  /** プラットフォームの設定(ポリシー・ビュー・補助関数の述語を生成器と同じに組み立てて、名指す表を引く)。 */
+  readonly platform: PlatformProfile;
   readonly usecases?: UsecaseSpecModel | undefined;
   readonly external?: ExternalSpecModel | undefined;
   readonly surface?: SurfaceSpecModel | undefined;
@@ -96,7 +100,12 @@ function tableOfEntity(dataTables: DataTableSpecModel, entity: string | undefine
   return dataTables.tables.filter((table) => table.entity === entity).map((table) => table.table);
 }
 
-/** 操作 ID(`{機械}.{イベント}` または `{集約}.create|update|delete`)が書く表。 */
+/**
+ * 操作 ID(`{機械}.{イベント}` または `{集約}.create|update|delete`)が書く表。
+ *
+ * 引けない操作 ID(ドメインに無い)・表を持たない集約は空を返す。それは別の検査が error にしている —— 保存点の手順は Y1(接地)、
+ * 受信の `emits` は X5(接地)、集約の表が無いのは T1 —— ので、ここでは重ねて言わない(表が引けない名指しは判定しない)。
+ */
 function tablesOfOperation(domain: SpecModel, dataTables: DataTableSpecModel, op: string): string[] {
   const head = op.split('.')[0] ?? '';
   for (const specs of domain.aggregates.values()) {
@@ -106,35 +115,37 @@ function tablesOfOperation(domain: SpecModel, dataTables: DataTableSpecModel, op
 }
 
 /** 宣言を持つ表ごとの生成 migration(ポリシー・ビュー・関数)。 */
-function tableDependents(table: DataTableSpec): readonly Dependent[] {
+function tableDependents(table: DataTableSpec, context: NamingContext): readonly Dependent[] {
   const at = (pointer: string): SourceLocation => ({ ...table.location, pointer });
+  const withOwn = (names: readonly string[]): readonly string[] => [...new Set([table.table, ...names])];
   return [
-    ...(table.policiesMigration === undefined ? [] : [{ migration: table.policiesMigration, origin: `表 ${table.table} の policies_migration`, tables: [table.table], location: at('policies_migration') }]),
-    ...(table.surfaceMigration === undefined ? [] : [{ migration: table.surfaceMigration, origin: `表 ${table.table} の surface_migration`, tables: [table.table], location: at('surface_migration') }]),
-    ...table.functions.flatMap((fn) => (fn.migration === undefined ? [] : [{ migration: fn.migration, origin: `関数 ${fn.name}`, tables: [table.table], location: at(`functions.${fn.name}.migration`) }])),
+    ...(table.policiesMigration === undefined ? [] : [{ migration: table.policiesMigration, origin: `表 ${table.table} の policies_migration`, tables: withOwn(policyTables(table, context)), location: at('policies_migration') }]),
+    ...(table.surfaceMigration === undefined ? [] : [{ migration: table.surfaceMigration, origin: `表 ${table.table} の surface_migration`, tables: withOwn(viewTables(table, context)), location: at('surface_migration') }]),
+    ...table.functions.flatMap((fn) => (fn.migration === undefined ? [] : [{ migration: fn.migration, origin: `関数 ${fn.name}`, tables: withOwn(helperTables(fn, context)), location: at(`functions.${fn.name}.migration`) }])),
   ];
 }
 
 /** 全部の名指す側(宣言した名前を持つ生成 migration)。 */
 function dependentsOf(input: CreationOrderInput): readonly Dependent[] {
   const { domain, dataTables } = input;
+  const context: NamingContext = { domain, dataTables, platform: input.platform };
   const grants = input.surface?.spec?.grantsMigration;
   const allTables = dataTables.tables.map((table) => table.table);
   return [
-    ...dataTables.tables.flatMap(tableDependents),
+    ...dataTables.tables.flatMap((table) => tableDependents(table, context)),
     ...(input.usecases?.usecases ?? []).flatMap((usecase) =>
       usecase.saves.map((save) => ({
         migration: save.migration,
         origin: `ユースケース ${usecase.name} の保存点 ${save.id}`,
         tables: [...new Set(save.steps.flatMap((step) => tablesOfOperation(domain, dataTables, step.op)))],
-        location: usecase.location,
+        location: { ...usecase.location, pointer: `saves.${save.id}.migration` },
       })),
     ),
     ...(input.external?.catalog?.integrations ?? []).filter(isInbound).map((integration) => ({
       migration: integration.migration,
       origin: `受信 ${integration.id}`,
       tables: [...new Set([...dataTables.tables.filter((table) => table.table === integration.eventIdTable || table.id === integration.eventIdTable).map((table) => table.table), ...tablesOfOperation(domain, dataTables, integration.emits)])],
-      location: input.external?.catalog?.location ?? { file: 'external' },
+      location: { ...(input.external?.catalog?.location ?? { file: 'external' }), pointer: `integrations.${integration.id}.migration` },
     })),
     ...(grants === undefined || input.surface?.spec === null || input.surface?.spec === undefined
       ? []
@@ -188,8 +199,9 @@ function lateCreation(dependent: Dependent, table: string, creation: Creation): 
     location: dependent.location,
     suggestion:
       `表 ${table} を作る ${creation.migration} の番号を、${dependent.migration} より前にする(作るファイルに、このファイルより前の番号を付ける。` +
-      '宣言した名前を変えるなら、DDL は `ddl_migration` で名前を新しくし、別の生成 migration は宣言の側の名前を新しくして、`generate` し直す。' +
-      '適用済みの migration は改名できないので、まだ適用していない製品か、新しい名前で作り直せる migration の番号を動かす)',
+      '宣言した名前を付け替え、`generate` し直して古い名前の生成ファイルを消す)。' +
+      '付け替えが通るのはコミットしていない migration だけである: コミット済みの migration の改名・削除と、末尾より前に並ぶ追加は C23(`check:migrations`)が赤にする' +
+      '(migrations.md §空の DB に辞書順で当てて通る)',
     counterexample: { table, migration: dependent.migration, first_creation: creation.migration },
   };
 }

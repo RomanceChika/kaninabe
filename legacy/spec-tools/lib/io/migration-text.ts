@@ -23,6 +23,9 @@ export function migrationTextReader(repoRoot: string, migrations: string): (name
   return (name) => (path.basename(name) !== name || !isDirectory(dir) ? null : tryReadText(path.join(dir, name)));
 }
 
+/** Supabase CLI が当てるファイル名(`{数字}_{説明}.sql`)。これ以外のファイルは当たらないので、表の作成の候補に数えない。 */
+const SUPABASE_MIGRATION_NAME = /^\d+_.*\.sql$/;
+
 /**
  * migration の置き場の `.sql` を全部読む読み手を作る(T29 が「手書きの migration が表を先に作っていないか」を引く)。
  *
@@ -37,7 +40,7 @@ export function migrationFileLister(repoRoot: string, migrations: string): () =>
   return () => {
     if (!isDirectory(dir)) return [];
     return listEntries(dir)
-      .filter((name) => name.endsWith('.sql'))
+      .filter((name) => SUPABASE_MIGRATION_NAME.test(name))
       .sort()
       .flatMap((name) => {
         const text = tryReadText(path.join(dir, name));

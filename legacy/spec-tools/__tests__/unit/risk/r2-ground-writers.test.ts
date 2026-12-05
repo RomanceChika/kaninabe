@@ -788,6 +788,30 @@ describe('R2 内部実行の作成は claim の欄も数える(ADR-0024 D4 の (
   });
 });
 
+describe('R2 supplied_by: db の claim の欄は create_initial だけが数える(ADR-0024 D4 の (3) の補遺。C32)', () => {
+  /** DB が供給する enum の claim の欄 tier(役 paid の根拠)を持つ member を、内部実行が作る。 */
+  function dbSupplied(catalogs: Partial<TraceCatalogs> = {}): GroundWritersInput {
+    const tier: FieldDef = { ...field('tier', { kind: 'enum', values: ['pro', 'other'] } as FieldDef['type'], { session: true }), suppliedBy: 'db' };
+    const paid: RoleDef = { ...role('paid'), claim: 'member.tier', claimValues: ['pro'] };
+    return input({ roles: [...ROLES, paid], memberFields: [tier], memberAccess: { creates: [create('system')] }, catalogs });
+  }
+  const tierFindings = (value: GroundWritersInput) => verifyGroundWriters(value).findings.map((finding) => finding.counterexample).filter((counterexample) => counterexample?.['field'] === 'member.tier');
+
+  it('入口の無い内部実行の作成が作ると、create_initial の経路の指摘が 1 件で、create_system の指摘は出ない(二重にしない)', () => {
+    const found = tierFindings(dbSupplied());
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ kind: 'claim', path: 'create_initial' });
+  });
+
+  it('追える入口(受信の記録の表)があれば通る', () => {
+    const dataTables = dataTableModel([dataTable('members', { entity: 'member' })]);
+    const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'membership.activate', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-members' })]);
+
+    expect(tierFindings(dbSupplied({ dataTables, external }))).toEqual([]);
+  });
+});
+
 describe('R2 作成の入口は行ごとに判定する(ADR-0024 D1・D4)', () => {
   const base = { memberAccess: { creates: [create('system')] } };
   const OP = 'member.create';

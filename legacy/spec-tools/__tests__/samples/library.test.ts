@@ -74,7 +74,7 @@ const EXPECTED_WARNINGS: Readonly<Record<string, number>> = {
 };
 
 /** `app/src/domain/generated/**` の件数(増えたら気づく。rooms / stores と同じ目)。 */
-const EXPECTED_DOMAIN_GENERATED = 63;  // 題材に system の作成(patron.create)を足したので、作成の表 patron.creates.ts が 1 本増えた(既存の生成器が出す。ADR-0024)。  実装の範囲の表 implemented-scope.ts が 1 本増えた(題材の全部に常に出る)。 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた
+const EXPECTED_DOMAIN_GENERATED = 76;  // 題材に利用者の操作が起こす外部の発行 2 本(room_pass / locker_tag。ADR-0025)を足したので、その 2 集約の生成物が 13 本増えた。  // 題材に system の作成(patron.create)を足したので、作成の表 patron.creates.ts が 1 本増えた(既存の生成器が出す。ADR-0024)。  実装の範囲の表 implemented-scope.ts が 1 本増えた(題材の全部に常に出る)。 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた
 
 /** 生成された RLS の挙動テスト(束 ⑳-4b。表名順)。 */
 function rlsBehaviourTests(run: SampleRun): readonly string[] {
@@ -157,6 +157,8 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
       'supabase/migrations/20260912110104_policies_patrons.sql',
       'supabase/migrations/20260912110105_policies_branches.sql',
       'supabase/migrations/20260912110106_policies_cards.sql',
+      'supabase/migrations/20260912110107_policies_room_passes.sql',
+      'supabase/migrations/20260912110108_policies_locker_tags.sql',
     ]);
     // 蔵書目録は館外に公開する = 未ログインのロールは `to anon` で、根拠の述語は持たない。
     expect(run.generatedFiles.get('supabase/migrations/20260912110102_policies_items.sql') ?? '').toContain(
@@ -180,6 +182,8 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
       'supabase/migrations/20260911080007_ddl_branches.sql',
       'supabase/migrations/20260911080008_ddl_cards.sql',
       'supabase/migrations/20260911080009_ddl_resend_digests.sql', // 保存点の再送の入力の要約(仕組みの表。点検 21 回目 A21-1)
+      'supabase/migrations/20260911080010_ddl_room_passes.sql', // 予約の行の表(ADR-0025。冪等キーを受ける外部)
+      'supabase/migrations/20260911080011_ddl_locker_tags.sql', // 予約の行の表(ADR-0025。目印で突き合わせる外部)
     ]);
     // 束 ③-1: 仕組みが持つ 2 表(outbox・監査ログ)と api スキーマの土台は、題材が変わっても
     // 同じ 1 組が出る —— 列の正は設計図にあり、entity の値域だけがこの題材の集約から出る。
@@ -200,6 +204,12 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
       'supabase/migrations/20260912100004_rpc_apply_item_transition.sql',
       'supabase/migrations/20260912100005_rpc_insert_loan.sql',
       'supabase/migrations/20260912100006_rpc_apply_loan_transition.sql',
+      'supabase/migrations/20260912100007_rpc_insert_room_pass.sql',
+      'supabase/migrations/20260912100008_rpc_apply_room_pass_transition.sql',
+      'supabase/migrations/20260912100009_rpc_update_room_pass.sql',
+      'supabase/migrations/20260912100010_rpc_insert_locker_tag.sql',
+      'supabase/migrations/20260912100011_rpc_apply_locker_tag_transition.sql',
+      'supabase/migrations/20260912100012_rpc_update_locker_tag.sql',
     ]);
   });
 
@@ -226,14 +236,16 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
   });
 
   it('generate: RLS の挙動テストと world の設計図が表ごとに生成される(束 ⑳-4b)', () => {
-    // world を作れない表は生成されず、理由が T8 の warning に出る(この題材は 6 表すべて作れる)。
+    // world を作れない表は生成されず、理由が T8 の warning に出る(この題材は 8 表すべて作れる)。
     expect(rlsBehaviourTests(run)).toEqual([
       'app/src/infrastructure/__tests__/generated/rls/branches.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/cards.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/holds.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/items.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/loans.rls.test.ts',
+      'app/src/infrastructure/__tests__/generated/rls/locker_tags.rls.test.ts',
       'app/src/infrastructure/__tests__/generated/rls/patrons.rls.test.ts',
+      'app/src/infrastructure/__tests__/generated/rls/room_passes.rls.test.ts',
     ]);
     const worlds = run.generatedFiles.get('app/src/domain/generated/rls-worlds.ts') ?? '';
     // 実行者は「ポリシーに現れるロールごと + 既定のログイン + 未ログイン」。
@@ -248,6 +260,39 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
     const loans = run.generatedFiles.get('app/src/infrastructure/__tests__/generated/rls/loans.rls.test.ts') ?? '';
     expect(loans).toContain('const WORLD = rlsWorlds.loans;');
     expect(loans).toContain("await expectVisibleRows(WORLD, built, 'loan_owner');");
+  });
+
+  it('ADR-0025: 利用者の操作が起こす外部の発行 2 本(room_pass / locker_tag)が X0〜X9・A10・A15・A17・J2 を新しい error なしで通る', () => {
+    // 冪等キーを受ける外部(external_key)と、受けない外部(reconcile)を 1 本ずつ。
+    const sync = run.errors.filter((finding) => /room_pass|locker_tag|invocation|user_sync/u.test(finding.message));
+    expect(sync.map((finding) => `${finding.verifier} ${finding.message}`)).toEqual([]);
+  });
+
+  it('ADR-0025: 予約の entity の system 専用の列は、生成された external の段と掃除が書く writer として A17 の対象にならない', () => {
+    // room_pass.code / checked_at / released_at / inflight_until と locker_tag の同じ 4 列(8 件)。
+    const a17 = run.warnings.filter((finding) => finding.verifier === 'A17');
+    expect(a17.map((finding) => finding.message)).toEqual([]);
+  });
+
+  it('ADR-0025: 新しい未分類の警告が出ない(room_pass / locker_tag 由来の警告は 0 件)', () => {
+    const own = run.warnings.filter((finding) => /room_pass|locker_tag/u.test(finding.message));
+    expect(own.map((finding) => `${finding.verifier} ${finding.message}`)).toEqual([]);
+    expect(run.buckets.unclassified).toBe(0);
+  });
+
+  it('ADR-0025: 予約の表の DDL は、pending の行で reconcile_at と expires_at が null にならない check 制約を持つ(X9 (i) の実体)', () => {
+    // 走査(掃除)は期限の列で拾うので、null の pending の行は永久に残る。宣言を X9 が、実体をこの表の check 制約が見る。
+    const checks: Record<string, readonly string[]> = {
+      'supabase/migrations/20260911080010_ddl_room_passes.sql': ['reconcile_at', 'expires_at'],
+      'supabase/migrations/20260911080011_ddl_locker_tags.sql': ['reconcile_at', 'expires_at'],
+    };
+    for (const [file, columns] of Object.entries(checks)) {
+      const ddl = run.generatedFiles.get(file) ?? '';
+      const constraint = [...ddl.matchAll(/check\s*\(([\s\S]*?)\)\s*(?:,|;|\n)/giu)].map((match) => match[1] ?? '').find((body) => body.includes('pending'));
+      expect(constraint, file).toBeDefined();
+      for (const column of columns) expect(constraint, `${file}: ${column}`).toContain(column);
+      expect(constraint, file).toMatch(/is not null/iu);
+    }
   });
 
   it('generate: 結果表(元データと折り畳みの表)が生成される(束 ⑳-5b)', () => {

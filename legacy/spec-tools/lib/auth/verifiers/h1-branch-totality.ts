@@ -7,7 +7,8 @@
  *   - **主語の全状態が最低 1 行で扱われていること**(状態を 1 つ足したら、その人がサインインしたとき
  *     どこへ着地するかを宣言しないと通らない)
  *   - `lands` が実在する着地を指し、宣言した着地が**すべて**どこかの行から到達されること
- *   - `runs` のイベントが実在し、`by` に `system` を含むこと(人が押していないのに実行される操作である)
+ *   - `runs` の操作が実在し、内部実行が起こせること(遷移は `by`、作成は `creates` の規則。主語の集約の作成は
+ *     主語の軸が `absent` の行だけ。`h1-runs.ts`)
  *   - **`when` を宣言した軸は、その条件の行だけが持つ**(条件から外れた行が持っていたらエラーにする)。
  *     「行が無い人だけが招待の扱いを持つ」のような従属関係はこの一般則の 1 例であり、
  *     体系側は軸の名前を 1 つも持たない
@@ -20,14 +21,15 @@
 
 import type { SpecModel } from '../../model/types.js';
 import type { Finding } from '../../kernel/finding.js';
-import { findEvent, findEntityFields } from '../../semantics/domain-index.js';
-import { systemRoleId } from '../../model/role-hierarchy.js';
+import { findEntityFields } from '../../semantics/domain-index.js';
+import { checkRuns } from './h1-runs.js';
+import { VERIFIER_ID } from './h1-id.js';
 import type { AuthFlowSpec, AuthSpecModel } from '../../model/auth/types.js';
 import type { AuthAxisDecl } from '../../model/auth/types.js';
 import { absentValue, axisLabel, axisValues, subjectAxis } from '../../model/auth/types.js';
 
-/** この検証器の ID。 */
-export const VERIFIER_ID = 'H1';
+/** この検証器の ID(綴りの正は `h1-id.ts`)。 */
+export { VERIFIER_ID };
 
 /** H1 の指摘を組み立てる。 */
 function h1(args: Omit<Finding, 'verifier' | 'severity'>): Finding {
@@ -168,37 +170,6 @@ function checkLandings(flow: AuthFlowSpec): Finding[] {
       }),
     );
   return [...dangling, ...unused];
-}
-
-/** `runs` のイベントが実在し、内部実行(role_spec の `kind: system`)が実行できること。 */
-function checkRuns(flow: AuthFlowSpec, domain: SpecModel): Finding[] {
-  const systemRole = systemRoleId(domain.roles.roles);
-  return flow.branches.flatMap((branch) =>
-    branch.runs.flatMap((eventId) => {
-      const entry = findEvent(domain, eventId);
-      if (entry === null) {
-        return [
-          h1({
-            message: `分岐 ${branch.id} の runs ${eventId} に対応するイベントがありません`,
-            location: branch.location,
-            suggestion: 'state_spec のイベント ID(`{状態機械}.{イベント}`)を書く',
-            counterexample: { branch: branch.id, event: eventId },
-          }),
-        ];
-      }
-      if (systemRole === undefined || !entry.event.by.includes(systemRole)) {
-        return [
-          h1({
-            message: `分岐 ${branch.id} が実行する ${eventId} は内部実行(role_spec の kind: system)が実行できません`,
-            location: branch.location,
-            suggestion: `state_spec の ${eventId} の by に内部実行のロールを足すか、この行から runs を外す(サインインの段取りは人ではなくシステムが実行する)`,
-            counterexample: { branch: branch.id, event: eventId, by: entry.event.by.join(', ') },
-          }),
-        ];
-      }
-      return [];
-    }),
-  );
 }
 
 /**

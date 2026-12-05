@@ -14,7 +14,8 @@
 import { describe, expect, it } from 'vitest';
 import { verifyBranchTotality } from '../../../../lib/auth/verifiers/h1-branch-totality.js';
 import { authBranch, authLanding, authModel } from '../../../helpers/auth-builder.js';
-import { event, machine, modelWithMachine } from '../../../helpers/model-builder.js';
+import { accessSpec, aggregate, create, del, event, machine, modelWithMachine, specModel, write } from '../../../helpers/model-builder.js';
+import { defaultAuthAxes } from '../../../helpers/auth-builder.js';
 
 /** メンバーの状態機械(実物と同じ 5 状態)。activate は system が実行できる。 */
 const MEMBERSHIP = machine('membership', {
@@ -167,5 +168,80 @@ describe('H1: サインイン分岐の全域性と接地', () => {
       }),
     );
     expect(missing.some((finding) => finding.message.includes('invitation を宣言していません'))).toBe(true);
+  });
+});
+
+describe('H1: runs の作成(ADR-0024 D1)', () => {
+  /** 主語の集約 membership(作成は内部実行)と、主語でない集約 card(作成は内部実行)。 */
+  function createWorld(card: { readonly creates?: readonly ReturnType<typeof create>[]; readonly extra?: boolean } = {}) {
+    return specModel([
+      aggregate('membership', { stateMachines: [MEMBERSHIP], access: accessSpec('membership', { creates: [create('system')] }) }),
+      aggregate('card', {
+        access: accessSpec('card', {
+          creates: card.creates ?? [create('system')],
+          ...(card.extra === true ? { deletes: [del('staff')], writes: [write('staff', ['label'])] } : {}),
+        }),
+      }),
+    ]);
+  }
+  /** totalModel の 1 行に runs を足した決定表。 */
+  function runsOn(rowId: string, runs: readonly string[], extra: Parameters<typeof authModel>[0] = {}) {
+    const base = totalModel(extra);
+    return {
+      ...base,
+      flow: { ...base.flow!, branches: base.flow!.branches.map((branch) => (branch.id === rowId ? { ...branch, runs } : branch)) },
+    };
+  }
+
+  it('主語の軸が absent の行の runs に、主語の集約の作成を書ける', () => {
+    expect(verifyBranchTotality(createWorld(), runsOn('no_member', ['membership.create']))).toEqual([]);
+  });
+
+  it('主語の軸が absent でない行の runs に主語の集約の作成を書くと、その行を名指して止まる', () => {
+    const findings = verifyBranchTotality(createWorld(), runsOn('guest_row', ['membership.create']));
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain('guest_row');
+    expect(findings[0]?.message).toContain('membership.create');
+    expect(findings[0]?.message).toContain('none');
+  });
+
+  it('主語の軸が absent を宣言しない決定表では、主語の集約の作成はどの行にも書けない', () => {
+    const axes = defaultAuthAxes().map((axis) => {
+      if (axis.id !== 'member') return axis;
+      const { absent: _absent, ...rest } = axis as typeof axis & { absent?: string };
+      return rest as typeof axis;
+    });
+    const findings = verifyBranchTotality(createWorld(), runsOn('guest_row', ['membership.create'], { axes })).filter((finding) => finding.message.includes('membership.create'));
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain('absent を宣言していない');
+  });
+
+  it('人と内部実行が混在する作成(creates: [member, system])も、absent の行の runs に書ける', () => {
+    const mixed = specModel([
+      aggregate('membership', { stateMachines: [MEMBERSHIP], access: accessSpec('membership', { creates: [create('member'), create('system')] }) }),
+    ]);
+
+    expect(verifyBranchTotality(mixed, runsOn('no_member', ['membership.create']))).toEqual([]);
+  });
+
+  it('主語でない集約の作成は、主語の値に依らず runs に書ける', () => {
+    expect(verifyBranchTotality(createWorld(), runsOn('guest_row', ['card.create']))).toEqual([]);
+  });
+
+  it('creates に内部実行の規則が無い作成は runs に書けない', () => {
+    const findings = verifyBranchTotality(createWorld({ creates: [create('staff')] }), runsOn('guest_row', ['card.create']));
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain('内部実行');
+    expect(findings[0]?.message).toContain('card');
+  });
+
+  it.each(['card.delete', 'card.update'])('削除・編集の予約 ID %s は runs に書けない', (id) => {
+    const findings = verifyBranchTotality(createWorld({ extra: true }), runsOn('guest_row', [id]));
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain('削除・編集の予約 ID');
   });
 });

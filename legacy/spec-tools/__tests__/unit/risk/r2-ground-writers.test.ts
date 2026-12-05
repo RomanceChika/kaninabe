@@ -68,6 +68,8 @@ function input(opts: {
   readonly reviewer?: boolean;
   /** member に足す欄(enum の claim の形。A11-1)。 */
   readonly memberFields?: readonly FieldDef[];
+  /** thing の `owner_id` を差し替える欄(`supplied_by: db` の binding の欄など)。 */
+  readonly thingFields?: readonly FieldDef[];
 }): GroundWritersInput {
   const member: AggregateSpecs = aggregate('member', {
     entity: entitySpec('member', {
@@ -86,7 +88,7 @@ function input(opts: {
     entity: entitySpec('thing', {
       fields: [
         field('id', { kind: 'uuid' }, { auto: true }),
-        field('owner_id', { kind: 'ref', entity: 'member' }, { required: true }),
+        ...(opts.thingFields ?? [field('owner_id', { kind: 'ref', entity: 'member' }, { required: true })]),
         ...(opts.reviewer === true ? [field('reviewer_id', { kind: 'ref', entity: 'member' }, { required: true })] : []),
         field('tenant_id', { kind: 'uuid' }),
       ],
@@ -542,7 +544,11 @@ describe('R2 内部実行の入口', () => {
     const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'membership.activate', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-members' })]);
     const base = { memberAccess: { creates: [create('system')] } };
 
-    expect(messages(input({ ...base, catalogs: { dataTables } }))).toEqual([expect.stringContaining('member の creates[0](by: system)')]);
+    // 入口の無い内部実行の作成は、行を作ることが役を立てる欄(自分を指す binding の id・必須の claim の欄・境界の欄)をすべて経路に数える。
+    const found = messages(input({ ...base, catalogs: { dataTables } }));
+
+    expect(found).toEqual(expect.arrayContaining([expect.stringContaining('member.tenant_id'), expect.stringContaining('member.id'), expect.stringContaining('member.is_staff')]));
+    for (const line of found) expect(line).toContain('member の creates[0](by: system)');
     expect(messages(input({ ...base, catalogs: { dataTables, external } }))).toEqual([]);
   });
 });
@@ -705,6 +711,167 @@ describe('R2 内部実行の入口は入口ごとに判定する(ADR-0024 D4)', 
     expect(untraced.withheld).toEqual([]);
     expect(traced.findings).toEqual([]);
     expect(traced.withheld).toEqual([expect.stringContaining(OP)]);
+  });
+});
+
+describe('R2 内部実行の作成は役の根拠の auto の欄も数える(ADR-0024 D4 の (3))', () => {
+  const base = { memberAccess: { creates: [create('system')] } };
+
+  /** 作成の経路の指摘が名指す欄(`{集約}.{欄}`)。 */
+  function createGrounds(value: GroundWritersInput): readonly string[] {
+    return verifyGroundWriters(value).findings.filter((finding) => finding.counterexample?.['path'] === 'create_system').map((finding) => finding.counterexample?.['field'] ?? '');
+  }
+
+  it('自分を指す binding の id(auto)を持つ行を、入口の無い内部実行が作ると止まる', () => {
+    const found = messages(input(base));
+
+    expect(found.some((line) => line.includes('member.id(binding)') && line.includes('役 self'))).toBe(true);
+  });
+
+  it('同じ作成を受信の記録の表が作るなら通る', () => {
+    const dataTables = dataTableModel([dataTable('members', { entity: 'member' })]);
+    const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'membership.activate', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-members' })]);
+
+    expect(messages(input({ ...base, catalogs: { dataTables, external } }))).toEqual([]);
+  });
+
+  it('根拠でない auto の欄は今までどおり経路にならない', () => {
+    const roles = ROLES.filter((candidate) => candidate.id !== 'self');
+
+    expect(createGrounds(input({ ...base, roles }))).not.toContain('member.id');
+  });
+});
+
+describe('R2 内部実行の作成は claim の欄も数える(ADR-0024 D4 の (3) の補遺)', () => {
+  const base = { memberAccess: { creates: [create('system')] } };
+  const created = (value: GroundWritersInput) => verifyGroundWriters(value).findings.map((finding) => finding.counterexample).filter((counterexample) => counterexample?.['field'] === 'member.is_staff');
+
+  it('必須で既定値の無い claim の欄を内部実行の作成が決める形は、入口が無ければ create_system の経路で止まる', () => {
+    const found = created(input(base));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ kind: 'claim', path: 'create_system' });
+  });
+
+  it('同じ作成を受信の記録の表が作るなら通る', () => {
+    const dataTables = dataTableModel([dataTable('members', { entity: 'member' })]);
+    const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'membership.activate', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-members' })]);
+
+    expect(created(input({ ...base, catalogs: { dataTables, external } }))).toEqual([]);
+  });
+
+  it('state の種類の claim の欄は create_system に数えない(初期状態は状態機械が決めるので create_initial だけが判定する)', () => {
+    const states = verifyGroundWriters(input(base)).findings.filter((finding) => finding.counterexample?.['field'] === 'member.state');
+
+    expect(states).toEqual([]);
+  });
+
+  it('役を立てない既定値を持つ claim の欄も、入口が無ければ create_system の経路で止まる(既定値は内部実行の実装が別の値を書ける)', () => {
+    const dataTables = dataTableModel([dataTable('members', { entity: 'member', defaults: { is_staff: 'false' } })]);
+    const found = created(input({ ...base, catalogs: { dataTables } }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ kind: 'claim', path: 'create_system' });
+  });
+
+  it('役を立てない既定値を持つ claim の欄は、追える入口(受信の記録の表)があれば通る', () => {
+    const dataTables = dataTableModel([dataTable('members', { entity: 'member', defaults: { is_staff: 'false' } })]);
+    const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'membership.activate', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-members' })]);
+
+    expect(created(input({ ...base, catalogs: { dataTables, external } }))).toEqual([]);
+  });
+
+  it('既定値が役を立てる claim の欄は create_initial で数え、create_system と二重にしない', () => {
+    const dataTables = dataTableModel([dataTable('members', { entity: 'member', defaults: { is_staff: 'true' } })]);
+    const found = created(input({ ...base, catalogs: { dataTables } }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ path: 'create_initial' });
+  });
+});
+
+describe('R2 supplied_by: db の claim の欄は create_initial だけが数える(ADR-0024 D4 の (3) の補遺。C32)', () => {
+  /** DB が供給する enum の claim の欄 tier(役 paid の根拠)を持つ member を、内部実行が作る。 */
+  function dbSupplied(catalogs: Partial<TraceCatalogs> = {}): GroundWritersInput {
+    const tier: FieldDef = { ...field('tier', { kind: 'enum', values: ['pro', 'other'] } as FieldDef['type'], { session: true }), suppliedBy: 'db' };
+    const paid: RoleDef = { ...role('paid'), claim: 'member.tier', claimValues: ['pro'] };
+    return input({ roles: [...ROLES, paid], memberFields: [tier], memberAccess: { creates: [create('system')] }, catalogs });
+  }
+  const tierFindings = (value: GroundWritersInput) => verifyGroundWriters(value).findings.map((finding) => finding.counterexample).filter((counterexample) => counterexample?.['field'] === 'member.tier');
+
+  it('入口の無い内部実行の作成が作ると、create_initial の経路の指摘が 1 件で、create_system の指摘は出ない(二重にしない)', () => {
+    const found = tierFindings(dbSupplied());
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ kind: 'claim', path: 'create_initial' });
+  });
+
+  it('追える入口(受信の記録の表)があれば通る', () => {
+    const dataTables = dataTableModel([dataTable('members', { entity: 'member' })]);
+    const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'membership.activate', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-members' })]);
+
+    expect(tierFindings(dbSupplied({ dataTables, external }))).toEqual([]);
+  });
+});
+
+describe('R2 supplied_by: db の根拠の欄は create_system に数えない(ADR-0024 D4 の (3))', () => {
+  it('binding の根拠の欄が supplied_by: db のとき、入口の無い内部実行の作成でも create_system の指摘は出ない', () => {
+    const owner: FieldDef = { ...field('owner_id', { kind: 'ref', entity: 'member' }, { required: true }), suppliedBy: 'db' };
+    const value = input({ thingAccess: { creates: [create('system')] }, thingFields: [owner] });
+    const found = verifyGroundWriters(value).findings.map((finding) => finding.counterexample).filter((counterexample) => counterexample?.['field'] === 'thing.owner_id');
+
+    expect(found.filter((counterexample) => counterexample?.['path'] === 'create_system')).toEqual([]);
+  });
+});
+
+describe('R2 作成の入口は行ごとに判定する(ADR-0024 D1・D4)', () => {
+  const base = { memberAccess: { creates: [create('system')] } };
+  const OP = 'member.create';
+  const conditioned = authBranch('desk_ok', { values: { member: 'none', guild: 'joined' }, runs: [OP] });
+  const subjectOnly = authBranch('desk_any', { values: { member: 'none' }, runs: [OP] });
+  const withAuth = (...branches: ReturnType<typeof authBranch>[]) => input({ ...base, catalogs: { auth: authFlow({ branches }) } });
+
+  it('作成を、主語以外の軸の条件つきの runs の行で起こすなら通る', () => {
+    expect(messages(withAuth(conditioned))).toEqual([]);
+  });
+
+  it('同じ作成を条件つきの行と条件の無い行が runs に持つと、条件の無い行を名指して止まる(根拠の欄ごとに 1 件)', () => {
+    const found = messages(withAuth(conditioned, subjectOnly));
+
+    expect(found).toHaveLength(3);
+    for (const line of found) {
+      expect(line).toContain('desk_any');
+      expect(line).not.toContain('desk_ok');
+    }
+  });
+
+  it('主語の軸だけの行の runs で作成を起こすと、その行を名指して止まる', () => {
+    const found = messages(withAuth(subjectOnly));
+
+    expect(found).toHaveLength(3);
+    for (const line of found) expect(line).toContain('desk_any');
+  });
+});
+
+describe('R2 の直し方の文(ADR-0024 D1・D4。入口の宣言の値域に作成の runs が入る)', () => {
+  const pathOf = (value: GroundWritersInput, path: string) => verifyGroundWriters(value).findings.find((finding) => finding.counterexample?.['path'] === path)?.suggestion ?? '';
+
+  it('作成の経路: 入口が無いときは、受信の event_id_table と sign_in の runs(主語の集約は absent の行)を案内する', () => {
+    const suggestion = pathOf(input({ memberAccess: { creates: [create('system')] } }), 'create_system');
+
+    expect(suggestion).toContain('event_id_table');
+    expect(suggestion).toContain('runs');
+    expect(suggestion).toContain('absent');
+    expect(suggestion).not.toContain('emits');
+    expect(suggestion).not.toContain('due_from');
+    expect(suggestion).not.toContain('この版');
+  });
+
+  it('遷移の経路: 入口が無いときは、今までどおり runs・emits・due_from を案内する', () => {
+    const events = [...SAFE_EVENTS, event('auto_activate', { from: ['guest'], to: 'active', by: ['system'] })];
+    const suggestion = pathOf(input({ events }), 'transition');
+
+    for (const word of ['runs', 'emits', 'due_from']) expect(suggestion).toContain(word);
   });
 });
 
@@ -881,6 +1048,24 @@ describe('R2 写しの snapshot は未対応として止める(ADR-0024 D4 の (
     expect(found).toHaveLength(2);
     expect(found.filter((line) => line.includes('未対応'))).toHaveLength(1);
     expect(found.filter((line) => line.includes('other の creates[0](by: system)') && line.includes('copy.owner_id'))).toHaveLength(1);
+  });
+
+  it('写しの未対応の直し方: runs の行と event_id_table を作成の追える入口として案内し、「この版で…だけ」の句は無い', () => {
+    const suggestion = verifyGroundWriters(mirrorWorld()).findings[0]?.suggestion ?? '';
+
+    expect(suggestion).toContain('runs');
+    expect(suggestion).toContain('event_id_table');
+    expect(suggestion).toContain('mirror: true');
+    expect(suggestion).not.toContain('この版');
+  });
+
+  it('snapshot を外したあと、別の入口に独立した不備があれば、その入口として名指される', () => {
+    const subjectOnly = authBranch('desk_any', { values: { member: 'none' }, runs: ['copy.create'] });
+    const found = messages(mirrorWorld({ snapshotOn: [], catalogs: { auth: authFlow({ branches: [subjectOnly] }) } }));
+
+    expect(found).toEqual([expect.stringContaining('desk_any')]);
+    expect(found[0]).toContain('copy.owner_id');
+    expect(found[0]).not.toContain('未対応');
   });
 
   it('役の根拠の欄を持たない写しは対象にならない', () => {

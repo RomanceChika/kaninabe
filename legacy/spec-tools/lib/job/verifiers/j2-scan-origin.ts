@@ -27,6 +27,7 @@ import type { AuthSpecModel } from '../../model/auth/types.js';
 import type { ActionSpecModel, ScanDecl } from '../../model/trace/types.js';
 import type { Finding } from '../../kernel/finding.js';
 import type { JobSpecModel } from '../../model/job/types.js';
+import { isCreateId } from '../../semantics/domain-index.js';
 
 /** この検証器の ID(J2 の続き)。 */
 export const VERIFIER_ID = 'J2';
@@ -72,7 +73,10 @@ function originFinding(scan: ScanDecl, jobIds: readonly string[], signIn: boolea
         : `scans の ${scan.event} の発火元が ${origins.length} つあります(${origins.join(' / ')})。ちょうど 1 つにします`,
     location: scan.location,
     suggestion:
-      origins.length === 0
+      origins.length === 0 && isCreateId(scan.event)
+        ? `サインイン時に同期で作るなら auth.md の sign_in の行の runs に ${scan.event} を書く(主語の集約の作成は主語の軸が absent の行)` +
+          `(作成は jobs.md の fires に書けない)。起こさないなら、scans の行が嘘なので消す`
+        : origins.length === 0
         ? `時刻で起きる走査なら jobs.md のジョブに "fires: ${scan.event}" を、サインイン時に同期で実行するなら auth.md の ` +
           `sign_in の行の runs に ${scan.event} を書く。どちらでも起きないなら、scans の行が嘘なので消す(起こす主体は by と ` +
           'unscanned の宣言で言う)'

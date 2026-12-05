@@ -5,6 +5,7 @@
  *   - `scans` の 1 行ごとに、発火元(ジョブの `fires` 1 本、または auth の `sign_in[].runs` への名指し)が
  *     ちょうど 1 つあること。0 本(`fires` を消した = m05b)も、2 本以上も落ちる
  *   - 認証仕様が読めない構成では、`runs` 由来かもしれない 0 本の行は未検査として返す
+ *   - 作成の `scans` の行も同じ数え方で、直し方は `runs` だけを案内する(作成は `fires` に書けない。ADR-0024 D2)
  */
 
 import { describe, expect, it } from 'vitest';
@@ -130,5 +131,45 @@ describe('J2: scans の発火元', () => {
 
     expect(result.findings).toHaveLength(1);
     expect(result.unchecked).toEqual([]);
+  });
+  describe('作成の scans の行(ADR-0024 D2)', () => {
+    it('作成の scans の行も、sign_in の runs が名指せば発火元は 1 つで通る', () => {
+      expect(messages([], actionsWith('member.create'), authRunning('member.create'))).toEqual([]);
+    });
+
+    it('同じ作成を runs の 2 行が持っても、発火元は 1 つと数えて通る', () => {
+      const auth = authModel({ branches: [authBranch('one', { runs: ['member.create'] }), authBranch('two', { runs: ['member.create'] })] });
+
+      expect(messages([], actionsWith('member.create'), auth)).toEqual([]);
+    });
+
+    it('fires に書いた作成は発火元に数えられ、runs も名指していれば 2 つの発火元としてエラー(fires に書いても通らない)', () => {
+      const found = messages([job('a', 'member.create')], actionsWith('member.create'), authRunning('member.create'));
+
+      expect(found).toEqual(['scans の member.create の発火元が 2 つあります(ジョブ a / auth.md の sign_in[].runs)。ちょうど 1 つにします']);
+    });
+
+    it('作成の scans の行に runs が無ければ、発火元が無いとしてエラー', () => {
+      const found = messages([], actionsWith('member.create'), authRunning('m.other'));
+
+      expect(found).toHaveLength(1);
+      expect(found[0]).toContain('member.create');
+    });
+
+    it('作成の scans の行の直し方は runs だけを案内する(作成は fires に書けない)', () => {
+      const [finding] = verifyScanOrigin({ jobs: jobModel([]), actions: actionsWith('member.create'), auth: authRunning('m.other') }).findings;
+
+      expect(finding?.suggestion).toContain('sign_in の行の runs');
+      expect(finding?.suggestion).toContain('absent');
+      expect(finding?.suggestion).not.toContain('ジョブ');
+      expect(finding?.suggestion).not.toContain('"fires:');
+    });
+
+    it('イベントの scans の行の直し方は今までどおり fires と runs の両方を案内する', () => {
+      const [finding] = verifyScanOrigin({ jobs: jobModel([]), actions: actionsWith('m.activate'), auth: authRunning('m.other') }).findings;
+
+      expect(finding?.suggestion).toContain('"fires: m.activate"');
+      expect(finding?.suggestion).toContain('sign_in の行の runs');
+    });
   });
 });

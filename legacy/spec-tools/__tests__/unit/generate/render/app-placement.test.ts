@@ -17,6 +17,7 @@ import type { ProductLayout } from '../../../../lib/model/product/layout.js';
 import { EMPTY_LAYOUT } from '../../../../lib/model/product/layout.js';
 import type { SpecModel } from '../../../../lib/model/types.js';
 import { GEN_CTX } from '../../../helpers/generate-context.js';
+import { accessSpec, create } from '../../../helpers/model-builder.js';
 import { FOREIGN_LAYOUT, FOREIGN_ROOTS, leaksNextjsEntrySpelling, TEST_LAYOUT } from '../../../helpers/platform.js';
 import { usecaseSave, usecaseSpec, usecaseStep } from '../../../helpers/usecase-builder.js';
 import { rpcActions, rpcDataTables, rpcDomain } from '../../../helpers/usecase-rpc-fixture.js';
@@ -48,6 +49,16 @@ function context(layout: ProductLayout = TEST_LAYOUT, app: string | null = GEN_C
 /** 生成器を回して、書き先と本文を返す。 */
 function run(generator: DocGenerator, model: SpecModel, ctx: GenerateContext): { readonly file: string; readonly content: string }[] {
   return generator.generate(model, ctx).map((section) => ({ file: section.file, content: section.content }));
+}
+
+/** container の作成を内部実行だけにした rpcDomain(`container.create` はシステム専用の作成)。 */
+function systemCreateDomain(): SpecModel {
+  const base = rpcDomain();
+  const container = base.aggregates.get('container');
+  if (container === undefined) throw new Error('テストの材料が組めない');
+  const aggregates = new Map(base.aggregates);
+  aggregates.set('container', { ...container, access: accessSpec('container', { creates: [create('system')] }) });
+  return { ...base, aggregates };
 }
 
 /** 止まったときの例外(止まらなければテストの失敗)。 */
@@ -172,5 +183,15 @@ describe('実装の木を持たない製品・配置が役割を解決できな�
     const error = stopped(() => operationAppGenerator.generate(rpcDomain(), context(without)));
     expect(error.findings[0]?.message).toContain('操作 container.create の Composition Root');
     expect(error.findings[0]?.counterexample).toMatchObject({ role: 'operation-composition', declared: 'no' });
+  });
+});
+
+describe('システム専用の作成(ADR-0024 D5)', () => {
+  it('システム専用の作成の action_spec は、Server Action を生成しない(Composition Root は作る)', () => {
+    const files = run(operationAppGenerator, systemCreateDomain(), context()).map((file) => file.file);
+
+    expect(files).not.toContain('app/src/app/_actions/container/create.ts');
+    expect(files).toContain('app/src/composition/container/create.ts');
+    expect(files).toContain('app/src/app/_actions/item/create.ts');
   });
 });

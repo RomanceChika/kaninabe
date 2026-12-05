@@ -63,8 +63,9 @@ sign_in:
   - id: no_patron_after_desk
     card: none
     desk: done
-    lands: guest
-    summary: 窓口の手続きは済んでいるが行がまだ無い(反映は窓口の登録が正)ので目録だけ
+    runs: [patron.create]
+    lands: catalog
+    summary: 窓口の手続きは済んでいるが行がまだ無い人の行を作り、通常の入口へ
   - id: card_valid
     card: valid
     lands: catalog
@@ -104,7 +105,7 @@ test_cases:
 
 - **主語は状態機械ではない。** 利用者の在籍を状態機械で持たないシステム(この館では利用者の行そのものは窓口の台帳が正)なので、主語の軸は `kind: field` で `patron.card` を指す。値の全体は entity_spec の `enum` が正であり、カードの状態を 1 つ足したら着地の宣言が要る(H1)。
 - **軸の名前は `card` / `desk` である。** 決定表の軸の名前は仕様の側の語であり、仕組みが特定の軸名を要求することは無い(束 ⑲-2a でここが開いた)。
-- **サインインで操作を実行しない。** どの行も `runs` を持たない —— 利用者の行を作るのは窓口の登録であって、ログインではない。
+- **サインインで実行するのは、窓口の手続きを済ませた人の行の作成だけ。** `runs` を持つのは `no_patron_after_desk` の行だけで、実行するのは `patron.create` である(主語の軸が `none` の行だけが主語の集約の行を作れる)。
 
 <!-- AUTO-GENERATED:auth-body -->
 <!-- /AUTO-GENERATED:auth-body -->

@@ -26,6 +26,8 @@
  *   - **履歴の読み取り経路**(`loan_own_history` / `hold_own_history`)—— 終端の状態(返却済み・
  *     受取済み・取消)を `my_library` に見せる(S14)。貸出の履歴の表は生成の表(`kind: table`)で書き、
  *     生成部品の文言が文言表の外の日本語を出さないことも確かめる
+ *   - **サインインが作る作成**(`runs: [patron.create]` と `scans` の組)—— 主語の軸が `absent`(`none`)で、
+ *     窓口の手続き(`desk`)の軸の条件を持つ行が、利用者の行を作る。作成の入口の宣言(H1・J2・A10)が題材で通る
  *
  * **warning は消し込まない。** 件数と内訳をここで固定して記録する —— 残る警告は仕組みの宿題
  * (拡張候補)だけで、未分類は 0 件である。
@@ -72,7 +74,7 @@ const EXPECTED_WARNINGS: Readonly<Record<string, number>> = {
 };
 
 /** `app/src/domain/generated/**` の件数(増えたら気づく。rooms / stores と同じ目)。 */
-const EXPECTED_DOMAIN_GENERATED = 62;  // 実装の範囲の表 implemented-scope.ts が 1 本増えた(題材の全部に常に出る)。 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた
+const EXPECTED_DOMAIN_GENERATED = 63;  // 題材に system の作成(patron.create)を足したので、作成の表 patron.creates.ts が 1 本増えた(既存の生成器が出す。ADR-0024)。  実装の範囲の表 implemented-scope.ts が 1 本増えた(題材の全部に常に出る)。 掴みの宣言の期待の表 lock-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表。点検 19 回目)。 送信の上限の期待の表 send-limit-expectations.ts が 1 本増えた(data_table を持つ製品は常に。宣言が無ければ空の表)。 外部の SDK の置き場の表 sdk-homes.json が 1 本増えた(実装の木を持つ製品は常に。B9-4)。 ブラウザ側の守りで browser-defense.ts が 1 本増えた(アプリの枠の後段の生成器)。 束 C′ で acl-expectations.ts が 1 本増え、束 ①-b で plan-types.ts が外れた(ADR-0013)、手 3 で runtime-bindings.ts が 1 本増えた
 
 /** 生成された RLS の挙動テスト(束 ⑳-4b。表名順)。 */
 function rlsBehaviourTests(run: SampleRun): readonly string[] {

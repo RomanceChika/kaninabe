@@ -104,10 +104,10 @@ export const structureExpectationsGenerator: DocGenerator = {
  * どちらも仕様側の宣言であり、**宣言の無い操作はここに現れない** —— 現れていれば、それは
  * 生成物の隣に手書きが並んでいるということである(閉世界のテストが落とす)。
  *
- * `by: system` の予約 ID の一部(`entry.confirm` は `workshop.confirm_fees` の RPC が一括で書く
- * 副作用、`member.create` は sign-in の副作用、`public_workshop.create/delete` は掲載遷移が作る
- * 写しなど)はどちらの宣言も持たないため、ここに現れず独立した operation ファイルを要求しない
- * (README.md の `unscanned` に理由が明示されているものはその一例)。
+ * `by: system` の予約 ID の一部(別の操作の RPC が一括で書く副作用・サインインの副作用・遷移が作る写しなど)は、
+ * どちらの宣言も持たないことがあり、そのときはここに現れず、独立した operation ファイルを要求しない
+ * (README.md の `unscanned` に理由があるものはその一例)。system 専用の作成をサインインで起こすなら、
+ * `scans` の行がここに現れる。
  *
  * 置き場のディレクトリは `handles`(= `scans[].event`)の machine トークンをそのまま使う。
  * **例外表は持たない。** かつて副次状態機械 1 つ(手書きの業務手順が machine とは違う集約の

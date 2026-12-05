@@ -16,6 +16,7 @@
 
 import path from 'node:path';
 import { appGrounded, isFile } from '../../io/paths.js';
+import { isCreateId } from '../../semantics/domain-index.js';
 import type { SpecModel } from '../../model/types.js';
 import type { Finding } from '../../kernel/finding.js';
 import { absentFor, type ScopeOwner } from '../../kernel/scope-owner.js';
@@ -112,7 +113,16 @@ function verifyOne(decl: JobDecl, input: ScheduleGroundingInput, grounded: boole
     }
   }
 
-  if (schedule.fires !== undefined && !eventExists(input.domain, schedule.fires)) {
+  if (schedule.fires !== undefined && isCreateId(schedule.fires)) {
+    findings.push(
+      j2Finding({
+        message: `ジョブ ${decl.id} の fires ${schedule.fires} は作成の予約 ID で、fires に書けません(fires が起こせるのは状態機械のイベントだけです)`,
+        location: decl.location,
+        suggestion: 'サインイン時に作るなら、auth.md の sign_in の行(主語の集約の作成は主語の軸が absent の行)の runs に書く。時刻で起こすなら、状態機械のイベントにする',
+        counterexample: { job: decl.id, fires: schedule.fires },
+      }),
+    );
+  } else if (schedule.fires !== undefined && !eventExists(input.domain, schedule.fires)) {
     findings.push(
       j2Finding({
         message: `ジョブ ${decl.id} の fires ${schedule.fires} は state_spec に無いドメインイベントです`,

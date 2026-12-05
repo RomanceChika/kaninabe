@@ -3,7 +3,7 @@
  *
  * 規約網羅(job-spec-writing.md §検証):
  *   - 実装モジュール・Route Handler の実在
- *   - fires がドメインイベントとして実在すること
+ *   - fires がドメインイベントとして実在すること(作成の予約 ID は fires に書けない。ADR-0024 D2)
  *   - due_from が entity_spec のフィールドとして実在すること
  *
  * schedule と Cron の登録の双方向一致は、ホストの後段が登録する検査(`targets/vercel/job/j2-schedule-parity.test.ts`)が見る。
@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { verifyScheduleGrounding } from '../../../../lib/job/verifiers/j2-schedule-grounding.js';
-import { aggregate, entitySpec, event, field, machine, specModel } from '../../../helpers/model-builder.js';
+import { accessSpec, aggregate, create, entitySpec, event, field, machine, specModel } from '../../../helpers/model-builder.js';
 import { jobModel, scheduledJob } from '../../../helpers/job-builder.js';
 import { TEST_ROOTS } from '../../../helpers/product-roots.js';
 import { FOREIGN_LAYOUT, TEST_LAYOUT } from '../../../helpers/platform.js';
@@ -102,6 +102,20 @@ describe('J2: 時刻で起きるジョブの接地(コアの部分)', () => {
     expect(findings.map((finding) => finding.message)).toContain(
       'ジョブ run_due_jobs の fires workshop.teleport は state_spec に無いドメインイベントです',
     );
+  });
+
+  it('fires に作成の予約 ID を書くと、creates に内部実行の規則があってもエラー(作成は fires に書けない)', () => {
+    const domain = specModel([
+      aggregate('workshop', { entity: entitySpec('workshop', { fields: [field('id', { kind: 'uuid' }, { auto: true })] }), access: accessSpec('workshop', { creates: [create('system')] }) }),
+    ]);
+    const job = scheduledJob('run_due_jobs', { fires: 'workshop.create' });
+
+    const findings = verifyScheduleGrounding({ roots: TEST_ROOTS, layout: TEST_LAYOUT, domain, jobs: jobModel([job]), repoRoot: REPO_ROOT });
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain('workshop.create');
+    expect(findings[0]?.message).toContain('fires');
+    expect(findings[0]?.message).toContain('作成');
   });
 
   it('fires が実在するイベントなら違反なし', () => {

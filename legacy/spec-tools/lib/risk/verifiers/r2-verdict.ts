@@ -76,7 +76,8 @@ export function systemFinding(site: WriteSite): Finding {
     location: site.holder.location,
     suggestion:
       (CREATE_PATHS.has(site.path)
-        ? '入口を宣言する —— 受信 Webhook の event_id_table(その表がこの行を作る記録の表であること)。'
+        ? '入口を宣言する —— サインインの決定表の runs(作る行の集約が主語の集約なら、主語の軸が absent の行に主語以外の軸の条件を足して書く)・' +
+          '受信 Webhook の event_id_table(その表がこの行を作る記録の表であること)のどちらか。'
         : '入口を宣言する —— サインインの決定表の runs(主語以外の軸の条件つき)・受信 Webhook の emits・' +
           '発火時刻の供給元(due_from)つきの走査のどれか。') +
       '入口が無いなら by から内部実行のロールを外す(内部実行の書き込みに受け入れの口は無い)' +

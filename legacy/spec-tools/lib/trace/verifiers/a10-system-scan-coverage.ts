@@ -14,7 +14,7 @@
  * 実在も見る(宣言だけあって実装が消えた状態を残さない)。まだ実装しない判断は正当なので、
  * 理由つきなら免除する(`unscanned`)。
  *
- * **発火元は 3 つある**(束 ⑲-2b)。時刻で起きる走査(`scans`)のほかに、外部連携カタログの
+ * **遷移の発火元は 3 つある**(束 ⑲-2b。作成は 4 つで、`a10-system-creates.ts` が見る)。時刻で起きる走査(`scans`)のほかに、外部連携カタログの
  * 受信の行(`direction: inbound` の `emits`)が「外から届いて起きる」を宣言する。受信の
  * `emits` に挙がったイベントはそれ自体が「誰が起こすのか」の宣言なので、走査の宣言も免除も
  * 要らない —— 以前は意味の合わない器(`unscanned` の理由つき免除)を借りるしかなかった
@@ -22,6 +22,7 @@
  */
 
 import type { Finding, PartialInputTraceVerifier, PartialRun } from '../verifier.js';
+import type { InputGapNote } from '../../kernel/input-state.js';
 import { traceFinding } from '../verifier.js';
 import { absentFor } from '../../kernel/scope-owner.js';
 import type { ActionTestCase, TcRegistryEntry } from '../../testcase/types.js';
@@ -31,7 +32,9 @@ import type { TraceInput } from '../input.js';
 import { inputValue, unusableOf } from '../../kernel/input-state.js';
 import type { EventEntry } from '../../semantics/domain-index.js';
 import type { SourceLocation } from '../../model/types.js';
-import { listEvents, listSystemEvents } from '../../semantics/domain-index.js';
+import { listCreates, listEvents, listSystemEvents } from '../../semantics/domain-index.js';
+import { dataTablesGap } from '../input.js';
+import { systemCreateRun, systemCreates } from './a10-system-creates.js';
 
 /**
  * A10: system が起こす全イベントに走査実装か理由宣言があるかを検証する。
@@ -65,25 +68,26 @@ function systemScanRun(input: TraceInput): PartialRun {
     if (blocked) withheld.push(entry.id);
     else findings.push(missingScanFinding(entry));
   }
+  const creates = systemCreateRun(input, scans, unscanned);
+  findings.push(...creates.findings);
+  withheld.push(...creates.withheldByExternal);
   findings.push(...missingImplementations(input, scans));
   findings.push(...staleDecls(input, scans, unscanned));
   findings.push(...scanTestCaseFindings(input));
 
   const gap = unusableOf(input.external, 'external');
-  return {
-    findings,
-    gaps:
-      gap === null || !blocked || withheld.length === 0
-        ? []
-        : [
-            {
-              gap,
-              consequence:
-                '受信の emits(第 3 の発火元)で起こされるイベントが分からないので、走査の宣言も免除も無いイベントの判定は出していません',
-              subjects: withheld,
-            },
-          ],
-  };
+  const gaps: InputGapNote[] = [];
+  if (gap !== null && blocked && withheld.length > 0) {
+    gaps.push({
+      gap,
+      consequence:
+        '受信の emits・event_id_table(第 3 の発火元)で起こされるものが分からないので、走査の宣言も免除も無いイベント・作成の判定は出していません',
+      subjects: withheld,
+    });
+  }
+  const tableGap = creates.withheldByTables.length === 0 ? null : dataTablesGap(input, '受信の記録の表を解決できないので、宣言の無い作成の判定は出していません', creates.withheldByTables);
+  if (tableGap !== null) gaps.push(tableGap);
+  return { findings, gaps };
 }
 
 /**
@@ -192,8 +196,9 @@ function staleDecls(
   scans: ReadonlyMap<string, ScanDecl>,
   unscanned: ReadonlyMap<string, UnscannedDecl>,
 ): Finding[] {
-  const systemEvents = new Set(listSystemEvents(input.domain).map((entry) => entry.id));
-  const known = new Set(listEvents(input.domain).map((entry) => entry.id));
+  const systemEvents = new Set([...listSystemEvents(input.domain), ...systemCreates(input)].map((entry) => entry.id));
+  const createIds = new Set(listCreates(input.domain).map((entry) => entry.id));
+  const known = new Set([...listEvents(input.domain), ...listCreates(input.domain)].map((entry) => entry.id));
   const findings: Finding[] = [];
 
   for (const [event, decl] of unscanned) {
@@ -214,9 +219,11 @@ function staleDecls(
     findings.push(
       traceFinding('A10', {
         severity: 'warning',
-        message: known.has(declared.event)
-          ? `${declared.key} に書かれた ${declared.event} は system が起こすイベントではありません(by に system がありません)`
-          : `${declared.key} に書かれた ${declared.event} は state_spec に存在しないイベントです`,
+        message: createIds.has(declared.event)
+          ? `${declared.key} に書かれた ${declared.event} は内部実行の規則を持つ作成ではありません(creates に内部実行の規則がありません)`
+          : known.has(declared.event)
+            ? `${declared.key} に書かれた ${declared.event} は system が起こすイベントではありません(by に system がありません)`
+            : `${declared.key} に書かれた ${declared.event} は state_spec に存在しないイベントです`,
         location: declared.location,
         suggestion:
           `ID の綴りと state_spec の by を確認し、system が起こすもの` +

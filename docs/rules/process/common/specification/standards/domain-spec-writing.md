@@ -551,6 +551,7 @@ deletes:                         # 物理削除の権限(任意)
   - **`public`（任意。`writes[]` / `deletes[]` の要素）は「未ログインのロールが更新・削除できる形を意図して開けている」理由**（R5。`self_assign` と同じく**その場で名指す**形）。`by` が未ログインのロールの更新・削除・（state_spec の）遷移は、この理由が無いと error。未ログインのロールでない規則に書いた `public` は腐った受け入れとして error。`creates[]` には書けない（作成は `abuse` で受ける）。
   - **作成後の状態は書かない**。新しいレコードは state_spec の `initial` で生まれる。`creates` が決めるのは「作ってよいか」だけである。
   - **フィールドの制約は書かない**。何を受け取れるかは entity_spec が正であり、生成 zod スキーマ（`{entity}InputSchema`）が実装との唯一の接点になる。
+  - **`by` が内部実行のロールの規則には、入口の宣言が要る**(A10): サインインで作るなら auth の `runs` と actions の `scans`、受信の記録なら `event_id_table`、写しなら `effects[].snapshot`。まだ作らないなら `unscanned` に理由。作る行が役の根拠の欄を立てるなら、R2 がその入口を入口ごとに判定する。
   - **作成時の副作用（`effects`）は v1 では持たない**。`effects` は状態遷移に紐づく宣言であり、作成は遷移ではない。作成通知が必要になったら `creates[].effects` の追加を ADR で判断する。
 - `writes[]`（任意）: 状態を変えないフィールド更新の権限。`by` / `fields` / `when`（ガード式）/ `effects`（任意）。
   - **writes に現れないフィールド × ロールは編集不可**（deny by default）。

@@ -149,6 +149,18 @@ function writeSites(specs: AggregateSpecs, ground: Ground): WriteSite[] {
   );
 }
 
+/**
+ * 内部実行の作成が、この根拠の欄の値を決めうるか(`create_system` の経路に数えるか)。
+ *
+ * 数える: 根拠の `auto` の欄(行の id を実行者の識別に結ぶ形)と、state の種類を除く claim の欄(既定値があっても・`required` でなくても。
+ * 既定値は制約ではなく、内部実行の実装が別の値を書ける)。数えない: DB が供給する欄(claim なら `create_initial` が別に数える)・
+ * state の種類の claim の欄(初期状態は状態機械が決めるので `create_initial` だけが判定する)。
+ */
+function decidedBySystem(input: SiteInput, by: string, field: FieldDef, ground: Ground): boolean {
+  if (by !== input.systemRole || field.suppliedBy === 'db') return false;
+  return ground.kind !== 'claim' || field.type.kind !== 'state';
+}
+
 /** 作成の経路。 */
 function createSites(input: SiteInput, specs: AggregateSpecs, field: FieldDef, ground: Ground): WriteSite[] {
   const op = `${ground.entity}.create`;
@@ -160,10 +172,10 @@ function createSites(input: SiteInput, specs: AggregateSpecs, field: FieldDef, g
       sites.push({ ground, writer: rule.by, path, holder, detail });
     };
     const written = operationWrites(input.actions, op, ground);
+    const initial = grantingInitial(input, specs, field, ground);
     if (written !== null) site('create_input', written);
     else if (owner === ground.field) site('create_owner', `${ground.field} を作成者で埋める(action_spec ${op} の owner)`);
-    else if (rule.by === input.systemRole && ground.kind !== 'claim' && !field.auto && field.suppliedBy !== 'db') site('create_system', `${ground.field} の値を内部実行が決める`);
-    const initial = grantingInitial(input, specs, field, ground);
+    else if (initial === null && decidedBySystem(input, rule.by, field, ground)) site('create_system', `${ground.field} の値を内部実行が決める`);
     if (initial !== null && written === null) site('create_initial', initial);
   });
   return sites;

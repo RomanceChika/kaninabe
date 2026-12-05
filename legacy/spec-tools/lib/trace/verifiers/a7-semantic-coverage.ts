@@ -44,7 +44,7 @@ export const semanticCoverageVerifier: TraceVerifier = {
         if (declared.has(required.cls)) continue;
         findings.push(missingClassFinding(action, required, declared));
       }
-      findings.push(...roleFindings(action, coverage.roles));
+      findings.push(...roleFindings(action, coverage.roles, coverage.permitted));
     }
     return findings;
   },
@@ -56,18 +56,18 @@ export const semanticCoverageVerifier: TraceVerifier = {
  * 見るのは 2 方向である。
  * - **不足**: 宣言に並ぶロールに、そのロールとして成功するケースが無い(実装が解決していない
  *   ロールがここで表面化する)
- * - **余分**: 宣言に無いロールを `by_role` が指定している(綴り違い・宣言から消したのに
+ * - **余分**: 許されたロール(内部実行のロールを含む。義務の集合とは別)に無いロールを `by_role` が指定している(綴り違い・宣言から消したのに
  *   テストだけ残っている)
  */
-function roleFindings(action: ActionSpec, roles: readonly RequiredRole[]): Finding[] {
+function roleFindings(action: ActionSpec, roles: readonly RequiredRole[], permitted: readonly string[]): Finding[] {
   const succeeded = successRoles(action);
   const findings: Finding[] = [
     ...roles
       .filter((required) => !succeeded.has(required.role))
       .map((required) => missingRoleFinding(action, required, succeeded)),
     ...[...succeeded]
-      .filter((role) => !roles.some((required) => required.role === role))
-      .map((role) => unknownRoleFinding(action, role, roles)),
+      .filter((role) => !permitted.includes(role))
+      .map((role) => unknownRoleFinding(action, role, permitted)),
   ];
   return findings;
 }
@@ -111,18 +111,18 @@ function missingRoleFinding(
 function unknownRoleFinding(
   action: ActionSpec,
   role: string,
-  roles: readonly RequiredRole[],
+  permitted: readonly string[],
 ): Finding {
   return traceFinding('A7', {
     message: `${action.handles.raw} の by_role: ${role} は、この操作を許されたロールではありません`,
     location: { file: action.location.file, pointer: 'test_cases' },
     suggestion:
-      `by_role を許可されたロール(${roles.map((required) => required.role).join(', ') || 'なし'})に直すか、` +
+      `by_role を許可されたロール(${permitted.join(', ') || 'なし'})に直すか、` +
       `ドメイン仕様の宣言側にそのロールを足す`,
     counterexample: {
       handles: action.handles.raw,
       by_role: role,
-      allowed: roles.map((required) => required.role).join(', ') || '(なし)',
+      allowed: permitted.join(', ') || '(なし)',
     },
   });
 }

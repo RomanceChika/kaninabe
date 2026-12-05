@@ -16,6 +16,8 @@ reads:
     scope: none
   - by: system
     scope: all
+creates:
+  - by: system                     # 行を作るのはサインインの帰り道だけ(入口は auth.md の runs と actions の scans)
 fields_hidden:
   - field: card_number            # 利用者番号はカウンターの本人確認に使う
     from: [patron]
@@ -23,7 +25,7 @@ fields_hidden:
 
 # 利用者のアクセス権限
 
-- 利用者の行を作る口は持たない — アカウントは認証側で生まれ、この版では紐付けを仕様化しない。
+- 利用者の行はサインインの帰り道だけが作る(窓口の手続きを済ませ、行がまだ無い人。auth.md の決定表の行と actions の README の scans が入口)。
 
 <!-- AUTO-GENERATED:access-matrix -->
 <!-- /AUTO-GENERATED:access-matrix -->

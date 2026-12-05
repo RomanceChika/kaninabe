@@ -1,12 +1,17 @@
 /**
  * A10(走査の網羅)の規約網羅テスト。
  * 対象の要求: action-spec-writing.md「`by` に `system` を含む全イベントに、走査実装の宣言
- * (`scans`)か理由つきの免除(`unscanned`)がある」。
+ * (`scans`)か理由つきの免除(`unscanned`)がある」。作成(ADR-0024 D3)も母集合に入る。
  */
 
 import { describe, expect, it } from 'vitest';
 import { systemScanCoverageVerifier } from '../../../../lib/trace/verifiers/a10-system-scan-coverage.js';
-import { aggregate, event, machine, specModel } from '../../../helpers/model-builder-v8plus.js';
+import { accessSpec, aggregate, createRule, entitySpec, event, field, loc, machine, specModel } from '../../../helpers/model-builder-v8plus.js';
+import { dataTable, dataTableModel } from '../../../helpers/data-builder.js';
+import { blockedInput } from '../../../helpers/verify-inputs.js';
+import type { CreateRule, EffectDef } from '../../../../lib/model/types.js';
+import type { DataTableSpecModel } from '../../../../lib/model/data/types.js';
+import type { ExternalCatalogSpec } from '../../../../lib/model/external/types.js';
 import { externalModel, integration } from '../../../helpers/external-builder.js';
 import {
   annotation,
@@ -293,5 +298,127 @@ describe('A10 scans[].test_cases — テスト義務の 3 段突合(A6 と同型
     });
 
     expect(input.registry.find('TC-ENTRY-CLOSE-001')).toEqual([]);
+  });
+});
+
+describe('A10 system の作成(ADR-0024 D3)', () => {
+  const CREATE_IMPL = 'app/src/operation/entry/create.ts';
+  const rule = (by: string): CreateRule => createRule(by);
+
+  /** 作成を持つ集約 entry(人間ロールの遷移だけ。system の遷移は無いので、作成の判定だけが見える)。 */
+  function createDomain(creates: readonly CreateRule[], extra: { readonly mirror?: boolean; readonly snapshotTo?: string | null } = {}) {
+    const snapshotTo = extra.snapshotTo === undefined ? null : extra.snapshotTo;
+    const effects: EffectDef[] =
+      snapshotTo === null
+        ? []
+        : [
+            {
+              on: 'publish',
+              do: [],
+              snapshot: { to: snapshotTo, fields: [], location: loc('docs/specs/domain/source/states.md', 'effects.publish.snapshot') },
+              location: loc('docs/specs/domain/source/states.md', 'effects.publish'),
+            },
+          ];
+    const source = aggregate({
+      name: 'source',
+      stateMachines: [{ ...machine({ machine: 'source', states: ['draft', 'published'], events: [event({ id: 'publish', from: ['draft'], to: 'published', by: ['performer'] })] }), effects }],
+    });
+    const entry = aggregate({
+      name: 'entry',
+      entity: { ...entitySpec('entry', [field('id', { kind: 'uuid' }, { auto: true })]), ...(extra.mirror === true ? { mirror: true } : {}) },
+      access: accessSpec('entry', { creates }),
+    });
+    return specModel({ aggregates: [source, entry] });
+  }
+  const inboundTo = (table: string) =>
+    externalModel([integration('billing_hook', { direction: 'inbound', degrade: 'refuse', signature: 'hmac_sha256', eventIdTable: table, emits: 'source.publish' })]);
+  const entriesTable = dataTableModel([dataTable('entries', { entity: 'entry' })]);
+  const otherTable = dataTableModel([dataTable('entries', { entity: 'source' })]);
+
+  it('creates に内部実行の規則を持つ作成に、入口の宣言も免除も無ければ違反になる', () => {
+    const findings = systemScanCoverageVerifier.verify(traceInput({ domain: createDomain([rule('system')]) }));
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe('error');
+    expect(findings[0]?.message).toContain('entry.create');
+    expect(findings[0]?.location).toEqual(loc('docs/specs/domain/test/access.md', 'creates.system'));
+    expect(findings[0]?.counterexample).toMatchObject({ event: 'entry.create', by: 'system' });
+  });
+
+  it('作成の scans の行があれば通る', () => {
+    const input = traceInput({ domain: createDomain([rule('system')]), scans: [scanDecl('entry.create', CREATE_IMPL)], tests: withImpl(CREATE_IMPL) });
+
+    expect(systemScanCoverageVerifier.verify(input)).toEqual([]);
+  });
+
+  it('作成の unscanned の理由で免除される', () => {
+    const input = traceInput({ domain: createDomain([rule('system')]), unscanned: [unscanned('entry.create', 'まだ作らない')] });
+
+    expect(systemScanCoverageVerifier.verify(input)).toEqual([]);
+  });
+
+  it('有効な受信の event_id_table が作る表の作成は、宣言が要らない', () => {
+    const input = traceInput({ domain: createDomain([rule('system')]), external: inboundTo('table-entries'), dataTables: entriesTable });
+
+    expect(systemScanCoverageVerifier.verify(input)).toEqual([]);
+  });
+
+  it('event_id_table が指す表が無い・表の entity が違うなら、充足にならない', () => {
+    const absent = systemScanCoverageVerifier.verify(traceInput({ domain: createDomain([rule('system')]), external: inboundTo('table-nope'), dataTables: entriesTable }));
+    const other = systemScanCoverageVerifier.verify(traceInput({ domain: createDomain([rule('system')]), external: inboundTo('table-entries'), dataTables: otherTable }));
+
+    expect(absent.map((finding) => finding.message)).toEqual([expect.stringContaining('entry.create')]);
+    expect(other.map((finding) => finding.message)).toEqual([expect.stringContaining('entry.create')]);
+  });
+
+  it('有効な写しの snapshot が作る作成は、宣言が要らない', () => {
+    const input = traceInput({ domain: createDomain([rule('system')], { mirror: true, snapshotTo: 'entry' }) });
+
+    expect(systemScanCoverageVerifier.verify(input)).toEqual([]);
+  });
+
+  it('snapshot の対応先が mirror: true を宣言していなければ、充足にならない', () => {
+    const findings = systemScanCoverageVerifier.verify(traceInput({ domain: createDomain([rule('system')], { snapshotTo: 'entry' }) }));
+
+    expect(findings.map((finding) => finding.message)).toEqual([expect.stringContaining('entry.create')]);
+  });
+
+  it('人間ロールだけの作成は対象にしない', () => {
+    expect(systemScanCoverageVerifier.verify(traceInput({ domain: createDomain([rule('performer')]) }))).toEqual([]);
+  });
+
+  it('人と内部実行が混在する作成も対象になる', () => {
+    const findings = systemScanCoverageVerifier.verify(traceInput({ domain: createDomain([rule('performer'), rule('system')]) }));
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain('entry.create');
+  });
+
+  it('scans に書いた作成の id が、内部実行の規則を持つ作成でなければ警告する', () => {
+    const input = traceInput({ domain: createDomain([rule('performer')]), scans: [scanDecl('entry.create', CREATE_IMPL)], tests: withImpl(CREATE_IMPL) });
+
+    const findings = systemScanCoverageVerifier.verify(input);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe('warning');
+    expect(findings[0]?.message).toContain('内部実行の規則を持つ作成ではありません');
+  });
+
+  it('外部連携が阻害なら、受信の記録で起きうる作成の判定を出さず gaps に挙げる', () => {
+    const run = systemScanCoverageVerifier.runPartial(traceInput({ domain: createDomain([rule('system')]), externalInput: blockedInput<ExternalCatalogSpec>('load-failed'), dataTables: entriesTable }));
+
+    expect(run.findings).toEqual([]);
+    expect(run.gaps).toHaveLength(1);
+    expect(run.gaps[0]?.subjects).toEqual(['entry.create']);
+  });
+
+  it('テーブル仕様が阻害なら、記録の表を解決できないので判定を出さず gaps に挙げる', () => {
+    const run = systemScanCoverageVerifier.runPartial(
+      traceInput({ domain: createDomain([rule('system')]), external: inboundTo('table-entries'), dataTablesInput: blockedInput<DataTableSpecModel>('invalid') }),
+    );
+
+    expect(run.findings).toEqual([]);
+    expect(run.gaps).toHaveLength(1);
+    expect(run.gaps[0]?.subjects).toEqual(['entry.create']);
   });
 });

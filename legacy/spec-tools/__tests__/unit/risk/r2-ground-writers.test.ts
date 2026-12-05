@@ -68,6 +68,8 @@ function input(opts: {
   readonly reviewer?: boolean;
   /** member に足す欄(enum の claim の形。A11-1)。 */
   readonly memberFields?: readonly FieldDef[];
+  /** thing の `owner_id` を差し替える欄(`supplied_by: db` の binding の欄など)。 */
+  readonly thingFields?: readonly FieldDef[];
 }): GroundWritersInput {
   const member: AggregateSpecs = aggregate('member', {
     entity: entitySpec('member', {
@@ -86,7 +88,7 @@ function input(opts: {
     entity: entitySpec('thing', {
       fields: [
         field('id', { kind: 'uuid' }, { auto: true }),
-        field('owner_id', { kind: 'ref', entity: 'member' }, { required: true }),
+        ...(opts.thingFields ?? [field('owner_id', { kind: 'ref', entity: 'member' }, { required: true })]),
         ...(opts.reviewer === true ? [field('reviewer_id', { kind: 'ref', entity: 'member' }, { required: true })] : []),
         field('tenant_id', { kind: 'uuid' }),
       ],
@@ -809,6 +811,16 @@ describe('R2 supplied_by: db の claim の欄は create_initial だけが数え�
     const external = externalCatalog([integration('hook', { direction: 'inbound', emits: 'membership.activate', signature: 'hmac_sha256', signatureKey: 'K', eventIdTable: 'table-members' })]);
 
     expect(tierFindings(dbSupplied({ dataTables, external }))).toEqual([]);
+  });
+});
+
+describe('R2 supplied_by: db の根拠の欄は create_system に数えない(ADR-0024 D4 の (3))', () => {
+  it('binding の根拠の欄が supplied_by: db のとき、入口の無い内部実行の作成でも create_system の指摘は出ない', () => {
+    const owner: FieldDef = { ...field('owner_id', { kind: 'ref', entity: 'member' }, { required: true }), suppliedBy: 'db' };
+    const value = input({ thingAccess: { creates: [create('system')] }, thingFields: [owner] });
+    const found = verifyGroundWriters(value).findings.map((finding) => finding.counterexample).filter((counterexample) => counterexample?.['field'] === 'thing.owner_id');
+
+    expect(found.filter((counterexample) => counterexample?.['path'] === 'create_system')).toEqual([]);
   });
 });
 

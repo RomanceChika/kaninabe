@@ -105,7 +105,7 @@ handles: loan.create              # 予約 ID。実在条件は loan の access_
 - **してはいけないこと:** `create` 以外の名前で作成操作を表す（`add` / `new` / `register` 等）。予約 ID を 1 つに固定することで、A1 / A4 が「作成」を機械的に判別できる。
 - **してはいけないこと:** 作成と最初の状態遷移（例: 作って即提出）を 1 つのアクションに混ぜる。1 アクション 1 操作は作成でも変わらない。
 - **system だけが起こす作成**（`creates` の規則がすべて内部実行のロール）は、遷移と同じ発火元の宣言で起こす: auth の `sign_in[].runs` に `{entity}.create` を書き、actions の README の `scans` に同じ id の行を書く（J2 が行ごとに発火元ちょうど 1 つを見る。作成は job の `fires` に書けないので、発火元は `runs` だけ）。受信の記録として作る作成は `event_id_table`、写しは `effects[].snapshot` がそれぞれ宣言である（A10）。action_spec は、その作成を実行計画に載せたいときだけ書く。
-- system 専用の作成（`creates` が空でなく、規則がすべて内部実行のロール）には、Server Action を生成も期待もしない（遷移と同じ。`isSystemOnlyOperation`）。Composition Root は action_spec があれば作る。人と system の両方が `creates` に居る作成（混在）は、人の入口として Server Action を持ち、人の側の A4 / A7 と system の側の A10 / R2 が両方効く。
+- system 専用の作成（`creates` が空でなく、規則がすべて内部実行のロール）には、Server Action を生成も期待もしない（遷移と同じ。`isSystemOnlyOperation`）。A2 も実装を求めない。Composition Root は action_spec があれば作る。人と system の両方が `creates` に居る作成（混在）は、人の入口として Server Action を持ち、人の側の A4 / A7 と system の側の A10 / R2 が両方効く。
 - 名前は予約 ID に決め打ちである。置き場は `{aggregate}/create.ts`、主 export 名は operation が `create{Entity}`、Composition Root が `createCreate{Entity}`、Server Action が `create{Entity}Action`（system 専用の作成では生成されない）。別名（`register` など）は A11 の閉世界の外になる。
 - 主語の集約の作成は、主語の軸が `absent` の値の行の `runs` にだけ書ける（H1）。
 
@@ -517,7 +517,7 @@ unscanned:
 - **`scans` の行ごとに、発火元がちょうど 1 つ要る(J2)。** `scans` は「画面以外から起きる遷移と作成」の実装の宣言で、起こす主体は (1) 時刻起点のジョブ(jobs.md の `fires: {イベント}`)か (2) サインイン時の同期の実行(auth.md の `sign_in[].runs` に名指されたイベント)のどちらかである。**0 本も 2 本以上も落ちる**(ジョブから `fires` を消す・`runs` を書き忘れる・同じイベントを 2 本のジョブが起こす・ジョブが起こす走査を `runs` も名指す)。受信 Webhook と画面の `emits` は `scans` の外の発火元なので、そちらで起きるイベントは `scans` に書かない。新しい欄は無く、jobs.md と auth.md の既存の宣言を読むだけである(job-spec-writing.md「起動口・`fires`・`due_from` の実装への接地」)。
 - **`unscanned[].reason`** は「なぜ今は実行しないか」。`unhandled` と同じく、この一覧がそのまま「これから作る走査」の一覧になる。
 - **掃除漏れは警告**（A4 と同型）。走査ができたのに `unscanned` が残っている／`by` に `system` が無いイベントの宣言がある／実在しないイベントの宣言がある、の 3 つ。作成の id も既知の集合に入れて見る（`scans` / `unscanned` に書いた作成の id が、内部実行の規則を持つ作成でなければ警告）。
-- **Server Action は生成されない。** `by` が system **だけ**のイベントと、`creates` がすべて system の作成には `'use server'` の入口が無い（実行者が system に解決される経路が Server Action には無いので、作っても常に forbidden で終わる死んだ口になる）。生成器（`code-operation-app.ts`）と期待ファイル木（`code-structure-expectations.ts`）が同じ判定でその 1 ファイルを落とす。**Composition Root は作る** —— 実行する経路（走査・受信口）から呼ぶ配線はどの操作にも 1 つある。
+- **Server Action は生成されない。** `by` が system **だけ**のイベントと、`creates` がすべて system の作成には `'use server'` の入口が無い（実行者が system に解決される経路が Server Action には無いので、作っても常に forbidden で終わる死んだ口になる）。生成器（`code-operation-app.ts`）と期待ファイル木（`code-structure-expectations.ts`）が同じ判定でその 1 ファイルを落とす。**A2 もその実装を求めない**（手で置いたファイルは求めも咎めもしない）。**Composition Root は作る** —— 実行する経路（走査・受信口）から呼ぶ配線はどの操作にも 1 つある。
 - **`action_spec` は、その操作を実行計画に載せたいときだけ作る。** 走査（`scans`）で起こすイベントは宣言 1 行が「入口の代わり」であり、`action_spec` を持たないのが既定である（`handles` する仕様も、境界で受ける `input` も無い）。テストは走査の実装に対して直接書き、`scans[].test_cases` を書かない場合は `@spec` / `@tc` の注釈も付かない（突合する `test_cases` の宣言が無いため）。
   - **受信 Webhook（`external_spec` の `emits`）で起こすイベントも `action_spec` を持たない。** 受信口は実行計画ではなく**生成された受信の RPC**（記録と遷移を 1 トランザクションで起こす）を 1 回実行するので、計画の出どころが要らない（external-spec-writing.md §受け取る側の軸 / ARCH-BE-0014 §インバウンド）。
 

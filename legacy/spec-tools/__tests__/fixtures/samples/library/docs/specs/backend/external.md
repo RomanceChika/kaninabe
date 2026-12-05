@@ -52,6 +52,7 @@ integrations:
       released_field: room_pass.released_at
       inflight_field: room_pass.inflight_until
       expires_field: room_pass.expires_at
+      result_fields: [room_pass.code]
       reconcile_after_ms: 120000
       expires_after_ms: 300000
       request_budget_ms: 30000              # 実行基盤が 1 回のリクエストに許す最長の時間(検証器の外の宣言。ハンドブックに値が出る)
@@ -104,6 +105,7 @@ integrations:
       released_field: locker_tag.released_at
       inflight_field: locker_tag.inflight_until
       expires_field: locker_tag.expires_at
+      result_fields: [locker_tag.tag_code]
       reconcile_after_ms: 90000
       expires_after_ms: 240000
       request_budget_ms: 30000

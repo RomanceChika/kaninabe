@@ -70,6 +70,7 @@ integrations:                        # 外部連携の全数
   #     released_field: "{entity}.{欄}"    # 外部の物の片づけが済んだ時刻(生成された external の段と掃除だけが書く)
   #     inflight_field: "{entity}.{欄}"    # 呼び出しの世代と同時 1 つの鍵(生成された external の段だけが書く)
   #     expires_field: "{entity}.{欄}"     # 期限切れの期限。expires_after_ms から入る
+  #     result_fields: ["{entity}.{結果の欄}"]   # 確定が書く結果の列(system 専用 writes)
   #     reconcile_after_ms: 120000     # > timeout_ms + request_budget_ms、かつ > B + S + W(下の contract)
   #     expires_after_ms: 300000       # > reconcile_after_ms + cleanup.interval_ms
   #     request_budget_ms: 30000       # 実行基盤が 1 回のリクエストに許す最長の時間(検証器の外の宣言。ハンドブックに値が出る)

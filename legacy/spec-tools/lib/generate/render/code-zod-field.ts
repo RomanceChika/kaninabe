@@ -30,7 +30,7 @@ const ABSENCE_SUFFIX: Readonly<Record<Absence, string>> = {
 };
 
 /**
- * フィールド定義から zod の式(例: `z.string().max(100).optional()`)を作る。
+ * フィールド定義から zod の式(例: `textInput().check(maxCodePoints(100)).optional()`)を作る。
  * required の文字列には「空白を除いて 1 文字以上」の写像として `.trim().min(1)` が付く。
  *
  * **値が無いときの形は呼び出し側が決める**。`required` は「入力として必須か」の 1 つの意味しか
@@ -67,6 +67,16 @@ const TEXT_INPUT_EXPR = 'textInput()';
  */
 export function hasTextField(fields: readonly FieldDef[]): boolean {
   return fields.some((field) => isStringLike(field.type));
+}
+
+/**
+ * 文字列の欄に上限(`max_length`)を持つものが 1 つでもあるか(あれば生成するファイルは `maxCodePoints` も import する)。
+ *
+ * @param fields 集約の全フィールド
+ * @returns 上限を持つ文字列の欄があれば true
+ */
+export function hasMaxLength(fields: readonly FieldDef[]): boolean {
+  return fields.some((field) => isStringLike(field.type) && field.maxLength !== undefined);
 }
 
 /** 型 kind ごとの基底の zod 式。 */
@@ -124,7 +134,9 @@ function constraintExpr(field: FieldDef): string {
   const parts: string[] = [];
   if (isStringLike(field.type)) {
     if (field.required) parts.push('.trim()', '.min(1)');
-    if (field.maxLength !== undefined) parts.push(`.max(${field.maxLength})`);
+    // 上限は code point で数える(表の CHECK は `char_length` = code point。zod の `.max` は UTF-16 の長さなので、補助面の文字を 2 と数えて
+    // DB が受ける名前を編集で断ってしまう)。`too_big` の issue は zod の `.max` と同じ形で出す。
+    if (field.maxLength !== undefined) parts.push(`.check(maxCodePoints(${field.maxLength}))`);
     const pattern = effectivePattern(field);
     if (pattern !== undefined) parts.push(`.regex(new RegExp(${tsString(pattern)}))`);
   }

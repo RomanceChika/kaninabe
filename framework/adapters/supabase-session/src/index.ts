@@ -39,7 +39,7 @@ export { startOutcome, startSignIn } from './sign-in';
 export type { OAuthStartResult, SignInStartConfig, StartOutcome } from './sign-in';
 export { SESSION_RPC_NAMES, SessionAdminError, createSessionAdmin, currentSessionIdOf } from './session-admin';
 export type { SessionAdmin, SessionIdReader, SessionRpcNames, SessionSummary } from './session-admin';
-export { CLEAR_SITE_DATA, signOut } from './sign-out';
-export type { SignOutConfig } from './sign-out';
+export { CLEAR_SITE_DATA, expireSession, failSignIn, signOut } from './sign-out';
+export type { ExpireSessionConfig, FailSignInConfig, SessionExpiry, SignOutConfig } from './sign-out';
 // 生の転送の部品 `redirectResponse` は公開しない(例外の住所の部品は、検査しない転送を配らない。点検 10 回目 B10-2)。
 export { NO_STORE, authRedirectOrigins, refusalResponse, requestCookies, setCookieValue } from './http-response';

@@ -86,7 +86,7 @@ describe('zodSchemaGenerator', () => {
       withConstraints(field('ticket_url', { kind: 'string' }), { format: 'url', maxLength: 500 }),
     ]);
 
-    expect(content).toContain(`ticket_url: textInput().max(500).regex(new RegExp(${tsString(urlRegexSource('http_https'))})).nullable()`);
+    expect(content).toContain(`ticket_url: textInput().check(maxCodePoints(500)).regex(new RegExp(${tsString(urlRegexSource('http_https'))})).nullable()`);
   });
 
   it('format: url の欄の綴りは pattern の欄と同じ位置で、数の欄・text 以外の型には効かない', () => {
@@ -102,7 +102,7 @@ describe('zodSchemaGenerator', () => {
       withConstraints(field('code', { kind: 'string' }, { required: true }), { pattern: '^[A-Z]+$' }),
     ]);
 
-    expect(content).toContain('  title: textInput().trim().min(1).max(100),');
+    expect(content).toContain('  title: textInput().trim().min(1).check(maxCodePoints(100)),');
     expect(content).toContain('  duration_min: z.number().int().min(1).max(60),');
     expect(content).toContain("  code: textInput().trim().min(1).regex(new RegExp('^[A-Z]+$')),");
   });
@@ -184,9 +184,9 @@ describe('zodSchemaGenerator', () => {
     const [rowPart, inputPart] = content.split('export const entryInputSchema');
 
     expect(rowPart).toContain('  title: textInput().trim().min(1),');
-    expect(rowPart).toContain('  composer: textInput().max(100).nullable(),');
+    expect(rowPart).toContain('  composer: textInput().check(maxCodePoints(100)).nullable(),');
     // 文字列は共通の起点(制御文字を拒む textInput)から始まる(行にも入力にも)
-    expect(inputPart).toContain('  composer: textInput().max(100).optional(),');
+    expect(inputPart).toContain('  composer: textInput().check(maxCodePoints(100)).optional(),');
   });
 
   it('Input スキーマは auto:true と state 型フィールドを除外する', () => {
@@ -224,5 +224,13 @@ describe('zodSchemaGenerator', () => {
     const fields = [field('id', { kind: 'uuid' }, { auto: true }), field('title', { kind: 'string' }, { required: true })];
 
     expect(generateOne(fields).content).toBe(generateOne(fields).content);
+  });
+
+  it('上限を持つ欄があるファイルだけ maxCodePoints を import する(code point で数える)', () => {
+    const withMax = generateOne([withConstraints(field('title', { kind: 'string' }, { required: true }), { maxLength: 100 })]).content;
+    expect(withMax).toContain("import { maxCodePoints, textInput } from '@kaninabe/runtime/text-input';");
+    const withoutMax = generateOne([field('title', { kind: 'string' }, { required: true })]).content;
+    expect(withoutMax).toContain("import { textInput } from '@kaninabe/runtime/text-input';");
+    expect(withoutMax).not.toContain('maxCodePoints');
   });
 });

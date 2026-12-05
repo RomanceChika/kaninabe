@@ -128,7 +128,15 @@ export interface AuthEventInput {
   readonly decision: string;
   /** 要求の識別子。 */
   readonly requestId: string | null;
+  /**
+   * 製品が自前の保証(不変条件)で止めたときの不変条件の ID(`INV-*`)。省略可。形が合わない値は**載せない**(行の偽造と肥大を防ぐ。
+   * 理由文は載せない —— `invariant` は ID だけの欄)。
+   */
+  readonly invariant?: string;
 }
+
+/** 不変条件の ID として受け付ける形(`INV-` に大文字・数字・`-` が続く)。 */
+const INVARIANT_ID_SHAPE = /^INV-[A-Z0-9][A-Z0-9-]{0,63}$/u;
 
 /**
  * 認証の事象 1 件を記録する。重大度は目録が決める(成功は `info`、失敗は `warn`)。
@@ -143,6 +151,7 @@ export function recordAuthEvent(logger: Logger, input: AuthEventInput): void {
     actor_id: input.actorId,
     decision: input.decision,
     request_id: input.requestId,
+    ...(input.invariant !== undefined && INVARIANT_ID_SHAPE.test(input.invariant) ? { invariant: input.invariant } : {}),
   });
 }
 

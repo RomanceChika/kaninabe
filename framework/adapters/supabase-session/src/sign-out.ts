@@ -80,8 +80,58 @@ export async function signOut(request: Request, config: SignOutConfig): Promise<
     return refusalResponse(403);
   }
 
-  const cookies = requestCookies(request);
-  const written: string[] = [];
+  const expiry = await expireSession(request, config);
+  recordAuthEvent(logger, {
+    event: expiry.closed ? 'signed_out' : 'sign_out_degraded',
+    actorId: expiry.actorId,
+    decision: expiry.closed ? 'session_ended' : 'backend_failed',
+    requestId,
+  });
+  return redirectResponse(landing, expiry.sweep, { ...expiry.headers, 'Clear-Site-Data': CLEAR_SITE_DATA });
+}
+
+/** `expireSession` の設定。 */
+export interface ExpireSessionConfig extends Pick<SignOutConfig, 'endpoint' | 'alsoExpire'> {
+  /**
+   * 帰り道が**このあと応答に書こうとしていた** cookie(コードの交換で作ったセッションなど。要求にはまだ無い)。
+   * このセッションも閉じ、その cookie も消す側に倒す(失敗の応答が、新しいセッションを配らない)。省略は無し。
+   * **交換が出した書き込みを、消すものも含めて全部そのまま渡す**(新しい値だけだと、要求に残った古い同名の cookie が先に読まれ、古い方を閉じる)。
+   */
+  readonly pending?: readonly CookieWrite[];
+}
+
+/** `expireSession` の結果(この端末のセッションを閉じた結末と、応答に載せる cookie の掃除)。 */
+export interface SessionExpiry {
+  /** 認証基盤のセッションを閉じられたか(失敗しても cookie は消す。記録にだけ使う)。 */
+  readonly closed: boolean;
+  /** 閉じる前に読めた実行者のメンバー ID(読めなければ `null`)。 */
+  readonly actorId: string | null;
+  /** 応答に載せる cookie の書き込み(認証の cookie を全部消す)。 */
+  readonly sweep: readonly CookieWrite[];
+  /** 応答に足すキャッシュ抑止のヘッダ。 */
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+/**
+ * **この端末のセッションを閉じて、認証の cookie を全部消す**(POST でも同じオリジンの確認でもない部品)。
+ *
+ * ログアウトの口(`signOut`)の中身であり、OAuth のサインインの**帰り道(GET)**が、途中で断ると決めたとき(例: ギルドの所属を確かめられない)に
+ * 使う。認証基盤への問い合わせが失敗しても、例外を投げても、cookie は必ず消す(`sweep`)。**これ自体は口ではない**: 製品の帰り道の
+ * 処理の中で、**コードの交換が成功したあと**に呼ぶ(交換が作ったセッションは `pending` で渡す)。コードや state の検査が通る前の失敗(コードが無い・検証子が合わない)で呼ぶと、
+ * 他のサイトからの GET(`/callback?code=偽`)で、いまのセッションをログアウトさせられる —— その失敗は、cookie に触れない固定の着地への転送で返す。GET の口として直接公開しない。
+ *
+ * @param request - ブラウザからの要求(cookie を読むだけ。メソッドと出どころは見ない)
+ * @param config - 製品の設定(`endpoint` と `alsoExpire`)
+ * @returns 結末と、応答に載せる cookie の掃除・ヘッダ
+ */
+export async function expireSession(request: Request, config: ExpireSessionConfig): Promise<SessionExpiry> {
+  // 帰り道がコードの交換で作ったばかりのセッションは、要求の cookie にはまだ無い(応答に書く cookie の側にだけある)。
+  // 渡された `pending` を要求の cookie に重ねて読み、そのセッションも閉じ、掃除の名前にも入れる。
+  // 同じ名前が複数あれば、あとのものが勝つ(ブラウザは最後の Set-Cookie を採る)。
+  const pending = [...new Map((config.pending ?? []).map((write) => [write.name, write] as const)).values()];
+  const pendingNames = new Set(pending.map((write) => write.name));
+  const cookies = [...requestCookies(request).filter((cookie) => !pendingNames.has(cookie.name)), ...pending.map(({ name, value }) => ({ name, value }))];
+  const written: string[] = pending.map((write) => write.name);
   const headers: Record<string, string> = {};
   let actorId: string | null = null;
   let closed = false;
@@ -106,11 +156,41 @@ export async function signOut(request: Request, config: SignOutConfig): Promise<
     ...[...cookies.map((cookie) => cookie.name).filter(isSessionCookieName), ...written, ...(config.alsoExpire ?? [])].map(expiredCookie),
     ...legacyCookieRemovals(cookies),
   ];
-  recordAuthEvent(logger, {
-    event: closed ? 'signed_out' : 'sign_out_degraded',
-    actorId,
-    decision: closed ? 'session_ended' : 'backend_failed',
-    requestId,
+  return { closed, actorId, sweep, headers };
+}
+
+/** 結末の固定のコードとして受け付ける形。 */
+const DECISION_CODE_SHAPE = /^[a-z0-9_]{1,64}$/u;
+
+/** `failSignIn` の設定。 */
+export interface FailSignInConfig extends ExpireSessionConfig, Pick<SignOutConfig, 'logger'> {
+  /** 失敗の着地(同じオリジンの相対パス。通らなければ例外)。 */
+  readonly failurePath: string;
+  /** 結末の固定のコード(`decision` に載る。小文字・数字・`_` の 1〜64 字。通らなければ例外 — 利用者の値や理由文を載せない)。 */
+  readonly decision: string;
+  /** 製品が自前の保証で止めたときの不変条件の ID(`INV-*`。形が合わなければ載らない)。 */
+  readonly invariant?: string;
+}
+
+/**
+ * **サインインの帰り道(GET)を失敗として閉じる**: セッションを閉じ、認証の cookie を全部消し、`sign_in_callback_failed` を記録して、
+ * 失敗の着地へ 303 を返す。`expireSession` と同じく、製品の帰り道の中から呼ぶ部品であり、口ではない。
+ *
+ * @param request - 帰り道の要求
+ * @param config - 製品の設定
+ * @returns 失敗の着地への 303(認証の cookie を全部消し、`Clear-Site-Data` つき)
+ * @throws {Error} `failurePath` が同じオリジンの相対パスでないとき、`decision` が固定のコードの形でないとき(書いた人の誤り)
+ */
+export async function failSignIn(request: Request, config: FailSignInConfig): Promise<Response> {
+  const landing = sameOriginPath(config.failurePath, 'failurePath');
+  if (!DECISION_CODE_SHAPE.test(config.decision)) throw new Error('decision は小文字・数字・_ の 1〜64 字の固定のコードです(利用者の値や理由文は載せない)');
+  const expiry = await expireSession(request, config);
+  recordAuthEvent(config.logger ?? stdoutLogger, {
+    event: 'sign_in_callback_failed',
+    actorId: expiry.actorId,
+    decision: config.decision,
+    requestId: requestIdOf(request.headers),
+    ...(config.invariant === undefined ? {} : { invariant: config.invariant }),
   });
-  return redirectResponse(landing, sweep, { ...headers, 'Clear-Site-Data': CLEAR_SITE_DATA });
+  return redirectResponse(landing, expiry.sweep, { ...expiry.headers, 'Clear-Site-Data': CLEAR_SITE_DATA });
 }

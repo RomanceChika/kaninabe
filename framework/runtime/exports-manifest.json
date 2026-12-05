@@ -255,7 +255,9 @@
   ],
   "@kaninabe/runtime/text-input": [
     "CONTROL_CHARACTER_MESSAGE",
+    "codePointLength",
     "hasForbiddenCharacter",
+    "maxCodePoints",
     "textInput"
   ],
   "@kaninabe/runtime/url": [

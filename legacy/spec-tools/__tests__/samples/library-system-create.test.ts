@@ -25,9 +25,9 @@ function replace(from: string, to: string): (text: string) => string {
   return (text) => text.replace(from, to);
 }
 
-/** README の scans の行を外す書き換え(キーは空の並びで残す)。 */
+/** README の scans の行(利用者の作成の 1 行だけ。ほかの行は残す)を外す書き換え。 */
 function withoutScans(text: string): string {
-  return text.replace(SCANS_BLOCK, '').replace('scans:\n', 'scans: []\n');
+  return text.replace(SCANS_BLOCK, '');
 }
 
 describe('library: サインインが作る利用者の行(作成の runs と scans)', () => {

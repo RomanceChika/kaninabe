@@ -450,8 +450,8 @@ describe('負例(題材 library): ホストの設定・テスト名の食い違�
 
     expect(errors.some((finding) => finding.verifier === 'J8' && finding.message.includes('TC-JOB-CATALOG-001 のテスト名が implementation と一致しません'))).toBe(true);
     expect(errors.some((finding) => finding.verifier === 'N3' && finding.message.includes('TC-NOTIFICATION-CATALOG-001 のテスト名が implementation と一致しません'))).toBe(true);
-    // 不在の指摘(ファイル・@tc が無い)はもう無い(注釈を置いた)ので、移るものも無い。
-    expect(result.relieved.some((finding) => finding.verifier === 'J8' || finding.verifier === 'N3')).toBe(false);
+    // 注釈を置いた 2 件(TC-JOB-CATALOG-001 / TC-NOTIFICATION-CATALOG-001)の不在の指摘はもう無いので、移るものも無い(題材のほかのジョブの見張りテストの不在は、範囲の外へ移る)。
+    expect(result.relieved.some((finding) => (finding.verifier === 'J8' || finding.verifier === 'N3') && /TC-(JOB|NOTIFICATION)-CATALOG-001/.test(finding.message))).toBe(false);
   }, SLOW);
 });
 

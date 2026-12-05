@@ -614,6 +614,7 @@ function writeAppStubs(root: string, roots: ProductRoots, domainRoot: string, wi
   writeFoundationStubs(root, roots, withoutFoundation);
   const catalog = loadExternalSpecModel(path.join(domainRoot, '../backend/external.md'), { repoRoot: root }).model
     .catalog;
+  writeCronRouteStubs(root, roots, domainRoot);
   for (const integration of catalog?.integrations ?? []) {
     if (integration.direction !== 'inbound') continue;
     const file = path.join(root, integration.adapter);
@@ -638,6 +639,46 @@ function writeAppStubs(root: string, roots: ProductRoots, domainRoot: string, wi
         '      return { eventId: body.id, payload: { record: {}, target_id: body.target } };',
         '    },',
         '  };',
+        '}',
+        '',
+      ].join('\n'),
+    );
+  }
+}
+
+/**
+ * 時刻起点のジョブ(`source: schedule`)のうち、本体が生成された配線のものの起動口(`route.ts`)の最小形を置く。
+ *
+ * 生成される `cron-routes.test.ts` は、起動口を持つジョブ 1 行につき `@/app{endpoint}/route` を import する。起動口は
+ * 製品が書くものだったが、予約の掃除の起動口は後続の変更(ADR-0025 の part B)が**生成する**ので、それまでの間は
+ * 題材の通し実行が import を解けるよう、認可を閉じたままの口(常に 403)を置く。**part B が生成する口に置き換える**。
+ * 置き場は配置の役割 `http-entry`(キーは URL)から引く(生成器と同じ引き方)。
+ */
+function writeCronRouteStubs(root: string, roots: ProductRoots, domainRoot: string): void {
+  const app = sampleAppRoot(roots);
+  const catalog = loadJobSpecModel(path.join(domainRoot, '../backend/jobs.md'), { repoRoot: root }).model.catalog;
+  for (const job of catalog?.jobs ?? []) {
+    const endpoint = job.schedule?.endpoint;
+    // 置くのは、本体が**生成された配線**(`composition/generated/`)のジョブの起動口だけ。製品が手で書く起動口(`implementation` が
+    // 操作の木を指す)は、題材に無いことを `sample-coverage.ts` の `absent` で宣言している(置くと宣言と食い違う)。
+    if (endpoint === undefined || !(job.schedule?.implementation ?? '').includes('/composition/generated/')) continue;
+    const placed = layoutPath(TEST_LAYOUT, app, 'http-entry', endpoint);
+    if (placed === null) throw new Error(`ジョブ ${job.id} の起動口 ${endpoint} の置き場を配置の役割 http-entry から引けません`);
+    const file = path.join(root, placed);
+    if (existsSync(file)) continue;
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      [
+        `/** fixture の通し実行が置く最小の起動口(ジョブ ${job.id})。ADR-0025 の part B が、生成された起動口に置き換える。 */`,
+        '',
+        '/**',
+        ' * 認可を閉じたまま 403 を返す(本物は共有秘密を照合してから走査を呼ぶ)。',
+        ' *',
+        ' * @returns 常に 403 の応答',
+        ' */',
+        'export function GET(): Promise<Response> {',
+        '  return Promise.resolve(new Response(null, { status: 403 }));',
         '}',
         '',
       ].join('\n'),

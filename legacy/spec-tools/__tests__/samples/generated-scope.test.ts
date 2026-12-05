@@ -408,7 +408,7 @@ describe('生成が頼る辺(requires)を、題材の書き換えで通し実行
     expect(run.dependencyFindings).toEqual([]);
     const file = cronTest(run);
     expect(file).toBeDefined();
-    expect(closureOf(run).handWritten.filter((edge) => edge.from === file).map((edge) => edge.specifier)).toEqual(['@/app/api/overdue/sweep/route']);
+    expect(closureOf(run).handWritten.filter((edge) => edge.from === file).map((edge) => edge.specifier).sort()).toEqual(['@/app/api/jobs/expire-locker-tag/route', '@/app/api/jobs/expire-room-pass/route', '@/app/api/jobs/reconcile-locker-tag/route', '@/app/api/jobs/reconcile-room-pass/route', '@/app/api/overdue/sweep/route']);
   });
 
   it('保証台帳が範囲の外なら、前提のジョブ台帳だけを入れても見張りテストは出ない(辺の error も無い)', async () => {

@@ -10,6 +10,7 @@ import type { SpecModel } from '../model/types.js';
 import type { ConfigCatalogSpec } from '../model/config/types.js';
 import type { DataTableSpecModel } from '../model/data/types.js';
 import type { ActionSpecModel } from '../model/trace/types.js';
+import type { JobCatalogSpec } from '../model/job/types.js';
 import type { CatalogInput } from '../kernel/input-state.js';
 import { describeInputGap, describeInputGapNote } from './check-run-report.js';
 import type { ExternalCatalogSpec } from '../model/external/types.js';
@@ -33,6 +34,8 @@ export interface ExternalRunArgs {
   readonly dataTables: CatalogInput<DataTableSpecModel>;
   /** action_spec の入力の状態(X7 が利用者の入力で書ける欄を引く。任意)。 */
   readonly actionSpecs?: CatalogInput<ActionSpecModel>;
+  /** job_spec の入力の状態(X9 が掃除の job を見る。任意)。 */
+  readonly jobs?: CatalogInput<JobCatalogSpec>;
   readonly registry: TcRegistry;
   readonly tests: TestScanResult;
   readonly domainRoot: string;
@@ -64,6 +67,7 @@ export function runExternal(args: ExternalRunArgs, log: ProgressLog): Finding[] 
     config: args.config,
     dataTables: args.dataTables,
     ...(args.actionSpecs === undefined ? {} : { actionSpecs: args.actionSpecs }),
+    ...(args.jobs === undefined ? {} : { jobs: args.jobs }),
     repoRoot: detectRepoRoot(args.domainRoot),
     roots: args.roots,
     layout: args.layout,

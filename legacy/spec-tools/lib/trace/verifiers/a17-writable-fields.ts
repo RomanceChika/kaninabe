@@ -12,7 +12,7 @@
  * 残ってよいが、**近似であることが verify の出力に出る**必要がある(そうでないと、次に読む人は
  * 「この欄は誰かが動かせる」と読む)。
  *
- * ## 由来と認める 5 つ
+ * ## 由来と認める 5 つ(と、同期の外部書き込みの生成された writer)
  *
  * | 由来 | 宣言 | 意味 |
  * |---|---|---|
@@ -24,6 +24,9 @@
  *
  * `computes` は**別の集約の欄も指せる**(1 つの業務イベントが複数の集約を同時に動かす形)ので、
  * 母集合は操作の集約ではなく `computes` が名指しした集約で数える。
+ *
+ * 6 つ目として、同期の外部書き込み(`invocation: user_sync`)の行が名指す予約の system 専用の欄は、生成された `external` の段と掃除が
+ * 書く writer を持つ欄として数える(`externalWriterFields`。ADR-0025)。
  *
  * どれにも当たらない欄は「宣言はあるが誰も動かせない」である。
  *
@@ -52,6 +55,8 @@ import type { Finding, TraceVerifier } from '../verifier.js';
 import { traceFinding } from '../verifier.js';
 import type { TraceInput } from '../input.js';
 import type { AccessSpec, StateMachineSpec } from '../../model/types.js';
+import { inputValue } from '../../kernel/input-state.js';
+import { isUserSync } from '../../model/external/types.js';
 
 /** A17: `writes` の欄がどこかの操作から動かせることを検証する。 */
 export const writableFieldsVerifier: TraceVerifier = {
@@ -97,6 +102,7 @@ function movableFieldsOf(
     for (const ref of action.input) if (ref.entity === entity) movable.add(ref.field);
     for (const compute of action.computes) if (compute.entity === entity) movable.add(compute.field);
   }
+  for (const field of externalWriterFields(input, entity)) movable.add(field);
   for (const machine of machines) {
     for (const event of machine.events) {
       for (const field of event.recordsActor ?? []) movable.add(field);
@@ -105,6 +111,26 @@ function movableFieldsOf(
     }
   }
   return movable;
+}
+
+/**
+ * 生成された `external` の段と掃除が書く欄(同期の外部書き込み。ADR-0025)。
+ *
+ * `invocation: user_sync` の行が名指す予約の entity の system 専用の欄 — `result_fields` と `checked_field` / `released_field` /
+ * `inflight_field` — は、生成された段と掃除という writer が書く。それらは action_spec の `input` にも遷移の `records_*` にも現れないので、
+ * 由来に数える。**免除は連携の行の名指しだけ**(別の entity の同名の欄・`outbox` の行は免除しない)。
+ */
+function externalWriterFields(input: TraceInput, entity: string): readonly string[] {
+  const fields: string[] = [];
+  for (const row of (inputValue(input.external)?.integrations ?? []).filter(isUserSync)) {
+    const r = row.reservation;
+    if (r.entity !== entity) continue;
+    for (const ref of [...r.resultFields, r.checkedField, r.releasedField, r.inflightField]) {
+      const [owner = '', ...rest] = ref.split('.');
+      if (owner === entity) fields.push(rest.join('.'));
+    }
+  }
+  return fields;
 }
 
 /** 動かせない欄 1 つぶんの指摘。 */

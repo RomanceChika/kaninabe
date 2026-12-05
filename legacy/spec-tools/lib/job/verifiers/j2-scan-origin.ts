@@ -17,6 +17,8 @@
  * 0 は「起こすものが無い走査」(`fires` の消し忘れ・`runs` の書き忘れ)、2 以上は「発火元が重なる」
  * (同じイベントを 2 本のジョブが起こす・ジョブが起こすものを `runs` も名指す)で、どちらも落ちる。
  * 受信 Webhook の `emits` と画面の `emits` は `scans` の外にある発火元(A10 が見る)なので数えない。
+ * 同期の外部書き込みの `external` の段が起こす 2 つの event(`user_sync` の行の `reservation.confirm` / `reservation.fail`)も `scans` の行を
+ * 持たない発火元(A10 の 5 つ目の条件)で、この検査の「ちょうど 1 つ」を**適用しない**(`recover` / `expire` は従来どおり掃除の job の `fires`。ADR-0025)。
  *
  * **認証仕様が読めない構成**(auth.md はあるがスキーマ違反 = ローダーが別に報告している)では、`runs` 由来の
  * 行を判断できない。0 本の行は**未検査**として呼び出し側へ返し(CLI の scope 行に出す)、2 本以上の行(ジョブだけで
@@ -28,6 +30,8 @@ import type { ActionSpecModel, ScanDecl } from '../../model/trace/types.js';
 import type { Finding } from '../../kernel/finding.js';
 import type { JobSpecModel } from '../../model/job/types.js';
 import { isCreateId } from '../../semantics/domain-index.js';
+import type { ExternalCatalogSpec } from '../../model/external/types.js';
+import { isUserSync } from '../../model/external/types.js';
 
 /** この検証器の ID(J2 の続き)。 */
 export const VERIFIER_ID = 'J2';
@@ -44,6 +48,11 @@ export interface ScanOriginInput {
   readonly actions: ActionSpecModel;
   /** 読み込み済みの認証フロー仕様。無い環境は undefined(`runs` を持たないものとして数える)。 */
   readonly auth: AuthSpecModel | undefined;
+  /**
+   * 外部連携カタログ(省略は外部連携を採っていない)。`invocation: user_sync` の行の `reservation.confirm` / `reservation.fail` は
+   * 生成された `external` の段が起こす(発火元は A10 の 5 つ目の条件)ので、`scans` の行があっても発火元 0 本で落とさない(ADR-0025)。
+   */
+  readonly external?: ExternalCatalogSpec;
 }
 
 /** `scans` の発火元の検証結果。 */
@@ -56,6 +65,11 @@ export interface ScanOriginResult {
 /** サインイン時に実行されるイベント(`sign_in[].runs` に名指されたもの)。 */
 function signInEvents(auth: AuthSpecModel | undefined): ReadonlySet<string> {
   return new Set(auth?.flow?.branches.flatMap((branch) => branch.runs) ?? []);
+}
+
+/** `external` の段が起こす event(`user_sync` の行が `reservation.confirm` / `reservation.fail` で名指すもの。`scans` の発火元の対象外)。 */
+function externalStepEvents(external: ExternalCatalogSpec | undefined): ReadonlySet<string> {
+  return new Set((external?.integrations ?? []).filter(isUserSync).flatMap((row) => [row.reservation.confirm, row.reservation.fail]));
 }
 
 /** イベントを `fires` で名指した時刻起点のジョブの ID。 */
@@ -100,9 +114,11 @@ function originFinding(scan: ScanDecl, jobIds: readonly string[], signIn: boolea
 export function verifyScanOrigin(input: ScanOriginInput): ScanOriginResult {
   const authUnreadable = input.auth?.available === true && input.auth.flow === null;
   const signIn = signInEvents(input.auth);
+  const externalStep = externalStepEvents(input.external);
   const findings: Finding[] = [];
   const unchecked: string[] = [];
   for (const scan of input.actions.scans) {
+    if (externalStep.has(scan.event)) continue;
     const jobIds = firingJobs(input.jobs, scan.event);
     const named = signIn.has(scan.event);
     if (authUnreadable && jobIds.length === 0) {

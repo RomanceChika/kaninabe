@@ -30,7 +30,9 @@ uses:
   - data_tables
   - notifications
   - jobs
+  - config
   - auth
+  - external
   - guarantees
   - surface
   - screens

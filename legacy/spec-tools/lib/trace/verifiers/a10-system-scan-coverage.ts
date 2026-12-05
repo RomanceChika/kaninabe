@@ -14,7 +14,7 @@
  * 実在も見る(宣言だけあって実装が消えた状態を残さない)。まだ実装しない判断は正当なので、
  * 理由つきなら免除する(`unscanned`)。
  *
- * **遷移の発火元は 3 つある**(束 ⑲-2b。作成は 4 つで、`a10-system-creates.ts` が見る)。時刻で起きる走査(`scans`)のほかに、外部連携カタログの
+ * **遷移の発火元は 5 つある**(うち 5 つ目は同期の外部書き込みの `external` の段 — `externalStepEvents`。ADR-0025。束 ⑲-2b の時点では 3 つだった。作成は 4 つで、`a10-system-creates.ts` が見る)。時刻で起きる走査(`scans`)のほかに、外部連携カタログの
  * 受信の行(`direction: inbound` の `emits`)が「外から届いて起きる」を宣言する。受信の
  * `emits` に挙がったイベントはそれ自体が「誰が起こすのか」の宣言なので、走査の宣言も免除も
  * 要らない —— 以前は意味の合わない器(`unscanned` の理由つき免除)を借りるしかなかった
@@ -34,6 +34,7 @@ import type { EventEntry } from '../../semantics/domain-index.js';
 import type { SourceLocation } from '../../model/types.js';
 import { listCreates, listEvents, listSystemEvents } from '../../semantics/domain-index.js';
 import { dataTablesGap } from '../input.js';
+import { isUserSync } from '../../model/external/types.js';
 import { systemCreateRun, systemCreates } from './a10-system-creates.js';
 
 /**
@@ -58,7 +59,7 @@ export const systemScanCoverageVerifier: PartialInputTraceVerifier = {
 function systemScanRun(input: TraceInput): PartialRun {
   const scans = new Map(input.actions.scans.map((decl) => [decl.event, decl]));
   const unscanned = new Map(input.actions.unscanned.map((decl) => [decl.event, decl]));
-  const inbound = inboundEmits(input);
+  const inbound = new Set([...inboundEmits(input), ...externalStepEvents(input)]);
   const blocked = input.external.state === 'blocked';
   const findings: Finding[] = [];
   const withheld: string[] = [];
@@ -104,6 +105,22 @@ function inboundEmits(input: TraceInput): ReadonlySet<string> {
       .map((integration) => integration.emits)
       .filter((emits): emits is string => emits !== undefined),
   );
+}
+
+/**
+ * `external` の段が起こすイベント(**5 つ目の発火元**。ADR-0025)。
+ *
+ * `invocation: user_sync` の行の `reservation.confirm` / `reservation.fail` は、action_spec が `external` でその連携を指しているとき、
+ * 生成された `external` の段が起こす(受信の `emits` と同じ形)ので、走査の宣言も免除も要らない。`expire` / `recover` は掃除の job の `fires` と
+ * `scans` の行で充足する(この段は充足にしない)。`invocation: outbox` の行は `reservation` を持たず発火元にならない。
+ */
+function externalStepEvents(input: TraceInput): ReadonlySet<string> {
+  const pointed = new Set(input.actions.actions.flatMap((spec) => (spec.external === undefined ? [] : [spec.external])));
+  const events = (inputValue(input.external)?.integrations ?? [])
+    .filter(isUserSync)
+    .filter((integration) => pointed.has(integration.id))
+    .flatMap((integration) => [integration.reservation.confirm, integration.reservation.fail]);
+  return new Set(events);
 }
 
 /**

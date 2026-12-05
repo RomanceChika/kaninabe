@@ -30,6 +30,9 @@ import { DEEP_FREEZE_HELPER, generatedFile, docComment, generatedHeader, renderL
 import { frozen } from '../../gen-kit/frozen-constants.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { migrationPath } from '../../model/product/paths.js';
+import { isUserSync } from '../../model/external/types.js';
+import { findEntityFields } from '../../semantics/domain-index.js';
+import { pendingDeadlinesCheck } from '../../sql/ddl-reservation-check.js';
 
 
 /** 期待表の出力先(リポジトリルート相対)。 */
@@ -48,7 +51,7 @@ export const ddlGenerator: DocGenerator = {
     const planned: { readonly table: DataTableSpec; readonly plan: TableDdlPlan }[] = [];
     for (const table of [...tables].sort((a, b) => a.table.localeCompare(b.table))) {
       if (table.ddlMigration === undefined) continue;
-      planned.push({ table, plan: planOf(table, model, tables) });
+      planned.push({ table, plan: withReservationCheck(planOf(table, model, tables), table, model, ctx) });
     }
     if (planned.length === 0) return [];
     return [
@@ -81,6 +84,17 @@ function planOf(table: DataTableSpec, model: SpecModel, tables: readonly DataTab
       location: { file: table.location.file, pointer: 'ddl_migration' },
     },
   ]);
+}
+
+/**
+ * 予約の表(外部連携の `invocation: user_sync` の行の `reservation.entity`)に、`pending` の行の期限の列が null にならない CHECK を足す(X9 (i) の実体。
+ * ADR-0025)。**先頭に置く**(state の値域の CHECK より前)。
+ */
+function withReservationCheck(plan: TableDdlPlan, table: DataTableSpec, model: SpecModel, ctx: GenerateContext): TableDdlPlan {
+  const row = (ctx.external?.catalog?.integrations ?? []).filter(isUserSync).find((candidate) => candidate.reservation.entity === table.entity);
+  if (row === undefined || table.entity === undefined) return plan;
+  const check = pendingDeadlinesCheck(table.table, findEntityFields(model, table.entity) ?? [], row.reservation);
+  return check === null ? plan : { ...plan, derivedChecks: [check, ...plan.derivedChecks] };
 }
 
 /** 1 表分の計画を、突合テストが読むリテラルに写す(SQL の字面は持ち込まない)。 */

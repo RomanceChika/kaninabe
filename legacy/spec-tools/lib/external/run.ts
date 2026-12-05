@@ -13,13 +13,14 @@ import type { TestScanResult, TcRegistry } from '../testcase/types.js';
 import type { ConfigCatalogSpec } from '../model/config/types.js';
 import type { DataTableSpecModel } from '../model/data/types.js';
 import type { ActionSpecModel } from '../model/trace/types.js';
+import type { JobCatalogSpec } from '../model/job/types.js';
 import { inputValue, unusableOf, type CatalogInput, type InputGapNote, type UnusableInput } from '../kernel/input-state.js';
 import type { ExternalCatalogSpec } from '../model/external/types.js';
 import { adapterClosedWorldGaps, VERIFIER_ID as X1 } from './verifiers/x1-adapter-closed-world.js';
 import { configGroundingGaps, VERIFIER_ID as X2 } from './verifiers/x2-config-grounding.js';
 import { inboundGroundingGaps, VERIFIER_ID as X5 } from './verifiers/x5-inbound-grounding.js';
 import { neutralizeGaps, VERIFIER_ID as X7 } from './verifiers/x7-neutralize.js';
-import { closedWorldInputOf, configInputOf, EXTERNAL_STEPS, inboundInputOf, neutralizeInputOf, runExternalSteps } from './checks.js';
+import { closedWorldInputOf, configInputOf, EXTERNAL_STEPS, inboundInputOf, neutralizeInputOf, runExternalSteps, USER_SYNC_STEP } from './checks.js';
 import type { ProductLayout } from '../model/product/layout.js';
 import type { ProductRoots } from '../model/product/types.js';
 
@@ -57,6 +58,10 @@ export interface ExternalRunInput {
    * action_spec の入力の状態(X7 が「利用者が入力で書ける欄」を引く。任意 —— 渡さない・使えないときは、編集の規則に載る欄だけで判定する)。
    */
   readonly actionSpecs?: CatalogInput<ActionSpecModel>;
+  /**
+   * job_spec の入力の状態(X9 が `cleanup` の 2 本の job の実在・fires・due_from・cron を見る。任意 —— 渡さなければ掃除の job の判定は出さない)。
+   */
+  readonly jobs?: CatalogInput<JobCatalogSpec>;
   /** リポジトリルートの絶対パス(X1 がアダプタの実装とディレクトリを見る)。 */
   readonly repoRoot: string;
   /** 製品が宣言した根(実装の木の位置)。 */
@@ -125,7 +130,7 @@ export function runExternalVerification(input: ExternalRunInput): ExternalRunRes
     return { findings: [], available: false, inputGap, catalogGap: null, integrationCount: 0, gaps: [], ...shape };
   }
   const catalog = inputValue(input.external) ?? null;
-  const findings = runExternalSteps(input, catalog);
+  const findings = [...runExternalSteps(input, catalog), ...(catalog === null || input.generatedTreeOnly === true ? [] : USER_SYNC_STEP.run(input, catalog))];
   if (catalog === null) {
     return { findings, available: true, inputGap, catalogGap: catalogGapOf(inputGap), integrationCount: 0, gaps: [], ...shape };
   }

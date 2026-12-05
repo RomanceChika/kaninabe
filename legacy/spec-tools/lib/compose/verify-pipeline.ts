@@ -369,7 +369,7 @@ export async function runAllVerifications(options: PipelineOptions): Promise<Pip
     ...runAuth({ model, auth, screens: screensInput, registry, tests: trace.tests, domainRoot, roots, layout: options.layout, actions: actionsInput, authConfig: options.authConfig ?? null }, log),
   );
   findings.push(...runGuarantees({ model, guarantee: guarantees, registry, tests: trace.tests, frameworkLedger, placement: { layout: options.layout, roots } }, log));
-  findings.push(...runExternal({ model, external: externalInput, config: configInput, dataTables: dataTablesInput, actionSpecs: actionsInput, registry, tests: trace.tests, domainRoot, roots, layout: options.layout, mfaEnforced: enforcedMfaScope(auth.flow?.mfa) !== null, ...(options.generatedTreeOnly === true ? { generatedTreeOnly: true } : {}) }, log));
+  findings.push(...runExternal({ model, external: externalInput, config: configInput, dataTables: dataTablesInput, actionSpecs: actionsInput, jobs: jobsInput, registry, tests: trace.tests, domainRoot, roots, layout: options.layout, mfaEnforced: enforcedMfaScope(auth.flow?.mfa) !== null, ...(options.generatedTreeOnly === true ? { generatedTreeOnly: true } : {}) }, log));
   // R 群(危ない形)は役の根拠の欄の書き手を、作成・遷移の入力(action_spec・ユースケース)と内部実行の入口(認証フロー・受信・走査)まで追うので、
   // それらの種類を入力の状態のまま受ける(阻害なら依る判定を出さず、見ていないことを行で言う)。
   const authInput = catalogInput(selectionOf(uses, 'auth'), {

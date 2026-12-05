@@ -19,6 +19,7 @@ import type {
 } from './types.js';
 import { EXTERNAL_DEGRADES, EXTERNAL_DIRECTIONS, EXTERNAL_EFFECTS, EXTERNAL_RETRIES } from './types.js';
 import { parseInboundAxes } from './parse-external-inbound.js';
+import { parseInvocation, parseUserSyncAxes } from './parse-external-user-sync.js';
 import { parseNeutralize } from './parse-external-neutralize.js';
 import { parseAuthz, parseExternalAbuse, parseMeter, parseSpend } from './parse-external-paid.js';
 import { codeNameField } from '../sql-fields.js';
@@ -41,6 +42,11 @@ export const INTEGRATION_KEYS: readonly string[] = [
   'effect',
   'port',
   'adapter',
+  'invocation',
+  'reconcile_port',
+  'reservation',
+  'cleanup',
+  'contract',
   'config',
   'degrade',
   'degrade_summary',
@@ -134,6 +140,11 @@ export function buildIntegration(
     idempotencySource === 'invalid' ? undefined : idempotencySource,
     reporter,
   );
+  const invocation = parseInvocation(item, id, direction, effect, reporter);
+  const userSync =
+    invocation === 'invalid'
+      ? 'invalid'
+      : parseUserSyncAxes(item, id, invocation, idempotencySource === 'invalid' ? undefined : idempotencySource, retry, reporter);
   const inbound = parseInboundAxes(item, id, direction, reporter);
   const endpoints = parseEndpoints(item, id, direction, reporter);
   const spend = parseSpend(item, id, reporter);
@@ -147,6 +158,8 @@ export function buildIntegration(
     idempotency === 'invalid' ||
     idempotencySource === 'invalid' ||
     idempotencyReason === 'invalid' ||
+    invocation === 'invalid' ||
+    userSync === 'invalid' ||
     inbound === 'invalid' ||
     endpoints === 'invalid' ||
     spend === 'invalid' ||
@@ -186,6 +199,8 @@ export function buildIntegration(
     direction,
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
     ...(endpoints === undefined ? {} : { endpoints }),
+    ...(invocation === undefined ? {} : { invocation }),
+    ...(userSync ?? {}),
   };
 }
 

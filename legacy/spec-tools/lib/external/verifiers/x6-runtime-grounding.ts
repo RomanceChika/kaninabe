@@ -25,6 +25,10 @@
  *           防がないからである(独立レビュー 束 ㉑ の 4-B)。`retry: job` を条件にすると、
  *           **二重反映を生む当の仕組みがあること**が「防いでいる」証拠になってしまう
  *         - `none` … 何も要求しない(`idempotency_reason` の必須は X0 = パーサ段が見る)
+ *         - `reconcile`(`invocation: user_sync` の行だけ。ADR-0025)… `reconcile_port` の `find` と `revoke` がアダプタにあり、
+ *           予約の行の id(`reservationId`)を外部の物の目印に載せている。`external_key` の user_sync の行は、冪等キーが
+ *           **予約の行の id**(ジョブ id ではない)で、`find` も持つ。どちらも **`issue` の戻りが `rejected` / `unknown` を `kind` のリテラルで
+ *           含む型**であること(構文木で読む。コメントの字面は数えない。`adapter-methods.ts`)
  *
  * **なぜアダプタのソースを文字列で見るのか。** K1(config の `process.env` 走査)・
  * A11(operation の閉世界)と同じ「実装のソースを読んで宣言と突き合わせる」形であり、
@@ -52,6 +56,8 @@ import type { ExternalCatalogSpec, IntegrationDecl } from '../../model/external/
 import type { ProductRoots } from '../../model/product/types.js';
 import { generatedModuleOf } from '../../model/product/layout.js';
 import type { ProductLayout } from '../../model/product/layout.js';
+import { isUserSync, type UserSyncIntegrationDecl } from '../../model/external/types.js';
+import { ISSUE_FAILURE_KINDS, missingKinds, readAdapterShape, RESERVATION_ID_SYMBOL } from '../adapter-methods.js';
 
 /** この検証器の ID。 */
 export const VERIFIER_ID = 'X6';
@@ -125,6 +131,7 @@ function checkIntegration(integration: IntegrationDecl, repoRoot: string, import
     ...checkTimeout(integration, source, importFrom),
     ...checkRetryMax(integration, source),
     ...checkIdempotency(integration, source),
+    ...(isUserSync(integration) ? checkUserSync(integration, tryReadText(path.join(repoRoot, integration.adapter)) ?? '') : []),
   ];
 }
 
@@ -240,4 +247,41 @@ function checkLocalLedger(integration: IntegrationDecl, source: string | null): 
       counterexample: { integration: integration.id, adapter: integration.adapter, retry: integration.retry },
     }),
   ];
+}
+
+/**
+ * (c) `invocation: user_sync` の行の接地(ADR-0025)。アダプタを**構文木で**読み、コメントや文字列の字面を数えない。
+ *
+ * - 予約の行の id(`reservationId`)を受け取って外部へ渡している(冪等キーにも目印にも、ジョブ id ではなく予約の行の id)
+ * - `find` を持つ(`external_key` の行も。掃除が行の id で問い合わせる)。`reconcile` の行は `revoke` も持つ(取り消せないと孤児が片づかない)
+ * - `issue` の戻りの型注釈が `kind: 'rejected'` と `kind: 'unknown'` を含む(失敗を型で 2 種類に分ける)
+ */
+function checkUserSync(integration: UserSyncIntegrationDecl, text: string): Finding[] {
+  const shape = readAdapterShape(text);
+  const findings: Finding[] = [];
+  const add = (message: string, suggestion: string): void => {
+    findings.push(x6({ message, location: integration.location, suggestion, counterexample: { integration: integration.id, adapter: integration.adapter } }));
+  };
+  if (!shape.identifiers.has(RESERVATION_ID_SYMBOL)) {
+    add(
+      `連携 ${integration.id} の ${integration.adapter} に予約の行の id(${RESERVATION_ID_SYMBOL})の受け渡しがありません` +
+        '(冪等キーも目印も、ジョブ id ではなく予約の行の id を外部へ渡す)',
+      `issue / find / revoke が ${RESERVATION_ID_SYMBOL} を受け取り、${integration.idempotencySource === 'external_key' ? '冪等キー' : '外部の物の目印(名前・メタデータ・注記)'}に載せる`,
+    );
+  }
+  if (!shape.methods.has('find')) {
+    add(`連携 ${integration.id} の ${integration.adapter} に find がありません(掃除が予約の行の id で外部を確かめられない)`, `${integration.reconcilePort} の find を実装する`);
+  }
+  if (integration.idempotencySource === 'reconcile' && !shape.methods.has('revoke')) {
+    add(`連携 ${integration.id} の ${integration.adapter} に revoke がありません(取り消せないと孤児が片づかない)`, `${integration.reconcilePort} の revoke を実装する(冪等。取り消し済みの物は何もしない)`);
+  }
+  const issue = shape.methods.get('issue');
+  const missing = issue === undefined ? [...ISSUE_FAILURE_KINDS] : missingKinds(issue, ISSUE_FAILURE_KINDS);
+  if (missing.length > 0) {
+    add(
+      `連携 ${integration.id} の ${integration.adapter} の issue の戻りの型が rejected / unknown を含んでいません(不足: ${missing.join(' / ')})`,
+      "issue の戻りの型注釈に { kind: 'rejected' }(外部が作らなかったと確かに返した)と { kind: 'unknown' }(それ以外すべて)をインラインで書く",
+    );
+  }
+  return findings;
 }

@@ -98,6 +98,11 @@ export interface ActionSpec {
   readonly owner?: InputFieldRef;
   /** 実行器の選び方(任意。書かなければ生成された実行計画で走る)。 */
   readonly runner?: ActionRunnerDecl;
+  /**
+   * 同期の外部書き込みの連携 id(任意。`external: {連携 id}`。ADR-0025)。external_spec の `invocation: user_sync` の行を指し、
+   * この作成は「予約を作る → issue → confirm か fail」を踏む生成された段(`external`)になる。接地は A15・X9 が見る。
+   */
+  readonly external?: string;
   readonly errors: ActionErrors;
   readonly testCases: readonly ActionTestCase[];
   /** 方針の導出の上書き(任意。書けば V14 が reason 必須を見る)。 */

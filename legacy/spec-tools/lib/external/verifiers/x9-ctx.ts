@@ -4,7 +4,7 @@
  */
 
 import type { SpecModel } from '../../model/types.js';
-import type { ActionSpecModel } from '../../model/trace/types.js';
+import type { ActionSpec, ActionSpecModel } from '../../model/trace/types.js';
 import type { Finding } from '../../kernel/finding.js';
 import type { CatalogInput } from '../../kernel/input-state.js';
 import type { JobCatalogSpec } from '../../model/job/types.js';
@@ -48,4 +48,24 @@ export function report(ctx: Ctx, message: string, suggestion: string, counterexa
     suggestion,
     counterexample: { integration: ctx.row.id, ...counterexample },
   });
+}
+
+/** `{entity}.{列}` の列名を返す(entity が予約の entity でなければ null)。 */
+export function columnOf(ctx: Ctx, ref: string): string | null {
+  const [entity = '', ...rest] = ref.split('.');
+  return entity === ctx.row.reservation.entity && rest.length > 0 ? rest.join('.') : null;
+}
+
+/** 予約の entity の集約名(無ければ null)。 */
+export function aggregateOf(ctx: Ctx): string | null {
+  const { entity } = ctx.row.reservation;
+  for (const [aggregate, specs] of ctx.input.domain.aggregates) {
+    if (specs.entity !== undefined && (specs.entity.entity === entity || aggregate === entity)) return aggregate;
+  }
+  return null;
+}
+
+/** 予約を作る(この連携を `external` で指す)action_spec。 */
+export function creatingActions(ctx: Ctx): readonly ActionSpec[] {
+  return (ctx.input.actions?.actions ?? []).filter((spec) => spec.external === ctx.row.id);
 }

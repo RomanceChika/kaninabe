@@ -262,9 +262,9 @@ function checkUserSync(integration: UserSyncIntegrationDecl, text: string): Find
   const add = (message: string, suggestion: string): void => {
     findings.push(x6({ message, location: integration.location, suggestion, counterexample: { integration: integration.id, adapter: integration.adapter } }));
   };
-  if (!shape.identifiers.has(RESERVATION_ID_SYMBOL)) {
+  if (shape.methods.get('issue')?.params.includes(RESERVATION_ID_SYMBOL) !== true) {
     add(
-      `連携 ${integration.id} の ${integration.adapter} に予約の行の id(${RESERVATION_ID_SYMBOL})の受け渡しがありません` +
+      `連携 ${integration.id} の ${integration.adapter} の issue が予約の行の id を ${RESERVATION_ID_SYMBOL} の引数で受けていません` +
         '(冪等キーも目印も、ジョブ id ではなく予約の行の id を外部へ渡す)',
       `issue / find / revoke が ${RESERVATION_ID_SYMBOL} を受け取り、${integration.idempotencySource === 'external_key' ? '冪等キー' : '外部の物の目印(名前・メタデータ・注記)'}に載せる`,
     );

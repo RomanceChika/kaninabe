@@ -13,7 +13,7 @@
  *   - (e)(f) 期限の算術(`B = timeout_ms + request_budget_ms`・`S = receive_ms + settle_ms`・`W = list_visibility_ms`。`external_key` は `W = 0`):
  *     `reconcile_after_ms > B` かつ `> B + S + W`・`expires_after_ms > reconcile_after_ms + interval_ms`・`external_key` なら `key_ttl_ms > expires_after_ms`。
  *     **境界は等号で落ちる**。呼び直しの窓が空(`reconcile_after_ms <= 2B + S + W`)でも違反にしない(掃除に任せる形として受け入れる)
- *   - (g) 結果の欄(`result_fields`)・`checked_field`・`released_field`・`inflight_field` を書ける人間のロールの規則が無いこと
+ *   - (g) 結果の欄・取り残しの記録の欄・期限の欄を書ける人間のロールの規則が無いこと、予約を作る action_spec の `input` に結果の欄・期限の欄が無いこと(`x9-writes.ts`)
  *   - (h) `scheduler: host` の掃除の job は、`cleanup.interval_ms` が cron 式の周期と食い違わないこと(それ以外は宣言の値を見る)
  *   - (i) `pending` の行で `reconcile_field` / `expires_field` が null にならないこと — **宣言(両方の列が実在し、`*_after_ms` が正の整数)は
  *     (a) と X0 が見る。実体の check 制約は生成される表の DDL が持つ**(data_table はここに渡さない)
@@ -21,13 +21,13 @@
  * 責任の分け方: X9 は宣言の接地であり、実行の順序の証明ではない。順序は 2 つの期限の大小として見て、実行時は掃除が守る。
  */
 
-import type { ActionSpec } from '../../model/trace/types.js';
 import type { Finding } from '../../kernel/finding.js';
 import { isUserSync } from '../../model/external/types.js';
 import { systemRoleId } from '../../model/role-hierarchy.js';
-import { isHumanRole, listEvents, type EventEntry } from '../../semantics/domain-index.js';
-import { report, type Ctx, type UserSyncInput } from './x9-ctx.js';
+import { listEvents, type EventEntry } from '../../semantics/domain-index.js';
+import { aggregateOf, columnOf, creatingActions, report, type Ctx, type UserSyncInput } from './x9-ctx.js';
 import { checkArithmetic, checkJobs } from './x9-timing.js';
+import { checkHumanWrites, checkInputFields } from './x9-writes.js';
 
 export { VERIFIER_ID, type UserSyncInput } from './x9-ctx.js';
 
@@ -48,14 +48,9 @@ export function verifyUserSync(input: UserSyncInput): Finding[] {
     checkJobs(ctx);
     checkArithmetic(ctx);
     checkHumanWrites(ctx);
+    checkInputFields(ctx);
   }
   return findings;
-}
-
-/** `{entity}.{列}` の列名を返す(entity が予約の entity でなければ null)。 */
-function columnOf(ctx: Ctx, ref: string): string | null {
-  const [entity = '', ...rest] = ref.split('.');
-  return entity === ctx.row.reservation.entity && rest.length > 0 ? rest.join('.') : null;
 }
 
 /** 予約の entity の欄名(entity が無ければ null)。 */
@@ -64,15 +59,6 @@ function entityFields(ctx: Ctx): readonly string[] | null {
   for (const [aggregate, specs] of ctx.input.domain.aggregates) {
     const spec = specs.entity;
     if (spec !== undefined && (spec.entity === entity || aggregate === entity)) return spec.fields.map((field) => field.name);
-  }
-  return null;
-}
-
-/** 予約の entity の集約名(無ければ null)。 */
-function aggregateOf(ctx: Ctx): string | null {
-  const { entity } = ctx.row.reservation;
-  for (const [aggregate, specs] of ctx.input.domain.aggregates) {
-    if (specs.entity !== undefined && (specs.entity.entity === entity || aggregate === entity)) return aggregate;
   }
   return null;
 }
@@ -162,11 +148,6 @@ function checkSystemOnly(ctx: Ctx): void {
   }
 }
 
-/** 予約を作る(この連携を `external` で指す)action_spec。 */
-function creatingActions(ctx: Ctx): readonly ActionSpec[] {
-  return (ctx.input.actions?.actions ?? []).filter((spec) => spec.external === ctx.row.id);
-}
-
 /** (b) owner_field は作成のとき実行者の欄から入る(action_spec の owner で宣言し、input に持たない)。 */
 function checkOwner(ctx: Ctx): void {
   const { ownerField } = ctx.row.reservation;
@@ -232,28 +213,4 @@ function checkUniqueness(ctx: Ctx): void {
 function confirmedState(ctx: Ctx): string {
   const entry = listEvents(ctx.input.domain).find((candidate) => candidate.id === ctx.row.reservation.confirm);
   return entry?.event.to ?? 'confirmed';
-}
-
-/** (g) 結果の欄と取り残しの記録の欄を書ける人間のロールの規則が無い。 */
-function checkHumanWrites(ctx: Ctx): void {
-  const aggregate = aggregateOf(ctx);
-  if (aggregate === null) return;
-  const r = ctx.row.reservation;
-  const guarded = new Map<string, string>();
-  for (const ref of [...r.resultFields, r.checkedField, r.releasedField, r.inflightField]) {
-    const column = columnOf(ctx, ref);
-    if (column !== null) guarded.set(column, ref);
-  }
-  const system = systemRoleId(ctx.input.domain.roles.roles);
-  for (const rule of ctx.input.domain.aggregates.get(aggregate)?.access?.writes ?? []) {
-    if (!isHumanRole(rule.by, system)) continue;
-    for (const column of rule.fields.filter((field) => guarded.has(field))) {
-      report(
-        ctx,
-        `${r.entity}.${column} を人間のロール ${rule.by} が書けます(access_spec の writes)。結果の欄・取り残しの記録の欄は system だけが書く`,
-        `${r.entity} の writes から ${rule.by} の ${column} を外す(生成された external の段と掃除だけが system として書く)`,
-        { column: `${r.entity}.${column}`, role: rule.by },
-      );
-    }
-  }
 }

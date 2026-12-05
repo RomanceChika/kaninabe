@@ -12,6 +12,8 @@ import ts from 'typescript';
 export interface AdapterMethod {
   /** 戻りの型注釈に現れる `kind: '…'` のリテラルの集合(型注釈が無い・読めないときは空)。 */
   readonly kinds: ReadonlySet<string>;
+  /** 仮引数の名前(分割代入など名前を持たないものは含まない)。 */
+  readonly params: readonly string[];
 }
 
 /** アダプタのソースの読み取り結果。 */
@@ -51,18 +53,19 @@ export function readAdapterShape(text: string): AdapterShape {
   const source = ts.createSourceFile('adapter.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const methods = new Map<string, AdapterMethod>();
   const identifiers = new Set<string>();
-  const addMethod = (name: string | null, type: ts.TypeNode | undefined): void => {
+  const addMethod = (name: string | null, type: ts.TypeNode | undefined, parameters: ts.NodeArray<ts.ParameterDeclaration>): void => {
     if (name === null || methods.has(name)) return;
     const kinds = new Set<string>();
     collectKinds(type, kinds);
-    methods.set(name, { kinds });
+    const params = parameters.flatMap((parameter) => (ts.isIdentifier(parameter.name) ? [parameter.name.text] : []));
+    methods.set(name, { kinds, params });
   };
   const visit = (node: ts.Node): void => {
     if (ts.isIdentifier(node)) identifiers.add(node.text);
-    if (ts.isMethodDeclaration(node) || ts.isMethodSignature(node)) addMethod(nameOf(node.name), node.type);
+    if (ts.isMethodDeclaration(node) || ts.isMethodSignature(node)) addMethod(nameOf(node.name), node.type, node.parameters);
     if (ts.isPropertyDeclaration(node) || ts.isPropertyAssignment(node)) {
       const value = node.initializer;
-      if (value !== undefined && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) addMethod(nameOf(node.name), value.type);
+      if (value !== undefined && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) addMethod(nameOf(node.name), value.type, value.parameters);
     }
     ts.forEachChild(node, visit);
   };

@@ -5,7 +5,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { CONTROL_CHARACTER_MESSAGE, hasForbiddenCharacter, textInput } from '../text-input';
+import { z } from 'zod';
+import { formOf } from '../form';
+import { CONTROL_CHARACTER_MESSAGE, codePointLength, hasForbiddenCharacter, maxCodePoints, textInput } from '../text-input';
 
 /** 拒む文字(入力 → 名前)。C0・DEL・C1 の端と、孤立した surrogate。 */
 const FORBIDDEN: ReadonlyArray<readonly [string, string]> = [
@@ -93,5 +95,59 @@ describe('textInput', () => {
     expect(textInput().optional().safeParse(undefined).success).toBe(true);
     // 制御文字は、trim が落とす位置(VT は空白として trim される)でも拒む(trim の前の生の値を見る)。
     expect(textInput().trim().safeParse('\u000b a').success).toBe(false);
+  });
+});
+
+describe('maxCodePoints(上限は code point で数える。表の char_length と同じ)', () => {
+  const schema = textInput().trim().check(maxCodePoints(3));
+
+  it('補助面の文字は 1 字と数える(UTF-16 では 2 の文字でも、3 字までは通る)', () => {
+    expect(codePointLength('\u{1F600}\u{1F600}\u{1F600}')).toBe(3);
+    expect(codePointLength('\ud800')).toBe(1);
+    expect(schema.safeParse('\u{1F600}\u{1F600}\u{1F600}').success).toBe(true);
+    expect(schema.safeParse('abc').success).toBe(true);
+  });
+
+  it('上限を 1 字でも超えれば too_big(zod の .max と同じ issue の種類)', () => {
+    const result = schema.safeParse('\u{1F600}abc');
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ code: 'too_big', origin: 'string', maximum: 3, inclusive: true });
+  });
+
+  it('上限の 2 倍を超える長さは、数えずに too_big(補助面の文字だけでも 2 倍を超えない)', () => {
+    expect(schema.safeParse('abcdefg').success).toBe(false);
+    expect(schema.safeParse('\u{1F600}'.repeat(3) + 'a').success).toBe(false);
+    expect(schema.safeParse('\u{1F600}'.repeat(3)).success).toBe(true);
+  });
+
+  it('trim の後ろの長さで判定する(前後の空白は数えない)', () => {
+    expect(schema.safeParse('  abc  ').success).toBe(true);
+  });
+});
+
+/**
+ * `max_length` の欄とフォームの口(`formOf`)の突き合わせ。決め: HTML の `maxlength` は UTF-16 の単位で数えるので、属性には**出さない**
+ * (出すと、補助面の文字を含む正当な入力をブラウザが入力の時点で止める)。上限は送信後の検証で `too_big` の指摘として欄に付いて返り、
+ * 画面は欄の下に出す。
+ */
+const form = formOf(z.object({ name: textInput().trim().min(1).check(maxCodePoints(3)) }));
+
+describe('max_length の欄とフォーム', () => {
+  it('HTML の maxlength 属性は出さない(UTF-16 の単位では、正当な入力を止めうる)', () => {
+    expect(form.fields.name.maxLength).toBeNull();
+  });
+
+  it('上限ちょうどは通り(補助面の文字は 1 字)、1 字超えると too_big の指摘が欄に付いて返る', () => {
+    const emoji = '\u{1F600}\u{1F600}\u{1F600}';
+    expect(form.parse({ name: emoji }).ok).toBe(true);
+    const over = form.parse({ name: `${emoji}a` });
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error).toMatchObject({ kind: 'invalid_input', issues: [{ field: 'name', code: 'too_big' }] });
+  });
+
+  it('1 欄だけの検証(parseField)でも、too_big の指摘は呼び出し側の欄に付く', () => {
+    const over = form.parseField('name', 'abcd');
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error).toMatchObject({ issues: [{ field: 'name', code: 'too_big' }] });
   });
 });

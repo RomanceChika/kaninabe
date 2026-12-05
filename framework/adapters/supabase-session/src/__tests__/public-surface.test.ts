@@ -80,7 +80,12 @@ export interface PublicSurface {
     SessionRpcNames: Root.SessionRpcNames;
     SessionSummary: Root.SessionSummary;
     CLEAR_SITE_DATA: typeof Root.CLEAR_SITE_DATA;
+    expireSession: typeof Root.expireSession;
+    failSignIn: typeof Root.failSignIn;
     signOut: typeof Root.signOut;
+    ExpireSessionConfig: Root.ExpireSessionConfig;
+    FailSignInConfig: Root.FailSignInConfig;
+    SessionExpiry: Root.SessionExpiry;
     SignOutConfig: Root.SignOutConfig;
     NO_STORE: typeof Root.NO_STORE;
     authRedirectOrigins: typeof Root.authRedirectOrigins;

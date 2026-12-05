@@ -226,6 +226,23 @@ describe('recordAuthEvent(認証の事象)', () => {
     }
   });
 
+  it('製品が自前の保証で止めたときは、不変条件の ID だけを載せる(形が合わない値は載せない)', () => {
+    const logger = fakeLogger();
+    recordAuthEvent(logger, { event: 'sign_in_callback_failed', actorId: ACTOR, decision: 'registration_refused', requestId: 'req-1', invariant: 'INV-MEMBER-001' });
+    expect(logger.records).toEqual([
+      { level: 'warn', security_event: 'sign_in_callback_failed', actor_id: ACTOR, decision: 'registration_refused', request_id: 'req-1', invariant: 'INV-MEMBER-001' },
+    ]);
+    const longest = `INV-${'A'.repeat(64)}`;
+    const edge = fakeLogger();
+    recordAuthEvent(edge, { event: 'sign_in_callback_failed', actorId: ACTOR, decision: 'x', requestId: null, invariant: longest });
+    expect(edge.records[0]?.invariant).toBe(longest);
+    for (const bad of ['', 'inv-member-001', 'INV-', 'INV-A B', 'INV-A\nB', `INV-${'A'.repeat(65)}`, 'member@example.com']) {
+      const rejected = fakeLogger();
+      recordAuthEvent(rejected, { event: 'sign_in_callback_failed', actorId: ACTOR, decision: 'x', requestId: null, invariant: bad });
+      expect(rejected.records[0], bad).not.toHaveProperty('invariant');
+    }
+  });
+
   it('目録の認証の事象は、このテストの表と過不足なく一致する(事象を足したら表にも足す)', () => {
     const listed = SECURITY_EVENTS.filter((entry) => entry.source === 'auth_route').map((entry) => entry.id);
     expect([...listed].sort()).toEqual(CASES.map((entry) => entry.event).sort());

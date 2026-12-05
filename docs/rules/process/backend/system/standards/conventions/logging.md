@@ -34,7 +34,7 @@ decisions: [ADR-0004]
 | `entity` | 集約名（`item` / `loan` / `hold`） | 生成テーブルの `machine` / `entity_spec` の名前 |
 | `entity_id` | 対象の識別子 | 操作の入力 |
 | `error_kind` | `invalid_input` / `guard_unsatisfied` / `forbidden` / `invariant_violated` | `ActionError` の 4 分類（ARCH-BE-0013） |
-| `invariant` | 不変条件ID（`INV-ITEM-102`） | `invariant_spec` の id（`ActionError.invariant`） |
+| `invariant` | 不変条件ID（`INV-ITEM-102`） | `invariant_spec` の id（`ActionError.invariant`）。認証の事象は、製品が自前の保証で止めたときに `recordAuthEvent` の `invariant`（`INV-` のあとに、先頭が大文字か数字で、大文字・数字・`-` の 1〜64 字が続く形だけ通る）で載せられる |
 | `security_event` | セキュリティの事象の ID（`authz_refused` ほか。下の「セキュリティの事象」の目録） | `@kaninabe/runtime/security-log` の `SECURITY_EVENTS`（目録の正） |
 | `refusal_code` | 拒否の細かい分類（`role_forbidden` / `mfa_required` / `invalid_input` / `state_conflict` / `guard_unsatisfied` / `invariant_violated` / `cross_origin`） | `ActionError` の分類と `forbidden` の `mfaRequired`・`guard_unsatisfied` の `blockedBy`（`security-log.ts` が写す） |
 | `decision` | 認証の結末（サインインの帰り道なら認証フロー仕様の決定表の**着地**、失敗なら固定のコード。トークン・メールアドレスは載せない） | 認証フロー仕様の `landings`（生成物 `SignInLanding`）／ `/login?error=` の固定のコード |

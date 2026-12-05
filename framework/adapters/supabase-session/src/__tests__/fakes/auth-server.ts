@@ -15,6 +15,8 @@ export interface FakeCall {
   readonly method: string;
   readonly path: string;
   readonly search: string;
+  /** `Authorization` ヘッダ(無ければ `null`。どのセッションの名義で叩いたかをテストが確かめる)。 */
+  readonly authorization: string | null;
 }
 
 /** 偽の認証基盤の答え方。 */
@@ -60,7 +62,8 @@ export function createFakeAuthServer(behavior: FakeAuthBehavior = {}): FakeAuthS
   const respond = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    calls.push({ method, path: url.pathname, search: url.search });
+    const authorization = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get('authorization');
+    calls.push({ method, path: url.pathname, search: url.search, authorization });
     if (url.pathname === '/auth/v1/token') return Promise.resolve(failures.shift()?.() ?? Response.json(refreshedSessionBody()));
     if (url.pathname === '/auth/v1/user') return Promise.resolve(Response.json(fakeUser()));
     if (url.pathname === '/auth/v1/logout') return Promise.resolve(new Response(null, { status: behavior.logoutStatus ?? 204 }));
@@ -76,10 +79,10 @@ export function createFakeAuthServer(behavior: FakeAuthBehavior = {}): FakeAuthS
  * @param refreshToken - 更新トークンの欄の値(壊れた形を作るテストが差し替える)
  * @returns cookie の値
  */
-export function sessionCookieValue(expiresInSeconds: number, refreshToken: unknown = 'old-refresh-token'): string {
+export function sessionCookieValue(expiresInSeconds: number, refreshToken: unknown = 'old-refresh-token', accessToken = 'old-access-token'): string {
   const now = Math.floor(Date.now() / 1000);
   const session = {
-    access_token: 'old-access-token',
+    access_token: accessToken,
     refresh_token: refreshToken,
     token_type: 'bearer',
     expires_in: 3600,

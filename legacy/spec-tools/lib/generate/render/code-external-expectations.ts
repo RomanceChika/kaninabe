@@ -45,6 +45,15 @@ function tableLiteral(catalog: ExternalCatalogSpec): LiteralValue {
   return table;
 }
 
+/**
+ * 値域の綴り。`reconcile`(`invocation: user_sync` の行だけが選べる。ADR-0025)は、その行がある製品にだけ出す —
+ * 既存の製品の生成物は 1 byte も動かない(`invocation` を書かない宣言は今のまま)。
+ */
+function idempotencySources(catalog: ExternalCatalogSpec): readonly string[] {
+  const used = catalog.integrations.some((integration) => integration.idempotencySource === 'reconcile');
+  return IDEMPOTENCY_SOURCES.filter((source) => source !== 'reconcile' || used);
+}
+
 /** 期待表のファイル全体を組み立てる。 */
 function renderFile(catalog: ExternalCatalogSpec): string {
   const ids = catalog.integrations.map((integration) => tsString(integration.id));
@@ -54,7 +63,7 @@ function renderFile(catalog: ExternalCatalogSpec): string {
     ...DEEP_FREEZE_HELPER,
     '',
     docComment(['二重反映を何が防ぐかの値域(カタログの語彙ではなく体系側の値域)。']),
-    `export type IdempotencySource = ${IDEMPOTENCY_SOURCES.map(tsString).join(' | ')};`,
+    `export type IdempotencySource = ${idempotencySources(catalog).map(tsString).join(' | ')};`,
     '',
     docComment(['連携 id の値域(カタログの integrations が正)。']),
     `export type ExternalIntegrationId = ${ids.length === 0 ? 'never' : ids.join(' | ')};`,

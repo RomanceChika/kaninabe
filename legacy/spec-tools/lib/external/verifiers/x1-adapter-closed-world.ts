@@ -11,6 +11,8 @@
  *       いずれかに分類される(どれでもないディレクトリ = 無宣言の外部連携 = エラー)
  *   (c) 各 `adapter_root` 配下の `.ts`(テスト・fake を除く)が、いずれかの連携の
  *       `adapter` に宣言されている(宣言の無いアダプタ = エラー)
+ *   (a') `invocation: user_sync` の行(ADR-0025)は、`port`(`issue`)と `reconcile_port`(`find` / `revoke`)の 2 つの IF の名前が
+ *       アダプタに現れ、どちらの冪等の根拠でも `find`(戻りが `found` / `absent` / `indeterminate` の 3 値)と `revoke` を持つ(構文木で読む)
  *   (d) 製品の木の全ファイルの値の import について、宣言した SDK のパッケージ(`sdk_packages` / 土台の `sdkPackages`)は
  *       その置き場か `client_ui` でしか引けず、基盤の層は宣言の無い外部パッケージを引けない(点検 9 回目 B9-4。
  *       本体は `../sdk-placement.ts`)
@@ -46,6 +48,8 @@ import { layoutScan } from '../../model/product/layout.js';
 import type { ProductLayout } from '../../model/product/layout.js';
 import type { ProductRoots } from '../../model/product/types.js';
 import { checkSdkPlacement } from '../sdk-placement.js';
+import { isUserSync, type UserSyncIntegrationDecl } from '../../model/external/types.js';
+import { FIND_KINDS, missingKinds, readAdapterShape, unitFor } from '../adapter-methods.js';
 
 /** この検証器の ID。 */
 export const VERIFIER_ID = 'X1';
@@ -126,7 +130,7 @@ export function adapterClosedWorldGaps(input: AdapterClosedWorldInput): readonly
   ];
 }
 
-/** (a) adapter パスの実在と、ファイル内の port 名の実在。 */
+/** (a) adapter パスの実在と、ファイル内の port 名の実在(user_sync の行は 2 つの IF と find / revoke も)。 */
 function checkAdapterImplementations(catalog: ExternalCatalogSpec, repoRoot: string): Finding[] {
   return catalog.integrations.flatMap((integration) => {
     const absolute = path.join(repoRoot, integration.adapter);
@@ -139,18 +143,58 @@ function checkAdapterImplementations(catalog: ExternalCatalogSpec, repoRoot: str
       });
       return [absentFor({ kind: 'catalog', id: EXTERNAL_CATALOG_ID }, missing)];
     }
-    if (!readText(absolute).includes(integration.port)) {
-      return [
-        x1({
-          message: `連携 ${integration.id} の実装 ${integration.adapter} に port ${integration.port} がありません`,
-          location: integration.location,
-          suggestion: `${integration.adapter} に ${integration.port} を実装するか、port を実際の型名に直す`,
-          counterexample: { integration: integration.id, port: integration.port },
-        }),
-      ];
+    const text = readText(absolute);
+    const findings: Finding[] = [];
+    // user_sync の行は port も実装(export した implements のクラス / ファクトリの戻りの型注釈)としてだけ数える。それ以外は字面で足りる
+    const lookup = isUserSync(integration) ? unitFor(readAdapterShape(text), integration.port) : null;
+    const portPresent = lookup === null ? text.includes(integration.port) : lookup.unit !== null || lookup.ambiguity !== null;
+    const portIssue = lookup?.ambiguity == null ? ` に port ${integration.port} がありません` : ` の port ${integration.port} の実装が曖昧です(${lookup.ambiguity})`;
+    if (!portPresent || lookup?.ambiguity != null) {
+      const suggestion = `${integration.adapter} に ${integration.port} を export した 1 つの単位(死んだクラスは export しない・ファクトリの return は 1 つ)で実装するか、port を実際の型名に直す`;
+      findings.push(x1({ message: `連携 ${integration.id} の実装 ${integration.adapter}${portIssue}`, location: integration.location, suggestion, counterexample: { integration: integration.id, port: integration.port } }));
     }
-    return [];
+    if (isUserSync(integration)) findings.push(...checkUserSyncAdapter(integration, text));
+    return findings;
   });
+}
+
+/** (a') user_sync の行のアダプタ: reconcile_port の名前・find(3 値)・revoke。 */
+function checkUserSyncAdapter(integration: UserSyncIntegrationDecl, text: string): Finding[] {
+  const findings: Finding[] = [];
+  const add = (message: string, suggestion: string): void => {
+    findings.push(x1({ message, location: integration.location, suggestion, counterexample: { integration: integration.id, adapter: integration.adapter } }));
+  };
+  const shape = readAdapterShape(text);
+  const { unit, ambiguity } = unitFor(shape, integration.reconcilePort);
+  if (ambiguity !== null) {
+    add(
+      `連携 ${integration.id} の実装 ${integration.adapter} の reconcile_port ${integration.reconcilePort} の実装が曖昧です(${ambiguity})`,
+      `${integration.reconcilePort} を実装する export した単位を 1 つにする(死んだクラスは export しない・ファクトリの return は 1 つのオブジェクトにする)`,
+    );
+    return findings;
+  }
+  if (unit === null) {
+    add(
+      `連携 ${integration.id} の実装 ${integration.adapter} に reconcile_port ${integration.reconcilePort} がありません(user_sync のアダプタは port と reconcile_port の 2 つの IF を実装する)`,
+      `${integration.adapter} に ${integration.reconcilePort}(find / revoke)を実装するか、reconcile_port を実際の型名に直す`,
+    );
+  }
+  const find = unit?.methods.get('find');
+  if (find === undefined) {
+    add(`連携 ${integration.id} の実装 ${integration.adapter} に find がありません(どの冪等の根拠でも掃除が外部を確かめる)`, `${integration.reconcilePort} の find を実装する`);
+  } else {
+    const missing = missingKinds(find, FIND_KINDS);
+    if (missing.length > 0) {
+      add(
+        `連携 ${integration.id} の ${integration.adapter} の find の戻りの型が found / absent / indeterminate の 3 値になっていません(不足: ${missing.join(' / ')})`,
+        "find の戻りの型注釈に { kind: 'found' } / { kind: 'absent' } / { kind: 'indeterminate' }(確かな不在を言えない・応答しない)をインラインで書く",
+      );
+    }
+  }
+  if (unit?.methods.has('revoke') !== true) {
+    add(`連携 ${integration.id} の実装 ${integration.adapter} に revoke がありません(閉じた予約の外部の物を取り消せない)`, `${integration.reconcilePort} の revoke を実装する(冪等)`);
+  }
+  return findings;
 }
 
 /** 集約名(entity_spec の entity / state machine 名)の集合。 */

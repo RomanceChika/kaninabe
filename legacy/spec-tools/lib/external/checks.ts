@@ -21,6 +21,9 @@ import { VERIFIER_ID as X5, verifyInboundGrounding, type InboundGroundingInput }
 import { VERIFIER_ID as X6, verifyRuntimeGrounding } from './verifiers/x6-runtime-grounding.js';
 import { VERIFIER_ID as X7, verifyNeutralize, type NeutralizeInput } from './verifiers/x7-neutralize.js';
 import { VERIFIER_ID as X8, verifyPaidEntry, type PaidEntryInput } from './verifiers/x8-paid-entry.js';
+import { VERIFIER_ID as X9, verifyUserSync, type UserSyncInput } from './verifiers/x9-user-sync.js';
+import { inputValue, unusableOf } from '../kernel/input-state.js';
+import type { JobCatalogSpec } from '../model/job/types.js';
 
 /** X1 に渡す入力(検査と、見ていないことの報告 `adapterClosedWorldGaps` が同じ入力を読む)。 */
 export function closedWorldInputOf(input: ExternalRunInput, catalog: ExternalCatalogSpec): AdapterClosedWorldInput {
@@ -50,6 +53,14 @@ export function paidEntryInputOf(input: ExternalRunInput, catalog: ExternalCatal
 /** X7 に渡す入力(検査と、見ていないことの報告 `neutralizeGaps` が同じ入力を読む)。 */
 export function neutralizeInputOf(input: ExternalRunInput, catalog: ExternalCatalogSpec): NeutralizeInput {
   return { domain: input.domain, catalog, repoRoot: input.repoRoot, roots: input.roots, actionSpecs: neutralizeActionsOf(input) };
+}
+
+/** X9 に渡す入力。action_spec が使えなければ owner_field の判定を、job_spec が阻害なら掃除の job の判定を出さない(未選択の job_spec は「job は無い」)。 */
+export function userSyncInputOf(input: ExternalRunInput, catalog: ExternalCatalogSpec): UserSyncInput {
+  const jobs: CatalogInput<JobCatalogSpec> = input.jobs ?? { state: 'blocked', reason: 'load-failed', findings: [] };
+  const actions = input.actionSpecs === undefined ? null : (inputValue(input.actionSpecs) ?? null);
+  const unusable = input.actionSpecs === undefined ? null : unusableOf(input.actionSpecs, 'action_spec');
+  return { catalog, domain: input.domain, actions, jobs, dataTables: input.dataTables, ...(unusable === null ? {} : { actionsUnusable: unusable }) };
 }
 
 /**
@@ -99,8 +110,19 @@ export function runExternalSteps(input: ExternalRunInput, catalog: ExternalCatal
   });
 }
 
+/**
+ * X9(同期の書き込みの接地。ADR-0025)の登録。**`EXTERNAL_STEPS` の外**に置く — 外部連携カタログのほかに job_spec と action_spec を読む段で、
+ * 実行口(`run.ts`)がカタログの読込済みを確かめたあとに回す(`readsCatalog` の段の入力の形は外部連携カタログだけ)。
+ */
+export const USER_SYNC_STEP = {
+  id: X9,
+  title: '同期の書き込みの接地(user_sync の予約・掃除・期限の算術・冪等の根拠。ADR-0025)',
+  run: (input: ExternalRunInput, catalog: ExternalCatalogSpec): Finding[] => verifyUserSync(userSyncInputOf(input, catalog)),
+} as const satisfies CheckEntry & { run(input: ExternalRunInput, catalog: ExternalCatalogSpec): Finding[] };
+
 /** X 群の全検査(ローダーの X0 を含む。全検査の表が読む)。 */
 export const EXTERNAL_CHECKS: readonly CheckEntry[] = [
   { id: X0_VERIFIER_ID, title: 'external_spec のスキーマ適合(ローダーが実施)' },
   ...EXTERNAL_STEPS,
+  { id: USER_SYNC_STEP.id, title: USER_SYNC_STEP.title },
 ];

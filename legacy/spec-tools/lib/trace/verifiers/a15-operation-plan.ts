@@ -40,6 +40,7 @@ import { dataTablesGap, dataTablesOf, jobModelOf, jobsBlockedOf, jobsGaps, type 
 import type { ManualOperation } from '../../usecase/operation-plan.js';
 import { buildOperationPlans } from '../../usecase/operation-plan.js';
 import { specPath } from '../../model/product/paths.js';
+import { externalOperationFindings } from './a15-external.js';
 
 /**
  * A15: 単発の操作の実行計画が仕様から決まることを検証する。
@@ -61,8 +62,14 @@ export const operationPlanVerifier: PartialInputTraceVerifier = {
   runPartial: operationPlanRun,
 };
 
-/** 検査の本体(違反と、判定を出さなかった対象を返す)。 */
+/** 検査の本体(違反と、判定を出さなかった対象を返す)。`external` を宣言した操作の接地(ADR-0025)を足す。 */
 function operationPlanRun(input: TraceInput): PartialRun {
+  const planned = plannedRun(input);
+  return { ...planned, findings: [...planned.findings, ...externalOperationFindings(input)] };
+}
+
+/** 計画の導出の検査(`external` の接地を除く)。 */
+function plannedRun(input: TraceInput): PartialRun {
   // テーブル仕様が使えない(未選択・阻害)と接地そのものができない。**黙って通らず**、見ていないことを報告する
   // (未選択は「定型 RPC の引数が接地できるか」を見ていない = 採っていない製品の事実ではなく、検査の範囲の縮み)。
   const dataTables = dataTablesOf(input);
@@ -86,13 +93,18 @@ function operationPlanRun(input: TraceInput): PartialRun {
   return {
     findings: [
       ...[...byOp.entries()].map(([op, messages]) => finding(input, op, messages)),
-      ...built.manual.filter((entry) => entry.derivable).map((entry) => needlessRunnerFinding(input, entry)),
+      ...built.manual.filter((entry) => entry.derivable && !isExternalOperation(input, entry.op)).map((entry) => needlessRunnerFinding(input, entry)),
     ],
     gaps: jobsGaps(
       input,
       built.undecided.map((entry) => entry.op),
     ),
   };
+}
+
+/** `external` を宣言した操作か(`runner: manual` の指摘は A15 の external の拡張が文面を持つ)。 */
+function isExternalOperation(input: TraceInput, op: string): boolean {
+  return input.actions.actions.some((candidate) => candidate.handles.raw === op && candidate.external !== undefined);
 }
 
 /**

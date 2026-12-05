@@ -235,8 +235,8 @@ describe('製品の木の中に kaninabe の写し(自分の product.md を持�
 
     const verified = run('verify-docs.ts', tree.inner, root);
     expect(verified.status, verified.stdout + verified.stderr).toBe(0);
-    // 外側の題材(library)は集約 6 件、内側の写し(stores)は 11 件。件数で「どちらの仕様を読んだか」を固定する。
-    expect(verified.stdout).toContain('集約 6 件');
+    // 外側の題材(library)は集約 8 件、内側の写し(stores)は 11 件。件数で「どちらの仕様を読んだか」を固定する。
+    expect(verified.stdout).toContain('集約 8 件');
 
     const generated = run('generate-docs.ts', tree.inner, root);
     expect(generated.status, generated.stdout + generated.stderr).toBe(0);

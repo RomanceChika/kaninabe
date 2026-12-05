@@ -132,7 +132,7 @@ describe('キーが無い generate', () => {
       expect(summaryLines(plainRun.stdout)).toEqual([]);
       expect(`${plainRun.stdout}${plainRun.stderr}`).not.toContain('範囲');
 
-      const owners = ['hold-cancel-action', 'hold-collect-action', 'hold-create-action', 'hold-prepare-action', 'item-create-action', 'item-lend-action', 'item-report_lost-action', 'item-shelve-action', 'loan-check_out-action', 'loan-create-action', 'loan-report_overdue-action', 'loan-return_item-action', 'screen-item-list', 'screen-item-detail', 'screen-mfa', 'screen-desk', 'screen-desk-holds', 'screen-my-library', 'usecase-borrow-self', 'usecase-hold-and-collect', 'table-branches', 'table-cards', 'table-holds', 'table-items', 'table-loans', 'table-patrons', 'guarantee-catalog', 'job-catalog', 'auth-flow'];
+      const owners = ['hold-cancel-action', 'hold-collect-action', 'hold-create-action', 'hold-prepare-action', 'item-create-action', 'item-lend-action', 'item-report_lost-action', 'item-shelve-action', 'loan-check_out-action', 'loan-create-action', 'loan-report_overdue-action', 'loan-return_item-action', 'locker_tag-create-action', 'room_pass-create-action', 'screen-item-list', 'screen-item-detail', 'screen-mfa', 'screen-desk', 'screen-desk-holds', 'screen-my-library', 'usecase-borrow-self', 'usecase-hold-and-collect', 'table-branches', 'table-cards', 'table-holds', 'table-items', 'table-loans', 'table-locker_tags', 'table-patrons', 'table-room_passes', 'guarantee-catalog', 'job-catalog', 'config-catalog', 'external-catalog', 'auth-flow'];
       const probe = tree('scope-all', owners);
       const listedRun = generate(probe);
       expect(listedRun.status, listedRun.stderr).toBe(0);
@@ -146,7 +146,7 @@ describe('キーが無い generate', () => {
       expect(table(plain).declared).toBe(false);
       expect(table(plain).inScopeTables).toContain('domain_events');
       expect(table(probe).declared).toBe(true);
-      expect(table(probe).inScopeTables).toEqual(['branches', 'cards', 'holds', 'items', 'loans', 'patrons']);
+      expect(table(probe).inScopeTables).toEqual(['branches', 'cards', 'holds', 'items', 'loans', 'locker_tags', 'patrons', 'room_passes']);
       expect(Object.keys(table(probe).functions)).toEqual(Object.keys(table(plain).functions));
       // 行の差は要約の 1 行だけ
       const strip = (text: string): string => text.split('\n').filter((line) => !line.startsWith('生成の範囲:')).join('\n');

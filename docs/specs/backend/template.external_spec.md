@@ -40,6 +40,55 @@ integrations:                        # 外部連携の全数
     #   max_body_bytes: { "/api/{...}": 262144 }   # endpoints の全部に必須(口ごとの本文の上限。バイト)
     #   quota: { source: "{config の id}", per: 1 day, key: actor }   # source の代わりに max: n も書ける
     summary: "{何をする連携かを 1 行で}"
+  # --- 同期の外部書き込み(invocation: user_sync。利用者の操作の中で外部に物を作り、結果を同じ応答で返す) ---
+  # 下の軸は全部必須。省略(= outbox)なら上の行の形のまま。操作側は action_spec の `external: {連携 ID}`、
+  # 掃除の job_spec の行 2 本は製品が書く(予約の行を取る処理・外部の呼び出し・掃除の本体は生成物)
+  # - id: "{連携 ID}"
+  #   service: "{vocabulary.service の id}"
+  #   direction: outbound
+  #   effect: write
+  #   invocation: user_sync            # outbox(既定) | user_sync
+  #   port: "{issue の IF 名}"          # 例: RoomPassIssuer。その操作の生成された実行からだけ呼ばれる
+  #   reconcile_port: "{find / revoke の IF 名}"   # 例: RoomPassReconciler。掃除の配線と遅れた確定の取り消しからだけ呼ばれる。どちらの方式でも必須
+  #   adapter: "app/src/infrastructure/{service}/{file}.ts"   # port と reconcile_port の両方を実装する(X1)
+  #   config: ["{config カタログの id}"]
+  #   degrade: refuse
+  #   timeout_ms: 4000
+  #   retry: none                      # user_sync は none 固定(再試行は利用者の再操作)
+  #   idempotency: "{冪等キーの作り方 または 目印の載せ方}"
+  #   idempotency_source: external_key # external_key(外部が冪等キーを受ける) | reconcile(受けない。目印で突き合わせる)
+  #   reservation:                     # 予約の行(ドメインの entity)。confirm / fail / expire / recover は by: [system]・from: pending だけ
+  #     entity: "{予約の entity}"       # 業務キーの uniqueness(where は pending と confirmed に絞る)が二重を止める(X9)
+  #     owner_field: "{entity}.{欄}"    # 作成のとき実行者の欄から入る
+  #     pending: "{state 名}"
+  #     confirm: "{machine}.{event}"
+  #     fail: "{machine}.{event}"
+  #     expire: "{machine}.{event}"
+  #     recover: "{machine}.{event}"
+  #     reconcile_field: "{entity}.{欄}"   # 回収の期限。reconcile_after_ms から入る
+  #     checked_field: "{entity}.{欄}"     # 不在が確かめられた時刻(system だけが書く)
+  #     released_field: "{entity}.{欄}"    # 外部の物の片づけが済んだ時刻(生成された external の段と掃除だけが書く)
+  #     inflight_field: "{entity}.{欄}"    # 呼び出しの世代と同時 1 つの鍵。最初の呼び出しは作成の書き込み自体が now + B で入れる(inflight_after_ms は無い)。呼び直しは take_generation(生成された external の段だけが書く)
+  #     expires_field: "{entity}.{欄}"     # 期限切れの期限。expires_after_ms から入る
+  #     result_fields: ["{entity}.{結果の欄}"]   # 確定が書く結果の列(system 専用 writes)
+  #     reconcile_after_ms: 120000     # > timeout_ms + request_budget_ms、かつ > B + S + W(下の contract)
+  #     expires_after_ms: 300000       # > reconcile_after_ms + cleanup.interval_ms
+  #     request_budget_ms: 30000       # 実行基盤が 1 回のリクエストに許す最長の時間(検証器の外の宣言。ハンドブックに値が出る)
+  #   cleanup:
+  #     reconcile_job: "{job_spec の行の id}"   # fires: {recover}・due_from: {entity}.{reconcile_field}
+  #     expire_job: "{job_spec の行の id}"      # fires: {expire}・due_from: {entity}.{expires_field}
+  #     interval_ms: 60000
+  #   contract:                        # 外部の実際の約束。宣言できない外部は user_sync を使えない
+  #     receive_ms: 5000               # 呼び出しの開始から外部が受け取るまでの最長(S = receive_ms + settle_ms)
+  #     settle_ms: 10000               # 受け取ってから反映か取りやめまでの最長
+  #     key_ttl_ms: 86400000           # external_key だけ・必須。> expires_after_ms
+  #     # list_visibility_ms: 30000    # reconcile だけ・必須。作られた物が一覧に見えるまでの最長(W)
+  #   sends:
+  #     fields: ["{entity}.{field}"]
+  #     neutralize: [control_chars]
+  #   summary: "{何を発行する連携かを 1 行で}"
+  #   # reconcile の variant は idempotency_source: reconcile にして、key_ttl_ms の代わりに list_visibility_ms を書く。
+  #   # アダプタは予約の行の id を外部の物の目印(名前・メタデータ・注記)に載せる。目印を載せられない外部は user_sync を使えない
   # --- 受け取る側(direction: inbound)。下の軸は全部必須で、timeout_ms は書けない ---
   # - id: "{連携 ID}"
   #   service: "{vocabulary.service の id}"
@@ -102,6 +151,7 @@ test_cases: []                       # 任意。書けば X4 が @tc と突合�
   `handler` の中だけにあること・`meter` の RPC が役を DB の行で確かめて原子的に消費することは X8 が見る。受信の行・
   `endpoints` の無い行には書けない(R5-8)。
 - `effect: write` の行は `idempotency` が必須(X0)。
+- **`invocation: user_sync`**(同期の外部書き込み)は 5 つの条件がひと組で必須(`reservation` / `cleanup` / `contract` / `reconcile_port` / `retry: none` / `idempotency_source` が `external_key` か `reconcile`)。X0・X9 が見る。条件と不等式の正は external-spec-writing.md §同期の書き込み。`outbox`(既定)に戻せば従来の形。
 - 送る行(`direction: outbound`)は `sends.neutralize`(部品の宣言)か `sends.neutralize_none`(理由)を必ず書く。宣言した部品をアダプタが `@kaninabe/runtime/neutralize` から呼ぶ(X7)。
 - `sends.fields` は `{entity}.{field}` の形で entity_spec に実在するフィールドを指す(X3)。
   生成した文面・要約など実在するフィールドに接地できない情報は `sends.text` に書く。

@@ -26,8 +26,7 @@ afterAll(cleanupTemps);
 
 const JOBS = 'docs/specs/backend/jobs.md';
 const JOBS_CHAPTER = 'docs/book/jobs.html';
-/** jobs 以外の、持ち主の章がある未選択の種類の例(題材は config を採っていない)。 */
-const CONFIG_CHAPTER = 'docs/book/config.html';
+// 題材 library は config も external も採っているので、未選択の章の例は jobs だけである(config の章は実行で生成される)。
 
 /** 本物のハンドブックに見立てるファイルの本文(製品の book の根に置く)。 */
 const REAL_README = '本物のハンドブックの README(別名越しに書き換えられてはならない)\n';
@@ -67,7 +66,6 @@ function runUnselected(): Unselected {
   const staleOut = temp('unselected-stale-out');
   mkdirSync(path.join(staleOut, 'docs/book'), { recursive: true });
   writeFileSync(path.join(staleOut, JOBS_CHAPTER), '前回の生成の jobs の章\n');
-  writeFileSync(path.join(staleOut, CONFIG_CHAPTER), '前回の生成の config の章\n');
   const stale = runBook(root, '--out', staleOut);
   return { root, clean, cleanOut, withoutFileOut, stale, staleOut };
 }
@@ -166,14 +164,12 @@ describe('P2-1: 未選択の種類の章を生成しない(有効な仕様ファ
     expect(clean.stderr).not.toContain('標識の置き場エラー');
   });
 
-  it('出力先に前回の未選択の種類の章(jobs・config)が残っていれば、名指しして終了コードは 0 でない(自動では消さない)', () => {
+  it('出力先に前回の未選択の種類の章(jobs)が残っていれば、名指しして終了コードは 0 でない(自動では消さない)', () => {
     const { stale, staleOut } = unselected;
     expect(stale.status).toBe(1);
-    expect(staleLine(stale.stderr)).toBe(`古い章が残っている(この実行では生成していない): ${CONFIG_CHAPTER} / ${JOBS_CHAPTER}`);
+    expect(staleLine(stale.stderr)).toBe(`古い章が残っている(この実行では生成していない): ${JOBS_CHAPTER}`);
     expect(stale.stdout).toContain('jobs: 未実施 — ');
-    expect(stale.stdout).toContain('config: 未実施 — ');
     expect(read(staleOut, JOBS_CHAPTER)).toBe('前回の生成の jobs の章\n');
-    expect(read(staleOut, CONFIG_CHAPTER)).toBe('前回の生成の config の章\n');
   });
 });
 

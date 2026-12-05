@@ -135,7 +135,7 @@ describe('DB の宣言を持たない題材(data_table も surface も無い)', 
   });
 
   it('出力: 入力の状態は、採っていない種類を未実施と言い、阻害は 1 件も出さない(採った種類はすべて読めている)', () => {
-    expect(inputHeads(run.entry.stdout)).toEqual(['data_tables: 未実施', 'config: 未実施', 'external: 未実施', 'ux_principles: 未実施']);
+    expect(inputHeads(run.entry.stdout)).toEqual(['data_tables: 未実施', 'ux_principles: 未実施']);
     expect(run.entry.stdout).not.toContain(': 阻害 — ');
   });
 

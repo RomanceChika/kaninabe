@@ -52,6 +52,8 @@ export function actionSpec(init: {
   runner?: { reason: string };
   /** 作成の持ち主の欄(`owner: {entity}.{field}`。作成者で埋める欄の明示)。 */
   owner?: string;
+  /** 同期の外部書き込みの連携 id(`external: {連携 id}`。ADR-0025)。 */
+  external?: string;
 }): ActionSpec {
   const [machine = '', event = ''] = init.handles.split('.');
   const relPath = init.relPath ?? `${machine}/${event}.md`;
@@ -86,6 +88,7 @@ export function actionSpec(init: {
           const [entity = '', field = ''] = (init.owner ?? '').split('.');
           return { owner: { raw: init.owner ?? '', entity, field, location: { file, pointer: 'owner' } } };
         })()),
+    ...(init.external === undefined ? {} : { external: init.external }),
     ...(init.runner === undefined
       ? {}
       : { runner: { kind: 'manual' as const, reason: init.runner.reason, location: { file, pointer: 'runner' } } }),

@@ -44,7 +44,7 @@ afterAll(cleanupTemps);
 const JOBS = 'docs/specs/backend/jobs.md';
 const JOBS_CHAPTER = 'docs/book/jobs.html';
 /** library が採っていない種類(`uses` に無く、置き場にも無い)の章。 */
-const CONFIG_CHAPTER = 'docs/book/config.html';
+const UX_CHAPTER = 'docs/book/ux-principles.html';
 const QUERY_DROPPED = 'docs/specs/backend/queries/item/item_list.md';
 const ONE_LINE_WARNING = '警告: この入口の出力は generate のハンドブックと別物なのでコミットしない(本物は npm run generate が出す)。全群の検証は回さない(V 群の error だけで止める)ので、仕様の誤りは npm run verify で見る';
 
@@ -93,7 +93,7 @@ interface Overlaid {
 
 /**
  * 重ねた写し: jobs を採ったまま jobs.md を消す(阻害・置き場に無い)+ query_spec を 1 枚読めなくする(阻害・仕様を落とした)+
- * usecases の仕様を 0 枚にする(読めて 0 件 = 実行)。library は config を採っていない(未実施)。実装・migration・仕様・book の外の見張りも置く。
+ * usecases の仕様を 0 枚にする(読めて 0 件 = 実行)。library は ux_principles を採っていない(未実施)。実装・migration・仕様・book の外の見張りも置く。
  */
 function runOverlaid(): Overlaid {
   const root = copiedSample('overlaid');
@@ -112,11 +112,11 @@ function runOverlaid(): Overlaid {
   rmSync(path.join(out, 'docs/book/design.html'), { force: true });
   const third = runBook(root, '--out', out);
 
-  // 古い章: 止めた章(jobs。阻害)と、採っていない種類の章(config)が、書き込み先に前回の生成で残っている。
+  // 古い章: 止めた章(jobs。阻害)と、採っていない種類の章(ux_principles)が、書き込み先に前回の生成で残っている。
   const staleOut = temp('overlaid-stale-out');
   mkdirSync(path.join(staleOut, 'docs/book'), { recursive: true });
   writeFileSync(path.join(staleOut, JOBS_CHAPTER), '前回の生成の jobs の章\n');
-  writeFileSync(path.join(staleOut, CONFIG_CHAPTER), '前回の生成の config の章\n');
+  writeFileSync(path.join(staleOut, UX_CHAPTER), '前回の生成の ux_principles の章\n');
   const stale = runBook(root, '--out', staleOut);
 
   // 書き先の止まり方(どれも読み込みの前に止まるので、製品の木も書き込み先も変わらない)。
@@ -152,15 +152,15 @@ describe('入力の状態(P2): 採ったのに使えない種類を「材料の�
     for (const file of ['index.html', 'auth.html', 'notifications.html', 'actions.html', 'review-guide.html']) {
       expect(existsSync(path.join(out, 'docs/book', file)), file).toBe(true);
     }
-    expect(blockedHeads(first.stdout), '採っていない config・読めて 0 件の usecases は阻害にならない').toEqual(['jobs: 阻害', 'queries: 阻害']);
+    expect(blockedHeads(first.stdout), '採っていない ux_principles・読めて 0 件の usecases は阻害にならない').toEqual(['jobs: 阻害', 'queries: 阻害']);
     expect(first.stdout.split('この種類を材料にする章は生成していない').length - 1, '章を止めたのは jobs の 1 本だけ').toBe(1);
     expect(first.stdout).toContain('止めていない章がこの種類を読む箇所は、読めた分だけ(読めなければ無い前提)で出ている');
   });
 
-  it('採っていない種類(config。uses に無く、仕様も無い)は阻害ではなく未実施で、章は出ない', () => {
+  it('採っていない種類(ux_principles。uses に無く、仕様も無い)は阻害ではなく未実施で、章は出ない', () => {
     const { first, out } = overlaid;
-    expect(inputLine(first.stdout, 'config')).toContain('config: 未実施 — 製品が config を採っていない(product.md の uses に無い)');
-    expect(existsSync(path.join(out, CONFIG_CHAPTER))).toBe(false);
+    expect(inputLine(first.stdout, 'ux_principles')).toContain('ux_principles: 未実施 — 製品が ux_principles を採っていない(product.md の uses に無い)');
+    expect(existsSync(path.join(out, UX_CHAPTER))).toBe(false);
   });
 
   it('読めて 0 件の種類(採っているが仕様が 1 枚も無い usecases)は実行であり、入力の状態の行を出さない', () => {
@@ -247,16 +247,16 @@ describe('古い章が残る経路: 止めた章・採っていない種類の�
     expect(stale.stdout).toContain('jobs: 阻害 — ');
   });
 
-  it('採っていない種類(config)の章も、前回のものが残っていれば同じに名指す', () => {
+  it('採っていない種類(ux_principles)の章も、前回のものが残っていれば同じに名指す', () => {
     const { stale } = overlaid;
-    expect(staleLine(stale.stderr)).toBe(`古い章が残っている(この実行では生成していない): ${CONFIG_CHAPTER} / ${JOBS_CHAPTER}`);
-    expect(stale.stdout).toContain('config: 未実施 — ');
+    expect(staleLine(stale.stderr)).toBe(`古い章が残っている(この実行では生成していない): ${JOBS_CHAPTER} / ${UX_CHAPTER}`);
+    expect(stale.stdout).toContain('ux_principles: 未実施 — ');
   });
 
   it('自動では消さない(前回の章は 1 バイトも変わらず残り、新しく書き直されもしない)', () => {
     const { staleOut } = overlaid;
     expect(read(staleOut, JOBS_CHAPTER)).toBe('前回の生成の jobs の章\n');
-    expect(read(staleOut, CONFIG_CHAPTER)).toBe('前回の生成の config の章\n');
+    expect(read(staleOut, UX_CHAPTER)).toBe('前回の生成の ux_principles の章\n');
   });
 });
 

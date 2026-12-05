@@ -19,7 +19,8 @@
  *   (d) cleanup の 2 つの job が実在し、fires が recover / expire・due_from が reconcile_field / expires_field
  *   (e) reconcile_after_ms > timeout_ms + request_budget_ms ・ expires_after_ms > reconcile_after_ms + interval_ms
  *   (f) reconcile_after_ms > B + S + W(external_key は W = 0)・external_key なら key_ttl_ms > expires_after_ms
- *   (g) 結果の欄・checked/released/inflight を書ける人間のロールの規則が無い
+ *   (g) 結果の欄・checked/released/inflight と期限の欄(reconcile/expires/inflight)を書ける人間のロールの writes の規則が無い・
+ *       予約を作る action_spec の input に結果の欄(result_fields)・期限の欄が無い(利用者が結果や期限を偽れない)
  *   (h) scheduler: host なら cleanup.interval_ms が cron 式と食い違わない(それ以外は宣言の値を見る)
  *   (i) pending の行で reconcile_field / expires_field が null にならない — **X9 は宣言(両方の列が予約の entity に実在し、
  *       `*_after_ms` が正の整数であること = (a) と X0)を見る。実体の check 制約は生成される表の DDL が持つ**ので、
@@ -328,8 +329,17 @@ describe('X9 (d): 掃除の 2 本の job', () => {
 
 describe('X9 (e)(f): 期限の順序の算術(境界は等号で落ちる)', () => {
   // external_key: B = 4000 + 30000 = 34000、S = 5000 + 10000 = 15000、W = 0 → B + S + W = 49000
+  // (e) の等号は B + S + W > B なので (f) も同時に落ちる(算術上 (f) が (e) を含む)。(e) を取り出すには、(e) が名指す語
+  // (timeout_ms と request_budget_ms)で見分ける。(f) だけが落ちる 49000 の側では (e) の指摘が出ないことで、逆向きを固定する。
   it('(e) reconcile_after_ms が B = timeout_ms + request_budget_ms と等しければエラー(超えなければならない)', () => {
-    expect(mentions(run({ row: { reservation: { reconcileAfterMs: 34000 } } }), 'reconcile_after_ms')).toBe(true);
+    expect(mentions(run({ row: { reservation: { reconcileAfterMs: 34000 } } }), 'reconcile_after_ms', 'timeout_ms', 'request_budget_ms')).toBe(true);
+  });
+
+  it('(e) B を超えて (f) の B + S + W だけを割る値(34001)では、(e) の指摘は出ない', () => {
+    const findings = run({ row: { reservation: { reconcileAfterMs: 34001 } } });
+
+    expect(mentions(findings, 'reconcile_after_ms')).toBe(true);
+    expect(mentions(findings, 'timeout_ms', 'request_budget_ms')).toBe(false);
   });
 
   it('(f) external_key: reconcile_after_ms が B + S + W = 49000 と等しければエラー、49001 なら通る', () => {
@@ -418,6 +428,39 @@ describe('X9 (g): 結果の欄と取り残しの記録の欄を書ける人間�
 
   it('予約を作る作成の規則だけが人間のロールを持てる(creates の patron は違反にしない)', () => {
     expect(run({ domain: domain({ creates: [createRule('patron')] }) })).toEqual([]);
+  });
+
+  it.each(['reconcile_at', 'expires_at', 'inflight_until'])('人間のロールの writes に期限の欄 %s があればエラー(期限を利用者が動かせる)', (column) => {
+    const writes = [writeRule('system', ['code', 'checked_at', 'released_at', 'inflight_until']), writeRule('patron', [column])];
+
+    expect(mentions(run({ domain: domain({ writes }) }), column)).toBe(true);
+  });
+
+  it('予約と無関係の欄(room)を人間のロールが書けることは違反にしない', () => {
+    const writes = [writeRule('system', ['code', 'checked_at', 'released_at', 'inflight_until']), writeRule('librarian', ['room'])];
+
+    expect(run({ domain: domain({ writes }) })).toEqual([]);
+  });
+});
+
+describe('X9 (g): 予約を作る action_spec の input に結果の欄・期限の欄を持てない', () => {
+  it.each(['code', 'reconcile_at', 'expires_at', 'inflight_until'])('input に %s があればエラー(利用者が結果や期限を偽れる)', (column) => {
+    const findings = run({ actions: actions(createAction({ input: ['room_pass.room', `room_pass.${column}`] })) });
+
+    expect(mentions(findings, column, 'input')).toBe(true);
+  });
+
+  it('result_fields が複数なら、その全部が input の禁止の対象になる', () => {
+    const fields = [...FIELDS, field('url', { kind: 'string' })];
+    const writes = [writeRule('system', ['code', 'url', 'checked_at', 'released_at', 'inflight_until'])];
+    const row = { reservation: { resultFields: ['room_pass.code', 'room_pass.url'] } };
+    const findings = run({ row, domain: domain({ fields, writes }), actions: actions(createAction({ input: ['room_pass.room', 'room_pass.url'] })) });
+
+    expect(mentions(findings, 'url', 'input')).toBe(true);
+  });
+
+  it('input が業務の入力(room)だけなら通る', () => {
+    expect(run({ actions: actions(createAction({ input: ['room_pass.room'] })) })).toEqual([]);
   });
 });
 

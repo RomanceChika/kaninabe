@@ -68,7 +68,7 @@ integrations:                        # 外部連携の全数
   #     reconcile_field: "{entity}.{欄}"   # 回収の期限。reconcile_after_ms から入る
   #     checked_field: "{entity}.{欄}"     # 不在が確かめられた時刻(system だけが書く)
   #     released_field: "{entity}.{欄}"    # 外部の物の片づけが済んだ時刻(生成された external の段と掃除だけが書く)
-  #     inflight_field: "{entity}.{欄}"    # 呼び出しの世代と同時 1 つの鍵(生成された external の段だけが書く)
+  #     inflight_field: "{entity}.{欄}"    # 呼び出しの世代と同時 1 つの鍵。最初の呼び出しは作成の書き込み自体が now + B で入れる(inflight_after_ms は無い)。呼び直しは take_generation(生成された external の段だけが書く)
   #     expires_field: "{entity}.{欄}"     # 期限切れの期限。expires_after_ms から入る
   #     result_fields: ["{entity}.{結果の欄}"]   # 確定が書く結果の列(system 専用 writes)
   #     reconcile_after_ms: 120000     # > timeout_ms + request_budget_ms、かつ > B + S + W(下の contract)

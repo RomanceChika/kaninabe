@@ -34,10 +34,24 @@
  */
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { runSampleSystem } from './harness.js';
+import { runSampleSystem, verifySample } from './harness.js';
 import { expectMfaWired } from './mfa-expect.js';
 import { expectResultTables } from './results-expect.js';
 import type { SampleRun } from './harness.js';
+
+/**
+ * 生成された check の式(`(state <> 'pending'::text) OR ((a IS NOT NULL) AND (b IS NOT NULL))` の形)を、行(列名 → 値)を受けて
+ * 真偽を返す関数にする小さな評価器。扱うのは `<> 'literal'::text`・`IS NOT NULL`・AND・OR・括弧だけで、それ以外の字が残れば落とす。
+ */
+function checkEvaluator(sql: string): (row: Readonly<Record<string, unknown>>) => boolean {
+  const js = sql
+    .replace(/(\w+)\s*<>\s*'([^']*)'(?:::text)?/giu, "(v.$1 !== '$2')")
+    .replace(/(\w+)\s+IS\s+NOT\s+NULL/giu, '(v.$1 !== null)')
+    .replace(/\bAND\b/giu, '&&')
+    .replace(/\bOR\b/giu, '||');
+  if (!/^[\sv.\w()'!=&|]*$/u.test(js) || /\b(?:function|return|new|this)\b/u.test(js)) throw new Error(`評価できない check の式: ${sql}`);
+  return new Function('v', `return Boolean(${js});`) as (row: Readonly<Record<string, unknown>>) => boolean;
+}
 
 /** 生成物の代表(層ごとに 1 つずつ。ここが欠けたら写像そのものが動いていない)。 */
 const REPRESENTATIVE_FILES: readonly string[] = [
@@ -280,19 +294,36 @@ describe('サンプルシステム library(図書の貸出)を仕組みに通す
     expect(run.buckets.unclassified).toBe(0);
   });
 
-  it('ADR-0025: 予約の表の DDL は、pending の行で reconcile_at と expires_at が null にならない check 制約を持つ(X9 (i) の実体)', () => {
+  it('ADR-0025: 予約の表の check 制約の論理は、pending の行で reconcile_at と expires_at の片方でも null なら拒み、pending 以外は縛らない(X9 (i) の実体)', () => {
     // 走査(掃除)は期限の列で拾うので、null の pending の行は永久に残る。宣言を X9 が、実体をこの表の check 制約が見る。
-    const checks: Record<string, readonly string[]> = {
-      'supabase/migrations/20260911080010_ddl_room_passes.sql': ['reconcile_at', 'expires_at'],
-      'supabase/migrations/20260911080011_ddl_locker_tags.sql': ['reconcile_at', 'expires_at'],
-    };
-    for (const [file, columns] of Object.entries(checks)) {
+    // 字面ではなく**論理**を固定する: 生成された check の式を 4 通りの組(両方あり / 片方 null / 両方 null)で評価する。
+    const files = ['supabase/migrations/20260911080010_ddl_room_passes.sql', 'supabase/migrations/20260911080011_ddl_locker_tags.sql'];
+    for (const file of files) {
       const ddl = run.generatedFiles.get(file) ?? '';
-      const constraint = [...ddl.matchAll(/check\s*\(([\s\S]*?)\)\s*(?:,|;|\n)/giu)].map((match) => match[1] ?? '').find((body) => body.includes('pending'));
-      expect(constraint, file).toBeDefined();
-      for (const column of columns) expect(constraint, `${file}: ${column}`).toContain(column);
-      expect(constraint, file).toMatch(/is not null/iu);
+      const match = /add constraint \w+_pending_deadlines check \(([^;]*)\);/iu.exec(ddl);
+      expect(match, file).not.toBeNull();
+      const accepts = checkEvaluator(match?.[1] ?? '');
+      const row = (state: string, reconcile: boolean, expires: boolean) => ({ state, reconcile_at: reconcile ? 1 : null, expires_at: expires ? 1 : null });
+      expect(accepts(row('pending', true, true)), `${file}: 両方あれば通す`).toBe(true);
+      expect(accepts(row('pending', false, true)), `${file}: reconcile_at だけ null は拒む`).toBe(false);
+      expect(accepts(row('pending', true, false)), `${file}: expires_at だけ null は拒む`).toBe(false);
+      expect(accepts(row('pending', false, false)), `${file}: 両方 null は拒む`).toBe(false);
+      for (const state of ['confirmed', 'failed']) {
+        for (const [r, e] of [[true, true], [false, true], [true, false], [false, false]] as const) {
+          expect(accepts(row(state, r, e)), `${file}: ${state} は縛らない`).toBe(true);
+        }
+      }
     }
+  });
+
+  it('ADR-0025: 題材の宣言を 1 か所壊すと X9 が error を出す(X9 が verify に配線されている。reconcile_after_ms を B + S + W 以下にする)', async () => {
+    // room_pass_access: B + S + W = 34000 + 15000 + 0 = 49000。120000 を 49000(等号)に落とす。
+    const findings = await verifySample('library', {
+      'docs/specs/backend/external.md': (text: string): string => text.replace('reconcile_after_ms: 120000', 'reconcile_after_ms: 49000'),
+    });
+    const x9 = findings.filter((finding) => finding.verifier === 'X9' && finding.severity === 'error');
+    expect(x9.length).toBeGreaterThan(0);
+    expect((await verifySample('library')).filter((finding) => finding.verifier === 'X9')).toEqual([]);
   });
 
   it('generate: 結果表(元データと折り畳みの表)が生成される(束 ⑳-5b)', () => {

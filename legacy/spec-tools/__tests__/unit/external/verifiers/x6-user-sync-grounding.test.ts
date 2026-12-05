@@ -7,9 +7,14 @@
  *     (ジョブ id ではない)。`find` も持つ
  *   - `issue` の戻りが `rejected` / `unknown` を含む型(`kind` のリテラルの和)であること
  *
- * **アダプタの形の約束(テストが固定するもの)**: アダプタのソースは AST で読み、`issue` メソッドの戻り値の型注釈が
- * `kind: 'rejected'` と `kind: 'unknown'` のリテラルの両方を含む和型であること(`Promise<...>` の中で直に書く)。型の別名の
- * 解決はしない(同じファイルにインラインで書く)。コメントに書いてあるだけでは接地と認めない(他の X6 の段と同じ)。
+ * **アダプタの形の約束(テストが固定するもの)**: アダプタのソースは AST で読む。
+ *   - `issue` / `find` / `revoke` は予約の行の id を、port の署名の語 `reservationId` の引数で受ける。`issue` は**その引数を**
+ *     冪等キー(または目印)として外部へ渡す(`find` だけが `reservationId` を持っていても、`issue` がジョブ id などを
+ *     キーにしていれば接地と認めない。識別子がファイルのどこかに出ていることでは足りない)
+ *   - `issue` メソッドの戻り値の型注釈が `kind: 'rejected'` と `kind: 'unknown'` のリテラルの両方を含む和型であること
+ *     (`Promise<...>` の中で直に書く。**型の別名は解決しない** — インラインで書く規約。標準にもそう書く)
+ *   - コメントに書いてあるだけでは接地と認めない(他の X6 の段と同じ)
+ * テストの照合は識別子(`reservationId` / `issue` / `find` / `revoke` / `rejected` / `unknown`)だけで、文言の他の語は固定しない。
  *
  * この検証器は実装のソースを読むので、一時ディレクトリに実ファイルを置く(x6-runtime-grounding.test.ts と同じ扱い)。
  */
@@ -44,6 +49,8 @@ function adapter(
     readonly find?: string | null;
     readonly revoke?: boolean;
     readonly keyArg?: string;
+    /** issue の第 1 引数の宣言(既定は keyArg)。find / revoke は常に reservationId を受ける。 */
+    readonly issueParams?: string;
   } = {},
 ): string {
   const keyArg = init.keyArg ?? 'reservationId';
@@ -52,7 +59,7 @@ function adapter(
   return [
     ...TIMEOUT_PART,
     'export class RoomPassAdapter implements RoomPassIssuer, RoomPassReconciler {',
-    `  async issue(${keyArg}: string, idempotencyKey: string)${issueReturn === null ? '' : `: ${issueReturn}`} { return send(${keyArg}, idempotencyKey); }`,
+    `  async issue(${init.issueParams ?? `${keyArg}: string, idempotencyKey: string`})${issueReturn === null ? '' : `: ${issueReturn}`} { return send(${init.issueParams === undefined ? `${keyArg}, ` : ''}idempotencyKey); }`,
     ...(findReturn === 'none' ? [] : [`  async find(reservationId: string)${findReturn === null ? '' : `: ${findReturn}`} { return lookup(reservationId); }`]),
     ...(init.revoke === false ? [] : ['  async revoke(reservationId: string): Promise<void> { await cancel(reservationId); }']),
     '}',
@@ -92,10 +99,22 @@ describe('X6(c): user_sync の external_key — 予約の行の id を冪等キ�
     expect(messages()).toEqual([]);
   });
 
-  it('予約の行の id(reservationId)が出てこなければエラー(ジョブ id などを冪等キーにしている)', () => {
-    writeAdapter(adapter({ keyArg: 'jobId' }).replaceAll('reservationId', 'jobId'));
+  it('issue がジョブ id をキーに受けていればエラー(find が reservationId を持っていても接地と認めない)', () => {
+    writeAdapter(adapter({ keyArg: 'jobId' }));
 
-    expect(messages().some((m) => m.includes('予約の行の id'))).toBe(true);
+    expect(messages().some((m) => m.includes('reservationId'))).toBe(true);
+  });
+
+  it('issue が予約の行の id を受けていなければエラー(冪等キーの引数だけで、行の id が無い)', () => {
+    writeAdapter(adapter({ issueParams: 'idempotencyKey: string' }));
+
+    expect(messages().some((m) => m.includes('reservationId'))).toBe(true);
+  });
+
+  it('reservationId がコメントや文字列にだけ出ていても接地と認めない', () => {
+    writeAdapter(`// issue は reservationId を受ける\n${adapter({ keyArg: 'jobId' })}\nexport const NOTE = 'reservationId';`);
+
+    expect(messages().some((m) => m.includes('reservationId'))).toBe(true);
   });
 
   it('find が無ければエラー(external_key の行も find を持つ。掃除が行の id で問い合わせる)', () => {
@@ -124,10 +143,10 @@ describe('X6(c): reconcile — reconcile_port が find と revoke を持つ', ()
     expect(messages({ idempotencySource: 'reconcile' }).some((m) => m.includes('find'))).toBe(true);
   });
 
-  it('目印に載せる予約の行の id(reservationId)が出てこなければエラー', () => {
-    writeAdapter(adapter().replaceAll('reservationId', 'ticketId'));
+  it('目印に載せる予約の行の id(reservationId)を issue が受けていなければエラー', () => {
+    writeAdapter(adapter({ keyArg: 'ticketId' }));
 
-    expect(messages({ idempotencySource: 'reconcile' }).some((m) => m.includes('予約の行の id'))).toBe(true);
+    expect(messages({ idempotencySource: 'reconcile' }).some((m) => m.includes('reservationId'))).toBe(true);
   });
 });
 

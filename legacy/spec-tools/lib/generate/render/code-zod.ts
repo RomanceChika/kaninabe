@@ -21,7 +21,7 @@ import {
 } from '../../model/types.js';
 import type { DocGenerator, GeneratedSection, GenerateContext } from '../../gen-kit/generator.js';
 import { generatedFile, docComment, generatedHeader, toCamelCase, toPascalCase } from '../../gen-kit/code-emit.js';
-import { fieldSchemaExpr, hasTextField, type Absence, type StatesByMachine } from './code-zod-field.js';
+import { fieldSchemaExpr, hasMaxLength, hasTextField, type Absence, type StatesByMachine } from './code-zod-field.js';
 
 /**
  * 各集約の entity_spec から zod スキーマファイルを生成するジェネレーター。
@@ -68,7 +68,7 @@ function renderSchemaFile(entity: EntitySpec, states: StatesByMachine): string {
     generatedHeader([entity.location.file]),
     '',
     "import { z } from 'zod';",
-    ...(hasTextField(entity.fields) ? ["import { textInput } from '@kaninabe/runtime/text-input';"] : []),
+    ...(hasTextField(entity.fields) ? [`import { ${hasMaxLength(entity.fields) ? 'maxCodePoints, textInput' : 'textInput'} } from '@kaninabe/runtime/text-input';`] : []),
     '',
     docComment([
       `${entity.entity} の 1 行(永続化された全フィールド)のスキーマ。`,

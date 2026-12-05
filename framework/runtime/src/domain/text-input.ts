@@ -37,3 +37,43 @@ export function hasForbiddenCharacter(text: string): boolean {
 export function textInput(): z.ZodString {
   return z.string().refine((text) => !hasForbiddenCharacter(text), { message: CONTROL_CHARACTER_MESSAGE });
 }
+
+/**
+ * 文字列の長さを code point で数える(対になった surrogate は 1 字。Postgres の `char_length` と同じ数え方)。
+ *
+ * @param text 数える文字列
+ * @returns code point の数
+ */
+export function codePointLength(text: string): number {
+  return [...text].length;
+}
+
+/**
+ * code point の数が上限を超えるか。UTF-16 の長さは code point の数以上で 2 倍以下なので、**長さが上限以下なら超えず、上限の 2 倍を超えれば
+ * 超える**(どちらも文字列を展開せずに決まる)。その間だけ数える。
+ *
+ * @param text 調べる文字列
+ * @param maximum 上限(code point の数)
+ * @returns 上限を超えるなら true
+ */
+function exceedsCodePoints(text: string, maximum: number): boolean {
+  if (text.length <= maximum) return false;
+  if (text.length > maximum * 2) return true;
+  return codePointLength(text) > maximum;
+}
+
+/**
+ * 上限(`max_length`)の検査。**code point で数える** —— 表の CHECK(`char_length`)と同じ単位で、
+ * zod の `.max` が数える UTF-16 の長さ(補助面の文字は 2)とは違う。`.check(maxCodePoints(n))` で `.trim()` の後ろに置く。
+ * 超えたときの issue は zod の `.max` と同じ `too_big`(`form.ts` が欄ごとの `code` に載せる)。
+ *
+ * @param maximum 上限(code point の数。この数ちょうどは通る)
+ * @returns zod の check
+ */
+export function maxCodePoints(maximum: number): z.core.CheckFn<string> {
+  return (ctx) => {
+    if (exceedsCodePoints(ctx.value, maximum)) {
+      ctx.issues.push({ code: 'too_big', origin: 'string', maximum, inclusive: true, input: ctx.value });
+    }
+  };
+}

@@ -45,7 +45,7 @@ export function columnType(type: FieldType): string {
  * `max_length` / `pattern` を適用できる型か(文字列の欄)。
  *
  * **フィールド制約がどの型に効くかの正**である。zod の生成(`code-zod-field.ts` の
- * `.max()` / `.regex()`)と表の DDL の導出 CHECK(`{表}_{列}_max_length` /
+ * `.check(maxCodePoints(n))` / `.regex()`。上限は code point で数え、表の `char_length` と同じ単位)と表の DDL の導出 CHECK(`{表}_{列}_max_length` /
  * `_pattern`)は**同じ有無**でなければならない —— 片方だけが効く型があると、
  * 入口で通った値が DB で弾かれる(またはその逆)ことになる。
  *

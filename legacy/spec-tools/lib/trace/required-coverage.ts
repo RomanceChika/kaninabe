@@ -39,7 +39,7 @@ import {
   invariantsTouching,
 } from './required-coverage-lookup.js';
 import type { RequiredRole } from './required-roles.js';
-import { eventRoles, ruleRoles } from './required-roles.js';
+import { eventRoles, permittedRoles, ruleRoles } from './required-roles.js';
 import { systemRoleId } from '../model/role-hierarchy.js';
 
 export type { RequiredRole } from './required-roles.js';
@@ -74,10 +74,15 @@ export interface RequiredCoverage {
    * 検出できる(A7 §by_role)。
    */
   readonly roles: readonly RequiredRole[];
+  /**
+   * この操作を許されたロールの全部(内部実行のロールを含む)。`roles` は成功ケースを要る人のロールだけ(義務の集合)で、
+   * こちらは `by_role` に書いてよいロールの集合(許される集合)。A7 の「余分」はこちらで見る。
+   */
+  readonly permitted: readonly string[];
 }
 
 /** 接地できなかったときの結果。 */
-const UNGROUNDED: RequiredCoverage = { grounded: false, required: [], roles: [] };
+const UNGROUNDED: RequiredCoverage = { grounded: false, required: [], roles: [], permitted: [] };
 
 /**
  * action_spec 1 本の必要クラス集合を導出する。
@@ -93,23 +98,24 @@ export function deriveRequiredCoverage(action: ActionSpec, domain: SpecModel): R
   if (isCreateId(id)) {
     const entry = findCreate(domain, id);
     if (entry === null) return UNGROUNDED;
-    return grounded(createClasses(entry, domain), ruleRoles(entry.rules, `${id} の creates`, systemRole));
+    return grounded(createClasses(entry, domain), ruleRoles(entry.rules, `${id} の creates`, systemRole), entry.rules.map((rule) => rule.by));
   }
   if (isDeleteId(id)) {
     const entry = findDelete(domain, id);
     if (entry === null) return UNGROUNDED;
-    return grounded(deleteClasses(entry, domain), ruleRoles(entry.rules, `${id} の deletes`, systemRole));
+    return grounded(deleteClasses(entry, domain), ruleRoles(entry.rules, `${id} の deletes`, systemRole), entry.rules.map((rule) => rule.by));
   }
   if (isUpdateId(id)) {
     const entry = findUpdate(domain, id);
     if (entry === null) return UNGROUNDED;
-    return grounded(updateClasses(entry, domain), ruleRoles(entry.rules, `${id} の writes`, systemRole));
+    return grounded(updateClasses(entry, domain), ruleRoles(entry.rules, `${id} の writes`, systemRole), entry.rules.map((rule) => rule.by));
   }
   const event = findEvent(domain, id);
   if (event === null) return UNGROUNDED;
   return grounded(
     transitionClasses(event, domain),
     eventRoles(event.event.by, `${id} の by`, systemRole),
+    event.event.by,
   );
 }
 
@@ -117,8 +123,9 @@ export function deriveRequiredCoverage(action: ActionSpec, domain: SpecModel): R
 function grounded(
   required: readonly RequiredClass[],
   roles: readonly RequiredRole[],
+  by: readonly string[],
 ): RequiredCoverage {
-  return { grounded: true, required, roles };
+  return { grounded: true, required, roles, permitted: permittedRoles(by) };
 }
 
 // ---------------------------------------------------------------------------

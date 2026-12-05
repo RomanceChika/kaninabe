@@ -73,3 +73,15 @@ function uniqueRoles(
     .filter((role) => isHumanRole(role, systemRoleId))
     .map((role) => ({ role, because: `${where} に並んでいる` }));
 }
+
+/**
+ * この操作を許されたロールの全部(重複を畳んで宣言順。内部実行のロールも含む)。
+ *
+ * 義務の集合(`ruleRoles` / `eventRoles`)は人のロールだけだが、許される集合は内部実行のロールも含む。
+ * 内部実行が許された操作で `by_role: system` の成功ケースを余分と言わないために、A7 の余分の判定はこちらで見る。
+ *
+ * @param ids creates / deletes / writes の規則または state_spec の `by` に並ぶロール ID
+ */
+export function permittedRoles(ids: readonly string[]): readonly string[] {
+  return [...new Set(ids)];
+}

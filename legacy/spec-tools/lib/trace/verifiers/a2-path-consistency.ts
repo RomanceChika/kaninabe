@@ -9,6 +9,7 @@
  * 2. 実装側: Server Action の実装が、配置の役割 `operation-entry` の位置に実在するか(server-actions.md の配置規約。
  *    いまの Next.js の配置では `app/src/app/_actions/{aggregate}/{event}.ts`)。位置は置き場の配置から引く(部品化 ③-c4b)。
  *
+ * 内部実行だけが起こす操作は Server Action の入口を持たない(`isSystemOnlyOperation`)ので、実装側の検査から外す。
  * 実装側は app/ を走査できたときだけ検査する(仕様だけのリポジトリでは判断材料が無い)。
  */
 
@@ -18,6 +19,7 @@ import type { ActionSpec } from '../../model/trace/types.js';
 import type { TraceInput } from '../input.js';
 import { layoutPath } from '../../model/product/layout.js';
 import { absentFor } from '../../kernel/scope-owner.js';
+import { isSystemOnlyOperation } from '../../usecase/operation-plan-marks.js';
 
 /** A2: 仕様ファイルの置き場所と実装ファイルの置き場所が handles と一致するかを検証する。 */
 export const pathConsistencyVerifier: TraceVerifier = {
@@ -59,6 +61,8 @@ function checkImplPath(
   implemented: ReadonlySet<string>,
   input: TraceInput,
 ): Finding | null {
+  // 内部実行だけが起こす操作(`by` が system だけの遷移・`creates` がすべて system の作成)には Server Action を生成も期待もしないので、実装を求めない。
+  if (isSystemOnlyOperation(input.domain, action.handles.raw)) return null;
   // 実装の木を持たない製品・配置が決められないキーは、見る相手が無い(配置の定義の検査が、役割の宣言そのものの欠落を先に止める)。
   const expected = layoutPath(input.layout, input.roots.app, 'operation-entry', action.handles.raw);
   if (expected === null) return null;

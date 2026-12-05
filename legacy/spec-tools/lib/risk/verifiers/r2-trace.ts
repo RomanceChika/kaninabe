@@ -41,29 +41,36 @@ export interface OperationEntry {
 }
 
 /**
+ * その操作(遷移または作成の予約 ID)を `runs` に持つサインインの決定表の行(宣言の順)。
+ * 主語以外の軸の条件を持つ行だけが追えた入口で、持たない行は「サインインしただけ」なので追えない。
+ */
+function signInEntries(catalogs: TraceCatalogs, operation: string): OperationEntry[] {
+  const flow = catalogs.auth;
+  if (flow === undefined) return [];
+  const subject = subjectAxis(flow)?.id;
+  return flow.branches
+    .filter((branch) => branch.runs.includes(operation))
+    .map((branch) => {
+      const gates = Object.keys(branch.values).filter((axis) => axis !== subject);
+      const traced = gates.length > 0;
+      return {
+        kind: 'sign_in' as const,
+        id: branch.id,
+        traced,
+        label: traced ? `サインインの決定表 ${branch.id}(${gates.join('・')} の条件)` : `サインインの決定表 ${branch.id}(主語以外の軸の条件が無い)`,
+        fix: traced ? '' : `決定表の行 ${branch.id} に主語以外の軸の条件を足すか、その行の runs から ${operation} を外す`,
+      };
+    });
+}
+
+/**
  * 内部実行が起こすイベントの入口(その遷移を起こす宣言の全部。宣言の順。追えないものも落とさない)。
  *
  * @param catalogs 追跡の材料
  * @param eventId `{機械}.{イベント}`
  */
 export function eventEntries(catalogs: TraceCatalogs, eventId: string): OperationEntry[] {
-  const entries: OperationEntry[] = [];
-  const flow = catalogs.auth;
-  if (flow !== undefined) {
-    const subject = subjectAxis(flow)?.id;
-    for (const branch of flow.branches) {
-      if (!branch.runs.includes(eventId)) continue;
-      const gates = Object.keys(branch.values).filter((axis) => axis !== subject);
-      const traced = gates.length > 0;
-      entries.push({
-        kind: 'sign_in',
-        id: branch.id,
-        traced,
-        label: traced ? `サインインの決定表 ${branch.id}(${gates.join('・')} の条件)` : `サインインの決定表 ${branch.id}(主語以外の軸の条件が無い)`,
-        fix: traced ? '' : `決定表の行 ${branch.id} に主語以外の軸の条件を足すか、その行の runs から ${eventId} を外す`,
-      });
-    }
-  }
+  const entries = signInEntries(catalogs, eventId);
   for (const integration of catalogs.external?.integrations ?? []) {
     if (integration.direction === 'inbound' && integration.emits === eventId) {
       entries.push({ kind: 'inbound_emits', id: integration.id, traced: true, label: `受信 ${integration.id}`, fix: '' });
@@ -84,13 +91,13 @@ export function eventEntries(catalogs: TraceCatalogs, eventId: string): Operatio
 }
 
 /**
- * 内部実行が作る行の入口(受信 Webhook が冪等の記録として作る表の全部。作成の `runs` の行は別の変更(ADR-0024)で読む)。
+ * 内部実行が作る行の入口(作成 `{entity}.create` を `runs` に持つ決定表の行の全部と、受信 Webhook が冪等の記録として作る表の全部。宣言の順)。
  *
  * @param catalogs 追跡の材料
  * @param entity 作られる行の集約
  */
 export function createEntries(catalogs: TraceCatalogs, entity: string): OperationEntry[] {
-  const entries: OperationEntry[] = [];
+  const entries = signInEntries(catalogs, `${entity}.create`);
   for (const integration of catalogs.external?.integrations ?? []) {
     if (integration.direction !== 'inbound' || integration.eventIdTable === undefined) continue;
     const table = catalogs.dataTables?.tables.find((candidate) => candidate.id === integration.eventIdTable);

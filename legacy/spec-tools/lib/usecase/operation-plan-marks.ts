@@ -91,9 +91,9 @@ export function crossAggregateHooks(
  * `docs/specs/backend/actions/README.md`(「`by` に `system` を含むイベントは Server Action の
  * 入口を持たない」)。ここはその機械的な執行点である。
  *
- * 判定できるのは**状態遷移だけ**である。予約 ID(`{entity}.create` 等)の `by` は access_spec の
- * 規則の集合であり、「人の入口が要らない」は規則からは読めない(規則が 1 本も無い形と、
- * system だけが書く形が同じ宣言になりうる)ので、ここでは false を返す。
+ * 判定できるのは**状態遷移と作成**である。作成(`{entity}.create`)は `creates` の規則が 1 本以上あり、
+ * その全部が内部実行のロールのときだけ true にする(規則が 0 本の形と system だけの形を区別する)。
+ * 削除・編集の予約 ID は、規則の集合から「人の入口が要らない」を読めないので false を返す。
  *
  * ロール ID は仕様が決める語なので `kind: system` のロールを引く(W1。仕組み側のコードに
  * 語を書かない)。宣言の無い体系では判定できないので false を返す。
@@ -106,7 +106,6 @@ export function isSystemOnlyOperation(domain: SpecModel, op: string): boolean {
   const systemRole = systemRoleId(domain.roles.roles);
   if (systemRole === undefined) return false;
   const grounding = groundOperation(domain, op);
-  if (grounding.kind !== 'transition') return false;
-  const by = grounding.entry.event.by;
+  const by = grounding.kind === 'transition' ? grounding.entry.event.by : grounding.kind === 'create' ? grounding.entry.rules.map((rule) => rule.by) : [];
   return by.length > 0 && by.every((role) => role === systemRole);
 }

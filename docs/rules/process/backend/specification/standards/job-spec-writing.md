@@ -2,7 +2,7 @@
 doc_type: process
 scope: backend
 norms: [PRIN-0001, PRIN-0006, PRIN-0007, PRIN-0008, ARCH-SP-BE-0001, ARCH-BE-0015]
-decisions: [ADR-0003, ADR-0010]
+decisions: [ADR-0003, ADR-0010, ADR-0025]
 ---
 
 # ジョブ仕様（job_spec）の書き方
@@ -186,6 +186,33 @@ J6 が**行の種類と語の `means` の対**を見る(上の表の「選べる
 - **リトライの回数・バックオフの秒数** — 実装（`app/src/domain/jobs/retry.ts`）と DB の既定値が持つ。カタログが宣言するのは「どの方針で扱うか」という**分類**（`on_failure`）だけである。
 - **`payload` の中身** — 実行に必要な識別子は積む側（RPC）と読む側（ハンドラ）の間の話であり、業務の宣言ではない。
 - **人の要求に同期して走るもの** — サインイン時の在籍確認のような処理はここに載らない。カタログが宣言するのは「**誰も見ていないときに動くもの**」の全数である。
+
+### 予約の掃除（`invocation: user_sync` の外部連携。ADR-0025）
+
+同期の外部書き込み([external-spec-writing.md §同期の書き込み](./external-spec-writing.md))の行は、`cleanup` に **job の行 2 本**を名指す。カタログは閉世界なので、**行は製品が書く**(外部連携の行が指す id と一致させる)。どちらも `source: schedule` の通常の走査の行で、新しい `source` / `kind` は足さない。
+
+```yaml
+- id: reconcile_room_pass            # external の cleanup.reconcile_job
+  source: schedule
+  kind: {走査の語}
+  on_failure: {means: next_run の語}   # 失敗しても次の周期が拾い直す
+  summary: 回収期限を過ぎた予約を外部に照会して回収し、閉じた予約の外部の物を取り消す
+  schedule: "*/1 * * * *"            # もしくは not_scheduled_reason。cleanup.interval_ms と合わせる
+  scheduler: host
+  endpoint: /api/jobs/reconcile-room-pass
+  implementation: app/src/composition/generated/{...}   # 生成された配線(@kaninabe/runtime の段取りを呼ぶ)
+  fires: room_pass_reservation.recover
+  due_from: room_pass_reservation.reconcile_at          # = reservation.reconcile_field
+- id: expire_room_pass               # external の cleanup.expire_job
+  # …同じ形
+  fires: room_pass_reservation.expire
+  due_from: room_pass_reservation.expires_at            # = reservation.expires_field
+```
+
+- **`reconcile_job`** は `fires` = `reservation.recover`・`due_from` = `{entity}.{reconcile_field}`、**`expire_job`** は `fires` = `reservation.expire`・`due_from` = `{entity}.{expires_field}`。1 本の job の `fires` は 1 つなので 2 本に分ける。何を走査するか(`pending` の回収・`failed` で `released_field` が空の行の取り消し・`checked_field` の入った行の閉鎖)は外部連携の側の宣言が正で、ここには書かない。
+- **`implementation` は生成された配線を指す**(本体は `@kaninabe/runtime` の段取りを呼ぶ。製品は書かない)。**J2・J3 は既存の決まりのまま**で、`endpoint` の閉包が `implementation` に届くこと・`due_from` の列が閉包の中の期限の比較に現れること・`scheduler` ごとの cron の突合を、通常の走査と同じに見る。`schedule` の周期と `cleanup.interval_ms` の食い違いは X9 が見る(`scheduler: host`)。
+- **`scans` の行(actions/README.md)は `recover` / `expire` の 2 つだけ**に要る(J2 の「発火元はちょうど 1 つ」は `fires` が満たす)。**`confirm` / `fail` には `scans` の行を書かない**(発火元は `external` の段で、A10 が充足とみなす。action-spec-writing.md §A10)。
+- **X9 が連携の行から 2 本の job の実在・`fires`・`due_from` を見る**(向きは連携 → job。`scans` ↔ `fires` は J2)。
 
 ### 検証（J 群）
 

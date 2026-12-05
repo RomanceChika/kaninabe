@@ -2,12 +2,12 @@
 doc_type: process
 scope: backend
 norms: [PRIN-0001, PRIN-0008, PRIN-0009, ARCH-BE-0014, ARCH-BE-0015]
-decisions: [ADR-0004, ADR-0007]
+decisions: [ADR-0004, ADR-0007, ADR-0025]
 ---
 
 # 外部連携カタログ（external_spec）の書き方
 
-`docs/specs/backend/external.md` に置く `external_spec`（外部連携カタログ）の YAML スキーマと、検証器が実行するチェック（X0〜X8）を定義する。
+`docs/specs/backend/external.md` に置く `external_spec`（外部連携カタログ）の YAML スキーマと、検証器が実行するチェック（X0〜X9）を定義する。
 
 ## 目的
 
@@ -112,11 +112,16 @@ decisions: [ADR-0004, ADR-0007]
 | `meter` | △ | 枠を消費する RPC の名前（data_table の `kind: rpc` の関数。スネークケース）。**`spend: paid` の行が持ち、必須**（R5-7 が実在を・X8 が本文を見る） |
 | `authz` | △ | 有料の口を使える役: `{ kind: role, role: {役の ID} }`。役は**実行者の行の条件（`claim`）を持つグローバルロール**に限る（未ログインにも立つ役・内部実行の役・文脈依存の役・`claim` を持たない役は書けない）。**`kind: public` は有料の口に書けない**。**`spend: paid` の行が持ち、必須**（R5-7） |
 | `abuse` | △ | 有料の口の濫用の歯止めの**宣言**: `max_body_bytes`（`endpoints` の URL ごとの本文の上限、バイト）と `quota`（回数の枠: `source`（config の id）か `max`（1 以上の整数）のどちらか 1 つ + `per` + `key`: `actor` / `global`）。**`spend: paid` の行が持ち、`endpoints` の全部に上限と枠が必須**（R5-7） |
-| `retry` | ○ | 失敗時の再試行。`none` / `job`(outbox のリトライに委ねる。job_spec の `on_failure` と接続)/ `inline`(その場で有限回) |
+| `retry` | ○ | 失敗時の再試行。`none` / `job`(outbox のリトライに委ねる。job_spec の `on_failure` と接続)/ `inline`(その場で有限回)。**`invocation: user_sync` の行は `none` に固定**(再試行は利用者の再操作) |
 | `retry_max` | △ | 再試行の上限回数。**`retry: inline` の行だけが持ち、必須(正の整数)** |
 | `idempotency` | △ | 二重反映の防ぎ方の説明(散文 1 行)。**`effect: write` の行だけが持ち、必須** |
-| `idempotency_source` | △ | 二重反映を**何が**防ぐか(`external_key` / `local_ledger` / `none`)。**`effect: write` の行だけが持ち、必須**。X6 が値ごとに接地先を見る(下の「台帳は何を防ぐか」) |
+| `idempotency_source` | △ | 二重反映を**何が**防ぐか(`external_key` / `local_ledger` / `none` / `reconcile`)。**`effect: write` の行だけが持ち、必須**。X6 が値ごとに接地先を見る(下の「台帳は何を防ぐか」)。**`invocation: user_sync` の行は `external_key` か `reconcile` だけ**(`none` と `local_ledger` は書けない) |
 | `idempotency_reason` | △ | なぜ防がなくてよいか(散文 1 行)。**`idempotency_source: none` の行だけが持ち、必須**。再送のある経路で `none` を選ぶなら、**同じ知らせが二度届きうる**ことをここに書く(ハンドブックの外部連携の章が一覧に出す) |
+| `invocation` | △ | 呼び方(`outbox` / `user_sync`。**既定は `outbox`**で、省略すると従来どおり)。**`direction: outbound` かつ `effect: write` の行だけが持てる**(逆向きも禁止)。`user_sync` は下の「同期の書き込み」の 5 つの条件がひと組で必須になる |
+| `reservation` | △ | 予約の行の宣言。`entity` / `owner_field` / `pending` / `confirm` / `fail` / `expire` / `recover` / `reconcile_field` / `checked_field` / `released_field` / `inflight_field` / `expires_field` / `reconcile_after_ms` / `expires_after_ms` / `request_budget_ms`。**`invocation: user_sync` の行だけが持ち、必須**(全キー必須。`*_ms` は正の整数) |
+| `cleanup` | △ | 掃除の宣言。`reconcile_job` / `expire_job`(job_spec の行の id)/ `interval_ms`(掃除の周期。正の整数)。**`invocation: user_sync` の行だけが持ち、必須** |
+| `contract` | △ | 外部が守る約束。`receive_ms` / `settle_ms`(共通)・`key_ttl_ms`(**`external_key` の行だけ・必須**)・`list_visibility_ms`(**`reconcile` の行だけ・必須**)。すべて正の整数(ミリ秒)。**`invocation: user_sync` の行だけが持ち、必須** |
+| `reconcile_port` | △ | 確かめと取り消しの口の IF 名(`find` / `revoke`)。X1 がアダプタのファイル内に実在を見る。**`invocation: user_sync` の行だけが持ち、必須**(`external_key` の行も持つ) |
 | `sends` | ○ | 外へ出す情報。`fields`(`entity.field` の参照。X3 が entity_spec への実在を見る)と `text`(散文)の少なくとも一方。**`direction: outbound` の行は無害化の宣言も必須**(`sends.neutralize` か `sends.neutralize_none`。下の「送る自由文の無害化」) |
 | `summary` | ○ | 何をする連携かを 1 行で |
 
@@ -169,6 +174,84 @@ decisions: [ADR-0004, ADR-0007]
 
 **防げないなら `none` + 理由を書く。** 値域の語が実態より強い保証を示すのは、この体系が潰してきた「書いてあることが嘘でも緑」そのものである。`retry` があって `idempotency_source: none` の行は、ハンドブックの外部連携の章に**「同じ知らせが二度届きうる経路」**として理由つきで並ぶ —— 受け入れた残余を黙らせない。
 
+### 同期の書き込み（`invocation: user_sync`。ADR-0025）
+
+利用者が押した操作の中で外部に 1 つ物を作り、結果を同じ応答で返す形(例: 閲覧室の入室コードを外部の入退室サービスに発行して画面に出す)。この形の再試行は**利用者の再操作**であり、ワーカーの再実行ではない。`invocation` を書かない行は `outbox` のままで何も変わらない(利用者を待たせたくない書き込みは `outbox`)。**書くのは次の 5 つがひと組で必須**で、行を取る処理・二重を止める確認・外部の呼び出しの振り分け・`external_failure` のエラー・掃除の本体は**宣言から生成され、実行は `@kaninabe/runtime` の 1 つの段取りが持つ**(製品は手で書かない。`runner: manual` も例外の口も使わない)。製品が書くのは、連携の行・予約の entity の state と業務キー・action_spec の `external`・アダプタ・掃除の job_spec の行 2 本だけである。
+
+```yaml
+- id: reading_room_pass        # 冪等キーを受ける外部。受けない外部は idempotency_source: reconcile
+  direction: outbound
+  effect: write
+  invocation: user_sync
+  idempotency_source: external_key
+  retry: none
+  timeout_ms: 4000
+  reservation:
+    entity: room_pass_reservation
+    owner_field: room_pass_reservation.patron_id
+    pending: pending            # state 名。confirm / fail / expire / recover は state_spec の event
+    confirm: room_pass_reservation.confirm
+    fail: room_pass_reservation.fail
+    expire: room_pass_reservation.expire
+    recover: room_pass_reservation.recover
+    reconcile_field: room_pass_reservation.reconcile_at
+    checked_field: room_pass_reservation.checked_at
+    released_field: room_pass_reservation.released_at
+    inflight_field: room_pass_reservation.inflight_until
+    expires_field: room_pass_reservation.expires_at
+    reconcile_after_ms: 120000
+    expires_after_ms: 300000
+    request_budget_ms: 30000
+  cleanup: { reconcile_job: reconcile_room_pass, expire_job: expire_room_pass, interval_ms: 60000 }
+  contract: { receive_ms: 5000, settle_ms: 10000, key_ttl_ms: 86400000 }
+  reconcile_port: RoomPassReconciler
+```
+
+**1. 予約の行を先に取る(`reservation`)。**
+- 外部を呼ぶ前に、同じ DB の書き込みで予約の行(ドメインの entity。state `pending`)を作る。**二重を止めるのはその entity の業務キーの `uniqueness`**(例: 同じ利用者・同じ対象について 1 本)で、`where` を `pending` と `confirmed` の state に絞る。**予約の行の id が主キーで一意であることは二重を止めない**。`fail` で行を閉じれば一意の枠が開く。テナントの境界は通常の `keys` の規則に従う。
+- 予約・確定・失敗・期限切れ・回収は**通常の遷移・作成として state_spec と access_spec に宣言する。新しい書き込みの口は作らない**。`confirm` / `fail` / `expire` / `recover` は **`by: [system]` だけ**で、`from` は **`pending` だけ**(条件付きの遷移。読んだあとの結果は `pending` のまま残っている行にだけ効く)。予約を作る作成だけが利用者のロールの規則を持つ。
+- `owner_field` は**作成のとき実行者の欄から入る**(利用者が値を渡せない)。生成された実行は内部の実行者(system)を `external` の段の中でだけ使い、製品のコードからは呼べない。
+- `checked_field` / `released_field` / `inflight_field` は、`recover` などの遷移とは別に、**system だけが書ける `writes` の規則**として access_spec に宣言する(結果の欄を書ける人間のロールを作らない)。**`released_field` を書くのは、生成された `external` の段(最初の呼び出しの `rejected` で閉じるとき)と掃除だけである**(許された system の経路だけ)。`inflight_field` は生成された `external` の段だけが書く。
+
+**2. 再試行は利用者である(`retry: none`)。**
+- 失敗は共有の 3 分類(`guard_unsatisfied` / `forbidden` / `invariant_violation`)のほかに、固有のエラー種別 **`external_failure`** として操作の結果に載り、画面は再操作を促せる。
+- **アダプタは失敗を型で返す**: `rejected`(外部が作らなかったと確かに返した)/ `unknown`(それ以外すべて)。タイムアウト・接続断・応答の欠落・**同じキーの呼び出しがまだ進行中という応答(409 等)**は `unknown`。`rejected` を返してよいのは外部の明示の拒否だけで、判断がつかなければ `unknown`。
+- **呼び出しは同時に 1 つだけ(`inflight_field`)**。呼び出しを始めるたびに、**条件付きの書き込み**(`inflight_field` が現在より前のときだけ)で `inflight_field` に `now + B` を書く(`B = timeout_ms + request_budget_ms`。**時刻は常に DB の時計で比べる**)。`inflight_field` より前は呼び直しを始めない(画面は「処理中です」)。**最後の呼び出しの開始時刻は `inflight_field − B`** で、アダプタは自前の記録を持たない。呼び出しを始める側が書いた `inflight_field` の値が**その呼び出しの世代**で、呼び直しの取得は 1 回の条件付きの更新で、`pending`・`owner_field` が今の実行者・呼び出しの締め切りの前・`inflight_field` が現在より前、を同時に確かめて新しい値に書き換える。**`confirm` と `fail` の更新は、自分が取った世代と今の値が一致するときだけ効く**(先の呼び出しの結果は、呼び直しが世代を取っていればここで拒まれ、遅れた確定の規則へ回る)。
+- **`rejected`**: **その予約の最初の呼び出し**なら、実行が `fail` で行を閉じ、`released_field` を書き、一意の枠を開ける(再操作は新しい予約)。**呼び直し(2 回目以降)の `rejected` では閉じない**(以前の `unknown` の呼び出しが外部で未確定のままかもしれない)。行は `pending` のまま残り、掃除が予約単位で決める(最初の呼び出し以外で枠を開けるのは掃除の確かめだけ)。
+- **`unknown`**: 行は `pending` のまま、**枠は開けない**。呼び直しを**始められる**締め切りは **`reconcile_field − B − S − W`**(呼び出しが終わりうる時刻が `reconcile_field − S − W` を超えないため。記号は下の「外部が守る約束」)。それまでの間だけ、同じ業務キーの `pending` の行を見つけ、**`owner_field` が今の実行者と同じときだけ**、`external_key` の外部なら**その行の id で呼び直す**(同じ結果が返る)。別の利用者の行なら結果を渡さず「確認中」で拒む。`reconcile` の外部、または締め切りのあとは**呼び直さない**(掃除が確かめている最中の行に新しい呼び出しを足さない)。一意に当たって拒まれ、画面は「確認中です」とあと何分で再操作できるかを出す。**確かめが成功しない行は `pending` のまま枠を保つ**。`expires_field` を過ぎても確かめが成功していない行は、掃除の実行がログに出す(失敗を隠さない — PRIN-0009)。
+- **拒否された再操作の待ち時間**: 画面とハンドブックに出す上限は **`expires_after_ms` に掃除の 1 周期(`interval_ms`)を足した値**で、**外部が応答していてアダプタが「分からない」を返さない間に限る**(拒否された再操作は `expires_after_ms` まで待ち、さらに掃除の 1 周期あとに枠が開く)。
+- **呼び直しの窓は空になりうる**: `reconcile_after_ms` が **`2B + S + W` 以下**なら、呼び直しは始められず、行は掃除に任せる。窓を残したいなら `reconcile_after_ms` を大きく宣言する。
+
+**3. 掃除を宣言する(`cleanup`)。** リクエストが途中で死んだ取り残しを必ず閉じる。2 本の job の行の書き方は [job-spec-writing.md](./job-spec-writing.md) §予約の掃除。本体は生成された配線が `@kaninabe/runtime` の段取りを呼ぶ(製品は書かない)。`interval_ms` は掃除の周期で、X9 は `scheduler: host` なら cron 式と食い違わないことを、それ以外は宣言の値を見る。順序は 2 つの期限で固定する。
+- **`reconcile_job`**(`fires` = `reservation.recover`、`due_from` = `{entity}.{reconcile_field}`)。対象は **`reconcile_field` を過ぎた `pending` の行**と、**閉じたが外部の物がまだ片づいていない行**(`failed` で `released_field` が空)の 2 つで、**状態で排他的に分ける**。
+  - **`pending` の行は回収だけ**。外部を確かめる(`find`。`external_key` なら行の id で、`reconcile` なら一覧を引いて目印の行 id と突き合わせる)。結果は 3 値: **`found`** → `recover` で `confirmed` にする(**取り消さない**)/ **`absent`** → `checked_field` に時刻を書く/ **`indeterminate`**(確かな不在を言えない・一覧がまだ見えない・応答しない)→ 何も書かず `pending` のまま次の周期へ。
+  - **`failed` で `released_field` が空の行は取り消しだけ**。`find` で見つかれば `revoke` し、見つからないことが確かめられた、または `revoke` が成功したら `released_field` に時刻を書く(`rejected` で閉じた行は閉じるとき書く)。`revoke` が失敗した行は空のまま残り次の周期が拾い直す。**行は `released_field` が入るまで保持する**(保持は無期限。data-retention の既定のとおり)。
+  - `revoke` は冪等(取り消し済みの物は何もしない)。`find` は **`confirmed` の行の物を取り消す対象にしない**。
+- **`expire_job`**(`fires` = `reservation.expire`、`due_from` = `{entity}.{expires_field}`)。**`checked_field` が、最後の呼び出し以降の確かめで入っている `pending` の行だけ**を `failed` で閉じる。確かめが `indeterminate` で入らなかった行は `pending` のまま枠を保つ。
+- **順序の不等式**(X9 が見る): `reconcile_after_ms > timeout_ms + request_budget_ms`(`reconcile_field` はリクエストが生きられる最長の時間より後)。`expires_after_ms > reconcile_after_ms + interval_ms`(`expires_field` は `reconcile_field` より少なくとも掃除 1 周期あと)。`request_budget_ms` が実行基盤の実際の上限と合っていること(ADR-0007)は検証器の外の宣言(`timeout_ms` と同じ性質)で、**ハンドブックの外部連携の章に値を出して**レビューが見る。
+
+**4. 外部が守る約束を宣言する(`contract`)。** 「不在の確認」が閉鎖の根拠になるのは、外部がそう約束するときだけである。
+- `receive_ms`: **呼び出しの開始から外部がそれを受け取るまでの最長の時間**(ネットワーク・外部の待ち行列を含む。呼び出し元のタイムアウトは外部が受け取る期限を決めない)。`settle_ms`: **外部が受け取った呼び出しを最終的に反映するか取りやめるまでの最長の時間**(過ぎた時点でまだ反映されていない呼び出しは、あとから反映されない)。**`settle_ms` は受け取った時点から数えるので、呼び出しの開始から数えれば `S = receive_ms + settle_ms`** である。`external_key` なら加えて `key_ttl_ms`(外部が冪等キーを覚えている期間)、`reconcile` なら加えて `list_visibility_ms`(作られた物が一覧に見えるまでの最長の時間)。
+- 記号: `B = timeout_ms + request_budget_ms`、`S = receive_ms + settle_ms`、`W = list_visibility_ms`(`external_key` では `W = 0`)。
+- **`find` の `absent` は、「この予約のこれまでの呼び出しがすべて確定し、今後も反映されない」と確かめられた場合に限る**。最後の呼び出しの開始(`inflight_field − B`)から `S` を過ぎていない間は `indeterminate`。外部が呼び出しの処理完了か取り消しを直接確認できる口を持つ場合に限り、`S` を待たずに `absent` を返せる。
+- **不等式**(X9 が見る): `key_ttl_ms > expires_after_ms`(閉じたあとの遅れた効果を同じキーが止める)。`reconcile_after_ms > B + S + W`(確かめる時点で呼び出しは確定し、物は一覧に見える)。**この言い切りは、`receive_ms` / `settle_ms` / `list_visibility_ms` が外部の実際の約束であることが前提**である。値が実際の約束と合っているかは検証器の外の宣言で、アダプタの契約テストと、ハンドブックに出す値のレビューが担保する。**約束を宣言できない外部は `user_sync` を使えない**。
+- 取り消しの掃き出しで、`released_field` が空のまま `key_ttl_ms`(`reconcile` なら一覧に見える期間)を超えた行は、掃除の実行がログに出す(キーの有効期間が切れたあとの `find` の「不在」を完了として扱わない)。
+
+**遅れた確定の競合。** 生成された実行の `confirm` が拒まれたとき(先に `recover` / `expire` が走った、または呼び直しが世代を取った)は、**行の今の state を読んで分ける**。`pending` のまま(別の世代が持っている)なら**何もしない**(呼び直しが同じ物を確定するところかもしれないので取り消さない)。`recover` で `confirmed` になっていて同じ外部の物を指す、または同じキーの 2 つ目のリクエストと外部の物を共有しているなら**何もしない**。`failed`(`expire` が閉じた)なら外部の物を `revoke` する(取り消せなければ `reconcile_job` が拾う)。確定した物を取り消さない。
+
+**5. 冪等の根拠は 2 通りだけ(`idempotency_source`)。** `none` と `local_ledger` は書けない(利用者の連打と `unknown` が二重反映になる)。
+
+| 外部の性質 | 書き方 | 二重と孤児をどう閉じるか |
+|---|---|---|
+| 冪等キーを受ける | `external_key`。**予約の行の id を冪等キーとして渡す**(ジョブ id ではない) | `unknown` のあとの再操作は同じ行の id で呼び直すので同じ結果が返る。掃除は `reconcile_field` を過ぎた行の id で問い合わせて回収する |
+| 冪等キーを受けない | `reconcile`。**予約の行の id を外部の物の目印(名前・メタデータ・注記)に載せ**、掃除が一覧を引いて突き合わせる | 二重は予約の行の一意が**呼ぶ前に**止め、孤児は掃除が**あとから**回収か取り消しをする。**目印を載せられない外部は `user_sync` を使えない** |
+
+`reconcile` は上の「台帳」ではない。`local_ledger` はアダプタが送る前に台帳を引く形で、`reconcile` は事前の防ぎ(予約の行の一意)と事後の修復(突き合わせ)の組である。
+
+**呼び出しの境界(生成物と層)。** 読み取りと LLM の応答のほかに、同期で外部の状態を変えてよいのは `user_sync` の行だけである。口は 2 つの IF(別々の DI の束縛)に分ける: **`port`(`issue`)は、その操作の生成された実行からだけ**、**`reconcile_port`(`find` / `revoke`)は、生成された掃除の配線と、遅れた確定の取り消しを書く同じ実行からだけ** import できる。ワーカー・受信口・画面・手書きのコードからはどちらの IF も import できない(層の境界が `sdk-homes` と同じ生成表で見る)。メソッドの呼び分けを import で見ようとはしない(IF を分けて import の単位を口の単位にする)。
+
+**ハンドブック。** 外部連携の章に、`user_sync` の行を「利用者が待つ経路・再操作できるまでの上限(`expires_after_ms` + 掃除の 1 周期。拒否された再操作はこの間待つ)・取り残しの掃除の宣言・`request_budget_ms` と `contract` の値」つきで並べる。
+
 ### ここに書かないもの(正が割れる)
 
 - **アダプタの実装**(SDK 呼び出し・認証・レスポンス変換・エラー変換)— `app/src/infrastructure/{service}/` の実装(TypeScript)が正。ここが宣言するのは「何を・どこへ・どう振る舞うか」という契約の側だけである。
@@ -179,15 +262,16 @@ decisions: [ADR-0004, ADR-0007]
 
 | ID | 何を見るか | 実行場所 |
 |---|---|---|
-| **X0** | スキーマ適合。`id` の固定値・連携 ID の形式と重複・`service` が宣言語彙に閉じること・`direction` / `effect` / `degrade` / `retry` / `signature` の値域・**`effect: write` ⇒ `idempotency` / `idempotency_source` 必須・`idempotency_source: none` ⇒ `idempotency_reason` 必須**・**`direction: outbound` ⇒ `timeout_ms` 必須(正の整数)**・**`endpoints` は `direction: outbound` の行だけが持てる(書くなら 1 本以上のリスト)**・**`spend` は値域 `paid`・`abuse` は `max_body_bytes`（口 → 1 以上 16777216 以下の整数）と `quota`（`source` か `max` のちょうど 1 つ・`per` は `{n} {minute\|hour\|day}`・`key` は `actor` / `global`）の形だけを読む（揃っているかは R5-7、書いてよい行かは R5-8）**・**`direction: inbound` ⇒ `signature` / `event_id_table` / `emits` / `migration` / `on_conflict` が必須(`max_body_bytes` は任意で、書くなら 1 以上 16777216 以下の整数)、`signature != none` なら `signature_key`・`signature: none` なら `signature_reason`(逆向きも禁止)、`timeout_ms` は禁止**(逆に `outbound` の行に受け取る側の軸を書くのも禁止)・**`degrade: not_configured \| fallback` ⇒ `degrade_summary` 必須**・**`retry: inline` ⇒ `retry_max` 必須(正の整数)** | ローダー(`lib/model/external/loader.ts` + `lib/model/external/parse-external.ts`) |
-| **X1** | アダプタの閉世界。(a) `adapter` の実在とファイル内の `port` 名の実在 (b) `app/src/infrastructure/` 直下のディレクトリの全数が「集約名 / **仕組みの土台**(`supabase` / `facts` / `usecase`) / data_table で `internal: true` のテーブル名 / 語彙の `adapter_root`」のいずれかに分類されること(どれでもない = 無宣言)。**仕組みの土台**とは、集約にも外部サービスにも属さない汎用の口である —— Supabase クライアントそのもの(`supabase`)、表と列を引数で受けて 1 行読む口(`facts`)、保存点の複合 RPC を呼び出す口(`usecase`)。何を読むか・何を実行するかは仕様から生成された実行計画が渡すので、集約ごとのディレクトリと同じ線では分類できない (c) 各 `adapter_root` 配下の実装ファイルがいずれかの連携の `adapter` に宣言されていること(宣言の無いアダプタ = エラー) (d) **SDK の置き場の閉世界**: 製品の木(テスト・`__tests__`・fake を除く)の全ファイルの値の import(静的 import・`export … from`・副作用 import・動的 `import()`・`require()`)を AST で読み、宣言した SDK(`sdk_packages` / 土台の `sdkPackages`)をその置き場か `client_ui`(名指した包みだけ)の外で引けば赤、基盤の層のファイルが宣言の無い外部パッケージを引けば赤、指定子が字句でない動的 import / `require` は赤(fail-closed)。`client_ui` のファイルの実在も見る(点検 9 回目 B9-4)。**4 段はどれも `app/` が実在する環境でだけ走る**(仕様と実装の突合であり、S7・A11 と同じ扱い。`app/` を持たないリポジトリ —— 仕様だけのサンプル・`create-app` 直後の新規プロジェクト —— でも「まず外の誰と繋がるか」を宣言できる) | `lib/external/verifiers/x1-adapter-closed-world.ts`・`lib/external/sdk-placement.ts` |
+| **X0** | スキーマ適合。`id` の固定値・連携 ID の形式と重複・`service` が宣言語彙に閉じること・`direction` / `effect` / `degrade` / `retry` / `signature` の値域・**`effect: write` ⇒ `idempotency` / `idempotency_source` 必須・`idempotency_source: none` ⇒ `idempotency_reason` 必須**・**`direction: outbound` ⇒ `timeout_ms` 必須(正の整数)**・**`endpoints` は `direction: outbound` の行だけが持てる(書くなら 1 本以上のリスト)**・**`spend` は値域 `paid`・`abuse` は `max_body_bytes`（口 → 1 以上 16777216 以下の整数）と `quota`（`source` か `max` のちょうど 1 つ・`per` は `{n} {minute\|hour\|day}`・`key` は `actor` / `global`）の形だけを読む（揃っているかは R5-7、書いてよい行かは R5-8）**・**`direction: inbound` ⇒ `signature` / `event_id_table` / `emits` / `migration` / `on_conflict` が必須(`max_body_bytes` は任意で、書くなら 1 以上 16777216 以下の整数)、`signature != none` なら `signature_key`・`signature: none` なら `signature_reason`(逆向きも禁止)、`timeout_ms` は禁止**(逆に `outbound` の行に受け取る側の軸を書くのも禁止)・**`degrade: not_configured \| fallback` ⇒ `degrade_summary` 必須**・**`retry: inline` ⇒ `retry_max` 必須(正の整数)**・**`invocation` の値域(`outbox` / `user_sync`)。`invocation` は `effect: write` の outbound だけが持てる(逆向きも禁止)。`user_sync` ⇒ `reservation`・`cleanup`・`contract`・`reconcile_port`・`retry: none`・`idempotency_source` が `external_key` か `reconcile`・`timeout_ms` が必須(`reservation` / `cleanup` / `contract` / `reconcile_port` は `user_sync` の行だけが持つ。`contract` は `key_ttl_ms` が `external_key` だけ・`list_visibility_ms` が `reconcile` だけ)** | ローダー(`lib/model/external/loader.ts` + `lib/model/external/parse-external.ts`) |
+| **X1** | アダプタの閉世界。(a) `adapter` の実在とファイル内の `port` 名の実在 (b) `app/src/infrastructure/` 直下のディレクトリの全数が「集約名 / **仕組みの土台**(`supabase` / `facts` / `usecase`) / data_table で `internal: true` のテーブル名 / 語彙の `adapter_root`」のいずれかに分類されること(どれでもない = 無宣言)。**仕組みの土台**とは、集約にも外部サービスにも属さない汎用の口である —— Supabase クライアントそのもの(`supabase`)、表と列を引数で受けて 1 行読む口(`facts`)、保存点の複合 RPC を呼び出す口(`usecase`)。何を読むか・何を実行するかは仕様から生成された実行計画が渡すので、集約ごとのディレクトリと同じ線では分類できない (c) 各 `adapter_root` 配下の実装ファイルがいずれかの連携の `adapter` に宣言されていること(宣言の無いアダプタ = エラー)。**`user_sync` の行のアダプタは `port` と `reconcile_port` の 2 つの IF を実装し、どちらの方式でも `find`(`found` / `absent` / `indeterminate` を返す)と `revoke` を持つ** (d) **SDK の置き場の閉世界**: 製品の木(テスト・`__tests__`・fake を除く)の全ファイルの値の import(静的 import・`export … from`・副作用 import・動的 `import()`・`require()`)を AST で読み、宣言した SDK(`sdk_packages` / 土台の `sdkPackages`)をその置き場か `client_ui`(名指した包みだけ)の外で引けば赤、基盤の層のファイルが宣言の無い外部パッケージを引けば赤、指定子が字句でない動的 import / `require` は赤(fail-closed)。`client_ui` のファイルの実在も見る(点検 9 回目 B9-4)。**4 段はどれも `app/` が実在する環境でだけ走る**(仕様と実装の突合であり、S7・A11 と同じ扱い。`app/` を持たないリポジトリ —— 仕様だけのサンプル・`create-app` 直後の新規プロジェクト —— でも「まず外の誰と繋がるか」を宣言できる) | `lib/external/verifiers/x1-adapter-closed-world.ts`・`lib/external/sdk-placement.ts` |
 | **X2** | 設定への接地。`config[]` の実在と、`degrade` と config カタログの `requirement` の食い違い(`refuse` は `required`、`not_configured` / `fallback` は `optional_degrades` か `production_only`) | `lib/external/verifiers/x2-config-grounding.ts` |
 | **X3** | 送る情報の接地。`sends.fields[]` の `entity.field` が entity_spec に実在すること | `lib/external/verifiers/x3-sends-grounding.ts` |
 | **X4** | テスト突合(`test_cases` ⇔ `@tc`。書けば)と `spec_ids` の実在(ドメイン ID + `external-catalog`) | `lib/external/verifiers/x4-test-trace.ts` |
 | **X5** | 受け取る側の軸の接地(`direction: inbound` の行だけ)。(a) 記録と遷移が**1 本の RPC に接地する**こと(`event_id_table` が実在し単一列の一意索引をちょうど 1 本持つ・記録の作成 RPC と `emits` の遷移 RPC が実在し引数が宣言だけで決まる・`from` がちょうど 1 つでガードが無い) (b) `emits` が `by` にシステムのロールを含むこと (c) 署名を検証する行(`signature != none`)が `degrade: refuse` であること (d) `signature_key` が `config` に並んでいること (e) `migration` が全連携で一意であること | `lib/external/verifiers/x5-inbound-grounding.ts` + `lib/inbound/inbound-plan.ts`(生成器と共有の接地) |
-| **X6** | **実行時の約束の接地**(`app/` が実在する環境でだけ走る)。(a) `timeout_ms` を持つ行のアダプタが生成物 `app/src/domain/generated/external-expectations.ts` から自分の行の待ち時間を読んでいること、かつ**生の数値で待ち時間を書いていない**こと(`AbortSignal.timeout(5000)` は error) (b) `retry: inline` の行のアダプタが同じ生成物から `retryMax` を読んでいること (c) `idempotency_source` の値ごとに接地先が実在すること —— `external_key` はアダプタが冪等キーを受け渡していること、`local_ledger` は**台帳が実在する**こと —— inbound なら `event_id_table`(一意制約)の宣言、outbound ならアダプタが送信済みの台帳(`ledger`)を引いていること、`none` は何も要求しない(理由の必須は X0) | `lib/external/verifiers/x6-runtime-grounding.ts` + `lib/generate/render/code-external-expectations.ts`(生成物) |
+| **X6** | **実行時の約束の接地**(`app/` が実在する環境でだけ走る)。(a) `timeout_ms` を持つ行のアダプタが生成物 `app/src/domain/generated/external-expectations.ts` から自分の行の待ち時間を読んでいること、かつ**生の数値で待ち時間を書いていない**こと(`AbortSignal.timeout(5000)` は error) (b) `retry: inline` の行のアダプタが同じ生成物から `retryMax` を読んでいること (c) `idempotency_source` の値ごとに接地先が実在すること —— `external_key` はアダプタが冪等キーを受け渡していること、`local_ledger` は**台帳が実在する**こと —— inbound なら `event_id_table`(一意制約)の宣言、outbound ならアダプタが送信済みの台帳(`ledger`)を引いていること、`none` は何も要求しない(理由の必須は X0)。**`reconcile` は `reservation` が X9 を満たすことと `reconcile_port` が `find` と `revoke` を持つこと、`external_key` はアダプタが予約の行の id を渡していること(`external_key` の行も `find` を持つ)、`user_sync` の `issue` の戻りが `rejected` / `unknown` の型であること** | `lib/external/verifiers/x6-runtime-grounding.ts` + `lib/generate/render/code-external-expectations.ts`(生成物) |
 | **X7** | **外へ送る自由文の無害化の突合**(ASVS V1.3.3。アダプタの突合は実装の木が実在する環境でだけ走る)。(a) `sends.neutralize` に宣言した部品を、アダプタが `@kaninabe/runtime/neutralize` の**値の import に束縛された呼び出し**で呼んでいること(`discord_mentions` = `neutralizeDiscordMentions` と `allowedDiscordMentionsOf` の両方 / `control_chars` = `stripControlChars` / `length:N` = `clampLength(…, N)` の第 2 引数が宣言と同じ数のリテラル)。同名のローカル関数・隠した名前・別モジュール・型だけの import・呼ばずに参照だけは数えない (b) `neutralize_none` なのに `sends.fields` が利用者が書ける文字列の欄(access_spec の `writes[].fields` か action_spec の `input` に載る `string` / `text`)を送っていない (c) `sends.fields` が `bearer` の欄(持っていれば効く値)を送っていない | `lib/external/verifiers/x7-neutralize.ts` + `lib/external/neutralize-scan.ts`(呼び出しの走査) |
 | **X8** | **有料の口の執行**(ASVS V2.4.1・V15.2.2。`app/` が実在する環境でだけ走る)。(a) `spend: paid` の連携のアダプタに import の閉包で届く Route Handler が、その連携の `endpoints` に宣言されていること (b) 宣言された口の全メソッドが共通の入口 `runPaidEntry` で包まれ、上限と役を生成した定数表 `PAID_ENTRIES` から読み、`consume` が `meter` の RPC を呼ぶモジュールの束縛を使い、多要素認証の段に生成した束と口の役を渡し（要求する製品は `resolveMfa` も）、`logger` に `securityLogger()` を渡し、オプションの名前に重複が無く、有料の連携に届く束縛を `handler` の中でしか使わないこと (c) `meter` の RPC の本文が `authz.role` の述語を実行者の行から確かめて最初の書き込みより前に落とし、消費が 1 文の原子的な更新であること (e) **口の本体は出どころの確認と `return runPaidEntry(…)` だけ**(許可表。入口の前の文は error)・**口と Route Handler でない入口の import の閉包に、指定子が字句でない動的 import / `require` が無い**こと(閉包が欠けたら error。点検 6 回目 B6-1) | `lib/external/verifiers/x8-paid-entry.ts`(走査: `paid-entry-scan.ts`・`meter-body.ts`) |
+| **X9** | **同期の書き込みの接地**(`invocation: user_sync` の行だけ)。(a) `reservation` の entity・state・event・列の実在と対応 (b) `confirm` / `fail` / `expire` / `recover` が **`by: [system]` だけ**で `from` が **`pending` だけ**・`owner_field` が作成のとき実行者の欄から入ること (c) 予約の entity に**業務キーの `uniqueness` があり `where` が `pending` と `confirmed` に絞られている**こと (d) `cleanup` の 2 つの job が job_spec に実在し、`fires` が `recover` / `expire`・`due_from` が `reconcile_field` / `expires_field` を指すこと(`scans` ↔ `fires` の対応は J2。X9 は連携の行から job を指す向きだけを足す) (e) `reconcile_after_ms > timeout_ms + request_budget_ms`・`expires_after_ms > reconcile_after_ms + interval_ms` (f) `contract` の値が `reconcile_after_ms > timeout_ms + request_budget_ms + receive_ms + settle_ms + list_visibility_ms`(`external_key` は `list_visibility_ms` を 0 とする)と、`external_key` なら `key_ttl_ms > expires_after_ms` を満たすこと (g) 結果の欄(`confirm` / `fail` / `expire` / `recover` の書く列と `checked_field` / `released_field` / `inflight_field`)を書ける人間のロールの規則が無いこと (h) `scheduler: host` なら `interval_ms` が cron 式と食い違わないこと(それ以外は宣言の値を見る)。ハンドブックに再操作できるまでの上限(`expires_after_ms` と掃除の周期)を出す。**値が外部の実際の約束と合っているかは見ない**(アダプタの契約テストとレビュー) | `lib/external/verifiers/x9-user-sync.ts`(実装の PR で追加) |
 
 ### 送る自由文の無害化(`sends.neutralize`。X7)
 
@@ -221,7 +305,7 @@ sends:
 
 ### 検証方法
 
-- `npm run verify`(X0〜X4 が走る)
+- `npm run verify`(X0〜X4・X9 が走る)
 - `npm run generate`(連携のマトリクスとハンドブックの章、可視性の章の節を再生成)
 - `cd app && npm run test`(タイムアウトを足したアダプタのユニットテスト)
 

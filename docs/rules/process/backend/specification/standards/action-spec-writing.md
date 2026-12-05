@@ -2,7 +2,7 @@
 doc_type: process
 scope: backend
 norms: [PRIN-0001, PRIN-0006, PRIN-0007, PRIN-0008, ARCH-SP-0002, ARCH-SP-BE-0001, ARCH-BE-0013]
-decisions: [ADR-0004]
+decisions: [ADR-0004, ADR-0025]
 ---
 
 # Server Action 仕様（action_spec）の書き方
@@ -62,6 +62,8 @@ computes:                          # 任意。入力に無く、実行時に純�
   - field: loan.late_fee_amount
     ref: lateFee            # app/src/domain/computes/{ref}.ts の主 export
     # reads / shape / examples は任意(例の表 = 入力 → 値の行。人が読む早見表になり、テストが生成される)
+
+external: reading_room_pass        # 任意。外部連携カタログの `invocation: user_sync` の連携 id。作成({entity}.create)だけ(§external)
 
 runner:                            # 任意。書けば「生成に乗らない操作」の宣言になる(§runner)
   kind: manual
@@ -326,6 +328,16 @@ computes:
 
 検証は V18 の下位検査である（新しい規則 ID は増やさない）: `facts` の鍵が `reads` の中・`input` の鍵が操作の `input` の欄・値が欄の型・`expect` が `field` の型・同じ `given` と同じ `note` の重複なし・`shape: input` は `facts` を持たない・`shape: input` の `expect` は葉まで 1 値以上（`{}` や空の入れ子は部分一致で何でも通るので落とす）・同じ `ref` の例は 1 か所・`note` の字・99 行の上限。
 
+#### external（同期の外部書き込みを踏む操作）
+
+`external: {連携 id}` は「**この作成は、予約を作る → 外部の `issue` を同期で呼ぶ → `confirm` か `fail`** を踏む」の宣言である(ADR-0025。外部連携側の 5 つの条件は [external-spec-writing.md §同期の書き込み](./external-spec-writing.md))。
+
+- **すべきこと:** 連携 id は external_spec の `invocation: user_sync` の行を指す。この操作は、その行の `reservation.entity` の `{entity}.create` でなければならない(X9 と A15 が見る)。
+- **導出できる操作として扱う。** `external` を宣言した操作は、生成される実行計画の新しい段(`external`)になり、実行は唯一の実行器(run-plan)が持つ。**`runner: manual` は書けない**(A15 が error。導出できる操作の範囲にこの段を持つ操作が入る)。予約を作る処理・二重を止める確認・外部の呼び出しの振り分け・`external_failure` の返し方・遅れた確定の取り消しは生成物で、手で書かない。
+- **`errors.additional` に `external_failure` を足さない。** 固有のエラー種別として共通の結末に載る(3 分類のほかに、画面が再操作を促せる)。
+- **`confirm` / `fail` の `scans` の行は要らない。** 発火元は `external` の段である(A10)。`expire` / `recover` は掃除の job の `fires` で、`scans` の行を書く(J2)。
+- **してはいけないこと:** `external` を `outbox` の連携や `direction: inbound` の連携に向ける。`external` の操作から外部 SDK・アダプタを直に呼ぶ(`port` は生成された実行からだけ。層の境界が見る)。
+
 #### runner（生成に乗らない操作の宣言）
 
 `runner` は「**この操作は仕様から導出した実行計画では走らない**」という宣言された例外である。書かなければ操作は生成された計画（`app/src/domain/generated/operation-plans.ts`）で走り、手書きの余地が無い。
@@ -346,7 +358,7 @@ runner:
 | 印 | 意味 |
 |---|---|
 | 自集約の外を参照する `application` 執行の不変条件 | hooks の型は `(input) => boolean` であり、別の集約の行を数える判定は入力から書けない（保存点では入力にその行があるので問題にならない） |
-| `errors.additional` が**実行器の返す結末の値域の外**の失敗を契約にしている | 実行器が返すのは `invalid_input` / `forbidden` / `guard_unsatisfied` / `invariant_violated` / `conflict` / `not_found` の 6 つだけである。それ以外の失敗を契約にしている操作は定型の外で何かを実行している（外部連携がその代表） |
+| `errors.additional` が**実行器の返す結末の値域の外**の失敗を契約にしている | 実行器が返すのは `invalid_input` / `forbidden` / `guard_unsatisfied` / `invariant_violated` / `conflict` / `not_found` の 6 つだけである。それ以外の失敗を契約にしている操作は定型の外で何かを実行している（外部連携がその代表）。**ただし `external` を宣言した操作の `external_failure` は生成される `external` の段が返す結末なので、この印に数えない**（§external） |
 
 **2 つ目の印は「値域の外」であることまで見る**（束 ⑰-3b）。それまでは「`additional` が空でない」だけを見ていたので、**実行器が既に返す名前を 1 行書き足すだけで A15 の逆向きを黙らせられた** —— 塞いだはずの穴が別の宣言で開いたままだった。残る限界は「新しい名前を発明すれば依然として黙らせられる」ことで、根まで閉じるには外部連携カタログから操作への線（DSL の拡張）が要る。実例は 1 件しかなく 2 実例ルール未達のため買っていない。
 
@@ -469,7 +481,7 @@ ux:
 | A11 | 操作の閉世界 | **逆向き**（実装 → 仕様）。`app/src/operation/{aggregate}/{event}.ts` の実装ファイルは、すべて `state_spec` のイベントか `access_spec` の予約 ID（`creates` / `deletes` / `writes`）に対応する。対応の無い実装（例: `operation/loan/teleport.ts`）はエラー（下の節）。**加えて、`unhandled:` で「まだ作らない」と宣言した操作の operation 実装がすでに置かれていたら**エラーにする（宣言と実態の食い違い） |
 | A12 | 注釈の台帳 | **逆向き**（実装 → 仕様）。`@tc` の注釈を 1 つも持たないテストファイルは、既知の未処理台帳（`specs/backend/actions/README.md` の `test_tag_baseline`）に載っているものに限る（ラチェット。下の節）。**`@spec` はあるが `@tc` が無い行（片方だけの注釈）は台帳の有無に関係なく常にエラー** — 注釈の名前空間は `@tc` 一本であり、`@spec` だけの行は突合キーを持たないため、どの検査の母集合にも現れず静かに見落とされる。**注釈の位置（`it` / `test` の宣言の直前の行）も常にエラーで執行する** — ずれた注釈は A16 の視界から外れる（下の節）。**`@tc-each` のひな形が直後のループの `it` の名前と食い違う場合もエラー** — ひな形だけを書き換えると台帳のテスト名が当たらなくなり、突合が静かに空になる |
 | A14 | ガード環境の突合 | **逆向き**（実装 → 仕様）。`app/src/operation/{aggregate}/{event}.ts` の手書き `guardEnv` が返す**鍵の集合**が、その操作のガード式（`state_spec` の `guard` / `access_spec` の `when` の全規則）に現れる変数の集合と一致する。足りない鍵はガードを常に評価不能（= 拒否）にし、余分な鍵は仕様のどのガードも見ない事実を読んでいる印である（下の節。ADR-0012 の当座の手当て） |
-| A15 | 操作の実行計画 | 単発の操作 1 本ごとに「仕様だけから実行できるか」を見る（呼ぶ定型 RPC の引数が §引数名 → 供給元 の規約で決まり、`permit` が要る事実の供給元が決まり、副作用が定型 RPC で実現できること）。決まらない操作はそこに**仕様に無い知識が実装にある**印であり、`operation-plans.ts` に載らない。**error であり、両方向を見る**（束 ⑰-3）—— 「`runner` の無い操作は必ず計画が導出できる」と「**計画が導出できる操作は `runner` を書けない**」。後者から外れるのは、機械が「計画だけでは足りない」と言える印を持つ操作だけである（自集約の外を参照する `application` 執行の不変条件 / `errors.additional`） |
+| A15 | 操作の実行計画 | 単発の操作 1 本ごとに「仕様だけから実行できるか」を見る（呼ぶ定型 RPC の引数が §引数名 → 供給元 の規約で決まり、`permit` が要る事実の供給元が決まり、副作用が定型 RPC で実現できること）。決まらない操作はそこに**仕様に無い知識が実装にある**印であり、`operation-plans.ts` に載らない。**error であり、両方向を見る**（束 ⑰-3）—— 「`runner` の無い操作は必ず計画が導出できる」と「**計画が導出できる操作は `runner` を書けない**」。後者から外れるのは、機械が「計画だけでは足りない」と言える印を持つ操作だけである（自集約の外を参照する `application` 執行の不変条件 / `errors.additional`）。**`external: {連携 id}` を宣言した操作の `external` の段は導出できるものとして数える**(連携が `invocation: user_sync` であること・その `reservation.entity` の作成であることを見る。導出できるので `runner: manual` は error) |
 | A16 | 注釈の中身 | **逆向き**（実装 → 仕様）。`@tc` の注釈を持つテストブロック（`it` / `test` の本体）が **assert を 1 つ以上持つ**こと（`expect(` の直接呼び出し、または `expect` を含むヘルパ関数への呼び出し）。**error**。加えて、**assert（ヘルパ呼び出しを含む）がすべてループの中にある**ブロックは **warning** —— 母集合が空になった日に 1 度も走らずに緑になるためである（ループの外に `expect(items).not.toHaveLength(0)` を 1 行置けば消える）。構文を切り出せなかったブロックは中身を判定しないが、件数を warning で出す（下の節） |
 | A17 | `writes` の欄が動かせる | `access_spec` の `writes[].fields` に並ぶ欄のうち、どの action_spec の `input` にも `computes` にも現れず、`state_spec` の `records_actor` / `clears` にも由来しない欄を **warning** で報告する。宣言はあるのに書き換える口が 1 つも無い欄は**執行を伴わない宣言**である（「遷移が書き換える欄」を書く軸が DSL に無いことを `writes` で近似した箇所がこれにあたる。近似は残してよいが、近似であることが verify の出力に残る） |
 | A18 | `writes` の規則の執行点 | `access_spec` の `writes[]` の規則（`by` / `when`）を SQL の執行点に落とすのは **`kind: rpc` / `shape: update` の生成 RPC の本文だけ**なので、その形の関数を持たない表の `writes` を **warning** で報告する。`handwritten:` で本文を手写しと宣言した関数は、**見張る `test_cases` があれば**執行点と認める（テストの宣言が無い手写しは宣言ではない）。対処は 3 択 —— (1) 生成 update RPC を宣言する / (2) `handwritten:` に理由を書きテストを宣言する / (3) 規則を消す。**この検査は生成器の変異テストが実測した検査の漏れから出てきた**（`writes[].when` を機械で落としても、生成 update RPC の無い表ではどの生成物も 1 バイトも変わらなかった。束 ⑳-5c-b） |
@@ -511,6 +523,7 @@ unscanned:
 ```
 
 - **母集合**は `by` に `system` を含む全遷移イベントと、`creates` に内部実行の規則を持つ全作成（`{entity}.create`。人との混在も含む）である。人間ロールとの混在（`by: [librarian, system]`）も含める — 「人間が実行する経路もあるが、時刻が来たら自動でも実行されるはず」であり、走査が無いならその自動の側は存在しないからである。
+- **`confirm` / `fail` の発火元は `external` の段で、充足の 5 つ目の条件として足す**(受信の `emits` と同じ形。`unscanned` を書かせない。`scans` の行も要らず、J2 の「`scans` の行は発火元をちょうど 1 つ」はこの 2 つの event には適用しない)。対象は `external_spec` の `invocation: user_sync` の行の `reservation.confirm` / `reservation.fail` で、action_spec が `external` でその連携を指していること。`expire` / `recover` は掃除の job の `fires` と `scans` の行の 1 対 1 で充足する(job-spec-writing.md §予約の掃除)。
 - **作成の充足は 4 つ**: `scans` の行（発火元は J2）・`unscanned` の理由（**免除であって発火元ではない**。作る行が役を立てるなら R2 が別に止まる）・受信の `event_id_table`（有効な受信の行から、表が実在し、その表の entity が作る集約であるものに限る）・写しの snapshot（`effects[].snapshot.to` がその entity を指し、その entity が `mirror: true` を宣言しているものに限る）。A10 が見るのは宣言の網羅で、権限の根拠は R2 が見る。受信の `event_id_table` について A10 が見るのは、表が実在しその表の entity が作る集約である、という宣言の解決だけで、受信の契約そのもの（署名・記録と遷移の原子性など）の正しさは X5 が見る。`creates` に内部実行の規則を持たない写しは母集合に入らない。
 - **`scans[].implementation`** はリポジトリルートからの相対パスで、`app/src/operation/` 配下のモジュールを指す。走査の実体は起こすイベントの operation に同居させる（ARCH-BE-0015「時間駆動のドメインイベント」）。**実在も検査する** — 宣言だけが残って実装が消えた状態を作らない。
 - **`scans[].test_cases`（テスト義務の全域化。任意）** — 走査で起こすイベントは `action_spec` を持たないのが既定なので、`test_cases` の通常の置き場（A6）が無い。ここに書けば、書式は `test_cases`（§test_cases）とまったく同じで、A10 が A6 と同じ 3 段（実装ファイルの実在 → `@tc` の存在 → テスト名の一致）で突合する。**書かなくてもエラーにはならない** — このキーは「書けるようにする」追加であり、既存の走査宣言に新しい義務を課さない。

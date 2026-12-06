@@ -1,0 +1,93 @@
+import type { Architecture } from "./schemas.ts";
+
+export type PathClassName =
+  | "src"
+  | "test"
+  | "spec"
+  | "generated"
+  | "book"
+  | "design"
+  | "brief"
+  | "plan"
+  | "rules-doc"
+  | "data"
+  | "stopper"
+  | "frozen";
+
+export interface PathClass {
+  readonly class: PathClassName;
+  readonly module?: string;
+  readonly unit?: string;
+}
+
+export interface PathTable {
+  readonly modules: readonly { readonly name: string; readonly dir: string; readonly units: readonly string[] }[];
+  readonly allowRootFiles: readonly string[];
+}
+
+export const pathTableOf = (architecture: Architecture): PathTable => ({
+  modules: architecture.tree.modules.map((m) => ({ name: m.name, dir: m.dir, units: m.units })),
+  allowRootFiles: architecture.gate.freeze.allowRootFiles,
+});
+
+const under = (path: string, dir: string): boolean => path === dir || path.startsWith(`${dir}/`);
+
+/** Trees that are classified by their place alone, first match wins (brief S0-1a, 12.7 (a)). */
+const TREES: readonly (readonly [dir: string, cls: PathClassName])[] = [
+  ["arch/v3", "design"],
+  ["docs/handoffs", "brief"],
+  ["plan", "plan"],
+  ["docs/rules", "rules-doc"],
+  ["labs", "data"],
+  ["samples", "data"],
+];
+
+const BOOK = "arch/v3/interfaces.md";
+
+const byPlace = (path: string): PathClassName | undefined => {
+  if (path === BOOK) return "book";
+  return TREES.find(([dir]) => under(path, dir))?.[1];
+};
+
+const isStopper = (path: string, table: PathTable): boolean =>
+  under(path, "tools") || under(path, ".github") || path === "architecture.json" || table.allowRootFiles.includes(path);
+
+const moduleOf = (path: string, table: PathTable): PathTable["modules"][number] | undefined =>
+  table.modules.filter((m) => under(path, m.dir)).sort((a, b) => b.dir.length - a.dir.length)[0];
+
+/** The module that owns a path: the one with the longest directory that is a prefix on whole segments. */
+export const moduleNameOf = (path: string, table: PathTable): string | undefined => moduleOf(path, table)?.name;
+
+/** The unit folder of a path under `<dir>/src/<unit>/`, when the module names that unit. */
+export const unitOf = (path: string, table: PathTable): string | undefined => {
+  const owner = moduleOf(path, table);
+  if (owner === undefined) return undefined;
+  const [first, second] = path.slice(owner.dir.length + 1).split("/");
+  return first === "src" && second !== undefined && owner.units.includes(second) ? second : undefined;
+};
+
+const insideModule = (path: string, dir: string): PathClassName => {
+  const rest = path.slice(dir.length + 1);
+  if (rest === "SPEC.md") return "spec";
+  if (rest === "tsconfig.json") return "generated";
+  return rest.split("/").includes("__tests__") ? "test" : "src";
+};
+
+const located = (cls: PathClassName, module: string, unit: string | undefined): PathClass =>
+  unit === undefined ? { class: cls, module } : { class: cls, module, unit };
+
+/** `compiler/package.json` and its two siblings: written by `arch sync`, in no module (R119). */
+const isTopPackage = (path: string, table: PathTable): boolean => {
+  const [top, file, ...more] = path.split("/");
+  return file === "package.json" && more.length === 0 && table.modules.some((m) => m.dir.split("/").slice(0, 1).join("") === top);
+};
+
+export const classify = (path: string, table: PathTable): PathClass => {
+  const place = byPlace(path);
+  if (place !== undefined) return { class: place };
+  if (isStopper(path, table)) return { class: "stopper" };
+  if (isTopPackage(path, table)) return { class: "generated" };
+  const owner = moduleOf(path, table);
+  if (owner === undefined) return { class: "frozen" };
+  return located(insideModule(path, owner.dir), owner.name, unitOf(path, table));
+};

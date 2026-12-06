@@ -65,6 +65,12 @@ const cases: readonly Case[] = [
   ["tsconfig.base.json", "stopper"],
   ["vitest.v3.config.mts", "stopper"],
   ["tools/tsconfig.json", "stopper"],
+  // the files of today's gates that are on the allowlist of gate-data.json are stopper; nothing else under tests/ is
+  ["basis-paths.tsv", "stopper"],
+  ["tests/basis-paths/classify-paths.test.mjs", "stopper"],
+  ["tests/basis-paths/x", "stopper"],
+  ["tests/other/x.mjs", "frozen"],
+  ["tests/basis-pathsx/x", "frozen"], // whole path segments
   // frozen: everything else
   ["legacy/spec-tools/lib/verify.ts", "frozen"],
   ["framework/runtime/src/index.ts", "frozen"],

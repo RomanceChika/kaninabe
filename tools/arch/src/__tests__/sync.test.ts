@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { sync } from "../sync.ts";
+import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { architecture } from "./fixtures.ts";
 
 const files = sync(architecture);
@@ -121,5 +122,11 @@ describe("arch sync, a table that does not hold together", () => {
     if (first === undefined) throw new Error("no module");
     const broken = { ...architecture, tree: { ...architecture.tree, modules: [{ ...first, imports: ["nope"] }, ...rest] } };
     expect(() => sync(broken)).toThrow("module contract imports nope, which is not in the table");
+  });
+});
+
+describe("sync against the committed files", () => {
+  it("writes, byte for byte, what is committed (the expected outputs of this change)", () => {
+    for (const [path, content] of Object.entries(files)) expect(readRoot(path), path).toBe(content);
   });
 });

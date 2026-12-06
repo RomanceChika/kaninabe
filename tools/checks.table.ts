@@ -7,6 +7,7 @@
  */
 export const checkRows = [
   { id: "import-not-in-table", summary: "an import between modules that the importer's row does not list", red: "base-imports-spec", silent: "expr-imports-base" },
+  { id: "unit-name-not-in-table", summary: "`@kaninabe/<module>/<name>` where `<name>` is no unit of that module (reported alone: the name is not in the table)", red: "spec-names-unknown-unit", silent: "spec-names-known-unit" },
   { id: "unit-import-not-in-table", summary: "an import between units of one module that `unitImports` does not list", red: "schema-imports-query", silent: "query-imports-access" },
   { id: "unit-ban", summary: "an import that `unitBans` lists", red: "locks-imports-spec", silent: "schema-imports-spec" },
   { id: "library-unit-import", summary: "a library unit importing a module its row does not list", red: "syntax-imports-expr", silent: "syntax-imports-base" },

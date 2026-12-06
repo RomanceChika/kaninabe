@@ -14,9 +14,9 @@ describe("importFindings", () => {
     expect(checks("compiler/base/src/a.ts", 'import "@kaninabe/nope";')).toEqual(["import-not-in-table"]);
   });
 
-  it("reads `@kaninabe/<module>/<name>` with a name that is no unit as an edge to the module", () => {
-    expect(checks("compiler/lower/src/a.ts", 'import "@kaninabe/spec/nope";')).toEqual([]);
-    expect(checks("compiler/base/src/a.ts", 'import "@kaninabe/spec/nope";')).toEqual(["import-not-in-table"]);
+  it("names a unit that is not in the table as a unit name not in the table, whether or not the importer may import the module", () => {
+    expect(checks("compiler/lower/src/a.ts", 'import "@kaninabe/spec/nope";')).toEqual(["unit-name-not-in-table"]);
+    expect(checks("compiler/base/src/a.ts", 'import "@kaninabe/spec/nope";')).toEqual(["unit-name-not-in-table"]);
   });
 
   it("is red on a relative path that leaves every module", () => {

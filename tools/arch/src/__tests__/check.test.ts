@@ -34,6 +34,20 @@ describe.each(checkRows)("check $id", (row) => {
   });
 });
 
+describe("arch check, finding ids", () => {
+  it("emits only ids that have a row of the table, on every red plant and on the further cases", () => {
+    const ids = new Set<string>(checkRows.map((r) => r.id));
+    const extra = [
+      withFile(greenSnapshot(), "compiler/expr/src/r.ts", 'const b = require("./other.ts");\n'),
+      withFile(greenSnapshot(), "compiler/base/src/__tests__/x.test.ts", 'import "@kaninabe/spec";\n'),
+      withoutFile(greenSnapshot(), "packages/package.json"),
+    ];
+    const all = [...checkRows.map((r) => plants[r.red]?.apply(greenSnapshot()) ?? {}), ...extra].flatMap((snap) => check(snap));
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter((f) => !ids.has(f.check))).toEqual([]);
+  });
+});
+
 describe("arch check, further cases", () => {
   it("is red on a hand-edited architecture.json (generated-drift)", () => {
     const s = greenSnapshot();

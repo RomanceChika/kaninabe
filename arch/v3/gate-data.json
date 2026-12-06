@@ -1,0 +1,420 @@
+{
+ "source": "design source for the fields of architecture.json that are not tree data; changed only by a design change (rulings R46, R47, R60, R81 (g), R100)",
+ "release": {
+  "contract": "3.0",
+  "base": "3.0",
+  "expr": "3.0",
+  "solver": "3.0",
+  "plan": "3.0",
+  "pipeline": "3.0",
+  "spec": "3.0",
+  "lower": "3.0",
+  "evidence": "3.0",
+  "rules": "3.0",
+  "emit": "3.0",
+  "targets": "3.0",
+  "cli": "3.0",
+  "runtime": "3.0",
+  "adapter-postgrest": "3.0",
+  "adapter-supabase-session": "3.0",
+  "adapter-log-axiom": "3.0",
+  "host-next": "3.0",
+  "testkit": "3.0",
+  "lint-config": "3.0",
+  "reference": "3.0",
+  "conformance": "3.0"
+ },
+ "freeze": {
+  "rule": "R46: a PR may change only the paths below; everything else is frozen",
+  "allow": [
+   "compiler/base/**",
+   "compiler/cli/**",
+   "compiler/emit/**",
+   "compiler/evidence/**",
+   "compiler/expr/**",
+   "compiler/lower/**",
+   "compiler/pipeline/**",
+   "compiler/plan/**",
+   "compiler/rules/**",
+   "compiler/solver/**",
+   "compiler/spec/**",
+   "compiler/targets/**",
+   "conformance/**",
+   "conformance/reference/**",
+   "packages/adapters/log-axiom/**",
+   "packages/adapters/postgrest/**",
+   "packages/adapters/supabase-session/**",
+   "packages/contract/**",
+   "packages/hosts/next/**",
+   "packages/lint-config/**",
+   "packages/runtime/**",
+   "packages/testkit/**",
+   "labs/**",
+   "samples/**",
+   "tools/**",
+   "arch/v3/**",
+   "docs/handoffs/**",
+   "plan/**",
+   "docs/rules/**",
+   ".github/**",
+   "architecture.json"
+  ],
+  "allowRootFiles": [
+   "package.json",
+   "package-lock.json",
+   "tsconfig.base.json",
+   "tsconfig.json",
+   "vitest.config.mts",
+   "vitest.v3.config.mts",
+   "vitest.v3.aliases.json",
+   ".gitignore",
+   "bindings.yaml"
+  ],
+  "frozen": [
+   "legacy/**",
+   "framework/**"
+  ]
+ },
+ "dated": {
+  "rule": "R47: rows that switch a gate on from a stage (written by that stage's wiring PR). Due dates, stop dates and limits are not here: they live in plan/dates.json (R80, S0-2c)",
+  "rows": []
+ },
+ "riders": {
+  "rule": "R60: a rider row lands in the PR of its host. Stage 0 hosts are the PRs of the Stage 0 plan. That every host is a PR row is checked by a later Stage 0 unit (S0-1b)",
+  "rows": [
+   {
+    "row": "ST-17",
+    "host": "S0-1b",
+    "stage": 0
+   },
+   {
+    "row": "ST-15",
+    "host": "S0-2c",
+    "stage": 0
+   },
+   {
+    "row": "ST-16",
+    "host": "S0-2d",
+    "stage": 0
+   },
+   {
+    "row": "ST-01",
+    "host": "A-03a",
+    "stage": 1
+   },
+   {
+    "row": "ST-02",
+    "host": "F-13",
+    "stage": 1
+   },
+   {
+    "row": "ST-03",
+    "host": "C-21a",
+    "stage": 1
+   },
+   {
+    "row": "ST-04",
+    "host": "D-17a",
+    "stage": 1
+   },
+   {
+    "row": "ST-05",
+    "host": "D-07a",
+    "stage": 1
+   },
+   {
+    "row": "ST-06",
+    "host": "C-06a",
+    "stage": 1
+   },
+   {
+    "row": "ST-07",
+    "host": "E-02",
+    "stage": 1
+   },
+   {
+    "row": "ST-08",
+    "host": "B-03",
+    "stage": 1
+   },
+   {
+    "row": "ST-09",
+    "host": "D-06a",
+    "stage": 1
+   },
+   {
+    "row": "ST-10",
+    "host": "R-01",
+    "stage": 1
+   },
+   {
+    "row": "A-01",
+    "host": "A-03a",
+    "stage": 1
+   },
+   {
+    "row": "ST-22",
+    "host": "A-03a",
+    "stage": 1
+   },
+   {
+    "row": "A-02",
+    "host": "F-13",
+    "stage": 1
+   },
+   {
+    "row": "ST-12",
+    "host": "F-13",
+    "stage": 1
+   },
+   {
+    "row": "B-01",
+    "host": "E-02",
+    "stage": 1
+   },
+   {
+    "row": "D-01a",
+    "host": "D-04a",
+    "stage": 1
+   },
+   {
+    "row": "D-03a",
+    "host": "C-22",
+    "stage": 1
+   },
+   {
+    "row": "A-08c",
+    "host": "A-08",
+    "stage": 1
+   },
+   {
+    "row": "C-01",
+    "host": "C-16a",
+    "stage": 1
+   },
+   {
+    "row": "ST-13",
+    "host": "C-06a",
+    "stage": 1
+   },
+   {
+    "row": "E-01a",
+    "host": "E-02",
+    "stage": 1
+   },
+   {
+    "row": "SL-1p-artifact",
+    "host": "E-02",
+    "stage": 1
+   },
+   {
+    "row": "SL-1p-pipeline",
+    "host": "E-02",
+    "stage": 1
+   },
+   {
+    "row": "A-10a",
+    "host": "A-11a",
+    "stage": 1
+   },
+   {
+    "row": "SL-1t-domain",
+    "host": "A-11a",
+    "stage": 1
+   },
+   {
+    "row": "SL-1t-access",
+    "host": "A-11a",
+    "stage": 1
+   },
+   {
+    "row": "SL-1t-data",
+    "host": "A-11a",
+    "stage": 1
+   },
+   {
+    "row": "SL-1t-product",
+    "host": "A-11a",
+    "stage": 1
+   },
+   {
+    "row": "ST-19",
+    "host": "B-03",
+    "stage": 1
+   },
+   {
+    "row": "D-06c",
+    "host": "D-06a",
+    "stage": 1
+   },
+   {
+    "row": "ST-18",
+    "host": "D-06a",
+    "stage": 1
+   },
+   {
+    "row": "F-10c",
+    "host": "F-10",
+    "stage": 1
+   },
+   {
+    "row": "C-22c",
+    "host": "C-22",
+    "stage": 1
+   },
+   {
+    "row": "C-02a",
+    "host": "C-06a",
+    "stage": 1
+   },
+   {
+    "row": "ST-14",
+    "host": "C-06a",
+    "stage": 1
+   },
+   {
+    "row": "C-03a",
+    "host": "C-08a",
+    "stage": 1
+   },
+   {
+    "row": "CQ-01",
+    "host": "C-28a",
+    "stage": 1
+   },
+   {
+    "row": "CL-01",
+    "host": "C-12a",
+    "stage": 1
+   },
+   {
+    "row": "C-04a",
+    "host": "C-11a",
+    "stage": 1
+   },
+   {
+    "row": "C-05a",
+    "host": "C-15a",
+    "stage": 1
+   },
+   {
+    "row": "R-00",
+    "host": "R-01",
+    "stage": 1
+   },
+   {
+    "row": "ST-20",
+    "host": "C-17a",
+    "stage": 1
+   },
+   {
+    "row": "ST-21",
+    "host": "AC-1",
+    "stage": 1
+   },
+   {
+    "row": "A-10b",
+    "host": "A-05b",
+    "stage": 2
+   },
+   {
+    "row": "SL-2t-data",
+    "host": "A-07b",
+    "stage": 2
+   },
+   {
+    "row": "SL-2t-ops",
+    "host": "A-20a",
+    "stage": 2
+   },
+   {
+    "row": "SL-2t-product",
+    "host": "A-04b",
+    "stage": 2
+   },
+   {
+    "row": "A-10c",
+    "host": "A-24a",
+    "stage": 3
+   },
+   {
+    "row": "SL-3t-ops",
+    "host": "A-16b",
+    "stage": 3
+   },
+   {
+    "row": "A-10d",
+    "host": "A-20b",
+    "stage": 4
+   },
+   {
+    "row": "A-10e",
+    "host": "A-04c",
+    "stage": 5
+   },
+   {
+    "row": "SL-5t-domain",
+    "host": "SL-5s-domain",
+    "stage": 5
+   },
+   {
+    "row": "ST-23",
+    "host": "S0-2a",
+    "stage": 0
+   },
+   {
+    "row": "ST-25",
+    "host": "ST-04",
+    "stage": 1
+   }
+  ]
+ },
+ "routes": [
+  {
+   "command": "verify",
+   "target": "cli",
+   "since": 1,
+   "row": "F-14a"
+  },
+  {
+   "command": "generate",
+   "target": "cli",
+   "since": 1,
+   "row": "F-14a"
+  },
+  {
+   "command": "check:migrations",
+   "target": "cli",
+   "since": 4,
+   "row": "F-22"
+  },
+  {
+   "command": "check:exposure",
+   "target": "cli",
+   "since": 4,
+   "row": "F-22"
+  },
+  {
+   "command": "setup",
+   "target": "conformance",
+   "since": 2,
+   "row": "F-14b"
+  },
+  {
+   "command": "samples:db",
+   "target": "conformance",
+   "since": 2,
+   "row": "F-16b"
+  },
+  {
+   "command": "oracle",
+   "target": "conformance",
+   "since": 2,
+   "row": "F-14b"
+  }
+ ],
+ "distribution": {
+  "form": "git-tag",
+  "note": "R100: a product takes a tag, no npm; dist-check runs on an exported tree of the tag (git archive), installed outside the repository"
+ }
+}

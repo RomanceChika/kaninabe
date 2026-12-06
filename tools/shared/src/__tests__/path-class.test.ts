@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { classify, pathTableOf } from "../path-class.ts";
 import { architectureSchema } from "../schemas.ts";
 import type { PathClassName } from "../path-class.ts";
-
-const read = (path: string): unknown => JSON.parse(readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8"));
+import { readRootJson as read } from "./read-root.ts";
 const architecture = architectureSchema.parse({ tree: read("arch/v3/module-tree.json"), gate: read("arch/v3/gate-data.json") });
 const table = pathTableOf(architecture);
 
@@ -56,6 +54,11 @@ const cases: readonly Case[] = [
   [".gitignore", "stopper"], // root files of freeze.allowRootFiles
   ["vitest.v3.aliases.json", "stopper"],
   ["package.json", "stopper"],
+  ["package-lock.json", "stopper"],
+  ["tsconfig.json", "stopper"],
+  ["tsconfig.base.json", "stopper"],
+  ["vitest.v3.config.mts", "stopper"],
+  ["tools/tsconfig.json", "stopper"],
   // frozen: everything else
   ["legacy/spec-tools/lib/verify.ts", "frozen"],
   ["framework/runtime/src/index.ts", "frozen"],

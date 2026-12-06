@@ -18,7 +18,7 @@ export const checkRows = [
   { id: "unit-folder-missing", summary: "a unit of the table without a folder", red: "artifact-folder-removed", silent: "artifact-gains-test" },
   { id: "unit-index-missing", summary: "a unit folder without `index.ts`", red: "artifact-index-removed", silent: "artifact-index-edited" },
   { id: "spec-missing", summary: "a module without `SPEC.md`", red: "base-spec-removed", silent: "base-spec-heading-edited" },
-  { id: "generated-drift", summary: "a file `arch sync` writes that differs from what it would write now", red: "root-tsconfig-edited", silent: "base-spec-heading-edited" },
+  { id: "generated-drift", summary: "a file `arch sync` writes that differs from what it would write now", red: "root-tsconfig-edited", silent: "tools-tsconfig-edited" },
   { id: "book-table-drift", summary: "the `module-table` block of the book differs from the table printed from the tree", red: "book-cell-edited", silent: "book-prose-edited" },
 ] as const;
 

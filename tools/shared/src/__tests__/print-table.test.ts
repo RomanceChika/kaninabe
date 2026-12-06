@@ -1,11 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generatedBlock, readBook } from "../book-reader.ts";
 import { printModuleTable } from "../print-table.ts";
 import { treeSchema } from "../schemas.ts";
+import { readRoot as root, readRootJson } from "./read-root.ts";
 
-const root = (path: string): string => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
-const tree = treeSchema.parse(JSON.parse(root("arch/v3/module-tree.json")));
+const tree = treeSchema.parse(readRootJson("arch/v3/module-tree.json"));
 
 describe("printModuleTable (brief S0-1a, 4.5 and 12.6)", () => {
   const lines = printModuleTable(tree);

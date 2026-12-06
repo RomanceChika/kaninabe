@@ -1,14 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readRoot as root, readRootJson } from "../../../shared/src/__tests__/read-root.ts";
 import { architectureSchema } from "../../../shared/src/schemas.ts";
 import type { Architecture } from "../../../shared/src/schemas.ts";
 import { sync } from "../sync.ts";
 import type { Snapshot } from "../check.ts";
 
-const root = (path: string): string => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
-
 export const architecture: Architecture = architectureSchema.parse({
-  tree: JSON.parse(root("arch/v3/module-tree.json")),
-  gate: JSON.parse(root("arch/v3/gate-data.json")),
+  tree: readRootJson("arch/v3/module-tree.json"),
+  gate: readRootJson("arch/v3/gate-data.json"),
 });
 
 const shellFiles = (): Record<string, string> => {
@@ -30,6 +28,10 @@ export const greenSnapshot = (): Record<string, string> => ({
   ...shellFiles(),
   "tools/arch/src/cli.ts": 'import { run } from "./run.ts";\nrun();\n',
   "tools/arch/src/run.ts": "export const run = (): void => {};\n",
+  "tools/tsconfig.json": "{}\n",
+  // Frozen trees hold code that names modules and calls require; `arch check` must not read it (tracked files outside the v3 tree).
+  "framework/runtime/src/legacy.ts": 'import "@kaninabe/spec";\nconst fs = require("node:fs");\n',
+  "legacy/spec-tools/lib/old.ts": 'import "../../../compiler/spec/src/index.ts";\nimport "@kaninabe/lower/query";\n',
 });
 
 export const withFile = (s: Snapshot, path: string, content: string): Snapshot => ({ ...s, [path]: content });

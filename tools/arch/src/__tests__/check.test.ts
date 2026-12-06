@@ -46,4 +46,31 @@ describe("arch check, further cases", () => {
   it("is red when a generated module tsconfig.json is missing", () => {
     expect(check(withoutFile(greenSnapshot(), "compiler/base/tsconfig.json")).some((f) => f.check === "generated-drift" && f.path === "compiler/base/tsconfig.json")).toBe(true);
   });
+
+  it("is red when a unit of another module is named from a banned unit (`lower/locks` -> `@kaninabe/spec/syntax`)", () => {
+    const findings = check(withFile(greenSnapshot(), "compiler/lower/src/locks/uses-syntax.ts", 'import "@kaninabe/spec/syntax";\n'));
+    expect(findings.some((f) => f.check === "unit-ban")).toBe(true);
+  });
+
+  it("is red when a unit names a sibling unit by module name (`lower/schema` -> `@kaninabe/lower/query`)", () => {
+    const findings = check(withFile(greenSnapshot(), "compiler/lower/src/schema/uses-query.ts", 'import "@kaninabe/lower/query";\n'));
+    expect(findings.some((f) => f.check === "unit-import-not-in-table")).toBe(true);
+  });
+
+  it("is silent when the entry of a module re-exports its own units: the entry is in no unit", () => {
+    const s = withFile(greenSnapshot(), "compiler/base/src/index.ts", 'export * from "./findings/index.ts";\nexport * from "./artifact/index.ts";\n');
+    expect(check(s)).toEqual([]);
+  });
+
+  it("is red on `require` whatever its argument is", () => {
+    const findings = check(withFile(greenSnapshot(), "compiler/expr/src/r.ts", 'const b = require("./other.ts");\n'));
+    expect(findings.some((f) => f.check === "require-used")).toBe(true);
+  });
+
+  it("reads the tables from arch/v3 and compares architecture.json with them: the two disagreeing is generated-drift", () => {
+    const tree = greenSnapshot()["arch/v3/module-tree.json"];
+    if (tree === undefined) throw new Error("fixture has no tree");
+    const findings = check(withFile(greenSnapshot(), "arch/v3/module-tree.json", tree.replace('"R90, ', '"R90 ')));
+    expect(findings.some((f) => f.check === "generated-drift")).toBe(true);
+  });
 });

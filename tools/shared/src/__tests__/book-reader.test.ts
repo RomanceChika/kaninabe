@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BookError, generatedBlock, readBook, sectionNumbered } from "../book-reader.ts";
+import { readRoot } from "./read-root.ts";
 
 const text = [
   "# Title",
@@ -78,7 +78,7 @@ describe("readBook, malformed input", () => {
 });
 
 describe("the real book", () => {
-  const book = readBook(readFileSync(new URL("../../../../arch/v3/interfaces.md", import.meta.url), "utf8"));
+  const book = readBook(readRoot("arch/v3/interfaces.md"));
 
   it("has section 26 with the module-table block of 22 rows after the header and the separator", () => {
     expect(sectionNumbered(book, 26)?.heading).toContain("Final module table");

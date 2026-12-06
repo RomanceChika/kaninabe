@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   architectureSchema,
@@ -8,8 +7,7 @@ import {
   reviewRecordSchema,
   treeSchema,
 } from "../schemas.ts";
-
-const readJson = (path: string): unknown => JSON.parse(readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8"));
+import { readRootJson as readJson } from "./read-root.ts";
 
 const A = "a".repeat(40);
 const B = "b".repeat(40);
@@ -42,12 +40,12 @@ describe("architecture sources", () => {
   });
 
   it("refuses a field it does not know", () => {
-    const gate = readJson("arch/v3/gate-data.json") as Record<string, unknown>;
+    const gate = gateSchema.parse(readJson("arch/v3/gate-data.json"));
     expect(gateSchema.safeParse({ ...gate, extra: 1 }).success).toBe(false);
   });
 
   it("refuses a module row with a wrong visibility", () => {
-    const tree = readJson("arch/v3/module-tree.json") as { modules: Record<string, unknown>[] };
+    const tree = treeSchema.parse(readJson("arch/v3/module-tree.json"));
     const first = { ...tree.modules[0], visibility: "secret" };
     expect(treeSchema.safeParse({ ...tree, modules: [first] }).success).toBe(false);
   });

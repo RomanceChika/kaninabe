@@ -1,7 +1,7 @@
 import type { Snapshot } from "../check.ts";
 import { edit, withFile, withoutFile, withoutTree } from "./fixtures.ts";
 
-export interface Plant {
+interface Plant {
   readonly apply: (s: Snapshot) => Snapshot;
   /** The path the red verdict must name; absent for a silent plant. */
   readonly offender?: string;
@@ -16,6 +16,7 @@ const assertFound = (text: string, needle: string): void => {
 };
 const replaceOnce = (needle: string, by: string) => (text: string): string => {
   assertFound(text, needle);
+  if (text.indexOf(needle) !== text.lastIndexOf(needle)) throw new Error(`plant text is not unique: ${needle}`);
   return text.replace(needle, by);
 };
 
@@ -54,6 +55,7 @@ export const plants: Readonly<Record<string, Plant>> = {
   },
   "artifact-index-edited": quiet((s) => edit(s, "compiler/base/src/artifact/index.ts", () => "export const a = 1;\n")),
   "base-spec-removed": { apply: (s) => withoutFile(s, "compiler/base/SPEC.md"), offender: "compiler/base/SPEC.md" },
+  "tools-tsconfig-edited": quiet((s) => edit(s, "tools/tsconfig.json", () => '{ "compilerOptions": {} }\n')),
   "base-spec-heading-edited": quiet((s) => edit(s, "compiler/base/SPEC.md", () => "# base module\n")),
   "root-tsconfig-edited": { apply: (s) => edit(s, "tsconfig.json", (t) => `${t} `), offender: "tsconfig.json" },
   "book-cell-edited": {

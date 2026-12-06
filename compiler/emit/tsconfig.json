@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../.build/compiler/emit",
+    "tsBuildInfoFile": "../../.build/compiler/emit/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [],
+  "references": [
+    {
+      "path": "../../compiler/pipeline"
+    },
+    {
+      "path": "../../compiler/plan"
+    },
+    {
+      "path": "../../compiler/expr"
+    },
+    {
+      "path": "../../packages/contract"
+    },
+    {
+      "path": "../../compiler/base"
+    }
+  ]
+}

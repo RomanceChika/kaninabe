@@ -108,6 +108,34 @@ jobs:
       - run: npm run test:unit
       - run: npm run test:spec-tools
 
+  # The tree of the v3 design (brief S0-1a): the tree file is sound, the new code type-checks, its unit tests run at 100% coverage,
+  # `arch check` is green on the tracked files, and a pull request changes no path of a frozen tree (the merge-base diff is only
+  # handed to `arch frozen`, which decides).
+  v3-tree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts
+      - run: python3 arch/v3/module-tree-check.py
+      - run: npx tsc -b
+      - run: npx vitest run -c vitest.v3.config.mts --coverage
+      - run: node tools/arch/src/cli.ts check
+      - name: No changed path is of a frozen tree
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        shell: bash
+        run: |
+          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          git diff --no-renames --name-only -z "$base" HEAD | xargs -0 -r node tools/arch/src/cli.ts frozen
+
   # The real-database stage, in three steps that depend on the order:
   # (a) `supabase start` at the repository root: the demo product's migrations apply to an empty database in file-name order
   #     (the demo's real-database stage; a failure is red). The tools below only read a running stack, they do not start one.

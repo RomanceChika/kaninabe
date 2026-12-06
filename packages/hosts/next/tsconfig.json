@@ -1,0 +1,24 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../../.build/packages/hosts/next",
+    "tsBuildInfoFile": "../../../.build/packages/hosts/next/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [],
+  "references": [
+    {
+      "path": "../../../packages/runtime"
+    },
+    {
+      "path": "../../../packages/adapters/supabase-session"
+    },
+    {
+      "path": "../../../packages/contract"
+    }
+  ]
+}

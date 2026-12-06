@@ -1,0 +1,190 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2023",
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@kaninabe/contract": [
+        "packages/contract/src/index.ts"
+      ],
+      "@kaninabe/base": [
+        "compiler/base/src/index.ts"
+      ],
+      "@kaninabe/base/findings": [
+        "compiler/base/src/findings/index.ts"
+      ],
+      "@kaninabe/base/artifact": [
+        "compiler/base/src/artifact/index.ts"
+      ],
+      "@kaninabe/expr": [
+        "compiler/expr/src/index.ts"
+      ],
+      "@kaninabe/solver": [
+        "compiler/solver/src/index.ts"
+      ],
+      "@kaninabe/plan": [
+        "compiler/plan/src/index.ts"
+      ],
+      "@kaninabe/pipeline": [
+        "compiler/pipeline/src/index.ts"
+      ],
+      "@kaninabe/spec": [
+        "compiler/spec/src/index.ts"
+      ],
+      "@kaninabe/spec/syntax": [
+        "compiler/spec/src/syntax/index.ts"
+      ],
+      "@kaninabe/spec/product": [
+        "compiler/spec/src/product/index.ts"
+      ],
+      "@kaninabe/spec/domain": [
+        "compiler/spec/src/domain/index.ts"
+      ],
+      "@kaninabe/spec/access": [
+        "compiler/spec/src/access/index.ts"
+      ],
+      "@kaninabe/spec/data": [
+        "compiler/spec/src/data/index.ts"
+      ],
+      "@kaninabe/spec/ops": [
+        "compiler/spec/src/ops/index.ts"
+      ],
+      "@kaninabe/spec/ui": [
+        "compiler/spec/src/ui/index.ts"
+      ],
+      "@kaninabe/spec/model": [
+        "compiler/spec/src/model/index.ts"
+      ],
+      "@kaninabe/lower": [
+        "compiler/lower/src/index.ts"
+      ],
+      "@kaninabe/lower/schema": [
+        "compiler/lower/src/schema/index.ts"
+      ],
+      "@kaninabe/lower/access": [
+        "compiler/lower/src/access/index.ts"
+      ],
+      "@kaninabe/lower/query": [
+        "compiler/lower/src/query/index.ts"
+      ],
+      "@kaninabe/lower/catalog": [
+        "compiler/lower/src/catalog/index.ts"
+      ],
+      "@kaninabe/lower/locks": [
+        "compiler/lower/src/locks/index.ts"
+      ],
+      "@kaninabe/lower/operation": [
+        "compiler/lower/src/operation/index.ts"
+      ],
+      "@kaninabe/lower/worlds": [
+        "compiler/lower/src/worlds/index.ts"
+      ],
+      "@kaninabe/lower/screens": [
+        "compiler/lower/src/screens/index.ts"
+      ],
+      "@kaninabe/evidence": [
+        "compiler/evidence/src/index.ts"
+      ],
+      "@kaninabe/rules": [
+        "compiler/rules/src/index.ts"
+      ],
+      "@kaninabe/rules/domain": [
+        "compiler/rules/src/domain/index.ts"
+      ],
+      "@kaninabe/rules/access": [
+        "compiler/rules/src/access/index.ts"
+      ],
+      "@kaninabe/rules/data": [
+        "compiler/rules/src/data/index.ts"
+      ],
+      "@kaninabe/rules/ops": [
+        "compiler/rules/src/ops/index.ts"
+      ],
+      "@kaninabe/rules/ui": [
+        "compiler/rules/src/ui/index.ts"
+      ],
+      "@kaninabe/rules/trace": [
+        "compiler/rules/src/trace/index.ts"
+      ],
+      "@kaninabe/rules/docs": [
+        "compiler/rules/src/docs/index.ts"
+      ],
+      "@kaninabe/emit": [
+        "compiler/emit/src/index.ts"
+      ],
+      "@kaninabe/emit/sql": [
+        "compiler/emit/src/sql/index.ts"
+      ],
+      "@kaninabe/emit/ts": [
+        "compiler/emit/src/ts/index.ts"
+      ],
+      "@kaninabe/emit/docs": [
+        "compiler/emit/src/docs/index.ts"
+      ],
+      "@kaninabe/emit/migrations": [
+        "compiler/emit/src/migrations/index.ts"
+      ],
+      "@kaninabe/targets": [
+        "compiler/targets/src/index.ts"
+      ],
+      "@kaninabe/targets/next": [
+        "compiler/targets/src/next/index.ts"
+      ],
+      "@kaninabe/targets/plain": [
+        "compiler/targets/src/plain/index.ts"
+      ],
+      "@kaninabe/targets/supabase": [
+        "compiler/targets/src/supabase/index.ts"
+      ],
+      "@kaninabe/targets/vercel": [
+        "compiler/targets/src/vercel/index.ts"
+      ],
+      "@kaninabe/cli": [
+        "compiler/cli/src/index.ts"
+      ],
+      "@kaninabe/cli/registry": [
+        "compiler/cli/src/registry/index.ts"
+      ],
+      "@kaninabe/cli/node": [
+        "compiler/cli/src/node/index.ts"
+      ],
+      "@kaninabe/cli/main": [
+        "compiler/cli/src/main/index.ts"
+      ],
+      "@kaninabe/runtime": [
+        "packages/runtime/src/index.ts"
+      ],
+      "@kaninabe/adapter-postgrest": [
+        "packages/adapters/postgrest/src/index.ts"
+      ],
+      "@kaninabe/adapter-supabase-session": [
+        "packages/adapters/supabase-session/src/index.ts"
+      ],
+      "@kaninabe/adapter-log-axiom": [
+        "packages/adapters/log-axiom/src/index.ts"
+      ],
+      "@kaninabe/host-next": [
+        "packages/hosts/next/src/index.ts"
+      ],
+      "@kaninabe/testkit": [
+        "packages/testkit/src/index.ts"
+      ],
+      "@kaninabe/lint-config": [
+        "packages/lint-config/src/index.ts"
+      ],
+      "@kaninabe/reference": [
+        "conformance/reference/src/index.ts"
+      ],
+      "@kaninabe/conformance": [
+        "conformance/src/index.ts"
+      ]
+    }
+  }
+}

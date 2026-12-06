@@ -1,0 +1,582 @@
+{
+ "ruling": "R90, R91, R92, R97, R105",
+ "modules": [
+  {
+   "name": "contract",
+   "division": "contract",
+   "tier": "shared",
+   "dir": "packages/contract",
+   "visibility": "public",
+   "imports": [],
+   "units": [],
+   "pattern": "published language"
+  },
+  {
+   "name": "base",
+   "division": "compiler",
+   "tier": "shared",
+   "dir": "compiler/base",
+   "visibility": "library",
+   "imports": [],
+   "units": [
+    "findings",
+    "artifact"
+   ],
+   "pattern": "shared vocabulary of the functional core"
+  },
+  {
+   "name": "expr",
+   "division": "compiler",
+   "tier": "shared",
+   "dir": "compiler/expr",
+   "visibility": "library",
+   "imports": [
+    "base",
+    "contract"
+   ],
+   "units": [],
+   "pattern": "one expression language, one reference evaluator, case kit"
+  },
+  {
+   "name": "solver",
+   "division": "compiler",
+   "tier": "shared",
+   "dir": "compiler/solver",
+   "visibility": "library",
+   "imports": [
+    "expr",
+    "base"
+   ],
+   "units": [],
+   "pattern": "finite enumeration and SMT protocol"
+  },
+  {
+   "name": "plan",
+   "division": "compiler",
+   "tier": "shared",
+   "dir": "compiler/plan",
+   "visibility": "internal",
+   "imports": [
+    "base",
+    "expr",
+    "contract"
+   ],
+   "units": [],
+   "pattern": "intermediate representation"
+  },
+  {
+   "name": "pipeline",
+   "division": "compiler",
+   "tier": "shared",
+   "dir": "compiler/pipeline",
+   "visibility": "library",
+   "imports": [
+    "base",
+    "spec",
+    "plan",
+    "evidence",
+    "solver"
+   ],
+   "units": [],
+   "pattern": "pass manager and plugin row types"
+  },
+  {
+   "name": "spec",
+   "division": "compiler",
+   "tier": "feature",
+   "dir": "compiler/spec",
+   "visibility": "library",
+   "imports": [
+    "base",
+    "expr"
+   ],
+   "units": [
+    "syntax",
+    "product",
+    "domain",
+    "access",
+    "data",
+    "ops",
+    "ui",
+    "model"
+   ],
+   "why_independent": "Everything starts here; the reference interpreter imports only spec and expr; verify-only use needs nothing beyond it."
+  },
+  {
+   "name": "lower",
+   "division": "compiler",
+   "tier": "feature",
+   "dir": "compiler/lower",
+   "visibility": "internal",
+   "imports": [
+    "spec",
+    "plan",
+    "expr",
+    "solver",
+    "contract",
+    "base"
+   ],
+   "units": [
+    "schema",
+    "access",
+    "query",
+    "catalog",
+    "locks",
+    "operation",
+    "worlds",
+    "screens"
+   ],
+   "why_independent": "The one place where meaning is lowered; emit cannot import it, so printing cannot re-decide meaning."
+  },
+  {
+   "name": "evidence",
+   "division": "compiler",
+   "tier": "feature",
+   "dir": "compiler/evidence",
+   "visibility": "library",
+   "imports": [
+    "base"
+   ],
+   "units": [],
+   "why_independent": "lower and emit cannot import it: hand-written files are never an input of generation."
+  },
+  {
+   "name": "rules",
+   "division": "compiler",
+   "tier": "feature",
+   "dir": "compiler/rules",
+   "visibility": "internal",
+   "imports": [
+    "pipeline",
+    "spec",
+    "plan",
+    "expr",
+    "solver",
+    "evidence",
+    "contract",
+    "base"
+   ],
+   "units": [
+    "domain",
+    "access",
+    "data",
+    "ops",
+    "ui",
+    "trace",
+    "docs"
+   ],
+   "why_independent": "Verify-only use needs no printing code; checks only report."
+  },
+  {
+   "name": "emit",
+   "division": "compiler",
+   "tier": "feature",
+   "dir": "compiler/emit",
+   "visibility": "internal",
+   "imports": [
+    "pipeline",
+    "plan",
+    "expr",
+    "contract",
+    "base"
+   ],
+   "units": [
+    "sql",
+    "ts",
+    "docs",
+    "migrations"
+   ],
+   "why_independent": "Cannot import spec: every output is printed from the same plan."
+  },
+  {
+   "name": "targets",
+   "division": "compiler",
+   "tier": "feature",
+   "dir": "compiler/targets",
+   "visibility": "internal",
+   "imports": [
+    "pipeline",
+    "plan",
+    "evidence",
+    "contract",
+    "base"
+   ],
+   "units": [
+    "next",
+    "plain",
+    "supabase",
+    "vercel"
+   ],
+   "why_independent": "The only place platform words appear; swapped for partial application (plain)."
+  },
+  {
+   "name": "cli",
+   "division": "compiler",
+   "tier": "feature",
+   "dir": "compiler/cli",
+   "visibility": "public",
+   "imports": [
+    "base",
+    "expr",
+    "solver",
+    "plan",
+    "pipeline",
+    "spec",
+    "lower",
+    "evidence",
+    "rules",
+    "emit",
+    "targets",
+    "contract"
+   ],
+   "units": [
+    "registry",
+    "node",
+    "main"
+   ],
+   "why_independent": "The only place that touches the file system and processes; the composition root."
+  },
+  {
+   "name": "runtime",
+   "division": "runtime",
+   "tier": "feature",
+   "dir": "packages/runtime",
+   "visibility": "public",
+   "imports": [
+    "contract"
+   ],
+   "units": [],
+   "why_independent": "Framework-free, platform-free core; its engine entry is usable alone."
+  },
+  {
+   "name": "adapter-postgrest",
+   "division": "runtime",
+   "tier": "shared",
+   "dir": "packages/adapters/postgrest",
+   "visibility": "public",
+   "imports": [
+    "runtime",
+    "contract"
+   ],
+   "units": [],
+   "pattern": "ports and adapters (driven adapter: the core calls out through a port)",
+   "group": "adapter",
+   "side": "driven"
+  },
+  {
+   "name": "adapter-supabase-session",
+   "division": "runtime",
+   "tier": "shared",
+   "dir": "packages/adapters/supabase-session",
+   "visibility": "public",
+   "imports": [
+    "runtime",
+    "contract"
+   ],
+   "units": [],
+   "pattern": "ports and adapters (driven adapter: the core calls out through a port)",
+   "group": "adapter",
+   "side": "driven"
+  },
+  {
+   "name": "adapter-log-axiom",
+   "division": "runtime",
+   "tier": "shared",
+   "dir": "packages/adapters/log-axiom",
+   "visibility": "public",
+   "imports": [
+    "runtime",
+    "contract"
+   ],
+   "units": [],
+   "pattern": "ports and adapters (driven adapter: the core calls out through a port)",
+   "group": "adapter",
+   "side": "driven"
+  },
+  {
+   "name": "host-next",
+   "division": "runtime",
+   "tier": "shared",
+   "dir": "packages/hosts/next",
+   "visibility": "public",
+   "imports": [
+    "runtime",
+    "adapter-supabase-session",
+    "contract"
+   ],
+   "units": [],
+   "why_independent": "The only package that names next.",
+   "group": "host",
+   "side": "driving",
+   "pattern": "ports and adapters (driving adapter: the outside calls into the core)"
+  },
+  {
+   "name": "testkit",
+   "division": "runtime",
+   "tier": "feature",
+   "dir": "packages/testkit",
+   "visibility": "public",
+   "imports": [
+    "runtime",
+    "contract"
+   ],
+   "units": [],
+   "why_independent": "Never imported by production code."
+  },
+  {
+   "name": "lint-config",
+   "division": "runtime",
+   "tier": "feature",
+   "dir": "packages/lint-config",
+   "visibility": "public",
+   "imports": [
+    "contract"
+   ],
+   "units": [],
+   "why_independent": "Shipped lint rules for products; imports contract only."
+  },
+  {
+   "name": "reference",
+   "division": "conformance",
+   "tier": "feature",
+   "dir": "conformance/reference",
+   "visibility": "public",
+   "imports": [
+    "spec",
+    "expr",
+    "contract"
+   ],
+   "units": [],
+   "why_independent": "Its short import list is the independence of the oracle."
+  },
+  {
+   "name": "conformance",
+   "division": "conformance",
+   "tier": "feature",
+   "dir": "conformance",
+   "visibility": "internal",
+   "imports": [
+    "reference",
+    "cli",
+    "pipeline",
+    "spec",
+    "expr",
+    "solver",
+    "emit",
+    "runtime",
+    "adapter-postgrest",
+    "adapter-supabase-session",
+    "adapter-log-axiom",
+    "host-next",
+    "testkit",
+    "lint-config",
+    "contract"
+   ],
+   "units": [],
+   "why_independent": "Test-only sink; nothing imports it."
+  }
+ ],
+ "unitImports": {
+  "lower": {
+   "schema": [],
+   "access": [],
+   "catalog": [],
+   "query": [
+    "access"
+   ],
+   "locks": [],
+   "operation": [
+    "locks"
+   ],
+   "worlds": [],
+   "screens": []
+  },
+  "spec": {
+   "syntax": [],
+   "product": [
+    "syntax"
+   ],
+   "domain": [
+    "syntax"
+   ],
+   "access": [
+    "syntax"
+   ],
+   "data": [
+    "syntax"
+   ],
+   "ops": [
+    "syntax"
+   ],
+   "ui": [
+    "syntax"
+   ],
+   "model": [
+    "syntax",
+    "product",
+    "domain",
+    "access",
+    "data",
+    "ops",
+    "ui"
+   ]
+  },
+  "emit": {
+   "sql": [],
+   "ts": [],
+   "docs": [],
+   "migrations": []
+  },
+  "targets": {
+   "next": [],
+   "plain": [],
+   "supabase": [],
+   "vercel": []
+  },
+  "cli": {
+   "registry": [],
+   "node": [],
+   "main": [
+    "registry",
+    "node"
+   ]
+  },
+  "base": {
+   "findings": [],
+   "artifact": [
+    "findings"
+   ]
+  },
+  "rules": {
+   "domain": [],
+   "access": [],
+   "data": [],
+   "ops": [],
+   "ui": [],
+   "trace": [],
+   "docs": []
+  }
+ },
+ "unitBans": {
+  "lower/locks": [
+   "spec"
+  ],
+  "lower/worlds": [
+   "spec"
+  ],
+  "emit/migrations": [
+   "plan",
+   "expr",
+   "contract",
+   "pipeline"
+  ]
+ },
+ "libraryUnits": [
+  "spec/syntax",
+  "emit/migrations"
+ ],
+ "libraryUnitImports": {
+  "spec/syntax": [
+   "base"
+  ],
+  "emit/migrations": [
+   "base"
+  ]
+ },
+ "layers": [
+  {
+   "name": "product",
+   "kinds": [
+    "product_roots",
+    "directory_guide"
+   ]
+  },
+  {
+   "name": "domain",
+   "kinds": [
+    "entity_spec",
+    "state_spec",
+    "invariant_spec",
+    "action_spec",
+    "guarantee_spec"
+   ]
+  },
+  {
+   "name": "access",
+   "kinds": [
+    "role_spec",
+    "access_spec"
+   ]
+  },
+  {
+   "name": "data",
+   "kinds": [
+    "data_table",
+    "query_spec",
+    "surface_spec"
+   ]
+  },
+  {
+   "name": "ops",
+   "kinds": [
+    "job_spec",
+    "notification_spec",
+    "external_spec",
+    "auth_spec",
+    "config_spec"
+   ]
+  },
+  {
+   "name": "ui",
+   "kinds": [
+    "screen_spec",
+    "chrome_spec",
+    "usecase_spec",
+    "ux_principles_spec",
+    "design_token_spec"
+   ]
+  }
+ ],
+ "unitLayer": {
+  "spec/product": "product",
+  "spec/domain": "domain",
+  "spec/access": "access",
+  "spec/data": "data",
+  "spec/ops": "ops",
+  "spec/ui": "ui",
+  "rules/domain": "domain",
+  "rules/access": "access",
+  "rules/data": "data",
+  "rules/ops": "ops",
+  "rules/ui": "ui",
+  "lower/access": "access",
+  "lower/schema": "data",
+  "lower/query": "data",
+  "lower/catalog": "ops",
+  "lower/screens": "ui"
+ },
+ "joinUnits": {
+  "lower/operation": [
+   "domain",
+   "access",
+   "data",
+   "ops"
+  ],
+  "lower/locks": [
+   "access",
+   "data"
+  ],
+  "lower/worlds": [
+   "domain",
+   "access",
+   "data"
+  ],
+  "rules/trace": [
+   "domain",
+   "access",
+   "data",
+   "ops",
+   "ui"
+  ]
+ }
+}

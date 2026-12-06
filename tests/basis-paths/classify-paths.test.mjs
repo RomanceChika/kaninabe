@@ -1038,6 +1038,10 @@ describe('classify-paths.sh: this repository (7)', () => {
     assert.equal(cls('tools/checks.table.ts'), 'basis', 'a table of rows with their plants: data');
     assert.equal(cls('tools/x/package.json'), 'basis');
     assert.equal(cls('compilerx/y/src/a.ts'), 'basis', 'a tree whose name only starts like one is not one');
+    assert.equal(cls('docs/compiler/x/src/a.ts'), 'basis', 'a tree of the same name below another directory is not one');
+    assert.equal(cls('legacy/tools/x/src/a.ts'), 'basis', 'the same for tools/');
+    assert.equal(cls('docs/packages/x/src/a.ts'), 'basis');
+    assert.equal(cls('docs/conformance/x/src/a.ts'), 'basis');
     assert.equal(cls('basis-paths.tsv'), 'basis');
     assert.equal(cls('docs/rules/process/common/development-flow.md'), 'basis');
     assert.equal(cls('tests/basis-paths/classify-paths.test.mjs'), 'basis');

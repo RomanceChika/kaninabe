@@ -1,0 +1,1009 @@
+{
+  "tree": {
+    "ruling": "R90, R91, R92, R97, R105",
+    "modules": [
+      {
+        "name": "contract",
+        "division": "contract",
+        "tier": "shared",
+        "dir": "packages/contract",
+        "visibility": "public",
+        "imports": [],
+        "units": [],
+        "pattern": "published language"
+      },
+      {
+        "name": "base",
+        "division": "compiler",
+        "tier": "shared",
+        "dir": "compiler/base",
+        "visibility": "library",
+        "imports": [],
+        "units": [
+          "findings",
+          "artifact"
+        ],
+        "pattern": "shared vocabulary of the functional core"
+      },
+      {
+        "name": "expr",
+        "division": "compiler",
+        "tier": "shared",
+        "dir": "compiler/expr",
+        "visibility": "library",
+        "imports": [
+          "base",
+          "contract"
+        ],
+        "units": [],
+        "pattern": "one expression language, one reference evaluator, case kit"
+      },
+      {
+        "name": "solver",
+        "division": "compiler",
+        "tier": "shared",
+        "dir": "compiler/solver",
+        "visibility": "library",
+        "imports": [
+          "expr",
+          "base"
+        ],
+        "units": [],
+        "pattern": "finite enumeration and SMT protocol"
+      },
+      {
+        "name": "plan",
+        "division": "compiler",
+        "tier": "shared",
+        "dir": "compiler/plan",
+        "visibility": "internal",
+        "imports": [
+          "base",
+          "expr",
+          "contract"
+        ],
+        "units": [],
+        "pattern": "intermediate representation"
+      },
+      {
+        "name": "pipeline",
+        "division": "compiler",
+        "tier": "shared",
+        "dir": "compiler/pipeline",
+        "visibility": "library",
+        "imports": [
+          "base",
+          "spec",
+          "plan",
+          "evidence",
+          "solver"
+        ],
+        "units": [],
+        "pattern": "pass manager and plugin row types"
+      },
+      {
+        "name": "spec",
+        "division": "compiler",
+        "tier": "feature",
+        "dir": "compiler/spec",
+        "visibility": "library",
+        "imports": [
+          "base",
+          "expr"
+        ],
+        "units": [
+          "syntax",
+          "product",
+          "domain",
+          "access",
+          "data",
+          "ops",
+          "ui",
+          "model"
+        ],
+        "why_independent": "Everything starts here; the reference interpreter imports only spec and expr; verify-only use needs nothing beyond it."
+      },
+      {
+        "name": "lower",
+        "division": "compiler",
+        "tier": "feature",
+        "dir": "compiler/lower",
+        "visibility": "internal",
+        "imports": [
+          "spec",
+          "plan",
+          "expr",
+          "solver",
+          "contract",
+          "base"
+        ],
+        "units": [
+          "schema",
+          "access",
+          "query",
+          "catalog",
+          "locks",
+          "operation",
+          "worlds",
+          "screens"
+        ],
+        "why_independent": "The one place where meaning is lowered; emit cannot import it, so printing cannot re-decide meaning."
+      },
+      {
+        "name": "evidence",
+        "division": "compiler",
+        "tier": "feature",
+        "dir": "compiler/evidence",
+        "visibility": "library",
+        "imports": [
+          "base"
+        ],
+        "units": [],
+        "why_independent": "lower and emit cannot import it: hand-written files are never an input of generation."
+      },
+      {
+        "name": "rules",
+        "division": "compiler",
+        "tier": "feature",
+        "dir": "compiler/rules",
+        "visibility": "internal",
+        "imports": [
+          "pipeline",
+          "spec",
+          "plan",
+          "expr",
+          "solver",
+          "evidence",
+          "contract",
+          "base"
+        ],
+        "units": [
+          "domain",
+          "access",
+          "data",
+          "ops",
+          "ui",
+          "trace",
+          "docs"
+        ],
+        "why_independent": "Verify-only use needs no printing code; checks only report."
+      },
+      {
+        "name": "emit",
+        "division": "compiler",
+        "tier": "feature",
+        "dir": "compiler/emit",
+        "visibility": "internal",
+        "imports": [
+          "pipeline",
+          "plan",
+          "expr",
+          "contract",
+          "base"
+        ],
+        "units": [
+          "sql",
+          "ts",
+          "docs",
+          "migrations"
+        ],
+        "why_independent": "Cannot import spec: every output is printed from the same plan."
+      },
+      {
+        "name": "targets",
+        "division": "compiler",
+        "tier": "feature",
+        "dir": "compiler/targets",
+        "visibility": "internal",
+        "imports": [
+          "pipeline",
+          "plan",
+          "evidence",
+          "contract",
+          "base"
+        ],
+        "units": [
+          "next",
+          "plain",
+          "supabase",
+          "vercel"
+        ],
+        "why_independent": "The only place platform words appear; swapped for partial application (plain)."
+      },
+      {
+        "name": "cli",
+        "division": "compiler",
+        "tier": "feature",
+        "dir": "compiler/cli",
+        "visibility": "public",
+        "imports": [
+          "base",
+          "expr",
+          "solver",
+          "plan",
+          "pipeline",
+          "spec",
+          "lower",
+          "evidence",
+          "rules",
+          "emit",
+          "targets",
+          "contract"
+        ],
+        "units": [
+          "registry",
+          "node",
+          "main"
+        ],
+        "why_independent": "The only place that touches the file system and processes; the composition root."
+      },
+      {
+        "name": "runtime",
+        "division": "runtime",
+        "tier": "feature",
+        "dir": "packages/runtime",
+        "visibility": "public",
+        "imports": [
+          "contract"
+        ],
+        "units": [],
+        "why_independent": "Framework-free, platform-free core; its engine entry is usable alone."
+      },
+      {
+        "name": "adapter-postgrest",
+        "division": "runtime",
+        "group": "adapter",
+        "side": "driven",
+        "tier": "shared",
+        "dir": "packages/adapters/postgrest",
+        "visibility": "public",
+        "imports": [
+          "runtime",
+          "contract"
+        ],
+        "units": [],
+        "pattern": "ports and adapters (driven adapter: the core calls out through a port)"
+      },
+      {
+        "name": "adapter-supabase-session",
+        "division": "runtime",
+        "group": "adapter",
+        "side": "driven",
+        "tier": "shared",
+        "dir": "packages/adapters/supabase-session",
+        "visibility": "public",
+        "imports": [
+          "runtime",
+          "contract"
+        ],
+        "units": [],
+        "pattern": "ports and adapters (driven adapter: the core calls out through a port)"
+      },
+      {
+        "name": "adapter-log-axiom",
+        "division": "runtime",
+        "group": "adapter",
+        "side": "driven",
+        "tier": "shared",
+        "dir": "packages/adapters/log-axiom",
+        "visibility": "public",
+        "imports": [
+          "runtime",
+          "contract"
+        ],
+        "units": [],
+        "pattern": "ports and adapters (driven adapter: the core calls out through a port)"
+      },
+      {
+        "name": "host-next",
+        "division": "runtime",
+        "group": "host",
+        "side": "driving",
+        "tier": "shared",
+        "dir": "packages/hosts/next",
+        "visibility": "public",
+        "imports": [
+          "runtime",
+          "adapter-supabase-session",
+          "contract"
+        ],
+        "units": [],
+        "pattern": "ports and adapters (driving adapter: the outside calls into the core)",
+        "why_independent": "The only package that names next."
+      },
+      {
+        "name": "testkit",
+        "division": "runtime",
+        "tier": "feature",
+        "dir": "packages/testkit",
+        "visibility": "public",
+        "imports": [
+          "runtime",
+          "contract"
+        ],
+        "units": [],
+        "why_independent": "Never imported by production code."
+      },
+      {
+        "name": "lint-config",
+        "division": "runtime",
+        "tier": "feature",
+        "dir": "packages/lint-config",
+        "visibility": "public",
+        "imports": [
+          "contract"
+        ],
+        "units": [],
+        "why_independent": "Shipped lint rules for products; imports contract only."
+      },
+      {
+        "name": "reference",
+        "division": "conformance",
+        "tier": "feature",
+        "dir": "conformance/reference",
+        "visibility": "public",
+        "imports": [
+          "spec",
+          "expr",
+          "contract"
+        ],
+        "units": [],
+        "why_independent": "Its short import list is the independence of the oracle."
+      },
+      {
+        "name": "conformance",
+        "division": "conformance",
+        "tier": "feature",
+        "dir": "conformance",
+        "visibility": "internal",
+        "imports": [
+          "reference",
+          "cli",
+          "pipeline",
+          "spec",
+          "expr",
+          "solver",
+          "emit",
+          "runtime",
+          "adapter-postgrest",
+          "adapter-supabase-session",
+          "adapter-log-axiom",
+          "host-next",
+          "testkit",
+          "lint-config",
+          "contract"
+        ],
+        "units": [],
+        "why_independent": "Test-only sink; nothing imports it."
+      }
+    ],
+    "unitImports": {
+      "lower": {
+        "schema": [],
+        "access": [],
+        "catalog": [],
+        "query": [
+          "access"
+        ],
+        "locks": [],
+        "operation": [
+          "locks"
+        ],
+        "worlds": [],
+        "screens": []
+      },
+      "spec": {
+        "syntax": [],
+        "product": [
+          "syntax"
+        ],
+        "domain": [
+          "syntax"
+        ],
+        "access": [
+          "syntax"
+        ],
+        "data": [
+          "syntax"
+        ],
+        "ops": [
+          "syntax"
+        ],
+        "ui": [
+          "syntax"
+        ],
+        "model": [
+          "syntax",
+          "product",
+          "domain",
+          "access",
+          "data",
+          "ops",
+          "ui"
+        ]
+      },
+      "emit": {
+        "sql": [],
+        "ts": [],
+        "docs": [],
+        "migrations": []
+      },
+      "targets": {
+        "next": [],
+        "plain": [],
+        "supabase": [],
+        "vercel": []
+      },
+      "cli": {
+        "registry": [],
+        "node": [],
+        "main": [
+          "registry",
+          "node"
+        ]
+      },
+      "base": {
+        "findings": [],
+        "artifact": [
+          "findings"
+        ]
+      },
+      "rules": {
+        "domain": [],
+        "access": [],
+        "data": [],
+        "ops": [],
+        "ui": [],
+        "trace": [],
+        "docs": []
+      }
+    },
+    "unitBans": {
+      "lower/locks": [
+        "spec"
+      ],
+      "lower/worlds": [
+        "spec"
+      ],
+      "emit/migrations": [
+        "plan",
+        "expr",
+        "contract",
+        "pipeline"
+      ]
+    },
+    "libraryUnits": [
+      "spec/syntax",
+      "emit/migrations"
+    ],
+    "libraryUnitImports": {
+      "spec/syntax": [
+        "base"
+      ],
+      "emit/migrations": [
+        "base"
+      ]
+    },
+    "layers": [
+      {
+        "name": "product",
+        "kinds": [
+          "product_roots",
+          "directory_guide"
+        ]
+      },
+      {
+        "name": "domain",
+        "kinds": [
+          "entity_spec",
+          "state_spec",
+          "invariant_spec",
+          "action_spec",
+          "guarantee_spec"
+        ]
+      },
+      {
+        "name": "access",
+        "kinds": [
+          "role_spec",
+          "access_spec"
+        ]
+      },
+      {
+        "name": "data",
+        "kinds": [
+          "data_table",
+          "query_spec",
+          "surface_spec"
+        ]
+      },
+      {
+        "name": "ops",
+        "kinds": [
+          "job_spec",
+          "notification_spec",
+          "external_spec",
+          "auth_spec",
+          "config_spec"
+        ]
+      },
+      {
+        "name": "ui",
+        "kinds": [
+          "screen_spec",
+          "chrome_spec",
+          "usecase_spec",
+          "ux_principles_spec",
+          "design_token_spec"
+        ]
+      }
+    ],
+    "unitLayer": {
+      "spec/product": "product",
+      "spec/domain": "domain",
+      "spec/access": "access",
+      "spec/data": "data",
+      "spec/ops": "ops",
+      "spec/ui": "ui",
+      "rules/domain": "domain",
+      "rules/access": "access",
+      "rules/data": "data",
+      "rules/ops": "ops",
+      "rules/ui": "ui",
+      "lower/access": "access",
+      "lower/schema": "data",
+      "lower/query": "data",
+      "lower/catalog": "ops",
+      "lower/screens": "ui"
+    },
+    "joinUnits": {
+      "lower/operation": [
+        "domain",
+        "access",
+        "data",
+        "ops"
+      ],
+      "lower/locks": [
+        "access",
+        "data"
+      ],
+      "lower/worlds": [
+        "domain",
+        "access",
+        "data"
+      ],
+      "rules/trace": [
+        "domain",
+        "access",
+        "data",
+        "ops",
+        "ui"
+      ]
+    }
+  },
+  "gate": {
+    "source": "design source for the fields of architecture.json that are not tree data; changed only by a design change (rulings R46, R47, R60, R81 (g), R100)",
+    "release": {
+      "contract": "3.0",
+      "base": "3.0",
+      "expr": "3.0",
+      "solver": "3.0",
+      "plan": "3.0",
+      "pipeline": "3.0",
+      "spec": "3.0",
+      "lower": "3.0",
+      "evidence": "3.0",
+      "rules": "3.0",
+      "emit": "3.0",
+      "targets": "3.0",
+      "cli": "3.0",
+      "runtime": "3.0",
+      "adapter-postgrest": "3.0",
+      "adapter-supabase-session": "3.0",
+      "adapter-log-axiom": "3.0",
+      "host-next": "3.0",
+      "testkit": "3.0",
+      "lint-config": "3.0",
+      "reference": "3.0",
+      "conformance": "3.0"
+    },
+    "freeze": {
+      "rule": "R46: a PR may change only the paths below; everything else is frozen",
+      "allow": [
+        "compiler/base/**",
+        "compiler/cli/**",
+        "compiler/emit/**",
+        "compiler/evidence/**",
+        "compiler/expr/**",
+        "compiler/lower/**",
+        "compiler/pipeline/**",
+        "compiler/plan/**",
+        "compiler/rules/**",
+        "compiler/solver/**",
+        "compiler/spec/**",
+        "compiler/targets/**",
+        "conformance/**",
+        "conformance/reference/**",
+        "packages/adapters/log-axiom/**",
+        "packages/adapters/postgrest/**",
+        "packages/adapters/supabase-session/**",
+        "packages/contract/**",
+        "packages/hosts/next/**",
+        "packages/lint-config/**",
+        "packages/runtime/**",
+        "packages/testkit/**",
+        "compiler/package.json",
+        "packages/package.json",
+        "labs/**",
+        "samples/**",
+        "tools/**",
+        "arch/v3/**",
+        "docs/handoffs/**",
+        "tests/basis-paths/**",
+        "plan/**",
+        "docs/rules/**",
+        ".github/**",
+        "architecture.json"
+      ],
+      "allowRootFiles": [
+        "package.json",
+        "package-lock.json",
+        "tsconfig.base.json",
+        "tsconfig.json",
+        "vitest.config.mts",
+        "vitest.v3.config.mts",
+        "vitest.v3.aliases.json",
+        ".gitignore",
+        "bindings.yaml",
+        "basis-paths.tsv"
+      ],
+      "frozen": [
+        "legacy/**",
+        "framework/**"
+      ],
+      "note": "basis-paths.tsv and tests/basis-paths/** belong to the gates of today; they are on the list only so that the v3 trees can be entered in them, and leave it when S0-2b replaces those gates"
+    },
+    "dated": {
+      "rule": "R47: rows that switch a gate on from a stage (written by that stage's wiring PR). Due dates, stop dates and limits are not here: they live in plan/dates.json (R80, S0-2c)",
+      "rows": []
+    },
+    "riders": {
+      "rule": "R60: a rider row lands in the PR of its host. Stage 0 hosts are the PRs of the Stage 0 plan. That every host is a PR row is checked by a later Stage 0 unit (S0-1b)",
+      "rows": [
+        {
+          "row": "ST-17",
+          "host": "S0-1b",
+          "stage": 0
+        },
+        {
+          "row": "ST-15",
+          "host": "S0-2c",
+          "stage": 0
+        },
+        {
+          "row": "ST-16",
+          "host": "S0-2d",
+          "stage": 0
+        },
+        {
+          "row": "ST-01",
+          "host": "A-03a",
+          "stage": 1
+        },
+        {
+          "row": "ST-02",
+          "host": "F-13",
+          "stage": 1
+        },
+        {
+          "row": "ST-03",
+          "host": "C-21a",
+          "stage": 1
+        },
+        {
+          "row": "ST-04",
+          "host": "D-17a",
+          "stage": 1
+        },
+        {
+          "row": "ST-05",
+          "host": "D-07a",
+          "stage": 1
+        },
+        {
+          "row": "ST-06",
+          "host": "C-06a",
+          "stage": 1
+        },
+        {
+          "row": "ST-07",
+          "host": "E-02",
+          "stage": 1
+        },
+        {
+          "row": "ST-08",
+          "host": "B-03",
+          "stage": 1
+        },
+        {
+          "row": "ST-09",
+          "host": "D-06a",
+          "stage": 1
+        },
+        {
+          "row": "ST-10",
+          "host": "R-01",
+          "stage": 1
+        },
+        {
+          "row": "A-01",
+          "host": "A-03a",
+          "stage": 1
+        },
+        {
+          "row": "ST-22",
+          "host": "A-03a",
+          "stage": 1
+        },
+        {
+          "row": "A-02",
+          "host": "F-13",
+          "stage": 1
+        },
+        {
+          "row": "ST-12",
+          "host": "F-13",
+          "stage": 1
+        },
+        {
+          "row": "B-01",
+          "host": "E-02",
+          "stage": 1
+        },
+        {
+          "row": "D-01a",
+          "host": "D-04a",
+          "stage": 1
+        },
+        {
+          "row": "D-03a",
+          "host": "C-22",
+          "stage": 1
+        },
+        {
+          "row": "A-08c",
+          "host": "A-08",
+          "stage": 1
+        },
+        {
+          "row": "C-01",
+          "host": "C-16a",
+          "stage": 1
+        },
+        {
+          "row": "ST-13",
+          "host": "C-06a",
+          "stage": 1
+        },
+        {
+          "row": "E-01a",
+          "host": "E-02",
+          "stage": 1
+        },
+        {
+          "row": "SL-1p-artifact",
+          "host": "E-02",
+          "stage": 1
+        },
+        {
+          "row": "SL-1p-pipeline",
+          "host": "E-02",
+          "stage": 1
+        },
+        {
+          "row": "A-10a",
+          "host": "A-11a",
+          "stage": 1
+        },
+        {
+          "row": "SL-1t-domain",
+          "host": "A-11a",
+          "stage": 1
+        },
+        {
+          "row": "SL-1t-access",
+          "host": "A-11a",
+          "stage": 1
+        },
+        {
+          "row": "SL-1t-data",
+          "host": "A-11a",
+          "stage": 1
+        },
+        {
+          "row": "SL-1t-product",
+          "host": "A-11a",
+          "stage": 1
+        },
+        {
+          "row": "ST-19",
+          "host": "B-03",
+          "stage": 1
+        },
+        {
+          "row": "D-06c",
+          "host": "D-06a",
+          "stage": 1
+        },
+        {
+          "row": "ST-18",
+          "host": "D-06a",
+          "stage": 1
+        },
+        {
+          "row": "F-10c",
+          "host": "F-10",
+          "stage": 1
+        },
+        {
+          "row": "C-22c",
+          "host": "C-22",
+          "stage": 1
+        },
+        {
+          "row": "C-02a",
+          "host": "C-06a",
+          "stage": 1
+        },
+        {
+          "row": "ST-14",
+          "host": "C-06a",
+          "stage": 1
+        },
+        {
+          "row": "C-03a",
+          "host": "C-08a",
+          "stage": 1
+        },
+        {
+          "row": "CQ-01",
+          "host": "C-28a",
+          "stage": 1
+        },
+        {
+          "row": "CL-01",
+          "host": "C-12a",
+          "stage": 1
+        },
+        {
+          "row": "C-04a",
+          "host": "C-11a",
+          "stage": 1
+        },
+        {
+          "row": "C-05a",
+          "host": "C-15a",
+          "stage": 1
+        },
+        {
+          "row": "R-00",
+          "host": "R-01",
+          "stage": 1
+        },
+        {
+          "row": "ST-20",
+          "host": "C-17a",
+          "stage": 1
+        },
+        {
+          "row": "ST-21",
+          "host": "AC-1",
+          "stage": 1
+        },
+        {
+          "row": "A-10b",
+          "host": "A-05b",
+          "stage": 2
+        },
+        {
+          "row": "SL-2t-data",
+          "host": "A-07b",
+          "stage": 2
+        },
+        {
+          "row": "SL-2t-ops",
+          "host": "A-20a",
+          "stage": 2
+        },
+        {
+          "row": "SL-2t-product",
+          "host": "A-04b",
+          "stage": 2
+        },
+        {
+          "row": "A-10c",
+          "host": "A-24a",
+          "stage": 3
+        },
+        {
+          "row": "SL-3t-ops",
+          "host": "A-16b",
+          "stage": 3
+        },
+        {
+          "row": "A-10d",
+          "host": "A-20b",
+          "stage": 4
+        },
+        {
+          "row": "A-10e",
+          "host": "A-04c",
+          "stage": 5
+        },
+        {
+          "row": "SL-5t-domain",
+          "host": "SL-5s-domain",
+          "stage": 5
+        },
+        {
+          "row": "ST-23",
+          "host": "S0-2a",
+          "stage": 0
+        },
+        {
+          "row": "ST-25",
+          "host": "ST-04",
+          "stage": 1
+        }
+      ]
+    },
+    "routes": [
+      {
+        "command": "verify",
+        "target": "cli",
+        "since": 1,
+        "row": "F-14a"
+      },
+      {
+        "command": "generate",
+        "target": "cli",
+        "since": 1,
+        "row": "F-14a"
+      },
+      {
+        "command": "check:migrations",
+        "target": "cli",
+        "since": 4,
+        "row": "F-22"
+      },
+      {
+        "command": "check:exposure",
+        "target": "cli",
+        "since": 4,
+        "row": "F-22"
+      },
+      {
+        "command": "setup",
+        "target": "conformance",
+        "since": 2,
+        "row": "F-14b"
+      },
+      {
+        "command": "samples:db",
+        "target": "conformance",
+        "since": 2,
+        "row": "F-16b"
+      },
+      {
+        "command": "oracle",
+        "target": "conformance",
+        "since": 2,
+        "row": "F-14b"
+      }
+    ],
+    "distribution": {
+      "form": "git-tag",
+      "note": "R100: a product takes a tag, no npm; dist-check runs on an exported tree of the tag (git archive), installed outside the repository"
+    }
+  }
+}

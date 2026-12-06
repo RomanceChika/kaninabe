@@ -11,6 +11,7 @@
     "framework/adapters/log-axiom"
   ],
   "scripts": {
+    "arch": "node tools/arch/src/cli.ts",
     "book": "npm --prefix legacy/spec-tools run book --",
     "build:framework": "npm run build --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom && node framework/runtime/scripts/check-dist-fresh.mjs --write",
     "check:exports": "npm run check:exports --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom",
@@ -45,6 +46,8 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
-    "vitest": "^4.1.12"
+    "typescript": "5.9.3",
+    "vitest": "^4.1.12",
+    "zod": "^4.6.7"
   }
 }

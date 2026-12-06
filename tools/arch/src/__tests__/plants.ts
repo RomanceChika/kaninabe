@@ -1,0 +1,66 @@
+import type { Snapshot } from "../check.ts";
+import { edit, withFile, withoutFile, withoutTree } from "./fixtures.ts";
+
+interface Plant {
+  readonly apply: (s: Snapshot) => Snapshot;
+  /** The path the red verdict must name; absent for a silent plant. */
+  readonly offender?: string;
+}
+
+const addFile = (path: string, content: string): Plant => ({ apply: (s) => withFile(s, path, content), offender: path });
+const quiet = (apply: Plant["apply"]): Plant => ({ apply });
+const unitFile = (path: string, spec: string): Plant => addFile(path, `import "${spec}";\n`);
+
+const assertFound = (text: string, needle: string): void => {
+  if (!text.includes(needle)) throw new Error(`plant text not found: ${needle}`);
+};
+const replaceOnce = (needle: string, by: string) => (text: string): string => {
+  assertFound(text, needle);
+  if (text.indexOf(needle) !== text.lastIndexOf(needle)) throw new Error(`plant text is not unique: ${needle}`);
+  return text.replace(needle, by);
+};
+
+export const plants: Readonly<Record<string, Plant>> = {
+  "base-imports-spec": unitFile("compiler/base/src/findings/leak.ts", "@kaninabe/spec"),
+  "expr-imports-base": quiet((s) => withFile(s, "compiler/expr/src/uses-base.ts", 'import type { Y } from "@kaninabe/base";\n')),
+  "schema-imports-query": addFile("compiler/lower/src/schema/uses-query.ts", 'import "../query/index.ts";\n'),
+  "query-imports-access": quiet((s) => withFile(s, "compiler/lower/src/query/uses-access.ts", 'import "../access/index.ts";\n')),
+  "locks-imports-spec": unitFile("compiler/lower/src/locks/uses-spec.ts", "@kaninabe/spec"),
+  "schema-imports-spec": quiet((s) => withFile(s, "compiler/lower/src/schema/uses-spec.ts", 'import "@kaninabe/spec";\n')),
+  "syntax-imports-expr": unitFile("compiler/spec/src/syntax/uses-expr.ts", "@kaninabe/expr"),
+  "syntax-imports-base": quiet((s) => withFile(s, "compiler/spec/src/syntax/uses-base.ts", 'import "@kaninabe/base";\n')),
+  "tools-import-base": {
+    apply: (s) => edit(s, "tools/arch/src/run.ts", (t) => `import "@kaninabe/base";\n${t}`),
+    offender: "tools/arch/src/run.ts",
+  },
+  "tools-import-sibling": quiet((s) => withFile(s, "tools/arch/src/other.ts", 'import { run } from "./run.ts";\nrun();\n')),
+  "relative-into-other-module": {
+    apply: (s) => withFile(s, "compiler/base/src/reach.ts", 'export * from "../../expr/src/index.ts";\n'),
+    offender: "compiler/base/src/reach.ts",
+  },
+  "relative-inside-unit": quiet((s) =>
+    withFile(withFile(s, "compiler/lower/src/schema/other.ts", "export const a = 1;\n"), "compiler/lower/src/schema/helper.ts", 'import "./other.ts";\n'),
+  ),
+  "require-call": addFile("compiler/expr/src/r.ts", 'const b = require("node:fs");\n'),
+  "node-builtin-import": quiet((s) => withFile(s, "compiler/expr/src/fs.ts", 'import "node:fs";\n')),
+  "solver-removed": { apply: (s) => withoutTree(s, "compiler/solver"), offender: "compiler/solver" },
+  "solver-gains-test": quiet((s) => withFile(s, "compiler/solver/src/__tests__/a.test.ts", "export {};\n")),
+  "unlisted-module-dir": addFile("compiler/newmod/src/index.ts", "export {};\n"),
+  "contract-gains-file": quiet((s) => withFile(s, "packages/contract/src/extra.ts", "export {};\n")),
+  "artifact-folder-removed": { apply: (s) => withoutTree(s, "compiler/base/src/artifact"), offender: "compiler/base/src/artifact" },
+  "artifact-gains-test": quiet((s) => withFile(s, "compiler/base/src/artifact/__tests__/a.test.ts", "export {};\n")),
+  "artifact-index-removed": {
+    apply: (s) => withFile(withoutFile(s, "compiler/base/src/artifact/index.ts"), "compiler/base/src/artifact/x.ts", "export {};\n"),
+    offender: "compiler/base/src/artifact",
+  },
+  "artifact-index-edited": quiet((s) => edit(s, "compiler/base/src/artifact/index.ts", () => "export const a = 1;\n")),
+  "base-spec-removed": { apply: (s) => withoutFile(s, "compiler/base/SPEC.md"), offender: "compiler/base/SPEC.md" },
+  "tools-tsconfig-edited": quiet((s) => edit(s, "tools/tsconfig.json", () => '{ "compilerOptions": {} }\n')),
+  "base-spec-heading-edited": quiet((s) => edit(s, "compiler/base/SPEC.md", () => "# base module\n")),
+  "root-tsconfig-edited": { apply: (s) => edit(s, "tsconfig.json", (t) => `${t} `), offender: "tsconfig.json" },
+  "book-cell-edited": {
+    apply: (s) => edit(s, "arch/v3/interfaces.md", replaceOnce("`packages/contract` | public", "`packages/contract` | internal")),
+    offender: "arch/v3/interfaces.md",
+  },
+  "book-prose-edited": quiet((s) => edit(s, "arch/v3/interfaces.md", replaceOnce("**Unit rules** (same file)", "**Unit rules** (the same file)"))),
+};

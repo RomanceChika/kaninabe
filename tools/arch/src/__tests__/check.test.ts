@@ -73,4 +73,14 @@ describe("arch check, further cases", () => {
     const findings = check(withFile(greenSnapshot(), "arch/v3/module-tree.json", tree.replace('"R90, ', '"R90 ')));
     expect(findings.some((f) => f.check === "generated-drift")).toBe(true);
   });
+
+  it("is red when a library unit imports a module that its module may import but its own row does not list (`emit/migrations` -> `@kaninabe/plan`)", () => {
+    const findings = check(withFile(greenSnapshot(), "compiler/emit/src/migrations/uses-plan.ts", 'import "@kaninabe/plan";\n'));
+    expect(findings.filter((f) => f.check === "library-unit-import").map((f) => f.path)).toEqual(["compiler/emit/src/migrations/uses-plan.ts"]);
+    expect(findings.some((f) => f.check === "unit-ban")).toBe(true);
+  });
+
+  it("is silent when a library unit imports a module its own row lists (`emit/migrations` -> `@kaninabe/base`)", () => {
+    expect(check(withFile(greenSnapshot(), "compiler/emit/src/migrations/uses-base.ts", 'import "@kaninabe/base";\n'))).toEqual([]);
+  });
 });

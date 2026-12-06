@@ -7,10 +7,11 @@ export interface ImportRef {
   readonly specifier: string;
 }
 
-const literalArgument = (call: ts.CallExpression): string | undefined => {
-  const [first] = call.arguments;
-  return first !== undefined && ts.isStringLiteralLike(first) ? first.text : undefined;
-};
+/** `require` and `import x = require(...)` have no specifier the check can name when the argument is not a string literal: they are red all the same. */
+const NO_SPECIFIER = "";
+
+const specifierOf = (argument: ts.Expression | undefined): string =>
+  argument !== undefined && ts.isStringLiteralLike(argument) ? argument.text : NO_SPECIFIER;
 
 const callKind = (call: ts.CallExpression): ImportKind | undefined => {
   if (call.expression.kind === ts.SyntaxKind.ImportKeyword) return "dynamic";
@@ -24,10 +25,14 @@ const refOf = (node: ts.Node): ImportRef | undefined => {
   if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
     return { kind: "export-from", specifier: node.moduleSpecifier.text };
   }
+  if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+    return { kind: "require", specifier: specifierOf(node.moduleReference.expression) };
+  }
   if (!ts.isCallExpression(node)) return undefined;
   const kind = callKind(node);
-  const specifier = literalArgument(node);
-  return kind === undefined || specifier === undefined ? undefined : { kind, specifier };
+  if (kind === undefined) return undefined;
+  const specifier = specifierOf(node.arguments[0]);
+  return kind === "dynamic" && specifier === NO_SPECIFIER ? undefined : { kind, specifier };
 };
 
 /** Every module specifier of a source file that the check can name (brief S0-1a, 12.5). */

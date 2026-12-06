@@ -16,7 +16,7 @@ const TREE = "arch/v3/module-tree.json";
 const GATE = "arch/v3/gate-data.json";
 const BOOK = "arch/v3/interfaces.md";
 const TREES = ["compiler/", "packages/", "conformance/"];
-const SOURCE = /\.(?:ts|mts|tsx)$/;
+const SOURCE = /\.(?:ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
 
 const read = (files: Snapshot, path: string): string => {
   const text = files[path];

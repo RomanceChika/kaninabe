@@ -107,7 +107,7 @@ export const importFindings = (file: string, source: string, ctx: Context): Find
   const owner = classify(file, ctx.table);
   const from = targetOfOwner(owner);
   const refs = readImports(source, file);
-  const required = refs.filter((r) => r.kind === "require").map((r) => finding("require-used", file, `require("${r.specifier}"): use import`));
+  const required = refs.filter((r) => r.kind === "require").map((r) => finding("require-used", file, `${r.specifier === "" ? "require(...)" : `require("${r.specifier}")`}: use import`));
   const others = refs.filter((r) => r.kind !== "require");
   if (from === undefined) return [...required, ...others.flatMap((r) => fromTools(file, r, ctx))];
   return [...required, ...others.flatMap((r) => fromModule(file, r, from, ctx))];

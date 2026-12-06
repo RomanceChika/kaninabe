@@ -16,6 +16,8 @@ export interface Context {
 interface Target {
   readonly module: string;
   readonly unit?: string;
+  /** Set only for a specifier `@kaninabe/<module>/<name>` where `<name>` is no unit of the module. */
+  readonly unknownUnit?: true;
 }
 
 const PREFIX = "@kaninabe/";
@@ -27,7 +29,8 @@ const named = (specifier: string, ctx: Context): Target | undefined => {
   const unit = slash < 0 ? undefined : rest.slice(slash + 1);
   const row = ctx.architecture.tree.modules.find((m) => m.name === module);
   if (row === undefined) return undefined;
-  return unit !== undefined && row.units.includes(unit) ? { module, unit } : { module };
+  if (unit === undefined) return { module };
+  return row.units.includes(unit) ? { module, unit } : { module, unknownUnit: true };
 };
 
 const relative = (file: string, specifier: string, ctx: Context): Target | undefined => {
@@ -40,8 +43,11 @@ const relative = (file: string, specifier: string, ctx: Context): Target | undef
 
 const keyOf = (module: string, unit: string): string => `${module}/${unit}`;
 
-const fromTools = (file: string, ref: ImportRef): Finding[] =>
-  ref.specifier.startsWith(PREFIX) ? [finding("tools-import-module", file, `tools/ imports no module of the tree: ${ref.specifier}`)] : [];
+const reachesModule = (file: string, specifier: string, ctx: Context): boolean =>
+  specifier.startsWith(PREFIX) || (specifier.startsWith(".") && relative(file, specifier, ctx) !== undefined);
+
+const fromTools = (file: string, ref: ImportRef, ctx: Context): Finding[] =>
+  reachesModule(file, ref.specifier, ctx) ? [finding("tools-import-module", file, `tools/ imports no module of the tree: ${ref.specifier}`)] : [];
 
 const checkModuleEdge = (file: string, from: Target, to: Target, ctx: Context): Finding[] => {
   if (from.module === to.module) return [];
@@ -81,9 +87,9 @@ const checkEdge = (file: string, from: Target, to: Target, ctx: Context): Findin
 const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): Finding[] => {
   if (ref.specifier.startsWith(PREFIX)) {
     const to = named(ref.specifier, ctx);
-    return to === undefined
-      ? [finding("import-not-in-table", file, `${ref.specifier} is not a module of the table`)]
-      : checkEdge(file, from, to, ctx);
+    if (to === undefined) return [finding("import-not-in-table", file, `${ref.specifier} is not a module of the table`)];
+    if (to.unknownUnit) return [finding("unit-name-not-in-table", file, `${ref.specifier} names no unit of ${to.module}`)];
+    return checkEdge(file, from, to, ctx);
   }
   if (!ref.specifier.startsWith(".")) return [];
   const to = relative(file, ref.specifier, ctx);
@@ -103,6 +109,6 @@ export const importFindings = (file: string, source: string, ctx: Context): Find
   const refs = readImports(source, file);
   const required = refs.filter((r) => r.kind === "require").map((r) => finding("require-used", file, `require("${r.specifier}"): use import`));
   const others = refs.filter((r) => r.kind !== "require");
-  if (from === undefined) return [...required, ...others.flatMap((r) => fromTools(file, r))];
+  if (from === undefined) return [...required, ...others.flatMap((r) => fromTools(file, r, ctx))];
   return [...required, ...others.flatMap((r) => fromModule(file, r, from, ctx))];
 };

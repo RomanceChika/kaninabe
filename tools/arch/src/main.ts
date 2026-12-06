@@ -15,7 +15,7 @@ export interface Io {
   out(line: string): void;
 }
 
-const USAGE = "usage: arch check | arch sync";
+const USAGE = "usage: arch check | arch sync | arch frozen <path>...";
 const TREES = ["compiler/", "packages/", "conformance/"];
 
 const need = (io: Io, path: string): unknown => {
@@ -52,12 +52,22 @@ const runSync = (io: Io): number => {
   return 0;
 };
 
+/** `arch frozen <path>...`: red when any of the changed paths is of a frozen tree (the CI step passes the merge-base diff). */
+const runFrozen = (io: Io, paths: readonly string[]): number => {
+  const table = pathTableOf(architectureOf(io));
+  const frozen = paths.filter((p) => classify(p, table).class === "frozen");
+  for (const p of frozen) io.out(`frozen ${p}`);
+  io.out(`arch frozen: ${frozen.length} frozen path(s)`);
+  return frozen.length === 0 ? 0 : 1;
+};
+
 /** The exit code of `arch <command>`: 0 green, 1 findings, 2 could not run. */
 export const main = (args: readonly string[], io: Io): number => {
-  const [command] = args;
+  const [command, ...rest] = args;
   try {
     if (command === "check") return runCheck(io);
     if (command === "sync") return runSync(io);
+    if (command === "frozen") return runFrozen(io, rest);
   } catch (error) {
     io.out(`arch: could not run (${error instanceof Error ? error.message : "unknown error"})`);
     return 2;

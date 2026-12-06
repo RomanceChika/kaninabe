@@ -49,8 +49,15 @@ const byPlace = (path: string): PathClassName | undefined => {
   return TREES.find(([dir]) => under(path, dir))?.[1];
 };
 
+/** The folder of today's gates that is on the allowlist of `gate-data.json` (so that the v3 trees can be entered in it). */
+const GATE_DIRS = ["tests/basis-paths"];
+
 const isStopper = (path: string, table: PathTable): boolean =>
-  under(path, "tools") || under(path, ".github") || path === "architecture.json" || table.allowRootFiles.includes(path);
+  under(path, "tools") ||
+  under(path, ".github") ||
+  path === "architecture.json" ||
+  table.allowRootFiles.includes(path) ||
+  GATE_DIRS.some((dir) => under(path, dir));
 
 const moduleOf = (path: string, table: PathTable): PathTable["modules"][number] | undefined =>
   table.modules.filter((m) => under(path, m.dir)).sort((a, b) => b.dir.length - a.dir.length)[0];
@@ -70,13 +77,14 @@ const insideModule = (path: string, dir: string): PathClassName => {
   const rest = path.slice(dir.length + 1);
   if (rest === "SPEC.md") return "spec";
   if (rest === "tsconfig.json") return "generated";
+  if (rest === "package.json" && !dir.includes("/")) return "generated"; // the tree-root package.json of a one-module tree (R119)
   return rest.split("/").includes("__tests__") ? "test" : "src";
 };
 
 const located = (cls: PathClassName, module: string, unit: string | undefined): PathClass =>
   unit === undefined ? { class: cls, module } : { class: cls, module, unit };
 
-/** `compiler/package.json` and its two siblings: written by `arch sync`, in no module (R119). */
+/** `compiler/package.json` and `packages/package.json`: written by `arch sync`, in no module (R119). */
 const isTopPackage = (path: string, table: PathTable): boolean => {
   const [top, file, ...more] = path.split("/");
   return file === "package.json" && more.length === 0 && table.modules.some((m) => m.dir.split("/").slice(0, 1).join("") === top);
@@ -86,8 +94,7 @@ export const classify = (path: string, table: PathTable): PathClass => {
   const place = byPlace(path);
   if (place !== undefined) return { class: place };
   if (isStopper(path, table)) return { class: "stopper" };
-  if (isTopPackage(path, table)) return { class: "generated" };
   const owner = moduleOf(path, table);
-  if (owner === undefined) return { class: "frozen" };
+  if (owner === undefined) return { class: isTopPackage(path, table) ? "generated" : "frozen" };
   return located(insideModule(path, owner.dir), owner.name, unitOf(path, table));
 };

@@ -95,9 +95,9 @@ export const SAMPLE_COVERAGE: Readonly<Record<string, Readonly<Record<string, Co
     'test:code-equivalence-tests': db(13), 'test:code-eq-save-tests': db(5), 'test:code-rls-behaviour-tests': db(19),
   },
   library: {
-    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
-    'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': CRON_NOT_GENERATED, 'test:code-operation-tests': wiring(69),
-    'test:code-equivalence-tests': db(18), 'test:code-eq-save-tests': db(11), 'test:code-rls-behaviour-tests': db(32),
+    'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(5), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,
+    'test:code-browser-defense-tests': BROWSER_DEFENSE, 'test:code-cron-route-tests': wiring(2), 'test:code-operation-tests': wiring(75),
+    'test:code-equivalence-tests': db(24), 'test:code-eq-save-tests': db(11), 'test:code-rls-behaviour-tests': db(42),
   },
   rooms: {
     'verify:pre-app': PRE_APP, 'guard:require-assertions': ASSERTION_GUARD, 'check:J2': j2(1), 'check:X8': X8_NA, 'lint:eslint': ESLINT, 'test:code-lint-wiring-test': LINT_WIRING, [ROLLBACK_KEY]: ROLLBACK_NA,

@@ -395,10 +395,12 @@ describe('生成が頼る辺(requires)を、題材の書き換えで通し実行
   it('保証台帳だけを範囲に入れると、前提のジョブ台帳が範囲の外: C33 が両方の id を名指し、何も書かない', async () => {
     const run = await scoped('library', ['guarantee-catalog'], { rewrite: sweep });
 
-    expect(run.dependencyFindings.map((finding) => finding.verifier)).toEqual(['C33']);
-    const message = run.dependencyFindings[0]?.message ?? '';
-    expect(message).toContain('guarantee-catalog');
-    expect(message).toContain('job-catalog');
+    // 題材のジョブ(掃除のジョブの route を含む)を見張る生成物は 2 本あり、それぞれが前提のジョブ台帳を名指す
+    expect(run.dependencyFindings.map((finding) => finding.verifier)).toEqual(['C33', 'C33']);
+    const messages = run.dependencyFindings.map((finding) => finding.message);
+    expect(messages.every((message) => message.includes('guarantee-catalog') && message.includes('job-catalog'))).toBe(true);
+    expect(messages.some((message) => message.includes('cron-routes.test.ts'))).toBe(true);
+    expect(messages.some((message) => message.includes('browser-defense.test.ts'))).toBe(true);
     expect(run.generatedFiles.size).toBe(0);
   });
 
@@ -408,7 +410,7 @@ describe('生成が頼る辺(requires)を、題材の書き換えで通し実行
     expect(run.dependencyFindings).toEqual([]);
     const file = cronTest(run);
     expect(file).toBeDefined();
-    expect(closureOf(run).handWritten.filter((edge) => edge.from === file).map((edge) => edge.specifier)).toEqual(['@/app/api/overdue/sweep/route']);
+    expect(closureOf(run).handWritten.filter((edge) => edge.from === file).map((edge) => edge.specifier).sort()).toEqual(['@/app/api/jobs/expire-locker-tag/route', '@/app/api/jobs/expire-room-pass/route', '@/app/api/jobs/reconcile-locker-tag/route', '@/app/api/jobs/reconcile-room-pass/route', '@/app/api/overdue/sweep/route']);
   });
 
   it('保証台帳が範囲の外なら、前提のジョブ台帳だけを入れても見張りテストは出ない(辺の error も無い)', async () => {

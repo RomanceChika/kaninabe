@@ -165,7 +165,7 @@ export function runJobVerification(input: JobRunInput): JobRunResult {
   const origin: ScanOriginResult =
     input.actions === undefined
       ? { findings: [], unchecked: [] }
-      : verifyScanOrigin({ jobs: input.jobs, actions: input.actions, auth: input.auth });
+      : verifyScanOrigin({ jobs: input.jobs, actions: input.actions, auth: input.auth, ...(input.external.state === 'loaded' ? { external: input.external.value } : {}) });
   const targets = resolveJobChecks(input.jobTargets);
   const checkInput = { domain: input.domain, jobs: input.jobs, repoRoot: input.repoRoot, roots: input.roots };
   const context = { checkInput, targets, origin, entry: entryFindingsOf(input), closed };

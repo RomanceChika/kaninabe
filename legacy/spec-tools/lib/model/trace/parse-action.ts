@@ -66,6 +66,7 @@ export function parseActionSpec(data: unknown, file: string, relPath: string): P
   const computes = parseComputes(root, reporter);
   const owner = parseOwner(root, reporter);
   const runner = parseRunner(root, reporter);
+  const external = parseExternal(root, reporter);
   const errors = parseErrors(root, reporter);
   const testCases = parseTestCases(root, reporter);
   const retired = parseRetired(root, reporter);
@@ -83,6 +84,7 @@ export function parseActionSpec(data: unknown, file: string, relPath: string): P
       computes,
       ...(owner === undefined ? {} : { owner }),
       ...(runner === undefined ? {} : { runner }),
+      ...(external === undefined ? {} : { external }),
       errors,
       testCases,
       ...(ux === undefined ? {} : { ux }),
@@ -230,6 +232,21 @@ function parseOwner(root: YamlReader, reporter: SpecReporter): InputFieldRef | u
     return undefined;
   }
   return { raw, entity: parts.head, field: parts.tail, location: reporter.location('owner') };
+}
+
+const EXTERNAL_SUGGESTION =
+  'external には external_spec の invocation: user_sync の行の連携 id(スネークケース)を 1 つ書く' +
+  '(予約を作る作成の action_spec だけ。例: external: room_pass_access)';
+
+/** external(同期の外部書き込みの連携 id。ADR-0025)を読む。省略可能。接地は A15 が見る。 */
+function parseExternal(root: YamlReader, reporter: SpecReporter): string | undefined {
+  const raw = root.optionalString('external', EXTERNAL_SUGGESTION);
+  if (raw === undefined) return undefined;
+  if (!/^[a-z][a-z0-9_]*$/u.test(raw)) {
+    reporter.error('external', 'external が連携 id(スネークケース)の形式ではありません', EXTERNAL_SUGGESTION, { value: raw });
+    return undefined;
+  }
+  return raw;
 }
 
 /** errors を読む。inherits は "common" 固定、additional は任意。 */

@@ -3,7 +3,7 @@ doc_type: architecture
 scope: backend
 id: ARCH-BE-0014
 norms: [PRIN-0001, PRIN-0003, PRIN-0005, PRIN-0008, PRIN-0009, ARCH-BE-0001, ARCH-SP-0002]
-decisions: [ADR-0004, ADR-0007]
+decisions: [ADR-0004, ADR-0007, ADR-0025]
 ---
 
 # ARCH-BE-0014 — 外部連携の構造（アウトバウンド / インバウンド）
@@ -15,7 +15,7 @@ decisions: [ADR-0004, ADR-0007]
 ## 概要
 
 - 外部連携は **アウトバウンド（こちらから呼ぶ）** と **インバウンド（Webhook で呼ばれる）** の 2 パターンに正規化する。第 3 のパターンを作らない。
-- アウトバウンド: operation は**業務語彙の IF**（`PaymentGateway` 等）だけを知る。SDK は `src/infrastructure` のアダプタに閉じ、DI で注入する。**外部の状態を変える呼び出しは outbox ジョブ経由 + 冪等キー**を標準とする。
+- アウトバウンド: operation は**業務語彙の IF**（`PaymentGateway` 等）だけを知る。SDK は `src/infrastructure` のアダプタに閉じ、DI で注入する。**外部の状態を変える呼び出しは outbox ジョブ経由 + 冪等キー**を標準とする。**同期で外部の状態を変えてよいのは、`external_spec` が `invocation: user_sync` と宣言した行だけ**(利用者の操作が起こす書き込み。予約の行・掃除・冪等の根拠・呼び出しの境界がひと組で必須。[ADR-0025](../../../decisions/common/ADR-0025-user-sync-external-write.md))。
 - インバウンド: `Route Handler /api/webhooks/{service}` の責務は「**署名検証 → イベント ID で重複排除・永続化 → ジョブを積んで即 200**」まで。ロジックを書かない。
 - **Webhook イベントは UI 操作と同型の「ドメインイベントの発火元」**として状態機械に接続する（例: `payment_succeeded` → `payment.confirm`、`by: [system]`）。これにより発火元の網羅を既存のトレース検証で機械検証できる。
 - シークレットはサーバー側の環境変数にのみ置く。
@@ -54,7 +54,15 @@ decisions: [ADR-0004, ADR-0007]
 3. アダプタは**冪等キー**（ジョブ ID から決定的に導く）を外部 API に渡す。再試行で二重実行にならないことを外部側の冪等性で担保する。
 4. 失敗はリトライ、上限超過で dead letter（ARCH-BE-0015）。
 
-同期的に外部を呼ぶのは、**外部の状態を変えない読み取り**（為替レート取得等）と、ユーザー操作と不可分な応答（LLM ストリーミング）に限る。
+同期的に外部を呼ぶのは、**外部の状態を変えない読み取り**（為替レート取得等）と、ユーザー操作と不可分な応答（LLM ストリーミング）に限る。**唯一の例外が `invocation: user_sync` の書き込み**で、次のとおり(再試行の主体はワーカーではなく利用者)。
+
+#### 同期の書き込み（`user_sync`）
+
+1. 操作の生成された実行が、外部を呼ぶ前に**予約の行**(ドメインの entity。業務キーの `uniqueness` が二重を止める)を同じ DB の書き込みで作る。
+2. 同じ実行が `port.issue` を同期で呼ぶ(`external_key` の外部には予約の行の id を冪等キーとして渡す。`reconcile` の外部には id を目印に載せる)。結果は `confirm`、明確な拒否は `fail` の通常の遷移で書く。結果が分からない失敗(`unknown`)は行を `pending` のまま残し、枠は開けない。
+3. 取り残しは生成された**掃除**(`reconcile_port` の `find` / `revoke`)が閉じる。リトライするのは利用者の再操作と掃除だけで、ジョブのリトライは無い。
+
+**口は 2 つの IF に分ける**: `port.issue` は**その操作の生成された実行からだけ**、`reconcile_port`(`find` / `revoke`)は**生成された掃除の配線と、遅れた確定の取り消しを書く同じ実行からだけ**呼べる。ワーカー・受信口・画面・手書きのコードからはどちらも呼べない(層の境界が生成表で見る)。詳細は [external-spec-writing.md §同期の書き込み](../../../process/backend/specification/standards/external-spec-writing.md)。
 
 ### インバウンド（Webhook）
 
@@ -86,7 +94,10 @@ operation を呼ぶ」と書いていたが、ワーカーが担っていたの�
 ## 制約・不変条件
 
 - **MUST**: operation が外部 SDK の型・例外・エンドポイントを知らないこと。IF は業務語彙で定義する（PRIN-0005）。
-- **MUST**: 外部の状態を変える呼び出しは outbox ジョブ経由とし、冪等キーを付ける。
+- **MUST**: 外部の状態を変える呼び出しは outbox ジョブ経由とし、冪等キーを付ける。**例外は `external_spec` が `invocation: user_sync` と宣言した行だけ**(ADR-0025)。例外の行は、予約の行・`retry: none`・掃除の宣言・`idempotency_source` が `external_key` か `reconcile`・外部の約束(`contract`)をひと組で持ち、X9 が見る。
+- **MUST**: 同期で外部の状態を変えるのは `user_sync` の行の `port.issue` だけで、**`port` は `external` を宣言した操作の生成された実行からだけ、`reconcile_port`(`find` / `revoke`)は生成された掃除の配線と遅れた確定の取り消しを書く同じ実行からだけ** import できる(2 つの IF。ワーカー・受信口・画面・手書きのコードは import できない)。製品は予約の行を取る処理・外部の呼び出しの振り分け・掃除の本体を手で書かない(生成物と `@kaninabe/runtime` の 1 つの段取り)。
+- **MUST**: `user_sync` のアダプタを受け入れるとき、**契約テストを必須にする**(`external_key` でも `reconcile` でも)。既知の予約の行の id で `issue` を呼び、偽の外部が受け取った冪等キー(`external_key`)/ 目印(`reconcile`)にその id(または文書化された導出。接頭辞は許す)が入っていること、`find` / `revoke` が `issue` と同じ導出を使うことを確かめる。**X6 は署名(`issue` が `reservationId` を受けること)を見るコードの接地であって、外部の振る舞いの保証ではない。素通しは契約テストの役目である**(`settle_ms` / `receive_ms` / `visibility` と同じ分担。external-spec-writing.md §アダプタの受け入れ)。
+- **MUST NOT**: `user_sync` を宣言せずに、action・operation・画面から外部の書き込みを同期で呼ばない。
 - **MUST**: Webhook 受信口は署名検証と**受信の RPC を 1 回呼び出すこと**以外を行わない。受信口は生成物であり、判断（`if`）を 1 つも持たない。
 - **MUST**: 受信の**記録と遷移は 1 トランザクション**で行う（生成された `api.inbound_{連携}`）。記録だけを別に永続化する経路を作らない —— 記録が残って遷移が落ちると、相手の再送が「反映済み」の no-op になり、その通知が永久に失われる（ADR-0011 §4 と同じ形）。
 - **MUST**: 受信の書き込みは **data_table の `functions` に宣言された RPC**（記録先の作成 RPC と `emits` の遷移 RPC）だけを通る。アダプタは 1 行も書き込まない（`permit` の外の write を作らない）。

@@ -25,6 +25,10 @@
  *           防がないからである(独立レビュー 束 ㉑ の 4-B)。`retry: job` を条件にすると、
  *           **二重反映を生む当の仕組みがあること**が「防いでいる」証拠になってしまう
  *         - `none` … 何も要求しない(`idempotency_reason` の必須は X0 = パーサ段が見る)
+ *         - `reconcile`(`invocation: user_sync` の行だけ。ADR-0025)… `reconcile_port` の `find` と `revoke` がアダプタにあり、
+ *           `issue` が予約の行の id(`reservationId`)を仮引数で受ける(署名だけ。目印・冪等キーに載ることは契約テストが担保する)。
+ *           `external_key` の user_sync の行も `issue` の署名と `find` を持つ。どちらも **`issue` の戻りが `rejected` / `unknown` を `kind` のリテラルで
+ *           含む型**であること(構文木で読む。コメントの字面は数えない。`adapter-methods.ts`)
  *
  * **なぜアダプタのソースを文字列で見るのか。** K1(config の `process.env` 走査)・
  * A11(operation の閉世界)と同じ「実装のソースを読んで宣言と突き合わせる」形であり、
@@ -52,6 +56,8 @@ import type { ExternalCatalogSpec, IntegrationDecl } from '../../model/external/
 import type { ProductRoots } from '../../model/product/types.js';
 import { generatedModuleOf } from '../../model/product/layout.js';
 import type { ProductLayout } from '../../model/product/layout.js';
+import { isUserSync, type UserSyncIntegrationDecl } from '../../model/external/types.js';
+import { ISSUE_FAILURE_KINDS, missingKinds, readAdapterShape, RESERVATION_ID_SYMBOL, unitFor } from '../adapter-methods.js';
 
 /** この検証器の ID。 */
 export const VERIFIER_ID = 'X6';
@@ -125,6 +131,7 @@ function checkIntegration(integration: IntegrationDecl, repoRoot: string, import
     ...checkTimeout(integration, source, importFrom),
     ...checkRetryMax(integration, source),
     ...checkIdempotency(integration, source),
+    ...(isUserSync(integration) ? checkUserSync(integration, tryReadText(path.join(repoRoot, integration.adapter)) ?? '') : []),
   ];
 }
 
@@ -240,4 +247,53 @@ function checkLocalLedger(integration: IntegrationDecl, source: string | null): 
       counterexample: { integration: integration.id, adapter: integration.adapter, retry: integration.retry },
     }),
   ];
+}
+
+/**
+ * (c) `invocation: user_sync` の行の接地(ADR-0025)。アダプタを**構文木で**読み、コメントや文字列の字面を数えない。
+ *
+ * - `issue` が予約の行の id を `reservationId` の仮引数で受ける(**署名だけ**。本体は読まない: 冪等キー・目印として外部へ素通しされることは
+ *   アダプタの契約テストが担保する。X6 はコードの接地であって外部の振る舞いの保証ではない)
+ * - 宣言した port は export した 1 つの実装の単位を通して数え(複数・分岐が複数のファクトリは曖昧でエラー)、`issue` は port の単位・`find` / `revoke` は reconcile_port の単位の本体から読む
+ * - `find` を持つ(`external_key` の行も。掃除が行の id で問い合わせる)。`reconcile` の行は `revoke` も持つ(取り消せないと孤児が片づかない)
+ * - `issue` の戻りの型注釈が `kind: 'rejected'` と `kind: 'unknown'` を含む(失敗を型で 2 種類に分ける)
+ */
+function checkUserSync(integration: UserSyncIntegrationDecl, text: string): Finding[] {
+  const shape = readAdapterShape(text);
+  const findings: Finding[] = [];
+  const add = (message: string, suggestion: string): void => {
+    findings.push(x6({ message, location: integration.location, suggestion, counterexample: { integration: integration.id, adapter: integration.adapter } }));
+  };
+  // issue は port を実装する単位から、find / revoke は reconcile_port を実装する単位から読む(単位をまたいで合算しない)
+  const issueLookup = unitFor(shape, integration.port);
+  const reconcileLookup = unitFor(shape, integration.reconcilePort);
+  const issueMethod = issueLookup.unit?.methods.get('issue');
+  const reconcileMethods = reconcileLookup.unit?.methods;
+  for (const [lookup, port] of [[issueLookup, integration.port], [reconcileLookup, integration.reconcilePort]] as const) {
+    if (lookup.ambiguity !== null) add(`連携 ${integration.id} の ${integration.adapter} の ${port} の実装が曖昧です(${lookup.ambiguity})`, `${port} を実装する export した単位を 1 つにする(死んだクラスは export しない・ファクトリの return は 1 つのオブジェクトにする)`);
+  }
+  if (issueLookup.ambiguity !== null || reconcileLookup.ambiguity !== null) return findings;
+  if (issueMethod === undefined) {
+    add(`連携 ${integration.id} の ${integration.adapter} に issue の本体がありません(interface・型の署名・コメントは実装として数えない)`, `${integration.port} の issue をクラス(または export したファクトリ関数が返すオブジェクト)に本体つきで実装する`);
+  } else if (!issueMethod.params.includes(RESERVATION_ID_SYMBOL)) {
+    add(
+      `連携 ${integration.id} の ${integration.adapter} の issue が予約の行の id を ${RESERVATION_ID_SYMBOL} の引数で受けていません` +
+        '(冪等キーも目印も、ジョブ id ではなく予約の行の id を外部へ渡す。port の署名の語 ' + RESERVATION_ID_SYMBOL + ' の仮引数を持つ)',
+      `issue が ${RESERVATION_ID_SYMBOL} を受け取る署名にし、${integration.idempotencySource === 'external_key' ? '冪等キー' : '外部の物の目印(名前・メタデータ・注記)'}として渡すことは契約テストで確かめる`,
+    );
+  }
+  if (reconcileMethods?.has('find') !== true) {
+    add(`連携 ${integration.id} の ${integration.adapter} に find がありません(掃除が予約の行の id で外部を確かめられない)`, `${integration.reconcilePort} の find を実装する`);
+  }
+  if (integration.idempotencySource === 'reconcile' && reconcileMethods?.has('revoke') !== true) {
+    add(`連携 ${integration.id} の ${integration.adapter} に revoke がありません(取り消せないと孤児が片づかない)`, `${integration.reconcilePort} の revoke を実装する(冪等。取り消し済みの物は何もしない)`);
+  }
+  const missing = issueMethod === undefined ? [...ISSUE_FAILURE_KINDS] : missingKinds(issueMethod, ISSUE_FAILURE_KINDS);
+  if (missing.length > 0) {
+    add(
+      `連携 ${integration.id} の ${integration.adapter} の issue の戻りの型が rejected / unknown を含んでいません(不足: ${missing.join(' / ')})`,
+      "issue の戻りの型注釈に { kind: 'rejected' }(外部が作らなかったと確かに返した)と { kind: 'unknown' }(それ以外すべて)をインラインで書く",
+    );
+  }
+  return findings;
 }

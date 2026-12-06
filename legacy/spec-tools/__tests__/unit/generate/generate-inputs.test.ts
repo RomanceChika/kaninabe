@@ -33,7 +33,7 @@ describe('readGenerateInputsWithLoads: 選択・診断・落とした数を保�
   it('何も壊れていない題材: 採った種類は読込済みで、採っていない種類は未選択(ファイルの有無から推定しない)', () => {
     const { states, uses } = read(copiedSample('inputs-clean'));
     for (const kind of uses) expect(states.get(kind)?.state, kind).toBe('loaded');
-    for (const kind of ['config', 'external', 'ux_principles'] as const) expect(states.get(kind)?.state, kind).toBe('unselected');
+    for (const kind of ['ux_principles'] as const) expect(states.get(kind)?.state, kind).toBe('unselected');
   });
 
   it('jobs を採ったまま jobs.md を消す: 阻害(置き場に無い)。文脈の投影は「jobs が無い」のまま(全部入りの出力はこの投影が決める)', () => {

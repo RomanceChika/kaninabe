@@ -5,11 +5,9 @@
  * 詳細に定義していたが、**検査器はゼロで `docs/specs/backend/external.md` は不在**であり、
  * 実在する外部連携アダプタ(Discord / Anthropic / Notion / LINE)が仕様のどこにも宣言されて
  * いなかった。カタログはその穴を塞ぐ一級市民の宣言であり、notification_spec / job_spec /
- * config_spec / auth_spec / guarantee_spec と同じ「1 プロジェクト 1 カタログ・行の集合」の
- * 器であり、新しい機構ではない(6 本目)。
+ * config_spec / auth_spec / guarantee_spec と同じ「1 プロジェクト 1 カタログ・行の集合」の器であり、新しい機構ではない(6 本目)。
  *
- * **語彙の線引き**: `direction`(outbound | inbound)・`effect`(read | write)・
- * `degrade`(refuse | not_configured | fallback)・`retry`(none | job | inline)・
+ * **語彙の線引き**: `direction`(outbound | inbound)・`effect`(read | write)・`degrade`(refuse | not_configured | fallback)・`retry`(none | job | inline)・
  * `signature`(hmac_sha256 | provider_sdk | none)は**体系側の値域**である。`service`(相手の名前。discord /
  * anthropic / notion / line …)だけが**カタログ自身の `vocabulary` が宣言する**語であり、
  * `config_spec` の `used_by` と同じ理由で体系に持たせない(アプリの事情だからである)。
@@ -20,10 +18,12 @@ import type { ActionTestCase } from '../../testcase/types.js';
 import type { ExternalSendsDecl } from './types-neutralize.js';
 import type { ExternalClientUiDecl } from './types-sdk.js';
 import type { ExternalAbuseDecl, ExternalAuthzDecl, ExternalSpend } from './types-paid.js';
+import type { OutboundUserSyncFields } from './types-user-sync.js';
 
 export * from './types-neutralize.js';
 export * from './types-sdk.js';
 export * from './types-paid.js';
+export * from './types-user-sync.js';
 
 /**
  * 連携の向きの値域。
@@ -90,7 +90,7 @@ export type ExternalRetry = (typeof EXTERNAL_RETRIES)[number];
  * 1 度も相手へ渡していない、という**主張と実装の食い違い**が誰にも見えなかった
  * (検査の漏れ探し 2026-09-12 §1)。源を値域にすると、どの値も接地先が 1 つに決まる。
  */
-export const IDEMPOTENCY_SOURCES = ['external_key', 'local_ledger', 'none'] as const;
+export const IDEMPOTENCY_SOURCES = ['external_key', 'local_ledger', 'none', 'reconcile'] as const;
 
 /** 二重反映を防ぐ源。 */
 export type IdempotencySource = (typeof IDEMPOTENCY_SOURCES)[number];
@@ -206,8 +206,8 @@ interface IntegrationBase {
   readonly location: SourceLocation;
 }
 
-/** 送信の連携(こちらから呼ぶ)。 */
-export interface OutboundIntegrationDecl extends IntegrationBase {
+/** 送信の連携(こちらから呼ぶ)。呼び方 `invocation` と `user_sync` の行の軸は `OutboundUserSyncFields`(ADR-0025)。 */
+export interface OutboundIntegrationDecl extends IntegrationBase, OutboundUserSyncFields {
   /** 向き。 */
   readonly direction: 'outbound';
   /** タイムアウト(ミリ秒)。`direction: outbound` は必須(正の整数)。 */

@@ -2,15 +2,13 @@
  * 題材 library に、時刻起点のジョブ(Cron の起動口を持つ `overdue_sweep_scan`)を 1 行足す書き換え。
  *
  * Cron の起動口の見張りテストは保証台帳の持ち主のもので、読む起動口はジョブ台帳のもの(生成が頼る辺 = `requires`)。
- * 6 つの題材のどれも、時刻起点のジョブと保証台帳を両方は持たないので、この辺を踏むには題材に足す必要がある。
+ * この辺を踏むには、ジョブ台帳の持ち主を範囲に入れる必要がある(題材 library は掃除の時刻起点のジョブをすでに持つので、ここで足すのはもう 1 本。起動口の路線 `/api/overdue/sweep` で見分ける)。
  * 通し実行(`samples/generated-scope.test.ts` の `rewrite`)と CLI の test(`unit/cli/generate-scope.test.ts`)が同じ 1 本を使う。
  */
 
-/** `docs/specs/backend/jobs.md`(題材 library)の本文に、時刻起点のジョブを足す。 */
+/** `docs/specs/backend/jobs.md`(題材 library)の本文に、時刻起点のジョブを足す(語彙の `scan` / `skip_and_next_run` は題材がすでに持つ)。 */
 export function withSweepJob(text: string): string {
   const edited = text
-    .replace('      means: retry_to_dead\n', '      means: retry_to_dead\n    - id: skip_and_next_run\n      label: その 1 件を飛ばして続行(次の起動が拾い直す)\n      means: next_run\n')
-    .replace('      label: 通知の送信\n', '      label: 通知の送信\n    - id: scan\n      label: 時刻で実行できるものを実行する走査\n')
     .replace(
       '    summary: 返却期限を過ぎたことを借受本人へ送る\n',
       '    summary: 返却期限を過ぎたことを借受本人へ送る\n  - id: overdue_sweep_scan\n    source: schedule\n    kind: scan\n    schedule: "0 21 * * *"\n    endpoint: /api/overdue/sweep\n    implementation: app/src/operation/jobs/overdue-sweep.ts\n    scheduler: host\n    on_failure: skip_and_next_run\n    summary: 返却期限を過ぎた貸出を拾い直す\n',

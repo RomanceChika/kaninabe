@@ -13,3 +13,8 @@ implementation	bin/*	command line entry point
 implementation	.githooks/*	git hooks, code that runs on a developer's machine
 implementation	.github/workflows/*	workflows are code that a test-first change edits after its tests (the pull request template beside them is prose and stays basis)
 implementation	templates/workflows/*.yml	workflow templates that a product copies byte for byte: code, edited after the tests that pin them
+implementation	tools/*/src/*	source of the checks and tools of the v3 tree (a __tests__ folder inside stays basis by the first line)
+implementation	compiler/*/src/*	source of a compiler module of the v3 tree, at module and at unit depth
+implementation	packages/*/src/*	source of a package of the v3 tree, including packages/adapters/* and packages/hosts/*
+implementation	conformance/src/*	source of the conformance module of the v3 tree
+implementation	conformance/*/src/*	source of a module nested in conformance/ (the reference interpreter)

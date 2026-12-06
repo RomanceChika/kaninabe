@@ -18,3 +18,4 @@ coverage/
 # `npm run build:framework` である。**この 1 つのパスだけを無視する** —— `dist/` と書くと
 # リポジトリ全体のどの `dist` も黙って消える(将来 `docs/dist` を作った日に気づけない)。
 framework/runtime/dist/
+.build/

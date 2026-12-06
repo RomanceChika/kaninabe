@@ -24,13 +24,16 @@ const referencePaths = (path: string): string[] => (tsconfig(path).references ??
 const up = (dir: string): string => "../".repeat(dir.split("/").length);
 
 describe("arch sync (brief S0-1a, 3 and 12)", () => {
-  it("writes exactly the generated files: architecture.json, the alias map, the base and root tsconfig, one tsconfig per module", () => {
+  it("writes exactly the generated files: architecture.json, the alias map, the base and root tsconfig, one tsconfig per module, and one package.json for each of compiler/, packages/ and conformance/", () => {
     const expected = [
       "architecture.json",
       "tsconfig.base.json",
       "tsconfig.json",
       "vitest.v3.aliases.json",
       ...modules.map((m) => `${m.dir}/tsconfig.json`),
+      "compiler/package.json",
+      "packages/package.json",
+      "conformance/package.json",
     ].sort();
     expect(Object.keys(files).sort()).toEqual(expected);
   });
@@ -42,6 +45,12 @@ describe("arch sync (brief S0-1a, 3 and 12)", () => {
   it("is deterministic and writes a final newline in every file", () => {
     expect(sync(architecture)).toEqual(files);
     for (const written of Object.values(files)) expect(written.endsWith("\n")).toBe(true);
+  });
+
+  it("writes the package.json of the three top directories as a private ES module, nothing else (R119)", () => {
+    for (const top of ["compiler", "packages", "conformance"]) {
+      expect(text(`${top}/package.json`)).toBe('{\n  "private": true,\n  "type": "module"\n}\n');
+    }
   });
 
   it("makes the root tsconfig reference the 22 module directories and tools, no more", () => {
@@ -103,5 +112,14 @@ describe("arch sync (brief S0-1a, 3 and 12)", () => {
     expect(Object.fromEntries(Object.entries(paths).map(([name, list]) => [name, list]))).toEqual(
       Object.fromEntries(Object.entries(expected).map(([name, entry]) => [name, [entry]])),
     );
+  });
+});
+
+describe("arch sync, a table that does not hold together", () => {
+  it("stops on an import of a module that is not in the table", () => {
+    const [first, ...rest] = modules;
+    if (first === undefined) throw new Error("no module");
+    const broken = { ...architecture, tree: { ...architecture.tree, modules: [{ ...first, imports: ["nope"] }, ...rest] } };
+    expect(() => sync(broken)).toThrow("module contract imports nope, which is not in the table");
   });
 });

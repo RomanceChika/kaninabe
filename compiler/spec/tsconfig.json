@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../.build/compiler/spec",
+    "tsBuildInfoFile": "../../.build/compiler/spec/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [],
+  "references": [
+    {
+      "path": "../../compiler/base"
+    },
+    {
+      "path": "../../compiler/expr"
+    }
+  ]
+}

@@ -3,5 +3,6 @@
 // and would make this import an error. The shell has no export, so `Shell` is `never`.
 import type * as shell from "@kaninabe/runtime";
 
-type Shell = keyof typeof shell;
+// (The compiler lists `default` among the keys of the namespace of a declaration file; it is not an export of the shell.)
+type Shell = Exclude<keyof typeof shell, "default">;
 export const shellIsEmpty: [Shell] extends [never] ? true : false = true;

@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../.build/packages/testkit",
+    "tsBuildInfoFile": "../../.build/packages/testkit/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [],
+  "references": [
+    {
+      "path": "../../packages/runtime"
+    },
+    {
+      "path": "../../packages/contract"
+    }
+  ]
+}

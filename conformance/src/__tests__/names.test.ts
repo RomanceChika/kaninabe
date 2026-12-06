@@ -8,8 +8,8 @@ describe("module names in the development tree", () => {
     expect(Object.keys(entry)).toEqual([]);
   });
 
-  it("resolves a unit entry to the empty file of its folder", async () => {
-    const entry = await import("@kaninabe/base/findings");
+  it("resolves a unit entry to the empty file of its folder (spec/syntax)", async () => {
+    const entry = await import("@kaninabe/spec/syntax");
     expect(Object.keys(entry)).toEqual([]);
   });
 });

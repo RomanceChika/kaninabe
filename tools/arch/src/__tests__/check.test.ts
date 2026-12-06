@@ -83,4 +83,18 @@ describe("arch check, further cases", () => {
   it("is silent when a library unit imports a module its own row lists (`emit/migrations` -> `@kaninabe/base`)", () => {
     expect(check(withFile(greenSnapshot(), "compiler/emit/src/migrations/uses-base.ts", 'import "@kaninabe/base";\n'))).toEqual([]);
   });
+
+  it("refuses a snapshot without its design files", () => {
+    expect(() => check({})).toThrow("the snapshot has no arch/v3/module-tree.json");
+  });
+
+  it("is silent on the package.json of a top directory and red on another file next to it (R119)", () => {
+    const plain = withFile(greenSnapshot(), "compiler/notes.md", "x\n");
+    expect(check(plain).map((f) => `${f.check} ${f.path}`)).toEqual(["dir-outside-table compiler/notes.md"]);
+  });
+
+  it("is red when a generated package.json is missing", () => {
+    const findings = check(withoutFile(greenSnapshot(), "packages/package.json"));
+    expect(findings.some((f) => f.check === "generated-drift" && f.path === "packages/package.json")).toBe(true);
+  });
 });

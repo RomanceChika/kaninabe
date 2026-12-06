@@ -49,11 +49,14 @@
    "packages/lint-config/**",
    "packages/runtime/**",
    "packages/testkit/**",
+   "compiler/package.json",
+   "packages/package.json",
    "labs/**",
    "samples/**",
    "tools/**",
    "arch/v3/**",
    "docs/handoffs/**",
+   "tests/basis-paths/**",
    "plan/**",
    "docs/rules/**",
    ".github/**",
@@ -68,12 +71,14 @@
    "vitest.v3.config.mts",
    "vitest.v3.aliases.json",
    ".gitignore",
-   "bindings.yaml"
+   "bindings.yaml",
+   "basis-paths.tsv"
   ],
   "frozen": [
    "legacy/**",
    "framework/**"
-  ]
+  ],
+  "note": "basis-paths.tsv and tests/basis-paths/** belong to the gates of today; they are on the list only so that the v3 trees can be entered in them, and leave it when S0-2b replaces those gates"
  },
  "dated": {
   "rule": "R47: rows that switch a gate on from a stage (written by that stage's wiring PR). Due dates, stop dates and limits are not here: they live in plan/dates.json (R80, S0-2c)",

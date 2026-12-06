@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, pathTableOf } from "../path-class.ts";
+import { classify, pathTableOf, unitOf } from "../path-class.ts";
 import { architectureSchema } from "../schemas.ts";
 import type { PathClassName } from "../path-class.ts";
 import { readRootJson as read } from "./read-root.ts";
@@ -35,6 +35,12 @@ const cases: readonly Case[] = [
   ["conformance/reference/src/__tests__/a.test.ts", "test", "reference"],
   ["conformance/reference/SPEC.md", "spec", "reference"],
   ["conformance/reference/tsconfig.json", "generated", "reference"],
+  // the package.json of each top directory is generated, in no module (R119); a deeper one is not that
+  ["compiler/package.json", "generated"],
+  ["packages/package.json", "generated"],
+  ["conformance/package.json", "generated"],
+  ["compiler/base/package.json", "src", "base"],
+  ["docs/package.json", "frozen"],
   // the rest of the classes, one path each
   ["arch/v3/interfaces.md", "book"],
   ["arch/v3/module-tree.json", "design"],
@@ -68,7 +74,7 @@ const cases: readonly Case[] = [
 ];
 
 describe("classify", () => {
-  it.each(cases)("%s is %s", (path, cls, module, unit) => {
+  it.each(cases.map(([path, cls, module, unit]) => ({ path, cls, module, unit })))("$path is $cls", ({ path, cls, module, unit }) => {
     const got = classify(path, table);
     expect(got.class).toBe(cls);
     expect(got.module).toBe(module);
@@ -89,5 +95,13 @@ describe("classify", () => {
   it("builds its table from the architecture and holds every module once", () => {
     expect(table.modules.map((m) => m.name)).toEqual(architecture.tree.modules.map((m) => m.name));
     expect(table.allowRootFiles).toEqual(architecture.gate.freeze.allowRootFiles);
+  });
+});
+
+describe("unitOf", () => {
+  it("names the unit of a path under a unit folder, and nothing for a path outside every module", () => {
+    expect(unitOf("compiler/lower/src/locks/a.ts", table)).toBe("locks");
+    expect(unitOf("compiler/lower/src/a.ts", table)).toBeUndefined();
+    expect(unitOf("legacy/a.ts", table)).toBeUndefined();
   });
 });

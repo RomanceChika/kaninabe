@@ -1,0 +1,62 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../.build/conformance",
+    "tsBuildInfoFile": "../.build/conformance/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "reference"
+  ],
+  "references": [
+    {
+      "path": "../conformance/reference"
+    },
+    {
+      "path": "../compiler/cli"
+    },
+    {
+      "path": "../compiler/pipeline"
+    },
+    {
+      "path": "../compiler/spec"
+    },
+    {
+      "path": "../compiler/expr"
+    },
+    {
+      "path": "../compiler/solver"
+    },
+    {
+      "path": "../compiler/emit"
+    },
+    {
+      "path": "../packages/runtime"
+    },
+    {
+      "path": "../packages/adapters/postgrest"
+    },
+    {
+      "path": "../packages/adapters/supabase-session"
+    },
+    {
+      "path": "../packages/adapters/log-axiom"
+    },
+    {
+      "path": "../packages/hosts/next"
+    },
+    {
+      "path": "../packages/testkit"
+    },
+    {
+      "path": "../packages/lint-config"
+    },
+    {
+      "path": "../packages/contract"
+    }
+  ]
+}

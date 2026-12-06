@@ -85,3 +85,9 @@ describe("the real book", () => {
     expect(generatedBlock(book, "module-table")?.length).toBe(2 + 22);
   });
 });
+
+describe("readBook, nested markers", () => {
+  it("refuses a generated block that opens inside another", () => {
+    expect(() => readBook("## 1. A\n<!-- generated:a -->\n<!-- generated:b -->\n<!-- /generated:b -->")).toThrow(BookError);
+  });
+});

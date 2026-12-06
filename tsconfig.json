@@ -1,0 +1,74 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/contract"
+    },
+    {
+      "path": "compiler/base"
+    },
+    {
+      "path": "compiler/expr"
+    },
+    {
+      "path": "compiler/solver"
+    },
+    {
+      "path": "compiler/plan"
+    },
+    {
+      "path": "compiler/pipeline"
+    },
+    {
+      "path": "compiler/spec"
+    },
+    {
+      "path": "compiler/lower"
+    },
+    {
+      "path": "compiler/evidence"
+    },
+    {
+      "path": "compiler/rules"
+    },
+    {
+      "path": "compiler/emit"
+    },
+    {
+      "path": "compiler/targets"
+    },
+    {
+      "path": "compiler/cli"
+    },
+    {
+      "path": "packages/runtime"
+    },
+    {
+      "path": "packages/adapters/postgrest"
+    },
+    {
+      "path": "packages/adapters/supabase-session"
+    },
+    {
+      "path": "packages/adapters/log-axiom"
+    },
+    {
+      "path": "packages/hosts/next"
+    },
+    {
+      "path": "packages/testkit"
+    },
+    {
+      "path": "packages/lint-config"
+    },
+    {
+      "path": "conformance/reference"
+    },
+    {
+      "path": "conformance"
+    },
+    {
+      "path": "tools"
+    }
+  ]
+}

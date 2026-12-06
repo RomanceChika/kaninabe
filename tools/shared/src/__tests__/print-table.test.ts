@@ -28,3 +28,12 @@ describe("printModuleTable (brief S0-1a, 4.5 and 12.6)", () => {
     expect(lines[2 + tree.modules.length - 1]?.startsWith("| `conformance`")).toBe(true);
   });
 });
+
+describe("printModuleTable, a module with a group and no side", () => {
+  it("writes the group alone after the tier", () => {
+    const [first] = tree.modules;
+    if (first === undefined) throw new Error("no module");
+    const line = printModuleTable({ ...tree, modules: [{ ...first, name: "x", dir: "packages/x", group: "adapter" }] })[2];
+    expect(line).toContain("| shared · adapter |");
+  });
+});

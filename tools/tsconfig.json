@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../.build/tools",
+    "tsBuildInfoFile": "../.build/tools/tsconfig.tsbuildinfo"
+  },
+  "include": ["arch", "shared", "checks.table.ts"]
+}

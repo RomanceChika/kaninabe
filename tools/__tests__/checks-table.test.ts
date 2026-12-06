@@ -35,7 +35,7 @@ describe("the plant meta-test", () => {
   });
 
   it("holds no plant that no row uses", () => {
-    const used = new Set(checkRows.flatMap((r) => [r.red, r.silent]));
+    const used = new Set<string>(checkRows.flatMap((r) => [r.red, r.silent]));
     expect([...names].filter((n) => !used.has(n))).toEqual([]);
   });
 });

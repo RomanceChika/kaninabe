@@ -97,4 +97,24 @@ describe("arch check, further cases", () => {
     const findings = check(withoutFile(greenSnapshot(), "packages/package.json"));
     expect(findings.some((f) => f.check === "generated-drift" && f.path === "packages/package.json")).toBe(true);
   });
+
+  it("is red (book-table-drift) when the module-table block is missing from the book", () => {
+    const text = (greenSnapshot()["arch/v3/interfaces.md"] ?? "").replace(/<!-- \/?generated:module-table[^>]*-->/g, "");
+    const findings = check(withFile(greenSnapshot(), "arch/v3/interfaces.md", text));
+    expect(findings.some((f) => f.check === "book-table-drift" && f.path === "arch/v3/interfaces.md")).toBe(true);
+  });
+
+  it.each([
+    ["a type-only import", 'import type { A } from "@kaninabe/spec";'],
+    ["a dynamic import", 'void import("@kaninabe/spec");'],
+    ["an export-from", 'export { A } from "@kaninabe/spec";'],
+  ])("is red on %s of a module the row does not list", (_name, source) => {
+    const findings = check(withFile(greenSnapshot(), "compiler/base/src/findings/x.ts", `${source}\n`));
+    expect(findings.map((f) => f.check)).toContain("import-not-in-table");
+  });
+
+  it("holds a test file of a module to the same table", () => {
+    const findings = check(withFile(greenSnapshot(), "compiler/base/src/__tests__/x.test.ts", 'import "@kaninabe/spec";\n'));
+    expect(findings.map((f) => f.check)).toContain("import-not-in-table");
+  });
 });

@@ -955,8 +955,6 @@ describe('classify-paths.sh: the output is complete, and agrees with an independ
 const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions.tsv', '.gitignore', '.gitleaksignore', '.nvmrc', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'README.md', 'package-lock.json', 'package.json', 'product.md', 'vitest.config.mts',
   'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', 'scripts/required-contexts.tsv', 'scripts/privileged-workflows.tsv', '.github/pull_request_template.md',
   'architecture.json', 'tsconfig.base.json', 'tsconfig.json', 'vitest.v3.aliases.json', 'vitest.v3.config.mts', 'tools/checks.table.ts', 'tools/package.json', 'tools/tsconfig.json'];
-// the v3 trees: design files under arch/, and per module a SPEC.md, a tsconfig.json and (three top-level folders) a package.json, all generated or hand-written outside src
-
 // supabase/ is here on purpose: its migrations are trusted as generated only once CI proves them fresh (known-gaps), and its config.toml and .gitignore are written by hand
 const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/', 'arch/', 'compiler/', 'packages/', 'conformance/'];
 describe('classify-paths.sh: this repository (7)', () => {

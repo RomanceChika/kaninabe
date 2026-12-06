@@ -34,6 +34,17 @@ describe("readImports (brief S0-1a, 12.5)", () => {
     expect(kinds(`const x = require("@kaninabe/base");`)).toEqual([["require", "@kaninabe/base"]]);
   });
 
+  it("reads `import x = require(...)` as a `require`", () => {
+    expect(kinds(`import x = require("@kaninabe/spec");`)).toEqual([["require", "@kaninabe/spec"]]);
+  });
+
+  it("reads a `require` whose argument is not a string literal, with an empty specifier", () => {
+    expect(kinds(`const x = require(name);\nconst y = require();`)).toEqual([
+      ["require", ""],
+      ["require", ""],
+    ]);
+  });
+
   it("does not read an import that sits in a comment or in a string", () => {
     expect(kinds(`// import "@kaninabe/spec";\n/* import "@kaninabe/plan"; */\nconst s = 'import "@kaninabe/expr"';`)).toEqual([]);
   });

@@ -81,6 +81,19 @@ describe("arch check, further cases", () => {
     expect(findings.map((f) => `${f.check} ${f.path}`)).toEqual(["tools-import-module tools/arch/src/x.ts"]);
   });
 
+  it.each([
+    ["an `import x = require(...)`", 'import x = require("./other.ts");\n'],
+    ["a `require` of a name", "const b = require(name);\n"],
+  ])("is red on %s", (_name, source) => {
+    const findings = check(withFile(greenSnapshot(), "compiler/expr/src/r.ts", source));
+    expect(findings.map((f) => `${f.check} ${f.path}`)).toEqual(["require-used compiler/expr/src/r.ts"]);
+  });
+
+  it.each(["x.mjs", "x.cjs", "x.js", "x.jsx", "x.cts"])("reads the imports of %s in a module like those of a .ts file", (name) => {
+    const findings = check(withFile(greenSnapshot(), `compiler/base/src/findings/${name}`, 'import "@kaninabe/spec";\n'));
+    expect(findings.map((f) => `${f.check} ${f.path}`)).toEqual([`import-not-in-table compiler/base/src/findings/${name}`]);
+  });
+
   it("is red on `require` whatever its argument is", () => {
     const findings = check(withFile(greenSnapshot(), "compiler/expr/src/r.ts", 'const b = require("./other.ts");\n'));
     expect(findings.some((f) => f.check === "require-used")).toBe(true);

@@ -76,6 +76,11 @@ describe("arch check, further cases", () => {
     expect(check(s)).toEqual([]);
   });
 
+  it("is red (tools-import-module) when a file of tools/ reaches into a module by a relative path", () => {
+    const findings = check(withFile(greenSnapshot(), "tools/arch/src/x.ts", 'import "../../../compiler/base/src/index.ts";\n'));
+    expect(findings.map((f) => `${f.check} ${f.path}`)).toEqual(["tools-import-module tools/arch/src/x.ts"]);
+  });
+
   it("is red on `require` whatever its argument is", () => {
     const findings = check(withFile(greenSnapshot(), "compiler/expr/src/r.ts", 'const b = require("./other.ts");\n'));
     expect(findings.some((f) => f.check === "require-used")).toBe(true);

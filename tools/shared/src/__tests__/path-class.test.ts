@@ -35,10 +35,10 @@ const cases: readonly Case[] = [
   ["conformance/reference/src/__tests__/a.test.ts", "test", "reference"],
   ["conformance/reference/SPEC.md", "spec", "reference"],
   ["conformance/reference/tsconfig.json", "generated", "reference"],
-  // the package.json of each top directory is generated, in no module (R119); a deeper one is not that
+  // the package.json of each top directory is generated (R119); only compiler/ and packages/ lie outside every module directory; a deeper one is not that
   ["compiler/package.json", "generated"],
   ["packages/package.json", "generated"],
-  ["conformance/package.json", "generated"],
+  ["conformance/package.json", "generated", "conformance"], // inside the directory of module `conformance` (longest dir)
   ["compiler/base/package.json", "src", "base"],
   ["docs/package.json", "frozen"],
   // the rest of the classes, one path each

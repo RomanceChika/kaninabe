@@ -84,10 +84,43 @@ describe("arch sync", () => {
   });
 });
 
+describe("arch frozen", () => {
+  const frozenRun = (paths: string[], files: Record<string, string> = greenSnapshot()): { code: number; out: string[] } => {
+    const f = fake(files);
+    return { code: main(["frozen", ...paths], f.io), out: f.out };
+  };
+
+  it("is red (exit 1) on a changed path of a frozen tree and names it", () => {
+    const r = frozenRun(["compiler/base/src/a.ts", "legacy/x", "framework/runtime/src/y.ts"]);
+    expect(r.code).toBe(1);
+    expect(r.out).toEqual(["frozen legacy/x", "frozen framework/runtime/src/y.ts", "arch frozen: 2 frozen path(s)"]);
+  });
+
+  it("is green (exit 0) on the gate files of today that the allowlist names, and on every other tree that may change", () => {
+    const r = frozenRun(["basis-paths.tsv", "tests/basis-paths/x", "docs/handoffs/x", "tools/arch/src/main.ts", ".github/workflows/ci.yml", "package.json"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toEqual(["arch frozen: 0 frozen path(s)"]);
+  });
+
+  it("is red on a path of tests/ that is not on the allowlist", () => {
+    expect(frozenRun(["tests/other/x.mjs"]).code).toBe(1);
+  });
+
+  it("is green when no path changed", () => {
+    expect(frozenRun([]).code).toBe(0);
+  });
+
+  it("stops with exit 2 when a design file is not there", () => {
+    const r = frozenRun(["legacy/x"], withoutFile(greenSnapshot(), "arch/v3/gate-data.json"));
+    expect(r.code).toBe(2);
+    expect(r.out).toEqual(["arch: could not run (arch/v3/gate-data.json is not there)"]);
+  });
+});
+
 describe("arch with another command", () => {
   it.each([[[]], [["verify"]]])("prints the usage and exits 2 for %j", (args) => {
     const f = fake({});
     expect(main(args, f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: arch check | arch sync"]);
+    expect(f.out).toEqual(["usage: arch check | arch sync | arch frozen <path>..."]);
   });
 });

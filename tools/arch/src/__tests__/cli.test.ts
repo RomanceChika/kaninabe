@@ -18,7 +18,7 @@ describe("cli", () => {
     });
     process.argv = ["node", "cli.ts", "unknown"];
     await import("../cli.ts");
-    expect(lines).toEqual(["usage: arch check | arch sync\n"]);
+    expect(lines).toEqual(["usage: arch check | arch sync | arch frozen <path>...\n"]);
     expect(process.exitCode).toBe(2);
   });
 });

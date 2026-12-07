@@ -227,7 +227,7 @@ describe("parseBasisPaths: what it refuses, with the line", () => {
 
   it("refuses a text that is not empty and does not end with a line feed", () => {
     expect(refusal(`basis${T}a${T}b`)).toEqual({ line: undefined, message: "no line feed at the end" });
-    expect(refusal(`${text(ok)}${ok}`).message).toBe("no line feed at the end");
+    expect(refusal(`${text(ok)}${line("basis", "other/*")}`).message).toBe("no line feed at the end");
   });
 
   it("judges the lines before the missing final line feed", () => {

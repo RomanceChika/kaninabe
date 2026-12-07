@@ -16,12 +16,12 @@ const FIXED_DIFF = [
   "--diff-algorithm=myers", "-z",
 ];
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-const RAW_ENTRY = /^:[0-7]{6} [0-7]{6} [0-9a-f]+ [0-9a-f]+ [A-Z]$/;
-const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted" };
+const RAW_ENTRY = /^:[0-7]{6} [0-7]{6} [0-9a-f]{40} [0-9a-f]{40} [ADMT]$/;
+const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted", M: "modified", T: "modified" };
 
 /** The fields of one listing of a pair of commits (`--name-only`, `--raw` or `--name-status`), each ended by a NUL. */
-const listing = (sys: Sys, kind: string, from: string, to: string, pathspec: readonly string[] = []): Buffer[] =>
-  fieldsOf(gitOk(sys, [...FIXED_DIFF, kind, "--end-of-options", from, to, "--", ...pathspec]));
+const listing = (sys: Sys, kinds: readonly string[], from: string, to: string, pathspec: readonly string[] = []): Buffer[] =>
+  fieldsOf(gitOk(sys, [...FIXED_DIFF, ...kinds, "--end-of-options", from, to, "--", ...pathspec]));
 
 /** Reads paths and adds up their bytes; a path that is not UTF-8 or holds a control character, or a total above the limit, ends the run. */
 const pathReader = (): ((field: Buffer) => string) => {
@@ -41,19 +41,20 @@ const pathReader = (): ((field: Buffer) => string) => {
 
 /** What one commit changes: `--name-only`, proven complete by `--raw` of the same pair having as many entries. */
 const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] => {
-  const names = listing(sys, "--name-only", from, to);
-  const raw = listing(sys, "--raw", from, to);
+  const names = listing(sys, ["--name-only"], from, to);
+  const raw = listing(sys, ["--raw", "--no-abbrev"], from, to);
   const framed = raw.length % 2 === 0 && raw.every((field, i) => (i % 2 === 1 ? field.length > 0 : RAW_ENTRY.test(field.toString("latin1"))));
   return framed && raw.length / 2 === names.length ? names.map(read) : stop(REASONS.gitRead);
 };
 
 const recordsOf = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): { path: string; status: string }[] => {
-  const fields = listing(sys, "--name-status", from, to, ["records/"]);
+  const fields = listing(sys, ["--name-status"], from, to, ["records/"]);
   if (fields.length % 2 === 1) return stop(REASONS.gitRead);
   return Array.from({ length: fields.length / 2 }, (_, i) => {
     const letter = (fields[2 * i] as Buffer).toString("latin1");
     const path = read(fields[2 * i + 1] as Buffer);
-    return /^[A-Z]$/.test(letter) && path.startsWith("records/") ? { path, status: STATUS[letter] ?? "modified" } : stop(REASONS.gitRead);
+    const status = STATUS[letter];
+    return status !== undefined && path.startsWith("records/") ? { path, status } : stop(REASONS.gitRead);
   });
 };
 

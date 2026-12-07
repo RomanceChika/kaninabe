@@ -11,7 +11,7 @@ import { sizeOf } from "./size.ts";
 import type { Sys } from "./sys.ts";
 
 /** What the scope needs besides git: the checked facts, the head's well-formed record, the reader of paths of the run and the path table of the base. */
-export interface ScopeSources {
+interface ScopeSources {
   readonly facts: Facts;
   readonly record: RecordFile;
   readonly read: (field: Buffer) => string;

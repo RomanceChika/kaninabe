@@ -86,7 +86,7 @@ export const collect = (file: string, io: Io, sys: Sys, architecture: () => Arch
   const made = prFacts(sys, { base, head, repository, pr }, past);
   const facts = checkedFacts(made.facts);
   const scope = made.record === undefined ? undefined : scopeText(scopeOf(sys, { facts, record: made.record, read: made.read, table }));
-  publish(sys, place.parent, place.name, { "facts.json": render(facts), ...(scope === undefined ? {} : { "scope.json": scope }) });
+  publish(sys, place.parent, place.name, { "facts.json": outputText(facts), ...(scope === undefined ? {} : { "scope.json": scope }) });
   try {
     io.out(scope === undefined ? "gate collect: wrote facts.json (no scope: the head has no well-formed record)" : "gate collect: wrote facts.json and scope.json");
   } catch {

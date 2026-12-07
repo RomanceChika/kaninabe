@@ -31,12 +31,16 @@ const unit = (section: Section): { heading: string; lines: readonly string[] } =
 /** For each number, the ordered list of the sections that carry it. */
 const byNumber = (book: Book): Map<number, unknown[]> => {
   const found = new Map<number, unknown[]>();
-  for (const section of book.sections) found.set(section.number, [...(found.get(section.number) ?? []), unit(section)]);
+  for (const section of book.sections) {
+    const list = found.get(section.number) ?? [];
+    list.push(unit(section));
+    found.set(section.number, list);
+  }
   return found;
 };
 
 /** The sections that differ between two readable books (brief S0-2b3b, 4.3 point 3); -1 stands for the structure and the text before the first section. */
-export const sectionsDiffering = (before: Book, after: Book): number[] => {
+const sectionsDiffering = (before: Book, after: Book): number[] => {
   const [was, now] = [before, after].map((book) => book.sections.map((section) => section.number)) as [number[], number[]];
   const repeated = new Set(was).size !== was.length || new Set(now).size !== now.length;
   const structure = repeated || !isDeepStrictEqual(was, now) || !isDeepStrictEqual(before.preamble, after.preamble);

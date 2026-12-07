@@ -34,6 +34,7 @@ interface Run {
   readonly context: Context;
   readonly judge: Judge;
   readonly globs: readonly string[];
+  readonly headings: ReadonlyMap<number, string>;
   readonly book?: { readonly place: Place; readonly riderPlaces: readonly Place[] };
 }
 
@@ -49,7 +50,7 @@ const bookPlacesOf = (rows: readonly RiderRow[], architecture: Architecture): Pl
 
 const judgeBook = (run: Run): Judged | undefined => {
   if (run.book === undefined) return undefined;
-  const { found, lifted } = bookJudgement(run.input.bookSections, run.book.place, run.context.headings, run.book.riderPlaces);
+  const { found, lifted } = bookJudgement(run.input.bookSections, run.book.place, run.headings, run.book.riderPlaces);
   return { found, rider: lifted };
 };
 
@@ -91,7 +92,8 @@ export const prScope = (input: ScopeInput, architecture: Architecture, headings:
   const run: Run = {
     input,
     judge,
-    context: { architecture, table: pathTableOf(architecture), headings },
+    context: { architecture, table: pathTableOf(architecture) },
+    headings,
     globs: rows.flatMap((r) => r.paths),
     ...(place === undefined ? {} : { book: { place, riderPlaces } }),
   };

@@ -23,7 +23,7 @@ const naming = (module: ModuleRow, unit: string | undefined): readonly ((heading
 const sectionNames = (heading: string | undefined, place: Place): boolean =>
   heading !== undefined && naming(place.module, place.unit).some((test) => test(heading));
 
-export interface BookJudgement {
+interface BookJudgement {
   readonly found: Finding[];
   /** Whether a rider admitted at least one declared section (the PR then uses its rider). */
   readonly lifted: boolean;

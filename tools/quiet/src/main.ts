@@ -26,7 +26,7 @@ export interface Io {
 
 const LOGS = ".build/logs";
 
-const fileName = (row: Row): string => row.name.replace(":", "-");
+const fileName = (row: Row): string => row.name.replaceAll(":", "-");
 
 const say = (io: Io, lines: readonly string[]): void => {
   io.out(`${lines.join("\n")}\n`);
@@ -77,9 +77,10 @@ const runRow = async (row: Row, extra: readonly string[], io: Io): Promise<numbe
   return report(row, outcome, capture, io.now() - started, io);
 };
 
-/** Takes the lock: true when taken, false when it exists; throws the reason when it cannot be created for another one. */
+/** Makes the log folder and takes the lock: true when taken, false when it exists; the reason (on one line) when the folder or the lock cannot be made for another one. */
 const takeLock = (lock: string, io: Io): boolean | string => {
   try {
+    io.mkdirp(LOGS);
     return io.createExclusive(lock, String(io.pid()));
   } catch (error) {
     return (error as Error).message.replace(/\s*[\r\n]+\s*/g, " ");
@@ -88,7 +89,6 @@ const takeLock = (lock: string, io: Io): boolean | string => {
 
 /** Step 2a: one run of a row at a time. The lock is never taken over and always removed by the run that made it. */
 const runLocked = async (row: Row, extra: readonly string[], io: Io): Promise<number> => {
-  io.mkdirp(LOGS);
   const lock = `${LOGS}/${fileName(row)}.lock`;
   const taken = takeLock(lock, io);
   if (typeof taken === "string") {

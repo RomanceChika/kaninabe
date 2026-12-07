@@ -19,13 +19,30 @@ const shellFiles = (): Record<string, string> => {
   return files;
 };
 
-/** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells and one tools file. */
+/** The root package.json of a correct tree: the scripts the check `v3-script-direct` reads (brief ST-27, 4.4). */
+const rootPackage = (): string =>
+  `${JSON.stringify(
+    {
+      name: "kaninabe",
+      scripts: {
+        quiet: "node tools/quiet/src/cli.ts",
+        "v3:test": "node tools/quiet/src/cli.ts v3:test",
+        "v3:typecheck": "node tools/quiet/src/cli.ts v3:typecheck",
+        "v3:arch": "node tools/quiet/src/cli.ts v3:arch",
+      },
+    },
+    null,
+    2,
+  )}\n`;
+
+/** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells, the root package.json and one tools file. */
 export const greenSnapshot = (): Record<string, string> => ({
   "arch/v3/module-tree.json": root("arch/v3/module-tree.json"),
   "arch/v3/gate-data.json": root("arch/v3/gate-data.json"),
   "arch/v3/interfaces.md": root("arch/v3/interfaces.md"),
   ...sync(architecture),
   ...shellFiles(),
+  "package.json": rootPackage(),
   "tools/arch/src/cli.ts": 'import { run } from "./run.ts";\nrun();\n',
   "tools/arch/src/run.ts": "export const run = (): void => {};\n",
   "tools/tsconfig.json": "{}\n",

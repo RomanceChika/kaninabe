@@ -124,9 +124,9 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci --ignore-scripts
       - run: python3 arch/v3/module-tree-check.py
-      - run: npx tsc -b
-      - run: npx vitest run -c vitest.v3.config.mts --coverage
-      - run: node tools/arch/src/cli.ts check
+      - run: npm run v3:typecheck
+      - run: npm run v3:test
+      - run: npm run v3:arch
       - name: No changed path is of a frozen tree
         if: github.event_name == 'pull_request'
         env:

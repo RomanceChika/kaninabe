@@ -1,0 +1,25 @@
+
+ RUN  v4.1.12 /repo
+      Coverage enabled with v8
+
+ ✓ src/other.test.ts (1 test) 2ms
+ ✓ src/green.test.ts (2 tests) 3ms
+
+ Test Files  2 passed (2)
+      Tests  3 passed (3)
+   Start at  06:41:01
+   Duration  149ms (transform 23ms, setup 0ms, import 40ms, tests 6ms, environment 0ms)
+
+JSON report written to /repo/rec/green.json
+ % Coverage report from v8
+----------|---------|----------|---------|---------|-------------------
+File      | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+----------|---------|----------|---------|---------|-------------------
+----------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 100% ( 4/4 )
+Branches     : 100% ( 0/0 )
+Functions    : 100% ( 2/2 )
+Lines        : 100% ( 2/2 )
+================================================================================

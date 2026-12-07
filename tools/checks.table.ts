@@ -21,6 +21,7 @@ export const checkRows = [
   { id: "spec-missing", summary: "a module without `SPEC.md`", red: "base-spec-removed", silent: "base-spec-heading-edited" },
   { id: "generated-drift", summary: "a file `arch sync` writes that differs from what it would write now", red: "root-tsconfig-edited", silent: "tools-tsconfig-edited" },
   { id: "book-table-drift", summary: "the `module-table` block of the book differs from the table printed from the tree", red: "book-cell-edited", silent: "book-prose-edited" },
+  { id: "v3-script-direct", summary: "a root script named `v3:*` whose text is not `node tools/quiet/src/cli.ts <its own name>`", red: "v3-test-calls-vitest", silent: "plain-script-edited" },
 ] as const;
 
 export type CheckId = (typeof checkRows)[number]["id"];

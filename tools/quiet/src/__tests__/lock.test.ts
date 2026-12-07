@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { main } from "../main.ts";
+import { nodeIo } from "../node-io.ts";
 import { exits, fixture, lockOf, logOf, LOGS, runMain } from "./support.ts";
 import type { Script } from "./support.ts";
 
@@ -128,5 +133,64 @@ describe("a lock that cannot be taken for another reason than `exists` (row 14)"
     expect(code).toBe(2);
     expect(fake.lines()).toHaveLength(1);
     expect(fake.lines()[0]).toMatch(/^quiet: could not take the lock \S+ \(.*disk.*full.*\)$/);
+  });
+});
+
+describe("a log folder that cannot be made (row 14)", () => {
+  const files = { [SIDE]: fixture("vitest-green.json"), [logOf("v3:test")]: "old log" };
+
+  it("prints the one line of a lock that cannot be taken, exits 2, runs nothing and writes nothing", async () => {
+    const { code, fake } = await runMain(["v3:test"], { script: exits(0), files, folderFailure: "ENOTDIR: not a directory" });
+    expect(code).toBe(2);
+    expect(fake.lines()).toEqual([`quiet: could not take the lock ${LOCK} (ENOTDIR: not a directory)`]);
+    expect(fake.stdout()).not.toContain("already running");
+    expect(fake.ran).toEqual([]);
+    expect(Object.fromEntries(fake.files)).toEqual(files);
+    expect(fake.calls.filter((c: string) => /^(write|remove|run|createExclusive) /.test(c))).toEqual([]);
+  });
+
+  it("puts a reason with a line feed on one line", async () => {
+    const { code, fake } = await runMain(["v3:test"], { script: exits(0), folderFailure: "no\nfolder" });
+    expect(code).toBe(2);
+    expect(fake.lines()).toHaveLength(1);
+    expect(fake.lines()[0]).toMatch(/^quiet: could not take the lock \S+ \(.*no.*folder.*\)$/);
+  });
+});
+
+describe("a log folder that cannot be made, over the real Io (row 14)", () => {
+  let root = "";
+
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), "quiet-lock-"));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const lines = async (): Promise<{ code: number; printed: string[] }> => {
+    const printed: string[] = [];
+    const io = { ...nodeIo(root), out: (text: string) => void printed.push(text) };
+    const code = await main(["v3:arch"], io);
+    return { code, printed: printed.join("").split("\n").filter((l: string) => l !== "") };
+  };
+
+  it.each([
+    ["`.build` is a regular file", (): void => void writeFileSync(path.join(root, ".build"), "x")],
+    [
+      "`.build/logs` is a regular file",
+      (): void => {
+        mkdirSync(path.join(root, ".build"));
+        writeFileSync(path.join(root, ".build", "logs"), "x");
+      },
+    ],
+  ])("exits 2 with one line that is not `already running` and no stack trace when %s", async (_name: string, arrange: () => void) => {
+    arrange();
+    const { code, printed } = await lines();
+    expect(code).toBe(2);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toMatch(/^quiet: could not take the lock /);
+    expect(printed[0]).not.toContain("already running");
+    expect(printed[0]).not.toMatch(/\n\s+at /);
   });
 });

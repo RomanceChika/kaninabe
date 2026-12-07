@@ -44,6 +44,8 @@ interface Setup {
   readonly script?: Script;
   /** When set, every exclusive creation fails with an error of this message (a reason other than "exists"). */
   readonly lockFailure?: string;
+  /** When set, making the log folder fails with an error of this message. */
+  readonly folderFailure?: string;
 }
 
 interface Ran {
@@ -114,6 +116,7 @@ const fakeIo = (setup: Setup = {}): Fake => {
     pid: () => 4242,
     mkdirp: (dir: string) => {
       note("mkdirp", dir);
+      if (setup.folderFailure !== undefined) throw new Error(setup.folderFailure);
       dirs.add(dir);
     },
     createExclusive: (file: string, text: string) => {

@@ -109,3 +109,24 @@ describe("the lock is gone when the run ends (row 14)", () => {
     expect(fake.files.size).toBe(0);
   });
 });
+
+describe("a lock that cannot be taken for another reason than `exists` (row 14)", () => {
+  const files = { [SIDE]: fixture("vitest-green.json"), [logOf("v3:test")]: "old log" };
+
+  it("prints the one line, exits 2, runs nothing, writes nothing and never says `already running`", async () => {
+    const { code, fake } = await runMain(["v3:test"], { script: exits(0), files, lockFailure: "EACCES: permission denied" });
+    expect(code).toBe(2);
+    expect(fake.stdout()).toBe(`quiet: could not take the lock ${LOCK} (EACCES: permission denied)\n`);
+    expect(fake.stdout()).not.toContain("already running");
+    expect(fake.ran).toEqual([]);
+    expect(Object.fromEntries(fake.files)).toEqual(files);
+    expect(fake.calls.filter((c: string) => /^(write|remove|run) /.test(c))).toEqual([]);
+  });
+
+  it("puts a reason with a line feed on one line", async () => {
+    const { code, fake } = await runMain(["v3:test"], { script: exits(0), lockFailure: "disk\nfull" });
+    expect(code).toBe(2);
+    expect(fake.lines()).toHaveLength(1);
+    expect(fake.lines()[0]).toMatch(/^quiet: could not take the lock \S+ \(.*disk.*full.*\)$/);
+  });
+});

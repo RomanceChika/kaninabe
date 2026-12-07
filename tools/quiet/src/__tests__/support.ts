@@ -42,6 +42,8 @@ interface Setup {
   readonly env?: Readonly<Record<string, string>>;
   readonly files?: Readonly<Record<string, string>>;
   readonly script?: Script;
+  /** When set, every exclusive creation fails with an error of this message (a reason other than "exists"). */
+  readonly lockFailure?: string;
 }
 
 interface Ran {
@@ -116,6 +118,7 @@ const fakeIo = (setup: Setup = {}): Fake => {
     },
     createExclusive: (file: string, text: string) => {
       note("createExclusive", file);
+      if (setup.lockFailure !== undefined) throw new Error(setup.lockFailure);
       requireFolder(dirs, file);
       if (files.has(file)) return false;
       files.set(file, text);

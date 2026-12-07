@@ -94,6 +94,18 @@ describe("nodeIo: files, below the root", () => {
     expect(readFileSync(path.join(root, "lock.lock"), "utf8")).toBe("111");
   });
 
+  it("does not turn another failure into `exists`: a path whose parent is a regular file throws an error with a one-line reason", () => {
+    writeFileSync(path.join(root, "plain"), "x");
+    let message = "";
+    try {
+      nodeIo(root).createExclusive("plain/lock.lock", "111");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toBe("");
+    expect(message).not.toContain("\n");
+  });
+
   it("creates a file exclusively again once it was removed", () => {
     const io = nodeIo(root);
     io.createExclusive("lock.lock", "111");

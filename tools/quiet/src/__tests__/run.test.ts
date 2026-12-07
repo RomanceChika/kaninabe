@@ -152,6 +152,11 @@ describe("the live output under CI (row 5)", () => {
     expect(fake.stdout()).toBe("one\ntwo\ninstall: ok, 0.0s, log .build/logs/install.log\n");
   });
 
+  it("writes no line feed before the summary when the command wrote nothing", async () => {
+    const { fake } = await runMain(["install"], { script: exits(0), env: { CI: "true" } });
+    expect(fake.stdout()).toBe("install: ok, 0.0s, log .build/logs/install.log\n");
+  });
+
   it("starts the failure line on a line of its own when the passed-through output does not end with a line feed", async () => {
     const { fake } = await runMain(["install"], { script: exits(3, chunks), env: { CI: "true" } });
     expect(fake.stdout().startsWith("one\ntwo\nthree\ninstall: failed (exit 3)")).toBe(true);

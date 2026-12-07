@@ -1,0 +1,370 @@
+import { describe, expect, it } from "vitest";
+import { factsSchema } from "../facts.ts";
+import { main } from "../main.ts";
+import { reviewRecord, reviewRuleIds } from "../review-record.ts";
+import {
+  BRIEF, FINDING, H, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, clearSteps, diffA,
+  facts, fake, fullA, fullB, green, intentB, plain, rd, rec,
+} from "./support.ts";
+import type { Raw } from "./support.ts";
+
+const ROLES = {
+  implementer: { service: "service-one", model: "model-one" },
+  "reviewer-a": { service: "service-one", model: "model-two" },
+  "reviewer-b": { service: "service-two", model: "model-three" },
+};
+const sha8 = (n: number): string => H(n).slice(0, 8);
+const without = (rounds: readonly Raw[], index: number): Raw[] => rounds.filter((_r, i) => i !== index);
+const bA = briefA();
+const bB = briefB();
+const basis = basisA(H(1));
+const fA = fullA(H(2));
+const fB = fullB(H(2), 10);
+const iB = intentB(H(2), 11);
+const g = green;
+const fullBwith = (answer: string): Raw => rd("full", "reviewer-b", { commit: H(2), answer });
+const intentBwith = (answer: string): Raw => rd("intent", "reviewer-b", { commit: H(2), answer });
+const src = (n: number): string[] => [`tools/gate/src/c${n}.ts`];
+const sub = "records/sub/ST-99.json";
+const noRecord = (): Raw => facts([{ paths: src(1), record: null }, { paths: src(2), record: null }], { recordPath: undefined, records: [], brief: null });
+
+interface Case {
+  readonly name: string;
+  readonly given: Raw;
+  readonly expected: readonly string[];
+  /** Rules this case lets pass although it comes near them (the red rules are the ones expected). */
+  readonly silent?: readonly string[];
+  readonly roles?: typeof ROLES;
+}
+
+/** Three commits: the first adds the record, the others are the given steps (versions as given). */
+const three = (versions: readonly unknown[], paths: readonly (readonly string[])[]): Raw =>
+  facts(versions.map((record, i) => ({ paths: paths[i] ?? [], record })));
+const X = rec(green(3));
+const Y = rec;
+const WITH_SRC = (n: number): string[] => [...src(n), RECORD_PATH];
+
+const cases: readonly Case[] = [
+  { name: "baseline: a record that is complete", given: plain(g()), expected: [], silent: ["record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range", "intent-round", "unit-missing", "brief-round", "answer", "binding-model", "binding-service"] },
+  { name: "the clear chain of the fixture", given: facts(clearSteps()), expected: [], silent: ["record-count", "record-rewritten", "full-round", "intent-round"] },
+  // 1 record-count
+  { name: "no record entry", given: plain(g(), { over: { records: [] } }), expected: ["record-count (pr)"] },
+  { name: "a record entry that is only modified", given: plain(g(), { over: { records: [{ path: RECORD_PATH, status: "modified" }] } }), expected: ["record-count (pr)"] },
+  { name: "a record entry that is deleted", given: plain(g(), { over: { records: [{ path: RECORD_PATH, status: "deleted" }] } }), expected: ["record-count (pr)"] },
+  { name: "two entries, both added", given: plain(g(), { over: { records: [{ path: RECORD_PATH, status: "added" }, { path: "records/OTHER.json", status: "added" }] } }), expected: ["record-count (pr)"] },
+  { name: "the one entry is another path than the record path", given: plain(g(), { over: { records: [{ path: "records/OTHER.json", status: "added" }] } }), expected: ["record-count (pr)"] },
+  {
+    name: "no record path at all: the count and the missing record",
+    given: noRecord(),
+    expected: ["record-count (pr)", "record-malformed (pr)"],
+  },
+  {
+    name: "a commit that changes another file of records/: once for each such commit, by its sha",
+    given: facts([{ paths: [...src(1), RECORD_PATH, "records/OTHER.json"], record: rec(g()) }, { paths: ["records/B.json", "records/C.json"], record: rec(g()) }]),
+    expected: [`record-count ${sha8(1)}`, `record-count ${sha8(2)}`],
+  },
+  // 2 record-name
+  { name: "a record path in a subfolder", given: plain(g(), { path: sub }), expected: ["record-name (pr)"] },
+  { name: "a record path of a wrong extension", given: plain(g(), { path: "records/ST-99.txt" }), expected: ["record-name (pr)"] },
+  { name: "a record path whose id starts with a dash", given: plain(g(), { path: "records/-A.json" }), expected: ["record-name (pr)"] },
+  { name: "a record path with no id", given: plain(g(), { path: "records/.json" }), expected: ["record-name (pr)"] },
+  {
+    name: "(a) only when the path fails, also when the id of the file is not the one of the path",
+    given: plain(g(), { path: "records/sub/ST-98.json" }),
+    expected: ["record-name (pr)"],
+  },
+  { name: "an id that is not the id of the file", given: plain(g(), { header: { id: "ST-98", unit: "ST-98" } }), expected: ["record-name (record)"] },
+  { name: "a unit that differs from the id", given: plain(g(), { header: { unit: "ST-98" } }), expected: ["record-name (record)"], silent: ["unit-missing"] },
+  {
+    name: "kind docs with no unit: nothing about the unit, the intent round and the brief rounds",
+    given: plain([fA, fB], { header: { kind: "docs", unit: undefined }, over: { brief: null } }),
+    expected: [],
+    silent: ["record-name", "unit-missing", "intent-round", "brief-round"],
+  },
+  // 3 record-removed
+  {
+    name: "a commit that removes the record file, and the record returns as it was",
+    given: three([X, null, X], [WITH_SRC(1), [RECORD_PATH], WITH_SRC(3)]),
+    expected: [`record-removed ${sha8(2)}`],
+  },
+  {
+    name: "the record returns with fewer rounds",
+    given: three([Y([...green(3), rd("question", "implementer", { brief: BRIEF })]), null, X], [WITH_SRC(1), [RECORD_PATH], WITH_SRC(3)]),
+    expected: [`record-removed ${sha8(2)}`, `record-rewritten ${sha8(3)}`],
+  },
+  {
+    name: "two commits in a row without the file",
+    given: facts([{ paths: WITH_SRC(1), record: X }, { paths: [RECORD_PATH], record: null }, { paths: [RECORD_PATH], record: null }, { paths: WITH_SRC(4), record: rec(green(4)) }]),
+    expected: [`record-removed ${sha8(2)}`, `record-removed ${sha8(3)}`, `record-rewritten ${sha8(4)}`],
+  },
+  {
+    name: "a commit without the file before the first version is nothing",
+    given: facts([{ paths: src(1), record: null }, { paths: WITH_SRC(2), record: rec(g()) }]),
+    expected: [],
+    silent: ["record-removed"],
+  },
+  // 4 record-malformed
+  { name: "a head whose record is not JSON", given: plain("{"), expected: ["record-malformed (record)"] },
+  { name: "a head whose record has an unknown key", given: plain(JSON.stringify({ ...rec(g()), extra: 1 })), expected: ["record-malformed (record)"] },
+  {
+    name: "a head with no version after one that had it",
+    given: facts([{ paths: WITH_SRC(1), record: rec(g()) }, { paths: [RECORD_PATH], record: null }]),
+    expected: [`record-removed ${sha8(2)}`, "record-malformed (record)"],
+  },
+  { name: "a malformed head and a record path that fails the name", given: plain("{", { path: sub }), expected: ["record-name (pr)", "record-malformed (pr)"] },
+  {
+    name: "a malformed head: rules 6 to 12 are skipped, the bindings are still read",
+    given: plain("{"),
+    roles: { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } },
+    expected: ["record-malformed (record)", "binding-model bindings.yaml"],
+  },
+  {
+    name: "a malformed middle version is skipped",
+    given: facts([{ paths: WITH_SRC(1), record: X }, { paths: [RECORD_PATH], record: "{" }, { paths: WITH_SRC(3), record: Y([...green(3), rd("question", "implementer", { brief: BRIEF })]) }]),
+    expected: [],
+    silent: ["record-malformed", "record-rewritten"],
+  },
+  // 5 record-rewritten
+  {
+    name: "two rounds in another order",
+    given: three([X, Y([bB, bA, ...green(3).slice(2)]), Y([bB, bA, ...green(3).slice(2)])], [WITH_SRC(1), [RECORD_PATH], src(3)]),
+    expected: [`record-rewritten ${sha8(2)}`],
+  },
+  {
+    name: "a round edited",
+    given: three([X, Y([bA, bB, basisA(H(1), FINDING), ...green(3).slice(3)]), Y([bA, bB, basisA(H(1), FINDING), ...green(3).slice(3)])], [WITH_SRC(1), [RECORD_PATH], src(3)]),
+    expected: [`record-rewritten ${sha8(2)}`],
+  },
+  {
+    name: "the last round dropped",
+    given: three([X, Y(green(3).slice(0, 5)), Y(green(3).slice(0, 5))], [WITH_SRC(1), [RECORD_PATH], src(3)]),
+    expected: [`record-rewritten ${sha8(2)}`, "intent-round reviewer-b"],
+  },
+  {
+    name: "a malformed version between is skipped and the versions around it are still compared",
+    given: three([X, "{", Y(green(3).slice(0, 5))], [WITH_SRC(1), [RECORD_PATH], WITH_SRC(3)]),
+    expected: [`record-rewritten ${sha8(3)}`, "intent-round reviewer-b"],
+  },
+  // 6 full-round
+  { name: "no full round of the first reviewer", given: plain(without(g(), 3)), expected: ["full-round reviewer-a"] },
+  { name: "no full round of the second reviewer", given: plain(without(g(), 4)), expected: ["full-round reviewer-b"], silent: ["intent-round"] },
+  { name: "a findings full round after a clear one", given: plain([...g(), fullA(H(2), FINDING)]), expected: ["full-round reviewer-a"] },
+  { name: "a findings full round of the second reviewer after a clear one", given: plain([...g(), fullB(H(2), 12, FINDING)]), expected: ["full-round reviewer-b"] },
+  { name: "a findings full round that is history", given: plain([...g(), fullA(H(777), FINDING), fullB(H(777), 12, FINDING)]), expected: [], silent: ["full-round"] },
+  { name: "a clear full round on the reviewed point, then a valid clear one that names an older commit", given: plain([...g(), fullA(H(1))]), expected: ["full-round reviewer-a"] },
+  { name: "the same for the second reviewer", given: plain([...g(), fullB(H(1), 12)]), expected: ["full-round reviewer-b"] },
+  { name: "the same for the intent round", given: plain([...g(), intentB(H(1), 12)]), expected: ["intent-round reviewer-b"] },
+  { name: "a full round that names a commit outside the PR is no round", given: plain([bA, bB, basis, fullA(H(777)), fB, iB]), expected: ["full-round reviewer-a"] },
+  { name: "full rounds that name the record-only head stand on the reviewed point", given: facts(clearSteps(5)), expected: [], silent: ["full-round", "intent-round"] },
+  // 7 diff-open, 8 diff-range
+  { name: "a diff round with findings after the full round", given: plain([...g(), diffA(H(2), H(1), FINDING)]), expected: ["diff-open reviewer-a"] },
+  { name: "two diff rounds with findings after the full round are one finding", given: plain([...g(), diffA(H(2), H(1), FINDING), diffA(H(2), MERGE_BASE, FINDING)]), expected: ["diff-open reviewer-a"] },
+  { name: "a diff round with findings before the full round", given: plain([bA, bB, basis, diffA(H(2), H(1), FINDING), fA, fB, iB]), expected: [], silent: ["diff-open"] },
+  { name: "a diff round with findings and no full round at all", given: plain([bA, bB, basis, diffA(H(2), H(1), FINDING), fB, iB]), expected: ["full-round reviewer-a", "diff-open reviewer-a"] },
+  { name: "a clear diff round after the full round", given: plain([...g(), diffA(H(2), H(1))]), expected: [], silent: ["diff-open", "diff-range"] },
+  { name: "a clear diff round since the merge base, and since a commit before", given: plain([...g(), diffA(H(2), MERGE_BASE), diffA(H(2), H(1))]), expected: [], silent: ["diff-range"] },
+  { name: "a diff round with findings and a wrong range reads red for both rules", given: plain([...g(), diffA(H(2), H(2), FINDING)]), expected: ["diff-open reviewer-a", "diff-range reviewer-a"] },
+  { name: "a diff round whose commit is outside the PR is history", given: plain([...g(), diffA(H(777), H(1), FINDING), diffA(H(777), H(777))]), expected: [], silent: ["diff-open", "diff-range"] },
+  { name: "a clear diff round since the commit itself", given: plain([...g(), diffA(H(2), H(2))]), expected: ["diff-range reviewer-a"] },
+  { name: "a clear diff round since a later commit", given: plain([...g(), diffA(H(1), H(2))]), expected: ["diff-range reviewer-a"] },
+  { name: "a clear diff round since a sha outside the chain", given: plain([...g(), diffA(H(2), H(777))]), expected: ["diff-range reviewer-a"] },
+  { name: "a diff round with no full round before it and a wrong range", given: plain([bA, bB, basis, diffA(H(2), H(2)), fB, iB]), expected: ["full-round reviewer-a", "diff-range reviewer-a"] },
+  { name: "a further clear diff round with a legal range does not silence the wrong one", given: plain([...g(), diffA(H(2), H(2)), diffA(H(2), H(1))]), expected: ["diff-range reviewer-a"] },
+  { name: "two wrong ranges are two findings", given: plain([...g(), diffA(H(2), H(2)), diffA(H(1), H(2))]), expected: ["diff-range reviewer-a", "diff-range reviewer-a"] },
+  { name: "a full round after the wrong range supersedes it", given: plain([...g(), diffA(H(2), H(2)), diffA(H(2), H(1)), fullA(H(2))]), expected: [], silent: ["diff-range", "diff-open"] },
+  { name: "a findings full round after the wrong range supersedes it and is itself red", given: plain([...g(), diffA(H(2), H(2), FINDING), fullA(H(2), FINDING)]), expected: ["full-round reviewer-a"], silent: ["diff-range", "diff-open"] },
+  { name: "a full round that names an older commit supersedes it and is itself red", given: plain([...g(), diffA(H(2), H(2), FINDING), fullA(H(1))]), expected: ["full-round reviewer-a"], silent: ["diff-open", "diff-range"] },
+  { name: "a wrong range after the full round is red again", given: plain([...g(), diffA(H(2), H(2)), fullA(H(2)), diffA(H(2), H(777))]), expected: ["diff-range reviewer-a"] },
+  // 9 intent-round
+  { name: "no intent round of a stopper PR", given: plain(without(g(), 5)), expected: ["intent-round reviewer-b"] },
+  { name: "an intent round with findings", given: plain([...without(g(), 5), intentB(H(2), 12, FINDING)]), expected: ["intent-round reviewer-b"] },
+  { name: "an intent round that is history", given: plain([...without(g(), 5), intentB(H(777), 12)]), expected: ["intent-round reviewer-b"] },
+  ...(["module", "contract"] as const).map((kind) => ({ name: `no intent round of kind ${kind}`, given: plain(without(g(), 5), { header: { kind } }), expected: ["intent-round reviewer-b"] })),
+  ...(["gate-hotfix", "sample", "docs", "wiring"] as const).map((kind) => ({ name: `no intent round of kind ${kind} is nothing`, given: plain(without(g(), 5), { header: { kind } }), expected: [], silent: ["intent-round"] })),
+  // 10 unit-missing
+  { name: "a stopper record without a unit", given: plain(g(), { header: { unit: undefined }, over: { brief: null } }), expected: ["unit-missing (record)"] },
+  { name: "a record without a unit and a path that fails the name", given: plain(g(), { path: sub, header: { unit: undefined }, over: { brief: null } }), expected: ["record-name (pr)", "unit-missing (pr)"] },
+  // 11 brief-round
+  { name: "(a) no brief although the record has a unit", given: plain(g(), { over: { brief: null } }), expected: ["brief-round (pr)"] },
+  { name: "no brief round of the first reviewer", given: plain(without(g(), 0)), expected: ["brief-round reviewer-a"] },
+  { name: "brief rounds of the first reviewer on another text only", given: plain([briefA(OLD_BRIEF), ...g().slice(1)]), expected: ["brief-round reviewer-a"] },
+  { name: "a brief round with findings after a clear one", given: plain([...g(), briefA(BRIEF, FINDING)]), expected: ["brief-round reviewer-a"] },
+  { name: "a brief round with findings after a clear one, of the second reviewer", given: plain([...g(), briefB(BRIEF, FINDING)]), expected: ["brief-round reviewer-b"] },
+  { name: "a clear brief round after findings is the last", given: plain([briefA(BRIEF, FINDING), ...g()]), expected: [], silent: ["brief-round"] },
+  { name: "the second reviewer read an earlier text and the stopper PR has a clear intent round", given: plain([bA, briefB(OLD_BRIEF), ...g().slice(2)]), expected: [], silent: ["brief-round"] },
+  { name: "kind docs with a unit: the second reviewer's brief round on the final text", given: plain(g(), { header: { kind: "docs" } }), expected: [], silent: ["brief-round"] },
+  { name: "kind docs with a unit: the second reviewer's brief round on an earlier text", given: plain([bA, briefB(OLD_BRIEF), ...g().slice(2)], { header: { kind: "docs" } }), expected: ["brief-round reviewer-b"] },
+  { name: "an earlier text and no intent round", given: plain([bA, briefB(OLD_BRIEF), basis, fA, fB]), expected: ["intent-round reviewer-b", "brief-round reviewer-b"] },
+  { name: "no brief round of the second reviewer at all", given: plain(without(g(), 1)), expected: ["brief-round reviewer-b"] },
+  { name: "a last earlier brief round with findings", given: plain([bA, briefB(OLD_BRIEF), briefB(OLD_BRIEF, FINDING), ...g().slice(2)]), expected: ["brief-round reviewer-b"] },
+  { name: "a clear earlier brief round followed by one with findings", given: plain([bA, briefB(OLD_BRIEF), briefB("c".repeat(64), FINDING), ...g().slice(2)]), expected: ["brief-round reviewer-b"] },
+  { name: "an earlier brief round with findings followed by a clear one", given: plain([bA, briefB(OLD_BRIEF, FINDING), briefB(OLD_BRIEF), ...g().slice(2)]), expected: [], silent: ["brief-round"] },
+  // 12 answer
+  { name: "a full round answer in another repository", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", "other/name")), iB]), expected: ["answer (pr)"] },
+  { name: "a full round answer on another number", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", REPO, 81)), iB]), expected: ["answer (pr)"] },
+  { name: "an intent round answer on another number", given: plain([bA, bB, basis, fA, fB, intentBwith(answerLink(11, "pull", REPO, 81))]), expected: ["answer (pr)"] },
+  { name: "a brief round answer in another repository", given: plain([bA, rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", "other/name") }), ...g().slice(2)]), expected: ["answer (pr)"] },
+  { name: "a brief round answer on an issue of this repository with another number", given: plain([bA, rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", REPO, 7) }), ...g().slice(2)]), expected: [], silent: ["answer"] },
+  { name: "comment ids that are equal", given: plain([...without(g(), 5), intentB(H(2), 10)]), expected: ["answer (pr)"] },
+  { name: "comment ids that decrease", given: plain([...without(g(), 5), intentB(H(2), 9)]), expected: ["answer (pr)"] },
+  { name: "comment ids in the array order, the intent round first", given: plain([bA, bB, basis, fA, intentB(H(2), 10), fullB(H(2), 11)]), expected: [], silent: ["answer"] },
+  { name: "the repository in another letter case", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", "OWNER/Name")), iB]), expected: [], silent: ["answer"] },
+  { name: "an answer of a round that is history is read too", given: plain([...g(), rd("full", "reviewer-b", { commit: H(777), answer: answerLink(12, "pull", "other/name") })]), expected: ["answer (pr)"] },
+  { name: "several answers wrong are one finding", given: plain([bA, bB, basis, fA, fB, intentBwith(answerLink(5, "pull", "other/name", 1))]), expected: ["answer (pr)"] },
+  // 13 binding-model, 14 binding-service
+  { name: "the first reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } }, expected: ["binding-model bindings.yaml"] },
+  { name: "the second reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-one" } }, expected: ["binding-model bindings.yaml"] },
+  { name: "the two reviewers on one model", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-two" } }, expected: ["binding-model bindings.yaml"] },
+  { name: "the second reviewer on the service of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-one", model: "model-three" } }, expected: ["binding-service bindings.yaml"] },
+  { name: "both bindings rules at once", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-one", model: "model-one" } }, expected: ["binding-model bindings.yaml", "binding-service bindings.yaml"] },
+  { name: "the first reviewer on the service of the implementer is allowed", given: plain(g()), expected: [], silent: ["binding-service", "binding-model"] },
+];
+
+const run = (given: Raw, roles = ROLES): string[] => brief(reviewRecord(factsSchema.parse(given), roles));
+
+const inFile = (value: unknown, name = "in.json", extra: Record<string, string> = {}): Record<string, string> => ({
+  [name]: typeof value === "string" ? value : JSON.stringify(value),
+  "bindings.yaml": STANDARD_BINDINGS,
+  ...extra,
+});
+const go = (fileMap: Record<string, string>, file = "in.json"): { code: number; out: string[] } => {
+  const f = fake(fileMap);
+  return { code: main(["review-record", file], f.io), out: f.out };
+};
+
+describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
+  it.each(cases.map((c) => [c.name, c] as const))("%s", (_name, c) => {
+    expect(run(c.given, c.roles)).toEqual(c.expected);
+  });
+
+  it("has a red case and a silent case for every rule it knows (the rule list is data)", () => {
+    const red = new Set(cases.flatMap((c) => c.expected.map((line) => line.split(" ")[0])));
+    const silent = new Set(cases.flatMap((c) => c.silent ?? []));
+    expect([...reviewRuleIds].filter((id) => !red.has(id))).toEqual([]);
+    expect([...reviewRuleIds].filter((id) => !silent.has(id))).toEqual([]);
+    expect([...red, ...silent].filter((id) => !(reviewRuleIds as readonly (string | undefined)[]).includes(id))).toEqual([]);
+  });
+
+  it("has the 14 rules of the brief, in order", () => {
+    expect(reviewRuleIds).toEqual([
+      "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
+      "intent-round", "unit-missing", "brief-round", "answer", "binding-model", "binding-service",
+    ]);
+  });
+});
+
+describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
+
+  it("prints green and exits 0, reading only the input and bindings.yaml", () => {
+    expect(go(inFile(plain(g())))).toEqual({ code: 0, out: ["gate review-record: green"] });
+  });
+
+  it("prints one line per finding, then the count, and exits 1", () => {
+    expect(go(inFile(plain(without(g(), 3))))).toEqual({
+      code: 1,
+      out: [expect.stringMatching(/^full-round reviewer-a: \S/), "gate review-record: 1 finding(s)"],
+    });
+  });
+
+  it("reads the bindings from bindings.yaml of the base", () => {
+    const same = STANDARD_BINDINGS.replace("model-two", "model-one");
+    expect(go(inFile(plain(g()), "in.json", { "bindings.yaml": same })).out[0]).toMatch(/^binding-model bindings\.yaml: /);
+  });
+
+  it("exits 2 with a fixed text when the input file is missing, is not JSON, does not fit the schema, or is not a chain: four different texts", () => {
+    const texts = [
+      go({ "bindings.yaml": STANDARD_BINDINGS }).out,
+      go(inFile("{")).out,
+      go(inFile({ ...plain(g()), pr: 0, extra: 1 })).out,
+      go(inFile(facts(clearSteps(), { head: H(4) }))).out,
+    ];
+    expect(texts).toEqual([
+      ["gate: could not run (the facts file is not there)"],
+      ["gate: could not run (the facts file is not JSON)"],
+      ["gate: could not run (the facts do not fit the schema (2 issue(s)))"],
+      ["gate: could not run (the commits are not a chain from the merge base to the head)"],
+    ]);
+  });
+
+  it.each([
+    ["is not there", {}, "bindings.yaml is not there"],
+    ["is refused by its reader, with a line number", { "bindings.yaml": 'a: true\nB: 1' }, "bindings.yaml: line 2: unsupported line"],
+    ["lacks a role", { "bindings.yaml": 'implementer:\n  service: "s"\n  model: "m"' }, "bindings.yaml: role reviewer-a has no service"],
+    ["has a role without a model", { "bindings.yaml": STANDARD_BINDINGS.replace('  model: "model-three"\n', "") }, "bindings.yaml: role reviewer-b has no model"],
+    ["has an empty service", { "bindings.yaml": STANDARD_BINDINGS.replace("service-two", "") }, "bindings.yaml: role reviewer-b has no service"],
+    ["has a role that is a value", { "bindings.yaml": STANDARD_BINDINGS.replace("implementer:", "implementer: true").replace('  service: "service-one"\n  model: "model-one"\n', "") }, "bindings.yaml: role implementer has no service"],
+    ["has a service that is a boolean", { "bindings.yaml": STANDARD_BINDINGS.replace('"service-two"', "true") }, "bindings.yaml: role reviewer-b has no service"],
+  ])("exits 2 when bindings.yaml %s", (_name, extra, reason) => {
+    const map: Record<string, string> = { "in.json": JSON.stringify(plain(g())), ...extra };
+    expect(go(map)).toEqual({ code: 2, out: [`gate: could not run (${reason})`] });
+  });
+
+  it("answers the usage line, with the three commands, to a missing or extra argument", () => {
+    const f = fake({});
+    expect(main(["review-record"], f.io)).toBe(2);
+    expect(main(["review-record", "a", "b"], f.io)).toBe(2);
+    expect(f.out).toEqual(Array(2).fill("usage: gate <freeze|pr-scope|review-record> <input.json>"));
+  });
+});
+
+describe("nothing a PR chose reaches the output (brief S0-2b1, done-when 4)", () => {
+  const pathOf = `records/${MARKER}.json`;
+
+  it.each([
+    ["the place of a record", plain(g(), { header: { place: MARKER } }), 0],
+    ["an owner in a link", plain([...without(g(), 4), rd("full", "reviewer-b", { commit: H(2), answer: answerLink(10, "pull", `${MARKER}/name`) })]), 1],
+    ["an unknown key of a record", plain(JSON.stringify({ ...rec(g()), [MARKER]: 1 })), 1],
+    ["a malformed version", plain(`{${MARKER}`), 1],
+    ["the unit of a record that differs from its id", plain(g(), { header: { unit: MARKER } }), 1],
+    ["the id of a record that is not the id of its file", plain(g(), { header: { id: MARKER, unit: MARKER } }), 1],
+    ["the id of a record in the path that fits", plain(g(), { path: pathOf, header: { id: MARKER, unit: MARKER } }), 0],
+    ["a round with a commit that is not a sha", plain([...g(), rd("basis", "reviewer-a", { commit: MARKER })]), 1],
+    ["an unknown key of a round", plain(JSON.stringify(rec([{ ...fullA(H(2)), [MARKER]: 1 }]))), 1],
+    ["the path of a commit under records/", facts([{ paths: [...src(1), RECORD_PATH, `records/${MARKER}.json`], record: rec(g()) }]), 1],
+    ["a record path that fails the name pattern", plain(g(), { path: `records/${MARKER}/x.json` }), 1],
+    ["a record path that fits it, with the id of the record another", plain(g(), { path: pathOf }), 1],
+    ["a record path that fits it, in a malformed record", plain("{", { path: pathOf }), 1],
+    ["a record entry of another path", plain(g(), { over: { records: [{ path: pathOf, status: "added" }] } }), 1],
+    ["a commit path elsewhere", facts([{ paths: [...src(1), RECORD_PATH, MARKER], record: rec(g()) }]), 1],
+  ])("prints no marker: %s", (_name, value, code) => {
+    const result = go(inFile(value));
+    expect(result.code).toBe(code);
+    expect(result.out.filter((line) => line.includes(MARKER))).toEqual([]);
+  });
+
+  it("prints (record) for the record path that fits the pattern", () => {
+    expect(go(inFile(plain(g(), { path: pathOf }))).out[0]).toMatch(/^record-name \(record\): /);
+  });
+
+  it.each([
+    ["a record path outside records/", { ...plain(g()), recordPath: `${MARKER}/x.json` }],
+    ["a records entry outside records/", { ...plain(g()), records: [{ path: `${MARKER}.json`, status: "added" }] }],
+    ["an unknown key whose name is the marker", { ...plain(g()), [MARKER]: 1 }],
+    ["the marker as a wrong value", { ...plain(g()), pr: MARKER }],
+    ["a repository that is the marker with white space", { ...plain(g()), repository: `${MARKER} x` }],
+    ["a head that is not a sha", { ...plain(g()), head: MARKER }],
+    ["an input that is not JSON", `{${MARKER}`],
+  ])("exits 2 and prints no marker: %s", (_name, value) => {
+    const result = go(inFile(value, `${MARKER}-in.json`), `${MARKER}-in.json`);
+    expect(result.code).toBe(2);
+    expect(result.out).toHaveLength(1);
+    expect(result.out[0]).toMatch(/^gate: could not run \(/);
+    expect(result.out.filter((line) => line.includes(MARKER))).toEqual([]);
+  });
+
+  it("does not print the name of an input file that is missing", () => {
+    const result = go({ "bindings.yaml": STANDARD_BINDINGS }, `${MARKER}.json`);
+    expect(result.code).toBe(2);
+    expect(result.out.join("")).not.toContain(MARKER);
+  });
+});
+
+describe("two small cases of the rules", () => {
+  it("reports the findings of one rule in the order first reviewer, second reviewer", () => {
+    expect(run(plain([bA, bB, basis, iB]))).toEqual(["full-round reviewer-a", "full-round reviewer-b"]);
+  });
+
+  it("takes a brief round without an answer, for a review made outside the repository", () => {
+    expect(run(plain(g()))).toEqual([]);
+  });
+});

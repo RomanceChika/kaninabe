@@ -7,6 +7,7 @@ import { headingsOf } from "./headings.ts";
 import { scopeInputSchema } from "./input.ts";
 import { judgeOf } from "./judges.ts";
 import { prScope } from "./pr-scope.ts";
+import { reviewRecordFindings } from "./review-input.ts";
 import { riderPathsSchema } from "./riders.ts";
 import { ZodError } from "zod";
 
@@ -17,7 +18,7 @@ export interface Io {
   out(line: string): void;
 }
 
-const USAGE = "usage: gate freeze <input.json> | gate pr-scope <input.json>";
+const USAGE = "usage: gate <freeze|pr-scope|review-record> <input.json>";
 const RIDERS = "arch/v3/rider-paths.json";
 
 const need = (io: Io, path: string): string => {
@@ -34,8 +35,8 @@ const jsonOf = (io: Io, path: string): unknown => {
   }
 };
 
-/** The findings of one command; every file it reads comes from the base checkout (the input file is data about the PR). */
-const findingsOf = (command: "freeze" | "pr-scope", file: string, io: Io): Finding[] => {
+/** The findings of freeze and pr-scope; every file they read comes from the base checkout (the input file is data about the PR). */
+const scopeFindings = (command: "freeze" | "pr-scope", file: string, io: Io): Finding[] => {
   const architecture = architectureSchema.parse(jsonOf(io, "architecture.json"));
   const input = scopeInputSchema.parse(jsonOf(io, file));
   judgeOf(input.kind, input.place, architecture); // the input contract is common: a module or contract kind needs a place of the table
@@ -43,6 +44,9 @@ const findingsOf = (command: "freeze" | "pr-scope", file: string, io: Io): Findi
   const riders = riderPathsSchema.parse(jsonOf(io, RIDERS));
   return prScope(input, architecture, headingsOf(readBook(need(io, BOOK))), riders);
 };
+
+const findingsOf = (command: "freeze" | "pr-scope" | "review-record", file: string, io: Io): Finding[] =>
+  command === "review-record" ? reviewRecordFindings(file, io) : scopeFindings(command, file, io);
 
 const report = (command: string, found: readonly Finding[], io: Io): number => {
   for (const f of found) io.out(`${f.rule} ${f.path}: ${f.message}`);
@@ -59,7 +63,7 @@ const reasonOf = (error: unknown): string => {
 /** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. */
 export const main = (args: readonly string[], io: Io): number => {
   const [command, file, ...extra] = args;
-  if ((command !== "freeze" && command !== "pr-scope") || file === undefined || extra.length > 0) {
+  if ((command !== "freeze" && command !== "pr-scope" && command !== "review-record") || file === undefined || extra.length > 0) {
     io.out(USAGE);
     return 2;
   }

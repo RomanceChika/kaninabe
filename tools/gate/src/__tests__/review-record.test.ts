@@ -303,7 +303,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     const f = fake({});
     expect(main(["review-record"], f.io)).toBe(2);
     expect(main(["review-record", "a", "b"], f.io)).toBe(2);
-    expect(f.out).toEqual(Array(2).fill("usage: gate <freeze|pr-scope|review-record|collect> <input.json>"));
+    expect(f.out).toEqual(Array(2).fill("usage: gate <freeze|pr-scope|review-record|collect|basis> <input.json>"));
   });
 });
 

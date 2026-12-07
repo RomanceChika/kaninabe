@@ -14,7 +14,7 @@ export interface Io {
   now(): number;
   pid(): number;
   mkdirp(dir: string): void;
-  /** Creates a file that must not exist; false when it exists. */
+  /** Creates a file that must not exist; false when it exists. Any other failure is thrown, not turned into false. */
   createExclusive(file: string, text: string): boolean;
   read(file: string): string | undefined;
   write(file: string, text: string): void;
@@ -77,11 +77,25 @@ const runRow = async (row: Row, extra: readonly string[], io: Io): Promise<numbe
   return report(row, outcome, capture, io.now() - started, io);
 };
 
+/** Takes the lock: true when taken, false when it exists; throws the reason when it cannot be created for another one. */
+const takeLock = (lock: string, io: Io): boolean | string => {
+  try {
+    return io.createExclusive(lock, String(io.pid()));
+  } catch (error) {
+    return (error as Error).message.replace(/\s*[\r\n]+\s*/g, " ");
+  }
+};
+
 /** Step 2a: one run of a row at a time. The lock is never taken over and always removed by the run that made it. */
 const runLocked = async (row: Row, extra: readonly string[], io: Io): Promise<number> => {
   io.mkdirp(LOGS);
   const lock = `${LOGS}/${fileName(row)}.lock`;
-  if (!io.createExclusive(lock, String(io.pid()))) {
+  const taken = takeLock(lock, io);
+  if (typeof taken === "string") {
+    say(io, [`quiet: could not take the lock ${lock} (${taken})`]);
+    return 2;
+  }
+  if (!taken) {
     say(io, [`quiet: ${row.name} is already running, or an earlier run was killed (lock ${lock}; delete that file when no quiet of this row is running)`]);
     return 2;
   }

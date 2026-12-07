@@ -240,6 +240,8 @@ const CASES: Record<Key, (() => Attempt)[]> = {
           return args("--raw")(a) ? done(Buffer.concat([Buffer.from(`:100644 100644 ${SHA} ${SHA} M\0`), Buffer.from([0xff, 0xfe, 0])])) : undefined;
         }),
       }),
+    // the paths of the whole PR are read as the paths of a commit are
+    () => history(twoFiles, { sys: nth(2, args("--name-only"), (out) => Buffer.concat([Buffer.from([0xff, 0xfe, 0]), out.subarray(out.indexOf(0) + 1)])) }),
   ],
   gitStart: [() => go({ path: "" }), () => go({ sys: viaGit(() => done("", 129)) })],
   gitRead: [
@@ -285,6 +287,9 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     // the scope: the listing of the whole PR is not proven complete, or a call of the scope fails or is not in its form
     () => history(twoFiles, { sys: nth(2, args("--name-only"), () => "extra.txt\0") }),
     () => history(twoFiles, { sys: nth(2, args("--raw"), (out) => out.subarray(0, out.length - 1)) }),
+    // the form of an entry of the listing of the whole PR (the ids and the status letter), as for a commit
+    () => history(twoFiles, { sys: nth(2, args("--raw"), (out) => out.toString().replace(/ A\0/, " R\0")) }),
+    () => history(twoFiles, { sys: nth(2, args("--raw"), (out) => out.toString().replace(/[0-9a-f]{40}/, (id) => id.slice(1))) }),
     () => history(twoFiles, { sys: viaGit((a) => (args("--numstat")(a) ? done("", 3) : undefined) ) }),
     () => history(twoFiles, { sys: viaGit((a) => (args("--numstat")(a) ? { kind: "over-limit" } : undefined)) }),
     // the numbers of a listing that is not of the paths of the PR (one lacks, one more, one twice), and a record in a form that is not that of numstat
@@ -306,6 +311,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     }),
   ],
   outWrite: [
+    () => history(oneRecord, { sys: (real: Sys) => ({ ...real, write: (target: string, text: string) => (target.endsWith("scope.json") ? (() => { throw new Error("disk full"); })() : real.write(target, text)) }) }),
     () => go({ sys: (real: Sys) => ({ ...real, write: () => { throw new Error("disk full"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, makeTemp: () => { throw new Error("no space"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) }),
@@ -313,6 +319,8 @@ const CASES: Record<Key, (() => Attempt)[]> = {
   bookBase: [
     () => history(bookChange(`\`\`\`\nnever closed ${MARKER}\n`)),
     () => history(bookChange(Buffer.from([0xff, 0xfe, 0x0a]))),
+    // the book comes before the size: a broken listing of numbers does not hide it
+    () => history(bookChange("```\nnever closed\n"), { sys: edited(args("--numstat"), () => "garbage") }),
     () => history((repo) => {
       const b = commitLink(repo, BOOK, "elsewhere.md");
       return [b, repo.commit({ [RECORD]: recordFile(), [BOOK]: "changed\n" })];

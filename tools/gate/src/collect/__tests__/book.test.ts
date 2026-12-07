@@ -22,19 +22,19 @@ const sectionsOf = (head: string | Buffer): unknown => {
 
 describe("the sections of the book that a PR changes (brief S0-2b3b, 4.3)", () => {
   it.each([
-    ["a line changed inside section 1", `${PRE}${UNIT0}## 1. B\n\`\`\`\ny\n\`\`\`\n\n${UNIT2}`, [1]],
-    ["lines changed inside sections 0 and 2", `${PRE}## 0. A\naa\n\n${UNIT1}## 2. C\ncc\n`, [0, 2]],
-    ["a unit inserted between sections 1 and 2", `${PRE}${UNIT0}${UNIT1}## 9. D\nd\n\n${UNIT2}`, [-1, 9]],
-    ["the unit of section 1 removed", `${PRE}${UNIT0}${UNIT2}`, [-1, 1]],
-    ["the units of sections 0 and 1 swapped", `${PRE}${UNIT1}${UNIT0}${UNIT2}`, [-1]],
-    ["swapped, and a line changed inside section 2", `${PRE}${UNIT1}${UNIT0}## 2. C\ncc\n`, [-1, 2]],
-    ["the heading of section 1 renumbered to 5", `${PRE}${UNIT0}${UNIT1.replace("## 1.", "## 5.")}${UNIT2}`, [-1, 1, 5]],
-    ["a second unit of number 1 right after section 1", `${PRE}${UNIT0}${UNIT1}## 1. B2\nb2\n\n${UNIT2}`, [-1, 1]],
-    ["the preamble line changed", `Q\n\n${UNIT0}${UNIT1}${UNIT2}`, [-1]],
-    ["a heading-like line inside the fence of section 1", `${PRE}${UNIT0}## 1. B\n\`\`\`\nx\n## 7. X\n\`\`\`\n\n${UNIT2}`, [1]],
-    ["a fence that is not closed at the head", `${PRE}${UNIT0}## 1. B\n\`\`\`\nx\n\`\`\`\n\`\`\`\n\n${UNIT2}`, [-1]],
-    ["a head book that is not valid UTF-8", Buffer.from([0xff, 0xfe, 0x0a]), [-1]],
-  ] as const)("%s gives %j", (_name, head, expected) => {
+    ["a line changed inside section 1", [1], `${PRE}${UNIT0}## 1. B\n\`\`\`\ny\n\`\`\`\n\n${UNIT2}`],
+    ["lines changed inside sections 0 and 2", [0, 2], `${PRE}## 0. A\naa\n\n${UNIT1}## 2. C\ncc\n`],
+    ["a unit inserted between sections 1 and 2", [-1, 9], `${PRE}${UNIT0}${UNIT1}## 9. D\nd\n\n${UNIT2}`],
+    ["the unit of section 1 removed", [-1, 1], `${PRE}${UNIT0}${UNIT2}`],
+    ["the units of sections 0 and 1 swapped", [-1], `${PRE}${UNIT1}${UNIT0}${UNIT2}`],
+    ["swapped, and a line changed inside section 2", [-1, 2], `${PRE}${UNIT1}${UNIT0}## 2. C\ncc\n`],
+    ["the heading of section 1 renumbered to 5", [-1, 1, 5], `${PRE}${UNIT0}${UNIT1.replace("## 1.", "## 5.")}${UNIT2}`],
+    ["a second unit of number 1 right after section 1", [-1, 1], `${PRE}${UNIT0}${UNIT1}## 1. B2\nb2\n\n${UNIT2}`],
+    ["the preamble line changed", [-1], `Q\n\n${UNIT0}${UNIT1}${UNIT2}`],
+    ["a heading-like line inside the fence of section 1", [1], `${PRE}${UNIT0}## 1. B\n\`\`\`\nx\n## 7. X\n\`\`\`\n\n${UNIT2}`],
+    ["a fence that is not closed at the head", [-1], `${PRE}${UNIT0}## 1. B\n\`\`\`\nx\n\`\`\`\n\`\`\`\n\n${UNIT2}`],
+    ["a head book that is not valid UTF-8", [-1], Buffer.from([0xff, 0xfe, 0x0a])],
+  ] as const)("%s gives %j", (_name, expected, head) => {
     expect(sectionsOf(head)).toEqual(expected);
   });
 
@@ -96,14 +96,40 @@ describe("the sections of the book that a PR changes (brief S0-2b3b, 4.3)", () =
     expect(calls.flat().filter((x) => x === BOOK || x === oid)).toEqual([]);
   });
 
-  it("is answered with a finding by `gate pr-scope` for -1, and with no declared section for the empty list", () => {
+  it("gives -1 when the book moved on the base branch, even where the book of the merge base cannot be read (rule 1 of 4.3 comes first)", () => {
     const repo = make();
-    const [b, h] = recordPr(repo, { [BOOK]: `Q\n\n${UNIT0}${UNIT1}${UNIT2}` }, { [BOOK]: BOOK0 });
-    const a = attempt(repo, b, h);
-    const text = JSON.stringify(scopeOf(a));
-    const f = fake({ ...baseFiles(), "scope.json": text });
-    expect(main(["pr-scope", "scope.json"], f.io)).toBe(1);
-    expect(f.out.some((l) => l.startsWith(`book-section ${BOOK}#-1:`))).toBe(true);
+    const b0 = repo.commit({ "base.txt": "b\n", [BOOK]: "```\nnever closed\n" });
+    const c1 = repo.commit({ [RECORD]: recordFile(), [BOOK]: BOOK0 });
+    repo.git("checkout", "-q", "-b", "dev", b0);
+    const d1 = repo.commit({ [BOOK]: `${BOOK0}more\n` });
+    expect(scopeOf(attempt(repo, d1, c1)).bookSections).toEqual([-1]);
+  });
+
+  it("reads a book of exactly 8 MiB, and gives -1 for a head book above it", () => {
+    const heading = "## 0. A\n";
+    const exact = (letter: string): string => `${heading}${letter.repeat((8 << 20) - heading.length - 1)}\n`;
+    const run = (head: string): unknown => {
+      const repo = make();
+      const [b, h] = recordPr(repo, { [BOOK]: head }, { [BOOK]: exact("a") });
+      return scopeOf(attempt(repo, b, h)).bookSections;
+    };
+    expect(Buffer.byteLength(exact("a"))).toBe(8388608);
+    expect(run(exact("b"))).toEqual([0]);
+    expect(run(`${exact("b")}x`)).toEqual([-1]);
+  });
+
+  it("is answered with a finding by `gate pr-scope` for -1, and with no declared section for the empty list (a module PR)", () => {
+    const answer = (head: string, mode: boolean): string[] => {
+      const repo = make();
+      const [b] = recordPr(repo, {}, { [BOOK]: BOOK0 }, { kind: "module", place: "expr" });
+      if (mode) chmodSync(path.join(repo.dir, BOOK), 0o755);
+      const h = repo.commit(mode ? { "compiler/expr/src/x.ts": "x\n" } : { [BOOK]: head });
+      const f = fake({ ...baseFiles(), "scope.json": JSON.stringify(scopeOf(attempt(repo, b, h))) });
+      expect(main(["pr-scope", "scope.json"], f.io)).toBe(1);
+      return f.out;
+    };
+    expect(answer(`Q\n\n${UNIT0}${UNIT1}${UNIT2}`, false).some((l) => l.startsWith(`book-section ${BOOK}#-1:`))).toBe(true);
+    expect(answer("", true).some((l) => l.startsWith(`book-section ${BOOK}: the book changed but no section is declared`))).toBe(true);
   });
 
   it("prints nothing of the book or of a file name of the PR", () => {

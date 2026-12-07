@@ -23,13 +23,17 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
     expect(scopeOf(a)).toEqual({ kind: "stopper", paths: [RECORD, "src/f.ts"], bookSections: [], changedLines: 1, reviewerLines: 0, sizeClass: "normal", released: [] });
   });
 
+  const BOOK = "arch/v3/interfaces.md";
   it.each([
-    ["no record", (repo: ReturnType<typeof make>): [string, string] => line(repo, 1) as [string, string]],
-    ["a malformed record", (repo: ReturnType<typeof make>): [string, string] => {
-      const b = repo.commit({ "base.txt": "b\n" });
-      return [b, repo.commit({ [RECORD]: "{" })];
+    ["no record", (repo: ReturnType<typeof make>): [string, string] => {
+      const b = repo.commit({ "base.txt": "b\n", [BOOK]: "base\n" });
+      return [b, repo.commit({ [BOOK]: "changed\n", "src/f.ts": "x\n" })];
     }],
-  ])("writes facts.json only for a head with %s, and makes no git call of the scope", (_name, build) => {
+    ["a malformed record", (repo: ReturnType<typeof make>): [string, string] => {
+      const b = repo.commit({ "base.txt": "b\n", [BOOK]: "base\n" });
+      return [b, repo.commit({ [RECORD]: "{", [BOOK]: "changed\n" })];
+    }],
+  ])("writes facts.json only for a head with %s, and makes no git call of the scope; a head with a well-formed record then gets both", (_name, build) => {
     const repo = make();
     const [b, h] = build(repo);
     const calls: string[][] = [];
@@ -39,6 +43,21 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
     expect(readdirSync(a.dest)).toEqual(["facts.json"]);
     expect(calls.filter(args("--numstat"))).toEqual([]);
     expect(calls.filter(args("--name-only")).length).toBe(1);
+    expect(calls.filter(args("--raw")).length).toBe(1);
+    expect(calls.flat().filter((x) => x === BOOK)).toEqual([]);
+    const h2 = repo.commit({ [RECORD]: recordFile() });
+    const again = attempt(repo, b, h2, { out: path.join(repo.outs, "again") });
+    expect(again.out).toEqual([LINE_BOTH]);
+    expect(readdirSync(again.dest).sort()).toEqual(["facts.json", "scope.json"]);
+  });
+
+  it("makes no output directory when scope.json cannot be written: the facts are not published alone", () => {
+    const repo = make();
+    const [b, h] = recordPr(repo, { "src/f.ts": "x\n" });
+    const a = attempt(repo, b, h, { sys: (real) => ({ ...real, write: (target, text) => (target.endsWith("scope.json") ? (() => { throw new Error("disk full"); })() : real.write(target, text)) }) });
+    expect(a.code).toBe(2);
+    expect(a.out).toEqual(["gate: could not run (the output could not be written)"]);
+    expect(readdirSync(repo.outs)).toEqual([]);
   });
 
   it("makes the calls of the scope for a well-formed record: the paths of the whole PR and the numbers", () => {

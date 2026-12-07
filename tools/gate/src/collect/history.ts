@@ -44,8 +44,8 @@ export const history = (sys: Sys, base: string, head: string): { readonly mergeB
   if (head === mergeBase) return stop(REASONS.noCommit);
   const range = ["--end-of-options", head, `^${base}`, "--"];
   const total = countOf(sys, ["rev-list", "--first-parent", "--count", ...range]);
+  if (total > MOST_COMMITS) return stop(REASONS.tooManyCommits); // the list is not asked for
   const rows = linesOf(gitOk(sys, ["rev-list", "--first-parent", "--parents", "--reverse", ...range]), total);
-  if (total > MOST_COMMITS) return stop(REASONS.tooManyCommits);
   const commits = rows.map((row) => {
     const [sha, ...parents] = row.split(" ").map(shaOf) as [string, ...string[]];
     return { sha, parents };

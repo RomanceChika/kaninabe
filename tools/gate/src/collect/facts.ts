@@ -16,6 +16,7 @@ const FIXED_DIFF = [
   "--diff-algorithm=myers", "-z",
 ];
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const RAW_ENTRY = /^:[0-7]{6} [0-7]{6} [0-9a-f]+ [0-9a-f]+ [A-Z]$/;
 const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted" };
 
 /** The fields of one listing of a pair of commits (`--name-only`, `--raw` or `--name-status`), each ended by a NUL. */
@@ -42,7 +43,7 @@ const pathReader = (): ((field: Buffer) => string) => {
 const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] => {
   const names = listing(sys, "--name-only", from, to);
   const raw = listing(sys, "--raw", from, to);
-  const framed = raw.length % 2 === 0 && raw.every((field, i) => (i % 2 === 1 ? field.length > 0 : field[0] === 0x3a));
+  const framed = raw.length % 2 === 0 && raw.every((field, i) => (i % 2 === 1 ? field.length > 0 : RAW_ENTRY.test(field.toString("latin1"))));
   return framed && raw.length / 2 === names.length ? names.map(read) : stop(REASONS.gitRead);
 };
 

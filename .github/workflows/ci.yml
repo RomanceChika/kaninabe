@@ -135,6 +135,17 @@ jobs:
         run: |
           base=$(git merge-base "origin/$BASE_REF" HEAD)
           git diff --no-renames --name-only -z "$base" HEAD | xargs -0 -r node tools/arch/src/cli.ts frozen
+      - name: The two contract-change inputs through the gate command line
+        shell: bash
+        run: |
+          node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-legal/input.json > "$RUNNER_TEMP/legal.out"
+          cat "$RUNNER_TEMP/legal.out"
+          test "$(cat "$RUNNER_TEMP/legal.out")" = 'gate pr-scope: green'
+          rc=0
+          node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-illegal/input.json > "$RUNNER_TEMP/illegal.out" || rc=$?
+          cat "$RUNNER_TEMP/illegal.out"
+          test "$rc" = 1
+          grep -q 'packages/runtime/src/index.ts' "$RUNNER_TEMP/illegal.out"
 
   # The real-database stage, in three steps that depend on the order:
   # (a) `supabase start` at the repository root: the demo product's migrations apply to an empty database in file-name order

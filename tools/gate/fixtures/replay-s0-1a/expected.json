@@ -1,0 +1,10 @@
+{
+  "command": "pr-scope",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "size",
+      "path": "(pr)"
+    }
+  ]
+}

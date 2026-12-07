@@ -1,0 +1,517 @@
+{
+ "rule": "A PR is admitted the paths of a rider row only when it names the host unit of that row (gate-data.json) and its declared place equals hostPlace. A rider widens the paths its PR kind allows and nothing else: the freeze list and the release rows are not crossed.",
+ "rows": [
+  {
+   "row": "ST-17",
+   "place": "tools/arch",
+   "hostPlace": "tools/arch",
+   "paths": [
+    "tools/arch/**",
+    "tools/plants/arch/**"
+   ]
+  },
+  {
+   "row": "ST-15",
+   "place": "tools/gate",
+   "hostPlace": "tools/gate",
+   "paths": [
+    "tools/gate/**",
+    "tools/plants/gate/**"
+   ]
+  },
+  {
+   "row": "ST-16",
+   "place": "tools/metrics",
+   "hostPlace": "tools/metrics",
+   "paths": [
+    "tools/metrics/**",
+    "tools/plants/metrics/**"
+   ]
+  },
+  {
+   "row": "ST-01",
+   "place": "tools/promises",
+   "hostPlace": "spec/syntax",
+   "paths": [
+    "tools/promises/**",
+    "tools/plants/promises/**"
+   ]
+  },
+  {
+   "row": "ST-02",
+   "place": "tools/lint",
+   "hostPlace": "cli/node",
+   "paths": [
+    "tools/lint/**",
+    "tools/plants/lint/**"
+   ]
+  },
+  {
+   "row": "ST-03",
+   "place": "tools/lint",
+   "hostPlace": "emit/migrations",
+   "paths": [
+    "tools/lint/**",
+    "tools/plants/lint/**"
+   ]
+  },
+  {
+   "row": "ST-04",
+   "place": "tools/checks",
+   "hostPlace": "emit/ts",
+   "paths": [
+    "tools/checks/**",
+    "tools/plants/checks/**"
+   ]
+  },
+  {
+   "row": "ST-05",
+   "place": "tools/lint",
+   "hostPlace": "runtime",
+   "paths": [
+    "tools/lint/**",
+    "tools/plants/lint/**"
+   ]
+  },
+  {
+   "row": "ST-06",
+   "place": "tools/arch",
+   "hostPlace": "lower/schema",
+   "paths": [
+    "tools/arch/**",
+    "tools/plants/arch/**"
+   ]
+  },
+  {
+   "row": "ST-07",
+   "place": "tools/lint",
+   "hostPlace": "targets/supabase",
+   "paths": [
+    "tools/lint/**",
+    "tools/plants/lint/**"
+   ]
+  },
+  {
+   "row": "ST-08",
+   "place": "tools/lint",
+   "hostPlace": "pipeline",
+   "paths": [
+    "tools/lint/**",
+    "tools/plants/lint/**"
+   ]
+  },
+  {
+   "row": "ST-09",
+   "place": "tools/closed-surface",
+   "hostPlace": "runtime",
+   "paths": [
+    "tools/closed-surface/**",
+    "tools/plants/closed-surface/**"
+   ]
+  },
+  {
+   "row": "ST-10",
+   "place": "tools/arch",
+   "hostPlace": "reference",
+   "paths": [
+    "tools/arch/**",
+    "tools/plants/arch/**"
+   ]
+  },
+  {
+   "row": "A-01",
+   "place": "base/findings",
+   "hostPlace": "spec/syntax",
+   "paths": [
+    "compiler/base/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-22",
+   "place": "tools/gate",
+   "hostPlace": "tools/gate",
+   "paths": [
+    "tools/gate/**",
+    "tools/plants/gate/**"
+   ]
+  },
+  {
+   "row": "A-02",
+   "place": "base/artifact",
+   "hostPlace": "cli/node",
+   "paths": [
+    "compiler/base/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-12",
+   "place": "tools/book",
+   "hostPlace": "cli/node",
+   "paths": [
+    "tools/book/**",
+    "tools/plants/book/**"
+   ]
+  },
+  {
+   "row": "B-01",
+   "place": "pipeline",
+   "hostPlace": "targets/supabase",
+   "paths": [
+    "compiler/pipeline/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "D-01a",
+   "place": "contract",
+   "hostPlace": "runtime",
+   "paths": [
+    "packages/contract/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "D-03a",
+   "place": "contract",
+   "hostPlace": "testkit",
+   "paths": [
+    "packages/contract/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "A-08c",
+   "place": "expr",
+   "hostPlace": "expr",
+   "paths": [
+    "compiler/expr/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "C-01",
+   "place": "plan",
+   "hostPlace": "emit/sql",
+   "paths": [
+    "compiler/plan/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-13",
+   "place": "tools/types-scan",
+   "hostPlace": "lower/schema",
+   "paths": [
+    "tools/types-scan/**",
+    "tools/plants/types-scan/**"
+   ]
+  },
+  {
+   "row": "E-01a",
+   "place": "plan",
+   "hostPlace": "targets/supabase",
+   "paths": [
+    "compiler/plan/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-1p-artifact",
+   "place": "base/artifact",
+   "hostPlace": "targets/supabase",
+   "paths": [
+    "compiler/base/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-1p-pipeline",
+   "place": "pipeline",
+   "hostPlace": "targets/supabase",
+   "paths": [
+    "compiler/pipeline/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "A-10a",
+   "place": "spec/model",
+   "hostPlace": "spec/model",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-1t-domain",
+   "place": "spec/domain",
+   "hostPlace": "spec/model",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-1t-access",
+   "place": "spec/access",
+   "hostPlace": "spec/model",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-1t-data",
+   "place": "spec/data",
+   "hostPlace": "spec/model",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-1t-product",
+   "place": "spec/product",
+   "hostPlace": "spec/model",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-19",
+   "place": "tools/lint",
+   "hostPlace": "pipeline",
+   "paths": [
+    "tools/lint/**",
+    "tools/plants/lint/**"
+   ]
+  },
+  {
+   "row": "D-06c",
+   "place": "runtime",
+   "hostPlace": "runtime",
+   "paths": [
+    "packages/runtime/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-18",
+   "place": "lint-config",
+   "hostPlace": "runtime",
+   "paths": [
+    "packages/lint-config/**"
+   ]
+  },
+  {
+   "row": "F-10c",
+   "place": "pipeline",
+   "hostPlace": "pipeline",
+   "paths": [
+    "compiler/pipeline/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "C-22c",
+   "place": "testkit",
+   "hostPlace": "testkit",
+   "paths": [
+    "packages/testkit/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "C-02a",
+   "place": "lower/schema",
+   "hostPlace": "lower/schema",
+   "paths": [
+    "compiler/lower/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-14",
+   "place": "tools/types-scan",
+   "hostPlace": "lower/schema",
+   "paths": [
+    "tools/types-scan/**",
+    "tools/plants/types-scan/**"
+   ]
+  },
+  {
+   "row": "C-03a",
+   "place": "lower/access",
+   "hostPlace": "lower/access",
+   "paths": [
+    "compiler/lower/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "CQ-01",
+   "place": "lower/query",
+   "hostPlace": "lower/query",
+   "paths": [
+    "compiler/lower/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "CL-01",
+   "place": "lower/locks",
+   "hostPlace": "lower/locks",
+   "paths": [
+    "compiler/lower/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "C-04a",
+   "place": "lower/operation",
+   "hostPlace": "lower/operation",
+   "paths": [
+    "compiler/lower/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "C-05a",
+   "place": "lower/worlds",
+   "hostPlace": "lower/worlds",
+   "paths": [
+    "compiler/lower/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "R-00",
+   "place": "reference",
+   "hostPlace": "reference",
+   "paths": [
+    "conformance/reference/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-20",
+   "place": "tools/lint",
+   "hostPlace": "emit/sql",
+   "paths": [
+    "tools/lint/**",
+    "tools/plants/lint/**"
+   ]
+  },
+  {
+   "row": "ST-21",
+   "place": "tools/promises",
+   "hostPlace": "conformance",
+   "paths": [
+    "tools/promises/**",
+    "tools/plants/promises/**"
+   ]
+  },
+  {
+   "row": "A-10b",
+   "place": "spec/domain",
+   "hostPlace": "spec/domain",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-2t-data",
+   "place": "spec/data",
+   "hostPlace": "spec/data",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-2t-ops",
+   "place": "spec/ops",
+   "hostPlace": "spec/ops",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-2t-product",
+   "place": "spec/product",
+   "hostPlace": "spec/product",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "A-10c",
+   "place": "spec/ui",
+   "hostPlace": "spec/ui",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-3t-ops",
+   "place": "spec/ops",
+   "hostPlace": "spec/ops",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "A-10d",
+   "place": "spec/ops",
+   "hostPlace": "spec/ops",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "A-10e",
+   "place": "spec/ui",
+   "hostPlace": "spec/ui",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "SL-5t-domain",
+   "place": "spec/domain",
+   "hostPlace": "spec/domain",
+   "paths": [
+    "compiler/spec/**",
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "row": "ST-23",
+   "place": "tools/gate",
+   "hostPlace": "tools/gate",
+   "paths": [
+    "tools/gate/**",
+    "tools/plants/gate/**"
+   ]
+  },
+  {
+   "row": "ST-25",
+   "place": "tools/checks",
+   "hostPlace": "tools/checks",
+   "paths": [
+    "tools/checks/**",
+    "tools/plants/checks/**"
+   ]
+  }
+ ]
+}

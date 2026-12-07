@@ -1,0 +1,10 @@
+{
+  "kind": "stopper",
+  "paths": [
+    "basis-paths.tsv",
+    "tests/basis-paths/classify-paths.test.mjs"
+  ],
+  "bookSections": [],
+  "changedLines": 30,
+  "reviewerLines": 2
+}

@@ -6,7 +6,7 @@ import type { Io } from "./main.ts";
 export const nodeIo = (root: string): Io => ({
   read: (file) => {
     try {
-      return readFileSync(path.join(root, file), "utf8");
+      return readFileSync(path.resolve(root, file), "utf8");
     } catch {
       return undefined;
     }

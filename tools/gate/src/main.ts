@@ -1,11 +1,13 @@
 import { readBook } from "../../shared/src/book-reader.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
+import { BOOK } from "./book-rule.ts";
 import type { Finding } from "./finding.ts";
 import { freeze } from "./freeze.ts";
 import { headingsOf } from "./headings.ts";
 import { scopeInputSchema } from "./input.ts";
 import { prScope } from "./pr-scope.ts";
 import { riderPathsSchema } from "./riders.ts";
+import { ZodError } from "zod";
 
 /** Everything `gate` does to the outside world; the tests pass a fake. Paths are relative to the root of the base checkout. */
 export interface Io {
@@ -15,7 +17,6 @@ export interface Io {
 }
 
 const USAGE = "usage: gate freeze <input.json> | gate pr-scope <input.json>";
-const BOOK = "arch/v3/interfaces.md";
 const RIDERS = "arch/v3/rider-paths.json";
 
 const need = (io: Io, path: string): string => {
@@ -47,6 +48,12 @@ const report = (command: string, found: readonly Finding[], io: Io): number => {
   return found.length === 0 ? 0 : 1;
 };
 
+/** One line for any failure: a schema error lists each issue as `path: message`. */
+const reasonOf = (error: unknown): string => {
+  if (error instanceof ZodError) return error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+  return error instanceof Error ? error.message.replace(/\s*\n\s*/g, " ") : "unknown error";
+};
+
 /** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. */
 export const main = (args: readonly string[], io: Io): number => {
   const [command, file, ...extra] = args;
@@ -57,7 +64,7 @@ export const main = (args: readonly string[], io: Io): number => {
   try {
     return report(command, findingsOf(command, file, io), io);
   } catch (error) {
-    io.out(`gate: could not run (${error instanceof Error ? error.message : "unknown error"})`);
+    io.out(`gate: could not run (${reasonOf(error)})`);
     return 2;
   }
 };

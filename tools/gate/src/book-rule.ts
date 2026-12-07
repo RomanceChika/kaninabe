@@ -20,7 +20,7 @@ const naming = (module: ModuleRow, unit: string | undefined): readonly ((heading
 };
 
 /** Whether a section of the book names the module (and the unit) of a place; a section that is missing names nothing. */
-export const sectionNames = (heading: string | undefined, place: Place): boolean =>
+const sectionNames = (heading: string | undefined, place: Place): boolean =>
   heading !== undefined && naming(place.module, place.unit).some((test) => test(heading));
 
 /** The findings for the book path of a diff: no section declared, or a declared section that does not name the place. */

@@ -35,21 +35,30 @@ const insidePlace = (path: string, context: Context, place: Place): boolean => {
   return place.unit === undefined || unit === place.unit || path === `${place.module.dir}/src/index.ts`;
 };
 
-const moduleJudge = (place: Place): Judge => (path, context) => {
+/** The findings that the module and contract kinds share: the book, the registry. Undefined when the path is neither. */
+const sharedFindings = (path: string, context: Context, place: Place): Finding[] | undefined => {
   if (path === BOOK) return bookFindings(context.bookSections, place, context.headings);
   if (path.startsWith(REGISTRY)) return one("registry-path", path, `${path} is the registry; only a wiring PR may change it`);
+  return undefined;
+};
+
+const stopperPathFinding = (path: string): Finding[] => one("stopper-path", path, `${path} is a stopper path and this PR is not a stopper PR`);
+
+const moduleJudge = (place: Place): Judge => (path, context) => {
+  const shared = sharedFindings(path, context, place);
+  if (shared !== undefined) return shared;
   if (moduleNameOf(path, context.table) === place.module.name && insidePlace(path, context, place)) return [];
-  if (classify(path, context.table).class === "stopper") return one("stopper-path", path, `${path} is a stopper path and this PR is not a stopper PR`);
+  if (classify(path, context.table).class === "stopper") return stopperPathFinding(path);
   return one("outside-scope", path, `${path} is outside the scope of ${place.module.name}`);
 };
 
 const contractJudge = (place: Place): Judge => (path, context) => {
-  if (path === BOOK) return bookFindings(context.bookSections, place, context.headings);
-  if (path.startsWith(REGISTRY)) return one("registry-path", path, `${path} is the registry; only a wiring PR may change it`);
+  const shared = sharedFindings(path, context, place);
+  if (shared !== undefined) return shared;
   const owner = moduleNameOf(path, context.table);
   const dependents = context.architecture.tree.modules.filter((m) => m.imports.includes(place.module.name)).map((m) => m.name);
   if (owner !== undefined && (owner === place.module.name || dependents.includes(owner))) return [];
-  if (classify(path, context.table).class === "stopper") return one("stopper-path", path, `${path} is a stopper path and this PR is not a stopper PR`);
+  if (classify(path, context.table).class === "stopper") return stopperPathFinding(path);
   return one("outside-contract", path, `${path} is neither in ${place.module.name} nor a file of a module that imports it`);
 };
 

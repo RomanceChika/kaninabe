@@ -1,0 +1,160 @@
+import { isDeepStrictEqual } from "node:util";
+import { PR, finding } from "./finding.ts";
+import type { Finding } from "./finding.ts";
+import { chainOf, isValid, rangeLegal, stands } from "./chain.ts";
+import type { Chain } from "./chain.ts";
+import type { Facts } from "./facts.ts";
+import { answerParts } from "./record.ts";
+import type { RecordFile, Round } from "./record.ts";
+
+/** Every rule id `gate review-record` can answer with. Each has a red and a silent case in the tests. */
+export const reviewRuleIds = [
+  "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
+  "intent-round", "unit-missing", "brief-round", "answer", "binding-model", "binding-service",
+] as const;
+type RuleId = (typeof reviewRuleIds)[number];
+
+/** What `bindings.yaml` says of one role. */
+export interface Role {
+  readonly service: string;
+  readonly model: string;
+}
+export interface Roles {
+  readonly implementer: Role;
+  readonly "reviewer-a": Role;
+  readonly "reviewer-b": Role;
+}
+
+const RECORD = "(record)";
+const BINDINGS = "bindings.yaml";
+const NAME = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
+const WITH_INTENT: readonly string[] = ["module", "contract", "stopper"];
+const REVIEWERS = ["reviewer-a", "reviewer-b"] as const;
+
+const red = (rule: RuleId, path: string, message: string): Finding => finding(rule, path, message);
+const sha8 = (sha: string): string => sha.slice(0, 8);
+
+/** The record file as the facts name it: the id its name gives, and the label that stands for its path in an output. */
+interface Named {
+  readonly id: string | undefined;
+  readonly label: string;
+}
+const namedOf = (facts: Facts): Named => {
+  const id = facts.recordPath === undefined ? undefined : NAME.exec(facts.recordPath)?.[1];
+  return { id, label: id === undefined ? PR : RECORD };
+};
+
+const recordCount = (facts: Facts): Finding[] => {
+  const one = facts.records.length === 1 && facts.records.every((r) => r.status === "added" && r.path === facts.recordPath);
+  const foreign = facts.commits.filter((c) => c.paths.some((p) => p.startsWith("records/") && p !== facts.recordPath));
+  return [
+    ...(one ? [] : [red("record-count", PR, "exactly one record file is added, at the record path")]),
+    ...foreign.map((c) => red("record-count", sha8(c.sha), "this commit changes another file of records/")),
+  ];
+};
+
+const recordName = (facts: Facts, head: RecordFile | undefined | "malformed" | null, named: Named): Finding[] => {
+  if (facts.recordPath !== undefined && named.id === undefined) return [red("record-name", PR, "the record path is not records/<id>.json")];
+  const wrong = head !== undefined && head !== null && head !== "malformed" && (head.id !== named.id || (head.unit !== undefined && head.unit !== head.id));
+  return wrong ? [red("record-name", RECORD, "the id and the unit of the record are the id of its file")] : [];
+};
+
+const removed = (chain: Chain): Finding[] => {
+  const first = chain.versions.findIndex((v) => v !== null);
+  return chain.facts.commits
+    .filter((c, i) => first >= 0 && i > first && c.record === null)
+    .map((c) => red("record-removed", sha8(c.sha), "the record file is not there after it was"));
+};
+
+const rewritten = (chain: Chain): Finding[] => {
+  let before: readonly Round[] = [];
+  return chain.entries.flatMap(({ sha, version }) => {
+    if (version === null || version === "malformed") return [];
+    const kept = before.every((round, n) => isDeepStrictEqual(round, version.rounds[n]));
+    before = version.rounds;
+    return kept ? [] : [red("record-rewritten", sha8(sha), "the rounds before are not kept as they were")];
+  });
+};
+
+type Last = Round | undefined;
+const lastOf = (chain: Chain, rounds: readonly Round[], scope: string, role: string): Last =>
+  rounds.filter((r) => r.scope === scope && r.role === role && isValid(chain, r)).at(-1);
+const closes = (chain: Chain, round: Last): boolean => round !== undefined && round.verdict === "clear" && stands(chain, round);
+
+const fullRounds = (chain: Chain, rounds: readonly Round[]): Finding[] =>
+  REVIEWERS.filter((role) => !closes(chain, lastOf(chain, rounds, "full", role))).map((role) =>
+    red("full-round", role, `${role} has no clear full round on the reviewed point`));
+
+const diffRounds = (chain: Chain, rounds: readonly Round[]): Finding[] => {
+  const cutoff = rounds.findLastIndex((r) => r.scope === "full" && r.role === "reviewer-a" && isValid(chain, r));
+  const after = rounds.filter((r, i) => i > cutoff && r.scope === "diff" && isValid(chain, r));
+  return [
+    ...(after.some((r) => r.verdict === "findings") ? [red("diff-open", "reviewer-a", "a diff round with findings is not closed by a full round")] : []),
+    ...after.filter((r) => !rangeLegal(chain, r)).map(() => red("diff-range", "reviewer-a", "the range of a diff round is not legal")),
+  ];
+};
+
+const intentRed = (chain: Chain, record: RecordFile, rounds: readonly Round[]): boolean =>
+  WITH_INTENT.includes(record.kind) && !closes(chain, lastOf(chain, rounds, "intent", "reviewer-b"));
+
+const briefRounds = (chain: Chain, record: RecordFile, rounds: readonly Round[]): Finding[] => {
+  if (record.unit === undefined) return [];
+  if (chain.facts.brief === null) return [red("brief-round", PR, "the unit has no brief file")];
+  const a = lastOf(chain, rounds, "brief", "reviewer-a");
+  const b = lastOf(chain, rounds, "brief", "reviewer-b");
+  const earlier = rounds.filter((r) => r.scope === "brief" && r.role === "reviewer-b").at(-1);
+  const bOk = b === undefined
+    ? WITH_INTENT.includes(record.kind) && !intentRed(chain, record, rounds) && earlier?.verdict === "clear"
+    : b.verdict === "clear";
+  return [
+    ...(a?.verdict === "clear" ? [] : [red("brief-round", "reviewer-a", "reviewer-a has no clear brief round on the brief")]),
+    ...(bOk ? [] : [red("brief-round", "reviewer-b", "reviewer-b has no clear brief round on the brief")]),
+  ];
+};
+
+const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {
+  const given = rounds.filter((r) => r.answer !== "").map((r) => ({ r, parts: answerParts(r.answer) }));
+  const place = given.some(({ parts }) => `${parts.owner}/${parts.name}`.toLowerCase() !== facts.repository.toLowerCase());
+  const number = given.some(({ r, parts }) => r.scope !== "brief" && parts.number !== String(facts.pr));
+  const ids = given.filter(({ r }) => r.scope !== "brief").map(({ parts }) => parts.id);
+  const order = ids.some((id, i) => ids.slice(0, i).some((earlier) => earlier >= id));
+  return place || number || order ? [red("answer", PR, "an answer is of another repository or pull request, or the comments are not in order")] : [];
+};
+
+const roundRules = (chain: Chain, record: RecordFile, label: string): Finding[] => {
+  const rounds = record.rounds;
+  const intent = intentRed(chain, record, rounds);
+  return [
+    ...fullRounds(chain, rounds),
+    ...diffRounds(chain, rounds),
+    ...(intent ? [red("intent-round", "reviewer-b", "reviewer-b has no clear intent round on the reviewed point")] : []),
+    ...(WITH_INTENT.includes(record.kind) && record.unit === undefined ? [red("unit-missing", label, "the kind needs a unit")] : []),
+    ...briefRounds(chain, record, rounds),
+    ...answers(chain.facts, rounds),
+  ];
+};
+
+const bindings = (roles: Roles): Finding[] => {
+  const models = new Set([roles.implementer.model, roles["reviewer-a"].model, roles["reviewer-b"].model]);
+  return [
+    ...(models.size === 3 ? [] : [red("binding-model", BINDINGS, "the three roles are not on three different models")]),
+    ...(roles["reviewer-b"].service === roles.implementer.service ? [red("binding-service", BINDINGS, "reviewer-b is on the service of the implementer")] : []),
+  ];
+};
+
+/** The findings of `gate review-record`, in the order of the rules (brief S0-2b1, 4.4). */
+export const reviewRecord = (facts: Facts, roles: Roles): Finding[] => {
+  const chain = chainOf(facts);
+  const head = chain.versions.at(-1);
+  const named = namedOf(facts);
+  const readable = head !== undefined && head !== null && head !== "malformed";
+  return [
+    ...recordCount(facts),
+    ...recordName(facts, head, named),
+    ...removed(chain),
+    ...(readable ? [] : [red("record-malformed", named.label, "the record of the head is missing or malformed")]),
+    ...rewritten(chain),
+    ...(readable ? roundRules(chain, head, named.label) : []),
+    ...bindings(roles),
+  ];
+};

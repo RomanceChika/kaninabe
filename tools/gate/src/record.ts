@@ -1,0 +1,76 @@
+import { z } from "zod";
+import { KINDS } from "./input.ts";
+
+/** The causes of a finding, in the order in which a finding is given its one cause. */
+export const CAUSES = [
+  "withdrawn", "external", "rule-changed", "rule-undecided", "design-error", "failure-path", "brief-gap", "process", "test-gap",
+  "implementation-defect", "code-rule",
+] as const;
+
+const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/);
+const sha = z.string().regex(/^[0-9a-f]{40}$/);
+const text = z.string().regex(/^[0-9a-f]{64}$/);
+const LINK = "https://github\\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/(pull|issues)/([1-9][0-9]*)#issuecomment-([1-9][0-9]*)";
+const PULL = new RegExp(`^${LINK.replace("(pull|issues)", "pull")}$`);
+const ANY = new RegExp(`^${LINK}$`);
+// A field a round does not have reads as "": no commit, brief text or link is ever empty, so it can never match one.
+const optional = (field: z.ZodString) => field.default("");
+
+const FIELDS = ["brief", "commit", "since", "answer"] as const;
+type Field = (typeof FIELDS)[number];
+
+/** Which fields each scope and role have: the required ones, and the one that may be there. */
+const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonly may: readonly Field[] }>> = {
+  "brief/reviewer-a": { need: ["brief"], may: ["answer"] },
+  "brief/reviewer-b": { need: ["brief"], may: ["answer"] },
+  "question/implementer": { need: ["brief"], may: [] },
+  "basis/reviewer-a": { need: ["commit"], may: [] },
+  "diff/reviewer-a": { need: ["commit", "since"], may: [] },
+  "full/reviewer-a": { need: ["commit"], may: [] },
+  "full/reviewer-b": { need: ["commit", "answer"], may: [] },
+  "intent/reviewer-b": { need: ["commit", "answer"], may: [] },
+};
+
+const roundShape = z.strictObject({
+  scope: z.enum(["brief", "question", "basis", "diff", "full", "intent"]),
+  role: z.enum(["implementer", "reviewer-a", "reviewer-b"]),
+  verdict: z.enum(["clear", "findings"]),
+  causes: z.partialRecord(z.enum(CAUSES), z.number().int().positive()).optional(),
+  brief: optional(text),
+  commit: optional(sha),
+  since: optional(sha),
+  answer: optional(z.string().regex(ANY)),
+});
+type Shaped = z.infer<typeof roundShape>;
+
+const fits = (round: Shaped): boolean => {
+  const shape = SHAPES[`${round.scope}/${round.role}`];
+  if (shape === undefined) return false;
+  const present = FIELDS.filter((field) => round[field] !== "");
+  const closed = present.every((field) => shape.need.includes(field) || shape.may.includes(field));
+  const complete = shape.need.every((field) => present.includes(field));
+  const link = round.answer === "" || round.scope === "brief" || PULL.test(round.answer);
+  const causes = round.causes === undefined ? round.verdict === "clear" : round.verdict === "findings" && Object.keys(round.causes).length > 0;
+  return closed && complete && link && causes;
+};
+
+/** One round of review; a field it does not have is the empty string. */
+export const roundSchema = roundShape.refine(fits);
+export type Round = z.infer<typeof roundSchema>;
+
+/** The record of one PR: what it declares about itself and every round of review (brief S0-2b1, 4.1). */
+export const recordSchema = z.strictObject({
+  record: z.literal(1),
+  id,
+  unit: id.optional(),
+  kind: z.enum(KINDS),
+  place: z.string().min(1).optional(),
+  rounds: z.array(roundSchema),
+});
+export type RecordFile = z.infer<typeof recordSchema>;
+
+/** The parts of an answer link; the schema has checked its form. */
+export const answerParts = (link: string): { owner: string; name: string; number: string; id: bigint } => {
+  const [owner, name, , number, comment] = link.replace("https://github.com/", "").split(/[/#]/);
+  return { owner: String(owner), name: String(name), number: String(number), id: BigInt(String(comment).replace("issuecomment-", "")) };
+};

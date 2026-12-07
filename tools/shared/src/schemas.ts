@@ -59,36 +59,6 @@ export const gateSchema = z.strictObject({
 /** `architecture.json`: both source files, side by side (brief S0-1a, section 12.3). */
 export const architectureSchema = z.strictObject({ tree: treeSchema, gate: gateSchema });
 
-const sha = z.string().regex(/^[0-9a-f]{40}$/);
-const answerLink = z
-  .string()
-  .regex(/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/[1-9][0-9]*#issuecomment-[1-9][0-9]*$/);
-
-/** The two lines of the review record that name the head, by role (`scripts/check-review-record.sh` reads them today). */
-export const reviewRecordSchema = z.strictObject({ "reviewer-a": sha, "reviewer-b": sha });
-
-const answer = z.strictObject({ sha, link: answerLink });
-const commentId = (link: string): string => link.slice(link.lastIndexOf("-") + 1);
-
-/** The basis lines of the record (`scripts/check-basis-record.sh`), in the order the script reads them. */
-export const basisRecordSchema = z
-  .strictObject({
-    first: sha.optional(),
-    prev: z.array(sha),
-    basis: sha,
-    "reviewer-a": answer,
-    "reviewer-b": answer,
-  })
-  .refine((r) => r["reviewer-a"].sha === r.basis && r["reviewer-b"].sha === r.basis, {
-    message: "both answers must name the basis commit",
-  })
-  .refine((r) => commentId(r["reviewer-a"].link) !== commentId(r["reviewer-b"].link), {
-    message: "the two answers must be two different comments",
-  })
-  .refine((r) => r.first !== undefined || r.prev.length === 0, {
-    message: "basis-prev needs basis-first",
-  });
-
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** `plan/dates.json`: the only place a date is written. */

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const KINDS = ["module", "contract", "stopper", "gate-hotfix", "frozen-security-fix", "carry", "sample", "docs", "wiring", "legacy-removal"] as const;
+export const KINDS = ["module", "contract", "stopper", "gate-hotfix", "frozen-security-fix", "carry", "sample", "docs", "wiring", "legacy-removal"] as const;
 const count = z.number().int().nonnegative();
 
 /** The facts of a PR that the base-side gates read (brief S0-2a, 4.1). The caller measures them; the gate never reads candidate code. */

@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REASONS } from "../reasons.ts";
@@ -223,6 +223,12 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     },
   ],
   badPath: [
+    () =>
+      history((repo) => {
+        const b = repo.commit({ "base.txt": "b\n" });
+        writeFileSync(Buffer.concat([Buffer.from(`${repo.dir}/${MARKER}-`), Buffer.from([0xff, 0xfe])]), "x\n");
+        return [b, repo.commit()];
+      }),
     () => history((repo) => { const b = repo.commit({ "base.txt": "b\n" }); return [b, repo.commit({ [`a\u0001${MARKER}.txt`]: "x\n" })]; }),
     () =>
       history(linear(1), {
@@ -282,12 +288,32 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     expect(attempt(repo, b, SHA).out).toEqual([reasonLine(REASONS.outExists)]);
   });
 
-  it("changes nothing at an `out` that exists", () => {
+  it("answers an architecture file that is not JSON or not of its schema as the other commands do", () => {
+    for (const text of ["{", "{}"]) {
+      const { repo, b, h } = short();
+      const a = attempt(repo, b, h, { noArchitecture: true, req: { out: path.join(repo.outs, "o") } });
+      expect(a.out).toEqual(["gate: could not run (architecture.json is not there)"]);
+      writeFileSync(path.join(repo.dir, "architecture.json"), text);
+      const again = attempt(repo, b, h, { noArchitecture: true, req: { out: path.join(repo.outs, "o") } });
+      expect(again.out).toHaveLength(1);
+      expect(again.out[0]).toMatch(text === "{" ? /architecture\.json is not JSON/ : /^gate: could not run \(.+\)$/);
+    }
+  });
+
+  it("changes nothing at an `out` that exists: a file, an empty directory, a directory with a file", () => {
     const { repo, b, h } = short();
-    mkdirSync(path.join(repo.outs, "out", "x"), { recursive: true });
+    const out = path.join(repo.outs, "out");
+    writeFileSync(out, "kept");
+    attempt(repo, b, h);
+    expect(readFileSync(out, "utf8")).toBe("kept");
+    rmSync(out);
+    mkdirSync(out);
+    attempt(repo, b, h);
+    expect(readdirSync(out)).toEqual([]);
+    writeFileSync(path.join(out, "f"), "kept");
     attempt(repo, b, h);
     expect(listing(repo)).toEqual(["out"]);
-    expect(readdirSync(path.join(repo.outs, "out"))).toEqual(["x"]);
+    expect(readdirSync(out)).toEqual(["f"]);
   });
 
   it("leaves no `gate-collect-` entry and no `out` after a failed write or rename", () => {

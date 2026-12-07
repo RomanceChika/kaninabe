@@ -1,8 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
-import { run } from "../collect/__tests__/repo.ts";
-import { realSys } from "../collect/sys.ts";
+import type { Sys } from "../collect/sys.ts";
 import { main } from "../main.ts";
 import type { Io } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
@@ -157,6 +156,8 @@ describe("the recorded fixtures through the command line", () => {
   });
 });
 
+const collect: (args: readonly string[], io: Io, sys: Sys) => number = main;
+
 describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
   it("prints the usage when it is given no interface of git", () => {
     const f = fake(tables());
@@ -166,7 +167,7 @@ describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
 
   it("exits 2 with one line when the request file is not there", () => {
     const f = fake(tables());
-    expect(run(["collect", "request.json"], f.io, realSys(".", 1, ""))).toBe(2);
+    expect(collect(["collect", "request.json"], f.io, {} as Sys)).toBe(2);
     expect(f.out).toEqual(["gate: could not run (the request file is not there)"]);
   });
 });

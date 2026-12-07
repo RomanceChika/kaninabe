@@ -166,7 +166,7 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     const c2 = repo.commit({ "records/ST-1.json": recordText("x"), "records/ST-2.json": recordText("y") });
     const two = written(attempt(repo, b0, c2, { out: path.join(repo.outs, "two") })) as Record<string, unknown>;
     expect(two.records).toEqual([
-      { path: P, status: "modified" }, { path: "records/ST-1.json", status: "added" }, { path: "records/ST-2.json", status: "added" },
+      { path: "records/ST-1.json", status: "added" }, { path: "records/ST-2.json", status: "added" }, { path: P, status: "modified" },
     ]);
     expect(two).not.toHaveProperty("recordPath");
     expect((two.commits as { record: unknown }[]).map((c) => c.record)).toEqual([null, null]);
@@ -185,28 +185,22 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
   });
 
   it("reads a blob of 262,144 bytes, and does not ask for the content of 262,145 bytes or of bytes that are not UTF-8", () => {
-    const repo = make();
-    const b0 = base(repo);
-    const reads: string[][] = [];
-    const spy = viaGit((args) => {
-      if (args.includes("blob")) reads.push([...args]);
-      return undefined;
-    });
-    const text = (n: number): { record: string | null }[] => {
-      const out = path.join(repo.outs, `o${n}`);
-      const c = repo.commit({ [P]: "a".repeat(n) });
-      const a = attempt(repo, b0, c, { out, sys: spy });
+    const run = (content: string | Buffer): { reads: number; record: string | null } => {
+      const repo = make();
+      const b0 = base(repo);
+      const c = repo.commit({ [P]: content });
+      let reads = 0;
+      const spy = viaGit((args) => {
+        if (args.includes("blob")) reads += 1;
+        return undefined;
+      });
+      const a = attempt(repo, b0, c, { sys: spy });
       expect(a.code).toBe(0);
-      return (written(a) as { commits: { record: string | null }[] }).commits;
+      return { reads, record: (written(a) as { commits: { record: string | null }[] }).commits[0]?.record ?? null };
     };
-    expect(text(262144).at(-1)?.record).toBe("a".repeat(262144));
-    expect(reads).toHaveLength(1);
-    reads.length = 0;
-    expect(text(262145).at(-1)?.record).toBe("");
-    expect(reads).toHaveLength(0);
-    const bad = repo.commit({ [P]: Buffer.from([0xff, 0xfe, 0x61]) });
-    const a = attempt(repo, b0, bad, { out: path.join(repo.outs, "bad") });
-    expect((written(a) as { commits: { record: string | null }[] }).commits.at(-1)?.record).toBe("");
+    expect(run("a".repeat(262144))).toEqual({ reads: 1, record: "a".repeat(262144) });
+    expect(run("a".repeat(262145))).toEqual({ reads: 0, record: "" });
+    expect(run(Buffer.from([0xff, 0xfe, 0x61]))).toEqual({ reads: 1, record: "" });
   });
 
   it("writes the facts when the versions add up to exactly 16 MiB (64 commits of 262,144 bytes)", () => {
@@ -241,6 +235,16 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
     const malformed = withBrief(Buffer.from("x"), "{");
     expect(briefOf(malformed.a)).toBeNull();
     expect(malformed.a.out).toEqual([LINE_NO_RECORD]);
+  });
+
+  it("prints nothing of a record text or of the name of a brief", () => {
+    const repo = make();
+    const b0 = repo.commit({ "base.txt": "b\n" });
+    const c1 = repo.commit({ [P]: recordText(MARKER, { unit: MARKER }), [`docs/handoffs/${MARKER}.md`]: "brief\n" });
+    const a = attempt(repo, b0, c1);
+    ok(a, LINE_NOT_BUILT);
+    expect(a.out.join("\n")).not.toContain(MARKER);
+    expect(briefOf(a)).toEqual({ sha256: sha256(Buffer.from("brief\n")) });
   });
 
   it("gives null when the file is absent or a link", () => {

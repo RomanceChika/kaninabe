@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { freeze } from "../freeze.ts";
-import { architecture, brief, input } from "./support.ts";
+import { main } from "../main.ts";
+import { architecture, baseFiles, brief, fake, input } from "./support.ts";
 
 describe("gate freeze (brief S0-2a, 4.2)", () => {
   it("is silent on paths of the allowlist and of the allowed root files", () => {
@@ -48,5 +49,26 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
         "security-fix-test (pr)",
       ]);
     });
+  });
+});
+
+describe("gate freeze through the command line: the place is checked as in gate pr-scope (brief ST-29, 4.3 c)", () => {
+  const run = (value: unknown): { exit: number; out: string[] } => {
+    const f = fake({ ...baseFiles(), "in.json": JSON.stringify(value) });
+    return { exit: main(["freeze", "in.json"], f.io), out: f.out };
+  };
+  const rest = { paths: ["README.md"], bookSections: [], changedLines: 5, reviewerLines: 0 };
+
+  it("stops on a module PR whose place is not in the table", () => {
+    expect(run({ ...rest, kind: "module", place: "nowhere" })).toEqual({ exit: 2, out: ["gate: could not run (place nowhere is not in the table)"] });
+  });
+
+  it("stops on a contract PR with no place", () => {
+    expect(run({ ...rest, kind: "contract" })).toEqual({ exit: 2, out: ["gate: could not run (place is missing)"] });
+  });
+
+  it("runs on a stopper PR with no place and answers by the allowlist", () => {
+    expect(run({ ...rest, kind: "stopper" }).exit).toBe(1);
+    expect(run({ ...rest, kind: "stopper", paths: ["tools/gate/src/main.ts"] })).toEqual({ exit: 0, out: ["gate freeze: green"] });
   });
 });

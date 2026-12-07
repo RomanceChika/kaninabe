@@ -1,0 +1,16 @@
+{
+  "kind": "module",
+  "place": "spec/syntax",
+  "unit": "A-03a",
+  "paths": [
+    "compiler/spec/src/syntax/index.ts",
+    "compiler/base/src/findings/index.ts",
+    "arch/v3/interfaces.md"
+  ],
+  "bookSections": [
+    1,
+    5
+  ],
+  "changedLines": 40,
+  "reviewerLines": 2
+}

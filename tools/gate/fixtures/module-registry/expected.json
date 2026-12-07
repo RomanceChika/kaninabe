@@ -1,0 +1,10 @@
+{
+  "command": "pr-scope",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "registry-path",
+      "path": "compiler/cli/src/registry/rows.ts"
+    }
+  ]
+}

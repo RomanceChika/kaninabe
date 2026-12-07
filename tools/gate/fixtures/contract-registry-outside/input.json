@@ -1,0 +1,11 @@
+{
+  "kind": "contract",
+  "place": "runtime",
+  "paths": [
+    "packages/runtime/src/index.ts",
+    "compiler/cli/src/registry/rows.ts"
+  ],
+  "bookSections": [],
+  "changedLines": 40,
+  "reviewerLines": 1
+}

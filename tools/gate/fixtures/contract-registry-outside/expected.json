@@ -1,0 +1,10 @@
+{
+  "command": "pr-scope",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "outside-contract",
+      "path": "compiler/cli/src/registry/rows.ts"
+    }
+  ]
+}

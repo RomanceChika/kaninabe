@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { admittedByRider, riderGlobs, riderPathsSchema } from "../riders.ts";
+import { activeRiderRows, admittedByRider, riderPathsSchema } from "../riders.ts";
 import { architecture, input, riderPaths } from "./support.ts";
 
 describe("rider paths (brief S0-2a, 4.3)", () => {
@@ -7,16 +7,18 @@ describe("rider paths (brief S0-2a, 4.3)", () => {
     expect(riderPaths.rows.map((r) => r.row).sort()).toEqual(architecture.gate.riders.rows.map((r) => r.row).sort());
   });
 
-  it("gives the globs of the rows whose host and place are the PR's, and nothing otherwise", () => {
-    expect(riderGlobs(input({ kind: "module", unit: "A-03a", place: "spec/syntax" }), architecture, riderPaths)).toContain("tools/promises/**");
-    expect(riderGlobs(input({ kind: "module", unit: "A-03a", place: "lower/schema" }), architecture, riderPaths)).toEqual([]);
-    expect(riderGlobs(input({ kind: "module", unit: "A-04", place: "spec/syntax" }), architecture, riderPaths)).toEqual([]);
-    expect(riderGlobs(input({ kind: "module", place: "spec/syntax" }), architecture, riderPaths)).toEqual([]);
+  it("gives the rows whose host and place are the PR's, and nothing otherwise", () => {
+    const rowsOf = (unit: string | undefined, place: string): string[] =>
+      activeRiderRows(input({ kind: "module", unit, place }), architecture, riderPaths).map((r) => r.row);
+    expect(rowsOf("A-03a", "spec/syntax")).toContain("ST-01");
+    expect(rowsOf("A-03a", "lower/schema")).toEqual([]);
+    expect(rowsOf("A-04", "spec/syntax")).toEqual([]);
+    expect(rowsOf(undefined, "spec/syntax")).toEqual([]);
   });
 
   it("stops when the paths file names a row that gate-data.json does not know", () => {
     const stray = { ...riderPaths, rows: [...riderPaths.rows, { row: "NOPE", place: "a", hostPlace: "a", paths: ["a/**"] }] };
-    expect(() => riderGlobs(input({ kind: "module" }), architecture, stray)).toThrow(/NOPE/);
+    expect(() => activeRiderRows(input({ kind: "module" }), architecture, stray)).toThrow(/NOPE/);
   });
 
   it("admits a path only when a glob covers it", () => {

@@ -3,30 +3,9 @@ import { describe, expect, it } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { main } from "../main.ts";
 import type { Io } from "../main.ts";
+import { baseFiles, fake } from "./support.ts";
 
-interface Fake {
-  readonly io: Io;
-  readonly out: string[];
-}
-
-const fake = (files: Record<string, string>): Fake => {
-  const out: string[] = [];
-  return {
-    out,
-    io: {
-      read: (path) => files[path],
-      out: (line) => {
-        out.push(line);
-      },
-    },
-  };
-};
-
-const tables = (): Record<string, string> => ({
-  "architecture.json": readRoot("architecture.json"),
-  "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
-  "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
-});
+const tables = baseFiles;
 const withInput = (value: unknown): Record<string, string> => ({ ...tables(), "in.json": JSON.stringify(value) });
 const strayRiders = (): string => {
   const real = JSON.parse(readRoot("arch/v3/rider-paths.json")) as { rows: unknown[] };
@@ -97,12 +76,59 @@ describe("gate command line (brief S0-2a, 3)", () => {
   });
 });
 
+describe("every could-not-run is one line (brief ST-29, 4.3 b and d)", () => {
+  const run = (files: Record<string, string>, command = "pr-scope"): string[] => {
+    const f = fake(files);
+    expect(main([command, "in.json"], f.io)).toBe(2);
+    return f.out;
+  };
+
+  it("prints the whole line for an input that is not JSON", () => {
+    expect(run({ ...tables(), "in.json": "{" })).toEqual(["gate: could not run (in.json is not JSON)"]);
+  });
+
+  it("lists each issue of a schema error as path: message, joined by a semicolon, on one line", () => {
+    const out = run(withInput({ kind: "stopper", paths: [], bookSections: [] }));
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatch(/^gate: could not run \(changedLines: [^;]+; reviewerLines: [^;]+\)$/);
+  });
+
+  it("names the root of the input when the schema error is at the root", () => {
+    const out = run({ ...tables(), "in.json": "[]" });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatch(/^gate: could not run \(\(root\): [^;]+\)$/);
+  });
+
+  it("folds a line feed of an error message into a space", () => {
+    const out: string[] = [];
+    const io: Io = {
+      read: () => {
+        throw new Error("a\nb");
+      },
+      out: (line) => out.push(line),
+    };
+    expect(main(["freeze", "in.json"], io)).toBe(2);
+    expect(out).toEqual(["gate: could not run (a b)"]);
+  });
+
+  it.each([
+    ["a module PR with a place", { ...stopper, kind: "module", place: "base" }],
+    ["a kind with no scope rule yet and no place", { ...stopper, kind: "carry" }],
+  ])("stops on a rider row that gate-data.json does not know before the kind is judged: %s", (_name, value) => {
+    const out = run({ ...tables(), "in.json": JSON.stringify(value), "arch/v3/rider-paths.json": strayRiders() });
+    expect(out).toEqual(["gate: could not run (rider row NOPE is not in gate-data.json)"]);
+  });
+});
+
 describe("the recorded fixtures through the command line", () => {
   const dir = new URL("../../fixtures/", import.meta.url);
   const names = readdirSync(dir).sort();
 
-  it("has the two ST-22 fixtures and the two replays of real PRs", () => {
-    expect(names).toEqual(["contract-illegal", "contract-legal", "replay-s0-0", "replay-s0-1a"]);
+  it("has the two ST-22 fixtures, the two replays of real PRs and the five fixtures of ST-29", () => {
+    expect(names).toEqual([
+      "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
+      "replay-s0-0", "replay-s0-1a", "rider-book-other", "rider-book-own",
+    ]);
   });
 
   it.each(names)("%s gives its expected verdict", (name) => {

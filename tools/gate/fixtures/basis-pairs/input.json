@@ -1,0 +1,25 @@
+{
+  "base": "0000038500000000000000000000000000000000",
+  "head": "0000000600000000000000000000000000000000",
+  "mergeBase": "0000038400000000000000000000000000000000",
+  "repository": "owner/name",
+  "pr": 80,
+  "recordPath": "records/ST-99.json",
+  "records": [
+    {
+      "path": "records/ST-99.json",
+      "status": "added"
+    }
+  ],
+  "brief": {
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "commits": [
+    {"sha":"0000000100000000000000000000000000000000","parents":["0000038400000000000000000000000000000000"],"paths":["tools/gate/src/__tests__/t1.test.ts","records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[]}"},
+    {"sha":"0000000200000000000000000000000000000000","parents":["0000000100000000000000000000000000000000"],"paths":["records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"}]}"},
+    {"sha":"0000000300000000000000000000000000000000","parents":["0000000200000000000000000000000000000000"],"paths":["tools/gate/src/s3.ts"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"}]}"},
+    {"sha":"0000000400000000000000000000000000000000","parents":["0000000300000000000000000000000000000000"],"paths":["tools/gate/src/__tests__/t4.test.ts"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"}]}"},
+    {"sha":"0000000500000000000000000000000000000000","parents":["0000000400000000000000000000000000000000"],"paths":["records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"},{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000400000000000000000000000000000000\",\"verdict\":\"clear\"}]}"},
+    {"sha":"0000000600000000000000000000000000000000","parents":["0000000500000000000000000000000000000000"],"paths":["tools/gate/src/s6.ts"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"},{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000400000000000000000000000000000000\",\"verdict\":\"clear\"}]}"}
+  ]
+}

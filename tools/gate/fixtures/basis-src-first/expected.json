@@ -1,0 +1,10 @@
+{
+  "command": "basis",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "implementation-before-basis",
+      "path": "00000001"
+    }
+  ]
+}

@@ -35,6 +35,13 @@ describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
     expect(written(a)).toEqual(facts(d1, c3, b0, [step(c1, b0, paths(1)), step(c2, c1, paths(2)), step(c3, c2, paths(3))]));
   });
 
+  it("keeps a byte order mark at the start of a path", () => {
+    const repo = make();
+    const b0 = repo.commit({ "base.txt": "b\n" });
+    const c1 = repo.commit({ "\uFEFFscripts/x.sh": "x\n" });
+    expect(written(attempt(repo, b0, c1))).toMatchObject({ commits: [{ paths: ["\uFEFFscripts/x.sh"] }] });
+  });
+
   it("gives both paths of a rename", () => {
     const repo = make();
     const content = "a line long enough that git sees one file moved\n".repeat(20);
@@ -104,11 +111,13 @@ describe("the environment of git (brief S0-2b3a, 4.2)", () => {
     const [b0, c1] = line(repo, 1) as [string, string];
     const other = make();
     other.commit({ "other.txt": "o\n" });
+    const before = process.env.GIT_DIR;
     process.env.GIT_DIR = other.gitDir;
     try {
       ok(attempt(repo, b0, c1));
     } finally {
-      delete process.env.GIT_DIR;
+      if (before === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = before;
     }
   });
 

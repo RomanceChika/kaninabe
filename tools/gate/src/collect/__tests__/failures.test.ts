@@ -251,6 +251,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0") : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("many\n") : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done("") : undefined)) }),
+    () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done(`${SHA}\n${SHA}`) : undefined)) }),
     () =>
       history(linear(1), {
         sys: edited(args("--show-toplevel"), (out) => out.toString().split("\n").map((l, i) => (i === 1 ? "/nonexistent-git-dir" : l)).join("\n")),
@@ -306,39 +307,65 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
   });
 
   it("answers an architecture file that is not JSON or not of its schema as the other commands do", () => {
-    for (const text of ["{", "{}"]) {
+    const outs = (repo: Repo): { out: string } => ({ out: path.join(repo.outs, "o") });
+    for (const [text, expected] of [["{", /^gate: could not run \(architecture\.json is not JSON\)$/], ["{}", /^gate: could not run \(tree: .+\)$/]] as const) {
       const { repo, b, h } = short();
-      const a = attempt(repo, b, h, { noArchitecture: true, req: { out: path.join(repo.outs, "o") } });
-      expect(a.out).toEqual(["gate: could not run (architecture.json is not there)"]);
+      const missing = attempt(repo, b, h, { noArchitecture: true, req: outs(repo) });
+      expect(missing.out).toEqual(["gate: could not run (architecture.json is not there)"]);
       writeFileSync(path.join(repo.dir, "architecture.json"), text);
-      const again = attempt(repo, b, h, { noArchitecture: true, req: { out: path.join(repo.outs, "o") } });
+      const again = attempt(repo, b, h, { noArchitecture: true, req: outs(repo) });
+      expect(again.code).toBe(2);
       expect(again.out).toHaveLength(1);
-      expect(again.out[0]).toMatch(text === "{" ? /architecture\.json is not JSON/ : /^gate: could not run \(.+\)$/);
+      expect(again.out[0]).toMatch(expected);
     }
   });
 
   it("changes nothing at an `out` that exists: a file, an empty directory, a directory with a file", () => {
     const { repo, b, h } = short();
     const out = path.join(repo.outs, "out");
+    const refused = (): void => {
+      const a = attempt(repo, b, h);
+      expect(a.code).toBe(2);
+      expect(a.out).toEqual([reasonLine(REASONS.outExists)]);
+    };
     writeFileSync(out, "kept");
-    attempt(repo, b, h);
+    refused();
     expect(readFileSync(out, "utf8")).toBe("kept");
     rmSync(out);
     mkdirSync(out);
-    attempt(repo, b, h);
+    refused();
     expect(readdirSync(out)).toEqual([]);
     writeFileSync(path.join(out, "f"), "kept");
-    attempt(repo, b, h);
+    refused();
     expect(listing(repo)).toEqual(["out"]);
     expect(readdirSync(out)).toEqual(["f"]);
   });
 
   it("leaves no `gate-collect-` entry and no `out` after a failed write or rename", () => {
     const { repo, b, h } = short();
-    attempt(repo, b, h, { sys: (real) => ({ ...real, write: () => { throw new Error("full"); } }) });
+    const failed = (a: Attempt): void => {
+      expect(a.code).toBe(2);
+      expect(a.out).toEqual([reasonLine(REASONS.outWrite)]);
+    };
+    failed(attempt(repo, b, h, { sys: (real) => ({ ...real, write: () => { throw new Error("full"); } }) }));
     expect(listing(repo)).toEqual([]);
-    attempt(repo, b, h, { sys: (real) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) });
+    failed(attempt(repo, b, h, { sys: (real) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) }));
     expect(listing(repo)).toEqual(["out"]);
     expect(readdirSync(path.join(repo.outs, "out"))).toEqual(["x"]);
+  });
+
+  it("asks the size of every version before it reads the content of any (record and brief)", () => {
+    const repo = make();
+    const b0 = repo.commit({ "base.txt": "b\n" });
+    const record = JSON.stringify({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", rounds: [] });
+    repo.commit({ [P]: record, "docs/handoffs/ST-99.md": "x\n" });
+    const head = repo.commit({ "more.txt": "m\n" });
+    const calls: string[] = [];
+    const spy = viaGit((a) => {
+      if (a[0] === "cat-file" && (a[1] === "-s" || a[1] === "blob")) calls.push(a[1]);
+      return undefined;
+    });
+    expect(attempt(repo, b0, head, { sys: spy }).code).toBe(0);
+    expect(calls).toEqual(["-s", "-s", "blob", "blob", "-s", "blob"]); // the record versions, then the brief
   });
 });

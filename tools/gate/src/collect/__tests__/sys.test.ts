@@ -35,12 +35,16 @@ describe("the real interface (brief S0-2b3a, 4.2)", () => {
   it("starts git with this environment and nothing else", () => {
     const repo = make();
     const keys = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.bigFileThreshold", GIT_CONFIG_VALUE_0: "1" };
+    const before = Object.fromEntries(Object.keys(keys).map((key) => [key, process.env[key]]));
     Object.assign(process.env, keys);
     try {
       const config = text(realSys(repo.dir, GIT_OUTPUT_LIMIT, PATH).git(["config", "--list"]));
       expect(config).not.toContain("core.bigfilethreshold=1\n");
     } finally {
-      for (const key of Object.keys(keys)) delete process.env[key];
+      for (const [key, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 

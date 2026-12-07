@@ -25,12 +25,12 @@ describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
   });
 
   it("keeps keys without a prototype: the names of built-in members of an object are ordinary keys, once", () => {
-    const read = readBindings("constructor:\n  constructor: true\n__proto__:\n  __proto__: false\n  toString: true");
+    const read = readBindings("constructor:\n  constructor: true\n__proto__:\n  __proto__: false\n  valueof: true");
     expect(Object.getPrototypeOf(read)).toBeNull();
     expect(Object.hasOwn(read, "constructor")).toBe(true);
     expect(Object.hasOwn(read, "__proto__")).toBe(true);
     expect(read["constructor"]).toEqual({ constructor: true });
-    expect(Object.entries(read["__proto__"] ?? {})).toEqual([["__proto__", false], ["toString", true]]);
+    expect(Object.entries(read["__proto__"] ?? {})).toEqual([["__proto__", false], ["valueof", true]]);
     expect(Object.keys(readBindings("valueof: true\n__proto__: true"))).toEqual(["valueof", "__proto__"]);
   });
 

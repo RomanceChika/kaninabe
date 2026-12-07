@@ -37,6 +37,10 @@ describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
     expect(() => readBindings('a:\n  constructor: true\n  constructor: false')).toThrow(/line 3/);
   });
 
+  it("does not name the key of a duplicate", () => {
+    expect(() => readBindings("zzkey: true\nzzkey: false")).toThrow(/^line 2: duplicate key$/);
+  });
+
   it.each([
     ["a tab", 'a:\n\tx: true', /line 2/],
     ["a carriage return", 'a: true\r\nb: true', /line 1/],

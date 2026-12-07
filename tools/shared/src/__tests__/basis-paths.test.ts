@@ -104,6 +104,14 @@ describe("basisClass: how a path is classed (brief S0-2b2, 4.2)", () => {
     expect(classOf(three, "a")).toBe("basis");
   });
 
+  it.each([["a.b", "axb"], ["a+b", "aab"], ["a(b)c", "abc"], ["a^b$", "ab"], ["a{b}", "ab"], ["a|b", "a"], ["a+b", "aab"]] as const)(
+    "takes the other characters of a pattern literally: %s does not match %s",
+    (pattern, other) => {
+      expect(classOf(text(line("implementation", pattern)), other)).toBe("basis");
+      expect(classOf(text(line("implementation", pattern)), pattern)).toBe("implementation");
+    },
+  );
+
   it("matches a pattern that is only * against any path", () => {
     expect(classOf(text(line("generated", "*")), "any/path")).toBe("generated");
   });
@@ -135,6 +143,7 @@ describe("parseBasisPaths: the lists it accepts", () => {
     ["a pattern with two *", text(line("implementation", "a/*/b/*"))],
     ["the class generated", text(line("generated", "out/*"))],
     ["non-ASCII characters in a pattern and a reason", text(line("basis", "ä/ö", "理由 ü"))],
+    ["U+0085 and U+00A0 in a reason", text(line("basis", "a", "x\u0085y\u00a0z"))],
     ["a reason that holds spaces and a #", text(line("basis", "a", "# a reason  with spaces "))],
     ["a segment that holds dots", text(line("basis", "a/.../b", "x"), line("basis", ".hidden/a.b", "x"), line("basis", "a/..b/c", "x"))],
     ["the real list", readRoot("basis-paths.tsv")],
@@ -143,11 +152,11 @@ describe("parseBasisPaths: the lists it accepts", () => {
   });
 });
 
-describe("parseBasisPaths: what it refuses, with the line", () => {
-  const ok = line("basis", "ok/*");
-  const at = (n: number, bad: string): string => text(...Array.from({ length: n - 1 }, (_, i) => line("basis", `ok${i}/*`)), bad);
+const ok = line("basis", "ok/*");
+const at = (n: number, bad: string): string => text(...Array.from({ length: n - 1 }, (_, i) => line("basis", `ok${i}/*`)), bad);
 
-  it.each([
+/** Every list that the reader refuses with a line, with the line; the differential test runs the script over the same texts. */
+const refusedLists: readonly (readonly [string, string, number | undefined])[] = [
     ["a blank line", at(3, ""), 3],
     ["a comment line with three fields", at(2, `#x${T}a${T}b`), 2],
     ["a comment line with one field", at(2, "# a comment"), 2],
@@ -182,7 +191,12 @@ describe("parseBasisPaths: what it refuses, with the line", () => {
     ["a .. segment at the end", at(2, line("basis", "a/..")), 2],
     ["a pattern that appears twice (the line of the second)", text(ok, line("basis", "b/*"), line("generated", "ok/*", "other reason")), 3],
     ["a pattern that appears twice in a row", text(ok, ok), 2],
-  ] as const)("refuses %s and names line %i", (_name, given, n) => {
+  ["a NUL byte", `basis${T}a\u0000${T}b\n`, undefined],
+  ["a missing final line feed", `basis${T}a${T}b`, undefined],
+];
+
+describe("parseBasisPaths: what it refuses, with the line", () => {
+  it.each(refusedLists)("refuses %s and names line %s", (_name, given, n) => {
     expect(refusal(given).line).toBe(n);
   });
 
@@ -201,6 +215,13 @@ describe("parseBasisPaths: what it refuses, with the line", () => {
     expect(refusal(text(ok, `basis${T}a\u0000${T}b`))).toEqual({ line: undefined, message: "contains a NUL byte" });
     expect(refusal(`${text(ok)}\u0000`).line).toBeUndefined();
     expect(refusal(text(ok, `bad${T}x\u0000`)).message).toBe("contains a NUL byte");
+  });
+
+  it("reports one fault, in the order: NUL byte, replacement character, the first bad line, the missing final line feed", () => {
+    expect(refusal(`basis${T}a\u0000\ufffd${T}b\nbad`).message).toBe("contains a NUL byte");
+    expect(refusal(`bad${T}a\ufffd${T}b\n`).message).toBe("not UTF-8");
+    expect(refusal(`bad${T}a${T}b\nother${T}a?${T}b`)).toEqual({ line: 1, message: "unknown class" });
+    expect(refusal(`basis${T}a${T}b\r`).line).toBe(1);
   });
 
   it("refuses a text that is not empty and does not end with a line feed", () => {
@@ -296,7 +317,7 @@ const handWritten: readonly string[] = [
   "legacy/spec-tools/lib", "legacy/spec-tools/lib/a.js", "legacy/spec-tools/libx/a.js",
   "legacy/spec-tools/clix/a.js", "legacy/spec-tools/cli/main.js",
   "framework/runtime/srcx/a.ts", "framework/runtime/src/a/b.ts",
-  "framework/runtime/scripts/a.mjsx", "framework/runtime/scripts/a.mjs", "framework/runtime/scripts/data.json",
+  "framework/runtime/scripts/a.mjsx", "scripts/a_mjs", "framework/runtime/scripts/a.dXmts", "framework/runtime/scripts/a.mjs", "framework/runtime/scripts/data.json",
   "framework/runtime/scripts/a.d.mtsx", "framework/runtime/scripts/a.d.mts",
   "framework/adapters/src/a.ts", "framework/adapters/x/src/a.ts", "framework/adapters/x/y/src/a.ts",
   "framework/lint-config/sr/a.ts", "framework/lint-config/src/a.ts",
@@ -360,38 +381,7 @@ interface Broken {
   readonly text: string;
 }
 
-const refused: readonly Broken[] = [
-  { name: "a blank line", text: `${line("basis", "a")}\n\n${line("basis", "b")}\n` },
-  { name: "a comment line with three fields", text: `${line("basis", "a")}\n#c${T}d${T}e\n` },
-  { name: "a comment line with one field", text: `# only a comment\n` },
-  { name: "a carriage return at the end of a line", text: `basis${T}a${T}b\r\n` },
-  { name: "a carriage return inside a field", text: `basis${T}a${T}b\rc\n` },
-  { name: "a control character in the class", text: `ba\u0001sis${T}a${T}b\n` },
-  { name: "a control character in the pattern", text: `basis${T}a\u0002b${T}b\n` },
-  { name: "a control character in the reason", text: `basis${T}a${T}b\u001fc\n` },
-  { name: "U+007F in a field", text: `basis${T}a${T}b\u007fc\n` },
-  { name: "two fields", text: `basis${T}a\n` },
-  { name: "four fields", text: `basis${T}a${T}b${T}c\n` },
-  { name: "one field", text: `basis\n` },
-  { name: "an unknown class", text: `other${T}a${T}b\n` },
-  { name: "an empty class", text: `${T}a${T}b\n` },
-  { name: "an empty pattern", text: `basis${T}${T}b\n` },
-  { name: "an empty reason", text: `basis${T}a${T}\n` },
-  { name: "a ? in the pattern", text: `${line("basis", "a?b")}\n` },
-  { name: "a [ in the pattern", text: `${line("basis", "a[b")}\n` },
-  { name: "a ] in the pattern", text: `${line("basis", "a]b")}\n` },
-  { name: "a backslash in the pattern", text: `${line("basis", "a\\b")}\n` },
-  { name: "a leading /", text: `${line("basis", "/a")}\n` },
-  { name: "a trailing /", text: `${line("basis", "a/")}\n` },
-  { name: "an empty segment", text: `${line("basis", "a//b")}\n` },
-  { name: "a . segment", text: `${line("basis", "a/./b")}\n` },
-  { name: "a . segment alone", text: `${line("basis", ".")}\n` },
-  { name: "a .. segment", text: `${line("basis", "a/../b")}\n` },
-  { name: "a .. segment at the end", text: `${line("basis", "a/..")}\n` },
-  { name: "a duplicate pattern", text: `${line("basis", "a")}\n${line("generated", "b")}\n${line("implementation", "a", "other")}\n` },
-  { name: "a NUL byte", text: `basis${T}a\u0000${T}b\n` },
-  { name: "a missing final line feed", text: `basis${T}a${T}b` },
-];
+const refused: readonly Broken[] = refusedLists.map(([name, given]) => ({ name, text: given }));
 
 const accepted: readonly Broken[] = [
   { name: "the empty list", text: "" },
@@ -401,6 +391,7 @@ const accepted: readonly Broken[] = [
   { name: "the class generated", text: `${line("generated", "out/*")}\n` },
   { name: "non-ASCII characters in a pattern and a reason", text: `${line("basis", "dé/ö", "理由")}\n` },
   { name: "a reason that starts with #", text: `${line("basis", "a", "#why")}\n` },
+  { name: "U+0085 and U+00A0 in a reason (not control characters here)", text: `${line("basis", "a", "x\u0085y\u00a0z")}\n` },
   { name: "a segment of dots that is not . or ..", text: `${line("basis", "a/.../b")}\n` },
 ];
 
@@ -430,7 +421,7 @@ describe("the reader refuses the lists that the script refuses (brief S0-2b2, 4.
   });
 
   it("has a refused list for every kind of refusal of 4.2 and at least five accepted ones", () => {
-    expect(refused.length).toBeGreaterThanOrEqual(29);
+    expect(refused.length).toBeGreaterThanOrEqual(30);
     expect(accepted.length).toBeGreaterThanOrEqual(5);
     // each list of the table is refused by the reader too
     expect(refused.filter((b) => { try { parseBasisPaths(b.text); return true; } catch { return false; } }).map((b) => b.name)).toEqual([]);

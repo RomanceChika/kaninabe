@@ -112,6 +112,11 @@ const cases: readonly Case[] = [
     given: flow([c([t(1), R], []), c([R], [b(1)]), c([s(3)], [b(1)]), c([t(4)], [b(1)]), c([s(5)], [b(1)])]),
     expected: [`basis-round ${sha8(5)}`, `basis-round ${sha8(4)}`],
   },
+  {
+    name: "two implementation commits in a row: the second is judged against the version of the first",
+    given: flow([c([t(1), R], []), c([R], [b(1)]), c([s(3), R], [b(1), basisA(H(1), FINDING)]), c([s(4)], [b(1), basisA(H(1), FINDING)])]),
+    expected: [`basis-round ${sha8(4)}`, `basis-round ${sha8(1)}`],
+  },
   // 5 basis-round on the last basis commit of the PR
   {
     name: "the PR ends with two basis commits after an implementation commit: the head clears the last",
@@ -174,7 +179,13 @@ const cases: readonly Case[] = [
   { name: "contract: an absent version at the head is not read", given: flow([c([s(1), R], null)], CONTRACT), expected: [] },
   { name: "another kind: nothing of rule 6, also without a place", given: flow([c([s(1), R], [])], { kind: "module" }), expected: [] },
   { name: "another kind with a place that is not in the table", given: flow([c([s(1), R], [])], { kind: "stopper", place: "nowhere" }), expected: [] },
+  { name: "only the record path of the facts is neutral: another file of records/ beside a source path is a mixed commit", given: flow([c([t(1), R], []), c([R], [b(1)]), c([s(3), "records/other.json"], [b(1)])]), expected: [`mixed-commit ${sha8(3)}`] },
   // order
+  {
+    name: "the findings go commit by commit, and rule 5 comes after all of them",
+    given: flow([c([t(1), R], []), c([s(2)], []), c([t(3), s(3)], [])]),
+    expected: [`basis-round ${sha8(2)}`, `mixed-commit ${sha8(3)}`, `basis-round ${sha8(1)}`],
+  },
   {
     name: "a chain that trips rules 1 to 6: commit by commit, then rule 5, then rule 6",
     given: merged(flow([c([t(1), s(1), R], []), c([s(2)], []), c([t(3)], []), c([s(4)], [])], CONTRACT), 1),
@@ -214,6 +225,12 @@ const inFiles = (value: unknown, extra: Record<string, string> = {}): Record<str
 const go = (files: Record<string, string>, file = "in.json"): { code: number; out: string[] } => {
   const f = fake(files);
   return { code: main(["basis", file], f.io), out: f.out };
+};
+/** An `Io` over the files that records what is read, in order. */
+const recording = (files: Record<string, string>): { io: Io; reads: string[] } => {
+  const reads: string[] = [];
+  const inner = fake(files);
+  return { reads, io: { read: (p) => (reads.push(p), inner.io.read(p)), out: inner.io.out } };
 };
 const GOOD = flow([c([t(1), R], []), c([R], [b(1)]), c([s(3)], [b(1)])]);
 const BAD = flow([c([t(1), R], []), c([s(2)], [])]);
@@ -267,20 +284,27 @@ describe("gate basis on the command line (brief S0-2b2, 4.3)", () => {
     const recordPath = `records/${MARKER}.json`;
     const inRecordPath = go(inFiles(flow([c([t(1), recordPath], []), c([s(2)], [])], {}, { recordPath, records: [{ path: recordPath, status: "added" }] })));
     const inRound = go(inFiles(flow([c([t(1), R], []), c([R], [{ ...b(1), [MARKER]: 1 }]), c([s(3)], [{ ...b(1), [MARKER]: 1 }])])));
-    const results = [place, value, inPath, inRecordPath, inRound];
-    expect(results.map((r) => r.code)).toEqual([1, 1, 1, 1, 1]);
+    const inId = go(inFiles(flow([c([t(1), R], []), c([s(2)], [])], { id: MARKER, unit: MARKER })));
+    const markerTest = `tools/gate/src/__tests__/${MARKER}.test.ts`;
+    const markerSource = `tools/gate/src/${MARKER}.ts`;
+    const inMixed = go(inFiles(flow([c([markerTest, markerSource, R], [])])));
+    const inRule3 = go(inFiles(flow([c([markerSource], null), c([t(2), R], [b(2)])])));
+    const inContract = go(inFiles(flow([c([markerTest, R], [])], CONTRACT)));
+    const results = [place, value, inPath, inRecordPath, inRound, inId, inMixed, inRule3, inContract];
+    expect(results.map((r) => r.code)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1]);
     expect(results.flatMap((r) => r.out.filter((l) => l.includes(MARKER)))).toEqual([]);
   });
 
-  it("exits 2 and prints no marker for an input that is not facts", () => {
-    for (const value of [`{${MARKER}`, { ...(GOOD as object), [MARKER]: 1 }, { ...(GOOD as object), head: MARKER }]) {
-      const result = go(inFiles(value), "in.json");
-      expect(result.code).toBe(2);
-      expect(result.out.join("\n")).not.toContain(MARKER);
-    }
-    const missing = go(baseFiles(), `${MARKER}.json`);
-    expect(missing.code).toBe(2);
-    expect(missing.out.join("\n")).not.toContain(MARKER);
+  it.each([
+    ["not JSON", `{${MARKER}`, "gate: could not run (the facts file is not JSON)"],
+    ["an unknown key whose name is the marker", { ...(GOOD as object), [MARKER]: 1 }, "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
+    ["a head that is the marker", { ...(GOOD as object), head: MARKER }, "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
+  ])("exits 2 with the whole line and no marker for an input that is %s", (_name, value, line) => {
+    expect(go(inFiles(value))).toEqual({ code: 2, out: [line] });
+  });
+
+  it("exits 2 with the whole line and no marker for an input file whose name is the marker and is not there", () => {
+    expect(go(baseFiles(), `${MARKER}.json`)).toEqual({ code: 2, out: ["gate: could not run (the facts file is not there)"] });
   });
 
   const files = (over: Record<string, string | undefined>, value: unknown = GOOD): Record<string, string> =>
@@ -309,19 +333,18 @@ describe("gate basis on the command line (brief S0-2b2, 4.3)", () => {
   });
 
   it("reads the input, architecture.json and basis-paths.tsv, in this order, and nothing else", () => {
-    const reads: string[] = [];
-    const inner = fake(inFiles(GOOD));
-    const io: Io = { read: (p) => (reads.push(p), inner.io.read(p)), out: inner.io.out };
-    expect(main(["basis", "in.json"], io)).toBe(0);
-    expect(reads).toEqual(["in.json", "architecture.json", "basis-paths.tsv"]);
+    const r = recording(inFiles(GOOD));
+    expect(main(["basis", "in.json"], r.io)).toBe(0);
+    expect(r.reads).toEqual(["in.json", "architecture.json", "basis-paths.tsv"]);
   });
 
-  it("stops at the first failure: a broken input is the only file read", () => {
-    const reads: string[] = [];
-    const inner = fake(inFiles("{"));
-    const io: Io = { read: (p) => (reads.push(p), inner.io.read(p)), out: inner.io.out };
-    expect(main(["basis", "in.json"], io)).toBe(2);
-    expect(reads).toEqual(["in.json"]);
+  it.each([
+    ["a broken input", inFiles("{"), ["in.json"]],
+    ["a broken architecture.json", { ...inFiles(GOOD), "architecture.json": "{" }, ["in.json", "architecture.json"]],
+  ] as const)("stops at the first failure: %s", (_name, given, expected) => {
+    const r = recording({ ...given });
+    expect(main(["basis", "in.json"], r.io)).toBe(2);
+    expect(r.reads).toEqual(expected);
   });
 
   it("gives the usage line of the commands for a command outside them", () => {

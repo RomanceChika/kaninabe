@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { factsSchema } from "../../facts.ts";
 import { main } from "../../main.ts";
 import { STANDARD_BINDINGS, fake } from "../../__tests__/support.ts";
-import { LINE_NOT_BUILT, LINE_NO_RECORD, MARKER, REPOSITORY, attempt, commitLink, line, repos, viaGit, written } from "./repo.ts";
+import { LINE_BOTH, LINE_NO_RECORD, MARKER, REPOSITORY, attempt, commitLink, line, repos, viaGit, written } from "./repo.ts";
 import type { Attempt } from "./repo.ts";
 
 const make = repos();
@@ -138,7 +138,7 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     const [t1, t2, t3] = ["a", "b", "c"].map((place) => recordText(place)) as [string, string, string];
     const [c1, c2, c3] = [repo.commit({ [P]: t1 }), repo.commit({ [P]: t2 }), repo.commit({ [P]: t3 })] as [string, string, string];
     const a = attempt(repo, b0, c3);
-    ok(a, LINE_NOT_BUILT);
+    ok(a, LINE_BOTH);
     expect(written(a)).toEqual(
       facts(b0, c3, b0, [step(c1, b0, [P], t1), step(c2, c1, [P], t2), step(c3, c2, [P], t3)], { recordPath: P, records: [{ path: P, status: "added" }] }),
     );
@@ -265,7 +265,7 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
     const b0 = repo.commit({ "base.txt": "b\n" });
     const c1 = repo.commit({ [P]: recordText(MARKER, { unit: MARKER }), [`docs/handoffs/${MARKER}.md`]: "brief\n" });
     const a = attempt(repo, b0, c1);
-    ok(a, LINE_NOT_BUILT);
+    ok(a, LINE_BOTH);
     expect(a.out.join("\n")).not.toContain(MARKER);
     expect(briefOf(a)).toEqual({ sha256: sha256(Buffer.from("brief\n")) });
   });

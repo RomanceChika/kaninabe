@@ -2,9 +2,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { baseFiles, fake, STANDARD_BINDINGS } from "../../__tests__/support.ts";
+import { REASONS } from "../reasons.ts";
 import { scopeInputSchema } from "../../input.ts";
 import { main } from "../../main.ts";
-import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, args, attempt, line, recordFile, recordPr, recording, repos, scopeOf, written } from "./repo.ts";
+import { LINE_BOTH, failingScopeWrite, LINE_NO_RECORD, MARKER, RECORD, args, attempt, line, recordFile, recordPr, reasonLine, recording, repos, scopeOf, written } from "./repo.ts";
 
 const make = repos();
 const LINK = "https://github.com/owner/name/pull/7#issuecomment-10";
@@ -54,9 +55,9 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
   it("makes no output directory when scope.json cannot be written: the facts are not published alone", () => {
     const repo = make();
     const [b, h] = recordPr(repo, { "src/f.ts": "x\n" });
-    const a = attempt(repo, b, h, { sys: (real) => ({ ...real, write: (target, text) => (target.endsWith("scope.json") ? (() => { throw new Error("disk full"); })() : real.write(target, text)) }) });
+    const a = attempt(repo, b, h, { sys: failingScopeWrite });
     expect(a.code).toBe(2);
-    expect(a.out).toEqual(["gate: could not run (the output could not be written)"]);
+    expect(a.out).toEqual([reasonLine(REASONS.outWrite)]);
     expect(readdirSync(repo.outs)).toEqual([]);
   });
 

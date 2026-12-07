@@ -182,3 +182,12 @@ export const recordPr = (repo: Repo, files: Files = {}, before: Files = {}, over
 
 /** The `scope.json` that a successful run wrote. */
 export const scopeOf = (a: Attempt): Record<string, unknown> => JSON.parse(readFileSync(path.join(a.dest, "scope.json"), "utf8")) as Record<string, unknown>;
+
+/** A real interface whose write of `scope.json` fails (the write of `facts.json` goes through). */
+export const failingScopeWrite = (real: Sys): Sys => ({
+  ...real,
+  write: (target, text) => {
+    if (target.endsWith("scope.json")) throw new Error("disk full");
+    real.write(target, text);
+  },
+});

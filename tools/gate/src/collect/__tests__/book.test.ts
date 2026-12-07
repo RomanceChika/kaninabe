@@ -118,18 +118,26 @@ describe("the sections of the book that a PR changes (brief S0-2b3b, 4.3)", () =
     expect(run(`${exact("b")}x`)).toEqual([-1]);
   });
 
-  it("is answered with a finding by `gate pr-scope` for -1, and with no declared section for the empty list (a module PR)", () => {
-    const answer = (head: string, mode: boolean): string[] => {
-      const repo = make();
-      const [b] = recordPr(repo, {}, { [BOOK]: BOOK0 }, { kind: "module", place: "expr" });
-      if (mode) chmodSync(path.join(repo.dir, BOOK), 0o755);
-      const h = repo.commit(mode ? { "compiler/expr/src/x.ts": "x\n" } : { [BOOK]: head });
-      const f = fake({ ...baseFiles(), "scope.json": JSON.stringify(scopeOf(attempt(repo, b, h))) });
-      expect(main(["pr-scope", "scope.json"], f.io)).toBe(1);
-      return f.out;
-    };
-    expect(answer(`Q\n\n${UNIT0}${UNIT1}${UNIT2}`, false).some((l) => l.startsWith(`book-section ${BOOK}#-1:`))).toBe(true);
-    expect(answer("", true).some((l) => l.startsWith(`book-section ${BOOK}: the book changed but no section is declared`))).toBe(true);
+  /** The output lines of `gate pr-scope` for a module PR whose last commit is `change`; the base holds the book and the record is in the PR. */
+  const prScopeLines = (change: (repo: ReturnType<typeof make>) => string): string[] => {
+    const repo = make();
+    const [b] = recordPr(repo, {}, { [BOOK]: BOOK0 }, { kind: "module", place: "expr" });
+    const f = fake({ ...baseFiles(), "scope.json": JSON.stringify(scopeOf(attempt(repo, b, change(repo)))) });
+    expect(main(["pr-scope", "scope.json"], f.io)).toBe(1);
+    return f.out;
+  };
+
+  it("is answered with a finding by `gate pr-scope` for -1 (a module PR)", () => {
+    const lines = prScopeLines((repo) => repo.commit({ [BOOK]: `Q\n\n${UNIT0}${UNIT1}${UNIT2}` }));
+    expect(lines.some((l) => l.startsWith(`book-section ${BOOK}#-1:`))).toBe(true);
+  });
+
+  it("is answered with `no section is declared` by `gate pr-scope` for the empty list (a module PR)", () => {
+    const lines = prScopeLines((repo) => {
+      chmodSync(path.join(repo.dir, BOOK), 0o755);
+      return repo.commit({ "compiler/expr/src/x.ts": "x\n" });
+    });
+    expect(lines.some((l) => l.startsWith(`book-section ${BOOK}: the book changed but no section is declared`))).toBe(true);
   });
 
   it("prints nothing of the book or of a file name of the PR", () => {

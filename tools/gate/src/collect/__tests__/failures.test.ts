@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { outputText, scopeText } from "../collect.ts";
 import { REASONS } from "../reasons.ts";
 import type { Sys } from "../sys.ts";
-import { MARKER, RECORD, args, attempt, commitLink, done, edited, gitIn, line, reasonLine, recordFile, recordPr, repos, viaGit } from "./repo.ts";
+import { MARKER, RECORD, args, attempt, commitLink, done, edited, failingScopeWrite, gitIn, line, reasonLine, recordFile, recordPr, repos, viaGit } from "./repo.ts";
 import type { Attempt, Repo } from "./repo.ts";
 
 const make = repos();
@@ -311,7 +311,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     }),
   ],
   outWrite: [
-    () => history(oneRecord, { sys: (real: Sys) => ({ ...real, write: (target: string, text: string) => (target.endsWith("scope.json") ? (() => { throw new Error("disk full"); })() : real.write(target, text)) }) }),
+    () => history(oneRecord, { sys: failingScopeWrite }),
     () => go({ sys: (real: Sys) => ({ ...real, write: () => { throw new Error("disk full"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, makeTemp: () => { throw new Error("no space"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) }),

@@ -139,9 +139,11 @@ jobs:
         shell: bash
         run: |
           node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-legal/input.json > "$RUNNER_TEMP/legal.out"
-          grep -qx 'gate pr-scope: green' "$RUNNER_TEMP/legal.out"
+          cat "$RUNNER_TEMP/legal.out"
+          test "$(cat "$RUNNER_TEMP/legal.out")" = 'gate pr-scope: green'
           rc=0
           node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-illegal/input.json > "$RUNNER_TEMP/illegal.out" || rc=$?
+          cat "$RUNNER_TEMP/illegal.out"
           test "$rc" = 1
           grep -q 'packages/runtime/src/index.ts' "$RUNNER_TEMP/illegal.out"
 

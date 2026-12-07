@@ -268,7 +268,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
       () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(rawOf(SHA, id, "M")) : undefined)) }),
     ]),
     ...["R", "C", "U", "X", "m"].map((letter) => () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(rawOf(SHA, SHA, letter)) : undefined)) })),
-    ...["R", "C", "U", "X", "m"].map((letter) => () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done(`${letter}\0records/x\0`) : undefined)) })),
+    ...["R", "C", "U", "X", "m", "constructor", "toString", "__proto__"].map((letter) => () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done(`${letter}\0records/x\0`) : undefined)) })),
     () => history(oneRecord, { sys: viaGit((a) => (args("ls-tree")(a) ? done(`100644 blob ${SHA}\t\0`) : undefined)) }),
     () =>
       history(linear(1), {

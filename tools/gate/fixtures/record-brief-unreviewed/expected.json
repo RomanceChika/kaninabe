@@ -1,0 +1,7 @@
+{
+  "command": "review-record",
+  "exit": 1,
+  "findings": [
+    { "rule": "brief-round", "path": "reviewer-a" }
+  ]
+}

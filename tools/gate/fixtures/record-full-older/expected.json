@@ -1,0 +1,9 @@
+{
+  "command": "review-record",
+  "exit": 1,
+  "findings": [
+    { "rule": "full-round", "path": "reviewer-a" },
+    { "rule": "full-round", "path": "reviewer-b" },
+    { "rule": "intent-round", "path": "reviewer-b" }
+  ]
+}

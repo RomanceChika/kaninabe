@@ -1,0 +1,9 @@
+implementer:
+  service: "service-one"
+  model: "model-one"
+reviewer-a:
+  service: "service-one"
+  model: "model-one"
+reviewer-b:
+  service: "service-two"
+  model: "model-three"

@@ -1,25 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   architectureSchema,
-  basisRecordSchema,
   datesSchema,
   gateSchema,
-  reviewRecordSchema,
   treeSchema,
 } from "../schemas.ts";
 import { readRootJson as readJson } from "./read-root.ts";
-
-const A = "a".repeat(40);
-const B = "b".repeat(40);
-const link = (n: number, id: number): string => `https://github.com/OWNER/REPO/pull/${n}#issuecomment-${id}`;
-
-const basis = {
-  first: A,
-  prev: [] as string[],
-  basis: B,
-  "reviewer-a": { sha: B, link: link(5, 11) },
-  "reviewer-b": { sha: B, link: link(5, 12) },
-};
 
 const dates = {
   start: "2026-12-09",
@@ -48,42 +34,6 @@ describe("architecture sources", () => {
     const tree = treeSchema.parse(readJson("arch/v3/module-tree.json"));
     const first = { ...tree.modules[0], visibility: "secret" };
     expect(treeSchema.safeParse({ ...tree, modules: [first] }).success).toBe(false);
-  });
-});
-
-describe("review record", () => {
-  it("accepts two full lowercase shas", () => {
-    expect(reviewRecordSchema.safeParse({ "reviewer-a": A, "reviewer-b": B }).success).toBe(true);
-  });
-
-  it.each([
-    ["a short sha", { "reviewer-a": "abc", "reviewer-b": B }],
-    ["an upper case sha", { "reviewer-a": "A".repeat(40), "reviewer-b": B }],
-    ["a missing second reviewer line", { "reviewer-a": A }],
-    ["an extra line", { "reviewer-a": A, "reviewer-b": B, "reviewer-c": A }],
-  ])("refuses %s", (_label, value) => {
-    expect(reviewRecordSchema.safeParse(value).success).toBe(false);
-  });
-});
-
-describe("basis record", () => {
-  it("accepts the complete form", () => {
-    expect(basisRecordSchema.safeParse(basis).success).toBe(true);
-  });
-
-  it("accepts a record with basis-prev lines after basis-first", () => {
-    expect(basisRecordSchema.safeParse({ ...basis, prev: [A] }).success).toBe(true);
-  });
-
-  it.each([
-    ["an answer for another commit", { ...basis, "reviewer-a": { sha: A, link: link(5, 11) } }],
-    ["two answers in one comment", { ...basis, "reviewer-b": { sha: B, link: link(5, 11) } }],
-    ["basis-prev without basis-first", { ...basis, first: undefined, prev: [A] }],
-    ["a link with a leading zero in the pull request", { ...basis, "reviewer-a": { sha: B, link: link(5, 11).replace("pull/5", "pull/05") } }],
-    ["a link with something after the id", { ...basis, "reviewer-a": { sha: B, link: `${link(5, 11)}x` } }],
-    ["a link to another host", { ...basis, "reviewer-a": { sha: B, link: link(5, 11).replace("github.com", "example.com") } }],
-  ])("refuses %s", (_label, value) => {
-    expect(basisRecordSchema.safeParse(value).success).toBe(false);
   });
 });
 

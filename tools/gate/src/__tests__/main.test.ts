@@ -1,9 +1,9 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { main } from "../main.ts";
 import type { Io } from "../main.ts";
-import { baseFiles, fake } from "./support.ts";
+import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
 
 const tables = baseFiles;
 const withInput = (value: unknown): Record<string, string> => ({ ...tables(), "in.json": JSON.stringify(value) });
@@ -43,7 +43,7 @@ describe("gate command line (brief S0-2a, 3)", () => {
   ])("exits 2 with the usage on %s", (_name, args, files) => {
     const f = fake(files);
     expect(main(args, f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate freeze <input.json> | gate pr-scope <input.json>"]);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record> <input.json>"]);
   });
 
   it.each([
@@ -124,9 +124,11 @@ describe("the recorded fixtures through the command line", () => {
   const dir = new URL("../../fixtures/", import.meta.url);
   const names = readdirSync(dir).sort();
 
-  it("has the two ST-22 fixtures, the two replays of real PRs and the five fixtures of ST-29", () => {
+  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29 and the nine of S0-2b1", () => {
     expect(names).toEqual([
       "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
+      "record-brief-edited", "record-brief-unreviewed", "record-clear", "record-diff-only", "record-foreign", "record-full-older",
+      "record-header-changed", "record-rebuilt", "record-same-model",
       "replay-s0-0", "replay-s0-1a", "rider-book-other", "rider-book-own",
     ]);
   });
@@ -138,7 +140,8 @@ describe("the recorded fixtures through the command line", () => {
       exit: number;
       findings: { rule: string; path: string }[];
     };
-    const f = fake({ ...tables(), [`${path}/input.json`]: readRoot(`${path}/input.json`) });
+    const own = existsSync(new URL(`${name}/bindings.yaml`, dir)) ? readRoot(`${path}/bindings.yaml`) : STANDARD_BINDINGS;
+    const f = fake({ ...tables(), [`${path}/input.json`]: readRoot(`${path}/input.json`), "bindings.yaml": own });
     expect(main([expected.command, `${path}/input.json`], f.io)).toBe(expected.exit);
     const lines = f.out.slice(0, -1).map((l) => l.slice(0, l.indexOf(":")));
     expect(lines).toEqual(expected.findings.map((x) => `${x.rule} ${x.path}`));

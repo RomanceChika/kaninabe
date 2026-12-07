@@ -18,7 +18,7 @@ describe("cli", () => {
     });
     process.argv = ["node", "cli.ts", "unknown"];
     await import("../cli.ts");
-    expect(lines).toEqual(["usage: gate freeze <input.json> | gate pr-scope <input.json>\n"]);
+    expect(lines).toEqual(["usage: gate <freeze|pr-scope|review-record> <input.json>\n"]);
     expect(process.exitCode).toBe(2);
   });
 });

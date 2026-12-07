@@ -91,3 +91,99 @@ export const baseFiles = (): Record<string, string> => ({
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
 });
+
+// ---- the review record: builders of facts, records and rounds (brief S0-2b1). Plain data only; no module of the unit is imported. ----
+
+export type Raw = Record<string, unknown>;
+
+/** A made-up commit sha: the number first, so that the first 8 characters tell commits apart. */
+export const H = (n: number): string => `${n.toString(16).padStart(8, "0")}${"0".repeat(32)}`;
+export const BRIEF = "e".repeat(64);
+export const OLD_BRIEF = "d".repeat(64);
+export const REPO = "owner/name";
+const PR_NUMBER = 80;
+export const RECORD_PATH = "records/ST-99.json";
+export const MERGE_BASE = H(900);
+export const MARKER = "ZZMARKERZZ";
+
+export const answerLink = (id: number, kind = "pull", repo = REPO, pr = PR_NUMBER): string =>
+  `https://github.com/${repo}/${kind}/${pr}#issuecomment-${id}`;
+
+/** One round: `causes` given means `findings`. */
+export const rd = (scope: string, role: string, fields: Raw = {}, causes?: Raw): Raw => ({
+  scope,
+  role,
+  ...fields,
+  ...(causes === undefined ? { verdict: "clear" } : { verdict: "findings", causes }),
+});
+export const briefA = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer-a", { brief: text }, causes);
+export const briefB = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer-b", { brief: text }, causes);
+export const basisA = (commit: string, causes?: Raw): Raw => rd("basis", "reviewer-a", { commit }, causes);
+export const diffA = (commit: string, since: string, causes?: Raw): Raw => rd("diff", "reviewer-a", { commit, since }, causes);
+export const fullA = (commit: string, causes?: Raw): Raw => rd("full", "reviewer-a", { commit }, causes);
+export const fullB = (commit: string, id: number, causes?: Raw): Raw => rd("full", "reviewer-b", { commit, answer: answerLink(id) }, causes);
+export const intentB = (commit: string, id: number, causes?: Raw): Raw => rd("intent", "reviewer-b", { commit, answer: answerLink(id) }, causes);
+export const FINDING: Raw = { "test-gap": 1 };
+
+/** A record file: the header of a stopper PR with a unit, unless a case changes it (an `undefined` value drops the key). */
+export const rec = (rounds: readonly Raw[], header: Raw = {}): Raw => ({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", ...header, rounds });
+
+/** What one commit changes and the text of the record file as of that commit (an object is written as JSON; `null` is no file). */
+export interface Step {
+  readonly paths: readonly string[];
+  readonly record: unknown;
+}
+const textOf = (record: unknown): string | null => (record === null ? null : typeof record === "string" ? record : JSON.stringify(record));
+
+/** The facts of a chain of commits (oldest first), parents made from the order; `over` replaces any key. */
+export const facts = (steps: readonly Step[], over: Raw = {}): Raw => ({
+  base: H(901),
+  head: H(steps.length),
+  mergeBase: MERGE_BASE,
+  repository: REPO,
+  pr: PR_NUMBER,
+  recordPath: RECORD_PATH,
+  records: [{ path: RECORD_PATH, status: "added" }],
+  commits: steps.map((s, i) => ({ sha: H(i + 1), parents: [i === 0 ? MERGE_BASE : H(i)], paths: s.paths, record: textOf(s.record) })),
+  brief: { sha256: BRIEF },
+  ...over,
+});
+
+/** Two source commits that carry the same record (the first one adds it): the reviewed point is commit 2. */
+export const plain = (record: readonly Raw[] | string, options: { header?: Raw; over?: Raw; path?: string } = {}): Raw => {
+  const path = options.path ?? RECORD_PATH;
+  const text = typeof record === "string" ? record : rec(record, options.header);
+  const steps = Array.from({ length: 2 }, (_, i) => ({ paths: i === 0 ? ["tools/gate/src/c1.ts", path] : [`tools/gate/src/c${i + 1}.ts`], record: text }));
+  return facts(steps, { recordPath: path, records: [{ path, status: "added" }], ...options.over });
+};
+
+/** The rounds that make `plain(…)` green (the head is commit 2). */
+export const green = (commit = 2): Raw[] => [briefA(), briefB(), basisA(H(1)), fullA(H(commit)), fullB(H(commit), 10), intentB(H(commit), 11)];
+
+/** The chain of the fixture `record-clear`: tests + record, record only, source, record only, record only. `at` is the commit the full and intent rounds name. */
+export const clearSteps = (at = 3): Step[] => {
+  const r2 = [briefA(), briefB(), basisA(H(1))];
+  const r4 = [...r2, fullA(H(at))];
+  const r5 = [...r4, fullB(H(at), 10), intentB(H(at), 11)];
+  return [
+    { paths: ["tools/gate/src/__tests__/a.test.ts", RECORD_PATH], record: rec([briefA(), briefB()]) },
+    { paths: [RECORD_PATH], record: rec(r2) },
+    { paths: ["tools/gate/src/a.ts"], record: rec(r2) },
+    { paths: [RECORD_PATH], record: rec(r4) },
+    { paths: [RECORD_PATH], record: rec(r5) },
+  ];
+};
+
+/** The `bindings.yaml` that every review-record case reads unless it brings its own: three roles, three models, the external reviewer on another service. */
+export const STANDARD_BINDINGS = [
+  "implementer:",
+  '  service: "service-one"',
+  '  model: "model-one"',
+  "reviewer-a:",
+  '  service: "service-one"',
+  '  model: "model-two"',
+  "reviewer-b:",
+  '  service: "service-two"',
+  '  model: "model-three"',
+  "",
+].join("\n");

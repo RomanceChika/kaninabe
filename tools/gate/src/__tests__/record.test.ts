@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { KINDS } from "../input.ts";
+import { CAUSES, answerParts, recordSchema } from "../record.ts";
+import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, rd, rec } from "./support.ts";
+import type { Raw } from "./support.ts";
+
+const REPO_FOR_TEST = "owner/name";
+const ok = (value: unknown): boolean => recordSchema.safeParse(value).success;
+const withRound = (round: Raw): Raw => rec([round]);
+const everyScope: Raw[] = [
+  briefA(), briefB(OLD_BRIEF, FINDING), rd("brief", "reviewer-b", { brief: OLD_BRIEF, answer: answerLink(5, "issues") }),
+  rd("question", "implementer", { brief: OLD_BRIEF }, { "brief-gap": 1 }),
+  basisA(H(1)), diffA(H(2), H(1), { "implementation-defect": 2 }), fullA(H(2)), fullB(H(2), 10), intentB(H(2), 11),
+];
+
+describe("the record (brief S0-2b1, 4.1)", () => {
+  it("accepts a record with every scope, and an empty list of rounds", () => {
+    expect(ok(rec(everyScope))).toBe(true);
+    expect(ok(rec([]))).toBe(true);
+  });
+
+  it("has the 11 causes in the order of the brief", () => {
+    expect(CAUSES).toEqual([
+      "withdrawn", "external", "rule-changed", "rule-undecided", "design-error", "failure-path", "brief-gap", "process", "test-gap",
+      "implementation-defect", "code-rule",
+    ]);
+  });
+
+  it("takes its kinds from the one list of input.ts, and unit and place are optional", () => {
+    for (const kind of KINDS) expect(ok(rec([], { kind }))).toBe(true);
+    expect(ok(rec([], { kind: "feature" }))).toBe(false);
+    expect(ok(rec([], { unit: undefined, place: undefined }))).toBe(true);
+    expect(ok(rec([], { place: "tools/gate" }))).toBe(true);
+    expect(ok(rec([], { place: "" }))).toBe(false);
+  });
+
+  it.each([
+    ["a record number other than 1", { record: 2 }],
+    ["an id that starts with a dash", { id: "-A" }],
+    ["an id with a dot", { id: "A.1" }],
+    ["an empty id", { id: "" }],
+    ["a unit with a slash", { unit: "A/1" }],
+    ["an unknown key in the header", { extra: 1 }],
+  ])("refuses %s", (_name, header) => {
+    expect(ok(rec([], header))).toBe(false);
+  });
+
+  it("refuses a record with a missing key and a non-array of rounds", () => {
+    expect(ok({ record: 1, id: "A", kind: "docs" })).toBe(false);
+    expect(ok({ record: 1, id: "A", kind: "docs", rounds: {} })).toBe(false);
+  });
+
+  it.each([
+    ["brief", "implementer", { brief: OLD_BRIEF }],
+    ["brief", "owner", { brief: OLD_BRIEF }],
+    ["question", "reviewer-a", { brief: OLD_BRIEF }],
+    ["basis", "reviewer-b", { commit: H(1) }],
+    ["diff", "reviewer-b", { commit: H(1), since: H(2) }],
+    ["full", "implementer", { commit: H(1) }],
+    ["intent", "reviewer-a", { commit: H(1), answer: answerLink(1) }],
+  ])("refuses a %s round of the role %s", (scope, role, fields) => {
+    expect(ok(withRound(rd(scope, role, fields)))).toBe(false);
+  });
+
+  it.each([
+    ["a brief round without brief", rd("brief", "reviewer-a")],
+    ["a brief round with a commit", rd("brief", "reviewer-a", { brief: OLD_BRIEF, commit: H(1) })],
+    ["a question round with an answer", rd("question", "implementer", { brief: OLD_BRIEF, answer: answerLink(1) })],
+    ["a question round without brief", rd("question", "implementer")],
+    ["a diff round with an answer", rd("diff", "reviewer-a", { commit: H(1), since: H(2), answer: answerLink(1) })],
+    ["an intent round with since", rd("intent", "reviewer-b", { commit: H(1), since: H(2), answer: answerLink(1) })],
+    ["a full round without commit", rd("full", "reviewer-a")],
+    ["a basis round without commit", rd("basis", "reviewer-a")],
+    ["a basis round with since", rd("basis", "reviewer-a", { commit: H(1), since: H(2) })],
+    ["a diff round without since", rd("diff", "reviewer-a", { commit: H(1) })],
+    ["a diff round without commit", rd("diff", "reviewer-a", { since: H(1) })],
+    ["a full round of the first reviewer with an answer", rd("full", "reviewer-a", { commit: H(1), answer: answerLink(1) })],
+    ["a full round of the second reviewer without an answer", rd("full", "reviewer-b", { commit: H(1) })],
+    ["an intent round without an answer", rd("intent", "reviewer-b", { commit: H(1) })],
+    ["an unknown scope", rd("late", "reviewer-a", { commit: H(1) })],
+    ["an unknown key in a round", { ...fullA(H(1)), extra: 1 }],
+    ["a commit that is short", basisA("abc")],
+    ["a commit in upper case", basisA("A".repeat(40))],
+    ["a brief text of 40 digits", briefA("a".repeat(40))],
+  ])("refuses %s", (_name, round) => {
+    expect(ok(withRound(round))).toBe(false);
+  });
+
+  it("takes causes only with findings, and then at least one", () => {
+    expect(ok(withRound(rd("full", "reviewer-a", { commit: H(1) }, { code: 1 })))).toBe(false);
+    expect(ok(withRound({ ...fullA(H(1)), causes: { "test-gap": 1 } }))).toBe(false);
+    expect(ok(withRound({ ...rd("full", "reviewer-a", { commit: H(1) }), verdict: "findings" }))).toBe(false);
+    expect(ok(withRound(rd("full", "reviewer-a", { commit: H(1) }, {})))).toBe(false);
+    expect(ok(withRound(rd("full", "reviewer-a", { commit: H(1) }, { "test-gap": 2, "code-rule": 1 })))).toBe(true);
+    expect(ok(withRound({ ...fullA(H(1)), verdict: "approved" }))).toBe(false);
+  });
+
+  it.each([[0], [-1], [1.5], ["1"]])("refuses the count %s of a cause", (count) => {
+    expect(ok(withRound(fullA(H(1), { "test-gap": count })))).toBe(false);
+  });
+
+  it("refuses a cause that is not on the list", () => {
+    expect(ok(withRound(fullA(H(1), { sloppy: 1 })))).toBe(false);
+  });
+
+  it.each([
+    ["a full round answer of this form", fullB(H(1), 7), true],
+    ["an answer on issues in a full round", rd("full", "reviewer-b", { commit: H(1), answer: answerLink(7, "issues") }), false],
+    ["an answer on issues in an intent round", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7, "issues") }), false],
+    ["a brief answer on pull", rd("brief", "reviewer-b", { brief: OLD_BRIEF, answer: answerLink(7) }), true],
+    ["a brief answer on issues", rd("brief", "reviewer-a", { brief: OLD_BRIEF, answer: answerLink(7, "issues") }), true],
+    ["a brief answer on commit", rd("brief", "reviewer-a", { brief: OLD_BRIEF, answer: answerLink(7, "commit") }), false],
+    ["an owner and a name with . _ -", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7, "pull", "o.w_n-1/n.a_m-e") }), true],
+    ["a comment id with a leading zero", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7).replace("-7", "-07") }), false],
+    ["a number with a leading zero", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7).replace("pull/80", "pull/080") }), false],
+    ["a zero number", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7, "pull", REPO_FOR_TEST, 0) }), false],
+    ["a zero comment id", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(0) }), false],
+    ["http", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7).replace("https", "http") }), false],
+    ["another host", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7).replace("github.com", "example.com") }), false],
+    ["a space in the owner", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7, "pull", "o w/n") }), false],
+    ["something after the id", rd("intent", "reviewer-b", { commit: H(1), answer: `${answerLink(7)}x` }), false],
+    ["a path after the name", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(7, "pull", "o/n/x") }), false],
+  ])("answer: %s", (_name, round, accepted) => {
+    expect(ok(withRound(round))).toBe(accepted);
+  });
+
+  it("splits an answer into owner, name, number and comment id", () => {
+    expect(answerParts("https://github.com/O.w/N-m/pull/7#issuecomment-12345678901234567890")).toEqual({ owner: "O.w", name: "N-m", number: "7", id: 12345678901234567890n });
+  });
+});

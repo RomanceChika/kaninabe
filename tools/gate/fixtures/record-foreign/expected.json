@@ -1,0 +1,8 @@
+{
+  "command": "review-record",
+  "exit": 1,
+  "findings": [
+    { "rule": "record-count", "path": "(pr)" },
+    { "rule": "record-count", "path": "00000003" }
+  ]
+}

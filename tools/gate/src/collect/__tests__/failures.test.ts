@@ -202,15 +202,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
         return [d1, repo.git("rev-parse", "HEAD")];
       }),
   ],
-  tooManyCommits: [
-    () =>
-      history(linear(1), {
-        sys: viaGit((a) => {
-          if (args("rev-list", "--parents")(a)) return done(Array.from({ length: 501 }, () => `${SHA} ${SHA}\n`).join(""));
-          return args("rev-list", "--count", "--first-parent")(a) ? done("501\n") : undefined;
-        }),
-      }),
-  ],
+  tooManyCommits: [() => history(linear(1), { sys: viaGit((a) => (args("rev-list", "--count", "--first-parent")(a) ? done("501\n") : undefined)) })],
   recordsTooBig: [() => history(many(65))],
   pathsTooBig: [
     () => {
@@ -245,6 +237,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: edited(args("--name-only"), (out) => out.subarray(0, -1)) }),
     () => history(linear(1), { sys: edited(args("--name-only"), (out) => Buffer.concat([out, Buffer.from("extra.txt\0")])) }),
     () => history(linear(2), { sys: viaGit((a) => (args("rev-list", "--count", "--first-parent")(a) ? done("9\n") : undefined)) }),
+    () => history(linear(2), { sys: viaGit((a) => (args("rev-list", "--count", "--first-parent")(a) ? done("500\n") : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done("not-a-sha\n") : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("", 3) : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("ls-tree")(a) ? done("garbage\0") : undefined)) }),
@@ -257,6 +250,8 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: viaGit((a) => (args("--name-only")(a) ? done("\0") : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(`:100644 100644 ${SHA} ${SHA} M\0\0`) : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0\0") : undefined)) }),
+    // the metadata field of a --raw entry is not in its form, though the number of fields is right
+    () => history(linear(1), { sys: edited(args("--raw"), (out) => out.toString().replace(/^:[0-7]{6} [0-7]{6}/, ":xxxxxx yyyyyy")) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("ls-tree")(a) ? done(`100644 blob ${SHA}\t\0`) : undefined)) }),
     () =>
       history(linear(1), {
@@ -359,6 +354,17 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     failed(attempt(repo, b, h, { sys: (real) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) }));
     expect(listing(repo)).toEqual(["out"]);
     expect(readdirSync(path.join(repo.outs, "out"))).toEqual(["x"]);
+  });
+
+  it("does not ask for the list of commits when the count is above 500", () => {
+    const { repo, b, h } = short();
+    const asked: string[][] = [];
+    const spy = viaGit((a) => {
+      if (a.includes("--parents")) asked.push([...a]);
+      return args("rev-list", "--count", "--first-parent")(a) ? done("501\n") : undefined;
+    });
+    expect(attempt(repo, b, h, { sys: spy }).out).toEqual([reasonLine(REASONS.tooManyCommits)]);
+    expect(asked).toEqual([]);
   });
 
   it("asks the size of every version before it reads the content of any (record and brief)", () => {

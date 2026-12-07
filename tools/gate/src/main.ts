@@ -5,6 +5,7 @@ import type { Finding } from "./finding.ts";
 import { freeze } from "./freeze.ts";
 import { headingsOf } from "./headings.ts";
 import { scopeInputSchema } from "./input.ts";
+import { judgeOf } from "./judges.ts";
 import { prScope } from "./pr-scope.ts";
 import { riderPathsSchema } from "./riders.ts";
 import { ZodError } from "zod";
@@ -37,6 +38,7 @@ const jsonOf = (io: Io, path: string): unknown => {
 const findingsOf = (command: "freeze" | "pr-scope", file: string, io: Io): Finding[] => {
   const architecture = architectureSchema.parse(jsonOf(io, "architecture.json"));
   const input = scopeInputSchema.parse(jsonOf(io, file));
+  judgeOf(input.kind, input.place, architecture); // the input contract is common: a module or contract kind needs a place of the table
   if (command === "freeze") return freeze(input, architecture);
   const riders = riderPathsSchema.parse(jsonOf(io, RIDERS));
   return prScope(input, architecture, headingsOf(readBook(need(io, BOOK))), riders);

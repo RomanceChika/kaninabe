@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { outputText } from "../collect.ts";
 import { REASONS } from "../reasons.ts";
 import type { Sys } from "../sys.ts";
 import { MARKER, attempt, done, gitIn, line, reasonLine, repos, viaGit } from "./repo.ts";
@@ -251,7 +252,11 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0") : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("many\n") : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done("") : undefined)) }),
-    () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done(`${SHA}\n${SHA}`) : undefined)) }),
+    () => history(linear(1), { sys: edited(args("merge-base", "--all"), (out) => Buffer.concat([out, out]).subarray(0, -1)) }),
+    // an empty path in any listing is not in the form
+    () => history(linear(1), { sys: viaGit((a) => (args("--name-only")(a) ? done("\0") : undefined)) }),
+    () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(`:100644 100644 ${SHA} ${SHA} M\0\0`) : undefined)) }),
+    () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0\0") : undefined)) }),
     () =>
       history(linear(1), {
         sys: edited(args("--show-toplevel"), (out) => out.toString().split("\n").map((l, i) => (i === 1 ? "/nonexistent-git-dir" : l)).join("\n")),
@@ -263,14 +268,15 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => go({ sys: (real: Sys) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) }),
   ],
   invalidOutput: [
-    // an empty path passes the forms of the listings and is stopped by the schema of the facts
-    () =>
-      history(linear(1), {
-        sys: viaGit((a) => {
-          if (args("--name-only")(a)) return done("\0");
-          return args("--raw")(a) ? done(`:100644 100644 ${SHA} ${SHA} M\0\0`) : undefined;
-        }),
-      }),
+    // a defect of collect, not an answer of git: the function that checks an output is given an object that does not fit
+    () => {
+      try {
+        outputText({});
+      } catch (error) {
+        return { code: 2, out: [reasonLine((error as Error).message)], dest: "" };
+      }
+      return { code: 0, out: [], dest: "" };
+    },
   ],
 };
 

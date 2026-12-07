@@ -116,6 +116,12 @@ describe("basisClass: how a path is classed (brief S0-2b2, 4.2)", () => {
     expect(classOf(text(line("generated", "*")), "any/path")).toBe("generated");
   });
 
+  it("lets a part of a pattern be used once: a*b*b*c needs two b between a and c", () => {
+    const given = text(line("implementation", "a*b*b*c"));
+    expect(classOf(given, "abc")).toBe("basis");
+    expect(classOf(given, "abbc")).toBe("implementation");
+  });
+
   it("takes the parts of a pattern in order, and the first occurrence is enough", () => {
     const given = text(line("implementation", "a*b*c"));
     expect(classOf(given, "abbbc")).toBe("implementation");

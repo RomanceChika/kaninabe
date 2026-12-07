@@ -5,7 +5,7 @@ import type { Io } from "../main.ts";
 import { basisRuleIds, basisRules } from "../basis.ts";
 import { factsSchema } from "../facts.ts";
 import { main } from "../main.ts";
-import { H, MARKER, RECORD_PATH, FINDING, architecture, baseFiles, basisA, brief, briefA, facts, fake, rec } from "./support.ts";
+import { H, MARKER, RECORD_PATH, FINDING, architecture, baseFiles, basisA, brief, briefA, facts, fake, fullA, rec } from "./support.ts";
 import type { Raw } from "./support.ts";
 
 const REAL = readRoot("basis-paths.tsv");
@@ -93,6 +93,8 @@ const cases: readonly Case[] = [
   { name: "the version holds a round on a commit that is not in the chain only", given: flow([c([t(1), R], [basisA(H(77))]), c([s(2)], [basisA(H(77))])]), expected: TWO_RED },
   { name: "the last round on the basis is findings after a clear one", given: flow([c([t(1), R], [b(1), basisA(H(1), FINDING)]), c([s(2)], [b(1), basisA(H(1), FINDING)])]), expected: TWO_RED },
   { name: "the last round on the basis is clear after findings", given: flow([c([t(1), R], [basisA(H(1), FINDING), b(1)]), c([s(2)], [basisA(H(1), FINDING), b(1)])]), expected: [] },
+  { name: "a clear round of another scope on the basis does not clear it", given: flow([c([t(1), R], [fullA(H(1))]), c([s(2)], [fullA(H(1))])]), expected: TWO_RED },
+  { name: "a later round of another scope with findings does not undo a clear basis round", given: flow([c([t(1), R], [b(1), fullA(H(1), FINDING)]), c([s(2)], [b(1), fullA(H(1), FINDING)])]), expected: [] },
   { name: "the round entered two commits before the implementation commit", given: flow([c([t(1), R], []), c([R], [b(1)]), c([R], [b(1)]), c([s(4)], [b(1)])]), expected: [] },
   { name: "two implementation commits in a row, the round in the parent of both", given: flow([c([t(1), R], []), c([R], [b(1)]), c([s(3)], [b(1)]), c([s(4)], [b(1)])]), expected: [] },
   {
@@ -227,10 +229,10 @@ const go = (files: Record<string, string>, file = "in.json"): { code: number; ou
   return { code: main(["basis", file], f.io), out: f.out };
 };
 /** An `Io` over the files that records what is read, in order. */
-const recording = (files: Record<string, string>): { io: Io; reads: string[] } => {
+const recording = (files: Record<string, string>): { io: Io; reads: string[]; out: string[] } => {
   const reads: string[] = [];
   const inner = fake(files);
-  return { reads, io: { read: (p) => (reads.push(p), inner.io.read(p)), out: inner.io.out } };
+  return { reads, out: inner.out, io: { read: (p) => (reads.push(p), inner.io.read(p)), out: inner.io.out } };
 };
 const GOOD = flow([c([t(1), R], []), c([R], [b(1)]), c([s(3)], [b(1)])]);
 const BAD = flow([c([t(1), R], []), c([s(2)], [])]);
@@ -339,12 +341,13 @@ describe("gate basis on the command line (brief S0-2b2, 4.3)", () => {
   });
 
   it.each([
-    ["a broken input", inFiles("{"), ["in.json"]],
-    ["a broken architecture.json", { ...inFiles(GOOD), "architecture.json": "{" }, ["in.json", "architecture.json"]],
-  ] as const)("stops at the first failure: %s", (_name, given, expected) => {
+    ["a broken input", inFiles("{"), ["in.json"], "gate: could not run (the facts file is not JSON)"],
+    ["a broken architecture.json", { ...inFiles(GOOD), "architecture.json": "{" }, ["in.json", "architecture.json"], "gate: could not run (architecture.json is not JSON)"],
+  ] as const)("stops at the first failure: %s", (_name, given, expected, line) => {
     const r = recording({ ...given });
     expect(main(["basis", "in.json"], r.io)).toBe(2);
     expect(r.reads).toEqual(expected);
+    expect(r.out).toEqual([line]);
   });
 
   it("gives the usage line of the commands for a command outside them", () => {

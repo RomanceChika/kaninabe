@@ -1,6 +1,8 @@
 import { readBook } from "../../shared/src/book-reader.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import { BOOK } from "./book-rule.ts";
+import { collect } from "./collect/collect.ts";
+import type { Sys } from "./collect/sys.ts";
 import type { Finding } from "./finding.ts";
 import { freeze } from "./freeze.ts";
 import { headingsOf } from "./headings.ts";
@@ -18,7 +20,7 @@ export interface Io {
   out(line: string): void;
 }
 
-const USAGE = "usage: gate <freeze|pr-scope|review-record> <input.json>";
+const USAGE = "usage: gate <freeze|pr-scope|review-record|collect> <input.json>";
 const RIDERS = "arch/v3/rider-paths.json";
 
 const need = (io: Io, path: string): string => {
@@ -60,17 +62,31 @@ const reasonOf = (error: unknown): string => {
   return error instanceof Error ? error.message.replace(/\s*\n\s*/g, " ") : "unknown error";
 };
 
-/** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. */
-export const main = (args: readonly string[], io: Io): number => {
-  const [command, file, ...extra] = args;
-  if ((command !== "freeze" && command !== "pr-scope" && command !== "review-record") || file === undefined || extra.length > 0) {
-    io.out(USAGE);
-    return 2;
-  }
+const usage = (io: Io): number => {
+  io.out(USAGE);
+  return 2;
+};
+
+/** Runs one command; any failure is one line `gate: could not run (<reason>)` and exit 2. */
+const guarded = (io: Io, run: () => number): number => {
   try {
-    return report(command, findingsOf(command, file, io), io);
+    return run();
   } catch (error) {
     io.out(`gate: could not run (${reasonOf(error)})`);
     return 2;
   }
+};
+
+/** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` needs the interface of git. */
+export const main = (args: readonly string[], io: Io, sys?: Sys): number => {
+  const [command, file, ...extra] = args;
+  if (file === undefined || extra.length > 0) return usage(io);
+  if (command === "collect" && sys !== undefined) {
+    return guarded(io, () => {
+      collect(file, io, sys, () => void architectureSchema.parse(jsonOf(io, "architecture.json")));
+      return 0;
+    });
+  }
+  if (command !== "freeze" && command !== "pr-scope" && command !== "review-record") return usage(io);
+  return guarded(io, () => report(command, findingsOf(command, file, io), io));
 };

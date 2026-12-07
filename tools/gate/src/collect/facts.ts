@@ -1,0 +1,131 @@
+import { createHash } from "node:crypto";
+import { recordSchema } from "../record.ts";
+import type { RecordFile } from "../record.ts";
+import { stop } from "../load-facts.ts";
+import { countOf, fieldsOf, gitOk } from "./git.ts";
+import type { Commit } from "./history.ts";
+import { REASONS } from "./reasons.ts";
+import type { Sys } from "./sys.ts";
+
+const MOST_PATH_BYTES = 64 * 1024 * 1024;
+const MOST_RECORD_BYTES = 16 * 1024 * 1024;
+const RECORD_BLOB = 256 * 1024;
+const BRIEF_BLOB = 1024 * 1024;
+const FIXED_DIFF = [
+  "diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--ignore-submodules=none", "-O/dev/null",
+  "--diff-algorithm=myers", "-z",
+];
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
+const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted" };
+
+/** The fields of one listing of a pair of commits (`--name-only`, `--raw` or `--name-status`), each ended by a NUL. */
+const listing = (sys: Sys, kind: string, from: string, to: string, pathspec: readonly string[] = []): Buffer[] =>
+  fieldsOf(gitOk(sys, [...FIXED_DIFF, kind, "--end-of-options", from, to, "--", ...pathspec]));
+
+/** Reads paths and adds up their bytes; a path that is not UTF-8 or holds a control character, or a total above the limit, ends the run. */
+const pathReader = (): ((field: Buffer) => string) => {
+  let spent = 0;
+  return (field) => {
+    spent += field.length;
+    if (spent > MOST_PATH_BYTES) return stop(REASONS.pathsTooBig);
+    try {
+      const text = UTF8.decode(field);
+      return /[\u0000-\u001f\u007f]/.test(text) ? stop(REASONS.badPath) : text;
+    } catch {
+      return stop(REASONS.badPath);
+    }
+  };
+};
+
+/** What one commit changes: `--name-only`, proven complete by `--raw` of the same pair having as many entries. */
+const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] => {
+  const names = listing(sys, "--name-only", from, to);
+  const raw = listing(sys, "--raw", from, to);
+  const framed = raw.length % 2 === 0 && raw.every((field, i) => i % 2 === 1 || field[0] === 0x3a);
+  return framed && raw.length / 2 === names.length ? names.map(read) : stop(REASONS.gitRead);
+};
+
+const recordsOf = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): { path: string; status: string }[] => {
+  const fields = listing(sys, "--name-status", from, to, ["records/"]);
+  if (fields.length % 2 === 1) return stop(REASONS.gitRead);
+  return Array.from({ length: fields.length / 2 }, (_, i) => {
+    const letter = (fields[2 * i] as Buffer).toString("latin1");
+    const path = read(fields[2 * i + 1] as Buffer);
+    return /^[A-Z]$/.test(letter) && path.startsWith("records/") ? { path, status: STATUS[letter] ?? "modified" } : stop(REASONS.gitRead);
+  });
+};
+
+/** A version of a file: no entry, the empty text, or a blob whose content is to be read. */
+type Version = null | string | { readonly object: string; readonly size: number };
+
+const entryAt = (sys: Sys, sha: string, target: string): { mode: string; type: string; object: string } | null => {
+  const found = fieldsOf(gitOk(sys, ["ls-tree", "--full-tree", "-z", sha, "--", target]));
+  if (found.length === 0) return null;
+  const parts = /^(\d{6}) (blob|tree|commit) ([0-9a-f]{40})\t([^]*)$/.exec((found[0] as Buffer).toString("utf8"));
+  return found.length === 1 && parts?.[4] === target ? { mode: parts[1] as string, type: parts[2] as string, object: parts[3] as string } : stop(REASONS.gitRead);
+};
+
+/** The version of `target` in a commit; a blob above `most` bytes, a link, a directory or a submodule is the empty text, and its content is not asked for. */
+const versionAt = (sys: Sys, sha: string, target: string, most: number): Version => {
+  const entry = entryAt(sys, sha, target);
+  if (entry === null) return null;
+  if (entry.type !== "blob" || (entry.mode !== "100644" && entry.mode !== "100755")) return "";
+  const size = countOf(sys, ["cat-file", "-s", entry.object]);
+  return size <= most ? { object: entry.object, size } : "";
+};
+
+const blobBytes = (sys: Sys, object: string): Buffer => gitOk(sys, ["cat-file", "blob", object]);
+const textOf = (bytes: Buffer): string => {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return "";
+  }
+};
+
+const recordOf = (text: string | null): RecordFile | undefined => {
+  try {
+    const parsed = recordSchema.safeParse(JSON.parse(text ?? ""));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export interface PrFacts {
+  /** The facts as plain data; the caller checks them against their schema. */
+  readonly facts: Record<string, unknown>;
+  /** The head's version of the record is well-formed. */
+  readonly wellFormed: boolean;
+}
+
+/** The versions of one file in every commit, read when their sizes together are within the limit (brief S0-2b3a, 4.3 point 8). */
+const recordTexts = (sys: Sys, commits: readonly Commit[], target: string): (string | null)[] => {
+  const versions = commits.map((commit) => versionAt(sys, commit.sha, target, RECORD_BLOB));
+  const total = versions.reduce((sum, v) => sum + (v !== null && typeof v === "object" ? v.size : 0), 0);
+  if (total > MOST_RECORD_BYTES) return stop(REASONS.recordsTooBig);
+  return versions.map((v) => (v !== null && typeof v === "object" ? textOf(blobBytes(sys, v.object)) : v));
+};
+
+/** The sha256 of the brief file of the unit of a well-formed record (point 9). */
+const briefOf = (sys: Sys, head: string, record: RecordFile | undefined): { sha256: string } | null => {
+  const version = record?.unit === undefined ? null : versionAt(sys, head, `docs/handoffs/${record.unit}.md`, BRIEF_BLOB);
+  return version !== null && typeof version === "object" ? { sha256: createHash("sha256").update(blobBytes(sys, version.object)).digest("hex") } : null;
+};
+
+/** The PR facts from git for a proven history (brief S0-2b3a, 4.3 points 6 to 10). */
+export const prFacts = (
+  sys: Sys,
+  request: { base: string; head: string; repository: string; pr: number },
+  past: { mergeBase: string; commits: Commit[] },
+): PrFacts => {
+  const read = pathReader();
+  const paths = past.commits.map((commit) => changedPaths(sys, read, commit.parents[0] as string, commit.sha));
+  const records = recordsOf(sys, read, past.mergeBase, request.head);
+  const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;
+  const texts = only === undefined ? past.commits.map(() => null) : recordTexts(sys, past.commits, only);
+  const record = recordOf(texts.at(-1) ?? null);
+  const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i] }));
+  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief: briefOf(sys, request.head, record) };
+  return { facts, wellFormed: record !== undefined };
+};

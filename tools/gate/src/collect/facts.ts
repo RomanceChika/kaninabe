@@ -53,7 +53,7 @@ const recordsOf = (sys: Sys, read: (field: Buffer) => string, from: string, to: 
   return Array.from({ length: fields.length / 2 }, (_, i) => {
     const letter = (fields[2 * i] as Buffer).toString("latin1");
     const path = read(fields[2 * i + 1] as Buffer);
-    const status = STATUS[letter];
+    const status = Object.hasOwn(STATUS, letter) ? STATUS[letter] : undefined;
     return status !== undefined && path.startsWith("records/") ? { path, status } : stop(REASONS.gitRead);
   });
 };

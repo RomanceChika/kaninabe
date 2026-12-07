@@ -81,12 +81,7 @@ const bookChange = (before: string | Buffer) => (repo: Repo): [string, string] =
 /** A fake that changes the output of the `n`-th call that `match` accepts only. */
 const nth = (n: number, match: (given: readonly string[]) => boolean, change: (out: Buffer) => Buffer | string) => {
   let seen = 0;
-  return viaGit((given, real) => {
-    if (!match(given)) return undefined;
-    seen += 1;
-    const out = real.git(given);
-    return out.kind === "done" && seen === n ? done(change(out.stdout), out.status ?? 0) : out;
-  });
+  return edited((given) => match(given) && ++seen === n, change);
 };
 
 const CASES: Record<Key, (() => Attempt)[]> = {
@@ -303,6 +298,12 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     // the entry of the book: a call that fails, and an entry that is not in its form
     () => history(bookChange("book\n"), { sys: viaGit((a) => (args("ls-tree", BOOK)(a) ? done("", 3) : undefined)) }),
     () => history(bookChange("book\n"), { sys: viaGit((a) => (args("ls-tree", BOOK)(a) ? done("garbage\0") : undefined)) }),
+    ...["base", "head"].map((side) => () => {
+      const repo = make();
+      const [b, h] = bookChange("book\n")(repo);
+      const oid = repo.git("rev-parse", `${side === "base" ? b : h}:${BOOK}`);
+      return attempt(repo, b, h, { sys: viaGit((a) => (args("cat-file", "blob", oid)(a) ? done("", 3) : undefined)) });
+    }),
     ...["base", "head"].map((side) => () => {
       const repo = make();
       const [b, h] = bookChange("book\n")(repo);

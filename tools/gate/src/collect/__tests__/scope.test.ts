@@ -131,8 +131,11 @@ describe("the paths (brief S0-2b3b, 4.2)", () => {
 });
 
 describe("reviewerLines (brief S0-2b3b, 4.2)", () => {
-  const roundA = (commit: string, causes?: Record<string, number>): Record<string, unknown> => ({ scope: "full", role: "reviewer-a", commit, ...(causes === undefined ? { verdict: "clear" } : { verdict: "findings", causes }) });
-  const roundB = (commit: string, causes?: Record<string, number>): Record<string, unknown> => ({ scope: "full", role: "reviewer-b", commit, answer: LINK, ...(causes === undefined ? { verdict: "clear" } : { verdict: "findings", causes }) });
+  const round = (role: string, commit: string, causes?: Record<string, number>): Record<string, unknown> => ({
+    scope: "full", role, commit, ...(role === "reviewer-b" ? { answer: LINK } : {}), ...(causes === undefined ? { verdict: "clear" } : { verdict: "findings", causes }),
+  });
+  const roundA = (commit: string, causes?: Record<string, number>): Record<string, unknown> => round("reviewer-a", commit, causes);
+  const roundB = (commit: string, causes?: Record<string, number>): Record<string, unknown> => round("reviewer-b", commit, causes);
   const FINDING = { "test-gap": 1 };
 
   /** A PR of three commits: code, the record and code, and a commit that only adds rounds to the record. The reviewed point is the second. */

@@ -1,0 +1,154 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach } from "vitest";
+import { readRoot } from "../../../../shared/src/__tests__/read-root.ts";
+import type { Io } from "../../main.ts";
+import { main } from "../../main.ts";
+import { nodeIo } from "../../node-io.ts";
+import { GIT_OUTPUT_LIMIT, realSys } from "../sys.ts";
+import type { GitOutcome, Sys } from "../sys.ts";
+
+/** A text that a PR could choose and that no output line may ever show. */
+export const MARKER = "ZZMARKERZZ";
+export const REPOSITORY = "owner/name";
+export const LINE_NO_RECORD = "gate collect: wrote facts.json (no scope: the head has no well-formed record)";
+export const LINE_NOT_BUILT = "gate collect: wrote facts.json (no scope: not built yet)";
+export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
+
+export type Files = Readonly<Record<string, string | Buffer | null>>;
+
+/** A repository in a temporary directory: the work tree, a directory beside it for outputs, and what is needed to build history. */
+export interface Repo {
+  readonly root: string;
+  readonly dir: string;
+  readonly outs: string;
+  readonly gitDir: string;
+  git(...args: string[]): string;
+  /** Writes the files (`null` deletes), commits everything, returns the sha. */
+  commit(files?: Files, message?: string): string;
+}
+
+const ENV = {
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  HOME: "/nonexistent",
+  XDG_CONFIG_HOME: "/nonexistent",
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@example.com",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@example.com",
+  GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z",
+  GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
+};
+
+/** Runs git with an explicit environment made here (never the process environment, never the neutral one of the tool). */
+export const gitIn = (cwd: string, args: readonly string[]): string =>
+  execFileSync("git", [...args], { cwd, env: { ...ENV, PATH: process.env.PATH ?? "" }, encoding: "utf8", maxBuffer: 1 << 28 }).trimEnd();
+
+/** Call at the top of a `describe`: the returned function makes repositories that are removed after each test. */
+export const repos = (): ((options?: { separate?: boolean }) => Repo) => {
+  const made: string[] = [];
+  afterEach(() => {
+    for (const root of made.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+  return (options = {}) => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), "gct-")));
+    made.push(root);
+    const dir = path.join(root, "work");
+    const outs = path.join(root, "outs");
+    const gitDir = options.separate === true ? path.join(root, "gitdir") : path.join(dir, ".git");
+    mkdirSync(dir);
+    mkdirSync(outs);
+    const git = (...args: string[]): string => gitIn(dir, args);
+    git("init", "-q", "-b", "main", ...(options.separate === true ? [`--separate-git-dir=${gitDir}`] : []));
+    writeFileSync(path.join(gitDir, "info", "exclude"), "request.json\narchitecture.json\n");
+    const commit = (files: Files = {}, message = `commit ${MARKER}`): string => {
+      for (const [name, content] of Object.entries(files)) {
+        const target = path.join(dir, name);
+        if (content === null) rmSync(target, { recursive: true, force: true });
+        else {
+          rmSync(target, { recursive: true, force: true });
+          mkdirSync(path.dirname(target), { recursive: true });
+          writeFileSync(target, content);
+        }
+      }
+      git("add", "-A");
+      git("commit", "-q", "--allow-empty", "-m", message);
+      return git("rev-parse", "HEAD");
+    };
+    return { root, dir, outs, gitDir, git, commit };
+  };
+};
+
+/** A history for most cases: the base commit, then `n` commits of a PR, each changing `src/f<i>.ts`. Returns the shas, base first. */
+export const line = (repo: Repo, n: number): string[] => [
+  repo.commit({ "base.txt": "base\n" }, "base"),
+  ...Array.from({ length: n }, (_, i) => repo.commit({ [`src/f${i + 1}.ts`]: `export const f${i + 1} = ${i};\n`, [`${MARKER}.md`]: `${i}\n` })),
+];
+
+/** A link entry (mode 120000) at `name` in a new commit, made without `git add` (no such file is on disk). */
+export const commitLink = (repo: Repo, name: string, target: string): string => {
+  const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo.dir, env: { ...ENV, PATH: process.env.PATH ?? "" }, input: target, encoding: "utf8" }).trim();
+  repo.git("update-index", "--add", "--cacheinfo", `120000,${blob},${name}`);
+  repo.git("commit", "-q", "-m", `link ${MARKER}`);
+  return repo.git("rev-parse", "HEAD");
+};
+
+export interface Options {
+  /** The root of the run (default: the work tree). */
+  root?: string;
+  /** The `out` of the request (default: `out` in the outputs directory). */
+  out?: string;
+  /** Replaces keys of the request. */
+  req?: Record<string, unknown>;
+  /** The whole text of the request file. */
+  raw?: string;
+  /** The name of the request file (default `request.json`). */
+  file?: string;
+  /** Builds the interface from the real one (a fake around it). */
+  sys?: (real: Sys) => Sys;
+  /** The `PATH` that the real interface starts git with. */
+  path?: string;
+  /** Do not put `architecture.json` in the root. */
+  noArchitecture?: boolean;
+  /** Standard output is closed: writing a line throws. */
+  closedOut?: boolean;
+}
+
+export interface Attempt {
+  readonly code: number;
+  readonly out: string[];
+  /** Where the request asked for the output. */
+  readonly dest: string;
+}
+
+/** `main` as the command line calls it for `collect`: with the interface of git as its third argument. */
+export const run: (args: readonly string[], io: Io, sys: Sys) => number = main;
+
+/** Runs `gate collect` through `main` on a repository, as the command line would, with the real interface unless `sys` wraps it. */
+export const attempt = (repo: Repo, base: string, head: string, options: Options = {}): Attempt => {
+  const root = options.root ?? repo.dir;
+  const dest = options.out ?? path.join(repo.outs, "out");
+  const file = options.file ?? "request.json";
+  const text = options.raw ?? JSON.stringify({ base, head, repository: REPOSITORY, pr: 7, out: dest, ...options.req });
+  if (options.file === undefined) writeFileSync(path.join(root, file), text);
+  if (options.noArchitecture !== true) writeFileSync(path.join(root, "architecture.json"), readRoot("architecture.json"));
+  const lines: string[] = [];
+  const io: Io = { ...nodeIo(root), out: (l) => { if (options.closedOut === true) throw new Error("closed"); lines.push(l); } };
+  const real = realSys(root, GIT_OUTPUT_LIMIT, options.path ?? process.env.PATH ?? "");
+  const code = run(["collect", file], io, options.sys === undefined ? real : options.sys(real));
+  return { code, out: lines, dest };
+};
+
+/** The facts that a successful run wrote. */
+export const written = (a: Attempt): unknown => JSON.parse(readFileSync(path.join(a.dest, "facts.json"), "utf8"));
+
+/** A git call that ended with `status` and printed `stdout`. */
+export const done = (stdout: string | Buffer, status = 0): GitOutcome => ({ kind: "done", status, stdout: Buffer.from(stdout) });
+
+/** An interface that answers the git calls whose arguments `answer` knows, and passes through every other call to the real one. */
+export const viaGit =
+  (answer: (args: readonly string[], real: Sys) => GitOutcome | undefined) =>
+  (real: Sys): Sys => ({ ...real, git: (args: readonly string[]) => answer(args, real) ?? real.git(args) });

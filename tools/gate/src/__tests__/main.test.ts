@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
+import type { Sys } from "../collect/sys.ts";
 import { main } from "../main.ts";
 import type { Io } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
@@ -43,7 +44,7 @@ describe("gate command line (brief S0-2a, 3)", () => {
   ])("exits 2 with the usage on %s", (_name, args, files) => {
     const f = fake(files);
     expect(main(args, f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record> <input.json>"]);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect> <input.json>"]);
   });
 
   it.each([
@@ -152,5 +153,21 @@ describe("the recorded fixtures through the command line", () => {
     const f = fake({ ...tables(), [path]: readRoot(path) });
     main(["pr-scope", path], f.io);
     expect(f.out.join("\n")).toContain("packages/runtime/src/index.ts");
+  });
+});
+
+const collect: (args: readonly string[], io: Io, sys: Sys) => number = main;
+
+describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
+  it("prints the usage when it is given no interface of git", () => {
+    const f = fake(tables());
+    expect(main(["collect", "request.json"], f.io)).toBe(2);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect> <input.json>"]);
+  });
+
+  it("exits 2 with one line when the request file is not there", () => {
+    const f = fake(tables());
+    expect(collect(["collect", "request.json"], f.io, {} as Sys)).toBe(2);
+    expect(f.out).toEqual(["gate: could not run (the request file is not there)"]);
   });
 });

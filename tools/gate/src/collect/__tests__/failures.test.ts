@@ -237,7 +237,14 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: edited(args("--name-only"), (out) => out.subarray(0, -1)) }),
     () => history(linear(1), { sys: edited(args("--name-only"), (out) => Buffer.concat([out, Buffer.from("extra.txt\0")])) }),
     () => history(linear(2), { sys: viaGit((a) => (args("rev-list", "--count", "--first-parent")(a) ? done("9\n") : undefined)) }),
-    () => history(linear(2), { sys: viaGit((a) => (args("rev-list", "--count", "--first-parent")(a) ? done("500\n") : undefined)) }),
+    // a count of 500 is within the limit; a list of 499 lines does not match it
+    () =>
+      history(linear(2), {
+        sys: viaGit((a) => {
+          if (args("rev-list", "--parents")(a)) return done(Array.from({ length: 499 }, () => `${SHA} ${SHA}\n`).join(""));
+          return args("rev-list", "--count", "--first-parent")(a) ? done("500\n") : undefined;
+        }),
+      }),
     () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done("not-a-sha\n") : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("", 3) : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("ls-tree")(a) ? done("garbage\0") : undefined)) }),

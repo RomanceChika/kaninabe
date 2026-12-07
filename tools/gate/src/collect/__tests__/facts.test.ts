@@ -232,6 +232,9 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
   it("gives null for a file above 1,048,576 bytes, a head record without a unit, and a malformed head record", () => {
     expect(briefOf(withBrief(Buffer.alloc(1048577)).a)).toBeNull();
     expect(briefOf(withBrief(Buffer.from("x"), JSON.stringify({ record: 1, id: "ST-99", kind: "stopper", rounds: [] })).a)).toBeNull();
+    const wrongShape = withBrief(Buffer.from("x"), JSON.stringify({ record: 2 }));
+    expect(briefOf(wrongShape.a)).toBeNull();
+    expect(wrongShape.a.out).toEqual([LINE_NO_RECORD]);
     const malformed = withBrief(Buffer.from("x"), "{");
     expect(briefOf(malformed.a)).toBeNull();
     expect(malformed.a.out).toEqual([LINE_NO_RECORD]);

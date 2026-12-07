@@ -1,0 +1,45 @@
+
+> rec@1.0.0 noisy
+> node noisy.mjs
+
+step 1 of 40
+step 2 of 40
+step 3 of 40
+step 4 of 40
+step 5 of 40
+step 6 of 40
+step 7 of 40
+step 8 of 40
+step 9 of 40
+step 10 of 40
+step 11 of 40
+step 12 of 40
+step 13 of 40
+step 14 of 40
+step 15 of 40
+step 16 of 40
+step 17 of 40
+step 18 of 40
+step 19 of 40
+step 20 of 40
+step 21 of 40
+step 22 of 40
+step 23 of 40
+step 24 of 40
+step 25 of 40
+step 26 of 40
+step 27 of 40
+step 28 of 40
+step 29 of 40
+step 30 of 40
+step 31 of 40
+step 32 of 40
+step 33 of 40
+step 34 of 40
+step 35 of 40
+step 36 of 40
+step 37 of 40
+step 38 of 40
+step 39 of 40
+step 40 of 40
+lint: 2 problems found

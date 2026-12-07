@@ -1,0 +1,29 @@
+
+ RUN  v4.1.12 /repo
+      Coverage enabled with v8
+
+ ✓ src/other.test.ts (1 test) 2ms
+ ✓ src/green.test.ts (1 test) 4ms
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+   Start at  06:41:08
+   Duration  170ms (transform 40ms, setup 0ms, import 58ms, tests 6ms, environment 0ms)
+
+JSON report written to /repo/rec/coverage.json
+ % Coverage report from v8
+----------|---------|----------|---------|---------|-------------------
+File      | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+----------|---------|----------|---------|---------|-------------------
+All files |      75 |      100 |      50 |     100 |                   
+ lib.ts   |      75 |      100 |      50 |     100 |                   
+----------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 75% ( 3/4 )
+Branches     : 100% ( 0/0 )
+Functions    : 50% ( 1/2 )
+Lines        : 100% ( 2/2 )
+================================================================================
+ERROR: Coverage for functions (50%) does not meet global threshold (100%)
+ERROR: Coverage for statements (75%) does not meet global threshold (100%)

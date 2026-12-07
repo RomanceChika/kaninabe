@@ -1,0 +1,3 @@
+import-not-in-table compiler/base/src/findings/leak.ts: base does not import spec
+require-used compiler/expr/src/r.ts: require("node:fs"): use import
+arch check: 2 finding(s)

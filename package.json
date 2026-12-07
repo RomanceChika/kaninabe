@@ -28,6 +28,7 @@
     "lint:framework": "npm run lint --workspace @kaninabe/lint-config --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom",
     "lint:spec-tools": "npm --prefix legacy/spec-tools run lint --",
     "prepare": "npm run build:framework",
+    "quiet": "node tools/quiet/src/cli.ts",
     "samples:db": "npm --prefix legacy/spec-tools run samples:db --",
     "secrets:scan": "gitleaks dir . --no-banner --redact",
     "spec:diff": "npm --prefix legacy/spec-tools run spec:diff --",
@@ -36,6 +37,9 @@
     "test:unit": "vitest run --coverage",
     "typecheck:framework": "npm run typecheck --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom",
     "typecheck:spec-tools": "npm --prefix legacy/spec-tools run typecheck --",
+    "v3:arch": "node tools/quiet/src/cli.ts v3:arch",
+    "v3:test": "node tools/quiet/src/cli.ts v3:test",
+    "v3:typecheck": "node tools/quiet/src/cli.ts v3:typecheck",
     "verify": "npm --prefix legacy/spec-tools run verify --"
   },
   "engines": {

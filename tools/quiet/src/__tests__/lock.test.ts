@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { exits, fixture, lockOf, logOf, LOGS, runMain } from "./support.ts";
+import type { Script } from "./support.ts";
+
+const SIDE = ".build/logs/v3-test.json";
+const LOCK = lockOf("v3:test");
+const KEY = [`mkdirp ${LOGS}`, `createExclusive ${LOCK}`, `remove ${SIDE}`, "run npx", `write ${logOf("v3:test")}`, `remove ${LOCK}`];
+const SIGNAL: Script = { chunks: ["cut\n"], outcome: { kind: "signal", name: "SIGINT" } };
+const NOT_STARTED: Script = { chunks: [], outcome: { kind: "not-started" } };
+
+const refusal = (row: string): string => {
+  const lock = lockOf(row);
+  return `quiet: ${row} is already running, or an earlier run was killed (lock ${lock}; delete that file when no quiet of this row is running)\n`;
+};
+
+describe("the side file of an earlier run is never read (row 14)", () => {
+  it("hands the parser no side text when the command writes none, and removes the old report", async () => {
+    const files = { [SIDE]: fixture("vitest-green.json") };
+    const { fake } = await runMain(["v3:test"], { script: exits(1, ["boom\n"]), files });
+    expect(fake.lines().map((l: string) => l.trim())).toContain("report not readable");
+    expect(fake.files.has(SIDE)).toBe(false);
+    expect(fake.calls).toContain(`remove ${SIDE}`);
+  });
+
+  it("does not have the old report in place while the command runs", async () => {
+    const files = { [SIDE]: fixture("vitest-green.json") };
+    const { fake } = await runMain(["v3:test"], { script: exits(0), files });
+    expect(fake.during).not.toContain(SIDE);
+  });
+
+  it("reads the report that this run wrote, after the command ran", async () => {
+    const script: Script = { chunks: [], outcome: { kind: "exit", code: 0 }, writes: { [SIDE]: fixture("vitest-green.json") } };
+    const { fake } = await runMain(["v3:test"], { script });
+    expect(fake.calls.indexOf(`read ${SIDE}`)).toBeGreaterThan(fake.calls.indexOf("run npx"));
+    expect(fake.stdout()).toContain("3 passed, 0 failed");
+  });
+
+  it("removes no side file for a row that has none", async () => {
+    const { fake } = await runMain(["v3:arch"], { script: exits(0) });
+    expect(fake.calls.filter((c: string) => c.startsWith("remove "))).toEqual([`remove ${lockOf("v3:arch")}`]);
+  });
+});
+
+describe("the order of a run (row 14)", () => {
+  it("makes the folder, takes the lock, removes the side file, starts the command, writes the log, removes the lock", async () => {
+    const { fake } = await runMain(["v3:test"], { script: exits(0) });
+    expect(fake.calls.filter((c: string) => KEY.includes(c))).toEqual(KEY);
+  });
+
+  it("fills the lock with the process id of this quiet, and has the lock in place while the command runs", async () => {
+    const { fake } = await runMain(["v3:test"], { script: exits(0) });
+    expect(fake.created.get(LOCK)).toBe("4242");
+    expect(fake.during).toContain(LOCK);
+  });
+
+  it("takes the lock of the row only, one file per row", async () => {
+    const { fake } = await runMain(["legacy:test"], { script: exits(0) });
+    expect(fake.calls.filter((c: string) => c.startsWith("createExclusive "))).toEqual([`createExclusive ${lockOf("legacy:test")}`]);
+  });
+});
+
+describe("a lock that exists (row 14)", () => {
+  it.each([["a live process id", "4242"], ["a dead process id", "999999999"], ["nothing", ""]])(
+    "exits 2 with the message, runs nothing and leaves everything as it was, when the lock holds %s",
+    async (_name: string, content: string) => {
+      const files = { [LOCK]: content, [SIDE]: fixture("vitest-green.json"), [logOf("v3:test")]: "old log" };
+      const { code, fake } = await runMain(["v3:test"], { script: exits(0), files });
+      expect(code).toBe(2);
+      expect(fake.stdout()).toBe(refusal("v3:test"));
+      expect(fake.ran).toEqual([]);
+      expect(Object.fromEntries(fake.files)).toEqual(files);
+      expect(fake.calls.filter((c: string) => /^(write|remove|run) /.test(c))).toEqual([]);
+      expect(fake.calls).not.toContain(`read ${LOCK}`);
+    },
+  );
+
+  it("does not block another row", async () => {
+    const { code, fake } = await runMain(["v3:arch"], { script: exits(0), files: { [LOCK]: "4242" } });
+    expect(code).toBe(0);
+    expect(fake.files.get(LOCK)).toBe("4242");
+    expect(fake.ran.length).toBe(1);
+  });
+
+  it("is not blocked by the lock of a run that has ended: two runs one after the other both run", async () => {
+    const first = await runMain(["install"], { script: exits(0) });
+    const second = await runMain(["install"], { script: exits(0), files: Object.fromEntries(first.fake.files) });
+    expect(second.code).toBe(0);
+    expect(second.fake.ran.length).toBe(1);
+  });
+});
+
+describe("the lock is gone when the run ends (row 14)", () => {
+  it.each([
+    ["a green run", exits(0, ["ok\n"]), 0],
+    ["a red run", exits(1, ["bad\n"]), 1],
+    ["a run ended by a signal", SIGNAL, 1],
+    ["a command that cannot start", NOT_STARTED, 2],
+  ])("after %s", async (_name: string, script: Script, expected: number) => {
+    const { code, fake } = await runMain(["v3:test"], { script });
+    expect(code).toBe(expected);
+    expect(fake.files.has(LOCK)).toBe(false);
+    expect(fake.calls.at(-1)).toBe(`remove ${LOCK}`);
+    expect(fake.during).toContain(LOCK);
+  });
+
+  it("writes no log, but removes the side file and the lock, when the command cannot start", async () => {
+    const { fake } = await runMain(["v3:test"], { script: NOT_STARTED, files: { [SIDE]: "old" } });
+    expect(fake.calls.filter((c: string) => KEY.includes(c))).toEqual([`mkdirp ${LOGS}`, `createExclusive ${LOCK}`, `remove ${SIDE}`, "run npx", `remove ${LOCK}`]);
+    expect(fake.files.size).toBe(0);
+  });
+});

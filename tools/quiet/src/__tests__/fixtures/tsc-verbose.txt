@@ -1,0 +1,14 @@
+6:41:45 AM - Projects in this build: 
+    * tsconfig.json
+
+6:41:45 AM - Project 'tsconfig.json' is out of date because output file 'out/tsconfig.tsbuildinfo' does not exist
+
+6:41:45 AM - Building project '/repo/tsa/tsconfig.json'...
+
+src/alpha.ts(2,14): error TS2322: Type '{ readonly a: string; }' is not assignable to type '{ readonly a: number; }'.
+  Types of property 'a' are incompatible.
+    Type 'string' is not assignable to type 'number'.
+src/alpha.ts(3,14): error TS2322: Type 'string' is not assignable to type 'number'.
+src/main.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
+src/zeta.ts(1,14): error TS2322: Type 'number' is not assignable to type 'string'.
+src/zeta.ts(2,14): error TS2322: Type 'string' is not assignable to type 'boolean'.

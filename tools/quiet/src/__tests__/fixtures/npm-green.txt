@@ -1,0 +1,5 @@
+
+> rec@1.0.0 ok
+> node -e "console.log('fine')"
+
+fine

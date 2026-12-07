@@ -20,6 +20,11 @@ const replaceOnce = (needle: string, by: string) => (text: string): string => {
   return text.replace(needle, by);
 };
 
+const withScript = (name: string, text: string) => (source: string): string => {
+  const parsed = JSON.parse(source) as { scripts: Record<string, string> };
+  return `${JSON.stringify({ ...parsed, scripts: { ...parsed.scripts, [name]: text } }, null, 2)}\n`;
+};
+
 export const plants: Readonly<Record<string, Plant>> = {
   "base-imports-spec": unitFile("compiler/base/src/findings/leak.ts", "@kaninabe/spec"),
   "expr-imports-base": quiet((s) => withFile(s, "compiler/expr/src/uses-base.ts", 'import type { Y } from "@kaninabe/base";\n')),
@@ -64,5 +69,10 @@ export const plants: Readonly<Record<string, Plant>> = {
     apply: (s) => edit(s, "arch/v3/interfaces.md", replaceOnce("`packages/contract` | public", "`packages/contract` | internal")),
     offender: "arch/v3/interfaces.md",
   },
+  "v3-test-calls-vitest": {
+    apply: (s) => edit(s, "package.json", withScript("v3:test", "npx vitest run -c vitest.v3.config.mts")),
+    offender: "package.json",
+  },
+  "plain-script-edited": quiet((s) => edit(s, "package.json", withScript("quiet", "npx vitest run"))),
   "book-prose-edited": quiet((s) => edit(s, "arch/v3/interfaces.md", replaceOnce("**Unit rules** (same file)", "**Unit rules** (the same file)"))),
 };

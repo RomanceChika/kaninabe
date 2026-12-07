@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { GIT_OUTPUT_LIMIT, realSys } from "../sys.ts";
+import { GIT_OUTPUT_LIMIT, pathOf, realSys } from "../sys.ts";
 import { repos } from "./repo.ts";
 
 const make = repos();
@@ -42,6 +42,11 @@ describe("the real interface (brief S0-2b3a, 4.2)", () => {
     } finally {
       for (const key of Object.keys(keys)) delete process.env[key];
     }
+  });
+
+  it("takes the PATH of an environment object that it is given, the empty text when there is none", () => {
+    expect(pathOf({ PATH: "/a:/b" })).toBe("/a:/b");
+    expect(pathOf({})).toBe("");
   });
 
   it("says that git could not be started, and that its output passed the limit", () => {

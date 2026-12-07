@@ -247,13 +247,27 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done("not-a-sha\n") : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("", 3) : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("ls-tree")(a) ? done("garbage\0") : undefined)) }),
+    () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0other/x\0") : undefined)) }),
+    () =>
+      history(linear(1), {
+        sys: edited(args("--show-toplevel"), (out) => out.toString().split("\n").map((l, i) => (i === 1 ? "/nonexistent-git-dir" : l)).join("\n")),
+      }),
   ],
   outWrite: [
     () => go({ sys: (real: Sys) => ({ ...real, write: () => { throw new Error("disk full"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, makeTemp: () => { throw new Error("no space"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) }),
   ],
-  invalidOutput: [() => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0other/x\0") : undefined)) })],
+  invalidOutput: [
+    // an empty path passes the forms of the listings and is stopped by the schema of the facts
+    () =>
+      history(linear(1), {
+        sys: viaGit((a) => {
+          if (args("--name-only")(a)) return done("\0");
+          return args("--raw")(a) ? done(`:100644 100644 ${SHA} ${SHA} M\0\0`) : undefined;
+        }),
+      }),
+  ],
 };
 
 describe("every reason of 4.4 has a case (brief S0-2b3a, 4.7)", () => {

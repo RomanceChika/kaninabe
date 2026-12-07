@@ -50,6 +50,18 @@ const execute = async (row: Row, extra: readonly string[], io: Io): Promise<{ ou
   return { outcome, capture };
 };
 
+const oneLine = (error: unknown): string => (error as Error).message.replace(/\s*[\r\n]+\s*/g, " ");
+
+/** Step 3: writes the log; the reason (on one line) when it cannot be written. */
+const writeLog = (log: string, capture: string, io: Io): string | undefined => {
+  try {
+    io.write(log, capture);
+    return undefined;
+  } catch (error) {
+    return oneLine(error);
+  }
+};
+
 const report = (row: Row, outcome: Outcome, capture: string, millis: number, io: Io): number => {
   const log = `${LOGS}/${fileName(row)}.log`;
   const exitCode = outcome.kind === "exit" ? outcome.code : 1;
@@ -73,7 +85,12 @@ const runRow = async (row: Row, extra: readonly string[], io: Io): Promise<numbe
     say(io, [`quiet: could not start ${row.command}`]);
     return 2;
   }
-  io.write(`${LOGS}/${fileName(row)}.log`, capture);
+  const log = `${LOGS}/${fileName(row)}.log`;
+  const refused = writeLog(log, capture, io);
+  if (refused !== undefined) {
+    say(io, [`quiet: could not write the log ${log} (${refused})`]);
+    return 2;
+  }
   return report(row, outcome, capture, io.now() - started, io);
 };
 
@@ -83,7 +100,7 @@ const takeLock = (lock: string, io: Io): boolean | string => {
     io.mkdirp(LOGS);
     return io.createExclusive(lock, String(io.pid()));
   } catch (error) {
-    return (error as Error).message.replace(/\s*[\r\n]+\s*/g, " ");
+    return oneLine(error);
   }
 };
 

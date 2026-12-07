@@ -257,6 +257,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: viaGit((a) => (args("--name-only")(a) ? done("\0") : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(`:100644 100644 ${SHA} ${SHA} M\0\0`) : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0\0") : undefined)) }),
+    () => history(oneRecord, { sys: viaGit((a) => (args("ls-tree")(a) ? done(`100644 blob ${SHA}\t\0`) : undefined)) }),
     () =>
       history(linear(1), {
         sys: edited(args("--show-toplevel"), (out) => out.toString().split("\n").map((l, i) => (i === 1 ? "/nonexistent-git-dir" : l)).join("\n")),

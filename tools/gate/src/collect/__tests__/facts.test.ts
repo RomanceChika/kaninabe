@@ -181,6 +181,17 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     expect((two.commits as { record: unknown }[]).map((c) => c.record)).toEqual([null, null]);
   });
 
+  it("reads a record that changed its type (a file that became a link) as modified, and the same facts with a configured short id length", () => {
+    const repo = make();
+    const b0 = base(repo, { [P]: recordText("a") });
+    const c1 = commitLink(repo, P, "elsewhere");
+    const plain = written(attempt(repo, b0, c1));
+    expect(plain).toMatchObject({ records: [{ path: P, status: "modified" }], commits: [{ sha: c1, paths: [P], record: null }] });
+    expect(plain).not.toHaveProperty("recordPath");
+    repo.git("config", "core.abbrev", "4");
+    expect(written(attempt(repo, b0, c1, { out: path.join(repo.outs, "short") }))).toEqual(plain);
+  });
+
   it("has the empty text for a record that became a link at the head, and keeps the one added entry", () => {
     const repo = make();
     const b0 = base(repo);

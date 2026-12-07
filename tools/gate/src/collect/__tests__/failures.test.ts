@@ -32,6 +32,8 @@ const EXACT: Partial<Record<Key, string>> = {
 
 const P = "records/ST-99.json";
 const SHA = "1".repeat(40);
+/** A `--raw -z` listing of two entries, whose ids and status letter are given. */
+const rawOf = (before: string, after: string, letter: string): string => `:100644 100644 ${before} ${after} ${letter}\0a\0:100644 100644 ${before} ${after} ${letter}\0b\0`;
 const short = (): { repo: Repo; b: string; h: string } => {
   const repo = make();
   const [b, h] = line(repo, 1) as [string, string];
@@ -259,6 +261,14 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0\0") : undefined)) }),
     // the metadata field of a --raw entry is not in its form, though the number of fields is right
     () => history(linear(1), { sys: edited(args("--raw"), (out) => out.toString().replace(/^:[0-7]{6} [0-7]{6}/, ":xxxxxx yyyyyy")) }),
+    // the ids and the status letter of a --raw entry, and the status letter of a --name-status entry, are of the form of brief 4.3 points 6 and 7
+    // (two entries, as many as the two paths of `linear(1)`, so that only the form of the entry is wrong)
+    ...[SHA.slice(0, 39), `${SHA}1`, "A".repeat(40), SHA.slice(0, 7)].flatMap((id) => [
+      () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(rawOf(id, SHA, "M")) : undefined)) }),
+      () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(rawOf(SHA, id, "M")) : undefined)) }),
+    ]),
+    ...["R", "C", "U", "X", "m"].map((letter) => () => history(linear(1), { sys: viaGit((a) => (args("--raw")(a) ? done(rawOf(SHA, SHA, letter)) : undefined)) })),
+    ...["R", "C", "U", "X", "m"].map((letter) => () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done(`${letter}\0records/x\0`) : undefined)) })),
     () => history(oneRecord, { sys: viaGit((a) => (args("ls-tree")(a) ? done(`100644 blob ${SHA}\t\0`) : undefined)) }),
     () =>
       history(linear(1), {
@@ -372,6 +382,18 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     });
     expect(attempt(repo, b, h, { sys: spy }).out).toEqual([reasonLine(REASONS.tooManyCommits)]);
     expect(asked).toEqual([]);
+  });
+
+  it("asks for the full ids in every `--raw` call", () => {
+    const { repo, b, h } = short();
+    const raws: string[][] = [];
+    const spy = viaGit((a) => {
+      if (a.includes("--raw")) raws.push([...a]);
+      return undefined;
+    });
+    expect(attempt(repo, b, h, { sys: spy }).code).toBe(0);
+    expect(raws.length).toBeGreaterThan(0);
+    expect(raws.every((a) => a.includes("--no-abbrev"))).toBe(true);
   });
 
   it("asks the size of every version before it reads the content of any (record and brief)", () => {

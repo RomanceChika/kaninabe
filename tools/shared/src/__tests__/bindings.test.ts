@@ -24,10 +24,14 @@ describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
     expect(() => readBindings('a:\n  x: true\nb: "y"\n  z: true')).toThrow(/line 4/);
   });
 
-  it("keeps keys without a prototype: constructor is an ordinary key, once", () => {
-    const read = readBindings('constructor:\n  constructor: true');
-    expect(read["constructor"]).toEqual({ constructor: true });
+  it("keeps keys without a prototype: the names of built-in members of an object are ordinary keys, once", () => {
+    const read = readBindings("constructor:\n  constructor: true\n__proto__:\n  __proto__: false\n  toString: true");
     expect(Object.getPrototypeOf(read)).toBeNull();
+    expect(Object.hasOwn(read, "constructor")).toBe(true);
+    expect(Object.hasOwn(read, "__proto__")).toBe(true);
+    expect(read["constructor"]).toEqual({ constructor: true });
+    expect(Object.entries(read["__proto__"] ?? {})).toEqual([["__proto__", false], ["toString", true]]);
+    expect(Object.keys(readBindings("valueof: true\n__proto__: true"))).toEqual(["valueof", "__proto__"]);
   });
 
   it("refuses a key twice, at the top and in a block, naming the line of the second", () => {
@@ -35,6 +39,8 @@ describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
     expect(() => readBindings('a:\n  x: true\n  x: false')).toThrow(/line 3/);
     expect(() => readBindings('constructor: true\nconstructor: false')).toThrow(/line 2/);
     expect(() => readBindings('a:\n  constructor: true\n  constructor: false')).toThrow(/line 3/);
+    expect(() => readBindings('__proto__: true\n__proto__: false')).toThrow(/line 2/);
+    expect(() => readBindings('a:\n  __proto__: true\n  __proto__: false')).toThrow(/line 3/);
   });
 
   it("does not name the key of a duplicate", () => {

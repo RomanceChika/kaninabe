@@ -243,7 +243,7 @@ describe("a log that cannot be written, over the real Io (row 16)", () => {
   it("exits 2 with the one line when the place of the log is a folder, and leaves no lock", async () => {
     mkdirSync(path.join(root, ".build", "logs", "v3-arch.log"), { recursive: true });
     const printed: string[] = [];
-    const io = { ...nodeIo(root), out: (text: string) => void printed.push(text) };
+    const io = { ...nodeIo(root), env: (): undefined => undefined, out: (text: string) => void printed.push(text) };
     const code = await main(["v3:arch"], io);
     const lines = printed.join("").split("\n").filter((l: string) => l !== "");
     expect(code).toBe(2);

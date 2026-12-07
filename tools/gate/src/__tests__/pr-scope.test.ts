@@ -509,7 +509,7 @@ describe("gate pr-scope (brief S0-2a, 4.3)", () => {
     const silent = new Set(all.flatMap((c) => c.silentFor ?? []));
     expect([...scopeRuleIds].filter((id) => !red.has(id))).toEqual([]);
     expect([...scopeRuleIds].filter((id) => !silent.has(id))).toEqual([]);
-    expect([...red, ...silent].filter((id) => !scopeRuleIds.includes(id))).toEqual([]);
+    expect([...red, ...silent].filter((id) => !(scopeRuleIds as readonly string[]).includes(id))).toEqual([]);
   });
 
   it("refuses to run on a place that is not in the table or is missing where it is required", () => {

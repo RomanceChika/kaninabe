@@ -13,16 +13,18 @@ export const riderPathsSchema = z.strictObject({
 
 export type RiderPaths = z.infer<typeof riderPathsSchema>;
 
+export type RiderRow = RiderPaths["rows"][number];
+
 /**
- * The globs a rider row admits in this PR: the rows whose host (from `gate-data.json`) is the unit the PR names and
- * whose host place (from `rider-paths.json`) is the place the PR names. A rider is admitted in its host and nowhere
- * else. A row of the paths file that `gate-data.json` does not know stops the gate (the two files must agree).
+ * The rows a rider admits in this PR: the rows whose host (from `gate-data.json`) is the unit the PR names and whose host
+ * place (from `rider-paths.json`) is the place the PR names. A rider is admitted in its host and nowhere else. A row of the
+ * paths file that `gate-data.json` does not know stops the gate (the two files must agree).
  */
-export const riderGlobs = (input: ScopeInput, architecture: Architecture, riderPaths: RiderPaths): string[] =>
-  riderPaths.rows.flatMap((r) => {
+export const activeRiderRows = (input: ScopeInput, architecture: Architecture, riderPaths: RiderPaths): RiderRow[] =>
+  riderPaths.rows.filter((r) => {
     const row = architecture.gate.riders.rows.find((x) => x.row === r.row);
     if (row === undefined) throw new Error(`rider row ${r.row} is not in gate-data.json`);
-    return row.host === input.unit && r.hostPlace === input.place ? r.paths : [];
+    return row.host === input.unit && r.hostPlace === input.place;
   });
 
 export const admittedByRider = (globs: readonly string[], path: string): boolean => globs.some((g) => globMatches(g, path));

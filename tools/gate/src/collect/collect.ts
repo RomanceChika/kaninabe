@@ -31,7 +31,7 @@ const readRequest = (file: string, io: Io): z.infer<typeof request> => {
 };
 
 /** One step that writes into the output parent: any failure is the one fixed reason. */
-const guarded = <T>(step: () => T): T => {
+const writing = <T>(step: () => T): T => {
   try {
     return step();
   } catch {
@@ -41,12 +41,12 @@ const guarded = <T>(step: () => T): T => {
 
 /** The temporary directory is renamed to `name` as the last step; on any failure it is removed and `name` is not made. */
 const publish = (sys: Sys, parent: string, name: string, text: string): void => {
-  const temp = guarded(() => sys.makeTemp(parent));
+  const temp = writing(() => sys.makeTemp(parent));
   try {
-    guarded(() => sys.write(path.join(temp, "facts.json"), text));
-    guarded(() => sys.rename(temp, path.join(parent, name)));
+    writing(() => sys.write(path.join(temp, "facts.json"), text));
+    writing(() => sys.rename(temp, path.join(parent, name)));
   } catch (error) {
-    guarded(() => sys.remove(temp));
+    writing(() => sys.remove(temp));
     throw error;
   }
 };

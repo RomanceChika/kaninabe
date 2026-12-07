@@ -15,7 +15,7 @@ const FIXED_DIFF = [
   "diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--ignore-submodules=none", "-O/dev/null",
   "--diff-algorithm=myers", "-z",
 ];
-const UTF8 = new TextDecoder("utf-8", { fatal: true });
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted" };
 
 /** The fields of one listing of a pair of commits (`--name-only`, `--raw` or `--name-status`), each ended by a NUL. */
@@ -92,7 +92,7 @@ const recordOf = (text: string | null): RecordFile | undefined => {
   }
 };
 
-export interface PrFacts {
+interface PrFacts {
   /** The facts as plain data; the caller checks them against their schema. */
   readonly facts: Record<string, unknown>;
   /** The head's version of the record is well-formed. */

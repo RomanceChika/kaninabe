@@ -14,7 +14,7 @@ export interface Commit {
 const shaOf = (text: string): string => (SHA.test(text) ? text : stop(REASONS.gitRead));
 
 /** The shas, one per line, that a call printed (none when it printed nothing). */
-const shasOf = (bytes: Buffer): string[] => (bytes.length === 0 ? [] : bytes.toString("utf8").split("\n").slice(0, -1).map(shaOf));
+const shasOf = (bytes: Buffer): string[] => (bytes.length === 0 ? [] : linesOf(bytes, bytes.toString("utf8").split("\n").length - 1).map(shaOf));
 
 const isCommit = (sys: Sys, sha: string): boolean => {
   const verify = gitAs(sys, ["rev-parse", "--verify", "--end-of-options", `${sha}^{commit}`], [0, 128]);

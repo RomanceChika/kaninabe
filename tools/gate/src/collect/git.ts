@@ -3,7 +3,7 @@ import { REASONS } from "./reasons.ts";
 import type { Sys } from "./sys.ts";
 
 /** A git call that ended with one of the statuses that the caller accepts. */
-export interface Done {
+interface Done {
   readonly status: number;
   readonly stdout: Buffer;
 }

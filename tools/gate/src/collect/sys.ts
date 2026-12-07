@@ -12,7 +12,7 @@ export type GitOutcome =
   | { readonly kind: "over-limit" };
 
 /** What there is at a path, not following a link at its end for `none`: nothing, a file of 0 bytes (a link is followed), or anything else. */
-export type EntryKind = "none" | "empty-file" | "other";
+type EntryKind = "none" | "empty-file" | "other";
 
 /** Everything `gate collect` does outside the process: git, and the output directory. It reports what happened and decides nothing. */
 export interface Sys {

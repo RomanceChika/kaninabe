@@ -156,6 +156,17 @@ const riderCases: readonly Case[] = [
     silentFor: ["reviewers"],
   },
   {
+    name: "a path of the host's own module that a rider glob also covers is not a rider path: no extra reviewer",
+    given: input({ kind: "module", place: "spec/model", unit: "A-11a", paths: [src("compiler/spec", "model/a.ts")], reviewerLines: 1 }),
+    expected: [],
+    silentFor: ["reviewers"],
+  },
+  {
+    name: "the host's own source and the book section of its unit, with the rider covering the book, need no extra reviewer",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [src("compiler/spec", "syntax/a.ts"), BOOK], bookSections: [5], reviewerLines: 1 }),
+    expected: [],
+  },
+  {
     name: "the contract rider paths in another PR are red",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-04", paths: ["compiler/base/src/findings/a.ts"], reviewerLines: 2 }),
     expected: ["outside-scope compiler/base/src/findings/a.ts"],

@@ -104,7 +104,7 @@ describe("basisClass: how a path is classed (brief S0-2b2, 4.2)", () => {
     expect(classOf(three, "a")).toBe("basis");
   });
 
-  it.each([["a.b", "axb"], ["a+b", "aab"], ["a(b)c", "abc"], ["a^b$", "ab"], ["a{b}", "ab"], ["a|b", "a"], ["a+b", "aab"]] as const)(
+  it.each([["a.b", "axb"], ["a+b", "aab"], ["a(b)c", "abc"], ["a^b$", "ab"], ["a{b}", "ab"], ["a|b", "a"], ["a|b", "b"]] as const)(
     "takes the other characters of a pattern literally: %s does not match %s",
     (pattern, other) => {
       expect(classOf(text(line("implementation", pattern)), other)).toBe("basis");
@@ -155,7 +155,7 @@ describe("parseBasisPaths: the lists it accepts", () => {
 const ok = line("basis", "ok/*");
 const at = (n: number, bad: string): string => text(...Array.from({ length: n - 1 }, (_, i) => line("basis", `ok${i}/*`)), bad);
 
-/** Every list that the reader refuses with a line, with the line; the differential test runs the script over the same texts. */
+/** Every list that the reader refuses, with the line it names (none for a check of the whole text); the differential test runs the script over the same texts. */
 const refusedLists: readonly (readonly [string, string, number | undefined])[] = [
     ["a blank line", at(3, ""), 3],
     ["a comment line with three fields", at(2, `#x${T}a${T}b`), 2],
@@ -220,7 +220,8 @@ describe("parseBasisPaths: what it refuses, with the line", () => {
   it("reports one fault, in the order: NUL byte, replacement character, the first bad line, the missing final line feed", () => {
     expect(refusal(`basis${T}a\u0000\ufffd${T}b\nbad`).message).toBe("contains a NUL byte");
     expect(refusal(`bad${T}a\ufffd${T}b\n`).message).toBe("not UTF-8");
-    expect(refusal(`bad${T}a${T}b\nother${T}a?${T}b`)).toEqual({ line: 1, message: "unknown class" });
+    expect(refusal(`bad${T}a${T}b\nother${T}a?${T}b`)).toEqual({ line: 1, message: "line 1: unknown class" });
+    expect(refusal(`bad${T}a${T}b\nbasis${T}c${T}d\r\n`)).toEqual({ line: 1, message: "line 1: unknown class" });
     expect(refusal(`basis${T}a${T}b\r`).line).toBe(1);
   });
 
@@ -230,7 +231,7 @@ describe("parseBasisPaths: what it refuses, with the line", () => {
   });
 
   it("judges the lines before the missing final line feed", () => {
-    expect(refusal(`basis${T}a?${T}b`)).toEqual({ line: 1, message: "pattern has a ?, [, ] or backslash" });
+    expect(refusal(`basis${T}a?${T}b`)).toEqual({ line: 1, message: "line 1: pattern has a ?, [, ] or backslash" });
   });
 
   it("refuses a text that holds the replacement character, saying that it is not UTF-8", () => {
@@ -239,7 +240,7 @@ describe("parseBasisPaths: what it refuses, with the line", () => {
   });
 
   it("takes a text of one line feed for a blank line", () => {
-    expect(refusal("\n")).toEqual({ line: 1, message: "blank line" });
+    expect(refusal("\n")).toEqual({ line: 1, message: "line 1: blank line" });
   });
 
   it("gives each kind of refusal its own fixed text, and never the content of the line", () => {

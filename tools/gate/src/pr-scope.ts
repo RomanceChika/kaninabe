@@ -47,10 +47,10 @@ const wholePr = (input: ScopeInput, riderUsed: boolean): Finding[] => {
  * headings, the rider paths and the input, never candidate code. A place that is not in the table stops the gate (it throws).
  */
 export const prScope = (input: ScopeInput, architecture: Architecture, headings: ReadonlyMap<number, string>, riderPaths: RiderPaths): Finding[] => {
+  const globs = riderGlobs(input, architecture, riderPaths);
   const judge = judgeOf(input.kind, input.place, architecture);
   if (judge === undefined) return [finding("kind-not-built", PR, `the scope rule of kind ${input.kind} is not built yet`), ...wholePr(input, false)];
   const context: Context = { architecture, table: pathTableOf(architecture), bookSections: input.bookSections, headings };
-  const globs = riderGlobs(input, architecture, riderPaths);
   const judged = input.paths.map((p) => judgePath(p, input, judge, context, globs));
   return [...judged.flatMap((j) => j.found), ...wholePr(input, judged.some((j) => j.rider))];
 };

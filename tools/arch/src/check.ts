@@ -8,6 +8,7 @@ import { importFindings } from "./edges.ts";
 import type { Context } from "./edges.ts";
 import { finding } from "./finding.ts";
 import type { Finding, Snapshot } from "./finding.ts";
+import { scriptDirect } from "./script-direct.ts";
 import { sync } from "./sync.ts";
 
 export type { Finding, Snapshot } from "./finding.ts";
@@ -82,6 +83,7 @@ export const check = (files: Snapshot): Finding[] => {
     ...importsOf(files, ctx),
     ...generatedDrift(files, architecture),
     ...bookDrift(files, architecture),
+    ...scriptDirect(files),
   ];
   return found.sort((a, b) => a.path.localeCompare(b.path) || a.check.localeCompare(b.check));
 };

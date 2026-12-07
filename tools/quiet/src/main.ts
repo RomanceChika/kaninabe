@@ -1,0 +1,108 @@
+import { extraArguments, refusedArgument } from "./args.ts";
+import { parsers } from "./parsers/registry.ts";
+import { failureLines, okLine } from "./print.ts";
+import { rows } from "./rows.table.ts";
+import type { Row } from "./rows.table.ts";
+
+/** How a command ended: it exited, a signal ended it, or it could not be started. */
+export type Outcome = { readonly kind: "exit"; readonly code: number } | { readonly kind: "signal"; readonly name: string } | { readonly kind: "not-started" };
+
+/** Everything `quiet` does to the outside world; the tests pass a fake. Paths are relative to the repository root. */
+export interface Io {
+  root(): string;
+  env(name: string): string | undefined;
+  now(): number;
+  pid(): number;
+  mkdirp(dir: string): void;
+  /** Creates a file that must not exist; false when it exists. */
+  createExclusive(file: string, text: string): boolean;
+  read(file: string): string | undefined;
+  write(file: string, text: string): void;
+  remove(file: string): void;
+  /** Raw text on standard output; no line feed is added. */
+  out(text: string): void;
+  run(command: string, args: readonly string[], onChunk: (chunk: string) => void): Promise<Outcome>;
+}
+
+const LOGS = ".build/logs";
+
+const fileName = (row: Row): string => row.name.replace(":", "-");
+
+const say = (io: Io, lines: readonly string[]): void => {
+  io.out(`${lines.join("\n")}\n`);
+};
+
+const listRows = (io: Io, first: string): number => {
+  say(io, [first, ...rows.map((r) => `  ${r.name}`)]);
+  return 2;
+};
+
+/** Runs the command and returns what it printed. Under CI every chunk is also passed through as it arrives. */
+const execute = async (row: Row, extra: readonly string[], io: Io): Promise<{ outcome: Outcome; capture: string }> => {
+  const passThrough = io.env("CI") === "true";
+  const chunks: string[] = [];
+  const outcome = await io.run(row.command, [...row.args, ...extra], (chunk) => {
+    chunks.push(chunk);
+    if (passThrough) io.out(chunk);
+  });
+  const capture = chunks.join("");
+  if (passThrough && /[^\n]$/.test(capture)) io.out("\n");
+  return { outcome, capture };
+};
+
+const report = (row: Row, outcome: Outcome, capture: string, millis: number, io: Io): number => {
+  const log = `${LOGS}/${fileName(row)}.log`;
+  const exitCode = outcome.kind === "exit" ? outcome.code : 1;
+  const sideText = row.sideFile === undefined ? undefined : io.read(row.sideFile);
+  const parsed = parsers[row.parser]({ capture, exitCode, sideText, root: io.root() });
+  if (exitCode === 0) {
+    say(io, [okLine(row.name, parsed.summary, millis, log)]);
+    return 0;
+  }
+  const how = outcome.kind === "signal" ? `signal ${outcome.name}` : `exit ${exitCode}`;
+  say(io, failureLines(`${row.name}: failed (${how})`, parsed.items, log));
+  return exitCode;
+};
+
+/** Steps 2b to 7 of 4.1, with the lock held. */
+const runRow = async (row: Row, extra: readonly string[], io: Io): Promise<number> => {
+  const started = io.now();
+  if (row.sideFile !== undefined) io.remove(row.sideFile);
+  const { outcome, capture } = await execute(row, extra, io);
+  if (outcome.kind === "not-started") {
+    say(io, [`quiet: could not start ${row.command}`]);
+    return 2;
+  }
+  io.write(`${LOGS}/${fileName(row)}.log`, capture);
+  return report(row, outcome, capture, io.now() - started, io);
+};
+
+/** Step 2a: one run of a row at a time. The lock is never taken over and always removed by the run that made it. */
+const runLocked = async (row: Row, extra: readonly string[], io: Io): Promise<number> => {
+  io.mkdirp(LOGS);
+  const lock = `${LOGS}/${fileName(row)}.lock`;
+  if (!io.createExclusive(lock, String(io.pid()))) {
+    say(io, [`quiet: ${row.name} is already running, or an earlier run was killed (lock ${lock}; delete that file when no quiet of this row is running)`]);
+    return 2;
+  }
+  try {
+    return await runRow(row, extra, io);
+  } finally {
+    io.remove(lock);
+  }
+};
+
+/** The exit code of `quiet <row> [arguments]`: the wrapped command's, 1 for a signal, 2 for what `quiet` itself refuses or cannot do. */
+export const main = async (argv: readonly string[], io: Io): Promise<number> => {
+  const [name, ...rest] = argv;
+  if (name === undefined) return listRows(io, "usage: quiet <row> [arguments]");
+  const row = rows.find((r) => r.name === name);
+  if (row === undefined) return listRows(io, `quiet: unknown row ${name}`);
+  const extra = extraArguments(rest);
+  const refused = refusedArgument(row, extra);
+  if (refused !== undefined) {
+    say(io, [`quiet: ${refused} cannot be changed for ${row.name}`]);
+    return 2;
+  }
+  return runLocked(row, extra, io);
+};

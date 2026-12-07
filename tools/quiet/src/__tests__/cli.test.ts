@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const argv = process.argv;
@@ -20,5 +25,16 @@ describe("cli", () => {
     await import("../cli.ts");
     expect(chunks.join("").split("\n")[0]).toBe("usage: quiet <row> [arguments]");
     expect(process.exitCode).toBe(2);
+  });
+
+  it("takes the folder it was started in as the repository root", () => {
+    const start = mkdtempSync(path.join(tmpdir(), "quiet-cli-"));
+    try {
+      const cli = fileURLToPath(new URL("../cli.ts", import.meta.url));
+      spawnSync(process.execPath, [cli, "v3:arch"], { cwd: start, encoding: "utf8" });
+      expect(existsSync(path.join(start, ".build", "logs", "v3-arch.log"))).toBe(true);
+    } finally {
+      rmSync(start, { recursive: true, force: true });
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -192,5 +192,64 @@ describe("a log folder that cannot be made, over the real Io (row 14)", () => {
     expect(printed[0]).toMatch(/^quiet: could not take the lock /);
     expect(printed[0]).not.toContain("already running");
     expect(printed[0]).not.toMatch(/\n\s+at /);
+  });
+});
+
+describe("a log that cannot be written (row 16)", () => {
+  const LINE = `quiet: could not write the log ${logOf("v3:test")} (EISDIR: illegal operation on a directory)`;
+  const failure = "EISDIR: illegal operation on a directory";
+
+  it.each([
+    ["exited 0", exits(0, ["ok\n"])],
+    ["exited 1", exits(1, ["boom\n"])],
+  ])("prints the one line and exits 2 for a command that %s, whatever the command's exit code was", async (_name: string, script: Script) => {
+    const { code, fake } = await runMain(["v3:test"], { script, files: { [SIDE]: fixture("vitest-green.json") }, writeFailure: failure });
+    expect(code).toBe(2);
+    expect(fake.lines()).toEqual([LINE]);
+  });
+
+  it("removes the lock, and prints no summary line and nothing after the one line", async () => {
+    const { fake } = await runMain(["v3:test"], { script: exits(0), writeFailure: failure });
+    expect(fake.files.has(LOCK)).toBe(false);
+    expect(fake.calls.at(-1)).toBe(`remove ${LOCK}`);
+    expect(fake.stdout()).not.toContain("v3:test: ok");
+    expect(fake.stdout()).not.toContain("failed");
+    expect(fake.stdout()).toBe(`${LINE}\n`);
+  });
+
+  it("runs no parser: a report that cannot be read is not mentioned", async () => {
+    const { fake } = await runMain(["v3:test"], { script: exits(1, ["boom\n"]), writeFailure: failure });
+    expect(fake.stdout()).not.toContain("report not readable");
+  });
+
+  it("puts a reason with a line feed on one line", async () => {
+    const { fake } = await runMain(["v3:test"], { script: exits(0), writeFailure: "disk\nfull" });
+    expect(fake.lines()).toHaveLength(1);
+    expect(fake.lines()[0]).toMatch(/^quiet: could not write the log \S+ \(.*disk.*full.*\)$/);
+  });
+});
+
+describe("a log that cannot be written, over the real Io (row 16)", () => {
+  let root = "";
+
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), "quiet-log-"));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("exits 2 with the one line when the place of the log is a folder, and leaves no lock", async () => {
+    mkdirSync(path.join(root, ".build", "logs", "v3-arch.log"), { recursive: true });
+    const printed: string[] = [];
+    const io = { ...nodeIo(root), out: (text: string) => void printed.push(text) };
+    const code = await main(["v3:arch"], io);
+    const lines = printed.join("").split("\n").filter((l: string) => l !== "");
+    expect(code).toBe(2);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^quiet: could not write the log \.build\/logs\/v3-arch\.log \(.+\)$/);
+    expect(lines[0]).not.toMatch(/\n\s+at /);
+    expect(existsSync(path.join(root, ".build", "logs", "v3-arch.lock"))).toBe(false);
   });
 });

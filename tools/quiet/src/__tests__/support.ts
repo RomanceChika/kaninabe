@@ -46,6 +46,8 @@ interface Setup {
   readonly lockFailure?: string;
   /** When set, making the log folder fails with an error of this message. */
   readonly folderFailure?: string;
+  /** When set, writing a file fails with an error of this message (the place of the log is a folder, the disk refuses). */
+  readonly writeFailure?: string;
 }
 
 interface Ran {
@@ -134,6 +136,7 @@ const fakeIo = (setup: Setup = {}): Fake => {
     },
     write: (file: string, text: string) => {
       note("write", file);
+      if (setup.writeFailure !== undefined) throw new Error(setup.writeFailure);
       requireFolder(dirs, file);
       files.set(file, text);
     },

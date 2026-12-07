@@ -92,6 +92,16 @@ const moduleCases: readonly Case[] = [
     red: ["book-section"],
   },
   {
+    name: "a whole-module place takes a section whose heading has only the prefix tokens of the module",
+    given: input({ kind: "module", place: "lower", paths: [BOOK], bookSections: [12] }),
+    expected: [],
+  },
+  {
+    name: "a unit place takes a section that names the module and the unit separately",
+    given: input({ kind: "module", place: "spec/syntax", paths: [BOOK], bookSections: [5] }),
+    expected: [],
+  },
+  {
     name: "a unit of the book heading may be written as module/unit",
     given: input({ kind: "module", place: "lower/access", paths: [BOOK], bookSections: [13] }),
     expected: [],
@@ -135,6 +145,17 @@ const riderCases: readonly Case[] = [
     silentFor: ["outside-scope", "book-section"],
   },
   {
+    name: "a rider glob that covers the book path admits every declared section, also one that names no module",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [-1, 26], reviewerLines: 2 }),
+    expected: [],
+  },
+  {
+    name: "the host's own paths need no extra reviewer when no rider is used",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [src("compiler/spec", "syntax/a.ts")], reviewerLines: 1 }),
+    expected: [],
+    silentFor: ["reviewers"],
+  },
+  {
     name: "the contract rider paths in another PR are red",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-04", paths: ["compiler/base/src/findings/a.ts"], reviewerLines: 2 }),
     expected: ["outside-scope compiler/base/src/findings/a.ts"],
@@ -157,7 +178,18 @@ const riderCases: readonly Case[] = [
     expected: ["unreleased compiler/base/src/findings/a.ts"],
   },
   {
-    name: "a rider outside the stopper class admits a module directory of a stopper PR",
+    name: "a stopper PR's rider admits a module source path that its globs cover (two reviewer lines)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", paths: [src("compiler/base", "findings/a.ts")], reviewerLines: 2 }),
+    ...withRider("S0-2a", "tools/gate", ["compiler/base/**"]),
+    expected: [],
+  },
+  {
+    name: "a rider glob on the book admits a relevant and an unrelated section of the same diff alike",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 26], reviewerLines: 2 }),
+    expected: [],
+  },
+  {
+    name: "a stopper PR's rider does not admit a module source path that its globs do not cover",
     given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", paths: ["compiler/base/src/findings/a.ts"], reviewerLines: 2 }),
     expected: ["class-not-allowed compiler/base/src/findings/a.ts"],
   },
@@ -187,6 +219,11 @@ const contractCases: readonly Case[] = [
     expected: ["outside-contract conformance/reference/src/a.ts"],
   },
   {
+    name: "the dependents of a contract are the modules that import it directly, not those that reach it through another",
+    given: input({ kind: "contract", place: "base", paths: [src("packages/hosts/next", "index.ts")] }),
+    expected: ["outside-contract packages/hosts/next/src/index.ts"],
+  },
+  {
     name: "a book section of another module is refused in a contract PR",
     given: input({ kind: "contract", place: "runtime", paths: [BOOK], bookSections: [22, 24] }),
     expected: ["book-section arch/v3/interfaces.md#24"],
@@ -195,6 +232,11 @@ const contractCases: readonly Case[] = [
     name: "the registry is a wiring PR's even as the call site of a dependent",
     given: input({ kind: "contract", place: "base", paths: [src("compiler/cli", "registry/a.ts")] }),
     expected: ["registry-path compiler/cli/src/registry/a.ts"],
+  },
+  {
+    name: "the legal fixture with the book section of another unit instead of its own is red",
+    given: input({ kind: "contract", place: "base/findings", paths: [src("compiler/base", "findings/index.ts"), src("compiler/expr", "index.ts"), BOOK], bookSections: [2], reviewerLines: 1 }),
+    expected: ["book-section arch/v3/interfaces.md#2"],
   },
   {
     name: "a book section that the book does not have names nothing",
@@ -236,6 +278,11 @@ const otherKindCases: readonly Case[] = [
     red: ["class-not-allowed"],
   },
   {
+    name: "a folder that is not a unit of the module has no shell file",
+    given: input({ kind: "stopper", reviewerLines: 2, paths: [src("compiler/base", "notaunit/index.ts")] }),
+    expected: ["class-not-allowed compiler/base/src/notaunit/index.ts"],
+  },
+  {
     name: "a stopper PR with one reviewer line is red",
     given: input({ kind: "stopper", reviewerLines: 1, paths: ["tools/arch/src/x.ts"] }),
     expected: ["reviewers (pr)"],
@@ -262,6 +309,11 @@ const otherKindCases: readonly Case[] = [
     given: input({ kind: "frozen-security-fix", reviewerLines: 2, paths: ["legacy/spec-tools/lib/a.ts", "legacy/spec-tools/lib/__tests__/a.test.ts"] }),
     expected: [],
     silentFor: ["fix-scope", "security-fix-test", "reviewers"],
+  },
+  {
+    name: "a frozen-security-fix may carry a test that is not in a frozen tree",
+    given: input({ kind: "frozen-security-fix", reviewerLines: 2, paths: ["legacy/spec-tools/lib/a.ts", src("compiler/base", "__tests__/a.test.ts")] }),
+    expected: [],
   },
   {
     name: "a frozen-security-fix may not touch a module or stopper path, needs a test and two reviewers",

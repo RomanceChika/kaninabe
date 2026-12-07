@@ -956,7 +956,7 @@ const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions
   'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', 'scripts/required-contexts.tsv', 'scripts/privileged-workflows.tsv', '.github/pull_request_template.md',
   'architecture.json', 'tsconfig.base.json', 'tsconfig.json', 'vitest.v3.aliases.json', 'vitest.v3.config.mts', 'tools/checks.table.ts', 'tools/package.json', 'tools/tsconfig.json'];
 // supabase/ is here on purpose: its migrations are trusted as generated only once CI proves them fresh (known-gaps), and its config.toml and .gitignore are written by hand
-const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/', 'arch/', 'compiler/', 'packages/', 'conformance/'];
+const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/', 'arch/', 'compiler/', 'packages/', 'conformance/', 'tools/gate/fixtures/'];
 describe('classify-paths.sh: this repository (7)', () => {
   const listFile = path.join(repoRoot, 'basis-paths.tsv');
   const tracked = () => {

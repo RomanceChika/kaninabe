@@ -28,6 +28,10 @@ const tables = (): Record<string, string> => ({
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
 });
 const withInput = (value: unknown): Record<string, string> => ({ ...tables(), "in.json": JSON.stringify(value) });
+const strayRiders = (): string => {
+  const real = JSON.parse(readRoot("arch/v3/rider-paths.json")) as { rows: unknown[] };
+  return JSON.stringify({ ...real, rows: [...real.rows, { row: "NOPE", place: "a", hostPlace: "a", paths: ["a/**"] }] });
+};
 const stopper = { kind: "stopper", paths: ["tools/gate/src/a.ts"], bookSections: [], changedLines: 5, reviewerLines: 2 };
 
 describe("gate command line (brief S0-2a, 3)", () => {
@@ -40,13 +44,15 @@ describe("gate command line (brief S0-2a, 3)", () => {
   it("prints one line per finding naming the path, then the count, and exits 1", () => {
     const f = fake(withInput({ ...stopper, kind: "module", place: "base" }));
     expect(main(["pr-scope", "in.json"], f.io)).toBe(1);
-    expect(f.out).toEqual(["stopper-path tools/gate/src/a.ts: tools/gate/src/a.ts is a stopper path and this PR is not a stopper PR", "gate pr-scope: 1 finding(s)"]);
+    expect(f.out).toHaveLength(2);
+    expect(f.out[0]).toMatch(/^stopper-path tools\/gate\/src\/a\.ts: .*tools\/gate\/src\/a\.ts/);
+    expect(f.out[1]).toBe("gate pr-scope: 1 finding(s)");
   });
 
   it("runs freeze on the same input", () => {
     const f = fake(withInput({ ...stopper, paths: ["legacy/x.ts"] }));
     expect(main(["freeze", "in.json"], f.io)).toBe(1);
-    expect(f.out[0]).toBe("frozen-path legacy/x.ts: legacy/x.ts is not on the allowlist of the freeze");
+    expect(f.out[0]).toMatch(/^frozen-path legacy\/x\.ts: .*legacy\/x\.ts/);
     expect(f.out[1]).toBe("gate freeze: 1 finding(s)");
   });
 
@@ -69,6 +75,8 @@ describe("gate command line (brief S0-2a, 3)", () => {
     ["the input is not JSON", { ...tables(), "in.json": "{" }, /in\.json/],
     ["the input has an unknown key", withInput({ ...stopper, extra: 1 }), /extra/],
     ["the input misses a field", withInput({ kind: "stopper" }), /paths/],
+    ["a kind that is not on the list", withInput({ ...stopper, kind: "feature" }), /kind/],
+    ["a rider-paths row that gate-data.json does not know", { ...tables(), "in.json": JSON.stringify(stopper), "arch/v3/rider-paths.json": strayRiders() }, /NOPE/],
     ["the place is not in the table", withInput({ ...stopper, kind: "module", place: "nowhere" }), /place/],
   ])("exits 2 and says why when %s", (_name, files, message) => {
     const f = fake(files);

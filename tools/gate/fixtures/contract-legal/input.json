@@ -3,7 +3,8 @@
   "place": "base/findings",
   "paths": [
     "compiler/base/src/findings/index.ts",
-    "compiler/expr/src/index.ts"
+    "compiler/expr/src/index.ts",
+    "arch/v3/interfaces.md"
   ],
   "bookSections": [
     1

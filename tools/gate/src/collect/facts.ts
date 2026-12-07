@@ -26,6 +26,7 @@ const listing = (sys: Sys, kind: string, from: string, to: string, pathspec: rea
 const pathReader = (): ((field: Buffer) => string) => {
   let spent = 0;
   return (field) => {
+    if (field.length === 0) return stop(REASONS.gitRead); // an empty path is not in the form of a listing
     spent += field.length;
     if (spent > MOST_PATH_BYTES) return stop(REASONS.pathsTooBig);
     try {
@@ -41,7 +42,7 @@ const pathReader = (): ((field: Buffer) => string) => {
 const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] => {
   const names = listing(sys, "--name-only", from, to);
   const raw = listing(sys, "--raw", from, to);
-  const framed = raw.length % 2 === 0 && raw.every((field, i) => i % 2 === 1 || field[0] === 0x3a);
+  const framed = raw.length % 2 === 0 && raw.every((field, i) => (i % 2 === 1 ? field.length > 0 : field[0] === 0x3a));
   return framed && raw.length / 2 === names.length ? names.map(read) : stop(REASONS.gitRead);
 };
 

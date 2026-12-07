@@ -30,6 +30,12 @@ const readRequest = (file: string, io: Io): z.infer<typeof request> => {
   return parsed.success ? parsed.data : stop(REASONS.requestSchema);
 };
 
+/** The text of the facts file: the facts checked against their schema before anything is written (a failure here is a defect of collect). */
+export const outputText = (facts: unknown): string => {
+  const checked = factsSchema.safeParse(facts);
+  return checked.success ? `${JSON.stringify(checked.data, null, 2)}\n` : stop(REASONS.invalidOutput);
+};
+
 /** One step that writes into the output parent: any failure is the one fixed reason. */
 const writing = <T>(step: () => T): T => {
   try {
@@ -62,9 +68,7 @@ export const collect = (file: string, io: Io, sys: Sys, architecture: () => void
   const past = history(sys, given.base, given.head);
   const { base, head, repository, pr } = given;
   const made = prFacts(sys, { base, head, repository, pr }, past);
-  const checked = factsSchema.safeParse(made.facts);
-  if (!checked.success) return stop(REASONS.invalidOutput);
-  publish(sys, place.parent, place.name, `${JSON.stringify(checked.data, null, 2)}\n`);
+  publish(sys, place.parent, place.name, outputText(made.facts));
   try {
     io.out(`gate collect: wrote facts.json (no scope: ${made.wellFormed ? "not built yet" : "the head has no well-formed record"})`);
   } catch {

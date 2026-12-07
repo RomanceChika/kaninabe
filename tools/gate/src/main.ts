@@ -73,7 +73,7 @@ export const main = (args: readonly string[], io: Io, sys?: Sys): number => {
   if (file === undefined || extra.length > 0) return usage(io);
   if (command === "collect" && sys !== undefined) {
     return guarded(io, () => {
-      collect(file, io, sys, () => void architectureSchema.parse(jsonOf(io, "architecture.json")));
+      collect(file, io, sys, () => architectureSchema.parse(jsonOf(io, "architecture.json")));
       return 0;
     });
   }

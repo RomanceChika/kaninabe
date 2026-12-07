@@ -1,5 +1,9 @@
 import { z } from "zod";
+import { pathTableOf } from "../../../shared/src/path-class.ts";
+import type { Architecture } from "../../../shared/src/schemas.ts";
 import { factsSchema } from "../facts.ts";
+import type { Facts } from "../facts.ts";
+import { scopeInputSchema } from "../input.ts";
 import { stop } from "../load-facts.ts";
 import type { Io } from "../main.ts";
 import { sha } from "../record.ts";
@@ -7,6 +11,7 @@ import { outputPlace } from "./checkout.ts";
 import { prFacts } from "./facts.ts";
 import { history } from "./history.ts";
 import { REASONS } from "./reasons.ts";
+import { scopeOf } from "./scope.ts";
 import type { Sys } from "./sys.ts";
 import path from "node:path";
 
@@ -30,10 +35,21 @@ const readRequest = (file: string, io: Io): z.infer<typeof request> => {
   return parsed.success ? parsed.data : stop(REASONS.requestSchema);
 };
 
-/** The text of the facts file: the facts checked against their schema before anything is written (a failure here is a defect of collect). */
-export const outputText = (facts: unknown): string => {
+/** The facts checked against their schema before anything is written (a failure here is a defect of collect). */
+const checkedFacts = (facts: unknown): Facts => {
   const checked = factsSchema.safeParse(facts);
-  return checked.success ? `${JSON.stringify(checked.data, null, 2)}\n` : stop(REASONS.invalidOutput);
+  return checked.success ? checked.data : stop(REASONS.invalidOutput);
+};
+
+const render = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+/** The text of the facts file. */
+export const outputText = (facts: unknown): string => render(checkedFacts(facts));
+
+/** The text of the scope file: the scope checked against the scope input schema before anything is written. */
+export const scopeText = (scope: unknown): string => {
+  const checked = scopeInputSchema.safeParse(scope);
+  return checked.success ? render(checked.data) : stop(REASONS.invalidOutput);
 };
 
 /** One step that writes into the output parent: any failure is the one fixed reason. */
@@ -45,11 +61,11 @@ const writing = <T>(step: () => T): T => {
   }
 };
 
-/** The temporary directory is renamed to `name` as the last step; on any failure it is removed and `name` is not made. */
-const publish = (sys: Sys, parent: string, name: string, text: string): void => {
+/** The temporary directory is renamed to `name` as the last step, with the files in it; on any failure it is removed and `name` is not made. */
+const publish = (sys: Sys, parent: string, name: string, files: Readonly<Record<string, string>>): void => {
   const temp = writing(() => sys.makeTemp(parent));
   try {
-    writing(() => sys.write(path.join(temp, "facts.json"), text));
+    for (const [file, text] of Object.entries(files)) writing(() => sys.write(path.join(temp, file), text));
     writing(() => sys.rename(temp, path.join(parent, name)));
   } catch (error) {
     writing(() => sys.remove(temp));
@@ -58,19 +74,21 @@ const publish = (sys: Sys, parent: string, name: string, text: string): void => 
 };
 
 /**
- * `gate collect <request.json>`: the PR facts from git, written into a new directory (brief S0-2b3a, 4.1). `architecture` reads the base's
- * `architecture.json` as the other commands do (its content is for the next unit). Any failure ends the run with a fixed reason.
+ * `gate collect <request.json>`: the PR facts from git, and the scope input when the head has a well-formed record, written into a new directory
+ * (briefs S0-2b3a, 4.1, and S0-2b3b, 4.1). `architecture` reads the base's `architecture.json` as the other commands do. Any failure ends the run with a fixed reason.
  */
-export const collect = (file: string, io: Io, sys: Sys, architecture: () => void): void => {
+export const collect = (file: string, io: Io, sys: Sys, architecture: () => Architecture): void => {
   const given = readRequest(file, io);
-  architecture();
+  const table = pathTableOf(architecture());
   const place = outputPlace(sys, given.out);
   const past = history(sys, given.base, given.head);
   const { base, head, repository, pr } = given;
   const made = prFacts(sys, { base, head, repository, pr }, past);
-  publish(sys, place.parent, place.name, outputText(made.facts));
+  const facts = checkedFacts(made.facts);
+  const scope = made.record === undefined ? undefined : scopeText(scopeOf(sys, { facts, record: made.record, read: made.read, table }));
+  publish(sys, place.parent, place.name, { "facts.json": render(facts), ...(scope === undefined ? {} : { "scope.json": scope }) });
   try {
-    io.out(`gate collect: wrote facts.json (no scope: ${made.wellFormed ? "not built yet" : "the head has no well-formed record"})`);
+    io.out(scope === undefined ? "gate collect: wrote facts.json (no scope: the head has no well-formed record)" : "gate collect: wrote facts.json and scope.json");
   } catch {
     // the output is published; a closed standard output does not change the exit code
   }

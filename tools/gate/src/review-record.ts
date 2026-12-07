@@ -81,7 +81,7 @@ const lastOf = (chain: Chain, rounds: readonly Round[], which: { scope: string; 
   rounds.filter((r) => r.scope === which.scope && r.role === which.role && isValid(chain, r)).at(-1);
 const closes = (chain: Chain, round: Last): boolean => round !== undefined && round.verdict === "clear" && stands(chain, round);
 
-const fullRounds = (chain: Chain, rounds: readonly Round[]): Finding[] =>
+export const fullRounds = (chain: Chain, rounds: readonly Round[]): Finding[] =>
   REVIEWERS.filter((role) => !closes(chain, lastOf(chain, rounds, { scope: "full", role }))).map((role) =>
     red("full-round", role, `${role} has no clear full round on the reviewed point`));
 

@@ -3,10 +3,13 @@ import type { Architecture } from "../../shared/src/schemas.ts";
 import { PR, finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import type { ScopeInput } from "./input.ts";
-import { judgeOf } from "./judges.ts";
+import { REGISTRY, judgeOf } from "./judges.ts";
 import type { Context, Judge } from "./judges.ts";
-import { admittedByRider, riderGlobs } from "./riders.ts";
-import type { RiderPaths } from "./riders.ts";
+import { admittedByRider, activeRiderRows } from "./riders.ts";
+import type { RiderPaths, RiderRow } from "./riders.ts";
+import { BOOK, bookJudgement } from "./book-rule.ts";
+import { resolvePlace } from "./place.ts";
+import type { Place } from "./place.ts";
 import { securityFixFindings } from "./security-fix.ts";
 
 /** Every rule id `gate pr-scope` can answer with. Each has a red and a silent case in the tests. */
@@ -25,13 +28,42 @@ const unreleased = (path: string, input: ScopeInput, context: Context): Finding[
   return held && (cls === "src" || cls === "test") ? [finding("unreleased", path, `${name} is a 3.1 module and is not released`)] : [];
 };
 
-/** The findings of one path, and whether a rider had to admit it (a rider path outside the PR's own scope needs two reviewers). */
-const judgePath = (path: string, input: ScopeInput, judge: Judge, context: Context, globs: readonly string[]): { found: Finding[]; rider: boolean } => {
-  const own = judge(path, context);
-  // A rider widens the ordinary scope of the kind and nothing else: the registry stays a wiring PR's, and the release rule still holds.
-  const lifted = own.length > 0 && admittedByRider(globs, path) && own.every((f) => f.rule !== "registry-path");
-  const remaining = lifted ? [] : own;
-  return { found: remaining.length > 0 ? remaining : unreleased(path, input, context), rider: lifted };
+/** What the judging of one PR carries: its input, the table, the judge of its kind, the rows of its rider and, for the kinds that judge the book by section, the book rule. */
+interface Run {
+  readonly input: ScopeInput;
+  readonly context: Context;
+  readonly judge: Judge;
+  readonly globs: readonly string[];
+  readonly headings: ReadonlyMap<number, string>;
+  readonly book?: { readonly place: Place; readonly riderPlaces: readonly Place[] };
+}
+
+interface Judged {
+  readonly found: Finding[];
+  /** Whether a rider had to admit something of this path (a rider path outside the PR's own scope needs two reviewers). */
+  readonly rider: boolean;
+}
+
+/** The places of the rider rows that cover the book path; a place that is not in the table stops the gate. Other rows are not resolved. */
+const bookPlacesOf = (rows: readonly RiderRow[], architecture: Architecture): Place[] =>
+  rows.filter((r) => admittedByRider(r.paths, BOOK)).map((r) => resolvePlace(r.place, architecture));
+
+const judgeBook = (run: Run): Judged | undefined => {
+  if (run.book === undefined) return undefined;
+  const { found, lifted } = bookJudgement(run.input.bookSections, run.book.place, run.headings, run.book.riderPlaces);
+  return { found, rider: lifted };
+};
+
+/** A rider widens the ordinary scope of the kind and nothing else: the registry stays out of its reach, and the release rule still holds. */
+const judgeOther = (path: string, run: Run): Judged => {
+  const own = run.judge(path, run.context);
+  const lifted = own.length > 0 && admittedByRider(run.globs, path) && !path.startsWith(REGISTRY);
+  return { found: lifted ? [] : own, rider: lifted };
+};
+
+const judgePath = (path: string, run: Run): Judged => {
+  const judged = (path === BOOK ? judgeBook(run) : undefined) ?? judgeOther(path, run);
+  return judged.found.length > 0 ? judged : { ...judged, found: unreleased(path, run.input, run.context) };
 };
 
 const wholePr = (input: ScopeInput, riderUsed: boolean): Finding[] => {
@@ -42,15 +74,29 @@ const wholePr = (input: ScopeInput, riderUsed: boolean): Finding[] => {
   ];
 };
 
+/** The kinds whose own rule judges the book section by section: a module PR and a contract PR. */
+const placeOfBookKinds = (input: ScopeInput, architecture: Architecture): Place | undefined =>
+  input.kind === "module" || input.kind === "contract" ? resolvePlace(input.place, architecture) : undefined;
+
 /**
- * `gate pr-scope`: the paths of a PR against the kind it declares (brief S0-2a, 4.3). Pure: it reads the table, the book
- * headings, the rider paths and the input, never candidate code. A place that is not in the table stops the gate (it throws).
+ * `gate pr-scope`: the paths of a PR against the kind it declares (brief S0-2a, 4.3; ST-29). Pure: it reads the table, the book
+ * headings, the rider paths and the input, never candidate code. A place that is not in the table stops the gate (it throws),
+ * and so does a rider row that covers the book with such a place.
  */
 export const prScope = (input: ScopeInput, architecture: Architecture, headings: ReadonlyMap<number, string>, riderPaths: RiderPaths): Finding[] => {
-  const globs = riderGlobs(input, architecture, riderPaths);
+  const rows = activeRiderRows(input, architecture, riderPaths);
+  const riderPlaces = bookPlacesOf(rows, architecture);
   const judge = judgeOf(input.kind, input.place, architecture);
   if (judge === undefined) return [finding("kind-not-built", PR, `the scope rule of kind ${input.kind} is not built yet`), ...wholePr(input, false)];
-  const context: Context = { architecture, table: pathTableOf(architecture), bookSections: input.bookSections, headings };
-  const judged = input.paths.map((p) => judgePath(p, input, judge, context, globs));
+  const place = placeOfBookKinds(input, architecture);
+  const run: Run = {
+    input,
+    judge,
+    context: { architecture, table: pathTableOf(architecture) },
+    headings,
+    globs: rows.flatMap((r) => r.paths),
+    ...(place === undefined ? {} : { book: { place, riderPlaces } }),
+  };
+  const judged = input.paths.map((p) => judgePath(p, run));
   return [...judged.flatMap((j) => j.found), ...wholePr(input, judged.some((j) => j.rider))];
 };

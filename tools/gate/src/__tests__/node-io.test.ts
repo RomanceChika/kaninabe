@@ -23,6 +23,16 @@ describe("nodeIo", () => {
     expect(io.read("missing.json")).toBeUndefined();
   });
 
+  it("reads a file named by an absolute path when the root is another folder (brief ST-29, 4.3 a)", () => {
+    const other = mkdtempSync(path.join(tmpdir(), "gate-io-abs-"));
+    try {
+      writeFileSync(path.join(other, "abs.json"), "[1]\n");
+      expect(nodeIo(root).read(path.join(other, "abs.json"))).toBe("[1]\n");
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
   it("prints a line on standard output", () => {
     const write = vi.spyOn(process.stdout, "write").mockReturnValue(true);
     nodeIo(root).out("hello");

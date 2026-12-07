@@ -1,0 +1,26 @@
+{
+  "command": "pr-scope",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "book-section",
+      "path": "arch/v3/interfaces.md#-1"
+    },
+    {
+      "rule": "book-section",
+      "path": "arch/v3/interfaces.md#0"
+    },
+    {
+      "rule": "book-section",
+      "path": "arch/v3/interfaces.md#2"
+    },
+    {
+      "rule": "book-section",
+      "path": "arch/v3/interfaces.md#6"
+    },
+    {
+      "rule": "book-section",
+      "path": "arch/v3/interfaces.md#99"
+    }
+  ]
+}

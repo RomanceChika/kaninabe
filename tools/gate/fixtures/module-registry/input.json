@@ -1,0 +1,11 @@
+{
+  "kind": "module",
+  "place": "base/findings",
+  "paths": [
+    "compiler/base/src/findings/index.ts",
+    "compiler/cli/src/registry/rows.ts"
+  ],
+  "bookSections": [],
+  "changedLines": 40,
+  "reviewerLines": 1
+}

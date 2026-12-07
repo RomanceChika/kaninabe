@@ -1,0 +1,14 @@
+{
+  "kind": "contract",
+  "place": "base/findings",
+  "paths": [
+    "compiler/base/src/findings/index.ts",
+    "compiler/cli/src/registry/rows.ts",
+    "arch/v3/interfaces.md"
+  ],
+  "bookSections": [
+    1
+  ],
+  "changedLines": 40,
+  "reviewerLines": 1
+}

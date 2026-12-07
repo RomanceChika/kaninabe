@@ -9,6 +9,7 @@ import { prScope } from "../pr-scope.ts";
 import { riderPathsSchema } from "../riders.ts";
 import type { RiderPaths } from "../riders.ts";
 import type { Finding } from "../finding.ts";
+import type { Io } from "../main.ts";
 
 /** The real tables of the repository, as the gate reads them at the root of the base checkout. */
 export const architecture: Architecture = architectureSchema.parse({
@@ -47,11 +48,46 @@ export const riderPaths: RiderPaths = riderPathsSchema.parse(readRootJson("arch/
 export const scope = (given: ScopeInput, table: Architecture = architecture, riders: RiderPaths = riderPaths): Finding[] =>
   prScope(given, table, headings, riders);
 
-/** The rider paths with one more row for a host of the real table (a case about what a rider may and may not lift needs a row the real file does not hold). */
-export const withRider = (host: string, hostPlace: string, paths: readonly string[]): { table: Architecture; riders: RiderPaths } => ({
+/**
+ * The rider paths with more rows for a host of the real table (a case about what a rider may and may not lift needs rows the
+ * real file does not hold). Each row has its own place; the host place is the place the PR must name to use the rows.
+ */
+export const withRiderRows = (
+  host: string,
+  hostPlace: string,
+  rows: readonly { place: string; paths: readonly string[] }[],
+): { table: Architecture; riders: RiderPaths } => ({
   table: {
     ...architecture,
-    gate: { ...architecture.gate, riders: { ...architecture.gate.riders, rows: [...architecture.gate.riders.rows, { row: "X-0", host, stage: 1 }] } },
+    gate: {
+      ...architecture.gate,
+      riders: { ...architecture.gate.riders, rows: [...architecture.gate.riders.rows, ...rows.map((_r, i) => ({ row: `X-${i}`, host, stage: 1 }))] },
+    },
   },
-  riders: { ...riderPaths, rows: [...riderPaths.rows, { row: "X-0", place: hostPlace, hostPlace, paths: [...paths] }] },
+  riders: { ...riderPaths, rows: [...riderPaths.rows, ...rows.map((r, i) => ({ row: `X-${i}`, place: r.place, hostPlace, paths: [...r.paths] }))] },
+});
+
+/** One more rider row whose place is the host place (the usual case). */
+export const withRider = (host: string, hostPlace: string, paths: readonly string[]): { table: Architecture; riders: RiderPaths } =>
+  withRiderRows(host, hostPlace, [{ place: hostPlace, paths }]);
+
+/** A fake `Io` over a table of files; what the command prints is collected in `out`. */
+export const fake = (files: Record<string, string>): { readonly io: Io; readonly out: string[] } => {
+  const out: string[] = [];
+  return {
+    out,
+    io: {
+      read: (path) => files[path],
+      out: (line) => {
+        out.push(line);
+      },
+    },
+  };
+};
+
+/** The three design files the command reads from the base checkout. */
+export const baseFiles = (): Record<string, string> => ({
+  "architecture.json": readRoot("architecture.json"),
+  "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
+  "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
 });

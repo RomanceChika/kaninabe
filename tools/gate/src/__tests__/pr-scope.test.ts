@@ -3,7 +3,7 @@ import { scopeRuleIds } from "../pr-scope.ts";
 import type { Architecture } from "../../../shared/src/schemas.ts";
 import type { RiderPaths } from "../riders.ts";
 import type { ScopeInput } from "../input.ts";
-import { architecture, brief, input, scope, withRelease, withRider } from "./support.ts";
+import { architecture, brief, input, scope, withRelease, withRider, withRiderRows } from "./support.ts";
 
 interface Case {
   readonly name: string;
@@ -145,9 +145,9 @@ const riderCases: readonly Case[] = [
     silentFor: ["outside-scope", "book-section"],
   },
   {
-    name: "a rider glob that covers the book path admits every declared section, also one that names no module",
+    name: "a rider glob that covers the book path admits no line before the first section and no section that names no module",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [-1, 26], reviewerLines: 2 }),
-    expected: [],
+    expected: ["book-section arch/v3/interfaces.md#-1", "book-section arch/v3/interfaces.md#26"],
   },
   {
     name: "the host's own paths need no extra reviewer when no rider is used",
@@ -195,8 +195,111 @@ const riderCases: readonly Case[] = [
     expected: [],
   },
   {
-    name: "a rider glob on the book admits a relevant and an unrelated section of the same diff alike",
+    name: "a rider glob on the book admits the section that names the row's place and not an unrelated section of the same diff",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 26], reviewerLines: 2 }),
+    expected: ["book-section arch/v3/interfaces.md#26"],
+  },
+  {
+    name: "a rider row whose place names a module without a unit admits every section that names that module",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 2], reviewerLines: 2 }),
+    ...withRiderRows("A-03a", "spec/syntax", [{ place: "base", paths: [BOOK] }]),
+    expected: [],
+  },
+  {
+    name: "the book changed with no section declared stays red under a rider that covers the book",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [], reviewerLines: 2 }),
+    expected: ["book-section arch/v3/interfaces.md"],
+  },
+  {
+    name: "a lifted book section is a use of the rider: one reviewer line is red",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1], reviewerLines: 1 }),
+    expected: ["reviewers (pr)"],
+  },
+  {
+    name: "a lifted book section is a use of the rider: two reviewer lines are silent",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1], reviewerLines: 2 }),
+    expected: [],
+  },
+  {
+    name: "two rider rows that cover the book: a section naming the place of either is admitted, one naming neither is not",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 2, 6, 26], reviewerLines: 2 }),
+    ...withRiderRows("A-03a", "spec/syntax", [{ place: "expr", paths: [BOOK] }]),
+    expected: ["book-section arch/v3/interfaces.md#2", "book-section arch/v3/interfaces.md#26"],
+  },
+  {
+    name: "a contract PR: a rider that covers the book admits the section that names the row's place and not another",
+    given: input({ kind: "contract", place: "runtime", unit: "X-9", paths: [BOOK], bookSections: [1, 24], reviewerLines: 2 }),
+    ...withRiderRows("X-9", "runtime", [{ place: "base", paths: [BOOK] }]),
+    expected: ["book-section arch/v3/interfaces.md#24"],
+  },
+  {
+    name: "a contract PR: a lifted book section is a use of the rider, one reviewer line is red",
+    given: input({ kind: "contract", place: "runtime", unit: "X-9", paths: [BOOK], bookSections: [1], reviewerLines: 1 }),
+    ...withRiderRows("X-9", "runtime", [{ place: "base", paths: [BOOK] }]),
+    expected: ["reviewers (pr)"],
+  },
+  {
+    name: "a rider row is named by a heading in the form module/unit by the same test as the PR's own rule",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [13, 12, 1], reviewerLines: 2 }),
+    ...withRiderRows("A-03a", "spec/syntax", [{ place: "lower/access", paths: [BOOK] }]),
+    expected: ["book-section arch/v3/interfaces.md#12"],
+  },
+  {
+    name: "a rider row whose place is a module is named by a heading that carries the module as a prefix token",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [12, 13, 26], reviewerLines: 2 }),
+    ...withRiderRows("A-03a", "spec/syntax", [{ place: "lower", paths: [BOOK] }]),
+    expected: ["book-section arch/v3/interfaces.md#26"],
+  },
+  {
+    name: "the sections that stay red are listed in the order of bookSections, not sorted",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [99, 2, 26], reviewerLines: 2 }),
+    expected: ["book-section arch/v3/interfaces.md#99", "book-section arch/v3/interfaces.md#2", "book-section arch/v3/interfaces.md#26"],
+  },
+  {
+    name: "a rider row whose place names the section lifts it only when that row covers the book: another row's cover does not count",
+    given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 6], reviewerLines: 2 }),
+    ...withRiderRows("A-03a", "spec/syntax", [{ place: "expr", paths: ["compiler/expr/**"] }]),
+    expected: ["book-section arch/v3/interfaces.md#6"],
+  },
+  {
+    name: "a gate hotfix keeps its own rule for the book under a rider that covers the book",
+    given: input({ kind: "gate-hotfix", place: "tools/gate", unit: "S0-2a", paths: [BOOK], bookSections: [26], reviewerLines: 2 }),
+    ...withRiderRows("S0-2a", "tools/gate", [{ place: "base", paths: [BOOK] }]),
+    expected: [],
+  },
+  {
+    name: "a rider that covers the registry does not lift the refusal of a gate hotfix",
+    given: input({ kind: "gate-hotfix", place: "tools/gate", unit: "S0-2a", paths: [src("compiler/cli", "registry/rows.ts")], reviewerLines: 2 }),
+    ...withRider("S0-2a", "tools/gate", ["compiler/cli/**"]),
+    expected: ["not-gate-path compiler/cli/src/registry/rows.ts"],
+  },
+  {
+    name: "a stopper PR changes the book by its class, with any sections or none, and a rider on the book changes nothing",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", paths: [BOOK], bookSections: [26, -1, 2], reviewerLines: 2 }),
+    ...withRiderRows("S0-2a", "tools/gate", [{ place: "base", paths: [BOOK] }]),
+    expected: [],
+  },
+  {
+    name: "a stopper PR with no section declared and no rider earns no book finding",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", paths: [BOOK], bookSections: [], reviewerLines: 2 }),
+    expected: [],
+  },
+  {
+    name: "a rider that covers the registry does not lift it in a contract PR of a place cli does not import",
+    given: input({ kind: "contract", place: "runtime", unit: "X-9", paths: [src("compiler/cli", "registry/rows.ts")], reviewerLines: 2 }),
+    ...withRider("X-9", "runtime", ["compiler/cli/**"]),
+    expected: ["outside-contract compiler/cli/src/registry/rows.ts"],
+  },
+  {
+    name: "a rider that covers the registry does not lift the class refusal of a stopper PR for a registry file that is not a shell",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", paths: [src("compiler/cli", "registry/rows.ts")], reviewerLines: 2 }),
+    ...withRider("S0-2a", "tools/gate", ["compiler/cli/**"]),
+    expected: ["class-not-allowed compiler/cli/src/registry/rows.ts"],
+  },
+  {
+    name: "a stopper PR still admits the shell of the registry by its own rule",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", paths: [src("compiler/cli", "registry/index.ts")], reviewerLines: 2 }),
+    ...withRider("S0-2a", "tools/gate", ["compiler/cli/**"]),
     expected: [],
   },
   {
@@ -240,14 +343,19 @@ const contractCases: readonly Case[] = [
     expected: ["book-section arch/v3/interfaces.md#24"],
   },
   {
-    name: "the registry is a wiring PR's even as the call site of a dependent",
+    name: "the registry is a dependent of a contract change like any module: cli imports base, so its registry is in scope",
     given: input({ kind: "contract", place: "base", paths: [src("compiler/cli", "registry/a.ts")] }),
-    expected: ["registry-path compiler/cli/src/registry/a.ts"],
+    expected: [],
   },
   {
     name: "the legal fixture with the book section of another unit instead of its own is red",
     given: input({ kind: "contract", place: "base/findings", paths: [src("compiler/base", "findings/index.ts"), src("compiler/expr", "index.ts"), BOOK], bookSections: [2], reviewerLines: 1 }),
     expected: ["book-section arch/v3/interfaces.md#2"],
+  },
+  {
+    name: "a contract PR of cli changes the registry: the owner of the path is the module of the place",
+    given: input({ kind: "contract", place: "cli", paths: [src("compiler/cli", "registry/rows.ts")] }),
+    expected: [],
   },
   {
     name: "a book section that the book does not have names nothing",
@@ -401,7 +509,7 @@ describe("gate pr-scope (brief S0-2a, 4.3)", () => {
     const silent = new Set(all.flatMap((c) => c.silentFor ?? []));
     expect([...scopeRuleIds].filter((id) => !red.has(id))).toEqual([]);
     expect([...scopeRuleIds].filter((id) => !silent.has(id))).toEqual([]);
-    expect([...red, ...silent].filter((id) => !scopeRuleIds.includes(id))).toEqual([]);
+    expect([...red, ...silent].filter((id) => !(scopeRuleIds as readonly string[]).includes(id))).toEqual([]);
   });
 
   it("refuses to run on a place that is not in the table or is missing where it is required", () => {
@@ -414,5 +522,39 @@ describe("gate pr-scope (brief S0-2a, 4.3)", () => {
   it("reports the offending path in the message of every finding", () => {
     const [finding] = scope(input({ kind: "module", place: "base", paths: ["compiler/expr/src/index.ts"] }));
     expect(finding?.message).toContain("compiler/expr/src/index.ts");
+  });
+});
+
+describe("a rider row that covers the book names a place of the table (brief ST-29, 4.2 rule 6)", () => {
+  const stray = (paths: readonly string[], host = "A-03a") => withRiderRows(host, "spec/syntax", [{ place: "tools/nowhere", paths }]);
+  const run = (given: ScopeInput, pair: ReturnType<typeof stray>): string[] => brief(scope(given, pair.table, pair.riders));
+
+  it("stops a module PR of the host", () => {
+    expect(() => run(input({ kind: "module", place: "spec/syntax", unit: "A-03a" }), stray([BOOK]))).toThrow("place tools/nowhere is not in the table");
+  });
+
+  it("stops a kind with no scope rule yet, before kind-not-built", () => {
+    expect(() => run(input({ kind: "carry", place: "spec/syntax", unit: "A-03a" }), stray([BOOK]))).toThrow("place tools/nowhere is not in the table");
+  });
+
+  it("does not stop when the row does not cover the book", () => {
+    expect(run(input({ kind: "module", place: "spec/syntax", unit: "A-03a" }), stray(["tools/nowhere/**"]))).toEqual([]);
+  });
+
+  it("reports a row that gate-data.json does not know before it resolves the place of a row", () => {
+    const pair = stray([BOOK]);
+    expect(() => scope(input({ kind: "module", place: "spec/syntax", unit: "A-03a" }), architecture, pair.riders)).toThrow("rider row X-0 is not in gate-data.json");
+  });
+
+  it("does not stop when the row belongs to another host", () => {
+    expect(run(input({ kind: "module", place: "spec/syntax", unit: "A-03a" }), stray([BOOK], "A-04"))).toEqual([]);
+  });
+});
+
+describe("a rider never lifts the registry (brief ST-29, 4.1 rule 3)", () => {
+  it("keeps the message of the registry finding in a module PR", () => {
+    const pair = withRider("A-03a", "spec/syntax", ["compiler/cli/**"]);
+    const [found] = scope(input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [src("compiler/cli", "registry/a.ts")], reviewerLines: 2 }), pair.table, pair.riders);
+    expect(found?.message).toMatch(/only a wiring PR may change it$/);
   });
 });

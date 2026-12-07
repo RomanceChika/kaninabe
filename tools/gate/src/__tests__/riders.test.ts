@@ -9,7 +9,7 @@ describe("rider paths (brief S0-2a, 4.3)", () => {
 
   it("gives the rows whose host and place are the PR's, and nothing otherwise", () => {
     const rowsOf = (unit: string | undefined, place: string): string[] =>
-      activeRiderRows(input({ kind: "module", unit, place }), architecture, riderPaths).map((r) => r.row);
+      activeRiderRows(input({ kind: "module", unit, place }), architecture, riderPaths).map((r: { readonly row: string }) => r.row);
     expect(rowsOf("A-03a", "spec/syntax")).toContain("ST-01");
     expect(rowsOf("A-03a", "lower/schema")).toEqual([]);
     expect(rowsOf("A-04", "spec/syntax")).toEqual([]);

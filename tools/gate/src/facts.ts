@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { sha, sha256 } from "./record.ts";
 
-const sha = z.string().regex(/^[0-9a-f]{40}$/);
 const inRecords = z.string().startsWith("records/");
 
 /** The plain data about a PR's commits that the record gates read (brief S0-2b1, 4.2). A later unit makes it from git. */
@@ -16,7 +16,7 @@ export const factsSchema = z
     commits: z
       .array(z.strictObject({ sha, parents: z.array(sha).min(1), paths: z.array(z.string().min(1)), record: z.string().nullable() }))
       .min(1),
-    brief: z.strictObject({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }).nullable(),
+    brief: z.strictObject({ sha256 }).nullable(),
   })
   .refine((facts) => facts.recordPath !== undefined || facts.commits.every((commit) => commit.record === null));
 export type Facts = z.infer<typeof factsSchema>;

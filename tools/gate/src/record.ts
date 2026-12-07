@@ -8,8 +8,10 @@ export const CAUSES = [
 ] as const;
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/);
-const sha = z.string().regex(/^[0-9a-f]{40}$/);
-const text = z.string().regex(/^[0-9a-f]{64}$/);
+/** A commit: 40 lowercase hex. */
+export const sha = z.string().regex(/^[0-9a-f]{40}$/);
+/** The sha256 of a text: 64 lowercase hex. */
+export const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 const LINK = "https://github\\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/(pull|issues)/([1-9][0-9]*)#issuecomment-([1-9][0-9]*)";
 const PULL = new RegExp(`^${LINK.replace("(pull|issues)", "pull")}$`);
 const ANY = new RegExp(`^${LINK}$`);
@@ -36,7 +38,7 @@ const roundShape = z.strictObject({
   role: z.enum(["implementer", "reviewer-a", "reviewer-b"]),
   verdict: z.enum(["clear", "findings"]),
   causes: z.partialRecord(z.enum(CAUSES), z.number().int().positive()).optional(),
-  brief: optional(text),
+  brief: optional(sha256),
   commit: optional(sha),
   since: optional(sha),
   answer: optional(z.string().regex(ANY)),
@@ -55,7 +57,7 @@ const fits = (round: Shaped): boolean => {
 };
 
 /** One round of review; a field it does not have is the empty string. */
-export const roundSchema = roundShape.refine(fits);
+const roundSchema = roundShape.refine(fits);
 export type Round = z.infer<typeof roundSchema>;
 
 /** The record of one PR: what it declares about itself and every round of review (brief S0-2b1, 4.1). */

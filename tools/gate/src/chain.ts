@@ -3,7 +3,7 @@ import { recordSchema } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 
 /** What a commit holds of the record: a well-formed version, a malformed one, or none. */
-export type Version = RecordFile | "malformed" | null;
+type Version = RecordFile | "malformed" | null;
 
 /** The record over the commits of one PR (brief S0-2b1, 4.3). */
 export interface Chain {

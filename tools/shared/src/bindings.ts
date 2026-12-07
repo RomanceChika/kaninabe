@@ -1,10 +1,10 @@
-/** One value of `bindings.yaml`: a string, a flag or a list of words. */
-export type BindingValue = string | boolean | readonly string[];
+type BindingValue = string | boolean | readonly string[];
+type Block = Readonly<Record<string, BindingValue>>;
 /** The file: a top-level value or a block of values, in maps without a prototype. */
-export type Bindings = Readonly<Record<string, BindingValue | Readonly<Record<string, BindingValue>>>>;
+export type Bindings = Readonly<Record<string, BindingValue | Block>>;
 
 /** A top-level value that is a block of values (not a string, a flag or a list). */
-export const isBlock = (value: Bindings[string]): value is Readonly<Record<string, BindingValue>> => typeof value === "object" && !Array.isArray(value);
+export const isBlock = (value: Bindings[string]): value is Block => typeof value === "object" && !Array.isArray(value);
 
 const TOP = /^([a-z0-9_-]+):(?: (.+))?$/;
 const NESTED = /^ {2}([a-z_]+): (.+)$/;
@@ -24,10 +24,13 @@ const valueOf = (raw: string, line: number): BindingValue => {
   return refuse(line, "a value must be a double-quoted string, true, false or a list of words");
 };
 
-const add = (into: Record<string, unknown>, key: string, value: unknown, line: number): void => {
-  if (key in into) refuse(line, `duplicate key ${key}`);
+/** Reads one line into a map; the key of a duplicate is not named (it is part of the line). */
+const store = <T>(into: Record<string, T>, key: string, value: T, line: number): void => {
+  if (key in into) refuse(line, "duplicate key");
   into[key] = value;
 };
+
+const emptyBlock = (): Record<string, BindingValue> => Object.create(null);
 
 /**
  * Reads the subset of YAML that `bindings.yaml` uses (the subset `tests/slot-ledger` holds the real file to) and refuses
@@ -37,21 +40,21 @@ export const readBindings = (text: string): Bindings => {
   const lines = text.split("\n");
   const bad = lines.findIndex((line) => line.includes("\t") || line.includes("\r"));
   if (bad >= 0) refuse(bad + 1, "a tab or a carriage return");
-  const out: Record<string, unknown> = Object.create(null);
-  let block: Record<string, unknown> | undefined;
-  lines.forEach((line, index) => {
-    const number = index + 1;
-    if (line.trim() === "" || line.startsWith("#")) return;
+  const out: Record<string, BindingValue | Block> = Object.create(null);
+  let block: Record<string, BindingValue> | undefined;
+  const read = (line: string, number: number): void => {
     const top = TOP.exec(line);
     const nested = NESTED.exec(line);
     if (top !== null) {
-      const [, key = "", raw] = top;
-      block = raw === undefined ? Object.create(null) : undefined;
-      add(out, key, raw === undefined ? block : valueOf(raw, number), number);
+      const [, key, raw] = top;
+      block = raw === undefined ? emptyBlock() : undefined;
+      store(out, String(key), block ?? valueOf(String(raw), number), number);
     } else if (nested !== null && block !== undefined) {
-      const [, key = "", raw = ""] = nested;
-      add(block, key, valueOf(raw, number), number);
+      store(block, String(nested[1]), valueOf(String(nested[2]), number), number);
     } else refuse(number, nested === null ? "unsupported line" : "a nested key outside a block");
+  };
+  lines.forEach((line, index) => {
+    if (line.trim() !== "" && !line.startsWith("#")) read(line, index + 1);
   });
-  return out as Bindings;
+  return out;
 };

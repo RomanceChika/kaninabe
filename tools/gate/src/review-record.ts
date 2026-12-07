@@ -26,7 +26,7 @@ export interface Roles {
 }
 
 const RECORD = "(record)";
-const BINDINGS = "bindings.yaml";
+export const BINDINGS = "bindings.yaml";
 const NAME = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
 const WITH_INTENT: readonly string[] = ["module", "contract", "stopper"];
 const REVIEWERS = ["reviewer-a", "reviewer-b"] as const;
@@ -77,12 +77,12 @@ const rewritten = (chain: Chain): Finding[] => {
 };
 
 type Last = Round | undefined;
-const lastOf = (chain: Chain, rounds: readonly Round[], scope: string, role: string): Last =>
-  rounds.filter((r) => r.scope === scope && r.role === role && isValid(chain, r)).at(-1);
+const lastOf = (chain: Chain, rounds: readonly Round[], which: { scope: string; role: string }): Last =>
+  rounds.filter((r) => r.scope === which.scope && r.role === which.role && isValid(chain, r)).at(-1);
 const closes = (chain: Chain, round: Last): boolean => round !== undefined && round.verdict === "clear" && stands(chain, round);
 
 const fullRounds = (chain: Chain, rounds: readonly Round[]): Finding[] =>
-  REVIEWERS.filter((role) => !closes(chain, lastOf(chain, rounds, "full", role))).map((role) =>
+  REVIEWERS.filter((role) => !closes(chain, lastOf(chain, rounds, { scope: "full", role }))).map((role) =>
     red("full-round", role, `${role} has no clear full round on the reviewed point`));
 
 const diffRounds = (chain: Chain, rounds: readonly Round[]): Finding[] => {
@@ -95,13 +95,13 @@ const diffRounds = (chain: Chain, rounds: readonly Round[]): Finding[] => {
 };
 
 const intentRed = (chain: Chain, record: RecordFile, rounds: readonly Round[]): boolean =>
-  WITH_INTENT.includes(record.kind) && !closes(chain, lastOf(chain, rounds, "intent", "reviewer-b"));
+  WITH_INTENT.includes(record.kind) && !closes(chain, lastOf(chain, rounds, { scope: "intent", role: "reviewer-b" }));
 
 const briefRounds = (chain: Chain, record: RecordFile, rounds: readonly Round[]): Finding[] => {
   if (record.unit === undefined) return [];
   if (chain.facts.brief === null) return [red("brief-round", PR, "the unit has no brief file")];
-  const a = lastOf(chain, rounds, "brief", "reviewer-a");
-  const b = lastOf(chain, rounds, "brief", "reviewer-b");
+  const a = lastOf(chain, rounds, { scope: "brief", role: "reviewer-a" });
+  const b = lastOf(chain, rounds, { scope: "brief", role: "reviewer-b" });
   const earlier = rounds.filter((r) => r.scope === "brief" && r.role === "reviewer-b").at(-1);
   const bOk = b === undefined
     ? WITH_INTENT.includes(record.kind) && !intentRed(chain, record, rounds) && earlier?.verdict === "clear"

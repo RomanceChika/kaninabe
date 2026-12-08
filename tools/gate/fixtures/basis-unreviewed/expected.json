@@ -1,0 +1,10 @@
+{
+  "command": "basis",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "basis-round",
+      "path": "00000002"
+    }
+  ]
+}

@@ -85,11 +85,12 @@ export const fake = (files: Record<string, string>): { readonly io: Io; readonly
   };
 };
 
-/** The three design files the command reads from the base checkout. */
+/** The files the commands read from the base checkout: the three design files and the list of basis paths. */
 export const baseFiles = (): Record<string, string> => ({
   "architecture.json": readRoot("architecture.json"),
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
+  "basis-paths.tsv": readRoot("basis-paths.tsv"),
 });
 
 // ---- the review record: builders of facts, records and rounds (brief S0-2b1). Plain data only; no module of the unit is imported. ----

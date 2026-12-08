@@ -1,0 +1,14 @@
+{
+  "command": "basis",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "contract-basis",
+      "path": "packages/contract/SPEC.md"
+    },
+    {
+      "rule": "contract-basis",
+      "path": "arch/v3/interfaces.md"
+    }
+  ]
+}

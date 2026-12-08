@@ -44,7 +44,7 @@ describe("gate command line (brief S0-2a, 3)", () => {
   ])("exits 2 with the usage on %s", (_name, args, files) => {
     const f = fake(files);
     expect(main(args, f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect> <input.json>"]);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis> <input.json>"]);
   });
 
   it.each([
@@ -125,8 +125,9 @@ describe("the recorded fixtures through the command line", () => {
   const dir = new URL("../../fixtures/", import.meta.url);
   const names = readdirSync(dir).sort();
 
-  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29 and the nine of S0-2b1", () => {
+  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1 and the seven of S0-2b2", () => {
     expect(names).toEqual([
+      "basis-contract", "basis-mixed", "basis-pairs", "basis-rebuilt", "basis-src-first", "basis-test-only-fix", "basis-unreviewed",
       "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
       "record-brief-edited", "record-brief-unreviewed", "record-clear", "record-diff-only", "record-foreign", "record-full-older",
       "record-header-changed", "record-rebuilt", "record-same-model",
@@ -162,7 +163,7 @@ describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
   it("prints the usage when it is given no interface of git", () => {
     const f = fake(tables());
     expect(main(["collect", "request.json"], f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect> <input.json>"]);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis> <input.json>"]);
   });
 
   it("exits 2 with one line when the request file is not there", () => {

@@ -1,0 +1,10 @@
+{
+  "command": "basis",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "mixed-commit",
+      "path": "00000001"
+    }
+  ]
+}

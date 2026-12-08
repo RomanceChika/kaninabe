@@ -1,4 +1,4 @@
-/** Every reason for which `gate collect` could not run (brief S0-2b3a, 4.4): fixed texts that hold nothing of the input. */
+/** Every reason for which `gate collect` could not run (brief S0-2b3a, 4.4, and S0-2b3b, 4.5): fixed texts that hold nothing of the input. */
 export const REASONS = {
   requestMissing: "the request file is not there",
   requestNotJson: "the request file is not JSON",
@@ -24,4 +24,5 @@ export const REASONS = {
   gitRead: "git could not be read",
   outWrite: "the output could not be written",
   invalidOutput: "collect produced an invalid output",
+  bookBase: "the interface book of the base cannot be read",
 } as const;

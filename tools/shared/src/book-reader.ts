@@ -11,6 +11,8 @@ export interface Section {
 }
 
 export interface Book {
+  /** The lines before the first section heading, kept as the lines of a section are kept. */
+  readonly preamble: readonly string[];
   readonly sections: readonly Section[];
   readonly generated: ReadonlyMap<string, readonly string[]>;
 }
@@ -31,6 +33,7 @@ interface Open {
 }
 
 class Reader {
+  readonly preamble: string[] = [];
   readonly sections: Section[] = [];
   readonly generated = new Map<string, string[]>();
   private fence: Fence | undefined;
@@ -48,15 +51,20 @@ class Reader {
   finish(): Book {
     if (this.fence !== undefined) throw new BookError("a fenced block is not closed");
     if (this.open !== undefined) throw new BookError(`the generated block ${this.open.name} is not closed`);
-    return { sections: this.sections, generated: this.generated };
+    return { preamble: this.preamble, sections: this.sections, generated: this.generated };
   }
 
   private current(): Section | undefined {
     return this.sections.at(-1);
   }
 
+  /** The lines of the section that is open, or the preamble before the first one. */
+  private kept(): string[] {
+    return this.current()?.lines ?? this.preamble;
+  }
+
   private fenceLine(fence: Fence, text: string): void {
-    this.current()?.lines.push(text);
+    this.kept().push(text);
     this.open?.lines.push(text);
     if (text !== "```") {
       fence.lines.push(text);
@@ -73,7 +81,7 @@ class Reader {
       this.sections.push({ number: Number(heading[1]), heading: heading[2], lines: [], tables: [], tsBlocks: [] });
       return;
     }
-    this.current()?.lines.push(text);
+    this.kept().push(text);
     if (this.marker(text)) return;
     this.open?.lines.push(text);
     this.tableLine(text);

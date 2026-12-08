@@ -91,3 +91,27 @@ describe("readBook, nested markers", () => {
     expect(() => readBook("## 1. A\n<!-- generated:a -->\n<!-- generated:b -->\n<!-- /generated:b -->")).toThrow(BookError);
   });
 });
+
+/** The preamble of a book, read without the type of the reader: this file is written before the reader has the field. */
+const preambleOf = (book: object): unknown => (book as { preamble?: unknown }).preamble;
+
+describe("the preamble of a book (brief S0-2b3b, 4.3)", () => {
+  it("is the lines before the first section heading, kept as the lines of a section are kept", () => {
+    expect(preambleOf(readBook(text))).toEqual(["# Title", ""]);
+    expect(preambleOf(readBook(readRoot("arch/v3/interfaces.md")))).toEqual(readRoot("arch/v3/interfaces.md").split("\n## 0. ")[0]?.split("\n"));
+  });
+
+  it("keeps a fenced block, a table and a generated marker of the preamble as they are", () => {
+    const lines = ["```ts", "## 9. not a heading", "```", "| a |", "<!-- generated:x -->", "<!-- /generated:x -->", "text"];
+    expect(preambleOf(readBook([...lines, "## 1. First", "body"].join("\n")))).toEqual(lines);
+  });
+
+  it("has every line of a book without a heading", () => {
+    expect(preambleOf(readBook("a\nb\n"))).toEqual(["a", "b", ""]);
+    expect(preambleOf(readBook(""))).toEqual([""]);
+  });
+
+  it("is empty for a book that starts with a heading", () => {
+    expect(preambleOf(readBook("## 1. First\nbody\n"))).toEqual([]);
+  });
+});

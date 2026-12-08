@@ -14,7 +14,7 @@ import type { GitOutcome, Sys } from "../sys.ts";
 export const MARKER = "ZZMARKERZZ";
 export const REPOSITORY = "owner/name";
 export const LINE_NO_RECORD = "gate collect: wrote facts.json (no scope: the head has no well-formed record)";
-export const LINE_NOT_BUILT = "gate collect: wrote facts.json (no scope: not built yet)";
+export const LINE_BOTH = "gate collect: wrote facts.json and scope.json";
 export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
 
 export type Files = Readonly<Record<string, string | Buffer | null>>;
@@ -152,3 +152,42 @@ export const done = (stdout: string | Buffer, status = 0): GitOutcome => ({ kind
 export const viaGit =
   (answer: (args: readonly string[], real: Sys) => GitOutcome | undefined) =>
   (real: Sys): Sys => ({ ...real, git: (args: readonly string[]) => answer(args, real) ?? real.git(args) });
+
+/** A test of the arguments of a git call: it holds when the call has every one of `wanted`. */
+export const args = (...wanted: string[]) => (given: readonly string[]): boolean => wanted.every((w) => given.includes(w));
+
+/** The output of a real call, changed by `change`. */
+export const edited = (match: (given: readonly string[]) => boolean, change: (out: Buffer) => Buffer | string) =>
+  viaGit((given, real) => {
+    if (!match(given)) return undefined;
+    const out = real.git(given);
+    return out.kind === "done" ? done(change(out.stdout), out.status ?? 0) : out;
+  });
+
+/** Every git call of a run, in order, made through `inner` (or the real interface). */
+export const recording = (calls: string[][], inner?: (real: Sys) => Sys) => (real: Sys): Sys => {
+  const used = inner === undefined ? real : inner(real);
+  return { ...real, git: (given: readonly string[]) => (calls.push([...given]), used.git(given)) };
+};
+
+export const RECORD = "records/ST-99.json";
+/** The text of a well-formed record file of kind `stopper`; `over` replaces keys (`undefined` drops one). */
+export const recordFile = (over: Record<string, unknown> = {}): string => JSON.stringify({ record: 1, id: "ST-99", kind: "stopper", rounds: [], ...over });
+
+/** A PR of one commit with a well-formed record: the base commit holds `before`, the PR's commit the record and `files`. Returns the base and the head. */
+export const recordPr = (repo: Repo, files: Files = {}, before: Files = {}, over: Record<string, unknown> = {}): [string, string] => {
+  const base = repo.commit({ "base.txt": "b\n", ...before });
+  return [base, repo.commit({ [RECORD]: recordFile(over), ...files })];
+};
+
+/** The `scope.json` that a successful run wrote. */
+export const scopeOf = (a: Attempt): Record<string, unknown> => JSON.parse(readFileSync(path.join(a.dest, "scope.json"), "utf8")) as Record<string, unknown>;
+
+/** A real interface whose write of `scope.json` fails (the write of `facts.json` goes through). */
+export const failingScopeWrite = (real: Sys): Sys => ({
+  ...real,
+  write: (target, text) => {
+    if (target.endsWith("scope.json")) throw new Error("disk full");
+    real.write(target, text);
+  },
+});

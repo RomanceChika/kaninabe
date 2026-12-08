@@ -20,7 +20,7 @@ const RAW_ENTRY = /^:[0-7]{6} [0-7]{6} [0-9a-f]{40} [0-9a-f]{40} [ADMT]$/;
 const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted", M: "modified", T: "modified" };
 
 /** The fields of one listing of a pair of commits (`--name-only`, `--raw` or `--name-status`), each ended by a NUL. */
-const listing = (sys: Sys, kinds: readonly string[], from: string, to: string, pathspec: readonly string[] = []): Buffer[] =>
+export const listing = (sys: Sys, kinds: readonly string[], from: string, to: string, pathspec: readonly string[] = []): Buffer[] =>
   fieldsOf(gitOk(sys, [...FIXED_DIFF, ...kinds, "--end-of-options", from, to, "--", ...pathspec]));
 
 /** Reads paths and adds up their bytes; a path that is not UTF-8 or holds a control character, or a total above the limit, ends the run. */
@@ -40,7 +40,7 @@ const pathReader = (): ((field: Buffer) => string) => {
 };
 
 /** What one commit changes: `--name-only`, proven complete by `--raw` of the same pair having as many entries. */
-const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] => {
+export const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] => {
   const names = listing(sys, ["--name-only"], from, to);
   const raw = listing(sys, ["--raw", "--no-abbrev"], from, to);
   const framed = raw.length % 2 === 0 && raw.every((field, i) => (i % 2 === 1 ? field.length > 0 : RAW_ENTRY.test(field.toString("latin1"))));
@@ -61,23 +61,33 @@ const recordsOf = (sys: Sys, read: (field: Buffer) => string, from: string, to: 
 /** A version of a file: no entry, the empty text, or a blob whose content is to be read. */
 type Version = null | string | { readonly object: string; readonly size: number };
 
-const entryAt = (sys: Sys, sha: string, target: string): { mode: string; type: string; object: string } | null => {
+export interface Entry {
+  readonly mode: string;
+  readonly type: string;
+  readonly object: string;
+}
+
+/** The entry of `target` in a commit (`ls-tree`), or null when there is none. */
+export const entryAt = (sys: Sys, sha: string, target: string): Entry | null => {
   const found = fieldsOf(gitOk(sys, ["ls-tree", "--full-tree", "-z", sha, "--", target]));
   if (found.length === 0) return null;
   const parts = /^(\d{6}) (blob|tree|commit) ([0-9a-f]{40})\t([^]*)$/.exec((found[0] as Buffer).toString("utf8"));
   return found.length === 1 && parts?.[4] === target ? { mode: parts[1] as string, type: parts[2] as string, object: parts[3] as string } : stop(REASONS.gitRead);
 };
 
-/** The version of `target` in a commit; a blob above `most` bytes, a link, a directory or a submodule is the empty text, and its content is not asked for. */
-const versionAt = (sys: Sys, sha: string, target: string, most: number): Version => {
-  const entry = entryAt(sys, sha, target);
-  if (entry === null) return null;
+/** The version of an entry; a blob above `most` bytes, a link, a directory or a submodule is the empty text, and its content is not asked for. */
+export const versionOfEntry = (sys: Sys, entry: Entry, most: number): Version => {
   if (entry.type !== "blob" || (entry.mode !== "100644" && entry.mode !== "100755")) return "";
   const size = countOf(sys, ["cat-file", "-s", entry.object]);
   return size <= most ? { object: entry.object, size } : "";
 };
 
-const blobBytes = (sys: Sys, object: string): Buffer => gitOk(sys, ["cat-file", "blob", object]);
+const versionAt = (sys: Sys, sha: string, target: string, most: number): Version => {
+  const entry = entryAt(sys, sha, target);
+  return entry === null ? null : versionOfEntry(sys, entry, most);
+};
+
+export const blobBytes = (sys: Sys, object: string): Buffer => gitOk(sys, ["cat-file", "blob", object]);
 const textOf = (bytes: Buffer): string => {
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -98,8 +108,10 @@ const recordOf = (text: string | null): RecordFile | undefined => {
 interface PrFacts {
   /** The facts as plain data; the caller checks them against their schema. */
   readonly facts: Record<string, unknown>;
-  /** The head's version of the record is well-formed. */
-  readonly wellFormed: boolean;
+  /** The head's version of the record when it is well-formed. */
+  readonly record: RecordFile | undefined;
+  /** The reader of paths of this run, which holds the total of the path lists so far. */
+  readonly read: (field: Buffer) => string;
 }
 
 /** The versions of one file in every commit, read when their sizes together are within the limit (brief S0-2b3a, 4.3 point 8). */
@@ -130,5 +142,5 @@ export const prFacts = (
   const record = recordOf(texts.at(-1) ?? null);
   const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i] }));
   const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief: briefOf(sys, request.head, record) };
-  return { facts, wellFormed: record !== undefined };
+  return { facts, record, read };
 };

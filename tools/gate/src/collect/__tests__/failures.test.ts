@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { outputText } from "../collect.ts";
+import { outputText, scopeText } from "../collect.ts";
 import { REASONS } from "../reasons.ts";
 import type { Sys } from "../sys.ts";
-import { MARKER, attempt, done, gitIn, line, reasonLine, repos, viaGit } from "./repo.ts";
+import { MARKER, RECORD, args, attempt, commitLink, done, edited, failingScopeWrite, gitIn, line, reasonLine, recordFile, recordPr, repos, viaGit } from "./repo.ts";
 import type { Attempt, Repo } from "./repo.ts";
 
 const make = repos();
@@ -28,6 +28,7 @@ const EXACT: Partial<Record<Key, string>> = {
   attributes: "the checkout has an attributes file inside its git directory",
   gitRead: "git could not be read",
   invalidOutput: "collect produced an invalid output",
+  bookBase: "the interface book of the base cannot be read",
 };
 
 const P = "records/ST-99.json";
@@ -47,14 +48,6 @@ const withOut = (relative: (repo: Repo) => string): Attempt => {
   const { repo, b, h } = short();
   return attempt(repo, b, h, { out: relative(repo) });
 };
-const args = (...wanted: string[]) => (given: readonly string[]): boolean => wanted.every((w) => given.includes(w));
-/** The output of a real call, changed by `change`. */
-const edited = (match: (given: readonly string[]) => boolean, change: (out: Buffer) => Buffer | string) =>
-  viaGit((given, real) => {
-    if (!match(given)) return undefined;
-    const out = real.git(given);
-    return out.kind === "done" ? done(change(out.stdout), out.status ?? 0) : out;
-  });
 const dirNamed = (repo: Repo, ...names: string[]): string => {
   const dir = path.join(repo.dir, ...names);
   mkdirSync(dir, { recursive: true });
@@ -80,6 +73,16 @@ const many = (count: number) => (repo: Repo): [string, string] => {
   return [b, head];
 };
 const listing = (repo: Repo): string[] => readdirSync(repo.outs);
+const BOOK = "arch/v3/interfaces.md";
+/** A PR of one commit with a record and two files (so that its numstat has three records): the base and the head. */
+const twoFiles = (repo: Repo): [string, string] => recordPr(repo, { "src/a.ts": "a\n", "src/b.ts": "b\n" });
+/** A PR of one commit that changes the book, from `before` (the base and the merge base hold it). */
+const bookChange = (before: string | Buffer) => (repo: Repo): [string, string] => recordPr(repo, { [BOOK]: "changed\n" }, { [BOOK]: before });
+/** A fake that changes the output of the `n`-th call that `match` accepts only. */
+const nth = (n: number, match: (given: readonly string[]) => boolean, change: (out: Buffer) => Buffer | string) => {
+  let seen = 0;
+  return edited((given) => match(given) && ++seen === n, change);
+};
 
 const CASES: Record<Key, (() => Attempt)[]> = {
   requestMissing: [() => go({ file: "nope.json" })],
@@ -232,6 +235,8 @@ const CASES: Record<Key, (() => Attempt)[]> = {
           return args("--raw")(a) ? done(Buffer.concat([Buffer.from(`:100644 100644 ${SHA} ${SHA} M\0`), Buffer.from([0xff, 0xfe, 0])])) : undefined;
         }),
       }),
+    // the paths of the whole PR are read as the paths of a commit are
+    () => history(twoFiles, { sys: nth(2, args("--name-only"), (out) => Buffer.concat([Buffer.from([0xff, 0xfe, 0]), out.subarray(out.indexOf(0) + 1)])) }),
   ],
   gitStart: [() => go({ path: "" }), () => go({ sys: viaGit(() => done("", 129)) })],
   gitRead: [
@@ -274,17 +279,69 @@ const CASES: Record<Key, (() => Attempt)[]> = {
       history(linear(1), {
         sys: edited(args("--show-toplevel"), (out) => out.toString().split("\n").map((l, i) => (i === 1 ? "/nonexistent-git-dir" : l)).join("\n")),
       }),
+    // the scope: the listing of the whole PR is not proven complete, or a call of the scope fails or is not in its form
+    () => history(twoFiles, { sys: nth(2, args("--name-only"), () => "extra.txt\0") }),
+    () => history(twoFiles, { sys: nth(2, args("--raw"), (out) => out.subarray(0, out.length - 1)) }),
+    // the form of an entry of the listing of the whole PR (the ids and the status letter), as for a commit
+    () => history(twoFiles, { sys: nth(2, args("--raw"), (out) => out.toString().replace(/ A\0/, " R\0")) }),
+    () => history(twoFiles, { sys: nth(2, args("--raw"), (out) => out.toString().replace(/[0-9a-f]{40}/, (id) => id.slice(1))) }),
+    () => history(twoFiles, { sys: viaGit((a) => (args("--numstat")(a) ? done("", 3) : undefined) ) }),
+    () => history(twoFiles, { sys: viaGit((a) => (args("--numstat")(a) ? { kind: "over-limit" } : undefined)) }),
+    // the numbers of a listing that is not of the paths of the PR (one lacks, one more, one twice), and a record in a form that is not that of numstat
+    () => history(twoFiles, { sys: edited(args("--numstat"), (out) => out.subarray(0, out.lastIndexOf(0, out.length - 2) + 1)) }),
+    () => history(twoFiles, { sys: edited(args("--numstat"), (out) => Buffer.concat([out, Buffer.from("1\t1\textra.txt\0")])) }),
+    () => history(twoFiles, { sys: edited(args("--numstat"), (out) => Buffer.concat([out, out.subarray(0, out.indexOf(0) + 1)])) }),
+    () => history(twoFiles, { sys: edited(args("--numstat"), (out) => out.toString().replace(/^[^\t]*\t/, "-\t")) }),
+    () => history(twoFiles, { sys: edited(args("--numstat"), (out) => out.toString().replace(/^[^\t]*\t/, "x\t")) }),
+    () => history(twoFiles, { sys: edited(args("--numstat"), (out) => out.subarray(0, out.length - 1)) }),
+    () => history(twoFiles, { sys: edited(args("--numstat"), (out) => out.toString().replace(/\t[^\t]*\0/, "\t\0")) }),
+    // the entry of the book: a call that fails, and an entry that is not in its form
+    () => history(bookChange("book\n"), { sys: viaGit((a) => (args("ls-tree", BOOK)(a) ? done("", 3) : undefined)) }),
+    () => history(bookChange("book\n"), { sys: viaGit((a) => (args("ls-tree", BOOK)(a) ? done("garbage\0") : undefined)) }),
+    ...["base", "head"].map((side) => () => {
+      const repo = make();
+      const [b, h] = bookChange("book\n")(repo);
+      const oid = repo.git("rev-parse", `${side === "base" ? b : h}:${BOOK}`);
+      return attempt(repo, b, h, { sys: viaGit((a) => (args("cat-file", "blob", oid)(a) ? done("", 3) : undefined)) });
+    }),
+    ...["base", "head"].map((side) => () => {
+      const repo = make();
+      const [b, h] = bookChange("book\n")(repo);
+      const oid = repo.git("rev-parse", `${side === "base" ? b : h}:${BOOK}`);
+      return attempt(repo, b, h, { sys: viaGit((a) => (args("cat-file", "-s", oid)(a) ? done("many\n") : undefined)) });
+    }),
   ],
   outWrite: [
+    () => history(oneRecord, { sys: failingScopeWrite }),
     () => go({ sys: (real: Sys) => ({ ...real, write: () => { throw new Error("disk full"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, makeTemp: () => { throw new Error("no space"); } }) }),
     () => go({ sys: (real: Sys) => ({ ...real, rename: (from: string, to: string) => { mkdirSync(path.join(to, "x"), { recursive: true }); real.rename(from, to); } }) }),
+  ],
+  bookBase: [
+    () => history(bookChange(`\`\`\`\nnever closed ${MARKER}\n`)),
+    () => history(bookChange(Buffer.from([0xff, 0xfe, 0x0a]))),
+    // the book comes before the size: a broken listing of numbers does not hide it
+    () => history(bookChange("```\nnever closed\n"), { sys: edited(args("--numstat"), () => "garbage") }),
+    () => history((repo) => {
+      const b = commitLink(repo, BOOK, "elsewhere.md");
+      return [b, repo.commit({ [RECORD]: recordFile(), [BOOK]: "changed\n" })];
+    }),
+    () => history((repo) => recordPr(repo, { [BOOK]: "changed\n" }, { [BOOK]: "x".repeat((8 << 20) + 1) })),
   ],
   invalidOutput: [
     // a defect of collect, not an answer of git: the function that checks an output is given an object that does not fit
     () => {
       try {
         outputText({});
+      } catch (error) {
+        return { code: 2, out: [reasonLine((error as Error).message)], dest: "" };
+      }
+      return { code: 0, out: [], dest: "" };
+    },
+    // the same for the scope
+    () => {
+      try {
+        scopeText({});
       } catch (error) {
         return { code: 2, out: [reasonLine((error as Error).message)], dest: "" };
       }

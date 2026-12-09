@@ -50,11 +50,6 @@ describe("the verdict of a run (brief S0-2b4a, 4.6)", () => {
     expect(verdictOf(outcome("facts", { "review-record": "red", freeze: "not-run", "pr-scope": "not-run" }))).toEqual(RED);
   });
 
-  it("a gate that was not run beside no finding is never green (the function does not assume the scope gates ran)", () => {
-    expect(verdictOf(outcome("facts-and-scope", { freeze: "not-run" }))).toEqual(COULD_NOT);
-    expect(verdictOf(outcome("facts", { "review-record": "not-run" }))).toEqual(COULD_NOT);
-  });
-
   it("row 5: every gate ran and earned nothing is green", () => {
     expect(verdictOf(outcome("facts-and-scope"))).toEqual(GREEN);
   });

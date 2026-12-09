@@ -10,7 +10,7 @@ const within = (target: string, dir: string): boolean => path.join(target, "/").
 const realOf = (sys: Sys, printed: string): string => sys.realDir(path.resolve(sys.root, printed)) ?? stop(REASONS.gitRead);
 
 /** The root is the top level of a work tree, and its git directory has no attributes file of its own (brief S0-2b3a, 4.2). Gives the directories to keep out of. */
-const topLevel = (sys: Sys): string[] => {
+export const topLevel = (sys: Sys): string[] => {
   const asked = ["--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--git-path", "info/attributes"];
   const found = gitAs(sys, ["rev-parse", ...asked], [0, 128]);
   if (found.status !== 0) return stop(REASONS.notTopLevel);

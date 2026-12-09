@@ -24,7 +24,7 @@ export const listing = (sys: Sys, kinds: readonly string[], from: string, to: st
   fieldsOf(gitOk(sys, [...FIXED_DIFF, ...kinds, "--end-of-options", from, to, "--", ...pathspec]));
 
 /** Reads paths and adds up their bytes; a path that is not UTF-8 or holds a control character, or a total above the limit, ends the run. */
-const pathReader = (): ((field: Buffer) => string) => {
+export const pathReader = (): ((field: Buffer) => string) => {
   let spent = 0;
   return (field) => {
     if (field.length === 0) return stop(REASONS.gitRead); // an empty path is not in the form of a listing

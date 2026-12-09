@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import type { SpawnSyncReturns } from "node:child_process";
 import { lstatSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -42,17 +43,24 @@ const exists = (code: unknown): boolean => code !== "ENOENT";
 /** The `PATH` that git is started with: the entry of an environment, the empty text when it has none. */
 export const pathOf = (env: Readonly<Record<string, string | undefined>>): string => env.PATH ?? "";
 
+/** What one finished `spawnSync` of git says: it ended, printed more than the limit, or could not be started. */
+export const gitOutcome = (run: SpawnSyncReturns<Buffer>): GitOutcome => {
+  if (run.error === undefined) return { kind: "done", status: run.status, stdout: run.stdout };
+  return (run.error as NodeJS.ErrnoException).code === "ENOBUFS" ? { kind: "over-limit" } : { kind: "not-started" };
+};
+
+/** The environment that git is started with by the collecting units and by `gate local-pass`: neutral, with only the `PATH` of the caller. */
+export const gitEnvironment = (pathValue: string): Record<string, string> => ({
+  PATH: pathValue, HOME: NOWHERE, XDG_CONFIG_HOME: NOWHERE, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_ATTR_NOSYSTEM: "1", GIT_NO_REPLACE_OBJECTS: "1", LC_ALL: "C",
+});
+
 /** The real interface for a root directory, an output limit and a `PATH`: git runs without a shell and with this environment only. */
 export const realSys = (root: string, limit: number, pathValue: string): Sys => ({
   root,
   git: (args) => {
-    const env = {
-      PATH: pathValue, HOME: NOWHERE, XDG_CONFIG_HOME: NOWHERE, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_ATTR_NOSYSTEM: "1", GIT_NO_REPLACE_OBJECTS: "1", LC_ALL: "C",
-    };
-    const run = spawnSync("git", [...FIXED, ...args], { cwd: root, env, maxBuffer: limit, stdio: ["ignore", "pipe", "ignore"] });
-    if (run.error === undefined) return { kind: "done", status: run.status, stdout: run.stdout };
-    return (run.error as NodeJS.ErrnoException).code === "ENOBUFS" ? { kind: "over-limit" } : { kind: "not-started" };
+    const run = spawnSync("git", [...FIXED, ...args], { cwd: root, env: gitEnvironment(pathValue), maxBuffer: limit, stdio: ["ignore", "pipe", "ignore"] });
+    return gitOutcome(run);
   },
   realDir: (target) => {
     try {

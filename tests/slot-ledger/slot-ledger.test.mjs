@@ -456,6 +456,7 @@ describe('the checks refuse broken input', () => {
   it('refuses a service or a model that is missing, not a lower-case name, or on a role that does not take it (the keys of the review record gate)', () => {
     for (const k of ['service', 'model']) {
       assert.match(bindingProblems((b) => { delete b.implementer[k]; }), new RegExp(`role "implementer": ${k} is missing`));
+      assert.match(bindingProblems((b) => { delete b['reviewer-a'][k]; }), new RegExp(`role "reviewer-a": ${k} is missing`));
       assert.match(bindingProblems((b) => { delete b['reviewer-b'][k]; }), new RegExp(`role "reviewer-b": ${k} is missing`));
       for (const bad of ['Upper', '', '-x', 'a b', 'a_b', 7, true, ['a']]) {
         const text = bindingProblems((b) => { b['reviewer-a'][k] = bad; });

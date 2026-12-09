@@ -27,7 +27,7 @@ describe("the verdict of a run (brief S0-2b4a, 4.6)", () => {
     expect(verdictOf({ collect: "failed", steps: steps({ basis: "red" }) })).toEqual(COULD_NOT);
   });
 
-  it.each(["review-record", "basis", "freeze", "pr-scope"] as const)("row 2: a gate that could not run (%s) is could not run, beside green and red gates", (gate) => {
+  it.each(["review-record", "basis", "freeze", "pr-scope"] as const)("row 2: a gate that could not run (%s) is could not run, beside the other gates", (gate) => {
     const others: Step = gate === "basis" ? "red" : "green";
     expect(verdictOf(outcome("facts-and-scope", { [gate]: "could-not-run", ...(gate === "basis" ? {} : { basis: others }) }))).toEqual(COULD_NOT);
   });
@@ -167,7 +167,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     expect(a.code).toBe(2);
   });
 
-  it("is could not run for a green record gate when no scope was written although review-record found nothing (enforced, not assumed)", () => {
+  it("is could not run when the scope that collect reports is not in the directory (freeze cannot read it)", () => {
     const repo = make();
     tables(repo);
     const [base, head] = pr(repo);
@@ -221,7 +221,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
   it("prints nothing of a PR's content beyond what the gates print: a marker in the messages, the files and the record text is not in the output", () => {
     const repo = make();
     tables(repo);
-    const [base, head] = pr(repo);
+    const [base, head] = pr(repo, { without: "intent" });
     expect(repo.git("log", "--format=%B", `${base}..${head}`)).toContain(MARKER);
     expect(judged(repo, base, head).out.join("\n")).not.toContain(MARKER);
     const other = make();

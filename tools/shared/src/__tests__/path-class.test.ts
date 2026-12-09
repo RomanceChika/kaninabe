@@ -130,6 +130,7 @@ describe("classify", () => {
   it("takes the directory of the records itself as a record, with no module and no unit (brief S0-2b4a, 4.1)", () => {
     expect(classify("records", table)).toEqual({ class: "record" });
     expect(classify("records/a/b.json", table)).toEqual({ class: "record" });
+    expect(unitOf("records/a/b.json", table)).toBeUndefined();
   });
 
   it("builds its table from the architecture and holds every module once", () => {

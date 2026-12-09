@@ -10,6 +10,8 @@
 #     commit and the range id the push has now (destination URL, head, exact commit list): it is written after the
 #     push has been read for publication, and must be written again after any new commit;
 #   - every push of a tag is refused, a deletion included (tags are made and deleted by the tag workflow only);
+#   - the local pass: `node tools/gate/src/cli.ts local-pass check <head> <git dir> <work tree>` must pass (the local run was green on this tree and
+#     the internal review is recorded; a guard against forgetting, not binding: docs/rules/process/common/development-flow.md);
 #   - then the gate runs, always in words mode (no way to ask for general mode here), over the commits that the destination does
 #     not itself say it has (scripts/push-range.sh prints exactly that set, which is also what the content reviewer reads). The word list is $SCAN_WORDS_FILE or git config kaninabe.scanWords; the owner is $SCAN_OWNER or
 #     kaninabe.scanOwner. Skipping this hook (--no-verify, no hooksPath) is forbidden by rule; it cannot be prevented.
@@ -56,6 +58,11 @@ while read -r local_ref local_sha remote_ref remote_sha || [ -n "$local_ref" ]; 
   pushing=1
 done
 [ "$pushing" = 1 ] || exit 0
+# The local pass and the review record of this head (guard against forgetting; not binding). Before anything that needs the network.
+# The git directory and the work tree are read here, in the environment git gave the hook, and the gate holds them against its own reading.
+local_git_dir=$(git rev-parse --absolute-git-dir) || refuse "could not read the git directory of this push"
+local_work_tree=$(git rev-parse --show-toplevel) || refuse "could not read the work tree of this push"
+node "$here/../tools/gate/src/cli.ts" local-pass check "$head" "$local_git_dir" "$local_work_tree" || refuse "the local pass or the internal review of this head is missing: run 'node tools/gate/src/cli.ts local-pass run <the current commit of the base branch>' on a clean work tree and record the internal full round, then push again"
 
 if [ -z "${SCAN_WORDS_FILE:-}" ]; then
   cfg_get kaninabe.scanWords; w=$cfg_v

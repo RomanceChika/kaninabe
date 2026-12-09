@@ -24,7 +24,7 @@ export const listing = (sys: Sys, kinds: readonly string[], from: string, to: st
   fieldsOf(gitOk(sys, [...FIXED_DIFF, ...kinds, "--end-of-options", from, to, "--", ...pathspec]));
 
 /** Reads paths and adds up their bytes; a path that is not UTF-8 or holds a control character, or a total above the limit, ends the run. */
-const pathReader = (): ((field: Buffer) => string) => {
+export const pathReader = (): ((field: Buffer) => string) => {
   let spent = 0;
   return (field) => {
     if (field.length === 0) return stop(REASONS.gitRead); // an empty path is not in the form of a listing
@@ -128,12 +128,8 @@ const briefOf = (sys: Sys, head: string, record: RecordFile | undefined): { sha2
   return version !== null && typeof version === "object" ? { sha256: createHash("sha256").update(blobBytes(sys, version.object)).digest("hex") } : null;
 };
 
-/** The PR facts from git for a proven history (brief S0-2b3a, 4.3 points 6 to 10). */
-export const prFacts = (
-  sys: Sys,
-  request: { base: string; head: string; repository: string; pr: number },
-  past: { mergeBase: string; commits: Commit[] },
-): PrFacts => {
+/** The chain facts from git for a proven history (brief S0-2b3a, 4.3 points 6 to 10, without the identity of the PR: ST-26, 4.6). */
+export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, past: { mergeBase: string; commits: Commit[] }): PrFacts => {
   const read = pathReader();
   const paths = past.commits.map((commit) => changedPaths(sys, read, commit.parents[0] as string, commit.sha));
   const records = recordsOf(sys, read, past.mergeBase, request.head);
@@ -143,4 +139,14 @@ export const prFacts = (
   const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i] }));
   const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief: briefOf(sys, request.head, record) };
   return { facts, record, read };
+};
+
+/** The PR facts from git for a proven history: the chain facts and the two keys that say whose PR it is. */
+export const prFacts = (
+  sys: Sys,
+  request: { base: string; head: string; repository: string; pr: number },
+  past: { mergeBase: string; commits: Commit[] },
+): PrFacts => {
+  const made = chainFactsOf(sys, { base: request.base, head: request.head }, past);
+  return { ...made, facts: { ...made.facts, repository: request.repository, pr: request.pr } };
 };

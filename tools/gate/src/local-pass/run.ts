@@ -1,0 +1,69 @@
+import { guarded } from "../commands.ts";
+import { changedPaths, pathReader } from "../collect/facts.ts";
+import { topLevel } from "../collect/checkout.ts";
+import { gitAs } from "../collect/git.ts";
+import { history } from "../collect/history.ts";
+import { stop } from "../load-facts.ts";
+import type { Io } from "../main.ts";
+import { isClean } from "./clean.ts";
+import { keyOfListing, parseListing, treeListing } from "./key.ts";
+import type { Local } from "./local.ts";
+import { removeRecord, writeRecord } from "./local-record.ts";
+import { LOCAL_REASONS } from "./reasons.ts";
+import type { Row } from "./rows.ts";
+
+const LOGS = ".build/logs/local-pass";
+const MOST_PATHS = 1000;
+const HEAD = /^[0-9a-f]{40}\n$/;
+
+/** Step 2: the commit of the checkout; status 128 (no commit) or anything but 40 hex and a line feed stops. */
+const headOf = (local: Local): string => {
+  const found = gitAs(local.sys, ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"], [0, 128]);
+  const text = found.stdout.toString("utf8");
+  return found.status === 0 && HEAD.test(text) ? text.slice(0, 40) : stop(LOCAL_REASONS.noHead);
+};
+
+/** Runs one row; the row `frozen` is completed with the paths of the PR, in calls of at most 1,000, each appending to its log. Green when every call ended with 0. */
+const runRow = (row: Row, paths: readonly string[], local: Local): boolean => {
+  const log = `${LOGS}/${row.id}.log`;
+  if (row.id !== "frozen") return ended(local.start(row.argv, log, false));
+  if (paths.length === 0) {
+    local.replace(log, "");
+    return true;
+  }
+  const results: boolean[] = [];
+  for (let from = 0; from < paths.length; from += MOST_PATHS) {
+    results.push(ended(local.start([...row.argv, ...paths.slice(from, from + MOST_PATHS)], log, from > 0)));
+  }
+  return results.every(Boolean);
+};
+
+const ended = (started: ReturnType<Local["start"]>): boolean => started.kind === "done" && started.status === 0;
+
+/**
+ * `gate local-pass run <base>` (ST-26, 4.4): the list on a clean work tree and, when every row is green, the local record of the tree. Exit 0 green,
+ * 1 red, 2 could not run.
+ */
+export const run = (base: string, rows: readonly Row[], local: Local, io: Io): number =>
+  guarded(io, () => {
+    const { sys } = local;
+    topLevel(sys);
+    const head = headOf(local);
+    const past = history(sys, base, head);
+    const paths = changedPaths(sys, pathReader(), past.mergeBase, head);
+    const listing = treeListing(sys, head);
+    if (parseListing(listing).some((entry) => entry.mode === "160000")) return stop(LOCAL_REASONS.submodule);
+    const key = keyOfListing(listing);
+    removeRecord(local, key);
+    if (!isClean(local)) return stop(LOCAL_REASONS.unclean);
+    let green = true;
+    for (const row of rows) {
+      const ok = runRow(row, paths, local);
+      io.out(ok ? `${row.id}: green` : `${row.id}: red, log ${LOGS}/${row.id}.log`);
+      green = green && ok;
+    }
+    if (!isClean(local) || headOf(local) !== head) return stop(LOCAL_REASONS.changed);
+    if (green) writeRecord(local, { localPass: 1, key, mergeBase: past.mergeBase, checks: rows.map((row) => row.id) });
+    io.out(green ? "gate local-pass run: green" : "gate local-pass run: red");
+    return green ? 0 : 1;
+  });

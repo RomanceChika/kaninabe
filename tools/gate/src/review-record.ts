@@ -3,7 +3,7 @@ import { PR, finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import { chainOf, isValid, rangeLegal, stands } from "./chain.ts";
 import type { Chain } from "./chain.ts";
-import type { Facts } from "./facts.ts";
+import type { ChainFacts, Facts } from "./facts.ts";
 import { answerParts } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 
@@ -39,12 +39,12 @@ interface Named {
   readonly id: string | undefined;
   readonly label: string;
 }
-const namedOf = (facts: Facts): Named => {
+const namedOf = (facts: ChainFacts): Named => {
   const id = facts.recordPath === undefined ? undefined : NAME.exec(facts.recordPath)?.[1];
   return { id, label: id === undefined ? PR : RECORD };
 };
 
-const recordCount = (facts: Facts): Finding[] => {
+const recordCount = (facts: ChainFacts): Finding[] => {
   const one = facts.records.length === 1 && facts.records.every((r) => r.status === "added" && r.path === facts.recordPath);
   const foreign = facts.commits.filter((c) => c.paths.some((p) => p.startsWith("records/") && p !== facts.recordPath));
   return [
@@ -53,7 +53,7 @@ const recordCount = (facts: Facts): Finding[] => {
   ];
 };
 
-const recordName = (facts: Facts, head: RecordFile | undefined | "malformed" | null, named: Named): Finding[] => {
+const recordName = (facts: ChainFacts, head: RecordFile | undefined | "malformed" | null, named: Named): Finding[] => {
   if (facts.recordPath !== undefined && named.id === undefined) return [red("record-name", PR, "the record path is not records/<id>.json")];
   const wrong = head !== undefined && head !== null && head !== "malformed" && (head.id !== named.id || (head.unit !== undefined && head.unit !== head.id));
   return wrong ? [red("record-name", RECORD, "the id and the unit of the record are the id of its file")] : [];
@@ -121,7 +121,8 @@ const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {
   return place || number || order ? [red("answer", PR, "an answer is of another repository or pull request, or the comments are not in order")] : [];
 };
 
-const roundRules = (chain: Chain, record: RecordFile, label: string): Finding[] => {
+/** The rules of one well-formed record, in order; the rule `answer` is added by the caller that has the identity of the PR. */
+const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Facts | undefined): Finding[] => {
   const rounds = record.rounds;
   const intent = intentRed(chain, record, rounds);
   return [
@@ -130,7 +131,7 @@ const roundRules = (chain: Chain, record: RecordFile, label: string): Finding[] 
     ...(intent ? [red("intent-round", "reviewer-b", "reviewer-b has no clear intent round on the reviewed point")] : []),
     ...(WITH_INTENT.includes(record.kind) && record.unit === undefined ? [red("unit-missing", label, "the kind needs a unit")] : []),
     ...briefRounds(chain, record, rounds),
-    ...answers(chain.facts, rounds),
+    ...(whole === undefined ? [] : answers(whole, rounds)),
   ];
 };
 
@@ -142,8 +143,8 @@ const bindings = (roles: Roles): Finding[] => {
   ];
 };
 
-/** The findings of `gate review-record`, in the order of the rules (brief S0-2b1, 4.4). */
-export const reviewRecord = (facts: Facts, roles: Roles): Finding[] => {
+/** The rules over the chain, in the order of the rules; `whole` is given when the identity of the PR is known (the rule `answer` needs it). */
+const chainRules = (facts: ChainFacts, whole: Facts | undefined): Finding[] => {
   const chain = chainOf(facts);
   const head = chain.versions.at(-1);
   const named = namedOf(facts);
@@ -154,7 +155,15 @@ export const reviewRecord = (facts: Facts, roles: Roles): Finding[] => {
     ...removed(chain),
     ...(readable ? [] : [red("record-malformed", named.label, "the record of the head is missing or malformed")]),
     ...rewritten(chain),
-    ...(readable ? roundRules(chain, head, named.label) : []),
-    ...bindings(roles),
+    ...(readable ? roundRules(chain, head, named.label, whole) : []),
   ];
 };
+
+/** The findings of `gate review-record`, in the order of the rules (brief S0-2b1, 4.4). */
+export const reviewRecord = (facts: Facts, roles: Roles): Finding[] => [...chainRules(facts, facts), ...bindings(roles)];
+
+/**
+ * The findings a head must be free of before a push (ST-26, 4.6): the rules of `reviewRecord` without the rule `answer`, the two rules of the
+ * bindings and every finding of the external reviewer. It needs neither the identity of the PR nor the bindings.
+ */
+export const pushRules = (facts: ChainFacts): Finding[] => chainRules(facts, undefined).filter((f) => f.path !== "reviewer-b");

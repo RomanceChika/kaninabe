@@ -1,9 +1,13 @@
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import type { Architecture } from "../../shared/src/schemas.ts";
-import { FINDING_COMMANDS, findingsOf, reasonOf, report } from "./commands.ts";
+import { FINDING_COMMANDS, findingsOf, guarded, report } from "./commands.ts";
 import { collect } from "./collect/collect.ts";
 import type { Sys } from "./collect/sys.ts";
 import { judge } from "./judge.ts";
+import { check } from "./local-pass/check.ts";
+import type { Local } from "./local-pass/local.ts";
+import { ROWS } from "./local-pass/rows.ts";
+import { run } from "./local-pass/run.ts";
 import { jsonOf } from "./read-json.ts";
 
 /** Everything `gate` does to the outside world; the tests pass a fake. Paths are relative to the root of the base checkout. */
@@ -13,26 +17,28 @@ export interface Io {
   out(line: string): void;
 }
 
-const USAGE = "usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>";
+const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"];
 
 const usage = (io: Io): number => {
-  io.out(USAGE);
+  for (const line of USAGE) io.out(line);
   return 2;
 };
 
-/** Runs one command; any failure is one line `gate: could not run (<reason>)` and exit 2. */
-const guarded = (io: Io, run: () => number): number => {
-  try {
-    return run();
-  } catch (error) {
-    io.out(`gate: could not run (${reasonOf(error)})`);
-    return 2;
-  }
+const SHA = /^[0-9a-f]{40}$/;
+
+/** `gate local-pass run <base>` and `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.1); anything else is the usage. */
+const localPass = (args: readonly string[], io: Io, local: Local | undefined): number => {
+  const [word, first = "", second = "", third = "", ...extra] = args;
+  if (local === undefined || !SHA.test(first)) return usage(io);
+  if (word === "run" && args.length === 2) return run(first, ROWS, local, io);
+  const absolute = second.startsWith("/") && third.startsWith("/");
+  return word === "check" && args.length === 4 && extra.length === 0 && absolute ? check(first, second, third, ROWS, local, io) : usage(io);
 };
 
-/** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` and `judge` need the interface of git. */
-export const main = (args: readonly string[], io: Io, sys?: Sys): number => {
+/** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3. */
+export const main = (args: readonly string[], io: Io, sys?: Sys, local?: Local): number => {
   const [command, file, ...extra] = args;
+  if (command === "local-pass") return localPass(args.slice(1), io, local);
   if (file === undefined || extra.length > 0) return usage(io);
   const architecture = (): Architecture => architectureSchema.parse(jsonOf(io, "architecture.json"));
   if (command === "collect" && sys !== undefined) {

@@ -39,7 +39,7 @@ describe("the readings of a clean work tree: what passes (ST-26, 4.4)", () => {
   it("a source folder whose name holds [ and ] (the literal pathspec)", () =>
     passes(attempt({ "a[b]/.gitignore": "x.txt\n" }, (repo) => write(repo, "a[b]/x.txt"))));
   it("a file under text conversion by a committed attributes file, unchanged (the reading uses the attributes of the work tree)", () =>
-    passes(attempt({ ".gitattributes": "*.txt text eol=crlf\n", "t.txt": "one\r\ntwo\r\n" }, () => undefined)));
+    passes(attempt({ ".gitattributes": "*.txt text eol=crlf\n", "t.txt": "one\r\ntwo\r\n" }, (repo) => write(repo, "t.txt", "one\r\ntwo\r\n"))));
   it("a tracked .gitignore in a subfolder hiding a file of that subfolder", () =>
     passes(attempt({ "sub/.gitignore": "x.txt\n" }, (repo) => write(repo, "sub/x.txt"))));
   it("a tracked root .gitignore hiding a folder", () =>
@@ -52,6 +52,8 @@ describe("the readings of a clean work tree: what passes (ST-26, 4.4)", () => {
 });
 
 describe("the readings of a clean work tree: what is refused", () => {
+  it("a source folder with [ and ] that is not tracked is refused although a glob would match a tracked folder (the literal pathspec)", () =>
+    refused(attempt({ "ab/.gitignore": "y\n" }, (repo) => write(repo, "a[b]/.gitignore", "*\n"))));
   it("a changed tracked file", () => refused(attempt({}, (repo) => appendFileSync(at(repo, "base.txt"), "more\n"))));
   it("a staged change", () => refused(attempt({}, (repo) => { appendFileSync(at(repo, "base.txt"), "more\n"); repo.git("add", "base.txt"); })));
   it("an untracked file", () => refused(attempt({}, (repo) => write(repo, "new.txt"))));

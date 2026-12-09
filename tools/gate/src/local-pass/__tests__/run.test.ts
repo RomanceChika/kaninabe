@@ -8,7 +8,8 @@ import { run } from "../run.ts";
 import type { Local } from "../local.ts";
 import type { Row } from "../rows.ts";
 import { gitIn } from "../../collect/__tests__/repo.ts";
-import { BASE_FILES, MARKER, OK, capture, expectedKey, lastOf, localOf, placeOf, reasonLine, repos, row } from "./support.ts";
+import { REASONS } from "../../collect/reasons.ts";
+import { BASE_FILES, MARKER, OK, capture, expectedKey, localOf, placeOf, reasonLine, repos, row } from "./support.ts";
 import type { Repo } from "./support.ts";
 
 const make = repos();
@@ -182,11 +183,10 @@ describe("gate local-pass run: the row frozen takes the paths of the PR (4.2)", 
 
 describe("gate local-pass run: the stops before the rows (4.4 steps 1 to 6)", () => {
   it("a base that is not a commit", () => {
-    const { repo, head } = small();
+    const { repo } = small();
     const r = go(repo, "1".repeat(40));
-    expect(r.out).toHaveLength(1);
+    expect(r.out).toEqual([reasonLine(REASONS.notCommit)]);
     expect(r.code).toBe(2);
-    expect(head).toHaveLength(40);
     expect(recordIn(repo)).toEqual([]);
   });
   it("a head equal to the base: the PR has no commit; an earlier record of that key stays", () => {
@@ -287,7 +287,7 @@ describe("gate local-pass run: failures that need a fake (each name says which)"
     const { repo, base, head } = small();
     expect(go(repo, base).code).toBe(0);
     const real = localOf(repo);
-    const r = go(repo, base, OK, { ...real, remove: () => { throw new Error("denied"); } });
+    const r = go(repo, base, OK, { ...real, remove: (file) => (file.endsWith(".json") ? (() => { throw new Error("denied"); })() : real.remove(file)) });
     expect(r.out).toEqual([reasonLine(LOCAL_REASONS.gitDir)]);
     expect(r.code).toBe(2);
     expect(recordIn(repo).sort()).toEqual([`${expectedKey(repo, head)}.json`, "lock"]);
@@ -368,12 +368,14 @@ describe("gate local-pass run: one run at a time in a work tree (ST-26a, 4.4 ste
     expect(readFileSync(path.join(repo.dir, ".build/second.out"), "utf8")).toBe(`${reasonLine(LOCAL_REASONS.running)}\n|2`);
     expect(recordIn(repo)).toEqual([`${expectedKey(repo, head)}.json`]);
   });
-  it("fake: the lock cannot be created: stops with the reason of the git directory", () => {
-    const { repo, base } = small();
+  it("fake: the lock cannot be created: stops with the reason of the git directory and removes nothing", () => {
+    const { repo, base, head } = small();
     const real = localOf(repo);
+    expect(go(repo, base).code).toBe(0);
     const r = go(repo, base, OK, { ...real, lock: () => { throw new Error("denied"); } });
     expect(r.out).toEqual([reasonLine(LOCAL_REASONS.gitDir)]);
     expect(r.code).toBe(2);
+    expect(recordIn(repo)).toEqual([`${expectedKey(repo, head)}.json`]);
   });
   it("fake: the lock cannot be removed at the end of a green run: the output and the exit code are those of a green run", () => {
     const { repo, base } = small();

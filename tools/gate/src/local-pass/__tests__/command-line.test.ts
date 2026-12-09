@@ -44,6 +44,7 @@ describe("the command line of gate local-pass (ST-26a, 4.1)", () => {
   it("the other commands print both lines too (an unknown command, no file)", () => {
     expect(attempt(["unknown"]).out).toEqual(USAGE);
     expect(attempt([]).out).toEqual(USAGE);
+    expect(attempt(["freeze"]).out).toEqual(USAGE);
   });
   it("run <base> reaches the command: a base that is not a commit stops with a reason of its own", () => {
     const r = attempt(["local-pass", "run", H]);

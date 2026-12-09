@@ -11,7 +11,6 @@ export { MARKER, repos };
 export type { Repo };
 
 export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
-export const lastOf = (out: readonly string[]): string => out.at(-1) as string;
 
 /** A fake `Io` that collects what a command prints. */
 export const capture = (): { readonly io: Io; readonly out: string[] } => {

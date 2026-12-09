@@ -9,7 +9,7 @@ import { LOCAL_REASONS } from "./reasons.ts";
 
 /** The local record (ST-26, 4.5): strict, exact types, the four keys, nothing of the machine. */
 const localRecordSchema = z.strictObject({ localPass: z.literal(1), key: sha256, mergeBase: sha, checks: z.array(z.string()) });
-export type LocalRecord = z.infer<typeof localRecordSchema>;
+type LocalRecord = z.infer<typeof localRecordSchema>;
 
 /** The folder of the records and of the lock of this work tree: inside its git directory, where git itself says it is. */
 const folderOf = (sys: Sys): string => {

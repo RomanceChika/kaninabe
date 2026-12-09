@@ -22,6 +22,10 @@ describe("the dependency manifest of the gate (brief S0-2b4a, 4.5)", () => {
     expect(Object.keys(own.packages).sort()).toEqual(["", ZOD]);
   });
 
+  it("names, in its root entry, exactly the dependencies of the manifest", () => {
+    expect((own.packages[""] as { dependencies?: unknown }).dependencies).toEqual(manifest.dependencies);
+  });
+
   it("locks zod with the version, the address and the integrity of the root lockfile", () => {
     const [a, b] = [own.packages[ZOD], root.packages[ZOD]];
     expect(a?.version).toBeDefined();

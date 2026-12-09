@@ -18,7 +18,7 @@ const attempt = (args: readonly string[], withLocal = true): { code: number; out
   return { code: main(args, c.io, local.sys, withLocal ? local : undefined), out: c.out };
 };
 
-describe("the command line of gate local-pass (ST-26, 4.1)", () => {
+describe("the command line of gate local-pass (ST-26a, 4.1)", () => {
   const wrong: [string, string[]][] = [
     ["no word", ["local-pass"]],
     ["another word", ["local-pass", "other", H]],
@@ -49,6 +49,7 @@ describe("the command line of gate local-pass (ST-26, 4.1)", () => {
   it("the other commands print both lines too (an unknown command, no file)", () => {
     expect(attempt(["unknown"]).out).toEqual(USAGE);
     expect(attempt([]).out).toEqual(USAGE);
+    expect(attempt(["freeze"]).out).toEqual(USAGE);
   });
   it("run <base> reaches the command: a base that is not a commit stops with a reason of its own", () => {
     const r = attempt(["local-pass", "run", H]);

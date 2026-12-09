@@ -193,14 +193,24 @@ describe("gate local-pass check: the lock of a run holds the record (step 2, thr
     rmSync(lockOf(repo));
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   });
-  /** A `read` that answers the record file by a list, one answer per reading, and the lock file as not there. */
-  const readsOf = (repo: Repo, record: readonly (string | undefined)[]): Local => {
+  /** A `read` that answers the record file by a list, one answer per reading, and the lock file as not there; `seen` holds the order of the readings. */
+  const readsOf = (repo: Repo, record: readonly (string | undefined)[], seen: string[] = []): Local => {
     const answers = [...record];
     return {
       ...localOf(repo),
-      read: (file) => (file.endsWith("/lock") ? undefined : (answers.shift() as string | undefined)),
+      read: (file) => {
+        seen.push(file.endsWith("/lock") ? "lock" : "record");
+        return file.endsWith("/lock") ? undefined : (answers.shift() as string | undefined);
+      },
     };
   };
+  it("the readings are the record, the lock, the record again, in this order", () => {
+    const { repo, head } = flow();
+    const text = readFileSync(recordPath(repo, head), "utf8");
+    const seen: string[] = [];
+    expect(checkIn(repo, head, OK, readsOf(repo, [text, text], seen))).toEqual({ code: 0, out: [LAST_GREEN] });
+    expect(seen).toEqual(["record", "lock", "record"]);
+  });
   it("fake: the record is there at the first reading and not at the second: stops with running", () => {
     const { repo, head } = flow();
     const text = readFileSync(recordPath(repo, head), "utf8");

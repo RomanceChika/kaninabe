@@ -8,7 +8,7 @@ import path from "node:path";
 
 type Key = keyof typeof LOCAL_REASONS;
 
-/** The texts that the brief quotes (ST-26, 4.7): the tests do not take them from the code. */
+/** The texts that the brief quotes (ST-26a, 4.7): the tests do not take them from the code. */
 const EXACT: Record<Key, string> = {
   noHead: "the checkout has no commit",
   submodule: "the tree holds a submodule",
@@ -90,7 +90,7 @@ const CASES: Record<Key, () => { code: number; out: string[] }> = {
   },
 };
 
-describe("the reasons of the local pass (ST-26, 4.7)", () => {
+describe("the reasons of the local pass (ST-26a, 4.7)", () => {
   it("has a case for exactly the keys of the reasons", () => {
     expect(Object.keys(CASES).sort()).toEqual(Object.keys(LOCAL_REASONS).sort());
   });

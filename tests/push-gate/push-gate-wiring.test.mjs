@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -1879,6 +1879,7 @@ describe('the scans stop for a repository they cannot read, instead of scanning 
 describe('the local pass: the hook hands the gate its readings of the git directory and the work tree (ST-26)', () => {
   const nodeLog = () => (existsSync(path.join(sb.dir, 'node.log')) ? readFileSync(path.join(sb.dir, 'node.log'), 'utf8').split('\n').filter(Boolean) : []);
   const cli = `${path.dirname(hook)}/../tools/gate/src/cli.ts`;
+  const gitOut = (flag) => spawnSync('git', ['rev-parse', flag], { cwd: sb.repo, encoding: 'utf8' }).stdout.trim();
   const asked = 'pre-push: the local pass or the internal review of this head is missing';
   /** A copy of the hook and the scripts in which push-range.sh records that it was started and ends with 3. */
   const hookWithMarkedRange = () => {
@@ -1904,7 +1905,7 @@ describe('the local pass: the hook hands the gate its readings of the git direct
     const r = runHook(sb, { lines: [pushLine(head)], env: words() });
     assert.equal(r.status, 0, r.out);
     assert.ok(r.out.includes('push-gate: passed (mode words, 1 commit(s))'), r.out);
-    assert.deepEqual(nodeLog(), [cli, 'local-pass', 'check', head, path.join(realpathSync(sb.repo), '.git'), realpathSync(sb.repo)]);
+    assert.deepEqual(nodeLog(), [cli, 'local-pass', 'check', head, gitOut('--absolute-git-dir'), gitOut('--show-toplevel')]);
   });
 
   for (const code of ['1', '2']) {

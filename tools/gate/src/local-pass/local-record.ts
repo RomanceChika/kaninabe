@@ -6,7 +6,7 @@ import type { Local } from "./local.ts";
 import { LOCAL_REASONS } from "./reasons.ts";
 
 /** The local record (ST-26a, 4.5): the four keys, nothing of the machine. */
-export interface LocalRecord {
+interface LocalRecord {
   readonly localPass: 1;
   readonly key: string;
   readonly mergeBase: string;

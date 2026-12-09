@@ -66,11 +66,12 @@ const rowsOf = (rows: readonly Row[], paths: readonly string[], head: string, me
 
 /**
  * `gate local-pass run <base>` (ST-26a, 4.4): the list on a clean work tree and, when every row is green, the local record of the tree. One run at a time in a
- * work tree: the lock is taken at step 5 and removed however the run ends, except at a stop at the lock itself and at a failed removal of the earlier record.
- * Exit 0 green, 1 red, 2 could not run.
+ * work tree: the lock is taken at step 5 and removed as the last act however the run ends, except at a stop at the lock itself and at a failed removal of the
+ * earlier record. Exit 0 green, 1 red, 2 could not run.
  */
-export const run = (base: string, rows: readonly Row[], local: Local, io: Io): number =>
-  guarded(io, () => {
+export const run = (base: string, rows: readonly Row[], local: Local, io: Io): number => {
+  let held: string | undefined;
+  const code = guarded(io, () => {
     const { sys } = local;
     topLevel(sys);
     const head = headOf(local);
@@ -79,9 +80,9 @@ export const run = (base: string, rows: readonly Row[], local: Local, io: Io): n
     const key = keyOfHead(sys, head);
     const lock = takeLock(local) ?? stop(LOCAL_REASONS.running);
     removeRecord(local, key);
-    try {
-      return rowsOf(rows, paths, head, past.mergeBase, key, local, io);
-    } finally {
-      dropLock(local, lock);
-    }
+    held = lock;
+    return rowsOf(rows, paths, head, past.mergeBase, key, local, io);
   });
+  if (held !== undefined) dropLock(local, held);
+  return code;
+};

@@ -256,8 +256,9 @@ describe("gate local-pass run: a log that cannot be written stops the run (4.2, 
     const base = repo.commit(BASE_FILES, "base");
     repo.commit({}, "pr");
     const real = localOf(repo);
-    const r = go(repo, base, [first(), frozen], { ...real, emptyLog: boom });
+    const r = go(repo, base, [first(), frozen, mark("later")], { ...real, emptyLog: boom });
     ends(r, ["first: green"]);
+    expect(existsSync(path.join(repo.dir, ".build/marks"))).toBe(false);
     expect(recordIn(repo)).toEqual([]);
   });
   it("fake: start throws for the second call of frozen, one call was made, after a green row", () => {
@@ -266,8 +267,9 @@ describe("gate local-pass run: a log that cannot be written stops the run (4.2, 
     repo.commit(many(1001), "pr");
     const real = localOf(repo);
     let calls = 0;
-    const r = go(repo, base, [first(), frozen], { ...real, start: (argv, log, append) => (log.endsWith("frozen.log") && ++calls === 2 ? boom() : real.start(argv, log, append)) });
+    const r = go(repo, base, [first(), frozen, mark("later")], { ...real, start: (argv, log, append) => (log.endsWith("frozen.log") && ++calls === 2 ? boom() : real.start(argv, log, append)) });
     ends(r, ["first: green"]);
+    expect(existsSync(path.join(repo.dir, ".build/marks"))).toBe(false);
     expect(calls).toBe(2);
     expect(logOf(repo, "frozen")).toBe("1000\n");
     expect(recordIn(repo)).toEqual([]);

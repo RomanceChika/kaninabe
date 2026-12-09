@@ -10,6 +10,7 @@ import type { Raw } from "./support.ts";
 
 const REAL = readRoot("basis-paths.tsv");
 const list = parseBasisPaths(REAL);
+const WITHOUT_RECORDS = parseBasisPaths(REAL.split("\n").filter((l) => !l.startsWith("generated\trecords/*\t")).join("\n"));
 const withLine = (cls: string, pattern: string): ReturnType<typeof parseBasisPaths> => parseBasisPaths(`${cls}\t${pattern}\twhy\n${REAL}`);
 const sha8 = (n: number): string => H(n).slice(0, 8);
 
@@ -181,7 +182,8 @@ const cases: readonly Case[] = [
   { name: "contract: an absent version at the head is not read", given: flow([c([s(1), R], null)], CONTRACT), expected: [] },
   { name: "another kind: nothing of rule 6, also without a place", given: flow([c([s(1), R], [])], { kind: "module" }), expected: [] },
   { name: "another kind with a place that is not in the table", given: flow([c([s(1), R], [])], { kind: "stopper", place: "nowhere" }), expected: [] },
-  { name: "only the record path of the facts is neutral: another file of records/ beside a source path is a mixed commit", given: flow([c([t(1), R], []), c([R], [b(1)]), c([s(3), "records/other.json"], [b(1)])]), expected: [`mixed-commit ${sha8(3)}`] },
+  { name: "with a list that has no line for records/: only the record path of the facts is neutral, another file of records/ beside a source path is a mixed commit", given: flow([c([t(1), R], []), c([R], [b(1)]), c([s(3), "records/other.json"], [b(1)])]), expected: [`mixed-commit ${sha8(3)}`], list: WITHOUT_RECORDS },
+  { name: "with the real list: another file of records/ is generated and no longer makes a commit mixed (rule record-count of gate review-record refuses it)", given: flow([c([t(1), R], []), c([R], [b(1)]), c([s(3), "records/other.json"], [b(1)])]), expected: [] },
   // order
   {
     name: "the findings go commit by commit, and rule 5 comes after all of them",
@@ -353,7 +355,7 @@ describe("gate basis on the command line (brief S0-2b2, 4.3)", () => {
   it("gives the usage line of the commands for a command outside them", () => {
     const f = fake(inFiles(GOOD));
     expect(main(["merge", "in.json"], f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis> <input.json>"]);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>"]);
   });
 
   it("does not need the facts of the PR to hold a bindings.yaml: the command reads none", () => {

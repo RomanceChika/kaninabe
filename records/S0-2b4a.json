@@ -1,0 +1,13 @@
+{
+  "record": 1,
+  "id": "S0-2b4a",
+  "unit": "S0-2b4a",
+  "kind": "stopper",
+  "rounds": [
+    { "scope": "brief", "role": "reviewer-a", "verdict": "findings", "causes": { "design-error": 2, "brief-gap": 6, "failure-path": 2, "rule-undecided": 2, "process": 1 }, "brief": "34b7037f978999e0697fb9c33d5b3dd687fb2628c581b20bc0188f9b2041cbb4" },
+    { "scope": "brief", "role": "reviewer-b", "verdict": "findings", "causes": { "rule-undecided": 1, "brief-gap": 1 }, "brief": "e88b524e07da00c3283ee43275c1b7861055230399c86a2d6838deca7d40e2f6" },
+    { "scope": "brief", "role": "reviewer-a", "verdict": "findings", "causes": { "brief-gap": 3 }, "brief": "7af5080cc1c5a3d81d4710beda638facae2785174d8f570261c66e91ce445ed2" },
+    { "scope": "brief", "role": "reviewer-a", "verdict": "clear", "brief": "680a299f591cea8b695172743f91c57f1b6ca9057d3b1888ef6762a03f9fb528" },
+    { "scope": "brief", "role": "reviewer-b", "verdict": "clear", "brief": "680a299f591cea8b695172743f91c57f1b6ca9057d3b1888ef6762a03f9fb528" }
+  ]
+}

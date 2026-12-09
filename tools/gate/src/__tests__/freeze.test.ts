@@ -9,6 +9,16 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
   });
 
+  it("is silent on the record files, the gates that v3 maintains and AGENTS.md (brief S0-2b4a, 4.1)", () => {
+    const paths = ["records/S0-2b4a.json", "tests/pr-gate/wiring.test.mjs", "tests/slot-ledger/a.mjs", "tests/review-record/a", "tests/basis-record/a", "tests/strip-signature/a", "tests/push-gate/a", ".githooks/pre-push", "scripts/strip-pr-signature.sh", "scripts/scan-pr-text.sh", "scripts/check-workflows.mjs", "scripts/required-contexts.tsv", "scripts/privileged-workflows.tsv", "docs/known-gaps.md", "AGENTS.md"];
+    expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
+  });
+
+  it("is still red on the rest of scripts/, of tests/ and of docs/ (brief S0-2b4a, 4.1)", () => {
+    const paths = ["scripts/push-gate.sh", "tests/bin/x", "docs/other.md"];
+    expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));
+  });
+
   it("is red on a path under a frozen tree and on an unlisted path, and names each", () => {
     const paths = ["framework/runtime/src/a.ts", "legacy/spec-tools/lib/b.ts", "README.md", "tools/gate/src/main.ts"];
     expect(brief(freeze(input({ kind: "module", paths }), architecture))).toEqual([

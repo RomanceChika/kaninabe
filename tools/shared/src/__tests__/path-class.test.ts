@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { freeze } from "../../../gate/src/freeze.ts";
+import type { ScopeInput } from "../../../gate/src/input.ts";
 import { classify, pathTableOf, unitOf } from "../path-class.ts";
 import { architectureSchema } from "../schemas.ts";
 import type { PathClassName } from "../path-class.ts";
@@ -71,6 +73,33 @@ const cases: readonly Case[] = [
   ["tests/basis-paths/x", "stopper"],
   ["tests/other/x.mjs", "frozen"],
   ["tests/basis-pathsx/x", "frozen"], // whole path segments
+  // the review records are decided by place, before the stopper rule, and have no module (brief S0-2b4a, 4.1)
+  ["records/S0-2b4a.json", "record"],
+  ["records/a/b.json", "record"],
+  ["recordsx/a.json", "frozen"],
+  ["docs/records/a.json", "frozen"],
+  // the tests, the hooks, the scripts and the documents of the gates that v3 maintains are stopper; the rest of them is frozen
+  ["tests/pr-gate/wiring.test.mjs", "stopper"],
+  ["tests/slot-ledger/slot-ledger.test.mjs", "stopper"],
+  ["tests/review-record/x", "stopper"],
+  ["tests/basis-record/x", "stopper"],
+  ["tests/strip-signature/x", "stopper"],
+  ["tests/push-gate/x", "stopper"],
+  [".githooks/pre-push", "stopper"],
+  ["scripts/strip-pr-signature.sh", "stopper"],
+  ["scripts/scan-pr-text.sh", "stopper"],
+  ["scripts/check-workflows.mjs", "stopper"],
+  ["scripts/required-contexts.tsv", "stopper"],
+  ["scripts/privileged-workflows.tsv", "stopper"],
+  ["docs/known-gaps.md", "stopper"],
+  ["AGENTS.md", "stopper"],
+  ["scripts/check-review-record.sh", "frozen"],
+  ["scripts/push-gate.sh", "frozen"],
+  ["tests/bin/x", "frozen"],
+  ["tests/pr-gatex/x", "frozen"],
+  ["docs/known-gaps.md.bak", "frozen"],
+  ["docs/known-gapsx.md", "frozen"],
+  [".githooksx/pre-push", "frozen"],
   // frozen: everything else
   ["legacy/spec-tools/lib/verify.ts", "frozen"],
   ["framework/runtime/src/index.ts", "frozen"],
@@ -98,9 +127,28 @@ describe("classify", () => {
     expect(classify("conformance/src/index.ts", table).module).toBe("conformance");
   });
 
+  it("takes the directory of the records itself as a record, with no module and no unit (brief S0-2b4a, 4.1)", () => {
+    expect(classify("records", table)).toEqual({ class: "record" });
+    expect(classify("records/a/b.json", table)).toEqual({ class: "record" });
+  });
+
   it("builds its table from the architecture and holds every module once", () => {
     expect(table.modules.map((m) => m.name)).toEqual(architecture.tree.modules.map((m) => m.name));
     expect(table.allowRootFiles).toEqual(architecture.gate.freeze.allowRootFiles);
+  });
+});
+
+describe("the two lists together (brief S0-2b4a, 4.1)", () => {
+  const maintained = /^(tests\/|\.githooks\/|scripts\/|docs\/|AGENTS\.md$)/;
+  const covered = cases.filter(([path, cls]) => cls === "record" || (cls === "stopper" && maintained.test(path))).map(([path]) => path);
+  const stopper: ScopeInput = { kind: "stopper", paths: covered, bookSections: [], changedLines: 0, reviewerLines: 2, sizeClass: "normal", released: [] };
+
+  it("names a path of each new entry of the allow list and of the root files", () => {
+    expect(covered).toEqual(expect.arrayContaining(["records/S0-2b4a.json", ".githooks/pre-push", "scripts/check-workflows.mjs", "docs/known-gaps.md", "AGENTS.md"]));
+  });
+
+  it("earns no frozen-path from gate freeze with the real architecture for any path that is a record or a maintained stopper", () => {
+    expect(freeze(stopper, architecture)).toEqual([]);
   });
 });
 

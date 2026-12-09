@@ -469,6 +469,13 @@ describe("gate local-pass check: the real command line started by a real git pus
     expect(r.status).toBe(2);
     expect(`${r.stdout}${r.stderr}`).toBe(`${reasonLine(LOCAL_REASONS.otherGitDir)}\n`);
   });
+  it("a git directory and a work tree of another repository given to the real command line at the top level: refused, another git directory first", () => {
+    const { repo, head } = setup();
+    const o = other();
+    const r = spawnSync("node", [CLI, "local-pass", "check", head, o.gitDir, o.dir], { cwd: repo.dir, env: ENV, encoding: "utf8" });
+    expect(r.status).toBe(2);
+    expect(`${r.stdout}${r.stderr}`).toBe(`${reasonLine(LOCAL_REASONS.otherGitDir)}\n`);
+  });
   it("--git-dir and --work-tree from the top level of another repository: refused, another git directory", () => {
     const { repo, dest } = setup();
     const o = other();

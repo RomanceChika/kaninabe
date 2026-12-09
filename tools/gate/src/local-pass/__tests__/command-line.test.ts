@@ -34,7 +34,7 @@ describe("the command line of gate local-pass (ST-26a, 4.1)", () => {
     ["check with a work tree that is not absolute", ["local-pass", "check", H, "/a", "b"]],
   ];
   for (const [name, args] of wrong) {
-    it(`prints the two usage lines and ends with 2: ${name}`, () => {
+    it(`prints the usage lines and ends with 2: ${name}`, () => {
       const r = attempt(args);
       expect(r.out).toEqual(USAGE);
       expect(r.code).toBe(2);

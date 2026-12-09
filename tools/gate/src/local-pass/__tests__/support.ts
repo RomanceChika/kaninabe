@@ -15,7 +15,6 @@ export const RECORD_FILE = "records/ST-99.json";
 export const BRIEF_FILE = "docs/handoffs/ST-99.md";
 export const BRIEF_TEXT = "the brief\n";
 export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
-export const lastOf = (out: readonly string[]): string => out.at(-1) as string;
 
 /** A fake `Io` that collects what a command prints. */
 export const capture = (): { readonly io: Io; readonly out: string[] } => {
@@ -74,4 +73,3 @@ export const addInternalRound = (repo: Repo, pr: Pr): string =>
 export const addExternalRounds = (repo: Repo, pr: Pr, answerBase = 100): string =>
   repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, answerBase)]) }, "record: external rounds");
 
-export { MARKER as MARK };

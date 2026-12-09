@@ -301,6 +301,21 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "ab93578eccdb11d33fe9685a6a1ab15643ad6fe3"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "commit": "63836718f4acbb50df0362c39842eb8989dea7c1",
+      "causes": {
+        "implementation-defect": 2
+      }
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "301795b38e3c963352d4e9aeb1f6e6ab5a12642a"
     }
   ]
 }

@@ -41,11 +41,16 @@ const flow = (): { repo: Repo; pr: Pr; head: string } => {
   return { repo, pr, head: addInternalRound(repo, pr) };
 };
 /** The same, with the final record text chosen by the case (the run is made before the record-only commit). */
-const flowWith = (rounds: (pr: Pr) => Record<string, unknown>[], header: Record<string, unknown> = {}): { repo: Repo; pr: Pr; head: string } => {
+const flowWith = (
+  rounds: (pr: Pr) => Record<string, unknown>[],
+  header: Record<string, unknown> = {},
+  first: readonly Record<string, unknown>[] = BRIEF_ROUNDS,
+  extra: Record<string, string | null> = {},
+): { repo: Repo; pr: Pr; head: string } => {
   const repo = make();
   const base = repo.commit(BASE_FILES, "base");
-  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS, header) }, "basis");
-  const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
+  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(first, header) }, "basis");
+  const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", ...extra }, "implementation");
   const pr = { base, c1, c2 };
   expect(runIn(repo, base)).toBe(0);
   return { repo, pr, head: repo.commit({ [RECORD_FILE]: recordText(rounds(pr), header) }, "record") };
@@ -169,8 +174,17 @@ describe("gate local-pass check: the local record (steps 2 to 5)", () => {
 });
 
 describe("gate local-pass check: one case for each kept rule, in which it is the only finding", () => {
-  const withRounds = (rounds: (pr: Pr) => Record<string, unknown>[], header: Record<string, unknown> = {}): { repo: Repo; head: string } => flowWith(rounds, header);
+  const withRounds = (
+    rounds: (pr: Pr) => Record<string, unknown>[],
+    header: Record<string, unknown> = {},
+    first: readonly Record<string, unknown>[] = BRIEF_ROUNDS,
+    extra: Record<string, string | null> = {},
+  ): { repo: Repo; head: string } => flowWith(rounds, header, first, extra);
   const ok = (pr: Pr): Record<string, unknown>[] => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)];
+  it("record-count", () => {
+    const { repo, head } = withRounds(ok, {}, BRIEF_ROUNDS, { "records/ST-98.json": "{}\n" });
+    only(checkIn(repo, head), "record-count");
+  });
   it("record-name", () => {
     const { repo, head } = withRounds(ok, { id: "ST-98" });
     only(checkIn(repo, head), "record-name");
@@ -206,18 +220,18 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
     only(checkIn(repo, head), "diff-range");
   });
   it("unit-missing", () => {
-    const { repo, head } = withRounds((pr) => [basisA(pr.c1), fullA(pr.c2)], { unit: undefined });
+    const { repo, head } = withRounds((pr) => [basisA(pr.c1), fullA(pr.c2)], { unit: undefined }, []);
     only(checkIn(repo, head), "unit-missing");
   });
   it("brief-round", () => {
-    const { repo, head } = withRounds((pr) => [BRIEF_ROUNDS[1] as never, basisA(pr.c1), fullA(pr.c2)]);
+    const { repo, head } = withRounds((pr) => [BRIEF_ROUNDS[1] as never, basisA(pr.c1), fullA(pr.c2)], {}, [BRIEF_ROUNDS[1] as never]);
     only(checkIn(repo, head), "brief-round");
   });
 });
 
 describe("gate local-pass check: what is not kept is green although review-record would be red", () => {
   it("no intent round, no full round of the external reviewer, no brief round of the external reviewer", () => {
-    const { repo, head } = flowWith((pr) => [BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)]);
+    const { repo, head } = flowWith((pr) => [BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)], {}, [BRIEF_ROUNDS[0] as never]);
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   });
   it("a finding of the external reviewer's full round", () => {
@@ -253,7 +267,7 @@ describe("gate local-pass check: one checkout (step 0), with real git", () => {
     repo.git("worktree", "add", "-q", "--detach", linked, head);
     const local = localOf({ ...repo, dir: linked });
     expect(run(pr.base, OK, local, capture().io)).toBe(0);
-    const linkedGit = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: linked, encoding: "utf8" }).stdout.trim();
+    const linkedGit = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: linked, encoding: "utf8", env: { PATH: process.env.PATH ?? "", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } }).stdout.trim();
     expect(linkedGit).not.toBe(repo.gitDir);
     const c = capture();
     expect(check(head, linkedGit, linked, OK, local, c.io)).toBe(0);
@@ -316,6 +330,26 @@ describe("gate local-pass check: the real command line started by a real git pus
     expect(r.status, r.out).toBe(0);
     expect(r.out).toContain("gate local-pass check: green");
     expect(refs(dest)).toContain("refs/heads/main");
+  });
+  it("a push from a linked work tree, where run was made in that work tree: passes (git gives the hook that work tree's own git directory)", () => {
+    const repo = make();
+    const pr = greenPr(repo);
+    const head = addInternalRound(repo, pr);
+    const dest = path.join(repo.root, "dest.git");
+    spawnSync("git", ["init", "-q", "--bare", dest], { env: ENV });
+    repo.git("worktree", "add", "-q", "-b", "wt", path.join(repo.root, "linked"), head);
+    const linked = path.join(repo.root, "linked");
+    expect(run(pr.base, OK, localOf({ ...repo, dir: linked }), capture().io)).toBe(0);
+    const gitDir = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: linked, env: ENV, encoding: "utf8" }).stdout.trim();
+    const hook = path.join(repo.gitDir, "hooks", "pre-push");
+    mkdirSync(path.dirname(hook), { recursive: true });
+    writeFileSync(hook, `#!/bin/sh\nset -eu\nhere=${JSON.stringify(HOOKS)}\ncat >/dev/null\nhead=$(git rev-parse HEAD)\nrefuse() { echo "pre-push: $*" >&2; exit 1; }\n${fiveLines()}\n`);
+    chmodSync(hook, 0o755);
+    expect(gitDir).not.toBe(repo.gitDir);
+    const r = spawnSync("git", ["push", dest, "wt"], { cwd: linked, env: ENV, encoding: "utf8" });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(`${r.stdout}${r.stderr}`).toContain("gate local-pass check: green");
+    expect(refs(dest)).toContain("refs/heads/wt");
   });
   it("--git-dir and --work-tree from a directory that is no work tree: refused, the command does not run at the top level of a checkout", () => {
     const { repo, dest } = setup();

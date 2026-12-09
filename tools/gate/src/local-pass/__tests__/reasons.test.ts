@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { LOCAL_REASONS } from "../reasons.ts";
+import { check } from "../check.ts";
+import { run } from "../run.ts";
+import { BASE_FILES, OK, capture, localOf, reasonLine, repos } from "./support.ts";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 
 type Key = keyof typeof LOCAL_REASONS;
 
@@ -14,7 +19,69 @@ const EXACT: Record<Key, string> = {
   otherWorkTree: "the push names another work tree than this one",
 };
 
+const make = repos();
+const H = "2".repeat(40);
+/** A scenario for each key that ends with exit 2 and exactly the line of the reason. */
+const CASES: Record<Key, () => { code: number; out: string[] }> = {
+  noHead: () => {
+    const repo = make();
+    const c = capture();
+    return { code: run(H, OK, localOf(repo), c.io), out: c.out };
+  },
+  submodule: () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    repo.git("update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`);
+    repo.git("commit", "-q", "-m", "sub");
+    const c = capture();
+    return { code: run(base, OK, localOf(repo), c.io), out: c.out };
+  },
+  unclean: () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    repo.commit({ "a.txt": "a\n" }, "pr");
+    writeFileSync(path.join(repo.dir, "loose.txt"), "x\n");
+    const c = capture();
+    return { code: run(base, OK, localOf(repo), c.io), out: c.out };
+  },
+  changed: () => {
+    const repo = make();
+    const base = repo.commit({ "base.txt": "b\n" }, "base");
+    repo.commit({ "a.txt": "a\n" }, "pr");
+    const c = capture();
+    return { code: run(base, OK, localOf(repo), c.io), out: c.out };
+  },
+  gitDir: () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    repo.commit({ "a.txt": "a\n" }, "pr");
+    const c = capture();
+    return { code: run(base, OK, { ...localOf(repo), remove: () => { throw new Error("denied"); } }, c.io), out: c.out };
+  },
+  otherGitDir: () => {
+    const repo = make();
+    const head = repo.commit(BASE_FILES, "base");
+    const c = capture();
+    return { code: check(head, "/nonexistent/git", repo.dir, OK, localOf(repo), c.io), out: c.out };
+  },
+  otherWorkTree: () => {
+    const repo = make();
+    const head = repo.commit(BASE_FILES, "base");
+    const c = capture();
+    return { code: check(head, repo.gitDir, "/nonexistent/tree", OK, localOf(repo), c.io), out: c.out };
+  },
+};
+
 describe("the reasons of the local pass (ST-26, 4.7)", () => {
+  it("has a case for exactly the keys of the reasons, and each case ends with exit 2 and the line of its reason", () => {
+    expect(Object.keys(CASES).sort()).toEqual(Object.keys(LOCAL_REASONS).sort());
+    for (const key of Object.keys(CASES) as Key[]) {
+      const r = CASES[key]();
+      expect(r.out, key).toEqual([reasonLine(LOCAL_REASONS[key])]);
+      expect(r.code, key).toBe(2);
+    }
+  });
+
   it("has a text for exactly the keys of the brief, each as the brief quotes it, and all texts differ", () => {
     expect(Object.keys(LOCAL_REASONS).sort()).toEqual(Object.keys(EXACT).sort());
     for (const key of Object.keys(EXACT) as Key[]) expect(LOCAL_REASONS[key]).toBe(EXACT[key]);

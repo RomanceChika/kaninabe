@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { realLocal } from "../local.ts";
 import { LOCAL_REASONS } from "../reasons.ts";
 import { run } from "../run.ts";
 import type { Local } from "../local.ts";
@@ -56,9 +57,16 @@ describe("gate local-pass run: all green (ST-26, 4.4 steps 7 and 9)", () => {
 
   it("the rows get the root as working directory and CI=true, and both streams go to the log of the row", () => {
     const { repo, base } = small();
-    const r = go(repo, base, [row("env", `console.log(process.cwd()+" "+process.env.CI);console.error("err")`)]);
+    const local = realLocal(repo.dir, { ...process.env, CI: "no", ST26_PASSED: "yes" });
+    const r = go(repo, base, [row("env", `console.log(process.cwd()+" "+process.env.CI+" "+process.env.ST26_PASSED);console.error("err")`)], local);
     expect(r.code).toBe(0);
-    expect(logOf(repo, "env")).toBe(`${repo.dir} true\nerr\n`);
+    expect(logOf(repo, "env")).toBe(`${repo.dir} true yes\nerr\n`);
+  });
+
+  it("the rows get /dev/null as standard input", () => {
+    const { repo, base } = small();
+    expect(go(repo, base, [row("in", `console.log(require("node:fs").readFileSync(0).length)`)]).code).toBe(0);
+    expect(logOf(repo, "in")).toBe("0\n");
   });
 
   it("a log is made anew for each run", () => {
@@ -112,7 +120,7 @@ describe("gate local-pass run: a row that changes the work tree (step 8)", () =>
   it("edits a tracked file", () => stops(`require("node:fs").appendFileSync("base.txt","x")`));
   it("adds an untracked file", () => stops(`require("node:fs").writeFileSync("new.txt","x")`));
   it("makes a commit", () =>
-    stops(`require("node:child_process").spawnSync("git",["-c","user.name=a","-c","user.email=a@example.com","commit","-q","--allow-empty","-m","m"])`));
+    stops(`const r=require("node:child_process").spawnSync("git",["-c","user.name=a","-c","user.email=a@example.com","-c","commit.gpgsign=false","-c","core.hooksPath=/dev/null","commit","-q","--allow-empty","-m","m"]);process.exit(r.status)`));
 
   it("a root .gitignore without .build/ shows exactly this stop: the logs themselves change the tree", () => {
     const repo = make();

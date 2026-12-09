@@ -309,7 +309,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     const f = fake({});
     expect(main(["review-record"], f.io)).toBe(2);
     expect(main(["review-record", "a", "b"], f.io)).toBe(2);
-    expect(f.out).toEqual(Array(2).fill("usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>"));
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass run <base>", "usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"]);
   });
 });
 

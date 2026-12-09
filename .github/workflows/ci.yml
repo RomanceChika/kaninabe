@@ -184,7 +184,7 @@ jobs:
       # The v3 gates judge the pull request: `gate judge` of the base's own code on a request made of validated values. The step passes only
       # with status 0 and the last line `gate judge: green`; everything else is red (status 1 and the red line) or "could not run". What
       # reaches the log of its output is made safe here: every byte but a line feed and the printable ASCII is `?`, every `##[` gets a
-      # blank, every line is printed behind `gate> `, and the error stream is never printed. The base sha is the run's own (github.sha).
+      # blank, every line is printed behind `gate> `, and the error stream is never printed. The base sha comes in through BASE_SHA.
       - name: The v3 gates judge the pull request
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

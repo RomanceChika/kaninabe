@@ -188,6 +188,30 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "c6509df28d61889f8182aaa4f22b2268a58a7eaf"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 2
+      },
+      "commit": "a53aeeb9f45564e2650c6349144ed041fc498e1c",
+      "answer": "https://github.com/romancechika/kaninabe/pull/85#issuecomment-7542592115"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "a53aeeb9f45564e2650c6349144ed041fc498e1c",
+      "answer": "https://github.com/romancechika/kaninabe/pull/85#issuecomment-7542594535"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "a53aeeb9f45564e2650c6349144ed041fc498e1c",
+      "answer": "https://github.com/romancechika/kaninabe/pull/85#issuecomment-7543182338"
     }
   ]
 }

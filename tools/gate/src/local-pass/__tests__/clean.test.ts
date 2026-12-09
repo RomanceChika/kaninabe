@@ -130,7 +130,7 @@ describe("the statuses of the git calls of a to c (fake: each name says which ca
   it("fake: check-ignore that ends with a status other than 0", () =>
     refused(attempt({ "sub/.gitignore": "*.out\n" }, (repo) => write(repo, "sub/a.out"), BASE_FILES, (l) => sys(l, (a) => a.includes("check-ignore"), status(1)))));
   it("fake: check-ignore whose output is not ended by a NUL", () =>
-    refused(attempt({ "sub/.gitignore": "*.out\n" }, (repo) => write(repo, "sub/a.out"), BASE_FILES, (l) => sys(l, (a) => a.includes("check-ignore"), status(0, "sub/.gitignore")))));
+    refused(attempt({ "sub/.gitignore": "*.out\n" }, (repo) => write(repo, "sub/a.out"), BASE_FILES, (l) => sys(l, (a) => a.includes("check-ignore"), status(0, "sub/.gitignore\x001\x00*.out\x00sub/a.out")))));
   it("fake: check-ignore that gives one field for the one file", () =>
     refused(attempt({ "sub/.gitignore": "*.out\n" }, (repo) => write(repo, "sub/a.out"), BASE_FILES, (l) => sys(l, (a) => a.includes("check-ignore"), status(0, "sub/.gitignore\0")))));
   it("fake: ls-files -o -i that ends with a status other than 0", () =>

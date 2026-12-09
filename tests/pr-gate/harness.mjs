@@ -36,12 +36,20 @@ export const inspect = (() => {
 /** The expressions the framework's own gate may hold. A workflow with other expressions passes its own list to parseYaml. */
 export const FRAMEWORK_EXPRESSIONS = ['github.sha', 'github.event.pull_request.number', 'github.event.pull_request.head.sha', 'secrets.SCAN_WORDS'];
 
+/**
+ * The options of the reader for the framework's own gate: its job has 10 minutes (the three v3 steps need them). The `5` stays in the list
+ * until the unit that removes the old steps, so that the files that read the gate also load on the commit that comes before the
+ * workflow change; a case of wiring.test.mjs holds that the job's value is exactly 10. The default of the reader stays 5 alone.
+ */
+export const FRAMEWORK_READER = { pinned: { 'timeout-minutes': ['10', '5'] } };
+
 // ---- a parser for the YAML subset the workflow uses ----
 
 /**
  * Block maps and sequences, plain scalars, flow sequences of scalars, `|` literal blocks. Anything else throws. A workflow that
  * needs more than the framework's own gate says so in the options: `expressions` (the `${{ ... }}` bodies it may hold), `pinned`
- * (more keys whose YAML-typed value is accepted, by exact text) and `extraChars` (more characters of a plain scalar).
+ * (more keys whose YAML-typed value is accepted, by exact text, or by a list of exact texts) and `extraChars` (more characters of a
+ * plain scalar).
  */
 export function parseYaml(text, { expressions = FRAMEWORK_EXPRESSIONS, pinned = {}, extraChars = '' } = {}) {
   if (text.includes('\t')) throw new Error('yaml: a tab');
@@ -64,7 +72,8 @@ export function parseYaml(text, { expressions = FRAMEWORK_EXPRESSIONS, pinned = 
     for (const e of expressions) rest = rest.split('${{ ' + e + ' }}').join('');
     if (/[${}]/.test(rest)) throw bad('an expression that is not one of the known ones');
     if (key in PINNED) {
-      if (raw !== PINNED[key]) throw bad(`only ${PINNED[key]} is accepted for ${key}`);
+      const accepted = [].concat(PINNED[key]);
+      if (!accepted.includes(raw)) throw bad(`only ${accepted.join(' or ')} is accepted for ${key}`);
     } else if (TYPED.test(raw) || NUMBERISH.test(raw)) throw bad('a word or number that YAML types differently');
     return raw;
   };
@@ -171,6 +180,19 @@ export function runnerFileProblems(run) {
   return out;
 }
 
+/**
+ * The problems of one run block that a line ending with a backslash makes: `codeLines` joins such a line with the next one and drops
+ * the joined line when it starts with `#`, while the shell does not continue a comment, so the next line would run unseen by every rule
+ * that reads code lines. Every such line is a problem.
+ */
+export function continuationProblems(run) {
+  const out = [];
+  run.split('\n').forEach((line, k) => {
+    if (line.endsWith('\\')) out.push(`line ${k + 1} ends with a backslash: ${line.trim()}`);
+  });
+  return out;
+}
+
 export const codeLines = (run) => logicalLines(run).map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
 
 export const hexOf = (text) => createHash('sha256').update(text).digest('hex');
@@ -206,7 +228,8 @@ export const COULD_NOT = /^pr-gate: could not run \(.+\)$/m;
  *   only        a predicate on a step: steps that do not pass are not run
  *   pre         called with the dirs (`work` among them) before the steps run
  *   env         more environment for every step (for example GITHUB_ACTIONS and CI, which a runner sets)
- * Returns the results of the steps run, their output, the last status, and the contents of the files left in RUNNER_TEMP.
+ * Returns the results of the steps run, their output, the last status, the contents of the files left in RUNNER_TEMP (`leftContents`, and
+ * by name `leftFiles`), and every path left under it (`leftPaths`).
  */
 export function runJob({ steps, makeWork, ctx, ev, base, repo, shims = {}, only = () => true, pre = () => {}, rawEvent, runnerName = 'runner-temp', env: extraEnv = {} }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'pr-gate-'));
@@ -235,7 +258,18 @@ export function runJob({ steps, makeWork, ctx, ev, base, repo, shims = {}, only 
     }
     const filesLeft = readdirSync(runnerTemp).map((f) => path.join(runnerTemp, f));
     const leftContents = filesLeft.map((f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } });
-    return { results, out: results.map((r) => r.out).join(''), status: results.length ? results[results.length - 1].status : null, leftContents };
+    // the files directly in RUNNER_TEMP by name, and every path under it (a directory ends with a slash)
+    const leftFiles = Object.fromEntries(filesLeft.map((f, k) => [path.basename(f), leftContents[k]]));
+    const leftPaths = [];
+    const walk = (d, rel) => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const r = path.posix.join(rel, e.name);
+        leftPaths.push(e.isDirectory() ? `${r}/` : r);
+        if (e.isDirectory()) walk(path.join(d, e.name), r);
+      }
+    };
+    walk(runnerTemp, '');
+    return { results, out: results.map((r) => r.out).join(''), status: results.length ? results[results.length - 1].status : null, leftContents, leftFiles, leftPaths };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

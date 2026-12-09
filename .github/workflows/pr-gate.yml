@@ -25,6 +25,12 @@ name: pr-gate
 # commit (a newer base may carry newer rules) and the hash of the title and body you merge with (a missing run or line
 # is not a pass; see AGENTS.md). The hash is compared, not times: a re-run of an old run reuses that run's event, so it
 # can succeed on a body that is no longer the current one.
+# The v3 gates run beside these checks, between the basis step and the workflow guard step, until the next unit removes the old ones:
+#   - one exact Node version (an archive whose sha256 is written in the step), named by its full path in the two steps after it
+#   - the gate's dependencies (`npm ci --ignore-scripts --prefix tools`, from the base's manifest and lockfile)
+#   - `gate judge` on a request made of validated values; the step passes only with status 0 and the last line `gate judge: green`
+# Nothing of the pull request is checked out or run by them either: the code, the tables and the lockfile are the base's own files, and
+# the head's commits are in the workspace's git only because the basis step fetched them as data.
 # The shell here is under the same rule as the scripts it calls (tests/pr-gate/wiring.test.mjs runs it): no pipeline, no
 # `|| true`, every status checked, and each value of the passed line is read into a variable first and validated (a number
 # is digits, a sha is 40 hex characters, the hash is 64). What cannot be read or validated prints
@@ -54,7 +60,7 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Name the pull request (first, so that a run that fails later can still be told apart)
         run: |
@@ -143,6 +149,62 @@ jobs:
             0|1|2) exit "$rc" ;;
             *) stop "the basis check ended with status $rc" ;;
           esac
+      # Node for the v3 gates: one exact version, downloaded as an archive whose sha256 is written below and compared as bytes, through
+      # files, before anything is unpacked. The output of curl and tar goes to files that are never printed. Node is not put on the path
+      # for later steps (the runner files stay unnamed in every run block): the next two steps name it by its full path.
+      - name: Node for the v3 gates (one exact version, its sha256 written here)
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          umask 077
+          want="2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"
+          dir="$RUNNER_TEMP/gate-node"; archive="$RUNNER_TEMP/gate-node.tar.xz"; log="$RUNNER_TEMP/gate-node-log"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 120 --output "$archive" "https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz" > "$log" 2>&1 || stop "cannot download Node"
+          sha256sum < "$archive" > "$archive.sum" || stop "cannot hash the Node archive"
+          printf '%s  -\n' "$want" > "$archive.want" || stop "cannot write the expected hash record"
+          cmp -s "$archive.want" "$archive.sum" || stop "the Node archive does not have the pinned sha256"
+          mkdir "$dir" || stop "cannot make the Node directory"
+          tar -xJf "$archive" -C "$dir" --strip-components=1 > "$log" 2>&1 || stop "cannot unpack Node"
+      # The dependencies of the v3 gates: the manifest and lockfile of the checkout only (the base's own in the protected run, the merge commit's in the trial job of ci.yml), and no script of any package. The output of npm goes to a
+      # file that is never printed.
+      - name: The dependencies of the v3 gates (the lockfile, no script of any package)
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          umask 077
+          node="$RUNNER_TEMP/gate-node/bin"; log="$RUNNER_TEMP/gate-install-log"
+          PATH="$node:$PATH" "$node/npm" ci --ignore-scripts --prefix tools > "$log" 2>&1 || stop "cannot install the dependencies of the gate"
+      # The v3 gates judge the pull request: `gate judge` of the checkout's own code (the base's in the protected run, the merge commit's in the trial job of ci.yml) on a request made of validated values. The step passes only
+      # with status 0 and the last line `gate judge: green`; everything else is red (status 1 and the red line) or "could not run". What
+      # reaches the log of its output is made safe here: every byte but a line feed and the printable ASCII is `?`, every `##[` gets a
+      # blank, every line is printed behind `gate> `, and the error stream is never printed. The base sha comes in through BASE_SHA.
+      - name: The v3 gates judge the pull request
+        env:
+          BASE_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          is_hex() { case $1 in ''|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }
+          umask 077
+          is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"
+          is_hex "$BASE_SHA" 40 || stop "the base sha is not 40 hex characters"
+          n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"
+          case $n in ''|0*|*[!0-9]*) stop "the pull request number is not a number" ;; esac
+          case $GITHUB_REPOSITORY in ''|*[!A-Za-z0-9._/-]*) stop "the repository name has another form" ;; esac
+          node="$RUNNER_TEMP/gate-node/bin/node"; request="$RUNNER_TEMP/gate-request.json"; out="$RUNNER_TEMP/gate-out"; text="$RUNNER_TEMP/gate-judge-out"
+          jq -n --arg base "$BASE_SHA" --arg head "$HEAD_SHA" --arg repository "$GITHUB_REPOSITORY" --argjson pr "$n" --arg out "$out" '{base: $base, head: $head, repository: $repository, pr: $pr, out: $out}' > "$request" || stop "cannot write the request"
+          rc=0
+          "$node" tools/gate/src/cli.ts judge "$request" > "$text" 2> "$text.err" || rc=$?
+          LC_ALL=C tr -c '\n -~' '?' < "$text" > "$text.ascii" || stop "cannot make the output of the gate printable"
+          sed -e 's/##\[/## [/g' -e 's/^/gate> /' -e '$a\' "$text.ascii" || stop "cannot print the output of the gate"
+          [ ! -s "$text.err" ] || echo "pr-gate: the gate wrote to its error stream (kept in a file of the runner, not printed)"
+          tail -n 1 "$text" > "$text.last" || stop "cannot read the last line of the gate"
+          case $rc in
+            0) printf 'gate judge: green\n' > "$text.want" || stop "cannot write the expected last line" ;;
+            1) printf 'gate judge: red\n' > "$text.want" || stop "cannot write the expected last line" ;;
+            2) exit 2 ;;
+            *) stop "the gate ended with status $rc" ;;
+          esac
+          cmp -s "$text.want" "$text.last" || stop "the gate ended with status $rc without the last line of that status"
+          exit "$rc"
       - name: The workflows of the head keep the required check names and the list of privileged workflows
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

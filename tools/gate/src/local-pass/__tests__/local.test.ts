@@ -32,6 +32,10 @@ describe("the real interface to the outside (ST-26a, 4.3)", () => {
     writeFileSync(at(repo.dir, "plain"), "x\n");
     expect(() => localOf(repo).lock("plain/lock")).toThrow();
   });
+  it("lock throws when the file cannot be created for another reason than that it is there (a name that is too long)", () => {
+    const repo = make();
+    expect(() => localOf(repo).lock(`deep/${"x".repeat(300)}`)).toThrow();
+  });
   it("gitPlain gives its standard input to git", () => {
     const repo = make();
     repo.commit({ ".gitignore": "x\n" }, "a");

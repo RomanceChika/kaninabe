@@ -23,17 +23,26 @@ const headOf = (local: Local): string => {
   return found.status === 0 && HEAD.test(text) ? text.slice(0, 40) : stop(LOCAL_REASONS.noHead);
 };
 
+/** A step on the log of a row: any throw is the one fixed reason, which holds nothing of the failure. */
+const logging = <T>(step: () => T): T => {
+  try {
+    return step();
+  } catch {
+    return stop(LOCAL_REASONS.logWrite);
+  }
+};
+
 /** Runs one row; the row `frozen` is completed with the paths of the PR, in calls of at most 1,000, each appending to its log. Green when every call ended with 0. */
 const runRow = (row: Row, paths: readonly string[], local: Local): boolean => {
   const log = `${LOGS}/${row.id}.log`;
-  if (row.id !== "frozen") return ended(local.start(row.argv, log, false));
+  if (row.id !== "frozen") return ended(logging(() => local.start(row.argv, log, false)));
   if (paths.length === 0) {
-    local.replace(log, "");
+    logging(() => local.emptyLog(log));
     return true;
   }
   const results: boolean[] = [];
   for (let from = 0; from < paths.length; from += MOST_PATHS) {
-    results.push(ended(local.start([...row.argv, ...paths.slice(from, from + MOST_PATHS)], log, from > 0)));
+    results.push(ended(logging(() => local.start([...row.argv, ...paths.slice(from, from + MOST_PATHS)], log, from > 0))));
   }
   return results.every(Boolean);
 };

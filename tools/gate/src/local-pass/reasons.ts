@@ -7,4 +7,5 @@ export const LOCAL_REASONS = {
   gitDir: "the git directory cannot be read or written",
   otherGitDir: "the push names another git directory than this work tree's",
   otherWorkTree: "the push names another work tree than this one",
+  logWrite: "the log of a row cannot be written",
 } as const;

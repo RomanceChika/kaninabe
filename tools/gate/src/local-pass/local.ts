@@ -13,8 +13,13 @@ export interface Local {
   readonly sys: Sys;
   /** A git call with the same environment as `sys.git` and the options `--no-replace-objects --no-optional-locks` only: the work tree's own attributes apply. */
   gitPlain(args: readonly string[], input?: Buffer): GitOutcome;
-  /** Starts a row (4.2) and waits for it; `append` adds to the log instead of creating it anew. */
+  /**
+   * Starts a row (4.2) and waits for it; `append` adds to the log instead of creating it anew. Throws when the log's folder cannot be made or the log
+   * cannot be opened (anew, or for appending); `not-started` is only a child that could not be started.
+   */
   start(argv: readonly string[], log: string, append: boolean): Started;
+  /** Creates the log empty, making its folder when missing; throws for any failure. */
+  emptyLog(log: string): void;
   /** The text of a file, undefined when it is not there; throws for any other failure. */
   read(file: string): string | undefined;
   /** Writes `text` to a new temporary file beside `file` and renames it onto `file`, making the folder when missing. */
@@ -43,6 +48,11 @@ export const realLocal = (root: string, env: Readonly<Record<string, string | un
     } finally {
       closeSync(fd);
     }
+  },
+  emptyLog: (log) => {
+    const file = path.resolve(root, log);
+    mkdirSync(path.dirname(file), { recursive: true });
+    closeSync(openSync(file, "w"));
   },
   read: (file) => {
     try {

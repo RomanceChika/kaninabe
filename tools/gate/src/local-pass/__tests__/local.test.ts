@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { localOf, repos } from "./support.ts";
@@ -17,6 +17,15 @@ describe("the real interface to the outside (ST-26a, 4.3)", () => {
     local.remove("new/folder/f.txt");
     local.remove("new/folder/f.txt");
     expect(existsSync(at(repo.dir, "new/folder/f.txt"))).toBe(false);
+  });
+  it("reads a file that is there, gives undefined for one that is not, and throws for any other failure", () => {
+    const repo = make();
+    const local = localOf(repo);
+    writeFileSync(at(repo.dir, "a.txt"), "text\n");
+    expect(local.read("a.txt")).toBe("text\n");
+    expect(local.read("missing.txt")).toBeUndefined();
+    mkdirSync(at(repo.dir, "folder"));
+    expect(() => local.read("folder")).toThrow();
   });
   it("lock creates an empty file once, making its folder: true the first time, false when it is there", () => {
     const repo = make();

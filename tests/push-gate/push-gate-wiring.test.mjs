@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -84,6 +84,8 @@ function sandbox({ gitleaks = true, actionlint = true } = {}) {
   };
   if (gitleaks) add('gitleaks', 'SHIM_GITLEAKS_EXIT');
   if (actionlint) add('actionlint', 'SHIM_ACTIONLINT_EXIT');
+  writeFileSync(path.join(bin, 'node'), '#!/bin/sh\n. "$(dirname "$0")/shim.env"\nprintf \'%s\\n\' "$@" >> "$(dirname "$0")/../node.log"\nexit "${SHIM_NODE_EXIT:-0}"\n');
+  chmodSync(path.join(bin, 'node'), 0o755);
   const repo = path.join(dir, 'repo');
   mkdirSync(repo);
   const sb = {
@@ -1871,6 +1873,72 @@ describe('the scans stop for a repository they cannot read, instead of scanning 
     const rg = spawnSync('/bin/sh', [rangeScript, path.join(sb.dir, 'origin.git')], { cwd: dirSha256, encoding: 'utf8', env: sb.env() });
     assert.equal(rg.status, 2, rg.stdout + rg.stderr);
     said(rg, 'push-range: this repository does not use SHA-1 object names');
+  });
+});
+
+describe('the local pass: the hook hands the gate its readings of the git directory and the work tree (ST-26)', () => {
+  const nodeLog = () => (existsSync(path.join(sb.dir, 'node.log')) ? readFileSync(path.join(sb.dir, 'node.log'), 'utf8').split('\n').filter(Boolean) : []);
+  const cli = `${path.dirname(hook)}/../tools/gate/src/cli.ts`;
+  const asked = 'pre-push: the local pass or the internal review of this head is missing';
+  /** A copy of the hook and the scripts in which push-range.sh records that it was started and ends with 3. */
+  const hookWithMarkedRange = () => {
+    const root = path.join(sb.dir, 'copy');
+    mkdirSync(path.join(root, '.githooks'), { recursive: true });
+    cpSync(hook, path.join(root, '.githooks', 'pre-push'));
+    cpSync(scripts, path.join(root, 'scripts'), { recursive: true });
+    writeFileSync(path.join(root, 'scripts', 'push-range.sh'), `#!/bin/sh\necho started >> ${shq(path.join(sb.dir, 'range-started'))}\nexit 3\n`);
+    return path.join(root, '.githooks', 'pre-push');
+  };
+  const runCopy = (copy, lines, extra = {}) => {
+    const r = spawnSync('/bin/sh', [copy, 'origin', path.join(sb.dir, 'origin.git')], { cwd: sb.repo, encoding: 'utf8', env: sb.env({ ...words(), ...extra }), input: lines.map((l) => `${l}\n`).join('') });
+    return { status: r.status, out: r.stdout + r.stderr };
+  };
+  const refusedBeforeTheRange = (r) => {
+    assert.equal(r.status, 1, r.out);
+    assert.ok(r.out.includes(asked), r.out);
+    assert.ok(!existsSync(path.join(sb.dir, 'range-started')), 'push-range.sh was started');
+  };
+
+  it('status 0: the push goes on as before, and node was called with the gate, the head, the git directory and the top level', () => {
+    record(head);
+    const r = runHook(sb, { lines: [pushLine(head)], env: words() });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.out.includes('push-gate: passed (mode words, 1 commit(s))'), r.out);
+    assert.deepEqual(nodeLog(), [cli, 'local-pass', 'check', head, path.join(realpathSync(sb.repo), '.git'), realpathSync(sb.repo)]);
+  });
+
+  for (const code of ['1', '2']) {
+    it(`status ${code} of the check: the push is refused with the instruction, and push-range.sh is not started`, () => {
+      record(head);
+      refusedBeforeTheRange(runCopy(hookWithMarkedRange(), [pushLine(head)], { SHIM_NODE_EXIT: code }));
+    });
+  }
+
+  it('no node on the PATH: refused the same way', () => {
+    record(head);
+    rmSync(path.join(sb.bin, 'node'));
+    refusedBeforeTheRange(runCopy(hookWithMarkedRange(), [pushLine(head)]));
+  });
+
+  it('a push that only deletes a branch: node is not called', () => {
+    const r = runHook(sb, { lines: [`(delete) ${ZERO} refs/heads/old ${head}`] });
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(nodeLog(), []);
+  });
+
+  it('the real hook holds the five lines exactly once, directly after the line that ends a push without a branch, and the gate command exists', () => {
+    const lines = readFileSync(hook, 'utf8').split('\n');
+    const at = lines.indexOf('[ "$pushing" = 1 ] || exit 0');
+    assert.ok(at > 0);
+    assert.deepEqual(lines.slice(at + 1, at + 6), [
+      '# The local pass and the review record of this head (guard against forgetting; not binding). Before anything that needs the network.',
+      '# The git directory and the work tree are read here, in the environment git gave the hook, and the gate holds them against its own reading.',
+      'local_git_dir=$(git rev-parse --absolute-git-dir) || refuse "could not read the git directory of this push"',
+      'local_work_tree=$(git rev-parse --show-toplevel) || refuse "could not read the work tree of this push"',
+      'node "$here/../tools/gate/src/cli.ts" local-pass check "$head" "$local_git_dir" "$local_work_tree" || refuse "the local pass or the internal review of this head is missing: run \'node tools/gate/src/cli.ts local-pass run <the current commit of the base branch>\' on a clean work tree and record the internal full round, then push again"',
+    ]);
+    assert.equal(lines.filter((l) => l.includes('local-pass check')).length, 2); // the call, and the header item of the hook
+    assert.ok(existsSync(fileURLToPath(new URL('../../tools/gate/src/cli.ts', import.meta.url))));
   });
 });
 }

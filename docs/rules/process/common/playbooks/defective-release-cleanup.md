@@ -34,13 +34,15 @@ steps:
     stop_if:
       - "欠陥を入れた commit を特定できない"
   - id: fix
-    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足し、直した版の PR の本文の ## Action for a product に飛ばす版を書く(台帳の行と version を上げる変更は基準の commit に入れ、基準の記録より前に書く。利用者に知らせる先は、この台帳とこの節だけである)、review を受けて基準の commit を記録する、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。直しがすでに dev にあり、直した版の tag も付いているときは、code は直さず、台帳の行だけを足す PR を出し、その PR の本文にも ## Action for a product を置いて飛ばす版を書く。台帳の行と本文だけを変える PR は全部が基準なので、## Review は - opus: と - codex: の記録の行だけである。catch-class の検査を同じ PR に足して実装に触れるときは、ほかの PR と同じく基準の記録が要る。急ぎでも経路は同じにし、近道を作らない。"
+    do: "欠陥を、framework の通常の PR の形で直す: 規約の文を書く、すり抜けた入力を止める例を含む test を書き、直す前の code に対して赤であることを確かめる、range の段で挙げた版を全部、直した版(fixed_in)と 1 行の reason とともに defective-versions.tsv に足し、直した版の PR の本文の ## Action for a product に飛ばす版を書く(台帳の行と version を上げる変更は基準の commit に入れる。利用者に知らせる先は、この台帳とこの節だけである)、基準の commit の review を受け、その round を記録の file に足す(development-flow.md の「framework: review の記録の file」)、code を書く、題材を通して結果の差分を出す。product が直しを pin する必要があるので、version を上げる変更を同じ PR に入れる(tag のための PR を別に作らない)。直しがすでに dev にあり、直した版の tag も付いているときは、code は直さず、台帳の行だけを足す PR を出し、その PR の本文にも ## Action for a product を置いて飛ばす版を書く。台帳の行と本文だけを変える PR は全部が基準なので、記録の file に basis の round は要らない。catch-class の検査を同じ PR に足して実装に触れるときは、ほかの PR と同じく、基準の commit と、その basis の round を足す記録だけの commit を、実装の commit の前に積む。急ぎでも経路は同じにし、近道を作らない。"
     done_when:
       - command: "cut -f1,2 defective-versions.tsv"
-        expect: "range の段で挙げた版が全部、直した版を fixed_in として出る。回す木は場合で分かれる: 新しく直す場合は基準の記録(basis の行)の commit の木、直しと tag がすでに出ていて台帳の行だけを足す PR では、その PR の head の木"
+        expect: "range の段で挙げた版が全部、直した版を fixed_in として出る。回す木は場合で分かれる: 新しく直す場合は、記録の file の clear な basis の round が名指す commit の木、直しと tag がすでに出ていて台帳の行だけを足す PR では、その PR の head の木"
       - artifact: "pr-section:## Action for a product"
-      - artifact: "pr-section:## Review"
+      - artifact: "path:records/{その PR の id}.json"
       - artifact: "url:{直しと version を上げる変更と台帳の行を含む PR(直しがすでに dev にあるときは、台帳の行だけを足した PR)。上の 3 つを満たしたあとで merge 済み}"
+    stop_if:
+      - "この PR が凍結した path(defective-versions.tsv、凍結した木の code と test)を変え、PR の全体が kind frozen-security-fix の規則に収まらない(その kind の規則の全部を満たさない PR。台帳の行だけを足す PR も、いまは満たさない。docs/known-gaps.md の 67)。docs/rules/process/common/playbooks/no-procedure.md に従って止まり、報告する"
   - id: catch-class
     do: "欠陥がどの段をすり抜けたかを特定し、その種類を捕まえられた一番早い段に検査を足す。足すのは、直すのと同じ PR か、その直後の PR である。product に依らない種類なら、題材を足して framework の側で閉じる。検査を足せない種類は known gaps に書く。同じ原因を捕まえる検査が過去の直しですでに入っているときは、新しく足さず、その検査(file と test の名前、入った PR)を根拠として記録する。"
     done_when:

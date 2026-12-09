@@ -7,7 +7,7 @@
  *   3. behaviour: the `run:` blocks are executed the way Actions runs them (`bash -e`), in order, in a temp dir, against a fake
  *      event file and a private PATH, and each tool that can fail is made to fail. The job runs in a copy of a fixture base checkout
  *      (the scripts and basis-paths.tsv of this repository, committed; origin is a bare repository that serves any sha), so that the
- *      basis step really fetches the head commit and really runs scripts/check-basis-record.sh.
+ *      fetch step really fetches the head commit.
  * Division of roles. The syntax of the real file is checked by actionlint (with its shellcheck and pyflakes integrations off): CI
  * installs it pinned and runs scripts/push-gate.sh, whose first step runs actionlint over every workflow file of HEAD
  * (ci.yml, job with `push-gate.sh --mode general --all`); the pre-push hook runs the same script. This test does not check the
@@ -31,7 +31,7 @@ import { COULD_NOT, FRAMEWORK_READER, PASSED, REAL, codeLines, continuationProbl
 // The detector, the YAML reader, the executor of run blocks and the git helpers are shared with the test of the product template: ./harness.mjs.
 const workflowText = readFileSync(path.join(repoRoot, '.github/workflows/pr-gate.yml'), 'utf8');
 
-// The reader of the framework's own gate: its job has 10 minutes (and the 5 of the commit before, until the next unit removes it).
+// The reader of the framework's own gate: its job has 10 minutes, and only 10 is accepted.
 const read = (text) => parseYaml(text, FRAMEWORK_READER);
 const wf = read(workflowText);
 const job = wf.jobs?.gate;
@@ -95,12 +95,27 @@ const SCAN_STEP_LINES = [
   'esac',
 ];
 const SCAN_PIN = pinned('Scan the title and body (the squash commit message)', { SCAN_WORDS: '${{ secrets.SCAN_WORDS }}' }, SCAN_STEP_LINES);
-const REVIEW_STEP_LINES = [
+const TEXT_STEP_LINES = [
   'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
-  'body="$RUNNER_TEMP/pr-body"',
-  'sh scripts/check-review-record.sh "$body" "$HEAD_SHA"',
+  'text="$RUNNER_TEMP/pr-text-checked"',
+  '[ -f "$text" ] || stop "the checked text is missing"',
+  'rc=0',
+  String.raw`LC_ALL=C awk '/\342\200[\213-\217\252-\256]/ || /\342\201[\240-\244\246-\251]/ || /\357\273\277/ || /\r./ { bad = 1 } END { exit bad }' "$text" || rc=$?`,
+  'case $rc in',
+  '0) ;;',
+  '1) echo "pr-gate: the title or body has an invisible character, or a carriage return inside a line"; exit 1 ;;',
+  '*) stop "cannot read the checked text" ;;',
+  'esac',
 ];
-const REVIEW_PIN = pinned('The review record names the head commit', { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' }, REVIEW_STEP_LINES);
+const TEXT_PIN = pinned('The title and body have no invisible character', undefined, TEXT_STEP_LINES);
+const FETCH_STEP_LINES = [
+  'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
+  'is_hex() { case $1 in \'\'|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }',
+  'is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"',
+  'fetchlog="$RUNNER_TEMP/fetch-log"',
+  'git fetch --no-tags --no-recurse-submodules origin "$HEAD_SHA" > "$fetchlog" 2>&1 || stop "cannot fetch the head commit"',
+];
+const FETCH_PIN = pinned('Fetch the head commit, as data', { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' }, FETCH_STEP_LINES);
 const GUARD_STEP_LINES = [
   'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
   'is_hex() { case $1 in \'\'|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }',
@@ -132,24 +147,6 @@ const TIE_STEP_LINES = [
   'printf \'pr-gate: passed pr %s head %s base %s text sha256 %s\\n\' "$n" "$head" "$GITHUB_SHA" "$hash"',
 ];
 const TIE_PIN = pinned('Tie the result to what was checked', undefined, TIE_STEP_LINES);
-const BASIS_STEP_LINES = [
-  'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
-  'is_hex() { case $1 in \'\'|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }',
-  'is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"',
-  'is_hex "$GITHUB_SHA" 40 || stop "the base sha is not 40 hex characters"',
-  'body="$RUNNER_TEMP/pr-body"',
-  'n=$(jq -r \'.pull_request.number\' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"',
-  'case $n in \'\'|*[!0-9]*) stop "the pull request number is not a number" ;; esac',
-  'fetchlog="$RUNNER_TEMP/fetch-log"',
-  'git fetch --no-tags --no-recurse-submodules origin "$HEAD_SHA" > "$fetchlog" 2>&1 || stop "cannot fetch the head commit"',
-  'rc=0',
-  'sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?',
-  'case $rc in',
-  '0|1|2) exit "$rc" ;;',
-  '*) stop "the basis check ended with status $rc" ;;',
-  'esac',
-];
-const BASIS_PIN = pinned('The basis record matches the commits of the pull request', { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' }, BASIS_STEP_LINES);
 const NODE_STEP_LINES = [
   'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
   'umask 077',
@@ -200,7 +197,7 @@ const INSTALL_PIN = pinned('The dependencies of the v3 gates (the lockfile, no s
 const JUDGE_PIN = pinned('The v3 gates judge the pull request', { BASE_SHA: '${{ github.sha }}', HEAD_SHA: '${{ github.event.pull_request.head.sha }}' }, JUDGE_STEP_LINES);
 
 /** The eleven pinned run steps, in the order of the workflow. */
-const PINS = [NAME_PIN, FORK_PIN, ASIDE_PIN, SCAN_PIN, REVIEW_PIN, BASIS_PIN, NODE_PIN, INSTALL_PIN, JUDGE_PIN, GUARD_PIN, TIE_PIN];
+const PINS = [NAME_PIN, FORK_PIN, ASIDE_PIN, SCAN_PIN, TEXT_PIN, FETCH_PIN, NODE_PIN, INSTALL_PIN, JUDGE_PIN, GUARD_PIN, TIE_PIN];
 const V3_PINS = [NODE_PIN, INSTALL_PIN, JUDGE_PIN];
 /** What marks each of the three new steps: a piece of text that is in the step of that pin and in no other step. */
 const MARKS = [['gate-node.tar.xz', NODE_PIN], ['/npm" ci', INSTALL_PIN], ['cli.ts judge', JUDGE_PIN]];
@@ -208,7 +205,7 @@ const isNode = (s) => (s.run ?? '').includes(MARKS[0][0]);
 const isInstall = (s) => (s.run ?? '').includes(MARKS[1][0]);
 const isJudge = (s) => (s.run ?? '').includes(MARKS[2][0]);
 const isV3 = (s) => isNode(s) || isInstall(s) || isJudge(s);
-/** A pin as a step (the run text is its lines, each followed by a line feed, as today's basis step is built). */
+/** A pin as a step (the run text is its lines, each followed by a line feed, as the fetch step is built). */
 const stepOf = (pin) => ({ name: pin.name, ...(pin.env === undefined ? {} : { env: { ...pin.env } }), run: `${pin.lines.join('\n')}\n` });
 const sameStep = (s, pin) => s.name === pin.name && JSON.stringify(s.env ?? null) === JSON.stringify(pin.env ?? null) && JSON.stringify(codeLines(s.run)) === JSON.stringify(pin.lines);
 const CHECKOUT = steps.find((s) => 'uses' in s);
@@ -228,7 +225,7 @@ const mutatedList = (mutate) => {
   return referenceList(mutate);
 };
 const stepNamed = (list, pin) => list.find((s) => s.name === pin.name);
-const basisOf = (list) => list.find((s) => (s.run ?? '').includes('check-basis-record'));
+const fetchOf = (list) => list.find((s) => (s.run ?? '').includes('git fetch'));
 
 /** The kinds of step, in the order of the workflow. */
 const KINDS = [
@@ -237,8 +234,8 @@ const KINDS = [
   ['fork', (s) => s.run?.includes('head.repo.full_name')],
   ['set aside', (s) => s.run?.includes('scripts/strip-pr-signature.sh')],
   ['scan', (s) => s.run?.includes('scripts/scan-pr-text.sh')],
-  ['review', (s) => s.run?.includes('scripts/check-review-record.sh')],
-  ['basis', (s) => s.run?.includes('scripts/check-basis-record.sh')],
+  ['text', (s) => s.run?.includes('the checked text is missing')],
+  ['fetch', (s) => s.run?.includes('git fetch')],
   ['Node', isNode],
   ['install', isInstall],
   ['judge', isJudge],
@@ -265,9 +262,6 @@ const FORBIDDEN_WORDS = /\b(tar|unzip|bash|source|eval|exec|curl|wget|gh|node|py
 function runClosureProblems(list) {
   const out = [];
   const rs = list.filter((s) => s.run !== undefined);
-  const basis = rs.filter((s) => s.run.includes('check-basis-record'));
-  if (basis.length !== 1) out.push(`${basis.length} steps run the basis check`);
-  else if (JSON.stringify(codeLines(basis[0].run)) !== JSON.stringify(BASIS_STEP_LINES)) out.push('the basis step is not exactly the pinned lines');
   // every run step is one of the eleven pinned ones, once, with its pinned env and code lines
   for (const pin of PINS) {
     const found = rs.filter((s) => s.name === pin.name);
@@ -285,6 +279,7 @@ function runClosureProblems(list) {
     for (const p of continuationProblems(s.run)) out.push(`${s.name}: ${p}`);
     const pinnedV3 = V3_PINS.some((pin) => sameStep(s, pin));
     for (const l of codeLines(s.run)) {
+      if (l.includes('check-basis-record') || l.includes('check-review-record')) out.push(`a call of an old record check: ${l}`);
       if (!pinnedV3 && l !== GUARD_CALL && FORBIDDEN_WORDS.test(l)) out.push(`a command that must not be here: ${l}`);
       if (/(^|[;&({]\s*|\bthen\s+|\bdo\s+)\.\s/.test(l)) out.push(`a dot command: ${l}`);
       for (const m of l.matchAll(/(?<![\w./$-])sh(?![\w.-])/g)) {
@@ -325,13 +320,13 @@ describe('the YAML subset parser fails loudly on what it does not understand', (
     it('accepts the pinned values and the key on', () => {
       assert.deepEqual(parseYaml('on: x\ntimeout-minutes: 5\npersist-credentials: false\ncancel-in-progress: true\nfetch-depth: 0\n'), { on: 'x', 'timeout-minutes': '5', 'persist-credentials': 'false', 'cancel-in-progress': 'true', 'fetch-depth': '0' });
     });
-    it('takes a list of exact texts for a pinned key: each text of the list and no other (the framework gate\'s job: 10, and 5 until the next unit)', () => {
+    it('takes a list of exact texts for a pinned key: each text of the list and no other (a reader of a gate that admits two values)', () => {
       const own = { pinned: { 'timeout-minutes': ['10', '5'] } };
       assert.deepEqual(parseYaml('timeout-minutes: 10\n', own), { 'timeout-minutes': '10' });
       assert.deepEqual(parseYaml('timeout-minutes: 5\n', own), { 'timeout-minutes': '5' });
       for (const bad of ['6', '1', '100', '10 ', 'ten']) assert.throws(() => parseYaml(`timeout-minutes: ${bad}\n`, own), /yaml:/, bad);
       assert.throws(() => parseYaml('timeout-minutes: 10\n'), /yaml:/, 'the default reader still has 5 alone');
-      assert.deepEqual(FRAMEWORK_READER, { pinned: { 'timeout-minutes': ['10', '5'] } });
+      assert.deepEqual(FRAMEWORK_READER, { pinned: { 'timeout-minutes': '10' } });
     });
     it('refuses the same shapes when they are put into the real workflow text', () => {
       for (const [from, to] of [['timeout-minutes: 10', 'timeout-minutes: 6'], ['runs-on: ubuntu-latest', 'runs-on: ubuntu-latest # c'], ['runs-on: ubuntu-latest', 'runs-on: "ubuntu-latest"'],
@@ -361,7 +356,7 @@ function shapeProblems(doc) {
   if (!j || Object.keys(doc.jobs).length !== 1) { out.push('jobs: exactly one job, named gate'); return out; }
   sameKeys(j, ['runs-on', 'timeout-minutes', 'steps'], 'job gate', out);
   required(j, ['runs-on', 'timeout-minutes', 'steps'], 'job gate');
-  // the reader still takes 5 beside 10 (until the next unit); the job's value is exactly 10
+  // the reader takes 10 alone; the rule stays for a reader that admits more
   if (j['timeout-minutes'] !== '10') out.push('job gate: timeout-minutes is exactly 10');
   (j.steps ?? []).forEach((st, n) => {
     const where = `step ${n + 1}`;
@@ -390,14 +385,13 @@ describe('pr-gate.yml: the shape is closed (only allowed keys)', () => {
     ['continue-on-error on the scan step', '        env:\n          SCAN_WORDS:', '        continue-on-error: later\n        env:\n          SCAN_WORDS:'],
     ['if: always() on the last step', '      - name: Tie the result to what was checked\n', "      - name: Tie the result to what was checked\n        if: always()\n"],
     ['if on the first step', '      - name: Name the pull request', "      - if: later\n        name: Name the pull request"],
-    ['shell on a step', '      - name: The review record names the head commit\n', '      - name: The review record names the head commit\n        shell: sh\n'],
-    ['working-directory on a step', '      - name: The review record names the head commit\n', '      - name: The review record names the head commit\n        working-directory: tmp\n'],
+    ['shell on a step', '      - name: Fetch the head commit, as data\n', '      - name: Fetch the head commit, as data\n        shell: sh\n'],
+    ['working-directory on a step', '      - name: Fetch the head commit, as data\n', '      - name: Fetch the head commit, as data\n        working-directory: tmp\n'],
     ['defaults at the top', 'permissions:\n  contents: read\n', 'permissions:\n  contents: read\ndefaults:\n  run:\n    shell: sh\n'],
     ['env at the top', 'permissions:\n  contents: read\n', 'permissions:\n  contents: read\nenv:\n  X: val\n'],
     ['a key nobody listed on the job', '    timeout-minutes: 10\n', '    timeout-minutes: 10\n    outputs:\n      x: val\n'],
-    ['the job\'s timeout-minutes changed to 5 (the reader accepts it, so only the rule of the job stops it)', '    timeout-minutes: 10\n', '    timeout-minutes: 5\n'],
     ['BASE_SHA of the judging step given the head sha', '          BASE_SHA: ${{ github.sha }}\n', '          BASE_SHA: ${{ github.event.pull_request.head.sha }}\n'],
-    ['a BASE_SHA added to the review step', '        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n        run: |\n          stop() { echo "pr-gate: could not run ($1)"; exit 2; }\n          body="$RUNNER_TEMP/pr-body"\n          sh scripts/check-review-record.sh', '        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n          BASE_SHA: ${{ github.sha }}\n        run: |\n          stop() { echo "pr-gate: could not run ($1)"; exit 2; }\n          body="$RUNNER_TEMP/pr-body"\n          sh scripts/check-review-record.sh'],
+    ['a BASE_SHA added to the fetch step', '      - name: Fetch the head commit, as data\n        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n', '      - name: Fetch the head commit, as data\n        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n          BASE_SHA: ${{ github.sha }}\n'],
     ['an env name that is not allowed', '          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n', '          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n          TITLE: x\n'],
     ['a with key that is not allowed', '          persist-credentials: false\n', '          persist-credentials: false\n          submodules: val\n'],
     ['a second job', 'jobs:\n', 'jobs:\n  other:\n    runs-on: ubuntu-latest\n    steps:\n      - name: x\n        run: |\n          true\n'],
@@ -409,6 +403,16 @@ describe('pr-gate.yml: the shape is closed (only allowed keys)', () => {
       assert.ok(problems.length > 0, `not seen: ${what}`);
     });
   }
+  it('the job\'s timeout-minutes changed to 5: the reader of the framework gate throws on it', () => {
+    const from = '    timeout-minutes: 10\n';
+    assert.ok(workflowText.includes(from));
+    assert.throws(() => read(workflowText.replace(from, '    timeout-minutes: 5\n')), /yaml:/);
+  });
+  it('the job\'s timeout-minutes changed to 5 and read with a reader of the test\'s own that admits both: only the rule of the job stops it', () => {
+    const from = '    timeout-minutes: 10\n';
+    const own = parseYaml(workflowText.replace(from, '    timeout-minutes: 5\n'), { pinned: { 'timeout-minutes': ['10', '5'] } });
+    assert.ok(shapeProblems(own).includes('job gate: timeout-minutes is exactly 10'));
+  });
   it('BASE_SHA given the base sha of the event makes the reader throw (that body is not one of its expressions)', () => {
     const from = '          BASE_SHA: ${{ github.sha }}\n';
     assert.ok(workflowText.includes(from));
@@ -456,11 +460,7 @@ describe('pr-gate.yml: wiring', () => {
     }
   });
 
-  it('hands the head sha of the pull request to the review check and runs the scan script on the text', () => {
-    const review = runs.filter((s) => s.run.includes('scripts/check-review-record.sh'));
-    assert.equal(review.length, 1);
-    assert.equal(review[0].env.HEAD_SHA, '${{ github.event.pull_request.head.sha }}');
-    assert.match(review[0].run, /check-review-record\.sh\s+\S+\s+"\$HEAD_SHA"/);
+  it('runs the scan script on the text', () => {
     const scan = runs.filter((s) => s.run.includes('scripts/scan-pr-text.sh'));
     assert.equal(scan.length, 1);
   });
@@ -479,13 +479,13 @@ describe('pr-gate.yml: wiring', () => {
     assert.equal(job.env ?? null, null);
   });
 
-  it('has no expression inside any run block, and the expressions it has are exactly the known five (the head sha is read four times: by the review, basis, judge and workflow guard steps; github.sha twice: the checkout and the judge)', () => {
+  it('has no expression inside any run block, and the expressions it has are exactly the known five (the head sha is read three times: by the fetch, judge and workflow guard steps; github.sha twice: the checkout and the judge)', () => {
     // An expression is substituted into the script text before the shell runs, so one that holds text from the pull request
     // (a branch name, a label) is script injection in a job that runs with the base repository's rights.
     for (const s of runs) assert.ok(!s.run.includes('${{'), `the run block of "${s.name}" holds an expression`);
     const code = workflowText.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
     const found = [...code.matchAll(/\$\{\{\s*(.*?)\s*\}\}/g)].map((m) => m[1]).sort();
-    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha', 'github.sha', 'secrets.SCAN_WORDS']);
+    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha', 'github.sha', 'secrets.SCAN_WORDS']);
     assert.equal(code.split('${{').length - 1, found.length, 'an expression that the pattern did not read');
   });
 
@@ -496,36 +496,8 @@ describe('pr-gate.yml: wiring', () => {
     assert.deepEqual(parseYaml('name: x\njobs:\n  gate:\n    steps: [opened, edited]\n').jobs.gate.steps, ['opened', 'edited']);
   });
 
-  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, review, basis, Node, install, judge, workflow guard, tie (the passed line is printed last)', () => {
+  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, text, fetch, Node, install, judge, workflow guard, tie (twelve kinds; the passed line is printed last)', () => {
     assert.deepEqual(orderProblems(steps), []);
-  });
-
-  it('keeps the review step as a call with two arguments (the basis check runs the review check with --emit itself)', () => {
-    const review = steps[5];
-    assert.ok(review?.run, 'the sixth step is the review step');
-    assert.deepEqual(logicalLines(review.run).map((l) => l.trim()).filter((l) => l.includes('check-review-record.sh')), ['sh scripts/check-review-record.sh "$body" "$HEAD_SHA"']);
-    assert.ok(!review.run.includes('--emit'));
-  });
-
-  it('has a basis step whose env is HEAD_SHA only, and that calls the base\'s check with the base\'s list, the base commit, this repository and this number', () => {
-    const basis = steps[6];
-    assert.ok(basis?.run, 'the seventh step is the basis step');
-    assert.deepEqual(basis.env, { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' });
-    const lines = logicalLines(basis.run).map((l) => l.trim());
-    assert.deepEqual(lines.filter((l) => l.includes('check-basis-record.sh')),
-      ['sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?']);
-    // the body and the number are read from the event file as data; the base is the commit that is checked out and that the run reports; the head is the env value
-    assert.ok(!lines.some((l) => l.includes('.pull_request.body')), 'the basis step takes the body from the step that sets the signature block aside, not from the event');
-    assert.ok(lines.some((l) => l.startsWith('n=$(jq -r \'.pull_request.number\' "$GITHUB_EVENT_PATH") ||')), 'the number is read from the event file');
-    for (const bad of ['base.sha', 'head.sha', 'head.ref', '--emit', 'check-review-record', 'GITHUB_WORKSPACE']) assert.ok(!basis.run.includes(bad), `the basis step mentions ${bad}`);
-    // scripts and list are the checked-out base's own files, by relative path: nothing is taken from a directory under RUNNER_TEMP or from the head
-    assert.ok(!/RUNNER_TEMP\/[^"\s]*(scripts|basis-paths)/.test(basis.run));
-    // the head and the base are checked to be 40 lowercase hex characters before the head reaches git
-    const at = (re) => lines.findIndex((l) => re.test(l));
-    const gitLine = at(/^git fetch /);
-    assert.ok(gitLine > 0, 'the fetch line is there');
-    assert.ok(at(/is_hex "\$HEAD_SHA" 40/) >= 0 && at(/is_hex "\$GITHUB_SHA" 40/) >= 0, 'both shas are validated');
-    assert.ok(at(/is_hex "\$HEAD_SHA" 40/) < gitLine && at(/is_hex "\$GITHUB_SHA" 40/) < gitLine, 'the shas are validated before git runs');
   });
 
   it('has one git call in the whole workflow: the fetch of the head by sha as data, its output in a file that is never printed, its status checked', () => {
@@ -534,7 +506,7 @@ describe('pr-gate.yml: wiring', () => {
     assert.equal(gits.length, 1, `${gits.length} lines with git: ${gits.join(' // ')}`);
     const m = /^git fetch --no-tags --no-recurse-submodules origin "\$HEAD_SHA" > "\$([a-z_]+)" 2>&1 \|\| stop "[^"$`]+"$/.exec(gits[0]);
     assert.ok(m, `the fetch line has another form: ${gits[0]}`);
-    assert.equal(steps[6].run.split(`$${m[1]}`).length - 1, 1, 'the file of git\'s output is used only as the target of the redirect (never read, never printed)');
+    assert.equal(steps.find((s) => s.name === FETCH_PIN.name).run.split(`$${m[1]}`).length - 1, 1, 'the file of git\'s output is used only as the target of the redirect (never read, never printed)');
     for (const sub of ['show', 'checkout', 'switch', 'worktree', 'reset', 'merge', 'apply', 'restore', 'read-tree', 'submodule', 'clone', 'pull', 'cat-file', 'diff', 'log', 'rev-parse']) {
       assert.ok(!code.some((l) => new RegExp(`\\bgit\\s+(-\\S+\\s+)*${sub}\\b`).test(l)), `git ${sub}`);
     }
@@ -566,21 +538,40 @@ describe('pr-gate.yml: wiring', () => {
     assert.deepEqual(runClosureProblems(referenceList()), []);
   });
 
-  describe('the closed shape sees a basis step that runs code of the head', () => {
+  describe('the closed shape sees a fetch step that runs code of the head', () => {
     const four = (git) => `h=$(mktemp -d) || stop "x"\n${git} archive -o "$h.tar" "$HEAD_SHA" 2> "$h.err" || stop "x"\ntar -x -f "$h.tar" -C "$h" || stop "x"\nif [ -f "$h/run-me.sh" ]; then bash "$h/run-me.sh" > "$h.out" 2>&1 || stop "x"; fi\n`;
-    const inFront = (extra) => (list) => { const b = basisOf(list); b.run = b.run.replace('rc=0\n', `${extra}rc=0\n`); };
+    const named = (list) => runClosureProblems(list).some((p) => p === `the step "${FETCH_PIN.name}" is not exactly the pinned lines`);
+    const before = (extra) => (list) => { const f = fetchOf(list); f.run = f.run.replace('fetchlog=', `${extra}fetchlog=`); };
+    const after = (extra) => (list) => { const f = fetchOf(list); f.run = `${f.run}${extra}`; };
     for (const git of ['git', '"git"', '$(command -v git)', '/usr/bin/git']) {
-      it(`archive, extract and run before the pinned call, git written as ${git}`, () => {
-        const problems = runClosureProblems(referenceList(inFront(four(git))));
-        assert.ok(problems.includes('the basis step is not exactly the pinned lines'), problems.join(' // '));
+      it(`archive, extract and run before the pinned fetch line, git written as ${git}`, () => {
+        assert.ok(named(referenceList(before(four(git)))), runClosureProblems(referenceList(before(four(git)))).join(' // '));
+      });
+      it(`archive, extract and run after the pinned fetch line, git written as ${git}`, () => {
+        assert.ok(named(referenceList(after(four(git)))), runClosureProblems(referenceList(after(four(git)))).join(' // '));
       });
     }
-    it('a changed message, an added line, a removed line and a reordered pair in the basis step', () => {
-      const edits = [(r) => r.replace('cannot read the pull request number', 'cannot read it'), (r) => `${r}true\n`, (r) => r.replace('rc=0\n', ''), (r) => r.replace('body="$RUNNER_TEMP/pr-body"\n', '').replace('rc=0\n', 'rc=0\nbody="$RUNNER_TEMP/pr-body"\n')];
-      for (const edit of edits) assert.ok(runClosureProblems(referenceList((l) => { const b = basisOf(l); b.run = edit(b.run); })).length > 0);
+    it('a second git line, a credential helper, and the fetch line with another output or another message', () => {
+      const line = 'git fetch --no-tags --no-recurse-submodules origin "$HEAD_SHA" > "$fetchlog" 2>&1 || stop "cannot fetch the head commit"';
+      const edits = [
+        ['a second git line', (r) => `${r}git fetch origin\n`],
+        ['a credential helper', (r) => r.replace('git fetch', 'git -c credential.helper=x fetch')],
+        ['the output to the log of the job', (r) => r.replace('> "$fetchlog" 2>&1', '2>&1')],
+        ['the output kept on one stream only', (r) => r.replace(' 2>&1', '')],
+        ['another message', (r) => r.replace('cannot fetch the head commit', 'cannot fetch')],
+      ];
+      for (const [what, edit] of edits) {
+        const list = mutatedList((l) => { const f = fetchOf(l); assert.ok(f.run.includes(line)); f.run = edit(f.run); });
+        assert.ok(named(list), `${what}: ${runClosureProblems(list).join(' // ')}`);
+      }
     });
-    it('the same lines in any other step are seen as well: a second git, tar, bash, a dot command, source, another sh', () => {
-      const review = (list) => list.find((s) => (s.run ?? '').includes('check-review-record'));
+    it('a changed message, an added line, a removed line and a reordered pair in the fetch step', () => {
+      const edits = [(r) => r.replace('the head sha is not 40 hex characters', 'bad head'), (r) => `${r}true\n`, (r) => r.replace('fetchlog="$RUNNER_TEMP/fetch-log"\n', ''),
+        (r) => r.replace('is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"\nfetchlog="$RUNNER_TEMP/fetch-log"\n', 'fetchlog="$RUNNER_TEMP/fetch-log"\nis_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"\n')];
+      for (const edit of edits) assert.ok(named(mutatedList((l) => { const f = fetchOf(l); const b = f.run; f.run = edit(f.run); assert.notEqual(f.run, b); })));
+    });
+    it('the same lines in any other step are seen as well: a second git, a fetch, tar, bash, a dot command, source, another sh', () => {
+      const scan = (list) => list.find((s) => (s.run ?? '').includes('scripts/scan-pr-text.sh'));
       const seen = [
         ['a second line with git', '/usr/bin/git archive -o "$h.tar" "$HEAD_SHA"', /word git is on 2 lines/],
         ['git inside a quote', 'x="git" y', /word git is on 2 lines/],
@@ -595,8 +586,15 @@ describe('pr-gate.yml: wiring', () => {
         ['unzip', 'unzip x', /must not be here/],
       ];
       for (const [what, line, re] of seen) {
-        const problems = runClosureProblems(referenceList((list) => { const r = review(list); r.run = `${line}\n${r.run}`; }));
+        const problems = runClosureProblems(referenceList((list) => { const r = scan(list); r.run = `${line}\n${r.run}`; }));
         assert.ok(problems.some((p) => re.test(p)), `${what}: ${problems.join(' // ')}`);
+      }
+    });
+    it('a call of an old record check put back as one more line of the scan step is seen, with its line', () => {
+      const scan = (list) => list.find((s) => (s.run ?? '').includes('scripts/scan-pr-text.sh'));
+      for (const line of ['sh scripts/check-review-record.sh "$body" "$HEAD_SHA"', 'sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?']) {
+        const problems = runClosureProblems(mutatedList((list) => { const r = scan(list); r.run = `${r.run}${line}\n`; }));
+        assert.ok(problems.includes(`a call of an old record check: ${line}`), problems.join(' // '));
       }
     });
   });
@@ -666,7 +664,7 @@ describe('pr-gate.yml: the class rule on every run block', () => {
 // ---- 3. behaviour: the run blocks, executed ----
 
 /**
- * The fixture of the basis step: a base checkout (one commit: this repository's scripts/ and basis-paths.tsv, and a seed file) whose
+ * The fixture of the fetch step: a base checkout (one commit: this repository's scripts/ and basis-paths.tsv, and a seed file) whose
  * `origin` is a bare repository that holds the base and four pull request branches and serves any sha (uploadpack.allowAnySHA1InWant).
  * The checkout has the base's history only, so the head commit has to be fetched by the step. Built once; every run gets a copy.
  *   ok      one commit: a basis path only
@@ -740,7 +738,7 @@ function event({ title = TITLE, body = BODY, number = 42, head = HEAD, repo = RE
  */
 const V3_BY_NAME = { node: isNode, install: isInstall, judge: isJudge };
 function runJob({ ev = event(), words = LIST, base = BASE, shims = {}, only = () => true, pre = () => {}, rawEvent, runnerName = 'runner-temp', all = false, guard = false, v3 = [], repo = REPO, list = steps, workFrom } = {}) {
-  // the workflow guard step runs only when asked for (`guard`): most runs below leave the basis step out, and then the head commit is not in the workspace
+  // the workflow guard step runs only when asked for (`guard`): the head commit is in the workspace only after the fetch step has run
   return runJobWith({
     steps: list, ev, base, repo, shims: { curl: 'echo "the test reached curl"; exit 97', node: `exec "${process.execPath}" "$@"`, ...shims },
     only: (s) => (guard || !isGuard(s)) && (!isV3(s) || v3.some((k) => V3_BY_NAME[k](s))) && only(s), pre, rawEvent, runnerName,
@@ -750,8 +748,8 @@ function runJob({ ev = event(), words = LIST, base = BASE, shims = {}, only = ()
 }
 
 const isScan = (s) => s.run.includes('scripts/scan-pr-text.sh');
-const isReview = (s) => s.run.includes('scripts/check-review-record.sh');
-const isBasis = (s) => s.run.includes('scripts/check-basis-record.sh');
+const isText = (s) => s.run.includes('the checked text is missing');
+const isFetch = (s) => s.run.includes('git fetch');
 const isGuard = (s) => s.run.includes('scripts/check-workflows.mjs');
 const isStrip = (s) => s.run.includes('scripts/strip-pr-signature.sh');
 const scanOnly = (s) => isStrip(s) || isScan(s);
@@ -774,7 +772,7 @@ describe('pr-gate.yml: the run blocks, executed', () => {
 
   it('hashes a title and a body with several lines, an empty body and a body without a final line feed', () => {
     for (const [title, body] of [['T', 'a\nb\n\nc'], ['T', ''], ['Ünï', 'x\n']]) {
-      const r = runJob({ ev: event({ title, body: body === '' ? null : body, head: HEAD }), only: (s) => !isReview(s) && !isBasis(s) });
+      const r = runJob({ ev: event({ title, body: body === '' ? null : body, head: HEAD }) });
       assert.equal(r.status, 0, r.out);
       assert.ok(r.out.includes(`text sha256 ${hexOf(hashedBytes(title, body))}\n`), r.out);
     }
@@ -797,124 +795,130 @@ describe('pr-gate.yml: the run blocks, executed', () => {
     assert.ok(COULD_NOT.test(r.out), `${why}: not the fixed pr-gate message: ${r.out}`);
   };
 
-  describe('the basis step (the head is fetched as data; the base\'s scripts and list decide)', () => {
-    const REC_LINK = (id) => `https://github.com/${REPO}/pull/42#issuecomment-${id}`;
-    /** The body of a pull request whose review record names `head`; with `basis`, a basis record that names it. */
-    const bodyFor = (head, basis) => `Plain text.\n\n## Review\n- opus: ${head}\n- codex: ${head}\n${basis ? `- basis: ${basis}\n- basis-opus: ${basis} ${REC_LINK(101)}\n- basis-codex: ${basis} ${REC_LINK(102)}\n` : ''}`;
-    const pr = (head, basis) => event({ head, body: bodyFor(head, basis) });
+  describe('the fetch step (the head is fetched as data)', () => {
     // a git that records its arguments (one line per call, in RUNNER_TEMP) and then does what the real one does
     const GIT_LOG = `echo "qjgitcall $*" >> "$RUNNER_TEMP/git-calls"`;
     const recordingGit = `${GIT_LOG}; exec ${REAL.git} "$@"`;
     const calls = (r) => r.leftContents.flatMap((c) => c.split('\n')).filter((l) => l.startsWith('qjgitcall ')).map((l) => l.slice('qjgitcall '.length));
     const lastIs = (r, pred) => assert.ok(pred(r.results.at(-1).step), `the run ended in "${r.results.at(-1).name}"`);
+    const fetchOnly = (s) => isFetch(s);
+    const FIXED = 'pr-gate: could not run (cannot fetch the head commit)';
 
-    it('a head that is one kind of path passes; the head is fetched by its sha, once, with exactly these arguments, and the passed line comes after the basis step', () => {
-      const r = runJob({ shims: { git: recordingGit } });
+    it('a good head: exit 0, git was called once with exactly these arguments, and the head commit is then in the work copy', () => {
+      const r = runJob({ only: fetchOnly, shims: { git: recordingGit }, ev: event({ head: HEAD }) });
       assert.equal(r.status, 0, r.out);
       assert.deepEqual(calls(r), [`fetch --no-tags --no-recurse-submodules origin ${HEAD}`]);
-      const names = r.results.map((x) => x.step);
-      assert.ok(names.findIndex(isBasis) >= 0 && names.findIndex(isBasis) < names.length - 1, 'the basis step ran, and before the last step');
-      assert.ok(PASSED.test(r.out));
     });
 
-    it('a mixed change (basis and implementation) without a record is red (exit 1) with the finding and no passed line', () => {
-      const r = runJob({ ev: pr(FIX.heads.mixed) });
-      assert.equal(r.status, 1, r.out);
-      assert.ok(!PASSED.test(r.out), r.out);
-      assert.ok(r.out.includes('basis record: record the basis'), r.out);
-      lastIs(r, isBasis);
-    });
-
-    it('a mixed change with a correct record passes', () => {
-      const r = runJob({ ev: pr(FIX.heads.record, FIX.recordBasis) });
+    it('the head commit is in the work copy after the fetch step (the next step finds it)', () => {
+      const probe = { name: 'probe', run: 'git cat-file -e "$HEAD_SHA^{commit}"\n', env: { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' } };
+      const list = [...steps.filter((s) => s.run !== undefined && isFetch(s)), probe];
+      const r = runJob({ list, ev: event({ head: FIX.heads.mixed }) });
       assert.equal(r.status, 0, r.out);
-      assert.ok(PASSED.test(r.out), r.out);
-      assert.ok(/^basis record: matches \(origin [0-9a-f]{8}, basis [0-9a-f]{8}\)$/m.test(r.out), r.out);
+      assert.equal(r.results.length, 2);
     });
 
-    it('a record that names a commit that is not the pull request\'s is red', () => {
-      const r = runJob({ ev: pr(FIX.heads.record, FIX.heads.ok) });
-      assert.equal(r.status, 1, r.out);
-      assert.ok(!PASSED.test(r.out), r.out);
-    });
-
-    it('a head that rewrites check-basis-record.sh to `exit 0` and basis-paths.tsv to all-implementation is still red: the scripts and the list are the base\'s', () => {
-      const r = runJob({ ev: pr(FIX.heads.evil) });
-      assert.equal(r.status, 1, r.out);
-      assert.ok(!PASSED.test(r.out), r.out);
-      assert.ok(r.out.includes('basis record: record the basis'), r.out);
-    });
-
-    describe('what cannot be done is exit 2 with the fixed line and no passed line', () => {
-      const cases = {
-        'git is not there': { shims: { git: 'exit 127' } },
-        'the fetch fails': { shims: { git: 'exit 1' } },
-        'the fetch fails and prints': { shims: { git: 'echo qjgitout; echo qjgiterr >&2; exit 128' } },
-        'the fetch succeeds and prints, and brings nothing': { shims: { git: 'echo qjgitout; echo qjgiterr >&2; exit 0' } },
-        'the head is not in origin': { ev: pr('d4'.repeat(20)) },
-      };
-      for (const [what, opts] of Object.entries(cases)) {
-        it(`${what}: exit 2, no passed line, and git's output is not printed`, () => {
-          const r = runJob(opts);
-          assert.equal(r.status, 2, `${what}: ${r.out}`);
-          assert.ok(!PASSED.test(r.out), `${what}: ${r.out}`);
-          assert.ok(/could not run/.test(r.out), `${what}: ${r.out}`);
-          assert.ok(!r.out.includes('qjgit'), `${what}: git's output was printed: ${r.out}`);
-          lastIs(r, isBasis);
-        });
-      }
-      it('the fetch fails: the line is the fixed pr-gate line', () => {
-        assert.ok(COULD_NOT.test(runJob({ shims: { git: 'exit 1' } }).out));
-      });
-
-      const stub = (body) => ({ pre: ({ work }) => writeFileSync(path.join(work, 'scripts/check-basis-record.sh'), `${body}\n`) });
-      for (const [what, body, status] of [['says could not run (exit 2)', 'echo "basis record: could not run (stub)"; exit 2', 2], ['exits 3', 'exit 3', 2], ['exits 127', 'exit 127', 2], ['exits 1', 'echo "basis record: FAILED"; exit 1', 1]]) {
-        it(`the basis script ${what}: exit ${status}, no passed line`, () => {
-          const r = runJob(stub(body));
-          assert.equal(r.status, status, r.out);
-          assert.ok(!PASSED.test(r.out), r.out);
-          lastIs(r, isBasis);
-        });
-      }
-      it('the basis script is not there: exit 2, no passed line', () => {
-        // sh itself says it cannot open the file and ends with a status of its own (2 or 127): the step turns neither into a pass
-        const r = runJob({ pre: ({ work }) => rmSync(path.join(work, 'scripts/check-basis-record.sh')) });
-        assert.ok(r.status === 2, r.out);
-        assert.ok(!PASSED.test(r.out), r.out);
-        lastIs(r, isBasis);
-      });
-      it('basis-paths.tsv is not there: exit 2, no passed line (a base without a list is not "everything is basis")', () => {
-        const r = runJob({ pre: ({ work }) => rmSync(path.join(work, 'basis-paths.tsv')) });
-        stopsAs2(r, 'no list');
-      });
-      it('the basis script prints nothing and succeeds: the step is as green as the script says (the script is the judge; its own tests pin its output)', () => {
-        const r = runJob(stub('exit 0'));
+    it('a workspace that already holds every branch (a plain clone) gives the same: one fetch of the same form', () => {
+      for (const head of [HEAD, FIX.heads.mixed, FIX.heads.record, FIX.heads.evil]) {
+        const r = runJob({ ev: event({ head }), all: true, only: fetchOnly, shims: { git: recordingGit } });
         assert.equal(r.status, 0, r.out);
-      });
-    });
-
-    it('a workspace that already holds every branch (a plain clone: the head and the evil branch are there before the fetch) gives the same verdicts, with one fetch of the same form', () => {
-      const cases = [['one kind of path', pr(HEAD), 0], ['a mixed change without a record', pr(FIX.heads.mixed), 1], ['a mixed change with a record', pr(FIX.heads.record, FIX.recordBasis), 0], ['the head that rewrites the check and the list', pr(FIX.heads.evil), 1]];
-      for (const [what, ev, status] of cases) {
-        const r = runJob({ ev, all: true, shims: { git: recordingGit } });
-        assert.equal(r.status, status, `${what}: ${r.out}`);
-        assert.equal(PASSED.test(r.out), status === 0, `${what}: ${r.out}`);
-        assert.deepEqual(calls(r), [`fetch --no-tags --no-recurse-submodules origin ${ev.pull_request.head.sha}`], what);
+        assert.deepEqual(calls(r), [`fetch --no-tags --no-recurse-submodules origin ${head}`]);
       }
     });
 
-    it('a head or a base that is not 40 lowercase hex characters never reaches git', () => {
-      for (const opts of [{ ev: event({ head: 'xyz' }) }, { ev: event({ head: HEAD.toUpperCase() }) }, { ev: event({ head: `-${HEAD.slice(1)}` }) }, { ev: event({ head: '' }) }, { base: 'xyz' }, { base: BASE.toUpperCase() }, { base: '' }]) {
-        const r = runJob({ ...opts, only: (s) => !isReview(s), shims: { git: recordingGit } });
-        stopsAs2Fixed(r, JSON.stringify(Object.keys(opts)));
+    it('a head that is not 40 lowercase hex characters never reaches git: exit 2 and its fixed line', () => {
+      for (const head of [HEAD.slice(0, 39), HEAD.toUpperCase(), '', 'xyz']) {
+        const r = runJob({ ev: event({ head }), only: fetchOnly, shims: { git: recordingGit } });
+        assert.equal(r.status, 2, r.out);
+        assert.ok(r.out.split('\n').includes('pr-gate: could not run (the head sha is not 40 hex characters)'), r.out);
         assert.deepEqual(calls(r), [], 'git was called');
       }
     });
 
-    it('a pull request whose title or body holds a marker never has it printed by the basis step', () => {
-      const r = runJob({ ev: event({ head: FIX.heads.mixed, body: `qjbodymarker\n\n## Review\n- opus: ${FIX.heads.mixed}\n- codex: ${FIX.heads.mixed}\n` }), only: (s) => !isScan(s) });
+    describe('what cannot be done is exit 2 with the fixed line, git\'s output is not printed, and there is no passed line', () => {
+      const cases = {
+        'git is not there': { shims: { git: 'exit 127' } },
+        'the fetch fails': { shims: { git: 'exit 1' } },
+        'the fetch fails and prints a marker on both streams': { shims: { git: 'echo qjgitout; echo qjgiterr >&2; exit 128' } },
+        'the head is not in the origin': { ev: event({ head: 'd4'.repeat(20) }) },
+      };
+      for (const [what, opts] of Object.entries(cases)) {
+        it(`${what}: exit 2, ${FIXED}`, () => {
+          const r = runJob({ only: fetchOnly, ...opts });
+          assert.equal(r.status, 2, `${what}: ${r.out}`);
+          assert.ok(r.out.split('\n').includes(FIXED), `${what}: ${r.out}`);
+          assert.ok(!r.out.includes('qjgit'), `${what}: git's output was printed: ${r.out}`);
+          assert.ok(!PASSED.test(r.out), r.out);
+        });
+      }
+      it('in the whole job, a failing fetch has no passed line, and the step that stops is the fetch step', () => {
+        for (const opts of [{ shims: { git: 'echo qjgitout; exit 1' } }, { ev: event({ head: 'd4'.repeat(20) }) }]) {
+          const r = runJob(opts);
+          assert.equal(r.status, 2, r.out);
+          assert.ok(!PASSED.test(r.out), r.out);
+          lastIs(r, isFetch);
+        }
+      });
+    });
+  });
+
+  describe('the text step (the title and body have no invisible character)', () => {
+    const FIXED = 'pr-gate: the title or body has an invisible character, or a carriage return inside a line';
+    const textOnly = (s) => isStrip(s) || isText(s);
+    const ZW = '​';
+    const clean = [['a plain title and body', event()], ['a body with Japanese text, a dash and CRLF line ends', event({ body: '日本語のテキスト — ダッシュ\r\n二行目\r\n' })]];
+    for (const [what, ev] of clean) {
+      it(`${what}: exit 0`, () => {
+        const r = runJob({ ev, only: textOnly });
+        assert.equal(r.status, 0, r.out);
+      });
+    }
+    const bad = [
+      ['U+200B inside a word of the body', event({ body: `a qjmarker${ZW}word here\n` })],
+      ['U+202E in the body', event({ body: 'a qjmarker‮word here\n' })],
+      ['U+2060 in the body', event({ body: 'a qjmarker⁠word here\n' })],
+      ['U+FEFF at the start of the body', event({ body: '﻿qjmarker word\n' })],
+      ['U+200B in the title', event({ title: `qjmarker${ZW}title` })],
+      ['a carriage return inside a line of the body', event({ body: 'a qjmarker\rb\nc\n' })],
+    ];
+    for (const [what, ev] of bad) {
+      it(`${what}: exit 1, exactly the fixed line, no byte of the text; in the whole job no passed line, and the step that stops is the text step`, () => {
+        const r = runJob({ ev, only: textOnly });
+        assert.equal(r.status, 1, r.out);
+        assert.equal(r.results.at(-1).out, `${FIXED}\n`);
+        assert.ok(!r.out.includes('qjmarker'), r.out);
+        const whole = runJob({ ev });
+        assert.equal(whole.status, 1, whole.out);
+        assert.ok(!PASSED.test(whole.out), whole.out);
+        assert.ok(isText(whole.results.at(-1).step), `the run ended in "${whole.results.at(-1).name}"`);
+        assert.ok(!whole.out.includes('qjmarker'), whole.out);
+      });
+    }
+    it('a trailing signature block with U+200B inside it is not the exact block, so it is not set aside: exit 1', () => {
+      const r = runJob({ ev: event({ body: `Plain text.\n${SIG.replace('Generated', `Gener${ZW}ated`)}` }), only: textOnly });
       assert.equal(r.status, 1, r.out);
-      assert.ok(!r.out.includes('qjbodymarker'), r.out);
+      assert.equal(r.results.at(-1).out, `${FIXED}\n`);
+    });
+    it('the checked text missing (the text step alone): exit 2 with the fixed line', () => {
+      const r = runJob({ only: isText });
+      assert.equal(r.status, 2, r.out);
+      assert.equal(r.out, 'pr-gate: could not run (the checked text is missing)\n');
+    });
+    it('an awk that ends with status 3, and an awk that is not there: exit 2 with the fixed line', () => {
+      for (const awk of ['exit 3', 'exit 127']) {
+        const r = runJob({ only: textOnly, shims: { awk } });
+        assert.equal(r.status, 2, r.out);
+        assert.ok(r.out.split('\n').includes('pr-gate: could not run (cannot read the checked text)'), r.out);
+      }
+    });
+    it('a word of the list split by U+200B: without the text step the job passes the scan; with it, the job stops at the text step', () => {
+      const ev = event({ body: `has hit${ZW}word inside\n` });
+      const without = runJob({ ev, only: (s) => !isText(s) });
+      assert.equal(without.status, 0, without.out);
+      assert.ok(PASSED.test(without.out), without.out);
+      const withIt = runJob({ ev });
+      assert.equal(withIt.status, 1, withIt.out);
+      assert.ok(isText(withIt.results.at(-1).step));
     });
   });
 
@@ -951,8 +955,7 @@ describe('pr-gate.yml: the run blocks, executed', () => {
   describe('cmp (the byte comparison of the hash record)', () => {
     for (const [what, body] of [['says the files differ', 'exit 1'], ['cannot compare', 'exit 2'], ['is not there', 'exit 127']]) {
       it(`${what}: exit 2, could not run, no passed line`, () => {
-        // the basis check uses cmp too and stops on its own: the step of the hash is the one that is looked at here
-        stopsAs2Fixed(runJob({ shims: { cmp: body }, only: (s) => !isBasis(s) }), what);
+        stopsAs2Fixed(runJob({ shims: { cmp: body } }), what);
       });
     }
   });
@@ -983,7 +986,7 @@ describe('pr-gate.yml: the run blocks, executed', () => {
 
     it('prints garbage: exit 2 for a number that is not digits, with no passed line', () => {
       for (const number of [null, 'abc', '4 2', -1, 1.5, '']) {
-        const r = runJob({ ev: event({ number }), only: (s) => !isReview(s) });
+        const r = runJob({ ev: event({ number }) });
         stopsAs2(r, `number ${JSON.stringify(number)}`);
       }
     });
@@ -994,20 +997,20 @@ describe('pr-gate.yml: the run blocks, executed', () => {
   });
 
   describe('values that are not what the passed line promises', () => {
-    it('a head sha that is not 40 hex characters: exit 2, no passed line (the review step is skipped so that the last step has to decide)', () => {
+    it('a head sha that is not 40 hex characters: exit 2, no passed line (the fetch step is skipped so that the last step has to decide)', () => {
       for (const head of ['xyz', HEAD.slice(0, 39), HEAD.toUpperCase(), `${HEAD}0`, null, '']) {
-        stopsAs2Fixed(runJob({ ev: event({ head }), only: (s) => !isReview(s) }), `head ${JSON.stringify(head)}`);
+        stopsAs2Fixed(runJob({ ev: event({ head }), only: (s) => !isFetch(s) }), `head ${JSON.stringify(head)}`);
       }
     });
     it('a head sha that is not 40 hex characters stops the full job as well', () => {
-      // the review script stops it with its own message (it does not say "could not run"), so only the status and the missing passed line are asserted
+      // the fetch step stops it, so the status and the missing passed line are asserted
       const r = runJob({ ev: event({ head: 'xyz' }) });
       assert.equal(r.status, 2, r.out);
       assert.ok(!PASSED.test(r.out), r.out);
     });
     it('a base sha (GITHUB_SHA) that is not 40 hex characters: exit 2, no passed line', () => {
       for (const base of ['xyz', BASE.slice(0, 39), BASE.toUpperCase(), '']) {
-        stopsAs2Fixed(runJob({ base, only: (s) => !isReview(s) }), `base ${JSON.stringify(base)}`);
+        stopsAs2Fixed(runJob({ base }), `base ${JSON.stringify(base)}`);
       }
     });
   });
@@ -1068,13 +1071,13 @@ describe('pr-gate.yml: wiring of the trailing signature block', () => {
     assert.ok(codeLines(strip[0].run).includes('sh scripts/strip-pr-signature.sh "$raw" "$body" || rc=$?'));
   });
 
-  it('hashes the title and body as stored (pr-text) and scans, reviews and checks the basis of the text without the block (pr-text-checked, pr-body)', () => {
+  it('hashes the title and body as stored (pr-text) and scans and checks the text without the block (pr-text-checked); no step reads pr-body', () => {
     const tie = steps.at(-1).run;
     assert.ok(tie.includes('text="$RUNNER_TEMP/pr-text"') && !tie.includes('pr-text-checked'));
     assert.ok(runs.find(isScan).run.includes('text="$RUNNER_TEMP/pr-text-checked"'));
-    assert.ok(runs.find(isReview).run.includes('body="$RUNNER_TEMP/pr-body"'));
-    assert.ok(runs.find(isBasis).run.includes('body="$RUNNER_TEMP/pr-body"'));
-    assert.ok(!runs.find(isReview).run.includes('.pull_request.body') && !runs.find(isScan).run.includes('.pull_request.'));
+    assert.ok(runs.find(isText).run.includes('text="$RUNNER_TEMP/pr-text-checked"'));
+    assert.deepEqual(runs.filter((s) => !isStrip(s) && s.run.includes('pr-body')).map((s) => s.name), [], 'a step other than the one that sets the block aside names pr-body');
+    assert.ok(!runs.find(isScan).run.includes('.pull_request.') && !runs.find(isText).run.includes('.pull_request.'));
   });
 });
 
@@ -1100,8 +1103,8 @@ describe('pr-gate.yml: the trailing signature block, executed', () => {
     assert.ok(r.out.includes('strip-pr-signature: no trailing block'), r.out);
   });
 
-  it('without the step the block would fail: the scan and the review record both see it (so the step is what lets it pass)', () => {
-    const r = runJob({ ev: event({ body: withSig }), only: (s) => !isStrip(s) && !isBasis(s) && !isScan(s) });
+  it('without the step the block would fail: the text is not made and the scan sees the block (so the step is what lets it pass)', () => {
+    const r = runJob({ ev: event({ body: withSig }), only: (s) => !isStrip(s) && !isScan(s) });
     assert.notEqual(r.status, 0, r.out);
     const s2 = runJob({ ev: event({ body: withSig }), pre: ({ work }) => writeFileSync(path.join(work, 'scripts/strip-pr-signature.sh'), 'cp "$1" "$2"; echo none; exit 0\n') });
     assert.equal(s2.status, 1, s2.out);
@@ -1130,12 +1133,6 @@ describe('pr-gate.yml: the trailing signature block, executed', () => {
     }
   });
 
-  it('the block is not a record: a stale record in front of it still fails, and a record line inside what remains is read as written', () => {
-    const r = runJob({ ev: event({ body: `x\n\n${record('d4'.repeat(20))}${SIG}` }) });
-    assert.equal(r.status, 1, r.out);
-    assert.ok(!PASSED.test(r.out), r.out);
-  });
-
   it('a title is never touched: a block at the end of the title is still an attribution line', () => {
     const r = runJob({ ev: event({ title: `T${SIG}`, body: withSig }), only: (s) => isStrip(s) || isScan(s) });
     assert.equal(r.status, 1, r.out);
@@ -1149,7 +1146,7 @@ describe('pr-gate.yml: the trailing signature block, executed', () => {
   });
 
   it('prints neither the title nor the body', () => {
-    const r = runJob({ ev: event({ title: 'qjtitlemarker', body: `qjbodymarker${SIG}` }), only: (s) => isStrip(s) || isScan(s) || isReview(s) });
+    const r = runJob({ ev: event({ title: 'qjtitlemarker', body: `qjbodymarker${SIG}` }), only: (s) => isStrip(s) || isScan(s) || isText(s) });
     assert.ok(!r.out.includes('qjtitlemarker') && !r.out.includes('qjbodymarker'), r.out);
   });
 });
@@ -1166,7 +1163,7 @@ describe('pr-gate.yml: the workflow guard step', () => {
     assert.deepEqual(g.env, { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' });
     const calls = logicalLines(g.run).map((l) => l.trim()).filter((l) => l.includes('check-workflows.mjs'));
     assert.deepEqual(calls, ['node scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts scripts/required-contexts.tsv --privileged scripts/privileged-workflows.tsv || rc=$?']);
-    assert.ok(!g.run.includes('git '), 'the step makes no git call itself (the one fetch is the basis step\'s)');
+    assert.ok(!g.run.includes('git '), 'the step makes no git call itself (the one fetch is the fetch step\'s)');
     assert.ok(!/RUNNER_TEMP[^"\s]*(scripts|tsv)/.test(g.run), 'the tables are the base checkout\'s own files');
   });
 
@@ -1182,7 +1179,7 @@ describe('pr-gate.yml: the workflow guard step', () => {
     const ok = runJob({ guard: true });
     assert.equal(ok.status, 0, ok.out);
     assert.ok(PASSED.test(ok.out) && ok.out.includes('workflow-guard: passed'), ok.out);
-    const forged = runJob({ guard: true, all: true, ev: event({ head: FIX.heads.forged }), only: (s) => !isReview(s) && !isBasis(s) });
+    const forged = runJob({ guard: true, all: true, ev: event({ head: FIX.heads.forged }) });
     assert.equal(forged.status, 1, forged.out);
     assert.ok(!PASSED.test(forged.out), forged.out);
   });
@@ -1303,21 +1300,21 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
     });
     it('each of the marks is in the step of its pin and in no other', () => {
       for (const [mark, pin] of MARKS) {
-        const list = mutatedList((l) => { const r = stepNamed(l, REVIEW_PIN); r.run = `# ${mark}\n${r.run}`; });
+        const list = mutatedList((l) => { const r = stepNamed(l, SCAN_PIN); r.run = `# ${mark}\n${r.run}`; });
         assert.ok(runClosureProblems(list).some((p) => p.includes(`the mark "${mark}"`)), pin.name);
       }
     });
-    it('a two-line double-quoted string and a here-document that hold a `#` line with a command, put into the review step and into the tie step', () => {
+    it('a two-line double-quoted string and a here-document that hold a `#` line with a command, put into the scan step and into the tie step', () => {
       const forms = [['a double-quoted string over two lines', 'x="a\n#$(node -e 1)"\n'], ['a here-document', 'cat <<EOF\n#$(node -e 1)\nEOF\n']];
-      for (const pin of [REVIEW_PIN, TIE_PIN]) {
+      for (const pin of [SCAN_PIN, TIE_PIN]) {
         for (const [what, text] of forms) {
           const list = mutatedList((l) => { const st = stepNamed(l, pin); st.run = `${text}${st.run}`; });
           assert.ok(runClosureProblems(list).includes(`the step "${pin.name}" is not exactly the pinned lines`), `${what} in ${pin.name}`);
         }
       }
     });
-    it('a comment line that ends with a backslash, followed by a line with a command, in the basis step and in each of the three new steps', () => {
-      for (const pin of [BASIS_PIN, ...V3_PINS]) {
+    it('a comment line that ends with a backslash, followed by a line with a command, in the fetch step and in each of the three new steps', () => {
+      for (const pin of [FETCH_PIN, ...V3_PINS]) {
         const list = mutatedList((l) => { const st = stepNamed(l, pin); st.run = `# a comment \\\ncurl x\n${st.run}`; });
         assert.ok(runClosureProblems(list).some((p) => p.includes('ends with a backslash') && p.startsWith(`${pin.name}:`)), pin.name);
       }
@@ -1325,69 +1322,14 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
   });
 });
 
-// ---- 7. the job gate-trial of ci.yml is the text of the three steps, with the event's base ----
+// ---- 7. ci.yml no longer has the trial job ----
 
 const ciText = readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
-const TRIAL_HEAD = [
-  '  # The three steps that pr-gate.yml gains (brief S0-2b4b), run here on the pull request itself: evidence that they start and agree',
-  '  # with a real runner before they judge from the base branch. It is not the protected run: this job runs the pull request\'s own',
-  '  # definition, holds no secret and has the read-only token of this workflow. The head and the base are the event\'s, not the merge',
-  '  # commit that is checked out. The steps are the gate\'s, byte for byte: a line `pr-gate: could not run` here is of this job.',
-  '  # The next unit (S0-2b4c) removes this job.',
-  '  gate-trial:',
-  "    if: github.event_name == 'pull_request'",
-  '    runs-on: ubuntu-latest',
-  '    timeout-minutes: 10',
-  '    steps:',
-  '      - uses: actions/checkout@v4',
-  '        with:',
-  '          fetch-depth: 0',
-  '          persist-credentials: false',
-];
-/** The text of the job as the brief gives it, built from the text of pr-gate.yml: the lines of the three steps, with the one BASE_SHA line of the event's base. */
-const trialText = (gateText) => {
-  const lines = gateText.split('\n');
-  const from = lines.indexOf('      - name: Node for the v3 gates (one exact version, its sha256 written here)');
-  const guard = lines.indexOf('      - name: The workflows of the head keep the required check names and the list of privileged workflows');
-  if (from < 0 || guard < from) throw new Error('the three steps are not in the gate');
-  let to = guard;
-  while (to > from && (lines[to - 1].trim() === '' || /^ {6}#/.test(lines[to - 1]))) to--;
-  const own = lines.slice(from, to);
-  if (own.filter((l) => l === '          BASE_SHA: ${{ github.sha }}').length !== 1) throw new Error('the BASE_SHA line is not there once');
-  return [...TRIAL_HEAD, ...own.map((l) => (l === '          BASE_SHA: ${{ github.sha }}' ? '          BASE_SHA: ${{ github.event.pull_request.base.sha }}' : l))].join('\n');
-};
-/** What is wrong with the job gate-trial of a ci.yml text: its text is exactly the expected one, between the job v3-tree and the comment of the job db. */
-const trialProblems = (ci, gateText) => {
-  const expected = trialText(gateText);
-  const at = ci.indexOf(TRIAL_HEAD[0]);
-  if (at < 0) return ['the job gate-trial is not there'];
-  const out = [];
-  if (!ci.startsWith(`${expected}\n\n  # The real-database stage, in three steps that depend on the order:\n`, at)) out.push('the text of the job is not the expected one, or what follows it is not the empty line and the comment of the job db');
-  if (!ci.slice(0, at).endsWith('          grep -q \'packages/runtime/src/index.ts\' "$RUNNER_TEMP/illegal.out"\n\n')) out.push('the job does not come after the job v3-tree');
-  if (ci.split(TRIAL_HEAD[0]).length !== 2) out.push('the first comment line of the job is there more than once');
-  return out;
-};
 
-describe('ci.yml: the job gate-trial', () => {
-  it('is exactly the text of the brief, built from the three steps of pr-gate.yml with the base sha of the event, after v3-tree and before the comment of db', () => {
-    assert.deepEqual(trialProblems(ciText, workflowText), []);
-  });
-  describe('sees a change', () => {
-    const edits = [
-      ['one changed character in a step', '--prefix tools > "$log"', '--prefix tool > "$log"'],
-      ['BASE_SHA left as github.sha', '          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n', '          BASE_SHA: ${{ github.sha }}\n'],
-      ['a permissions key on the job', "    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n", "    if: github.event_name == 'pull_request'\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n"],
-      ['an env with a secret', '          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n', '          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n          SCAN_WORDS: ${{ secrets.SCAN_WORDS }}\n'],
-      ['continue-on-error', "    if: github.event_name == 'pull_request'\n", "    if: github.event_name == 'pull_request'\n    continue-on-error: true\n"],
-    ];
-    for (const [what, from, to] of edits) {
-      it(`${what}`, () => {
-        const at = ciText.indexOf(TRIAL_HEAD[0]);
-        assert.ok(at >= 0 && ciText.indexOf(from, at) > at, `the anchor for "${what}" is not in the job`);
-        const to2 = ciText.slice(0, at) + ciText.slice(at).replace(from, to);
-        assert.ok(trialProblems(to2, workflowText).length > 0, what);
-      });
-    }
+describe('ci.yml: the trial job is gone', () => {
+  it('has no job named gate-trial, and no line of it holds gate-node or cli.ts judge', () => {
+    assert.ok(!/^ {2}gate-trial:/m.test(ciText), 'a job named gate-trial');
+    assert.deepEqual(ciText.split('\n').filter((l) => l.includes('gate-node') || l.includes('cli.ts judge')), []);
   });
 });
 
@@ -1711,26 +1653,24 @@ const real = () => {
 };
 
 describe('pr-gate.yml: step C with the real gate, on a fixture base', () => {
-  /** The pre of a run: the Node that runs this test as gate-node/bin/node, the node_modules of the root under tools/, and the head (and more) fetched by its sha. */
-  const prepare = (...fetch) => ({ runnerTemp, work }) => {
+  /** The pre of a run: the Node that runs this test as gate-node/bin/node, and the node_modules of the root under tools/. The head reaches the work copy by the fetch step. */
+  const prepare = () => ({ runnerTemp, work }) => {
     mkdirSync(path.join(runnerTemp, 'gate-node/bin'), { recursive: true });
     symlinkSync(process.execPath, path.join(runnerTemp, 'gate-node/bin/node'));
     symlinkSync(path.join(repoRoot, 'node_modules'), path.join(work, 'tools/node_modules'));
-    if (fetch.length) gitIn(work, 'fetch', '--no-tags', 'origin', ...fetch);
   };
   const judge = (head, opts = {}) => {
     const f = real();
-    return runJob({ v3: ['judge'], only: isJudge, workFrom: f.work, base: opts.base ?? f.base, ev: event({ head, number: PR_NUMBER }), pre: prepare(...(opts.fetch ?? [head])), ...(opts.runOptions ?? {}) });
+    return runJob({ v3: ['judge'], only: (s) => (opts.nothingFetched ? isJudge(s) : isFetch(s) || isJudge(s)), workFrom: f.work, base: opts.base ?? f.base, ev: event({ head, number: PR_NUMBER }), pre: prepare(), ...(opts.runOptions ?? {}) });
   };
   /** The lines of the output behind the prefix of the step. */
   const said = (r) => r.out.split('\n').filter((l) => l.startsWith('gate> ')).map((l) => l.slice('gate> '.length));
   const rules = (r, ids) => { for (const id of ids) assert.ok(said(r).some((l) => l.includes(id)), `${id} is not in the output behind the prefix: ${r.out}`); };
 
-  it('the branch with the brief, the record and every round passes the whole job (every old step and step C, which fetches nothing): exit 0, the green line, and the passed line', () => {
+  it('the branch with the brief, the record and every round passes the whole job (every step of the gate but A and B, with a PR text that has no review section): exit 0, the green line, and the passed line', () => {
     const f = real();
-    const link = (n) => `https://github.com/${REPO}/pull/${PR_NUMBER}#issuecomment-${n}`;
     const head = f.heads.green;
-    const body = `Plain text.\n\n## Review\n- opus: ${head}\n- codex: ${head}\n- basis: ${f.first}\n- basis-opus: ${f.first} ${link(101)}\n- basis-codex: ${f.first} ${link(102)}\n`;
+    const body = 'Plain text, and no review section.\n';
     const r = runJob({ v3: ['judge'], guard: true, workFrom: f.work, base: f.base, ev: event({ head, number: PR_NUMBER, body }), pre: prepare() });
     assert.equal(r.status, 0, r.out);
     assert.ok(said(r).includes('gate judge: green'), r.out);
@@ -1765,13 +1705,31 @@ describe('pr-gate.yml: step C with the real gate, on a fixture base', () => {
   });
   it('the base branch, moved on by one commit, merged into the branch: exit 2 and the line of collect', () => {
     const f = real();
-    const r = judge(f.heads.merged, { base: f.moved, fetch: [f.heads.merged, f.moved] });
+    const r = judge(f.heads.merged, { base: f.moved });
     assert.equal(r.status, 2, r.out);
     assert.ok(said(r).includes('gate collect: could not run (the base branch was merged into the pull request: rebuild the branch on the base)'), r.out);
   });
-  it('a workspace without the head commit (the basis step not run, nothing fetched): exit 2 and the line of collect', () => {
-    const r = judge(real().heads.green, { fetch: [] });
+  it('a workspace without the head commit (the fetch step not run, nothing fetched): exit 2 and the line of collect', () => {
+    const r = judge(real().heads.green, { nothingFetched: true });
     assert.equal(r.status, 2, r.out);
     assert.ok(said(r).includes('gate collect: could not run (the base or the head is not a commit of this repository)'), r.out);
+  });
+  it('the whole job on the first fixture branch with a stale and wrong review section in the PR text still prints the passed line: the record lines of the text decide nothing', () => {
+    const f = real();
+    const head = f.heads.green;
+    const stale = 'd4'.repeat(20);
+    const body = `Plain text.\n\n## Review\n- opus: ${stale}\n- codex: ${stale}\n- basis: ${stale}\n`;
+    const r = runJob({ v3: ['judge'], guard: true, workFrom: f.work, base: f.base, ev: event({ head, number: PR_NUMBER, body }), pre: prepare() });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(PASSED.test(r.out), r.out);
+  });
+  it('the whole job on a branch without a record file has no passed line, whatever review section the PR text carries', () => {
+    const f = real();
+    const head = f.heads.norecord;
+    for (const body of ['Plain text.\n', `Plain text.\n\n## Review\n- opus: ${head}\n- codex: ${head}\n`]) {
+      const r = runJob({ v3: ['judge'], guard: true, workFrom: f.work, base: f.base, ev: event({ head, number: PR_NUMBER, body }), pre: prepare() });
+      assert.equal(r.status, 1, r.out);
+      assert.ok(!PASSED.test(r.out), r.out);
+    }
   });
 });

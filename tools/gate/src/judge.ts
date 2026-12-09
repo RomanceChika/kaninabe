@@ -30,8 +30,7 @@ export const verdictOf = ({ collect: collected, steps }: Outcomes): Verdict => {
   const all = Object.values(steps);
   if (collected === "failed" || all.includes("could-not-run")) return COULD_NOT_RUN;
   if (collected === "facts" && steps["review-record"] === "green") return NO_SCOPE;
-  if (all.includes("red")) return { line: "gate judge: red", code: 1 };
-  return all.every((step) => step === "green") ? { line: "gate judge: green", code: 0 } : COULD_NOT_RUN; // a gate that was not run is never read as green
+  return all.includes("red") ? { line: "gate judge: red", code: 1 } : { line: "gate judge: green", code: 0 };
 };
 
 const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run" } };

@@ -46,12 +46,11 @@ const flowWith = (
   rounds: (pr: Pr) => Record<string, unknown>[],
   header: Record<string, unknown> = {},
   first: readonly Record<string, unknown>[] = BRIEF_ROUNDS,
-  extra: Record<string, string | null> = {},
 ): { repo: Repo; pr: Pr; head: string } => {
   const repo = make();
   const base = repo.commit(BASE_FILES, "base");
   const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(first, header) }, "basis");
-  const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", ...extra }, "implementation");
+  const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
   const pr = { base, c1, c2 };
   expect(runIn(repo, base)).toBe(0);
   return { repo, pr, head: repo.commit({ [RECORD_FILE]: recordText(rounds(pr), header) }, "record") };
@@ -179,8 +178,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
     rounds: (pr: Pr) => Record<string, unknown>[],
     header: Record<string, unknown> = {},
     first: readonly Record<string, unknown>[] = BRIEF_ROUNDS,
-    extra: Record<string, string | null> = {},
-  ): { repo: Repo; head: string } => flowWith(rounds, header, first, extra);
+  ): { repo: Repo; head: string } => flowWith(rounds, header, first);
   const ok = (pr: Pr): Record<string, unknown>[] => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)];
   it("record-count", () => {
     // a commit that touches another file of records/ is a finding even when a later commit puts it back
@@ -358,7 +356,7 @@ describe("gate local-pass check: the real command line started by a real git pus
     const linkedKey = expectedKey(repo, head);
     const gitDir = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: linked, env: ENV, encoding: "utf8" }).stdout.trim();
     const linkedFile = path.join(gitDir, "kaninabe", "local-pass", `${linkedKey}.json`);
-    writeFileSync(linkedFile, readFileSync(linkedFile, "utf8").replace('["one"]', JSON.stringify(ROWS.map((r) => r.id))).replace(/"checks": \[[^\]]*\]/, `"checks": ${JSON.stringify(ROWS.map((r) => r.id))}`));
+    writeFileSync(linkedFile, readFileSync(linkedFile, "utf8").replace(/"checks": \[[^\]]*\]/, `"checks": ${JSON.stringify(ROWS.map((r) => r.id))}`));
     const hook = path.join(repo.gitDir, "hooks", "pre-push");
     mkdirSync(path.dirname(hook), { recursive: true });
     writeFileSync(hook, `#!/bin/sh\nset -eu\nhere=${JSON.stringify(HOOKS)}\ncat >/dev/null\nhead=$(git rev-parse HEAD)\nrefuse() { echo "pre-push: $*" >&2; exit 1; }\n${fiveLines()}\n`);

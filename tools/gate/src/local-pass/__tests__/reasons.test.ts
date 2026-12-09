@@ -73,13 +73,14 @@ const CASES: Record<Key, () => { code: number; out: string[] }> = {
 };
 
 describe("the reasons of the local pass (ST-26, 4.7)", () => {
-  it("has a case for exactly the keys of the reasons, and each case ends with exit 2 and the line of its reason", () => {
+  it("has a case for exactly the keys of the reasons", () => {
     expect(Object.keys(CASES).sort()).toEqual(Object.keys(LOCAL_REASONS).sort());
-    for (const key of Object.keys(CASES) as Key[]) {
-      const r = CASES[key]();
-      expect(r.out.at(-1), key).toBe(reasonLine(LOCAL_REASONS[key]));
-      expect(r.code, key).toBe(2);
-    }
+  });
+  it.each(Object.keys(CASES) as Key[])("the case %s ends with exit 2 and the line of its reason", (key) => {
+    const r = CASES[key]();
+    // the case `changed` runs one row first: its row line comes before the reason
+    expect(r.out).toEqual(key === "changed" ? ["one: green", reasonLine(LOCAL_REASONS[key])] : [reasonLine(LOCAL_REASONS[key])]);
+    expect(r.code).toBe(2);
   });
 
   it("has a text for exactly the keys of the brief, each as the brief quotes it, and all texts differ", () => {

@@ -65,8 +65,8 @@ describe("gate local-pass run: all green (ST-26, 4.4 steps 7 and 9)", () => {
 
   it("the rows get /dev/null as standard input", () => {
     const { repo, base } = small();
-    expect(go(repo, base, [row("in", `console.log(require("node:fs").readFileSync(0).length)`)]).code).toBe(0);
-    expect(logOf(repo, "in")).toBe("0\n");
+    expect(go(repo, base, [row("in", `const fs=require("node:fs");const a=fs.fstatSync(0);const b=fs.statSync("/dev/null");console.log(a.rdev===b.rdev&&a.isCharacterDevice())`)]).code).toBe(0);
+    expect(logOf(repo, "in")).toBe("true\n");
   });
 
   it("a log is made anew for each run", () => {
@@ -120,7 +120,7 @@ describe("gate local-pass run: a row that changes the work tree (step 8)", () =>
   it("edits a tracked file", () => stops(`require("node:fs").appendFileSync("base.txt","x")`));
   it("adds an untracked file", () => stops(`require("node:fs").writeFileSync("new.txt","x")`));
   it("makes a commit", () =>
-    stops(`const r=require("node:child_process").spawnSync("git",["-c","user.name=a","-c","user.email=a@example.com","-c","commit.gpgsign=false","-c","core.hooksPath=/dev/null","commit","-q","--allow-empty","-m","m"]);process.exit(r.status)`));
+    stops(`const r=require("node:child_process").spawnSync("git",["-c","user.name=a","-c","user.email=a@example.com","-c","commit.gpgsign=false","-c","core.hooksPath=/dev/null","commit","-q","--allow-empty","-m","m"],{env:{PATH:process.env.PATH,GIT_CONFIG_GLOBAL:"/dev/null",GIT_CONFIG_NOSYSTEM:"1"}});process.exit(r.status??1)`));
 
   it("a root .gitignore without .build/ shows exactly this stop: the logs themselves change the tree", () => {
     const repo = make();

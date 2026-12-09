@@ -3,6 +3,7 @@ import { stop } from "../load-facts.ts";
 import { fieldsOf, gitAs } from "../collect/git.ts";
 import { REASONS } from "../collect/reasons.ts";
 import type { Sys } from "../collect/sys.ts";
+import { LOCAL_REASONS } from "./reasons.ts";
 
 /** One entry of the recursive listing of a tree: `<mode> <type> <object>\t<path>`. The path stays as bytes (latin1 text). */
 export interface TreeEntry {
@@ -39,3 +40,10 @@ export const keyOfListing = (bytes: Buffer): string => {
 };
 
 export const keyOf = (sys: Sys, head: string): string => keyOfListing(treeListing(sys, head));
+
+/** The key of a head, and the stop for a tree that holds a submodule (the local pass does not cover a submodule). */
+export const keyOfHead = (sys: Sys, head: string): string => {
+  const listing = treeListing(sys, head);
+  if (parseListing(listing).some((entry) => entry.mode === "160000")) return stop(LOCAL_REASONS.submodule);
+  return keyOfListing(listing);
+};

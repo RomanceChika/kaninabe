@@ -12,7 +12,7 @@ import type { Finding } from "../finding.ts";
 import { stop } from "../load-facts.ts";
 import type { Io } from "../main.ts";
 import { pushRules } from "../review-record.ts";
-import { keyOfListing, parseListing, treeListing } from "./key.ts";
+import { keyOfHead } from "./key.ts";
 import type { Local } from "./local.ts";
 import { readRecord } from "./local-record.ts";
 import { LOCAL_REASONS } from "./reasons.ts";
@@ -44,9 +44,7 @@ export const check = (head: string, gitDir: string, workTree: string, rows: read
     const { sys } = local;
     oneCheckout(local, gitDir, workTree);
     if (!isCommit(sys, head)) return stop(REASONS.notCommit);
-    const listing = treeListing(sys, head);
-    if (parseListing(listing).some((entry) => entry.mode === "160000")) return stop(LOCAL_REASONS.submodule);
-    const record = readRecord(local, keyOfListing(listing));
+    const record = readRecord(local, keyOfHead(sys, head));
     if (record === undefined) return report("local-pass check", [missing()], io);
     if (!isCommit(sys, record.mergeBase) || gitAs(sys, ["merge-base", "--is-ancestor", record.mergeBase, head], [0, 1]).status === 1) {
       return report("local-pass check", [stale()], io);

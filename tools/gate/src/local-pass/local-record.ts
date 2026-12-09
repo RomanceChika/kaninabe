@@ -17,8 +17,8 @@ const placeOf = (sys: Sys, key: string): string => {
   return path.join(path.resolve(sys.root, printed), `${key}.json`);
 };
 
-/** A step on the git directory: any failure is the one fixed reason. */
-const inGitDir = <T>(step: () => T): T => {
+/** A step on the file of a record: any failure is the one fixed reason. */
+const onFile = <T>(step: () => T): T => {
   try {
     return step();
   } catch {
@@ -28,7 +28,8 @@ const inGitDir = <T>(step: () => T): T => {
 
 /** The record of a key; undefined when it is not there, is not the strict form, or names another key. */
 export const readRecord = (local: Local, key: string): LocalRecord | undefined => {
-  const text = inGitDir(() => local.read(placeOf(local.sys, key)));
+  const file = placeOf(local.sys, key);
+  const text = onFile(() => local.read(file));
   if (text === undefined) return undefined;
   try {
     const parsed = localRecordSchema.safeParse(JSON.parse(text));
@@ -38,7 +39,12 @@ export const readRecord = (local: Local, key: string): LocalRecord | undefined =
   }
 };
 
-export const writeRecord = (local: Local, record: LocalRecord): void =>
-  inGitDir(() => local.replace(placeOf(local.sys, record.key), `${JSON.stringify(record, null, 2)}\n`));
+export const writeRecord = (local: Local, record: LocalRecord): void => {
+  const file = placeOf(local.sys, record.key);
+  onFile(() => local.replace(file, `${JSON.stringify(record, null, 2)}\n`));
+};
 
-export const removeRecord = (local: Local, key: string): void => inGitDir(() => local.remove(placeOf(local.sys, key)));
+export const removeRecord = (local: Local, key: string): void => {
+  const file = placeOf(local.sys, key);
+  onFile(() => local.remove(file));
+};

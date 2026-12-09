@@ -173,6 +173,22 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "54aaf410842f97beb99b383ab9f63ee9b49615a4"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2,
+        "code-rule": 2
+      },
+      "commit": "a321e8d3c559353382c762e76ceee77358768020"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "ae3202b7daea88d453e8843750ca05c74665d172"
     }
   ]
 }

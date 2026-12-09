@@ -222,6 +222,11 @@ const referenceList = (mutate = () => {}) => {
   mutate(list);
   return list;
 };
+/** The reference list after a mutation, having asserted that the list before it has no problem. */
+const mutatedList = (mutate) => {
+  assert.deepEqual(runClosureProblems(referenceList()), [], 'the list before the mutation has a problem');
+  return referenceList(mutate);
+};
 const stepNamed = (list, pin) => list.find((s) => s.name === pin.name);
 const basisOf = (list) => list.find((s) => (s.run ?? '').includes('check-basis-record'));
 
@@ -547,6 +552,15 @@ describe('pr-gate.yml: wiring', () => {
   it('has run blocks of the closed shape: every step is one of the eleven pinned ones, git is on one line, and nothing unpacks or runs other code', () => {
     assert.deepEqual(runClosureProblems(steps), []);
   });
+
+  for (const pin of PINS) {
+    it(`has exactly one step named "${pin.name}", with the pinned env and the pinned code lines`, () => {
+      const found = steps.filter((s) => s.name === pin.name);
+      assert.equal(found.length, 1, `${found.length} steps of that name`);
+      assert.equal(JSON.stringify(found[0].env ?? null), JSON.stringify(pin.env ?? null), 'the env');
+      assert.deepEqual(codeLines(found[0].run), pin.lines);
+    });
+  }
 
   it('the pinned lines themselves are inside that shape (so the checks below find a mutation, not the reference)', () => {
     assert.deepEqual(runClosureProblems(referenceList()), []);
@@ -1262,34 +1276,34 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
     ];
     for (const [what, pin, edit] of edits) {
       it(`${what}`, () => {
-        const list = referenceList((l) => { const st = stepNamed(l, pin); const before = st.run; st.run = edit(st.run); assert.notEqual(st.run, before, 'the edit changed nothing'); });
+        const list = mutatedList((l) => { const st = stepNamed(l, pin); const before = st.run; st.run = edit(st.run); assert.notEqual(st.run, before, 'the edit changed nothing'); });
         assert.ok(runClosureProblems(list).some((p) => p.includes(`"${pin.name}"`)), runClosureProblems(list).join(' // '));
       });
     }
     it('a line that puts the directory of Node on GITHUB_PATH is seen by the rule on runner files, asked of the text of the mutated step', () => {
-      const list = referenceList((l) => { const st = stepNamed(l, NODE_PIN); st.run = `${st.run}echo "$dir/bin" >> "$GITHUB_PATH"\n`; });
+      const list = mutatedList((l) => { const st = stepNamed(l, NODE_PIN); st.run = `${st.run}echo "$dir/bin" >> "$GITHUB_PATH"\n`; });
       assert.ok(runnerFileProblems(stepNamed(list, NODE_PIN).run).length > 0);
       assert.ok(runClosureProblems(list).some((p) => p.includes(`"${NODE_PIN.name}"`)));
     });
     it('the same three steps moved before the fork step are seen by the order function', () => {
-      const list = referenceList((l) => { const three = l.splice(7, 3); l.splice(2, 0, ...three); });
+      const list = mutatedList((l) => { const three = l.splice(7, 3); l.splice(2, 0, ...three); });
       assert.equal(list.length, 12);
       assert.ok(orderProblems(list).length > 0);
     });
     it('one changed character in each of the eight old steps', () => {
       for (const pin of PINS.filter((p) => !V3_PINS.includes(p))) {
-        const list = referenceList((l) => { const st = stepNamed(l, pin); assert.ok(st.run.includes('stop()'), pin.name); st.run = st.run.replace('stop()', 'stap()'); });
+        const list = mutatedList((l) => { const st = stepNamed(l, pin); assert.ok(st.run.includes('stop()'), pin.name); st.run = st.run.replace('stop()', 'stap()'); });
         assert.ok(runClosureProblems(list).includes(`the step "${pin.name}" is not exactly the pinned lines`), pin.name);
       }
     });
     it('a pin without its step, a step twice and a step of no pin', () => {
-      assert.ok(runClosureProblems(referenceList((l) => { l.splice(l.findIndex((x) => x.name === TIE_PIN.name), 1); })).includes(`0 steps are named "${TIE_PIN.name}"`));
-      assert.ok(runClosureProblems(referenceList((l) => { l.push(stepOf(TIE_PIN)); })).includes(`2 steps are named "${TIE_PIN.name}"`));
-      assert.ok(runClosureProblems(referenceList((l) => { l.push({ name: 'Another step', run: 'true\n' }); })).includes('a step that is not pinned: "Another step"'));
+      assert.ok(runClosureProblems(mutatedList((l) => { l.splice(l.findIndex((x) => x.name === TIE_PIN.name), 1); })).includes(`0 steps are named "${TIE_PIN.name}"`));
+      assert.ok(runClosureProblems(mutatedList((l) => { l.push(stepOf(TIE_PIN)); })).includes(`2 steps are named "${TIE_PIN.name}"`));
+      assert.ok(runClosureProblems(mutatedList((l) => { l.push({ name: 'Another step', run: 'true\n' }); })).includes('a step that is not pinned: "Another step"'));
     });
     it('each of the marks is in the step of its pin and in no other', () => {
       for (const [mark, pin] of MARKS) {
-        const list = referenceList((l) => { const r = stepNamed(l, REVIEW_PIN); r.run = `# ${mark}\n${r.run}`; });
+        const list = mutatedList((l) => { const r = stepNamed(l, REVIEW_PIN); r.run = `# ${mark}\n${r.run}`; });
         assert.ok(runClosureProblems(list).some((p) => p.includes(`the mark "${mark}"`)), pin.name);
       }
     });
@@ -1297,15 +1311,15 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
       const forms = [['a double-quoted string over two lines', 'x="a\n#$(node -e 1)"\n'], ['a here-document', 'cat <<EOF\n#$(node -e 1)\nEOF\n']];
       for (const pin of [REVIEW_PIN, TIE_PIN]) {
         for (const [what, text] of forms) {
-          const list = referenceList((l) => { const st = stepNamed(l, pin); st.run = `${text}${st.run}`; });
+          const list = mutatedList((l) => { const st = stepNamed(l, pin); st.run = `${text}${st.run}`; });
           assert.ok(runClosureProblems(list).includes(`the step "${pin.name}" is not exactly the pinned lines`), `${what} in ${pin.name}`);
         }
       }
     });
     it('a comment line that ends with a backslash, followed by a line with a command, in the basis step and in each of the three new steps', () => {
       for (const pin of [BASIS_PIN, ...V3_PINS]) {
-        const list = referenceList((l) => { const st = stepNamed(l, pin); st.run = `# a comment \\\ncurl x\n${st.run}`; });
-        assert.ok(runClosureProblems(list).some((p) => p.includes('ends with a backslash')), pin.name);
+        const list = mutatedList((l) => { const st = stepNamed(l, pin); st.run = `# a comment \\\ncurl x\n${st.run}`; });
+        assert.ok(runClosureProblems(list).some((p) => p.includes('ends with a backslash') && p.startsWith(`${pin.name}:`)), pin.name);
       }
     });
   });
@@ -1592,11 +1606,11 @@ exit ${status}
 
   it('the whole job with step C (steps A and B not run) has no passed line for status 0 without the green line, 1, 2 and 3, and has it for status 0 with the green line', () => {
     for (const fake of [{ out: 'x\n' }, { out: 'gate judge: red\n', status: 1 }, { out: END, status: 2 }, { out: END, status: 3 }]) {
-      const r = runJob({ v3: ['judge'], pre: (d) => fakeNode(fake).pre(d) });
+      const r = runJob({ v3: ['judge'], guard: true, pre: (d) => fakeNode(fake).pre(d) });
       assert.notEqual(r.status, 0, JSON.stringify(fake));
       assert.ok(!PASSED.test(r.out), `${JSON.stringify(fake)}: ${r.out}`);
     }
-    const green = runJob({ v3: ['judge'], pre: (d) => fakeNode({ out: END }).pre(d) });
+    const green = runJob({ v3: ['judge'], guard: true, pre: (d) => fakeNode({ out: END }).pre(d) });
     assert.equal(green.status, 0, green.out);
     assert.ok(PASSED.test(green.out), green.out);
   });
@@ -1710,14 +1724,14 @@ describe('pr-gate.yml: step C with the real gate, on a fixture base', () => {
   };
   /** The lines of the output behind the prefix of the step. */
   const said = (r) => r.out.split('\n').filter((l) => l.startsWith('gate> ')).map((l) => l.slice('gate> '.length));
-  const rules = (r, ids) => { for (const id of ids) assert.ok(r.out.includes(id), `${id} is not in the output: ${r.out}`); };
+  const rules = (r, ids) => { for (const id of ids) assert.ok(said(r).some((l) => l.includes(id)), `${id} is not in the output behind the prefix: ${r.out}`); };
 
   it('the branch with the brief, the record and every round passes the whole job (every old step and step C, which fetches nothing): exit 0, the green line, and the passed line', () => {
     const f = real();
     const link = (n) => `https://github.com/${REPO}/pull/${PR_NUMBER}#issuecomment-${n}`;
     const head = f.heads.green;
     const body = `Plain text.\n\n## Review\n- opus: ${head}\n- codex: ${head}\n- basis: ${f.first}\n- basis-opus: ${f.first} ${link(101)}\n- basis-codex: ${f.first} ${link(102)}\n`;
-    const r = runJob({ v3: ['judge'], workFrom: f.work, base: f.base, ev: event({ head, number: PR_NUMBER, body }), pre: prepare() });
+    const r = runJob({ v3: ['judge'], guard: true, workFrom: f.work, base: f.base, ev: event({ head, number: PR_NUMBER, body }), pre: prepare() });
     assert.equal(r.status, 0, r.out);
     assert.ok(said(r).includes('gate judge: green'), r.out);
     assert.ok(PASSED.test(r.out), r.out);
@@ -1747,6 +1761,7 @@ describe('pr-gate.yml: step C with the real gate, on a fixture base', () => {
     const r = judge(real().heads.frozen);
     assert.equal(r.status, 1, r.out);
     rules(r, ['class-not-allowed', 'legacy/x.txt']);
+    assert.ok(said(r).some((l) => l.includes('class-not-allowed') && l.includes('legacy/x.txt')), r.out);
   });
   it('the base branch, moved on by one commit, merged into the branch: exit 2 and the line of collect', () => {
     const f = real();

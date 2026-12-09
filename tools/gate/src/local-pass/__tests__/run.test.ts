@@ -368,6 +368,19 @@ describe("gate local-pass run: one run at a time in a work tree (ST-26a, 4.4 ste
     expect(readFileSync(path.join(repo.dir, ".build/second.out"), "utf8")).toBe(`${reasonLine(LOCAL_REASONS.running)}\n|2`);
     expect(recordIn(repo)).toEqual([`${expectedKey(repo, head)}.json`]);
   });
+  it("an output that throws for the line of a stop does not leave the lock (the lock is removed as the last act, also when guarded cannot print)", () => {
+    const { repo, base } = small();
+    writeFileSync(path.join(repo.dir, `${MARKER}.txt`), "x\n");
+    const io = { read: () => undefined, out: () => { throw new Error("no output"); } };
+    expect(() => run(base, OK, localOf(repo), io)).toThrow("no output");
+    expect(existsSync(LOCK(repo))).toBe(false);
+  });
+  it("an output that throws for the last line of a green run does not leave the lock; the record is written before", () => {
+    const { repo, base, head } = small();
+    const io = { read: () => undefined, out: (line: string) => { if (line.startsWith("gate local-pass run:")) throw new Error("no output"); } };
+    run(base, OK, localOf(repo), io);
+    expect(recordIn(repo)).toEqual([`${expectedKey(repo, head)}.json`]);
+  });
   it("fake: the lock cannot be created: stops with the reason of the git directory and removes nothing", () => {
     const { repo, base, head } = small();
     const real = localOf(repo);

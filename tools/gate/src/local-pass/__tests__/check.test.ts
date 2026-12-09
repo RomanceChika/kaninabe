@@ -1,0 +1,354 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, chmodSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { basisA, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
+import { check } from "../check.ts";
+import type { Local } from "../local.ts";
+import { LOCAL_REASONS } from "../reasons.ts";
+import { run } from "../run.ts";
+import type { Row } from "../rows.ts";
+import {
+  BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, BRIEF_TEXT, OK, RECORD_FILE, addExternalRounds, addInternalRound, capture, expectedKey, greenPr, localOf, placeOf,
+  reasonLine, recordText, repos, row,
+} from "./support.ts";
+import type { Pr, Repo } from "./support.ts";
+
+const make = repos();
+const MISSING = "local-pass-missing (push): no local pass is recorded for this tree";
+const STALE = "local-pass-stale (push): the recorded local pass does not fit this head or the list of checks";
+const LAST_GREEN = "gate local-pass check: green";
+const finalLine = (n: number): string => `gate local-pass check: ${n} finding(s)`;
+
+const checkIn = (repo: Repo, head: string, rows: readonly Row[] = OK, local: Local = localOf(repo), dirs: { gitDir?: string; workTree?: string } = {}): { code: number; out: string[] } => {
+  const c = capture();
+  return { code: check(head, dirs.gitDir ?? repo.gitDir, dirs.workTree ?? repo.dir, rows, local, c.io), out: c.out };
+};
+const runIn = (repo: Repo, base: string, rows: readonly Row[] = OK): number => run(base, rows, localOf(repo), capture().io);
+const rulesOf = (out: readonly string[]): string[] => out.filter((line) => !line.startsWith("gate local-pass check")).map((line) => line.split(" ")[0] as string);
+const only = (r: { code: number; out: string[] }, rule: string): void => {
+  expect(rulesOf(r.out).length).toBeGreaterThan(0);
+  expect(new Set(rulesOf(r.out))).toEqual(new Set([rule]));
+  expect(r.code).toBe(1);
+};
+
+/** The history the flow makes: basis, implementation, then the run on the implementation, then the record-only commit of the internal full round. */
+const flow = (): { repo: Repo; pr: Pr; head: string } => {
+  const repo = make();
+  const pr = greenPr(repo);
+  expect(runIn(repo, pr.base)).toBe(0);
+  return { repo, pr, head: addInternalRound(repo, pr) };
+};
+/** The same, with the final record text chosen by the case (the run is made before the record-only commit). */
+const flowWith = (rounds: (pr: Pr) => Record<string, unknown>[], header: Record<string, unknown> = {}): { repo: Repo; pr: Pr; head: string } => {
+  const repo = make();
+  const base = repo.commit(BASE_FILES, "base");
+  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS, header) }, "basis");
+  const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
+  const pr = { base, c1, c2 };
+  expect(runIn(repo, base)).toBe(0);
+  return { repo, pr, head: repo.commit({ [RECORD_FILE]: recordText(rounds(pr), header) }, "record") };
+};
+const recordPath = (repo: Repo, head: string): string => path.join(placeOf(repo), `${expectedKey(repo, head)}.json`);
+const edit = (repo: Repo, head: string, change: (value: Record<string, unknown>) => unknown): void => {
+  const file = recordPath(repo, head);
+  writeFileSync(file, `${JSON.stringify(change(JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>), null, 2)}\n`);
+};
+
+describe("gate local-pass check: the walks of 4.7", () => {
+  it("the first push passes: the record-only commit that appends the internal full round keeps the key", () => {
+    const { repo, head } = flow();
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("a push that adds only the external reviewer's rounds passes", () => {
+    const { repo, pr } = flow();
+    expect(checkIn(repo, addExternalRounds(repo, pr))).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("after a commit that changes a path outside records, the push is refused until a new run and a new internal full round", () => {
+    const { repo, pr } = flow();
+    const changed = repo.commit({ "tools/gate/src/b.ts": "export const b = 1;\n" }, "more");
+    expect(checkIn(repo, changed)).toEqual({ code: 1, out: [MISSING, finalLine(1)] });
+    expect(runIn(repo, pr.base)).toBe(0);
+    const open = checkIn(repo, changed);
+    expect(open.out).toEqual(["full-round reviewer-a: reviewer-a has no clear full round on the reviewed point", finalLine(1)]);
+    const closed = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullA(changed)]) }, "record again");
+    expect(checkIn(repo, closed)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("a head without a review record file is refused with record-count and record-malformed", () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    const head = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "impl");
+    expect(runIn(repo, base)).toBe(0);
+    const r = checkIn(repo, head);
+    expect(rulesOf(r.out)).toEqual(["record-count", "record-malformed"]);
+    expect(r.code).toBe(1);
+  });
+  it("a head with no commit beyond the base cannot be given a record and is refused with local-pass-missing", () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    expect(runIn(repo, base)).toBe(2);
+    expect(checkIn(repo, base)).toEqual({ code: 1, out: [MISSING, finalLine(1)] });
+  });
+});
+
+describe("gate local-pass check: the local record (steps 2 to 5)", () => {
+  it("no record file: missing", () => {
+    const { repo, head } = flow();
+    rmSync(recordPath(repo, head));
+    expect(checkIn(repo, head)).toEqual({ code: 1, out: [MISSING, finalLine(1)] });
+  });
+  it("a record that is not JSON: missing", () => {
+    const { repo, head } = flow();
+    writeFileSync(recordPath(repo, head), "not json\n");
+    expect(checkIn(repo, head).out).toEqual([MISSING, finalLine(1)]);
+  });
+  it("a record with another key, a wrong type or a key of another tree: missing", () => {
+    const { repo, pr, head } = flow();
+    for (const change of [
+      (v: Record<string, unknown>) => ({ ...v, extra: 1 }),
+      (v: Record<string, unknown>) => ({ ...v, localPass: "1" }),
+      (v: Record<string, unknown>) => ({ ...v, localPass: 2 }),
+      (v: Record<string, unknown>) => ({ ...v, checks: "one" }),
+      (v: Record<string, unknown>) => ({ ...v, mergeBase: "short" }),
+      (v: Record<string, unknown>) => ({ ...v, key: "0".repeat(64) }),
+      (v: Record<string, unknown>) => ({ ...v, key: 5 }),
+    ]) {
+      edit(repo, head, change);
+      expect(checkIn(repo, head).out, JSON.stringify(change({}))).toEqual([MISSING, finalLine(1)]);
+      expect(runIn(repo, pr.base)).toBe(0); // a fresh record for the next change
+    }
+  });
+  it("a mergeBase that is not a commit: stale, and nothing after is printed", () => {
+    const { repo, head } = flow();
+    edit(repo, head, (v) => ({ ...v, mergeBase: "2".repeat(40) }));
+    expect(checkIn(repo, head)).toEqual({ code: 1, out: [STALE, finalLine(1)] });
+  });
+  it("a mergeBase that is not an ancestor of the head: stale, and nothing after is printed", () => {
+    const { repo, pr, head } = flow();
+    repo.git("checkout", "-q", "-b", "side", pr.base);
+    const side = repo.commit({ "side.txt": "s\n" }, "side");
+    repo.git("checkout", "-q", "main");
+    edit(repo, head, (v) => ({ ...v, mergeBase: side }));
+    expect(checkIn(repo, head)).toEqual({ code: 1, out: [STALE, finalLine(1)] });
+  });
+  it("the checks in another order or with another id: stale, and the rules after it are still printed", () => {
+    const repo = make();
+    const pr = greenPr(repo);
+    const two = [row("one"), row("two")];
+    expect(runIn(repo, pr.base, two)).toBe(0);
+    for (const rows of [[row("two"), row("one")], [row("one"), row("three")], [row("one")]]) {
+      const r = checkIn(repo, pr.c2, rows);
+      expect(rulesOf(r.out)).toEqual(["local-pass-stale", "full-round"]);
+      expect(r.out.at(-1)).toBe(finalLine(2));
+      expect(r.code).toBe(1);
+    }
+  });
+  it("fake: a record file that cannot be read stops", () => {
+    const { repo, head } = flow();
+    const real = localOf(repo);
+    const r = checkIn(repo, head, OK, { ...real, read: () => { throw new Error("denied"); } });
+    expect(r).toEqual({ code: 2, out: [reasonLine(LOCAL_REASONS.gitDir)] });
+  });
+  it("fake: git cannot tell whether the merge base is an ancestor (a status that is not 0 or 1)", () => {
+    const { repo, head } = flow();
+    const real = localOf(repo);
+    const sys = { ...real.sys, git: (args: readonly string[]) => (args[0] === "merge-base" && args.includes("--is-ancestor") ? ({ kind: "done", status: 2, stdout: Buffer.alloc(0) } as const) : real.sys.git(args)) };
+    expect(checkIn(repo, head, OK, { ...real, sys })).toEqual({ code: 2, out: [reasonLine("git could not be read")] });
+  });
+  it("a head that is not a commit stops with the reason for it", () => {
+    const { repo } = flow();
+    expect(checkIn(repo, "2".repeat(40))).toEqual({ code: 2, out: [reasonLine("the base or the head is not a commit of this repository")] });
+  });
+  it("a head whose tree holds a submodule stops", () => {
+    const { repo } = flow();
+    repo.git("update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`);
+    repo.git("commit", "-q", "-m", "sub");
+    expect(checkIn(repo, repo.git("rev-parse", "HEAD"))).toEqual({ code: 2, out: [reasonLine(LOCAL_REASONS.submodule)] });
+  });
+});
+
+describe("gate local-pass check: one case for each kept rule, in which it is the only finding", () => {
+  const withRounds = (rounds: (pr: Pr) => Record<string, unknown>[], header: Record<string, unknown> = {}): { repo: Repo; head: string } => flowWith(rounds, header);
+  const ok = (pr: Pr): Record<string, unknown>[] => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)];
+  it("record-name", () => {
+    const { repo, head } = withRounds(ok, { id: "ST-98" });
+    only(checkIn(repo, head), "record-name");
+  });
+  it("record-removed", () => {
+    const repo = make();
+    const pr = greenPr(repo);
+    expect(runIn(repo, pr.base)).toBe(0);
+    repo.commit({ [RECORD_FILE]: null }, "remove");
+    const head = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)]) }, "add again");
+    only(checkIn(repo, head), "record-removed");
+  });
+  it("record-malformed", () => {
+    const repo = make();
+    const pr = greenPr(repo);
+    expect(runIn(repo, pr.base)).toBe(0);
+    only(checkIn(repo, repo.commit({ [RECORD_FILE]: "not json\n" }, "bad")), "record-malformed");
+  });
+  it("record-rewritten", () => {
+    const { repo, head } = withRounds((pr) => [BRIEF_ROUNDS[1] as never, BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)]);
+    only(checkIn(repo, head), "record-rewritten");
+  });
+  it("full-round", () => {
+    const { repo, head } = withRounds((pr) => [...BRIEF_ROUNDS, basisA(pr.c1)]);
+    only(checkIn(repo, head), "full-round");
+  });
+  it("diff-open", () => {
+    const { repo, head } = withRounds((pr) => [...ok(pr), diffA(pr.c2, pr.c1, FINDING)]);
+    only(checkIn(repo, head), "diff-open");
+  });
+  it("diff-range", () => {
+    const { repo, head } = withRounds((pr) => [...ok(pr), diffA(pr.c1, pr.c2)]);
+    only(checkIn(repo, head), "diff-range");
+  });
+  it("unit-missing", () => {
+    const { repo, head } = withRounds((pr) => [basisA(pr.c1), fullA(pr.c2)], { unit: undefined });
+    only(checkIn(repo, head), "unit-missing");
+  });
+  it("brief-round", () => {
+    const { repo, head } = withRounds((pr) => [BRIEF_ROUNDS[1] as never, basisA(pr.c1), fullA(pr.c2)]);
+    only(checkIn(repo, head), "brief-round");
+  });
+});
+
+describe("gate local-pass check: what is not kept is green although review-record would be red", () => {
+  it("no intent round, no full round of the external reviewer, no brief round of the external reviewer", () => {
+    const { repo, head } = flowWith((pr) => [BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)]);
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("a finding of the external reviewer's full round", () => {
+    const { repo, head } = flowWith((pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]);
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("an answer of another repository", () => {
+    const { repo, head } = flowWith((pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), rd("full", "reviewer-b", { commit: pr.c2, answer: "https://github.com/other/name/pull/80#issuecomment-10" })]);
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("the bindings are not read (the rules binding-model and binding-service are in the equality tests of pushRules)", () => {
+    const { repo, head } = flow();
+    expect(readdirSync(repo.dir).includes("bindings.yaml")).toBe(false);
+    expect(checkIn(repo, head).code).toBe(0);
+  });
+});
+
+describe("gate local-pass check: one checkout (step 0), with real git", () => {
+  const other = (): Repo => {
+    const repo = make();
+    repo.commit({ "x.txt": "x\n" }, "x");
+    return repo;
+  };
+  it("an ordinary clone passes", () => {
+    const { repo, head } = flow();
+    expect(checkIn(repo, head).code).toBe(0);
+  });
+  it("a linked work tree, where run was made in that work tree, passes and the record is found", () => {
+    const repo = make();
+    const pr = greenPr(repo);
+    const head = addInternalRound(repo, pr);
+    const linked = path.join(repo.root, "linked");
+    repo.git("worktree", "add", "-q", "--detach", linked, head);
+    const local = localOf({ ...repo, dir: linked });
+    expect(run(pr.base, OK, local, capture().io)).toBe(0);
+    const linkedGit = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: linked, encoding: "utf8" }).stdout.trim();
+    expect(linkedGit).not.toBe(repo.gitDir);
+    const c = capture();
+    expect(check(head, linkedGit, linked, OK, local, c.io)).toBe(0);
+    expect(c.out).toEqual([LAST_GREEN]);
+  });
+  it("the git directory of another repository: stops, otherGitDir", () => {
+    const { repo, head } = flow();
+    expect(checkIn(repo, head, OK, localOf(repo), { gitDir: other().gitDir })).toEqual({ code: 2, out: [reasonLine(LOCAL_REASONS.otherGitDir)] });
+  });
+  it("the right git directory with another directory as the work tree: stops, otherWorkTree", () => {
+    const { repo, head } = flow();
+    expect(checkIn(repo, head, OK, localOf(repo), { workTree: other().dir })).toEqual({ code: 2, out: [reasonLine(LOCAL_REASONS.otherWorkTree)] });
+  });
+  it("both wrong: the git directory is compared first, otherGitDir", () => {
+    const { repo, head } = flow();
+    const o = other();
+    expect(checkIn(repo, head, OK, localOf(repo), { gitDir: o.gitDir, workTree: o.dir }).out).toEqual([reasonLine(LOCAL_REASONS.otherGitDir)]);
+  });
+  it("a git directory or a work tree whose real path cannot be read: the same stops", () => {
+    const { repo, head } = flow();
+    expect(checkIn(repo, head, OK, localOf(repo), { gitDir: "/nonexistent/git" }).out).toEqual([reasonLine(LOCAL_REASONS.otherGitDir)]);
+    expect(checkIn(repo, head, OK, localOf(repo), { workTree: "/nonexistent/tree" }).out).toEqual([reasonLine(LOCAL_REASONS.otherWorkTree)]);
+  });
+  it("a root that is not the top level of a work tree stops before the comparison, with the existing reason", () => {
+    const { repo, head } = flow();
+    const inside = localOf({ ...repo, dir: path.join(repo.dir, "tools") });
+    expect(checkIn(repo, head, OK, inside).out).toEqual([reasonLine("the command does not run at the top level of a checkout")]);
+  });
+});
+
+describe("gate local-pass check: the real command line started by a real git push (4.10)", () => {
+  const HOOKS = fileURLToPath(new URL("../../../../../.githooks", import.meta.url));
+  const HOOK_FILE = path.join(HOOKS, "pre-push");
+  /** The five lines of the real hook, so that what the hook holds is what is run. */
+  const fiveLines = (): string => {
+    const lines = readFileSync(HOOK_FILE, "utf8").split("\n");
+    const at = lines.indexOf('[ "$pushing" = 1 ] || exit 0');
+    return lines.slice(at + 1, at + 6).join("\n");
+  };
+  const ENV = { PATH: process.env.PATH ?? "", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", LC_ALL: "C" };
+  const setup = (): { repo: Repo; dest: string; head: string } => {
+    const { repo, head } = flow();
+    const dest = path.join(repo.root, "dest.git");
+    spawnSync("git", ["init", "-q", "--bare", dest], { env: ENV });
+    const hook = path.join(repo.gitDir, "hooks", "pre-push");
+    mkdirSync(path.dirname(hook), { recursive: true });
+    writeFileSync(hook, `#!/bin/sh\nset -eu\nhere=${JSON.stringify(HOOKS)}\ncat >/dev/null\nhead=$(git rev-parse HEAD)\nrefuse() { echo "pre-push: $*" >&2; exit 1; }\n${fiveLines()}\n`);
+    chmodSync(hook, 0o755);
+    return { repo, dest, head };
+  };
+  const push = (cwd: string, flags: string[], dest: string): { status: number | null; out: string } => {
+    const r = spawnSync("git", [...flags, "push", dest, "main"], { cwd, env: ENV, encoding: "utf8" });
+    return { status: r.status, out: `${r.stdout}${r.stderr}` };
+  };
+  const refs = (dest: string): string => spawnSync("git", ["for-each-ref"], { cwd: dest, env: ENV, encoding: "utf8" }).stdout;
+
+  it("an ordinary push passes the hook's lines and the head reaches the destination", () => {
+    const { repo, dest } = setup();
+    const r = push(repo.dir, [], dest);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain("gate local-pass check: green");
+    expect(refs(dest)).toContain("refs/heads/main");
+  });
+  it("--git-dir and --work-tree from a directory that is no work tree: refused, the command does not run at the top level of a checkout", () => {
+    const { repo, dest } = setup();
+    const elsewhere = path.join(repo.root, "elsewhere");
+    mkdirSync(elsewhere);
+    const r = push(elsewhere, [`--git-dir=${repo.gitDir}`, `--work-tree=${repo.dir}`], dest);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain(reasonLine("the command does not run at the top level of a checkout"));
+    expect(r.out).not.toContain("gate local-pass check:");
+    expect(refs(dest)).toBe("");
+  });
+  it("--git-dir and --work-tree from the top level of another repository: refused, another git directory", () => {
+    const { repo, dest } = setup();
+    const o = other();
+    const r = push(o.dir, [`--git-dir=${repo.gitDir}`, `--work-tree=${repo.dir}`], dest);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain(reasonLine(LOCAL_REASONS.otherGitDir));
+    expect(r.out).not.toContain("gate local-pass check:");
+    expect(refs(dest)).toBe("");
+  });
+  it("the repository's own git directory and --work-tree naming another directory, from the top level: refused, another work tree", () => {
+    const { repo, dest } = setup();
+    const elsewhere = path.join(repo.root, "elsewhere");
+    mkdirSync(elsewhere);
+    const r = push(repo.dir, [`--git-dir=${repo.gitDir}`, `--work-tree=${elsewhere}`], dest);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain(reasonLine(LOCAL_REASONS.otherWorkTree));
+    expect(r.out).not.toContain("gate local-pass check:");
+    expect(refs(dest)).toBe("");
+  });
+  const other = (): Repo => {
+    const repo = make();
+    repo.commit({ "x.txt": "x\n" }, "x");
+    return repo;
+  };
+});

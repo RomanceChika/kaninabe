@@ -1,0 +1,82 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { chainFactsSchema, factsSchema } from "../../facts.ts";
+import type { ChainFacts } from "../../facts.ts";
+import { reviewRecord, pushRules } from "../../review-record.ts";
+import type { Roles } from "../../review-record.ts";
+import { FINDING, H, basisA, briefA, briefB, diffA, facts, fullA, fullB, green, intentB, plain, rd, rec } from "../../__tests__/support.ts";
+import type { Raw } from "../../__tests__/support.ts";
+
+const FIXTURES = new URL("../../../fixtures/", import.meta.url);
+
+const GOOD: Roles = {
+  implementer: { service: "service-one", model: "model-one" },
+  "reviewer-a": { service: "service-one", model: "model-two" },
+  "reviewer-b": { service: "service-two", model: "model-three" },
+};
+/** Roles that make `binding-model` and `binding-service` red. */
+const SAME: Roles = {
+  implementer: { service: "service-one", model: "model-one" },
+  "reviewer-a": { service: "service-one", model: "model-one" },
+  "reviewer-b": { service: "service-one", model: "model-one" },
+};
+const KEPT_OUT = (f: { rule: string; path: string }): boolean => ["answer", "binding-model", "binding-service"].includes(f.rule) || f.path === "reviewer-b";
+
+/** The equality of 4.6: `pushRules(f)` is `reviewRecord(f, roles)` without these findings, order kept. */
+const holds = (given: unknown): void => {
+  const parsed = factsSchema.parse(given);
+  const { repository: _repository, pr: _pr, ...chain } = parsed;
+  void _repository;
+  void _pr;
+  for (const roles of [GOOD, SAME]) {
+    expect(pushRules(chain)).toEqual(reviewRecord(parsed, roles).filter((f) => !KEPT_OUT(f)));
+  }
+};
+
+describe("pushRules: the findings a head must be free of before a push (ST-26, 4.6)", () => {
+  const folders = readdirSync(FIXTURES).filter((name) => name.startsWith("record-"));
+  it("there are the nine fixture folders of review-record", () => expect(folders).toHaveLength(9));
+  for (const name of folders) {
+    it(`equals review-record without the rules answer, binding-model, binding-service and the reviewer-b findings: ${name}`, () => {
+      holds(JSON.parse(readFileSync(new URL(`${name}/input.json`, FIXTURES), "utf8")));
+    });
+  }
+
+  const cases: [string, Raw][] = [
+    ["green", plain(green())],
+    ["no rounds", plain([])],
+    ["no full round of reviewer-a", plain([briefA(), briefB(), basisA(H(1)), fullB(H(2), 10), intentB(H(2), 11)])],
+    ["no round of reviewer-b", plain([briefA(), basisA(H(1)), fullA(H(2))])],
+    ["an open diff round", plain([briefA(), briefB(), basisA(H(1)), diffA(H(2), H(1), FINDING)])],
+    ["a diff round of an illegal range", plain([briefA(), briefB(), basisA(H(1)), diffA(H(1), H(2)), fullA(H(2))])],
+    ["a finding of the full round of reviewer-b", plain([...green().slice(0, 4), fullB(H(2), 10, FINDING), intentB(H(2), 11)])],
+    ["an answer of another repository", plain([briefA(), briefB(), basisA(H(1)), fullA(H(2)), rd("full", "reviewer-b", { commit: H(2), answer: "https://github.com/other/name/pull/80#issuecomment-10" })])],
+    ["answers out of order", plain([briefA(), briefB(), basisA(H(1)), fullA(H(2)), fullB(H(2), 12), intentB(H(2), 11)])],
+    ["no unit", plain(green(), { header: { unit: undefined } })],
+    ["a record that is malformed", plain("not json")],
+    ["no record file", facts([{ paths: ["src/a.ts"], record: null }, { paths: ["src/b.ts"], record: null }], { recordPath: undefined, records: [], brief: null })],
+    ["the brief file missing", plain(green(), { over: { brief: null } })],
+    ["a rewritten round", facts([
+      { paths: ["tools/gate/src/c1.ts", "records/ST-99.json"], record: rec([briefA(), briefB()]) },
+      { paths: ["records/ST-99.json"], record: rec([briefB(), briefA()]) },
+    ])],
+  ];
+  for (const [name, given] of cases) it(`equals the filtered findings of review-record: ${name}`, () => holds(given));
+
+  it("the chain facts are the facts without the repository and the number of the PR, and the schema refuses the keys of the PR", () => {
+    const { repository: _r, pr: _p, ...chain } = factsSchema.parse(plain(green()));
+    void _r;
+    void _p;
+    expect(chainFactsSchema.parse(chain)).toEqual(chain as ChainFacts);
+    expect(chainFactsSchema.safeParse(plain(green())).success).toBe(false);
+  });
+
+  it("never reads the repository, the number or the bindings: the same findings for any value of them", () => {
+    const parsed = factsSchema.parse(plain(green()));
+    const { repository: _r, pr: _p, ...chain } = parsed;
+    void _r;
+    void _p;
+    expect(pushRules(chain)).toEqual(pushRules({ ...chain }));
+    expect(pushRules(chain)).toEqual([]);
+  });
+});

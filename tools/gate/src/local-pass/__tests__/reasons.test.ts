@@ -17,6 +17,7 @@ const EXACT: Record<Key, string> = {
   gitDir: "the git directory cannot be read or written",
   otherGitDir: "the push names another git directory than this work tree's",
   otherWorkTree: "the push names another work tree than this one",
+  logWrite: "the log of a row cannot be written",
 };
 
 const make = repos();
@@ -63,6 +64,13 @@ const CASES: Record<Key, () => { code: number; out: string[] }> = {
     const head = repo.commit(BASE_FILES, "base");
     const c = capture();
     return { code: check(head, "/nonexistent/git", repo.dir, OK, localOf(repo), c.io), out: c.out };
+  },
+  logWrite: () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    repo.commit({ ".build": "a file where the folder of the logs should be\n" }, "pr");
+    const c = capture();
+    return { code: run(base, OK, localOf(repo), c.io), out: c.out };
   },
   otherWorkTree: () => {
     const repo = make();

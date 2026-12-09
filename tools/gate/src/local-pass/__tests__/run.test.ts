@@ -230,6 +230,55 @@ describe("gate local-pass run: the stops before the rows (4.4 steps 1 to 6)", ()
   });
 });
 
+describe("gate local-pass run: a log that cannot be written stops the run (4.2, 4.3)", () => {
+  const STOP = reasonLine(LOCAL_REASONS.logWrite);
+  const boom = (): never => { throw new Error(`denied ${MARKER}`); };
+  const many = (n: number): Record<string, string> => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p/${i}.txt`, `${i}\n`]));
+  const frozen = row("frozen", `console.log(process.argv.length-1)`);
+  const first = (): Row => row("first");
+  const ends = (r: { code: number; out: string[] }, before: string[]): void => {
+    expect(r.out).toEqual([...before, STOP]);
+    expect(r.code).toBe(2);
+  };
+
+  it("fake: start throws for the log of a row after a green row: no line for it, no later row, no record", () => {
+    const { repo, base } = small();
+    const real = localOf(repo);
+    const later = mark("later");
+    const r = go(repo, base, [first(), row("bad"), later], { ...real, start: (argv, log, append) => (log.endsWith("bad.log") ? boom() : real.start(argv, log, append)) });
+    ends(r, ["first: green"]);
+    expect(existsSync(path.join(repo.dir, ".build/marks"))).toBe(false);
+    expect(recordIn(repo)).toEqual([]);
+    expect(r.out.join("\n")).not.toContain(MARKER);
+  });
+  it("fake: emptyLog throws for frozen with no path, after a green row", () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    repo.commit({}, "pr");
+    const real = localOf(repo);
+    const r = go(repo, base, [first(), frozen], { ...real, emptyLog: boom });
+    ends(r, ["first: green"]);
+    expect(recordIn(repo)).toEqual([]);
+  });
+  it("fake: start throws for the second call of frozen, one call was made, after a green row", () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    repo.commit(many(1001), "pr");
+    const real = localOf(repo);
+    let calls = 0;
+    const r = go(repo, base, [first(), frozen], { ...real, start: (argv, log, append) => (log.endsWith("frozen.log") && ++calls === 2 ? boom() : real.start(argv, log, append)) });
+    ends(r, ["first: green"]);
+    expect(calls).toBe(2);
+    expect(logOf(repo, "frozen")).toBe("1000\n");
+    expect(recordIn(repo)).toEqual([]);
+  });
+  it("a file committed at the path .build makes the folder of the logs impossible, with the real Local", () => {
+    const { repo, base } = small({ ".build": "a file\n" });
+    ends(go(repo, base, [first()]), []);
+    expect(recordIn(repo)).toEqual([]);
+  });
+});
+
 describe("gate local-pass run: failures that need a fake (each name says which)", () => {
   it("fake: the old record cannot be removed", () => {
     const { repo, base } = small();

@@ -16,7 +16,7 @@ const shaOf = (text: string): string => (SHA.test(text) ? text : stop(REASONS.gi
 /** The shas, one per line, that a call printed (none when it printed nothing). */
 const shasOf = (bytes: Buffer): string[] => (bytes.length === 0 ? [] : linesOf(bytes, bytes.toString("utf8").split("\n").length - 1).map(shaOf));
 
-const isCommit = (sys: Sys, sha: string): boolean => {
+export const isCommit = (sys: Sys, sha: string): boolean => {
   const verify = gitAs(sys, ["rev-parse", "--verify", "--end-of-options", `${sha}^{commit}`], [0, 128]);
   const kind = gitAs(sys, ["cat-file", "-t", sha], [0, 128]);
   return verify.stdout.toString() === `${sha}\n` && kind.stdout.toString() === "commit\n";

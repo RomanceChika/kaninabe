@@ -1,4 +1,4 @@
-import type { Facts } from "./facts.ts";
+import type { ChainFacts } from "./facts.ts";
 import { recordSchema } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 
@@ -7,7 +7,7 @@ type Version = RecordFile | "malformed" | null;
 
 /** The record over the commits of one PR (brief S0-2b1, 4.3). */
 export interface Chain {
-  readonly facts: Facts;
+  readonly facts: ChainFacts;
   readonly versions: readonly Version[];
   /** Each commit with its version. */
   readonly entries: readonly { readonly sha: string; readonly version: Version }[];
@@ -38,7 +38,7 @@ const setsHeader = (versions: readonly Version[], index: number): boolean => {
   return previous === undefined || !sameHeader(previous, own);
 };
 
-export const chainOf = (facts: Facts): Chain => {
+export const chainOf = (facts: ChainFacts): Chain => {
   const entries = facts.commits.map((commit) => ({ sha: commit.sha, version: versionOf(commit.record) }));
   const versions = entries.map((entry) => entry.version);
   const recordOnly = facts.commits.map(

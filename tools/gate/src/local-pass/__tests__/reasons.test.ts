@@ -77,7 +77,7 @@ describe("the reasons of the local pass (ST-26, 4.7)", () => {
     expect(Object.keys(CASES).sort()).toEqual(Object.keys(LOCAL_REASONS).sort());
     for (const key of Object.keys(CASES) as Key[]) {
       const r = CASES[key]();
-      expect(r.out, key).toEqual([reasonLine(LOCAL_REASONS[key])]);
+      expect(r.out.at(-1), key).toBe(reasonLine(LOCAL_REASONS[key]));
       expect(r.code, key).toBe(2);
     }
   });

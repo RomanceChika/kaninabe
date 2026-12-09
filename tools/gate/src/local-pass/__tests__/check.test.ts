@@ -4,10 +4,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { basisA, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
-import { check } from "../check.ts";
+import { check, checkedChainFacts } from "../check.ts";
 import type { Local } from "../local.ts";
 import { LOCAL_REASONS } from "../reasons.ts";
 import { run } from "../run.ts";
+import { ROWS } from "../rows.ts";
 import type { Row } from "../rows.ts";
 import {
   BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, BRIEF_TEXT, OK, RECORD_FILE, addExternalRounds, addInternalRound, capture, expectedKey, greenPr, localOf, placeOf,
@@ -182,7 +183,14 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
   ): { repo: Repo; head: string } => flowWith(rounds, header, first, extra);
   const ok = (pr: Pr): Record<string, unknown>[] => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)];
   it("record-count", () => {
-    const { repo, head } = withRounds(ok, {}, BRIEF_ROUNDS, { "records/ST-98.json": "{}\n" });
+    // a commit that touches another file of records/ is a finding even when a later commit puts it back
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", "records/ST-98.json": "{}\n" }, "implementation and a foreign record");
+    const c3 = repo.commit({ "records/ST-98.json": null }, "back");
+    expect(runIn(repo, base)).toBe(0);
+    const head = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(c1), fullA(c3)]) }, "record");
     only(checkIn(repo, head), "record-count");
   });
   it("record-name", () => {
@@ -249,6 +257,12 @@ describe("gate local-pass check: what is not kept is green although review-recor
   });
 });
 
+describe("gate local-pass check: facts that do not fit their schema", () => {
+  it("are a defect of collect: stops with the reason for an invalid output", () => {
+    expect(() => checkedChainFacts({ head: 1 })).toThrow("collect produced an invalid output");
+  });
+});
+
 describe("gate local-pass check: one checkout (step 0), with real git", () => {
   const other = (): Repo => {
     const repo = make();
@@ -310,6 +324,7 @@ describe("gate local-pass check: the real command line started by a real git pus
   const ENV = { PATH: process.env.PATH ?? "", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", LC_ALL: "C" };
   const setup = (): { repo: Repo; dest: string; head: string } => {
     const { repo, head } = flow();
+    edit(repo, head, (v) => ({ ...v, checks: ROWS.map((r) => r.id) })); // the real command line holds the real list; running it here would run the whole suite
     const dest = path.join(repo.root, "dest.git");
     spawnSync("git", ["init", "-q", "--bare", dest], { env: ENV });
     const hook = path.join(repo.gitDir, "hooks", "pre-push");
@@ -340,7 +355,10 @@ describe("gate local-pass check: the real command line started by a real git pus
     repo.git("worktree", "add", "-q", "-b", "wt", path.join(repo.root, "linked"), head);
     const linked = path.join(repo.root, "linked");
     expect(run(pr.base, OK, localOf({ ...repo, dir: linked }), capture().io)).toBe(0);
+    const linkedKey = expectedKey(repo, head);
     const gitDir = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: linked, env: ENV, encoding: "utf8" }).stdout.trim();
+    const linkedFile = path.join(gitDir, "kaninabe", "local-pass", `${linkedKey}.json`);
+    writeFileSync(linkedFile, readFileSync(linkedFile, "utf8").replace('["one"]', JSON.stringify(ROWS.map((r) => r.id))).replace(/"checks": \[[^\]]*\]/, `"checks": ${JSON.stringify(ROWS.map((r) => r.id))}`));
     const hook = path.join(repo.gitDir, "hooks", "pre-push");
     mkdirSync(path.dirname(hook), { recursive: true });
     writeFileSync(hook, `#!/bin/sh\nset -eu\nhere=${JSON.stringify(HOOKS)}\ncat >/dev/null\nhead=$(git rev-parse HEAD)\nrefuse() { echo "pre-push: $*" >&2; exit 1; }\n${fiveLines()}\n`);

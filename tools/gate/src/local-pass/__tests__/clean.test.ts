@@ -45,6 +45,10 @@ describe("the readings of a clean work tree: what passes (ST-26, 4.4)", () => {
   it("a tracked root .gitignore hiding a folder", () =>
     passes(attempt({}, (repo) => write(repo, "cache/a.txt"), { ...BASE_FILES, ".gitignore": ".build/\ncache/\n" })));
   it("an empty folder", () => passes(attempt({}, (repo) => mkdirSync(at(repo, "empty")))));
+  it("a file at the root hidden by the committed root .gitignore", () =>
+    passes(attempt({}, (repo) => write(repo, "hidden.txt"), { ...BASE_FILES, ".gitignore": ".build/\nhidden.txt\n" })));
+  it("a file in a folder below the one of the tracked .gitignore that hides it", () =>
+    passes(attempt({ "sub/.gitignore": "*.out\n" }, (repo) => write(repo, "sub/deeper/x.out"))));
 });
 
 describe("the readings of a clean work tree: what is refused", () => {
@@ -120,6 +124,13 @@ describe("the statuses of the git calls of a to c (fake: each name says which ca
   it("fake: status that ends with another status fails the reading", () => refused(attempt({}, () => undefined, BASE_FILES, (l) => sys(l, pickStatus, status(1)))));
   it("fake: ls-files -v with a field that is not of the form <letter> <path>", () => refused(attempt({}, () => undefined, BASE_FILES, (l) => sys(l, pickLsV, status(0, "Hx\0")))));
   it("fake: ls-files -v with a field of an empty path", () => refused(attempt({}, () => undefined, BASE_FILES, (l) => sys(l, pickLsV, status(0, "H \0")))));
+  it("fake: ls-files -v whose last field is not ended by a NUL", () => refused(attempt({}, () => undefined, BASE_FILES, (l) => sys(l, pickLsV, status(0, "H a")))));
+  it("fake: ls-files -o -i whose last field is not ended by a NUL", () =>
+    refused(attempt({}, () => undefined, BASE_FILES, (l) => sys(l, (a) => a.includes("-o") && a.includes("-i"), status(0, "a.txt")))));
+  it("fake: check-ignore that ends with a status other than 0", () =>
+    refused(attempt({ "sub/.gitignore": "*.out\n" }, (repo) => write(repo, "sub/a.out"), BASE_FILES, (l) => sys(l, (a) => a.includes("check-ignore"), status(1)))));
+  it("fake: check-ignore whose output is not ended by a NUL", () =>
+    refused(attempt({ "sub/.gitignore": "*.out\n" }, (repo) => write(repo, "sub/a.out"), BASE_FILES, (l) => sys(l, (a) => a.includes("check-ignore"), status(0, "sub/.gitignore\0")))));
   it("fake: ls-files -o -i that ends with a status other than 0", () =>
     refused(attempt({}, () => undefined, BASE_FILES, (l) => sys(l, (a) => a.includes("-o") && a.includes("-i"), status(2)))));
 });

@@ -377,8 +377,10 @@ describe("gate local-pass run: one run at a time in a work tree (ST-26a, 4.4 ste
   });
   it("an output that throws for the last line of a green run does not leave the lock; the record is written before", () => {
     const { repo, base, head } = small();
-    const io = { read: () => undefined, out: (line: string) => { if (line.startsWith("gate local-pass run:")) throw new Error("no output"); } };
+    let thrown = false;
+    const io = { read: () => undefined, out: (line: string) => { if (line.startsWith("gate local-pass run:")) { thrown = true; throw new Error("no output"); } } };
     run(base, OK, localOf(repo), io);
+    expect(thrown).toBe(true);
     expect(recordIn(repo)).toEqual([`${expectedKey(repo, head)}.json`]);
   });
   it("fake: the lock cannot be created: stops with the reason of the git directory and removes nothing", () => {

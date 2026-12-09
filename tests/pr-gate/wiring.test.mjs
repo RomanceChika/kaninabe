@@ -575,6 +575,7 @@ describe('pr-gate.yml: wiring', () => {
       const seen = [
         ['a second line with git', '/usr/bin/git archive -o "$h.tar" "$HEAD_SHA"', /word git is on 2 lines/],
         ['git inside a quote', 'x="git" y', /word git is on 2 lines/],
+        ['a second fetch', 'git fetch origin "$HEAD_SHA"', /word git is on 2 lines/],
         ['tar', 'tar -x -f "$h.tar" -C "$h"', /must not be here/],
         ['bash', 'bash "$h/run-me.sh"', /must not be here/],
         ['source', 'source "$h/run-me.sh"', /must not be here/],
@@ -590,12 +591,17 @@ describe('pr-gate.yml: wiring', () => {
         assert.ok(problems.some((p) => re.test(p)), `${what}: ${problems.join(' // ')}`);
       }
     });
-    it('a call of an old record check put back as one more line of the scan step is seen, with its line', () => {
+    it('the old review call put back as one more line of the scan step is seen, with its line', () => {
       const scan = (list) => list.find((s) => (s.run ?? '').includes('scripts/scan-pr-text.sh'));
-      for (const line of ['sh scripts/check-review-record.sh "$body" "$HEAD_SHA"', 'sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?']) {
-        const problems = runClosureProblems(mutatedList((list) => { const r = scan(list); r.run = `${r.run}${line}\n`; }));
-        assert.ok(problems.includes(`a call of an old record check: ${line}`), problems.join(' // '));
-      }
+      const line = 'sh scripts/check-review-record.sh "$body" "$HEAD_SHA"';
+      const problems = runClosureProblems(mutatedList((list) => { const r = scan(list); r.run = `${r.run}${line}\n`; }));
+      assert.ok(problems.includes(`a call of an old record check: ${line}`), problems.join(' // '));
+    });
+    it('the old basis call put back as one more line of the scan step is seen, with its line', () => {
+      const scan = (list) => list.find((s) => (s.run ?? '').includes('scripts/scan-pr-text.sh'));
+      const line = 'sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?';
+      const problems = runClosureProblems(mutatedList((list) => { const r = scan(list); r.run = `${r.run}${line}\n`; }));
+      assert.ok(problems.includes(`a call of an old record check: ${line}`), problems.join(' // '));
     });
   });
 
@@ -1675,6 +1681,11 @@ describe('pr-gate.yml: step C with the real gate, on a fixture base', () => {
     assert.equal(r.status, 0, r.out);
     assert.ok(said(r).includes('gate judge: green'), r.out);
     assert.ok(PASSED.test(r.out), r.out);
+  });
+  it('the same branch with the fetch step and step C alone: exit 0 and the green line', () => {
+    const r = judge(real().heads.green);
+    assert.equal(r.status, 0, r.out);
+    assert.ok(said(r).includes('gate judge: green'), r.out);
   });
   it('the same without the last commit: red, with the ids full-round, intent-round and reviewers', () => {
     const r = judge(real().heads.open);

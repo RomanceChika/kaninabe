@@ -3,12 +3,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REASONS } from "../collect/reasons.ts";
 import type { Sys } from "../collect/sys.ts";
-import { LINE_BOTH, LINE_NO_RECORD, MARKER, attempt, repos, run } from "../collect/__tests__/repo.ts";
+import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, attempt, repos, run } from "../collect/__tests__/repo.ts";
 import { verdictOf } from "../judge.ts";
 import type { Collected, Outcomes, Step } from "../judge.ts";
 import type { Io } from "../main.ts";
 import { main } from "../main.ts";
-import { RECORD, judged, pr, tables } from "./judge-repo.ts";
+import { judged, pr, tables } from "./judge-repo.ts";
 
 const make = repos();
 
@@ -50,6 +50,11 @@ describe("the verdict of a run (brief S0-2b4a, 4.6)", () => {
     expect(verdictOf(outcome("facts", { "review-record": "red", freeze: "not-run", "pr-scope": "not-run" }))).toEqual(RED);
   });
 
+  it("a gate that was not run beside no finding is never green (the function does not assume the scope gates ran)", () => {
+    expect(verdictOf(outcome("facts-and-scope", { freeze: "not-run" }))).toEqual(COULD_NOT);
+    expect(verdictOf(outcome("facts", { "review-record": "not-run" }))).toEqual(COULD_NOT);
+  });
+
   it("row 5: every gate ran and earned nothing is green", () => {
     expect(verdictOf(outcome("facts-and-scope"))).toEqual(GREEN);
   });
@@ -75,6 +80,24 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     const [base, head] = pr(repo, { without: "intent" });
     const a = judged(repo, base, head);
     expect(a.out).toEqual([LINE_BOTH, expect.stringMatching(/^intent-round reviewer-b: /), "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: green", "gate judge: red"]);
+    expect(a.code).toBe(1);
+  });
+
+  it("is red with a full round missing and the scope gates green, for a module PR (no reviewer lines are asked)", () => {
+    const repo = make();
+    tables(repo);
+    const [base, head] = pr(repo, { module: true, without: "full-a" });
+    const a = judged(repo, base, head);
+    expect(a.out).toEqual([
+      LINE_BOTH,
+      expect.stringMatching(/^full-round reviewer-a: /),
+      expect.stringMatching(/^unit-missing \(record\): /),
+      "gate review-record: 2 finding(s)",
+      "gate basis: green",
+      "gate freeze: green",
+      "gate pr-scope: green",
+      "gate judge: red",
+    ]);
     expect(a.code).toBe(1);
   });
 

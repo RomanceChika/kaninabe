@@ -1,9 +1,6 @@
-import { writeFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
-import { REPOSITORY, repos } from "../collect/__tests__/repo.ts";
-import { pr, tables } from "./judge-repo.ts";
+import { repos } from "../collect/__tests__/repo.ts";
+import { pr, tables, writeRequest } from "./judge-repo.ts";
 
 const argv = process.argv;
 
@@ -43,8 +40,7 @@ describe("cli", () => {
     const make = repos();
     const lines: string[] = [];
     const judgeIn = async (repo: ReturnType<typeof make>, base: string, head: string): Promise<void> => {
-      writeFileSync(path.join(repo.dir, "request.json"), JSON.stringify({ base, head, repository: REPOSITORY, pr: 7, out: path.join(repo.outs, "out") }));
-      writeFileSync(path.join(repo.dir, "architecture.json"), readRoot("architecture.json"));
+      writeRequest(repo, base, head);
       lines.length = 0;
       vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
         lines.push(String(chunk).trimEnd());

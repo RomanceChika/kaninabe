@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, chmodSync 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { basisA, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
+import { REPO, basisA, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
 import { chainFactsOf } from "../../collect/facts.ts";
 import { history } from "../../collect/history.ts";
 import { factsSchema } from "../../facts.ts";
@@ -306,11 +306,11 @@ describe("gate local-pass check: what is not kept is green although review-recor
     "reviewer-a": { service: "s", model: "m" },
     "reviewer-b": { service: "s", model: "m" },
   };
-  /** The rule ids of `gate review-record` on the facts of this PR (identity of a PR and the same service and model for all three roles added). */
+  /** The rule ids of `gate review-record` on the facts of this PR (the identity of the PR that the answer links of the fixtures name, and the same service and model for all three roles added). */
   const reviewRed = (repo: Repo, base: string, head: string): string[] => {
     const sys = localOf(repo).sys;
     const made = chainFactsOf(sys, { base, head }, history(sys, base, head));
-    const facts = factsSchema.parse({ ...made.facts, repository: "o/r", pr: 1 });
+    const facts = factsSchema.parse({ ...made.facts, repository: REPO, pr: 80 });
     return reviewRecord(facts, SAME).map((f) => f.rule);
   };
   /** The case: `check` is green and `gate review-record` has this rule among its findings. */

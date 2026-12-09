@@ -71,18 +71,20 @@ const rowsOf = (rows: readonly Row[], paths: readonly string[], head: string, me
  */
 export const run = (base: string, rows: readonly Row[], local: Local, io: Io): number => {
   let held: string | undefined;
-  const code = guarded(io, () => {
-    const { sys } = local;
-    topLevel(sys);
-    const head = headOf(local);
-    const past = history(sys, base, head);
-    const paths = changedPaths(sys, pathReader(), past.mergeBase, head);
-    const key = keyOfHead(sys, head);
-    const lock = takeLock(local) ?? stop(LOCAL_REASONS.running);
-    removeRecord(local, key);
-    held = lock;
-    return rowsOf(rows, paths, head, past.mergeBase, key, local, io);
-  });
-  if (held !== undefined) dropLock(local, held);
-  return code;
+  try {
+    return guarded(io, () => {
+      const { sys } = local;
+      topLevel(sys);
+      const head = headOf(local);
+      const past = history(sys, base, head);
+      const paths = changedPaths(sys, pathReader(), past.mergeBase, head);
+      const key = keyOfHead(sys, head);
+      const lock = takeLock(local) ?? stop(LOCAL_REASONS.running);
+      removeRecord(local, key);
+      held = lock;
+      return rowsOf(rows, paths, head, past.mergeBase, key, local, io);
+    });
+  } finally {
+    if (held !== undefined) dropLock(local, held);
+  }
 };

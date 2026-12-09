@@ -2,21 +2,20 @@ name: pr-gate
 
 # What a merge writes, checked before the merge, by code the pull request cannot change:
 #   - the title and body, which become the squash commit message (scan-pr-text.sh)
-#   - the review record: Opus and Codex both said nothing more needs fixing at the current head
-#   - the basis record (scripts/check-basis-record.sh): the order basis commits first, then implementation, over the commits of the pull request
+#   - the review and the order of the commits: the record file of the pull request, read by `gate judge` (step C) in the v3 gates
 #   - the workflow guard (scripts/check-workflows.mjs): the head's workflow files, read from git as data, keep the required check
 #     names (scripts/required-contexts.tsv) and the closed list of privileged workflows (scripts/privileged-workflows.tsv); both
-#     tables are the base's own files. It needs the head's commits, which the basis step before it has fetched.
+#     tables are the base's own files. It needs the head's commits, which the fetch step before it has fetched.
 # `pull_request_target` runs this workflow and its scripts from the base branch, so a pull request cannot switch the
 # gate off by editing it. The pull request's code is never checked out or run here: only the event's title, body and
 # head sha are read, as data. A change to this file or to the scripts takes effect once it is on the base branch.
-# The basis step needs the head's commits, as data and nothing else: the checkout has the whole history of the base (its
+# The fetch step brings the head's commits, as data and nothing else: the checkout has the whole history of the base (its
 # fetch depth is zero, meaning all), and the step fetches the head commit by its sha with one `git fetch` whose output goes
-# to a file that is never printed. Nothing of the head is checked out, merged, applied or run. The scripts and the list of
-# basis paths (basis-paths.tsv) are the base's own files in the workspace, so a pull request cannot loosen the check by
-# editing them. A failed fetch, a head or base sha that is not 40 hex characters, or a script that ends with a status other
-# than 0, 1 or 2 is "could not run" (exit 2): the passed line is not printed. The step takes effect from the first pull
-# request after the one that adds it (this workflow is read from the base branch).
+# to a file that is never printed. Nothing of the head is checked out, merged, applied or run. The scripts and the tables are
+# the base's own files in the workspace, so a pull request cannot loosen the check by editing them. A failed fetch, a head
+# or base sha that is not 40 hex characters, or a script that ends with a status other than 0, 1 or 2 is "could not run"
+# (exit 2): the passed line is not printed. A change here takes effect from the first pull request after the one that makes
+# it (this workflow is read from the base branch).
 # A run is found as AGENTS.md says: event `pull_request_target`, workflow path `.github/workflows/pr-gate.yml`, and `head_sha`
 # equal to the pull request's head sha (inside the run, only GITHUB_SHA is the base branch's). What the run checked is
 # tied to it by its log: the first step prints the pull request number, and the last step, reached only when everything
@@ -25,12 +24,12 @@ name: pr-gate
 # commit (a newer base may carry newer rules) and the hash of the title and body you merge with (a missing run or line
 # is not a pass; see AGENTS.md). The hash is compared, not times: a re-run of an old run reuses that run's event, so it
 # can succeed on a body that is no longer the current one.
-# The v3 gates run beside these checks, between the basis step and the workflow guard step, until the next unit removes the old ones:
+# The v3 gates run between the fetch step and the workflow guard step:
 #   - one exact Node version (an archive whose sha256 is written in the step), named by its full path in the two steps after it
 #   - the gate's dependencies (`npm ci --ignore-scripts --prefix tools`, from the base's manifest and lockfile)
 #   - `gate judge` on a request made of validated values; the step passes only with status 0 and the last line `gate judge: green`
 # Nothing of the pull request is checked out or run by them either: the code, the tables and the lockfile are the base's own files, and
-# the head's commits are in the workspace's git only because the basis step fetched them as data.
+# the head's commits are in the workspace's git only because the fetch step fetched them as data.
 # The shell here is under the same rule as the scripts it calls (tests/pr-gate/wiring.test.mjs runs it): no pipeline, no
 # `|| true`, every status checked, and each value of the passed line is read into a variable first and validated (a number
 # is digits, a sha is 40 hex characters, the hash is 64). What cannot be read or validated prints
@@ -38,7 +37,7 @@ name: pr-gate
 # `base` is the commit whose workflow and scripts this run used: github.sha, the base branch's tip when the run started
 # (the event's base.sha can be older), checked out explicitly.
 # The trailing signature block (the one exact block that a writing service appends to a description and that the author cannot
-# switch off) is set aside by the step after the fork step: the scan, the review record and the basis record read the title and
+# switch off) is set aside by the step after the fork step: the scan and the check of invisible characters read the title and
 # body without it, as files made from the event. The description is not edited and this workflow has no write permission: the
 # block stays visible in the description. The passed line's hash stays over the title and body AS STORED (the file `pr-text`), so
 # AGENTS.md's merge procedure still compares the hash of the title and body it reads from the REST API; only after that
@@ -82,8 +81,8 @@ jobs:
       # scripts/strip-pr-signature.sh). The description is NOT edited and no write permission is asked for: this step only makes
       # two files from the event, as data. `pr-text` is the title and body as stored (the passed line's hash is over it, so the
       # merge procedure of AGENTS.md compares what it always compared). `pr-text-checked` and `pr-body` are the same without that one
-      # exact trailing block (set aside, not trusted: nothing in it is read as record); the scan, the review record and the basis
-      # record read these. The same line anywhere else, a variant spelling, another address or a second block stays in the checked
+      # exact trailing block (set aside, not trusted); the scan and the check of invisible characters read `pr-text-checked`
+      # (`pr-body` is not read by any step now). The same line anywhere else, a variant spelling, another address or a second block stays in the checked
       # text, so the scan still finds it.
       - name: Set aside the trailing signature block (the checked text is made here, the hashed text stays as stored)
         run: |
@@ -123,32 +122,32 @@ jobs:
             0|1|2) exit "$rc" ;;
             *) stop "the scan ended with status $rc" ;;
           esac
-      - name: The review record names the head commit
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # The title and body are the squash commit message, and the scan compares listed words with bytes: an invisible character inside a
+      # word would hide it while the page shows the word. The set is closed (those of scripts/check-review-record.sh, which the product's
+      # gate still runs); a carriage return that does not end a line is refused too. The message never holds a byte of the text.
+      - name: The title and body have no invisible character
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
-          body="$RUNNER_TEMP/pr-body"
-          sh scripts/check-review-record.sh "$body" "$HEAD_SHA"
-      - name: The basis record matches the commits of the pull request
+          text="$RUNNER_TEMP/pr-text-checked"
+          [ -f "$text" ] || stop "the checked text is missing"
+          rc=0
+          LC_ALL=C awk '/\342\200[\213-\217\252-\256]/ || /\342\201[\240-\244\246-\251]/ || /\357\273\277/ || /\r./ { bad = 1 } END { exit bad }' "$text" || rc=$?
+          case $rc in
+            0) ;;
+            1) echo "pr-gate: the title or body has an invisible character, or a carriage return inside a line"; exit 1 ;;
+            *) stop "cannot read the checked text" ;;
+          esac
+      # The head's commits are fetched as data for step C and for the workflow guard, by one `git fetch` of the head by its sha whose output
+      # goes to a file that is never printed. Nothing of the head is checked out, merged, applied or run.
+      - name: Fetch the head commit, as data
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
           is_hex() { case $1 in ''|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }
           is_hex "$HEAD_SHA" 40 || stop "the head sha is not 40 hex characters"
-          is_hex "$GITHUB_SHA" 40 || stop "the base sha is not 40 hex characters"
-          body="$RUNNER_TEMP/pr-body"
-          n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"
-          case $n in ''|*[!0-9]*) stop "the pull request number is not a number" ;; esac
           fetchlog="$RUNNER_TEMP/fetch-log"
           git fetch --no-tags --no-recurse-submodules origin "$HEAD_SHA" > "$fetchlog" 2>&1 || stop "cannot fetch the head commit"
-          rc=0
-          sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?
-          case $rc in
-            0|1|2) exit "$rc" ;;
-            *) stop "the basis check ended with status $rc" ;;
-          esac
       # Node for the v3 gates: one exact version, downloaded as an archive whose sha256 is written below and compared as bytes, through
       # files, before anything is unpacked. The output of curl and tar goes to files that are never printed. Node is not put on the path
       # for later steps (the runner files stay unnamed in every run block): the next two steps name it by its full path.
@@ -164,7 +163,7 @@ jobs:
           cmp -s "$archive.want" "$archive.sum" || stop "the Node archive does not have the pinned sha256"
           mkdir "$dir" || stop "cannot make the Node directory"
           tar -xJf "$archive" -C "$dir" --strip-components=1 > "$log" 2>&1 || stop "cannot unpack Node"
-      # The dependencies of the v3 gates: the manifest and lockfile of the checkout only (the base's own in the protected run, the merge commit's in the trial job of ci.yml), and no script of any package. The output of npm goes to a
+      # The dependencies of the v3 gates: the manifest and lockfile of the checkout only (the base's own), and no script of any package. The output of npm goes to a
       # file that is never printed.
       - name: The dependencies of the v3 gates (the lockfile, no script of any package)
         run: |
@@ -172,7 +171,7 @@ jobs:
           umask 077
           node="$RUNNER_TEMP/gate-node/bin"; log="$RUNNER_TEMP/gate-install-log"
           PATH="$node:$PATH" "$node/npm" ci --ignore-scripts --prefix tools > "$log" 2>&1 || stop "cannot install the dependencies of the gate"
-      # The v3 gates judge the pull request: `gate judge` of the checkout's own code (the base's in the protected run, the merge commit's in the trial job of ci.yml) on a request made of validated values. The step passes only
+      # The v3 gates judge the pull request: `gate judge` of the checkout's own code (the base's) on a request made of validated values. The step passes only
       # with status 0 and the last line `gate judge: green`; everything else is red (status 1 and the red line) or "could not run". What
       # reaches the log of its output is made safe here: every byte but a line feed and the printable ASCII is `?`, every `##[` gets a
       # blank, every line is printed behind `gate> `, and the error stream is never printed. The base sha comes in through BASE_SHA.

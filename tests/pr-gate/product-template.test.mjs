@@ -34,9 +34,6 @@ const parse = (text) => parseYaml(text, READER);
 const FW_TEXT = readFileSync(path.join(repoRoot, FRAMEWORK_GATE_PATH), 'utf8');
 const FW = parseYaml(FW_TEXT, FRAMEWORK_READER);
 const FW_STEPS = FW.jobs.gate.steps;
-/** The three steps of the v3 gates that the framework gate has and a product template has not: they hold curl, tar and node, which the closed shape of a template refuses on every line. */
-const V3_MARKS = ['gate-node.tar.xz', '/npm" ci', 'cli.ts judge'];
-const isV3Step = (s) => V3_MARKS.some((m) => (s.run ?? '').includes(m));
 
 /** The template, read once. A missing or unreadable template is not a crash of the file: every test that needs it fails with the same reason. */
 const T = (() => {
@@ -320,15 +317,15 @@ describe('the product template: wiring', () => {
 // ---- drift guard against the framework's gate ----
 
 /**
- * What "equal" means. The steps that a product must run exactly as the framework does are the name step, the fork step, the review
- * step and the tie step. Two such steps are equal when they have the same `name`, the same `env` (both none, or the same map) and the
+ * What "equal" means. The steps that a product must run exactly as the framework does are the name step, the fork step and the tie
+ * step (the framework's gate has no review step any more). Two such steps are equal when they have the same `name`, the same `env` (both none, or the same map) and the
  * same `run` text once `sh kaninabe/scripts/` in the template is read as `sh scripts/`. Comments are not part of a step. The
  * checkout, the scan step (no word list) and the basis step (the head commit is proved, not fetched) differ by design: they are
  * not compared here, each is pinned on its own.
  */
 function driftProblems(templateSteps, frameworkSteps) {
   const out = [];
-  const kinds = STEP_KINDS.filter(([what]) => ['name the pull request', 'fork', 'review', 'tie'].includes(what));
+  const kinds = STEP_KINDS.filter(([what]) => ['name the pull request', 'fork', 'tie'].includes(what));
   for (const [what, is] of kinds) {
     const a = templateSteps.filter((s) => is(s));
     const b = frameworkSteps.filter((s) => is(s));
@@ -341,7 +338,7 @@ function driftProblems(templateSteps, frameworkSteps) {
 }
 
 describe('the product template: the steps it shares with the framework gate do not drift', () => {
-  it('has the name, fork, review and tie steps equal to the framework gate\'s, apart from the kaninabe/ prefix of a script call', () => {
+  it('has the name, fork and tie steps equal to the framework gate\'s, apart from the kaninabe/ prefix of a script call', () => {
     assert.deepEqual(driftProblems(need().steps, FW_STEPS), []);
   });
 
@@ -354,9 +351,6 @@ describe('the product template: the steps it shares with the framework gate do n
     edit('the fork step: the message', (c) => { const s = find(c, /head\.repo/); s.run = s.run.replace('is not gated here', 'is gated here'); });
     edit('the fork step: the exit', (c) => { const s = find(c, /head\.repo/); s.run = s.run.replace('exit 1; }', 'exit 0; }'); });
     edit('the name step: the first line', (c) => { const s = find(c, /pr-gate: pr /); s.run = s.run.replace('echo "pr-gate: pr $n"', 'echo "pr $n"'); });
-    edit('the review step: the call', (c) => { const s = find(c, /check-review-record\.sh/); s.run = s.run.replace('"$body" "$HEAD_SHA"', '"$body"'); });
-    edit('the review step: its name', (c) => { find(c, /check-review-record\.sh/).name = 'Review'; });
-    edit('the review step: an env added', (c) => { find(c, /check-review-record\.sh/).env.X = 'y'; });
     edit('the tie step: an env added', (c) => { find(c, /pr-gate: passed/).env = { HEAD_SHA: 'x' }; });
     // a framework gate that changes its own tie step is seen as well (the template must then be updated with it)
     const fw = JSON.parse(JSON.stringify(FW_STEPS));
@@ -492,15 +486,13 @@ describe('the product template: the run blocks are of the closed shape', () => {
   });
 
   it('the pinned lines themselves are inside that shape (so the checks below find a mutation, not the reference)', () => {
-    // independent of the template: the reference basis step next to the framework gate's other steps, `scripts/` read as `kaninabe/scripts/`
-    const fwSteps = FW_STEPS.map((s) => (s.run ? { ...s, run: s.run.split('sh scripts/').join('sh kaninabe/scripts/') } : s)).filter((s) => !(s.run ?? '').includes('git fetch') && !isV3Step(s));
-    const ref = withReference(fwSteps);
+    // independent of the template's text: the reference basis step next to the template's other pinned steps
+    const ref = withReference(specSteps());
     assert.deepEqual(runClosureProblems(ref), []);
   });
 
   describe('the closed shape sees a basis step that runs code of the head', () => {
-    const fwBase = () => FW_STEPS.map((s) => (s.run ? { ...s, run: s.run.split('sh scripts/').join('sh kaninabe/scripts/') } : s));
-    const base = () => withReference(fwBase().filter((s) => !(s.run ?? '').includes('git fetch') && !isV3Step(s)));
+    const base = () => withReference(specSteps());
     const four = (git) => `h=$(mktemp -d) || stop "x"\n${git} archive -o "$h.tar" "$HEAD_SHA" 2> "$h.err" || stop "x"\ntar -x -f "$h.tar" -C "$h" || stop "x"\nif [ -f "$h/run-me.sh" ]; then bash "$h/run-me.sh" > "$h.out" 2>&1 || stop "x"; fi\n`;
     const inFront = (extra) => (list) => { const b = basisOf(list); b.run = b.run.replace('rc=0\n', `${extra}rc=0\n`); };
     for (const git of ['git', '"git"', '$(command -v git)', '/usr/bin/git']) {
@@ -661,6 +653,9 @@ const SPEC_STEPS = [
     'printf \'pr-gate: passed pr %s head %s base %s text sha256 %s\\n\' "$n" "$head" "$GITHUB_SHA" "$hash"',
   ] },
 ];
+
+/** The pinned steps as steps (a `uses` step as it is, a run step with its lines as the run text): the reference list of the closed shape. */
+const specSteps = () => SPEC_STEPS.map((w) => (w.uses !== undefined ? { uses: w.uses, with: { ...w.with } } : { name: w.name, ...(w.env ? { env: { ...w.env } } : {}), run: `${w.lines.join('\n')}\n` }));
 
 /** What differs from the pinned template: the workflow name, the runner and timeout, and every step (name, env, with, code lines). */
 function pinProblems(doc) {

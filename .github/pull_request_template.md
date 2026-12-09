@@ -2,6 +2,4 @@
 
 ## 確かめたこと
 
-## Review
-- opus: 
-- codex: 
+## Procedure

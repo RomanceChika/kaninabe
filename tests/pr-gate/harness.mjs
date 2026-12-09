@@ -37,11 +37,10 @@ export const inspect = (() => {
 export const FRAMEWORK_EXPRESSIONS = ['github.sha', 'github.event.pull_request.number', 'github.event.pull_request.head.sha', 'secrets.SCAN_WORDS'];
 
 /**
- * The options of the reader for the framework's own gate: its job has 10 minutes (the three v3 steps need them). The `5` stays in the list
- * until the unit that removes the old steps, so that the files that read the gate also load on the commit that comes before the
- * workflow change; a case of wiring.test.mjs holds that the job's value is exactly 10. The default of the reader stays 5 alone.
+ * The options of the reader for the framework's own gate: its job has 10 minutes (the three v3 steps need them). Only 10 is accepted; a case of
+ * wiring.test.mjs holds that the job's value is exactly 10. The default of the reader stays 5 alone.
  */
-export const FRAMEWORK_READER = { pinned: { 'timeout-minutes': ['10', '5'] } };
+export const FRAMEWORK_READER = { pinned: { 'timeout-minutes': '10' } };
 
 // ---- a parser for the YAML subset the workflow uses ----
 

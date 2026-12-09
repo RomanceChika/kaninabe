@@ -3,7 +3,7 @@ doc_type: process
 scope: common
 norms: [PRIN-0012]
 decisions: [ADR-0022, ADR-0023]
-purpose: "変更の同じ head を、結論を見せずに 2 つの reviewer の役に並行に頼み、指摘を 1 件ずつ裁いて直し、2 つが同じ head で収束したことを PR の本文の ## Review に記録する。"
+purpose: "変更の同じ head を、結論を見せずに 2 つの reviewer の役に並行に頼み、指摘を 1 件ずつ裁いて直し、2 つが同じ head で収束したことを、関門が読む場所(PR の本文の ## Review、または記録の file)に記録する。"
 applies_when:
   - "review を頼み、指摘を裁く"
 read_first:
@@ -12,6 +12,7 @@ read_first:
   - "docs/rules/process/common/development-flow.md の「review」"
   - "docs/rules/process/common/development-flow.md の「全体の手順・流れ（概要）」"
   - "docs/rules/process/common/development-flow.md の「基準の commit の記録」"
+  - "docs/rules/process/common/development-flow.md の「framework: review の記録の file」"
   - "AGENTS.md の「push の前の関門(public)」"
 steps:
   - id: prepare
@@ -71,7 +72,7 @@ steps:
         expect: "出た sha が、2 つの役の最後の答えが見た head の sha と同じである"
   - id: record
     by: "implementer"
-    do: "2 つの役が収束した commit の sha を、PR の本文の最後の節 ## Review に書く。記録の行の名前は、いまは関門が読む - opus: と - codex: である(reviewer-a と reviewer-b の、この repository での binding の名前。関門を変える PR まで、この名前のまま)。基準の commit の記録がある PR は、基準の行をその 2 行のあとに続ける。偽りの記録を書かない。"
+    do: "関門が記録の file(records/<id>.json)を読む repository(framework)では、往復の回を、development-flow.md の「framework: review の記録の file」のとおりに、記録だけの commit で記録の file に足し、下の done_when の代わりに、そこに書かれた手元の確かめ(gate judge)を行う。関門が ## Review を読む repository(product の template)では、次のとおりにする。2 つの役が収束した commit の sha を、PR の本文の最後の節 ## Review に書く。記録の行の名前は、いまは関門が読む - opus: と - codex: である(reviewer-a と reviewer-b の binding の名前。product の関門が記録の file に移るまで、この名前のまま)。基準の commit の記録がある PR は、基準の行をその 2 行のあとに続ける。偽りの記録を書かない。"
     done_when:
       - command: "sh scripts/strip-pr-signature.sh <この repository の PR の本文を保存した file> <署名の block を除いた本文の file>"
         expect: "exit 0(block が無く、写しを書いた)か exit 1(末尾の block 1 つを除いた)。exit 2 なら止まる。pr-gate と同じく、本文の末尾に書き込みの service が足す署名の block だけを脇へ置く(development-flow.md の「review」)"

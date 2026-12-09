@@ -114,6 +114,6 @@ repository の根に置き、commit する。top level の key は、`env_prefix
 ### 台帳の決まり
 
 - slot を足す・消す・結ぶ場所を変えるときは、この台帳と、結ぶ場所の file を同じ PR で直す。
-- playbook は役の slot だけを名指し(段の `by`)、`writes: false` の役(reviewer)の actor と、mention の語を書かない(ほかの役の actor は一般の句なので、突き合わせない)。関門の記録の行の名前(`## Review` の `- opus:` と `- codex:`)は、関門を変える PR まで道具の名前のままである([known-gaps.md](../../../known-gaps.md) の 59)。
+- playbook は役の slot だけを名指し(段の `by`)、`writes: false` の役(reviewer)の actor と、mention の語を書かない(ほかの役の actor は一般の句なので、突き合わせない)。product の関門(template)が読む記録の行の名前(`## Review` の `- opus:` と `- codex:`)は、product の関門が記録の file に移るまで、道具の名前のままである(framework の関門が読む記録の file は、役の名前だけを書く)([known-gaps.md](../../../known-gaps.md) の 59)。
 - 既存の結ぶ場所(TSV・git config・環境変数・secret)は、形を変えずに行として載せる。関門が base から読む性質は、TSV のまま保つ。
 - この repository では、document の test(`tests/slot-ledger/`)がこの決まりを見る。product の側で `bindings.yaml` を確かめるコマンドは、まだ無い([known-gaps.md](../../../known-gaps.md) の 60)。

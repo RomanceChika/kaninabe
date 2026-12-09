@@ -279,6 +279,22 @@
       "role": "reviewer-b",
       "verdict": "clear",
       "brief": "e21e1e809a69d990149ae000fd9210edc18be96ebc40cfdadbc5c7860dca98cc"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "commit": "743096b4a632483a33ec970850429fde648cce7f",
+      "causes": {
+        "test-gap": 6,
+        "brief-gap": 1
+      }
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "0b0758752382203270ebae2b3186eaa212f7df43"
     }
   ]
 }

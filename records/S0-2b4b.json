@@ -1,0 +1,124 @@
+{
+  "record": 1,
+  "id": "S0-2b4b",
+  "unit": "S0-2b4b",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 3,
+        "failure-path": 1,
+        "brief-gap": 8,
+        "test-gap": 1,
+        "process": 2,
+        "rule-undecided": 1
+      },
+      "brief": "2360f43e728ff10606755632b1bc08082dd21705751b163208d6ea3bd73cc0dc"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 1,
+        "test-gap": 2,
+        "brief-gap": 3,
+        "process": 1
+      },
+      "brief": "0cedaa73953925334fad631652fd73c46150cd80fd4940207ccf124110523396"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "failure-path": 1,
+        "brief-gap": 1,
+        "process": 1
+      },
+      "brief": "e16d3f82f2811171d8f768b79e0f7089993662c2a916dbddcf29f89abc55e223"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 2,
+        "brief-gap": 2,
+        "failure-path": 1,
+        "rule-undecided": 1
+      },
+      "brief": "b2b6fdaded84f4b9fec6c32139be4124841a5bdce1740d3daa13028d67eb7f2d"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "b2b6fdaded84f4b9fec6c32139be4124841a5bdce1740d3daa13028d67eb7f2d"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 1,
+        "test-gap": 1,
+        "brief-gap": 1
+      },
+      "brief": "b6426d289b3d2354179c31ff7e3e6a736842b9a35f41183698047425d0974344"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1,
+        "brief-gap": 1
+      },
+      "brief": "15b16a9bfab2efe06e6e53c19f711b6b3d0332f027121dcbf5cad57f1b53bb94"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "b365b206e76081c24e4f14812cbd522ed26fc8acae596d114b2373e7b77dc410"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "rule-undecided": 1,
+        "brief-gap": 1
+      },
+      "brief": "c081bac35559aafe94d8d979a4d2fcf52eab4505b1d3d211c2dab86c5511fa61"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "b39a9df1b88943543f3f6b62fd7364cba0ab1bd39fa4e10fa474c8a908a03c16"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "2db925d364f5a619008300de94d7887969774424b309409e12a746577d0e1482"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "2db925d364f5a619008300de94d7887969774424b309409e12a746577d0e1482"
+    }
+  ]
+}

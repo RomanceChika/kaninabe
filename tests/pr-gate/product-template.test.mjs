@@ -22,7 +22,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { COULD_NOT, PASSED, REAL, codeLines, gitIn, hexOf, inspect, logicalLines, parseYaml, repoRoot, runJob as runJobWith, runnerFileProblems } from './harness.mjs';
+import { COULD_NOT, FRAMEWORK_READER, PASSED, REAL, codeLines, continuationProblems, gitIn, hexOf, inspect, logicalLines, parseYaml, repoRoot, runJob as runJobWith, runnerFileProblems } from './harness.mjs';
 
 const TEMPLATE_PATH = 'templates/workflows/pr-gate.product.yml';
 const FRAMEWORK_GATE_PATH = '.github/workflows/pr-gate.yml';
@@ -32,8 +32,11 @@ const READER = { expressions: EXPRESSIONS, pinned: { submodules: 'true' }, extra
 const parse = (text) => parseYaml(text, READER);
 
 const FW_TEXT = readFileSync(path.join(repoRoot, FRAMEWORK_GATE_PATH), 'utf8');
-const FW = parseYaml(FW_TEXT);
+const FW = parseYaml(FW_TEXT, FRAMEWORK_READER);
 const FW_STEPS = FW.jobs.gate.steps;
+/** The three steps of the v3 gates that the framework gate has and a product template has not: they hold curl, tar and node, which the closed shape of a template refuses on every line. */
+const V3_MARKS = ['gate-node.tar.xz', '/npm" ci', 'cli.ts judge'];
+const isV3Step = (s) => V3_MARKS.some((m) => (s.run ?? '').includes(m));
 
 /** The template, read once. A missing or unreadable template is not a crash of the file: every test that needs it fails with the same reason. */
 const T = (() => {
@@ -440,6 +443,7 @@ const BASIS_STEP = { name: 'The basis record matches the commits of the pull req
 function runClosureProblems(list) {
   const out = [];
   const rs = list.filter((s) => s.run !== undefined);
+  for (const s of rs) for (const p of continuationProblems(s.run)) out.push(`${s.name}: ${p}`);
   const basis = rs.filter((s) => s.run.includes('check-basis-record.sh'));
   if (basis.length !== 1) out.push(`${basis.length} steps run the basis check`);
   else if (JSON.stringify(codeLines(basis[0].run)) !== JSON.stringify(BASIS_STEP_LINES)) out.push('the basis step is not exactly the pinned lines');
@@ -489,14 +493,14 @@ describe('the product template: the run blocks are of the closed shape', () => {
 
   it('the pinned lines themselves are inside that shape (so the checks below find a mutation, not the reference)', () => {
     // independent of the template: the reference basis step next to the framework gate's other steps, `scripts/` read as `kaninabe/scripts/`
-    const fwSteps = FW_STEPS.map((s) => (s.run ? { ...s, run: s.run.split('sh scripts/').join('sh kaninabe/scripts/') } : s)).filter((s) => !(s.run ?? '').includes('git fetch'));
+    const fwSteps = FW_STEPS.map((s) => (s.run ? { ...s, run: s.run.split('sh scripts/').join('sh kaninabe/scripts/') } : s)).filter((s) => !(s.run ?? '').includes('git fetch') && !isV3Step(s));
     const ref = withReference(fwSteps);
     assert.deepEqual(runClosureProblems(ref), []);
   });
 
   describe('the closed shape sees a basis step that runs code of the head', () => {
     const fwBase = () => FW_STEPS.map((s) => (s.run ? { ...s, run: s.run.split('sh scripts/').join('sh kaninabe/scripts/') } : s));
-    const base = () => withReference(fwBase().filter((s) => !(s.run ?? '').includes('git fetch')));
+    const base = () => withReference(fwBase().filter((s) => !(s.run ?? '').includes('git fetch') && !isV3Step(s)));
     const four = (git) => `h=$(mktemp -d) || stop "x"\n${git} archive -o "$h.tar" "$HEAD_SHA" 2> "$h.err" || stop "x"\ntar -x -f "$h.tar" -C "$h" || stop "x"\nif [ -f "$h/run-me.sh" ]; then bash "$h/run-me.sh" > "$h.out" 2>&1 || stop "x"; fi\n`;
     const inFront = (extra) => (list) => { const b = basisOf(list); b.run = b.run.replace('rc=0\n', `${extra}rc=0\n`); };
     for (const git of ['git', '"git"', '$(command -v git)', '/usr/bin/git']) {
@@ -527,6 +531,13 @@ describe('the product template: the run blocks are of the closed shape', () => {
         b.run = edit(b.run);
         assert.ok(runClosureProblems(list).length > 0, `not seen: ${what}`);
       }
+    });
+    it('a comment line that ends with a backslash, followed by a line with a command, put into the basis step, is seen', () => {
+      const list = base();
+      assert.deepEqual(runClosureProblems(list), []);
+      const b = basisOf(list);
+      b.run = `# a comment \\\ncurl x\n${b.run}`;
+      assert.ok(runClosureProblems(list).some((p) => p.includes('ends with a backslash')), runClosureProblems(list).join(' // '));
     });
     it('the same lines in any other step are seen as well: a second git, a fetch, tar, bash, a dot command, source, another sh', () => {
       const review = (list) => list.find((s) => (s.run ?? '').includes('check-review-record.sh'));

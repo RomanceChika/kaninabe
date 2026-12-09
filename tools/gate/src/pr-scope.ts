@@ -61,7 +61,11 @@ const judgeOther = (path: string, run: Run): Judged => {
   return { found: lifted ? [] : own, rider: lifted };
 };
 
+/** A record file is judged by `gate review-record`: no scope rule, no rider and no release rule is asked for it. */
+const NOTHING: Judged = { found: [], rider: false };
+
 const judgePath = (path: string, run: Run): Judged => {
+  if (classify(path, run.context.table).class === "record") return NOTHING;
   const judged = (path === BOOK ? judgeBook(run) : undefined) ?? judgeOther(path, run);
   return judged.found.length > 0 ? judged : { ...judged, found: unreleased(path, run.input, run.context) };
 };

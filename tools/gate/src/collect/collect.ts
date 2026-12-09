@@ -73,11 +73,17 @@ const publish = (sys: Sys, parent: string, name: string, files: Readonly<Record<
   }
 };
 
+/** What a run of `collect` made: the real path of the directory it wrote, and whether `scope.json` is in it. */
+export interface Made {
+  readonly dir: string;
+  readonly scope: boolean;
+}
+
 /**
  * `gate collect <request.json>`: the PR facts from git, and the scope input when the head has a well-formed record, written into a new directory
  * (briefs S0-2b3a, 4.1, and S0-2b3b, 4.1). `architecture` reads the base's `architecture.json` as the other commands do. Any failure ends the run with a fixed reason.
  */
-export const collect = (file: string, io: Io, sys: Sys, architecture: () => Architecture): void => {
+export const collect = (file: string, io: Io, sys: Sys, architecture: () => Architecture): Made => {
   const given = readRequest(file, io);
   const table = pathTableOf(architecture());
   const place = outputPlace(sys, given.out);
@@ -92,4 +98,5 @@ export const collect = (file: string, io: Io, sys: Sys, architecture: () => Arch
   } catch {
     // the output is published; a closed standard output does not change the exit code
   }
+  return { dir: path.join(place.parent, place.name), scope: scope !== undefined };
 };

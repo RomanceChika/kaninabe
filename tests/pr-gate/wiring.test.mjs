@@ -571,7 +571,7 @@ describe('pr-gate.yml: wiring', () => {
       for (const edit of edits) assert.ok(named(mutatedList((l) => { const f = fetchOf(l); const b = f.run; f.run = edit(f.run); assert.notEqual(f.run, b); })));
     });
     it('the same lines in any other step are seen as well: a second git, a fetch, tar, bash, a dot command, source, another sh', () => {
-      const scan = (list) => list.find((s) => (s.run ?? '').includes('scripts/scan-pr-text.sh'));
+      const scan = (list) => stepNamed(list, SCAN_PIN);
       const seen = [
         ['a second line with git', '/usr/bin/git archive -o "$h.tar" "$HEAD_SHA"', /word git is on 2 lines/],
         ['git inside a quote', 'x="git" y', /word git is on 2 lines/],
@@ -592,13 +592,13 @@ describe('pr-gate.yml: wiring', () => {
       }
     });
     it('the old review call put back as one more line of the scan step is seen, with its line', () => {
-      const scan = (list) => list.find((s) => (s.run ?? '').includes('scripts/scan-pr-text.sh'));
+      const scan = (list) => stepNamed(list, SCAN_PIN);
       const line = 'sh scripts/check-review-record.sh "$body" "$HEAD_SHA"';
       const problems = runClosureProblems(mutatedList((list) => { const r = scan(list); r.run = `${r.run}${line}\n`; }));
       assert.ok(problems.includes(`a call of an old record check: ${line}`), problems.join(' // '));
     });
     it('the old basis call put back as one more line of the scan step is seen, with its line', () => {
-      const scan = (list) => list.find((s) => (s.run ?? '').includes('scripts/scan-pr-text.sh'));
+      const scan = (list) => stepNamed(list, SCAN_PIN);
       const line = 'sh scripts/check-basis-record.sh --body "$body" --head "$HEAD_SHA" --base "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --pr "$n" --list basis-paths.tsv || rc=$?';
       const problems = runClosureProblems(mutatedList((list) => { const r = scan(list); r.run = `${r.run}${line}\n`; }));
       assert.ok(problems.includes(`a call of an old record check: ${line}`), problems.join(' // '));
@@ -810,7 +810,7 @@ describe('pr-gate.yml: the run blocks, executed', () => {
     const fetchOnly = (s) => isFetch(s);
     const FIXED = 'pr-gate: could not run (cannot fetch the head commit)';
 
-    it('a good head: exit 0, git was called once with exactly these arguments, and the head commit is then in the work copy', () => {
+    it('a good head: exit 0, and git was called once with exactly these arguments', () => {
       const r = runJob({ only: fetchOnly, shims: { git: recordingGit }, ev: event({ head: HEAD }) });
       assert.equal(r.status, 0, r.out);
       assert.deepEqual(calls(r), [`fetch --no-tags --no-recurse-submodules origin ${HEAD}`]);
@@ -871,7 +871,7 @@ describe('pr-gate.yml: the run blocks, executed', () => {
   describe('the text step (the title and body have no invisible character)', () => {
     const FIXED = 'pr-gate: the title or body has an invisible character, or a carriage return inside a line';
     const textOnly = (s) => isStrip(s) || isText(s);
-    const ZW = '​';
+    const ZW = '\u200b';
     const clean = [['a plain title and body', event()], ['a body with Japanese text, a dash and CRLF line ends', event({ body: '日本語のテキスト — ダッシュ\r\n二行目\r\n' })]];
     for (const [what, ev] of clean) {
       it(`${what}: exit 0`, () => {
@@ -881,9 +881,9 @@ describe('pr-gate.yml: the run blocks, executed', () => {
     }
     const bad = [
       ['U+200B inside a word of the body', event({ body: `a qjmarker${ZW}word here\n` })],
-      ['U+202E in the body', event({ body: 'a qjmarker‮word here\n' })],
-      ['U+2060 in the body', event({ body: 'a qjmarker⁠word here\n' })],
-      ['U+FEFF at the start of the body', event({ body: '﻿qjmarker word\n' })],
+      ['U+202E in the body', event({ body: 'a qjmarker\u202eword here\n' })],
+      ['U+2060 in the body', event({ body: 'a qjmarker\u2060word here\n' })],
+      ['U+FEFF at the start of the body', event({ body: '\ufeffqjmarker word\n' })],
       ['U+200B in the title', event({ title: `qjmarker${ZW}title` })],
       ['a carriage return inside a line of the body', event({ body: 'a qjmarker\rb\nc\n' })],
     ];

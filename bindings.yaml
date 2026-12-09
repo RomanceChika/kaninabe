@@ -8,15 +8,21 @@ planner:
 implementer:
   actor: "実装を行う agent"
   request: "session"
+  service: "anthropic"
+  model: "sonnet"
 reviewer-a:
   actor: "Opus"
   request: "subagent"
   writes: false
+  service: "anthropic"
+  model: "opus"
 reviewer-b:
   actor: "Codex"
   request: "pr-comment"
   mention: "@codex @dot"
   writes: false
+  service: "openai"
+  model: "codex"
 owner:
   actor: "repository の持ち主"
   request: "chat"

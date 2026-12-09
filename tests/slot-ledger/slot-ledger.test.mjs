@@ -28,9 +28,12 @@ const READERS = new Set(['agent', 'gate', 'generator', 'scan']);
 const REQUIRED = new Set(['yes', 'no']);
 const SENSITIVITY = new Set(['public', 'private', 'secret']);
 const REQUESTS = new Set(['session', 'subagent', 'pr-comment', 'chat', 'cli']);
-const ROLE_KEYS = new Set(['actor', 'request', 'mention', 'writes']);
+const ROLE_KEYS = new Set(['actor', 'request', 'mention', 'writes', 'service', 'model']);
 const ROLE_REQUIRED = ['actor', 'request'];
 const REVIEWERS = ['reviewer-a', 'reviewer-b'];
+// The three roles that name the service and the model that takes them; the gate of the review record reads both from the base's bindings.yaml.
+const SERVED = ['implementer', 'reviewer-a', 'reviewer-b'];
+const BINDING_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 const ENV_PREFIX = /^[A-Z][A-Z0-9_]*_$/;
 // The top-level key that is not a slot: the prefix of every environment variable name the bindings refer to.
@@ -178,6 +181,11 @@ function checkBindings(bindings, rows) {
       if (v.request !== 'pr-comment' && 'mention' in v) problems.push(`role "${key}": mention is only for a pr-comment request`);
       if ('writes' in v && typeof v.writes !== 'boolean') problems.push(`role "${key}": writes must be true or false`);
       if (REVIEWERS.includes(key) && v.writes !== false) problems.push(`role "${key}": a reviewer must have writes: false`);
+      for (const k of ['service', 'model']) {
+        if (!SERVED.includes(key)) { if (k in v) problems.push(`role "${key}": ${k} is only for implementer, reviewer-a and reviewer-b`); }
+        else if (!(k in v)) problems.push(`role "${key}": ${k} is missing`);
+        else if (typeof v[k] !== 'string' || !BINDING_NAME.test(v[k])) problems.push(`role "${key}": ${k} must be a lower-case name`);
+      }
     } else if (r.sensitivity === 'public') {
       if (typeof v !== 'string') problems.push(`value "${key}" must be a double-quoted string`);
     } else if (typeof v !== 'string' || !ENV_NAME.test(v)) {
@@ -191,6 +199,11 @@ function checkBindings(bindings, rows) {
   }
   const [a, b] = REVIEWERS.map((k) => bindings[k]?.actor);
   if (typeof a === 'string' && a === b) problems.push('reviewer-a and reviewer-b must be different actors');
+  const named = (x) => typeof x === 'string' && BINDING_NAME.test(x);
+  const models = SERVED.map((k) => bindings[k]?.model);
+  if (models.every(named) && new Set(models).size !== SERVED.length) problems.push('the models of implementer, reviewer-a and reviewer-b must be three different values');
+  const [serviceOfImplementer, serviceOfB] = [bindings.implementer?.service, bindings['reviewer-b']?.service];
+  if (named(serviceOfImplementer) && named(serviceOfB) && serviceOfImplementer === serviceOfB) problems.push('reviewer-b must be on another service than implementer');
   return problems;
 }
 
@@ -342,9 +355,9 @@ describe('the checks refuse broken input', () => {
   const good = {
     env_prefix: 'APP_',
     planner: { actor: 'p', request: 'session' },
-    implementer: { actor: 'i', request: 'session' },
-    'reviewer-a': { actor: 'a', request: 'subagent', writes: false },
-    'reviewer-b': { actor: 'b', request: 'pr-comment', mention: '@b', writes: false },
+    implementer: { actor: 'i', request: 'session', service: 'svc-i', model: 'm-i' },
+    'reviewer-a': { actor: 'a', request: 'subagent', writes: false, service: 'svc-a', model: 'm-a' },
+    'reviewer-b': { actor: 'b', request: 'pr-comment', mention: '@b', writes: false, service: 'svc-b', model: 'm-b' },
     owner: { actor: 'o', request: 'chat' },
   };
   const bindingProblems = (patch, extraRows = []) => {
@@ -419,7 +432,7 @@ describe('the checks refuse broken input', () => {
 
   it('refuses a missing required role, an unknown key, and a missing or empty actor or request', () => {
     assert.match(bindingProblems((b) => { delete b.owner; }), /required role "owner" is not bound/);
-    assert.match(bindingProblems((b) => { b.owner.model = 'x'; }), /unknown key model/);
+    assert.match(bindingProblems((b) => { b.owner.kind = 'x'; }), /unknown key kind/);
     assert.match(bindingProblems((b) => { delete b.owner.request; }), /role "owner": request is missing/);
     assert.match(bindingProblems((b) => { delete b.planner.actor; }), /role "planner": actor is missing/);
     assert.match(bindingProblems((b) => { b.planner.unwritten = ['actor']; }), /unknown key unwritten/);
@@ -438,6 +451,45 @@ describe('the checks refuse broken input', () => {
     assert.match(bindingProblems((b) => { b['reviewer-a'].writes = true; }), /"reviewer-a": a reviewer must have writes: false/);
     assert.match(bindingProblems((b) => { delete b['reviewer-b'].writes; }), /"reviewer-b": a reviewer must have writes: false/);
     assert.match(bindingProblems((b) => { b['reviewer-b'].actor = 'a'; }), /must be different actors/);
+  });
+
+  it('refuses a service or a model that is missing, not a lower-case name, or on a role that does not take it (the keys of the review record gate)', () => {
+    for (const k of ['service', 'model']) {
+      assert.match(bindingProblems((b) => { delete b.implementer[k]; }), new RegExp(`role "implementer": ${k} is missing`));
+      assert.match(bindingProblems((b) => { delete b['reviewer-a'][k]; }), new RegExp(`role "reviewer-a": ${k} is missing`));
+      assert.match(bindingProblems((b) => { delete b['reviewer-b'][k]; }), new RegExp(`role "reviewer-b": ${k} is missing`));
+      for (const bad of ['Upper', '', '-x', 'a b', 'a_b', 7, true, ['a']]) {
+        const text = bindingProblems((b) => { b['reviewer-a'][k] = bad; });
+        assert.match(text, new RegExp(`role "reviewer-a": ${k} must be a lower-case name$`, 'm'));
+        assert.doesNotMatch(text, /Upper|a b|a_b/);
+      }
+      assert.equal(bindingProblems((b) => { b.implementer[k] = 'a-b.c9'; b['reviewer-a'][k] = '9x'; }), '');
+      for (const role of ['planner', 'owner']) {
+        assert.match(bindingProblems((b) => { b[role][k] = 'x'; }), new RegExp(`role "${role}": ${k} is only for implementer, reviewer-a and reviewer-b$`, 'm'));
+        assert.doesNotMatch(bindingProblems((b) => { b[role][k] = 'Secret Value'; }), /lower-case|Secret/);
+      }
+    }
+  });
+
+  it('puts the new problems of a role after its existing ones, service before model, and the rules between roles after the rule on the actors', () => {
+    const own = bindingProblems((b) => { b['reviewer-a'].writes = true; b['reviewer-a'].service = 'X'; b['reviewer-a'].model = 'Y'; });
+    const first = (text, re) => text.search(re);
+    assert.ok(first(own, /a reviewer must have writes/) < first(own, /service must be a lower-case name/) && first(own, /service must be a lower-case name/) < first(own, /model must be a lower-case name/));
+    const between = bindingProblems((b) => { b['reviewer-b'].actor = 'a'; b['reviewer-b'].model = 'm-i'; b['reviewer-b'].service = 'svc-i'; });
+    assert.ok(first(between, /must be different actors/) < first(between, /three different values/) && first(between, /three different values/) < first(between, /another service/));
+  });
+
+  it('refuses two roles with the same model, and a reviewer-b on the service of the implementer, but only when every value compared fits the form', () => {
+    assert.match(bindingProblems((b) => { b['reviewer-a'].model = 'm-i'; }), /^the models of implementer, reviewer-a and reviewer-b must be three different values$/m);
+    assert.match(bindingProblems((b) => { b['reviewer-b'].model = 'm-a'; }), /three different values/);
+    assert.match(bindingProblems((b) => { b['reviewer-b'].model = 'm-i'; }), /three different values/);
+    assert.match(bindingProblems((b) => { b['reviewer-b'].service = 'svc-i'; }), /^reviewer-b must be on another service than implementer$/m);
+    assert.equal(bindingProblems((b) => { b['reviewer-a'].service = 'svc-i'; }), '', 'reviewer-a may share the service of the implementer');
+    assert.doesNotMatch(bindingProblems((b) => { b['reviewer-a'].model = 'M-I'; b.implementer.model = 'M-I'; }), /three different/);
+    assert.doesNotMatch(bindingProblems((b) => { delete b['reviewer-a'].model; b.implementer.model = 'm-b'; }), /three different/);
+    assert.doesNotMatch(bindingProblems((b) => { b['reviewer-b'].service = 7; b.implementer.service = 7; }), /another service/);
+    assert.doesNotMatch(bindingProblems((b) => { delete b.implementer.service; b['reviewer-b'].service = 'svc-i'; }), /another service/);
+    assert.doesNotMatch(bindingProblems((b) => { delete b.implementer; }), /three different|another service/);
   });
 
   it('refuses a value of a private or secret slot in bindings.yaml unless it is the name of an environment variable', () => {

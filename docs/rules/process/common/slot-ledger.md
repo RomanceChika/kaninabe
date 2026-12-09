@@ -106,6 +106,8 @@ repository の根に置き、commit する。top level の key は、`env_prefix
   - `request`: 必須。頼み方。`session`・`subagent`・`pr-comment`・`chat`・`cli` のどれか 1 つ。
   - `mention`: `request` が `pr-comment` のときだけ書き、そのときは必須。comment に付ける mention を空白で区切って書く。
   - `writes`: 書き込むか。`reviewer-a` と `reviewer-b` では必須で `false`。
+  - `service`: `implementer`・`reviewer-a`・`reviewer-b` では必須で、ほかの役には書かない。その役を担う service の名前(小文字・数字・`.`・`-`)。`reviewer-b` の `service` は `implementer` の `service` と異なる。
+  - `model`: `implementer`・`reviewer-a`・`reviewer-b` では必須で、ほかの役には書かない。その役を担う model の名前(小文字・数字・`.`・`-`)。3 つの役の `model` は互いに異なる。関門(`gate review-record`)は base の `bindings.yaml` からこの 2 つを読む。
 - `required: yes` の役の slot は、どれも `bindings.yaml` に結ぶ。`reviewer-a` と `reviewer-b` の `actor` は異なる。
 - `private` と `secret` の slot を `bindings.yaml` に書くときは、値の代わりに、値を持つ環境変数の名前を二重引用符で囲んで書く(`^[A-Z][A-Z0-9_]*$` の形で、`env_prefix` で始まる)。
 

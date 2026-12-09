@@ -12,6 +12,7 @@ export type PathClassName =
   | "rules-doc"
   | "data"
   | "stopper"
+  | "record"
   | "frozen";
 
 export interface PathClass {
@@ -40,6 +41,7 @@ const TREES: readonly (readonly [dir: string, cls: PathClassName])[] = [
   ["docs/rules", "rules-doc"],
   ["labs", "data"],
   ["samples", "data"],
+  ["records", "record"],
 ];
 
 const BOOK = "arch/v3/interfaces.md";
@@ -49,15 +51,25 @@ const byPlace = (path: string): PathClassName | undefined => {
   return TREES.find(([dir]) => under(path, dir))?.[1];
 };
 
-/** The folder of today's gates that is on the allowlist of `gate-data.json` (so that the v3 trees can be entered in it). */
-const GATE_DIRS = ["tests/basis-paths"];
+/** The folders of the gates that v3 maintains, which are on the allowlist of `gate-data.json` (so that the v3 trees can be entered in them). */
+const GATE_DIRS = ["tests/basis-paths", "tests/pr-gate", "tests/slot-ledger", "tests/review-record", "tests/basis-record", "tests/strip-signature", "tests/push-gate", ".githooks"];
+/** The files of those gates that are named one by one: what the job `gate` runs and what it pins. */
+const GATE_FILES = [
+  "scripts/strip-pr-signature.sh",
+  "scripts/scan-pr-text.sh",
+  "scripts/check-workflows.mjs",
+  "scripts/required-contexts.tsv",
+  "scripts/privileged-workflows.tsv",
+  "docs/known-gaps.md",
+];
 
 const isStopper = (path: string, table: PathTable): boolean =>
   under(path, "tools") ||
   under(path, ".github") ||
   path === "architecture.json" ||
   table.allowRootFiles.includes(path) ||
-  GATE_DIRS.some((dir) => under(path, dir));
+  GATE_DIRS.some((dir) => under(path, dir)) ||
+  GATE_FILES.includes(path);
 
 const moduleOf = (path: string, table: PathTable): PathTable["modules"][number] | undefined =>
   table.modules.filter((m) => under(path, m.dir)).sort((a, b) => b.dir.length - a.dir.length)[0];

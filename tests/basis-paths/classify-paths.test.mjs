@@ -954,7 +954,7 @@ describe('classify-paths.sh: the output is complete, and agrees with an independ
  */
 const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions.tsv', '.gitignore', '.gitleaksignore', '.nvmrc', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'README.md', 'package-lock.json', 'package.json', 'product.md', 'vitest.config.mts',
   'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', 'scripts/required-contexts.tsv', 'scripts/privileged-workflows.tsv', '.github/pull_request_template.md',
-  'architecture.json', 'tsconfig.base.json', 'tsconfig.json', 'vitest.v3.aliases.json', 'vitest.v3.config.mts', 'tools/checks.table.ts', 'tools/package.json', 'tools/tsconfig.json'];
+  'architecture.json', 'tsconfig.base.json', 'tsconfig.json', 'vitest.v3.aliases.json', 'vitest.v3.config.mts', 'tools/checks.table.ts', 'tools/package.json', 'tools/package-lock.json', 'tools/tsconfig.json'];
 // supabase/ is here on purpose: its migrations are trusted as generated only once CI proves them fresh (known-gaps), and its config.toml and .gitignore are written by hand
 const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/', 'arch/', 'compiler/', 'packages/', 'conformance/', 'tools/gate/fixtures/'];
 describe('classify-paths.sh: this repository (7)', () => {
@@ -978,8 +978,10 @@ describe('classify-paths.sh: this repository (7)', () => {
     assert.deepEqual(wrong, []);
     const count = (c) => rows.filter((x) => x[0] === c).length;
     assert.ok(count('implementation') > 0 && count('basis') > 0, 'basis and implementation are in use');
-    assert.equal(count('generated'), 0, 'no path of this repository is generated until CI proves a directory fresh (known-gaps): the class stays in the script and its tests');
-    assert.ok(!rules.some((x) => x.cls === 'generated'), 'the list has no generated line');
+    const underRecords = paths.filter((p) => p.startsWith('records/'));
+    assert.ok(underRecords.length > 0, 'a record file of the pull request in hand is tracked');
+    assert.deepEqual(rows.filter((x) => x[0] === 'generated').map((x) => x[1]), underRecords, 'the only generated paths are the review records: no directory is generated until CI proves it fresh (known-gaps), and a record is data that the gates read between the commits it describes');
+    assert.deepEqual(rules.filter((x) => x.cls === 'generated').map((x) => x.pattern), ['records/*'], 'the one generated line of the list is the pattern for the review records');
     assert.equal(r.out, `classify-paths: ${paths.length} path(s): ${count('basis')} basis, ${count('generated')} generated, ${count('implementation')} implementation\n`);
   });
   it('the paths that fall to "unmatched = basis" are exactly the groups named in this test', () => {
@@ -1058,6 +1060,7 @@ describe('classify-paths.sh: nothing that looks like a test or data drifts into 
   const EXCEPTIONS = [
     [/^\.github\/workflows\/[^/]+\.ya?ml$/, 'a workflow is code: it runs, and a test-first change edits it after its tests'],
     [/^templates\/workflows\/[^/]+\.yml$/, 'a workflow template that a product copies byte for byte is code: it runs there, and a test-first change edits it after the tests that pin it'],
+    [/^records\/[^/]+\.json$/, 'a record is data that the gates read between commits; it is kept apart from basis on purpose'],
   ];
   it('every implementation and generated path at HEAD is code, or an excepted workflow', () => {
     const r = spawnSync('git', ['ls-tree', '-r', '-z', '--name-only', 'HEAD'], { cwd: repoRoot, env: cleanEnv, encoding: 'utf8', maxBuffer: 1 << 28 });

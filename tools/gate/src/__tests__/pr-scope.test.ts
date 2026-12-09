@@ -558,3 +558,45 @@ describe("a rider never lifts the registry (brief ST-29, 4.1 rule 3)", () => {
     expect(found?.message).toMatch(/only a wiring PR may change it$/);
   });
 });
+
+describe("a record file under gate pr-scope (brief S0-2b4a, 4.3)", () => {
+  const RECORD = "records/S0-2b4a.json";
+  const two = { reviewerLines: 2 } as const;
+  const run = (given: ScopeInput): string[] => brief(scope(given));
+
+  it.each([
+    ["module", { kind: "module", place: "base" }],
+    ["contract", { kind: "contract", place: "base" }],
+    ["stopper", { kind: "stopper" }],
+    ["gate-hotfix", { kind: "gate-hotfix" }],
+  ] as const)("is alone in a PR of kind %s and earns nothing", (_kind, kind) => {
+    expect(run(input({ ...kind, ...two, paths: [RECORD], changedLines: 0 }))).toEqual([]);
+  });
+
+  it("earns, under frozen-security-fix, only the rule on the whole PR that wants a test path, and nothing beside a test path", () => {
+    const given = { kind: "frozen-security-fix", ...two, changedLines: 0 } as const;
+    expect(run(input({ ...given, paths: [RECORD] }))).toEqual(["security-fix-test (pr)"]);
+    expect(run(input({ ...given, paths: [RECORD, "legacy/spec-tools/lib/__tests__/a.test.ts"] }))).toEqual([]);
+  });
+
+  it.each([
+    ["module", { kind: "module", place: "base" }, "labs/a.json", "outside-scope labs/a.json"],
+    ["contract", { kind: "contract", place: "base" }, "labs/a.json", "outside-contract labs/a.json"],
+    ["stopper", { kind: "stopper" }, "labs/a.json", "class-not-allowed labs/a.json"],
+    ["gate-hotfix", { kind: "gate-hotfix" }, "README.md", "not-gate-path README.md"],
+    ["frozen-security-fix", { kind: "frozen-security-fix" }, "compiler/base/src/a.ts", "fix-scope compiler/base/src/a.ts"],
+  ] as const)("leaves the finding of a red path of kind %s as it was, once, beside a record", (_kind, kind, red, expected) => {
+    const test = kind.kind === "frozen-security-fix" ? ["legacy/spec-tools/lib/__tests__/a.test.ts"] : [];
+    expect(run(input({ ...kind, ...two, paths: [RECORD, red, ...test], changedLines: 0 }))).toEqual([expected]);
+  });
+
+  it("does not raise the reviewers because a rider row covers the record path, and never counts it as admitted by a rider", () => {
+    const pair = withRider("A-03a", "spec/syntax", ["records/**"]);
+    const given = input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [RECORD], reviewerLines: 0, changedLines: 0 });
+    expect(brief(scope(given, pair.table, pair.riders))).toEqual([]);
+  });
+
+  it("keeps refusing a kind with no scope rule as a whole", () => {
+    expect(run(input({ kind: "docs", ...two, paths: [RECORD], changedLines: 0 }))).toEqual(["kind-not-built (pr)"]);
+  });
+});

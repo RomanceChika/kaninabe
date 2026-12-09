@@ -17,7 +17,7 @@ const BRIEF_SHA = createHash("sha256").update(BRIEF_TEXT).digest("hex");
 const link = (n: number): string => `https://github.com/${REPOSITORY}/pull/7#issuecomment-${n}`;
 /** The header of a record: a stopper PR with a unit and a brief, or a module PR of the module `base` with neither. */
 const STOPPER = { unit: UNIT, kind: "stopper" };
-const MODULE = { kind: "module", place: "base" };
+const MODULE = { unit: UNIT, kind: "module", place: "base" };
 const recordText = (rounds: readonly object[], header: object): string => `${JSON.stringify({ record: 1, id: UNIT, ...header, rounds }, null, 1)}\n`;
 const briefRounds = (): object[] => [
   { scope: "brief", role: "reviewer-a", verdict: "clear", brief: BRIEF_SHA },
@@ -31,14 +31,14 @@ interface Variant {
   readonly basis?: Files;
   /** The implementation commit comes before the basis commit. */
   readonly early?: boolean;
-  /** A module PR of the module `base`: no unit and no brief, so that a missing full round leaves the scope gates green. */
+  /** A module PR of the module `base`, whose brief is in the base commit: the PR has no path outside the module, and no reviewer line is asked of it. */
   readonly module?: true;
 }
 
 /** A PR of a basis commit, a record commit, an implementation commit and the final record commit. Returns the base and the head. */
 export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
-  const base = repo.commit({ "base.txt": "b\n" });
   const module = variant.module === true;
+  const base = repo.commit({ "base.txt": "b\n", ...(module ? { [BRIEF]: BRIEF_TEXT } : {}) });
   const header = module ? MODULE : STOPPER;
   const root = module ? "compiler/base/src" : "tools/gate/src";
   const source = { [`${root}/a.ts`]: `export const a = "${MARKER}";\n` };

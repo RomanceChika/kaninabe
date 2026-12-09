@@ -91,8 +91,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     expect(a.out).toEqual([
       LINE_BOTH,
       expect.stringMatching(/^full-round reviewer-a: /),
-      expect.stringMatching(/^unit-missing \(record\): /),
-      "gate review-record: 2 finding(s)",
+      "gate review-record: 1 finding(s)",
       "gate basis: green",
       "gate freeze: green",
       "gate pr-scope: green",

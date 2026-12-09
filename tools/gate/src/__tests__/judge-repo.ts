@@ -15,7 +15,7 @@ const BRIEF = `docs/handoffs/${UNIT}.md`;
 const BRIEF_TEXT = `a brief ${MARKER}\n`;
 const BRIEF_SHA = createHash("sha256").update(BRIEF_TEXT).digest("hex");
 const link = (n: number): string => `https://github.com/${REPOSITORY}/pull/7#issuecomment-${n}`;
-/** The header of a record: a stopper PR with a unit and a brief, or a module PR of the module `base` with neither. */
+/** The header of a record: a stopper PR with a unit and a brief, or a module PR of the module `base` with a unit whose brief is in the base commit. */
 const STOPPER = { unit: UNIT, kind: "stopper" };
 const MODULE = { unit: UNIT, kind: "module", place: "base" };
 const recordText = (rounds: readonly object[], header: object): string => `${JSON.stringify({ record: 1, id: UNIT, ...header, rounds }, null, 1)}\n`;

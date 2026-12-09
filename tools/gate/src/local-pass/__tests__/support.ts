@@ -1,0 +1,45 @@
+import { createHash } from "node:crypto";
+import path from "node:path";
+import type { Io } from "../../main.ts";
+import { MARKER, repos } from "../../collect/__tests__/repo.ts";
+import type { Repo } from "../../collect/__tests__/repo.ts";
+import { realLocal } from "../local.ts";
+import type { Local } from "../local.ts";
+import type { Row } from "../rows.ts";
+
+export { MARKER, repos };
+export type { Repo };
+
+export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
+
+/** A fake `Io` that collects what a command prints. */
+export const capture = (): { readonly io: Io; readonly out: string[] } => {
+  const out: string[] = [];
+  return { out, io: { read: () => undefined, out: (line) => void out.push(line) } };
+};
+
+/** The real interface to the outside over the work tree of a repository (the environment of the process is only read). */
+export const localOf = (repo: Repo): Local => realLocal(repo.dir, process.env);
+
+/** A row that runs a script of node with the arguments the row gets after it. */
+export const row = (id: string, code = ""): Row => ({ id, argv: [process.execPath, "-e", code] });
+export const OK: readonly Row[] = [row("one")];
+
+/** Where the local records of this work tree are: what git prints for the path, resolved against the work tree. */
+export const placeOf = (repo: Repo): string => path.resolve(repo.dir, repo.git("rev-parse", "--git-path", "kaninabe/local-pass"));
+
+/** The key of a tree, made here without the code under test: the sha256 of the recursive listing, with the object ids of `records/` zeroed. */
+export const expectedKey = (repo: Repo, head: string): string => {
+  const listing = repo.git("ls-tree", "-r", "-z", "--full-tree", head);
+  const entries = listing.split("\0").filter((entry) => entry !== "");
+  const text = entries
+    .map((entry) => {
+      const [meta, name] = entry.split("\t") as [string, string];
+      const [mode, type, object] = meta.split(" ") as [string, string, string];
+      return `${mode} ${type} ${name.startsWith("records/") ? "0".repeat(40) : object}\t${name}\0`;
+    })
+    .join("");
+  return createHash("sha256").update(text).digest("hex");
+};
+
+export const BASE_FILES = { ".gitignore": ".build/\n", "base.txt": "b\n" };

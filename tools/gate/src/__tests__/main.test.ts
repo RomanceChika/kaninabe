@@ -44,7 +44,7 @@ describe("gate command line (brief S0-2a, 3)", () => {
   ])("exits 2 with the usage on %s", (_name, args, files) => {
     const f = fake(files);
     expect(main(args, f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>"]);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass run <base>"]);
   });
 
   it.each([
@@ -163,7 +163,7 @@ describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
   it("prints the usage when it is given no interface of git", () => {
     const f = fake(tables());
     expect(main(["collect", "request.json"], f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>"]);
+    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass run <base>"]);
   });
 
   it("exits 2 with one line when the request file is not there", () => {

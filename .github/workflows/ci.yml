@@ -173,7 +173,7 @@ jobs:
           cmp -s "$archive.want" "$archive.sum" || stop "the Node archive does not have the pinned sha256"
           mkdir "$dir" || stop "cannot make the Node directory"
           tar -xJf "$archive" -C "$dir" --strip-components=1 > "$log" 2>&1 || stop "cannot unpack Node"
-      # The dependencies of the v3 gates: the base's manifest and lockfile only, and no script of any package. The output of npm goes to a
+      # The dependencies of the v3 gates: the manifest and lockfile of the checkout only (the base's own in the protected run, the merge commit's in the trial job of ci.yml), and no script of any package. The output of npm goes to a
       # file that is never printed.
       - name: The dependencies of the v3 gates (the lockfile, no script of any package)
         run: |
@@ -181,7 +181,7 @@ jobs:
           umask 077
           node="$RUNNER_TEMP/gate-node/bin"; log="$RUNNER_TEMP/gate-install-log"
           PATH="$node:$PATH" "$node/npm" ci --ignore-scripts --prefix tools > "$log" 2>&1 || stop "cannot install the dependencies of the gate"
-      # The v3 gates judge the pull request: `gate judge` of the base's own code on a request made of validated values. The step passes only
+      # The v3 gates judge the pull request: `gate judge` of the checkout's own code (the base's in the protected run, the merge commit's in the trial job of ci.yml) on a request made of validated values. The step passes only
       # with status 0 and the last line `gate judge: green`; everything else is red (status 1 and the red line) or "could not run". What
       # reaches the log of its output is made safe here: every byte but a line feed and the printable ASCII is `?`, every `##[` gets a
       # blank, every line is printed behind `gate> `, and the error stream is never printed. The base sha comes in through BASE_SHA.

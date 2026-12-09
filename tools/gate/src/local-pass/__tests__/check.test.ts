@@ -4,6 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { basisA, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
+import { chainFactsOf } from "../../collect/facts.ts";
+import { history } from "../../collect/history.ts";
+import { factsSchema } from "../../facts.ts";
+import { reviewRecord } from "../../review-record.ts";
 import { check, checkedChainFacts } from "../check.ts";
 import type { Local } from "../local.ts";
 import { LOCAL_REASONS } from "../reasons.ts";
@@ -297,22 +301,42 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
 });
 
 describe("gate local-pass check: what is not kept is green although review-record would be red", () => {
-  it("no intent round, no full round of the external reviewer, no brief round of the external reviewer", () => {
-    const { repo, head } = flowWith((pr) => [BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)], {}, [BRIEF_ROUNDS[0] as never]);
+  const SAME = {
+    implementer: { service: "s", model: "m" },
+    "reviewer-a": { service: "s", model: "m" },
+    "reviewer-b": { service: "s", model: "m" },
+  };
+  /** The rule ids of `gate review-record` on the facts of this PR (identity of a PR and the same service and model for all three roles added). */
+  const reviewRed = (repo: Repo, base: string, head: string): string[] => {
+    const sys = localOf(repo).sys;
+    const made = chainFactsOf(sys, { base, head }, history(sys, base, head));
+    const facts = factsSchema.parse({ ...made.facts, repository: "o/r", pr: 1 });
+    return reviewRecord(facts, SAME).map((f) => f.rule);
+  };
+  /** The case: `check` is green and `gate review-record` has this rule among its findings. */
+  const greenButRed = (rule: string, rounds: (pr: Pr) => Record<string, unknown>[], first?: readonly Record<string, unknown>[]): void => {
+    const { repo, pr, head } = flowWith(rounds, {}, first);
+    expect(reviewRed(repo, pr.base, head)).toContain(rule);
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
-  });
-  it("a finding of the external reviewer's full round", () => {
-    const { repo, head } = flowWith((pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]);
-    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
-  });
-  it("an answer of another repository", () => {
-    const { repo, head } = flowWith((pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), rd("full", "reviewer-b", { commit: pr.c2, answer: "https://github.com/other/name/pull/80#issuecomment-10" })]);
-    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
-  });
-  it("the bindings are not read (the rules binding-model and binding-service are in the equality tests of pushRules)", () => {
-    const { repo, head } = flow();
+  };
+  it("intent-round: no intent round of the external reviewer", () => greenButRed("intent-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10)]));
+  it("full-round: no full round of the external reviewer", () => greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)]));
+  it("brief-round: no brief round of the external reviewer", () =>
+    greenButRed("brief-round", (pr) => [BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)], [BRIEF_ROUNDS[0] as never]));
+  it("full-round: a finding of the external reviewer's full round", () =>
+    greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]));
+  it("answer: an answer of another repository", () =>
+    greenButRed("answer", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), rd("full", "reviewer-b", { commit: pr.c2, answer: "https://github.com/other/name/pull/80#issuecomment-10" })]));
+  it("binding-model: the three roles on one model (the bindings are not read by check)", () => {
+    const { repo, pr, head } = flow();
+    expect(reviewRed(repo, pr.base, head)).toContain("binding-model");
     expect(readdirSync(repo.dir).includes("bindings.yaml")).toBe(false);
-    expect(checkIn(repo, head).code).toBe(0);
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("binding-service: reviewer-b on the service of the implementer (the bindings are not read by check)", () => {
+    const { repo, pr, head } = flow();
+    expect(reviewRed(repo, pr.base, head)).toContain("binding-service");
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   });
 });
 
@@ -374,6 +398,7 @@ describe("gate local-pass check: one checkout (step 0), with real git", () => {
 describe("gate local-pass check: the real command line started by a real git push (4.10)", () => {
   const HOOKS = fileURLToPath(new URL("../../../../../.githooks", import.meta.url));
   const HOOK_FILE = path.join(HOOKS, "pre-push");
+  const CLI = path.join(HOOKS, "../tools/gate/src/cli.ts");
   /** The five lines of the real hook, so that what the hook holds is what is run. */
   const fiveLines = (): string => {
     const lines = readFileSync(HOOK_FILE, "utf8").split("\n");
@@ -437,6 +462,12 @@ describe("gate local-pass check: the real command line started by a real git pus
     expect(r.out).toContain(reasonLine("the command does not run at the top level of a checkout"));
     expect(r.out).not.toContain("gate local-pass check:");
     expect(refs(dest)).toBe("");
+  });
+  it("the git directory of another repository with the right work tree, given to the real command line at the top level: refused, another git directory", () => {
+    const { repo, head } = setup();
+    const r = spawnSync("node", [CLI, "local-pass", "check", head, other().gitDir, repo.dir], { cwd: repo.dir, env: ENV, encoding: "utf8" });
+    expect(r.status).toBe(2);
+    expect(`${r.stdout}${r.stderr}`).toBe(`${reasonLine(LOCAL_REASONS.otherGitDir)}\n`);
   });
   it("--git-dir and --work-tree from the top level of another repository: refused, another git directory", () => {
     const { repo, dest } = setup();

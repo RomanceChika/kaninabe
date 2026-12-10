@@ -185,3 +185,5 @@ accepted (2026-12-04)
 ## Notes
 
 - 用語: slot・binding・actor・playbook・PR は英語のまま使う。新しい日本語の造語は足さない。
+
+**追記(2026-12-10。casts その 1)**: `implementer`・`reviewer-a`・`reviewer-b` の block は `writes` だけを持つ。`planner` と `owner` は D3 の key のままである。誰が役を担い、どの service と model で、どう頼むかは actor の block が持つ。cast は 3 つの役に 3 つの actor を割り当て、`state` を持つ。service の block は、公開の前の guard の務めを満たす手段を宣べる。台帳に第 3 の種類 `table` が入り、`implementer` はもう上書きできない。形は [slot の台帳](../../process/common/slot-ledger.md)にある。この補遺は、これらの点について D3、D4c(どの役が上書きできるか)、D5(playbook が書いてはならない名前)が言うことを置き換える。その 3 つの段落は書かれたままで残す。

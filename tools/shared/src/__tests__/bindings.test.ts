@@ -3,11 +3,16 @@ import { readBindings } from "../bindings.ts";
 import { readRoot } from "./read-root.ts";
 
 describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
-  it("reads the real file: five roles and env_prefix", () => {
+  it("reads the real file: five roles, the actors, the default cast, the services and env_prefix (brief ST-31, 4.6)", () => {
     const read = readBindings(readRoot("bindings.yaml"));
-    expect(Object.keys(read).sort()).toEqual(["env_prefix", "implementer", "owner", "planner", "reviewer-a", "reviewer-b"]);
+    expect(Object.keys(read).sort()).toEqual([
+      "actor-codex", "actor-opus", "actor-sonnet", "cast-default", "env_prefix", "implementer", "owner", "planner", "reviewer-a", "reviewer-b",
+      "service-anthropic", "service-openai",
+    ]);
     expect(read["env_prefix"]).toBe("KANINABE_");
-    expect(read["reviewer-b"]).toMatchObject({ request: "pr-comment", writes: false });
+    expect(read["reviewer-b"]).toEqual({ writes: false });
+    const reviewerB = (read["cast-default"] as Record<string, string>)["reviewer_b"];
+    expect(read[`actor-${reviewerB}`]).toMatchObject({ request: "pr-comment" });
   });
 
   it("reads strings, true, false and lists; a list drops empty items and trims the rest", () => {

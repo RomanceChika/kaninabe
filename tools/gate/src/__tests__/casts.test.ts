@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import { readBindings } from "../../../shared/src/bindings.ts";
+import { castOf } from "../casts.ts";
+
+/** A bindings file as data: a value is a string or a flag, a block is a map of those. Text is made from it, so every case goes through the reader. */
+type Value = string | boolean;
+type Data = Record<string, Value | Record<string, Value>>;
+
+const service = (app: string): Record<string, Value> => ({
+  guard_scan: "before", guard_words: "before", guard_refuse: "before", guard_read: "confirmed", guard_read_model: "m-reader",
+  guard_texts: "sender", git_identity: "clone", setup: "script", network: "policy", inputs: "any", start: "session", app,
+});
+
+/** Two casts: `default` (active, on svc-a and svc-b) and `other` (candidate, its implementer on svc-c). */
+const base = (): Data => ({
+  "actor-impl": { name: "Impl", service: "svc-a", model: "m-impl", request: "session" },
+  "actor-rev-a": { name: "Rev A", service: "svc-a", model: "m-a", request: "subagent" },
+  "actor-rev-b": { name: "Rev B", service: "svc-b", model: "m-b", request: "pr-comment", mention: "@rb" },
+  "actor-impl2": { name: "Impl 2", service: "svc-c", model: "m-c", request: "cli" },
+  "cast-default": { state: "active", implementer: "impl", reviewer_a: "rev-a", reviewer_b: "rev-b" },
+  "cast-other": { state: "candidate", implementer: "impl2", reviewer_a: "rev-a", reviewer_b: "rev-b" },
+  "service-svc-a": service("app-a"),
+  "service-svc-b": service("app-b"),
+  "service-svc-c": service("app-c"),
+});
+
+const textOf = (data: Data): string =>
+  Object.entries(data)
+    .flatMap(([key, value]) =>
+      typeof value === "object"
+        ? [`${key}:`, ...Object.entries(value).map(([k, v]) => `  ${k}: ${typeof v === "string" ? `"${v}"` : String(v)}`)]
+        : [`${key}: ${typeof value === "string" ? `"${value}"` : String(value)}`],
+    )
+    .join("\n");
+
+/** The data after a patch, as the gate reads it. */
+const patched = (patch: (data: Data) => void): ReturnType<typeof readBindings> => {
+  const data = base() as Data;
+  patch(data);
+  return readBindings(textOf(data));
+};
+const cast = (patch: (data: Data) => void, name = "default"): ReturnType<typeof castOf> => castOf(patched(patch), name);
+const block = (data: Data, key: string): Record<string, Value> => data[key] as Record<string, Value>;
+
+describe("castOf: a cast that is well formed (brief ST-31, 4.4, 4.7)", () => {
+  it("gives the state and the service and model of the three actors of the default cast", () => {
+    expect(cast(() => {})).toEqual({
+      state: "active",
+      roles: {
+        implementer: { service: "svc-a", model: "m-impl" },
+        "reviewer-a": { service: "svc-a", model: "m-a" },
+        "reviewer-b": { service: "svc-b", model: "m-b" },
+      },
+    });
+  });
+
+  it("gives a candidate cast with its state, and W5 does not apply to it", () => {
+    const result = cast((d) => {
+      block(d, "service-svc-c")["git_identity"] = "unconfirmed";
+      block(d, "service-svc-c")["guard_read"] = "unconfirmed";
+      delete block(d, "service-svc-c")["guard_read_model"];
+    }, "other");
+    expect(result).toMatchObject({ state: "candidate", roles: { implementer: { service: "svc-c", model: "m-c" } } });
+  });
+
+  it("says absent for a name without a block, and does not take a block of another family for it", () => {
+    expect(cast(() => {}, "nobody")).toBe("absent");
+    expect(castOf(readBindings('actor-x: "v"'), "x")).toBe("absent");
+  });
+
+  it("does not read the other keys of an actor block, known or unknown, or their absence (W2)", () => {
+    expect(cast((d) => { block(d, "actor-impl")["extra"] = "x"; })).not.toBe("malformed");
+    expect(cast((d) => { delete block(d, "actor-impl")["name"]; delete block(d, "actor-impl")["request"]; })).not.toBe("malformed");
+    expect(cast((d) => { block(d, "actor-rev-b")["request"] = "pr-comment"; delete block(d, "actor-rev-b")["mention"]; })).not.toBe("malformed");
+  });
+
+  it("accepts guard_read_model absent with unconfirmed, and declared on the default implementer's service", () => {
+    expect(cast((d) => { block(d, "service-svc-b")["guard_read"] = "unconfirmed"; delete block(d, "service-svc-b")["guard_read_model"]; })).not.toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; })).not.toBe("malformed");
+  });
+
+  it("accepts the same three faults of W5 on a candidate cast, where W6 allows (declared only on the default implementer's service)", () => {
+    expect(cast((d) => { block(d, "service-svc-c")["git_identity"] = "unconfirmed"; }, "other")).not.toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-c")["guard_read"] = "unconfirmed"; }, "other")).not.toBe("malformed");
+    expect(cast((d) => { block(d, "cast-other")["implementer"] = "impl"; block(d, "service-svc-a")["guard_read"] = "declared"; }, "other")).not.toBe("malformed");
+  });
+});
+
+describe("castOf: W1, the cast block", () => {
+  it.each([
+    ["the key given as a value", (d: Data) => { d["cast-default"] = "x"; }],
+    ["a missing state", (d: Data) => { delete block(d, "cast-default")["state"]; }],
+    ["a missing implementer", (d: Data) => { delete block(d, "cast-default")["implementer"]; }],
+    ["a missing reviewer_a", (d: Data) => { delete block(d, "cast-default")["reviewer_a"]; }],
+    ["a missing reviewer_b", (d: Data) => { delete block(d, "cast-default")["reviewer_b"]; }],
+    ["an extra key", (d: Data) => { block(d, "cast-default")["note"] = "x"; }],
+    ["a state that is a flag", (d: Data) => { block(d, "cast-default")["state"] = true; }],
+    ["an implementer that is a flag", (d: Data) => { block(d, "cast-default")["implementer"] = true; }],
+    ["a reviewer_a that is a flag", (d: Data) => { block(d, "cast-default")["reviewer_a"] = false; }],
+    ["a reviewer_b that is a flag", (d: Data) => { block(d, "cast-default")["reviewer_b"] = true; }],
+    ["a state of another word", (d: Data) => { block(d, "cast-default")["state"] = "retired"; }],
+    ["an actor name with a capital", (d: Data) => { block(d, "cast-default")["implementer"] = "Impl"; }],
+    ["an actor name that is empty", (d: Data) => { block(d, "cast-default")["reviewer_a"] = ""; }],
+    ["an actor name with a double hyphen", (d: Data) => { block(d, "cast-default")["reviewer_b"] = "rev--b"; }],
+  ])("is malformed for %s", (_name, patch) => {
+    expect(cast((d) => patch(d))).toBe("malformed");
+  });
+});
+
+describe("castOf: W2, the actors", () => {
+  it.each([
+    ["an implementer without an actor block", (d: Data) => { delete d["actor-impl"]; }],
+    ["a reviewer_a without an actor block", (d: Data) => { delete d["actor-rev-a"]; }],
+    ["a reviewer_b without an actor block", (d: Data) => { delete d["actor-rev-b"]; }],
+    ["an actor that is a value", (d: Data) => { d["actor-impl"] = "x"; }],
+    ["an actor without a service", (d: Data) => { delete block(d, "actor-impl")["service"]; }],
+    ["an actor without a model", (d: Data) => { delete block(d, "actor-impl")["model"]; }],
+    ["an actor whose service has a capital", (d: Data) => { block(d, "actor-impl")["service"] = "Svc-a"; }],
+    ["an actor whose service is empty", (d: Data) => { block(d, "actor-impl")["service"] = ""; }],
+    ["an actor whose model has a capital", (d: Data) => { block(d, "actor-rev-a")["model"] = "M-a"; }],
+    ["an actor whose model starts with a dot", (d: Data) => { block(d, "actor-rev-a")["model"] = ".m"; }],
+    ["an actor whose service is a flag", (d: Data) => { block(d, "actor-rev-b")["service"] = true; }],
+    ["an actor whose model is a flag", (d: Data) => { block(d, "actor-rev-b")["model"] = false; }],
+  ])("is malformed for %s", (_name, patch) => {
+    expect(cast((d) => patch(d))).toBe("malformed");
+  });
+});
+
+const KEY_VALUES: Record<string, string> = {
+  guard_scan: "never", guard_words: "never", guard_refuse: "never", guard_read: "maybe", guard_read_model: "M-Reader", guard_texts: "both",
+  git_identity: "maybe", setup: "hand", network: "open", inputs: "none", start: "never", app: "App",
+};
+
+describe("castOf: W3, the service blocks", () => {
+  it("is malformed for a missing service block, and for a service block given as a value", () => {
+    expect(cast((d) => { delete d["service-svc-b"]; })).toBe("malformed");
+    expect(cast((d) => { d["service-svc-b"] = "x"; })).toBe("malformed");
+    expect(cast((d) => { delete d["service-svc-a"]; })).toBe("malformed");
+  });
+
+  it.each(Object.entries(KEY_VALUES))("is malformed for a value of %s outside its set", (key, bad) => {
+    expect(cast((d) => { block(d, "service-svc-b")[key] = bad; })).toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-a")[key] = true; })).toBe("malformed");
+  });
+
+  it.each(Object.keys(KEY_VALUES).filter((key) => key !== "guard_read_model"))("is malformed for a missing %s", (key) => {
+    expect(cast((d) => { delete block(d, "service-svc-b")[key]; })).toBe("malformed");
+  });
+
+  it("is malformed for a missing guard_read_model with confirmed and with declared, and for an extra key", () => {
+    expect(cast((d) => { delete block(d, "service-svc-b")["guard_read_model"]; })).toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; delete block(d, "service-svc-a")["guard_read_model"]; })).toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-b")["extra"] = "x"; })).toBe("malformed");
+  });
+
+  it("does not read the service block of a service that none of the three actors is on", () => {
+    expect(cast((d) => { d["service-svc-c"] = "x"; })).not.toBe("malformed");
+  });
+});
+
+describe("castOf: W4, the means of a service", () => {
+  it.each(["guard_scan", "guard_words", "guard_refuse"])("is malformed for %s after with network policy, and with inputs any", (key) => {
+    expect(cast((d) => { block(d, "service-svc-b")[key] = "after"; block(d, "service-svc-b")["inputs"] = "public-only"; })).toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-b")[key] = "after"; block(d, "service-svc-b")["network"] = "off"; })).toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-b")[key] = "after"; block(d, "service-svc-b")["network"] = "off"; block(d, "service-svc-b")["inputs"] = "public-only"; })).not.toBe("malformed");
+  });
+
+  it("is malformed for declared with start task", () => {
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; block(d, "service-svc-a")["start"] = "task"; })).toBe("malformed");
+  });
+});
+
+describe("castOf: W5, a cast that is active", () => {
+  it("is malformed for git_identity unconfirmed, guard_read unconfirmed, and declared for a cast other than default, on the implementer's service", () => {
+    expect(cast((d) => { block(d, "service-svc-a")["git_identity"] = "unconfirmed"; })).toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "unconfirmed"; })).toBe("malformed");
+    expect(cast((d) => { block(d, "cast-other")["state"] = "active"; block(d, "cast-other")["implementer"] = "impl"; block(d, "service-svc-a")["guard_read"] = "declared"; }, "other")).toBe("malformed");
+  });
+
+  it("does not hold the services of the reviewers to W5", () => {
+    expect(cast((d) => { block(d, "service-svc-b")["git_identity"] = "unconfirmed"; block(d, "service-svc-b")["guard_read"] = "unconfirmed"; })).not.toBe("malformed");
+  });
+});
+
+describe("castOf: W6, the exception of declared", () => {
+  it("is malformed for declared on a service of the default cast other than the implementer's", () => {
+    expect(cast((d) => { block(d, "service-svc-b")["guard_read"] = "declared"; })).toBe("malformed");
+  });
+
+  it("is malformed for declared on a service of another cast that the default implementer is not on", () => {
+    expect(cast((d) => { block(d, "service-svc-c")["guard_read"] = "declared"; }, "other")).toBe("malformed");
+  });
+
+  it("judges another cast as malformed while cast-default is absent, malformed, or a candidate", () => {
+    expect(cast((d) => { delete d["cast-default"]; }, "other")).toBe("malformed");
+    expect(cast((d) => { delete block(d, "cast-default")["state"]; }, "other")).toBe("malformed");
+    expect(cast((d) => { block(d, "cast-default")["state"] = "candidate"; }, "other")).toBe("malformed");
+    expect(cast(() => {}, "other")).not.toBe("malformed");
+  });
+});

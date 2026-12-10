@@ -1,9 +1,46 @@
-implementer:
+actor-one:
+  name: "one"
   service: "service-one"
   model: "model-one"
-reviewer-a:
+  request: "session"
+actor-two:
+  name: "two"
   service: "service-one"
   model: "model-one"
-reviewer-b:
+  request: "subagent"
+actor-three:
+  name: "three"
   service: "service-two"
   model: "model-three"
+  request: "cli"
+cast-default:
+  state: "active"
+  implementer: "one"
+  reviewer_a: "two"
+  reviewer_b: "three"
+service-service-one:
+  guard_scan: "before"
+  guard_words: "before"
+  guard_refuse: "before"
+  guard_read: "confirmed"
+  guard_read_model: "model-two"
+  guard_texts: "sender"
+  git_identity: "clone"
+  setup: "script"
+  network: "policy"
+  inputs: "any"
+  start: "session"
+  app: "app-one"
+service-service-two:
+  guard_scan: "before"
+  guard_words: "before"
+  guard_refuse: "before"
+  guard_read: "confirmed"
+  guard_read_model: "model-two"
+  guard_texts: "sender"
+  git_identity: "clone"
+  setup: "script"
+  network: "policy"
+  inputs: "any"
+  start: "session"
+  app: "app-two"

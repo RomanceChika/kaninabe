@@ -59,11 +59,11 @@ export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   return [base, repo.commit({ [RECORD]: recordText(rounds, header) })];
 };
 
-/** The tables of the base that the gates read from the root of the checkout; none is tracked, as in a checkout of the base. */
 /** The real file's text with its `identity` block's four strings replaced by the identity of the test repositories (their git environment). */
 const withTestIdentity = (text: string): string =>
   text.replace(/^(  (?:author|committer)_(name|email): ")[^"]*"$/gm, (_all, head: string, kind: string) => `${head}${kind === "name" ? IDENTITY.name : IDENTITY.email}"`);
 
+/** The tables of the base that the gates read from the root of the checkout; none is tracked, as in a checkout of the base. */
 const TABLES: Readonly<Record<string, string>> = {
   "bindings.yaml": withTestIdentity(readRoot("bindings.yaml")),
   "basis-paths.tsv": readRoot("basis-paths.tsv"),

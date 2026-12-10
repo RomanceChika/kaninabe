@@ -749,7 +749,8 @@ describe('the checks refuse broken input', () => {
 
     it('the round trip: a commit made with the strings of the block reads back with the same four strings', () => {
       const real = parseBindings(read(BINDINGS)).identity;
-      const alone = { author_name: `.${'é'.repeat(126)}.`, author_email: `.${'e'.repeat(254)}.`, committer_name: `.${'n'.repeat(254)}.`, committer_email: `.${'é'.repeat(126)}.` };
+      const alone = { author_name: `.${'é'.repeat(127)}.`, author_email: `.${'e'.repeat(252)}é.`, committer_name: `.é${'n'.repeat(252)}.`, committer_email: `.${'é'.repeat(127)}.` };
+      for (const v of Object.values(alone)) assert.equal(Buffer.byteLength(v, 'utf8'), 256);
       for (const id of [real, alone]) {
         const dir = mkdtempSync(path.join(tmpdir(), 'identity-'));
         try {

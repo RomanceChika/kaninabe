@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readBindings } from "../../../shared/src/bindings.ts";
 import type { Bindings } from "../../../shared/src/bindings.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
@@ -68,7 +68,7 @@ describe("identityOf (ST-33, 4.2)", () => {
       for (const c of ["\u0001", "\u001f", "\t", "\u007f", "�", "<", ">"]) bad(`a${c}b`);
     });
     it("(d) neither starts nor ends with a space or one of , : ; \" ' \\", () => {
-      for (const c of [" ", ",", ":", ";", "'", "\\"]) {
+      for (const c of [" ", ",", ":", ";", '"', "'", "\\"]) {
         bad(`${c}a`);
         bad(`a${c}`);
         good(`a${c}b`);
@@ -89,7 +89,7 @@ describe("identityOf (ST-33, 4.2)", () => {
       expect(of({ refused_keys: list("1a") })).toBe("malformed");
       expect(of({ refused_keys: list("a".repeat(65)) })).toBe("malformed");
       expect(of({ refused_keys: list("Upper") })).toBe("malformed");
-    expect(of({ refused_keys: [5 as unknown as string] })).toBe("malformed");
+      expect(of({ refused_keys: [5 as unknown as string] })).toBe("malformed");
     });
     it("holds an item of 64 characters and a hyphen inside", () => {
       expect(of({ refused_keys: list("a".repeat(64)) })).not.toBe("malformed");
@@ -97,7 +97,10 @@ describe("identityOf (ST-33, 4.2)", () => {
     });
   });
 
-  it("throws nothing and prints nothing for a block of another shape", () => {
-    for (const given of [{ identity: true }, { identity: ["x"] }, { identity: {} }]) expect(() => identityOf(given as never)).not.toThrow();
+  it("is malformed, and throws and prints nothing, for a block of another shape", () => {
+    const print = vi.spyOn(process.stdout, "write");
+    for (const given of [{ identity: true }, { identity: ["x"] }, { identity: {} }]) expect(identityOf(given as never)).toBe("malformed");
+    expect(print).not.toHaveBeenCalled();
+    print.mockRestore();
   });
 });

@@ -396,6 +396,13 @@ describe("gate local-pass check: the identity of the commits, judged by the head
     const { repo, head } = flowOf(changes);
     expect(checkIn(repo, head)).toEqual(STOP(reason));
   });
+  it("fake: a git call that cannot read the blob of the head's bindings.yaml stops with git could not be read, not with the file missing", () => {
+    const { repo, head } = flow();
+    const real = localOf(repo);
+    const blob = repo.git("rev-parse", `${head}:bindings.yaml`).trim();
+    const sys = { ...real.sys, git: (args: readonly string[]) => (args[0] === "cat-file" && args[1] === "blob" && args.includes(blob) ? ({ kind: "done", status: 128, stdout: Buffer.alloc(0) } as const) : real.sys.git(args)) };
+    expect(checkIn(repo, head, OK, { ...real, sys })).toEqual({ code: 2, out: [reasonLine("git could not be read")] });
+  });
   it("stops with the first reason for a bindings.yaml that is a link", () => {
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");

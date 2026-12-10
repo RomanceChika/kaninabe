@@ -176,10 +176,10 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - S3: `guard_read: "declared"` は `start: "session"` のときだけ。
 - S4: `declared` は、`cast-default` の implementer の actor の service の block だけに在る。
 - S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。
+- S6: `declared` の移行の例外は固定してある。document の test が定数 `DECLARED_EXCEPTION`(`null`、または service の名前とその block の `guard_read_model` を除いた key)を持ち、`cast-default` の implementer の service block が `declared` であることと、定数が `null` でないことは同値で、定数と block は key ごとに等しい。
 - I1: block `identity` の key は、ちょうど 5 つ(`author_name`・`author_email`・`committer_name`・`committer_email`・`refused_keys`)である。
 - I2: `identity` の 4 つの文字列は、どれも整っている(上の(a)から(d))。
 - I3: `identity` の `refused_keys` は 1 つ以上の語の並びで、各語は形に合い、同じ語が 2 度無い。
-- S6: `declared` の移行の例外は固定してある。document の test が定数 `DECLARED_EXCEPTION`(`null`、または service の名前とその block の `guard_read_model` を除いた key)を持ち、`cast-default` の implementer の service block が `declared` であることと、定数が `null` でないことは同値で、定数と block は key ごとに等しい。
 
 3 つの文:
 
@@ -189,7 +189,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
 例外を持っているあいだの扱い: test と file は 1 つの PR で一緒に変えられる。そこで、`bindings.yaml` か document の test を変える PR の reviewer は、`cast-default` の implementer の service の名前とその block、および test の定数を、base の版と比べる。読み手の model 以外を変えるなら、`confirmed` への移行と一緒でなければならない。`guard_read_model` に書いた model 名は宣言であり、実行の証拠として取らない。
 
-関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 3 つの actor と、その actor の service)を読む。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。
+関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 3 つの actor と、その actor の service)を読む。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。
 
 ### 台帳の決まり
 

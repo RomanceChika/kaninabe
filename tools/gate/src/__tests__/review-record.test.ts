@@ -28,8 +28,8 @@ const named = (name: string, state: "active" | "candidate", roles: CastSpec["rol
 const SHARED = { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } };
 const ONE = { implementer: { service: "service-one", model: "model-one" }, "reviewer-a": { service: "service-one", model: "model-one" }, "reviewer-b": { service: "service-one", model: "model-one" } };
 /** The facts of one record over as many commits as given casts (`undefined` is no key, "{" a malformed version); the rounds never change. */
-const casted = (casts: readonly (string | undefined)[]): Raw =>
-  facts(casts.map((cast, i) => ({ paths: [...src(i + 1), RECORD_PATH], record: cast === "{" ? "{" : rec(green(casts.length), { cast }) })));
+const casted = (casts: readonly (string | undefined)[], path = RECORD_PATH): Raw =>
+  facts(casts.map((cast, i) => ({ paths: [...src(i + 1), path], record: cast === "{" ? "{" : rec(green(casts.length), { cast }) })), { recordPath: path, records: [{ path, status: "added" }] });
 const bindingsText = (...more: readonly CastSpec[]): string => castsText([{ name: "default", state: "active", roles: ROLES }, ...more]);
 /** The bindings text with the block of one actor of a cast taken out, so that the cast is not well formed. */
 const withoutActor = (text: string, actor: string): Bindings => readBindings(text.replace(`actor-${actor}:`, "actor-spare:"));
@@ -254,12 +254,16 @@ const cases: readonly Case[] = [
   { name: "a named cast that is a candidate whose actors share a model and a service", given: plain(g(), { header: { cast: "second" } }), casts: [named("second", "candidate", ONE)], expected: ["binding-cast (record)"] },
   { name: "the cast changed within the PR: earlier version without the key, head second", given: casted([undefined, "second"]), casts: [named("second", "active")], expected: ["binding-cast (record)"] },
   { name: "the cast changed within the PR: earlier second, head third", given: casted(["second", "third"]), casts: [named("second", "active"), named("third", "active")], expected: ["binding-cast (record)"] },
+  { name: "every earlier version counts, not only the last one: earlier without the key, second, head second", given: casted([undefined, "second", "second"]), casts: [named("second", "active")], expected: ["binding-cast (record)"] },
+  { name: "every earlier version counts: earlier second, third, head third", given: casted(["second", "third", "third"]), casts: [named("second", "active"), named("third", "active")], expected: ["binding-cast (record)"] },
   { name: "three versions second, third, second are one finding", given: casted(["second", "third", "second"]), casts: [named("second", "active"), named("third", "active")], expected: ["binding-cast (record)"] },
   { name: "a malformed version between is passed over: earlier second, malformed, head second", given: casted(["second", "{", "second"]), casts: [named("second", "active")], expected: [], silent: ["binding-cast"] },
   { name: "earlier second and head third that the bindings lack: the finding of step 3 and no other", given: casted(["second", "third"]), casts: [named("second", "active")], expected: ["binding-cast (record)"] },
   { name: "earlier second and head third whose block is malformed: the finding of step 3 and no stop", given: casted(["second", "third"]), casts: [named("second", "active")], bindings: withoutActor(bindingsText(named("second", "active"), named("third", "active")), "third-implementer"), expected: ["binding-cast (record)"] },
   { name: "a head without a well-formed record after an earlier version that names an absent cast: the default cast is judged", given: casted(["zzz", "{"]), roles: SHARED, expected: ["record-malformed (record)", "binding-model bindings.yaml"], silent: ["binding-cast"] },
   { name: "a finding of the chain rules stands before the finding of binding-cast", given: plain(without(g(), 3), { header: { cast: "third" } }), expected: ["full-round reviewer-a", "binding-cast (record)"] },
+  { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: a cast that is not active", given: plain(g(), { path: sub, header: { cast: "second" } }), casts: [named("second", "candidate")], expected: ["record-name (pr)", "binding-cast (pr)"] },
+  { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: the cast changed", given: casted([undefined, "second"], sub), casts: [named("second", "active")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json", given: plain(g(), { path: sub, header: { cast: "third" } }), expected: ["record-name (pr)", "binding-cast (pr)"] },
 ];
 

@@ -150,9 +150,9 @@ const TIE_PIN = pinned('Tie the result to what was checked', undefined, TIE_STEP
 const NODE_STEP_LINES = [
   'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
   'umask 077',
-  'want="2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"',
+  'want="e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"',
   'dir="$RUNNER_TEMP/gate-node"; archive="$RUNNER_TEMP/gate-node.tar.xz"; log="$RUNNER_TEMP/gate-node-log"',
-  'curl --fail --silent --show-error --proto \'=https\' --tlsv1.2 --max-time 120 --output "$archive" "https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz" > "$log" 2>&1 || stop "cannot download Node"',
+  'curl --fail --silent --show-error --proto \'=https\' --tlsv1.2 --max-time 120 --output "$archive" "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz" > "$log" 2>&1 || stop "cannot download Node"',
   'sha256sum < "$archive" > "$archive.sum" || stop "cannot hash the Node archive"',
   'printf \'%s  -\\n\' "$want" > "$archive.want" || stop "cannot write the expected hash record"',
   'cmp -s "$archive.want" "$archive.sum" || stop "the Node archive does not have the pinned sha256"',
@@ -1261,11 +1261,11 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
       assert.deepEqual(orderProblems(referenceList()), []);
     });
     const edits = [
-      ['another version in the URL', NODE_PIN, (r) => r.replaceAll('24.23.0', '24.22.3')],
+      ['another version in the URL', NODE_PIN, (r) => r.replaceAll('24.24.0', '24.23.0')],
       ['another host', NODE_PIN, (r) => r.replace('https://nodejs.org/', 'https://example.org/')],
       ['http:// in place of https://', NODE_PIN, (r) => r.replace('"https://nodejs.org', '"http://nodejs.org')],
       ['a removed --proto', NODE_PIN, (r) => r.replace(" --proto '=https'", '')],
-      ['another checksum value', NODE_PIN, (r) => r.replace('2fc22187', '3fc22187')],
+      ['another checksum value', NODE_PIN, (r) => r.replace('e18f625c', 'f18f625c')],
       ['the cmp line removed', NODE_PIN, (r) => r.replace(/cmp -s .*\n/, '')],
       ['--ignore-scripts removed', INSTALL_PIN, (r) => r.replace(' --ignore-scripts', '')],
       ['npm install in place of npm ci', INSTALL_PIN, (r) => r.replace('" ci ', '" install ')],
@@ -1381,7 +1381,7 @@ cp "${archive.file}" "$out"`;
     const r = runA({ list: withWant(archive.sha), shims: { curl: curlShim } });
     assert.equal(r.status, 0, r.out);
     assert.ok(r.leftPaths.includes('gate-node/bin/marker'), r.leftPaths.join(' '));
-    const url = 'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz';
+    const url = 'https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz';
     const args = ['--fail', '--silent', '--show-error', '--proto', '=https', '--tlsv1.2', '--max-time', '120', '--output', 'RT/gate-node.tar.xz', url];
     assert.equal(r.leftFiles['curl-calls'], `${args.map((a) => `qjcurl ${a}\n`).join('')}qjcurl-end\n`);
   });

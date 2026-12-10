@@ -33,6 +33,8 @@ export interface Roles {
 const RECORD = "(record)";
 const DEFAULT = "default";
 export const BINDINGS = "bindings.yaml";
+/** The two reasons about `bindings.yaml` that the record gate and the check before a push share (brief ST-33, 4.5 and 4.6). */
+export const BINDINGS_REASONS = { missing: `${BINDINGS} is not there`, identity: `${BINDINGS}: the identity block is not well formed` } as const;
 const NAME = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
 const WITH_INTENT: readonly string[] = ["module", "contract", "stopper"];
 const REVIEWERS = ["reviewer-a", "reviewer-b"] as const;
@@ -155,19 +157,24 @@ const changedCast = (chain: Chain, name: string): boolean =>
   chain.versions.slice(0, -1).some((v) => v !== null && v !== "malformed" && (v.cast ?? DEFAULT) !== name);
 
 /**
- * The rules of the bindings (brief ST-32, 4.3): the cast to judge is the one the head's record names (`default` when it names none
- * or when the head has no well-formed record); a cast that changed within the PR, is not there or is not active is one `binding-cast`
- * finding, and the two rules of the roles are judged on the others. Stops, with fixed reasons, when a cast cannot be relied on.
+ * The rules of the bindings and the identity block they come with: stops when the default cast is not well formed, then when the block
+ * `identity` is absent or not well formed (brief ST-33, 4.5: directly after the default cast, before the named cast), then gives the findings of
+ * the cast and the identity that `commit-identity` judges by.
  */
 const bindingRules = (facts: ChainFacts, bindings: Bindings): { readonly found: Finding[]; readonly identity: Identity } => {
   const base = castOf(bindings, DEFAULT);
   if (typeof base === "string" || base.state !== "active") return stop(`${BINDINGS}: the default cast is not well formed`);
   // The identity block is judged directly after the default cast and before the named cast (brief ST-33, 4.5).
   const identity = identityOf(bindings);
-  if (identity === "absent" || identity === "malformed") return stop(`${BINDINGS}: the identity block is not well formed`);
+  if (identity === "absent" || identity === "malformed") return stop(BINDINGS_REASONS.identity);
   return { found: castRules(facts, bindings), identity };
 };
 
+/**
+ * The rules of the cast (brief ST-32, 4.3): the cast to judge is the one the head's record names (`default` when it names none
+ * or when the head has no well-formed record); a cast that changed within the PR, is not there or is not active is one `binding-cast`
+ * finding, and the two rules of the roles are judged on the others. Stops, with fixed reasons, when a cast cannot be relied on.
+ */
 const castRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
   const chain = chainOf(facts);
   const head = chain.versions.at(-1);

@@ -2,7 +2,7 @@ import { isBlock } from "../../shared/src/bindings.ts";
 import type { Bindings } from "../../shared/src/bindings.ts";
 
 /** One name and one address, as a commit object holds them. */
-export interface Who {
+interface Who {
   readonly name: string;
   readonly email: string;
 }

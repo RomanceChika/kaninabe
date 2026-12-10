@@ -3,7 +3,7 @@ import { recordSchema } from "../record.ts";
 import type { RecordFile } from "../record.ts";
 import { stop } from "../load-facts.ts";
 import { objectFactsOf } from "./commit-object.ts";
-import { countOf, fieldsOf, gitOk } from "./git.ts";
+import { UTF8, countOf, fieldsOf, gitOk } from "./git.ts";
 import type { Commit } from "./history.ts";
 import { REASONS } from "./reasons.ts";
 import type { Sys } from "./sys.ts";
@@ -16,7 +16,6 @@ const FIXED_DIFF = [
   "diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--ignore-submodules=none", "-O/dev/null",
   "--diff-algorithm=myers", "-z",
 ];
-const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const RAW_ENTRY = /^:[0-7]{6} [0-7]{6} [0-9a-f]{40} [0-9a-f]{40} [ADMT]$/;
 const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted", M: "modified", T: "modified" };
 
@@ -91,7 +90,7 @@ const versionAt = (sys: Sys, sha: string, target: string, most: number): Version
 export const blobBytes = (sys: Sys, object: string): Buffer => gitOk(sys, ["cat-file", "blob", object]);
 const textOf = (bytes: Buffer): string => {
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    return UTF8.decode(bytes);
   } catch {
     return "";
   }

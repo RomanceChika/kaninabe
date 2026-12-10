@@ -2,6 +2,7 @@ import path from "node:path";
 import { guarded, report } from "../commands.ts";
 import { topLevel } from "../collect/checkout.ts";
 import { blobBytes, chainFactsOf, entryAt, versionOfEntry } from "../collect/facts.ts";
+import { UTF8 } from "../collect/git.ts";
 import { gitAs } from "../collect/git.ts";
 import { history, isCommit } from "../collect/history.ts";
 import { REASONS } from "../collect/reasons.ts";
@@ -14,7 +15,7 @@ import type { Io } from "../main.ts";
 import { identityOf } from "../identity.ts";
 import type { Identity } from "../identity.ts";
 import { parseBindings } from "../review-input.ts";
-import { BINDINGS, commitIdentityFindings, pushRules } from "../review-record.ts";
+import { BINDINGS, BINDINGS_REASONS, commitIdentityFindings, pushRules } from "../review-record.ts";
 import { keyOfHead } from "./key.ts";
 import type { Sys } from "../collect/sys.ts";
 import type { Local } from "./local.ts";
@@ -33,21 +34,20 @@ export const checkedChainFacts = (facts: unknown): ChainFacts => {
 };
 
 const MOST_BINDINGS = 256 * 1024;
-const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** The identity block of the `bindings.yaml` of the head commit (brief ST-33, 4.6); the reasons are those of the record gate about that file. */
 const headIdentity = (sys: Sys, head: string): Identity => {
   const entry = entryAt(sys, head, BINDINGS);
   const version = entry === null ? null : versionOfEntry(sys, entry, MOST_BINDINGS);
-  if (version === null || typeof version !== "object") return stop(`${BINDINGS} is not there`);
+  if (version === null || typeof version !== "object") return stop(BINDINGS_REASONS.missing);
   let text: string;
   try {
     text = UTF8.decode(blobBytes(sys, version.object));
   } catch {
-    return stop(`${BINDINGS} is not there`);
+    return stop(BINDINGS_REASONS.missing);
   }
   const identity = identityOf(parseBindings(text));
-  return identity === "absent" || identity === "malformed" ? stop(`${BINDINGS}: the identity block is not well formed`) : identity;
+  return identity === "absent" || identity === "malformed" ? stop(BINDINGS_REASONS.identity) : identity;
 };
 
 /** Step 0: the hook's own readings name this checkout, a git directory and a work tree (real paths). */

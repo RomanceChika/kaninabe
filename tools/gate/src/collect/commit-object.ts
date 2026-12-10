@@ -1,5 +1,5 @@
 import { stop } from "../load-facts.ts";
-import { countOf, gitOk } from "./git.ts";
+import { UTF8, countOf, gitOk } from "./git.ts";
 import { REASONS } from "./reasons.ts";
 import type { Sys } from "./sys.ts";
 
@@ -15,9 +15,7 @@ const MOST_OBJECT = 256 * 1024;
 const MOST_MESSAGE = 64 * 1024;
 const MOST_NAME = 256;
 const MOST_KEYS = 200;
-const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const TREE = /^tree [0-9a-f]{40}$/;
-const PARENT = /^parent ([0-9a-f]{40})$/;
 const PERSON = /^(author|committer) ([^<>\n]*) <([^<>\n]*)> [0-9]+ [+-][0-9]{4}$/;
 const KEY = /^([A-Za-z][A-Za-z0-9-]{0,63})[ \t]*:/;
 const NOBODY = { name: "", email: "" } as const;
@@ -66,7 +64,7 @@ export const objectFactsOf = (sys: Sys, sha: string, parents: readonly string[])
   const fits =
     TREE.test(header[0] as string) &&
     parentLines.length === wanted.length &&
-    parentLines.every((line, i) => PARENT.test(line) && line === wanted[i]) &&
+    parentLines.every((line, i) => line === wanted[i]) &&
     author !== undefined &&
     committer !== undefined &&
     signatureOnly(header.slice(3 + wanted.length)) &&

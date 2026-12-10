@@ -3,8 +3,8 @@ import { sha, sha256 } from "./record.ts";
 
 const inRecords = z.string().startsWith("records/");
 
-const bytes = (value: string): boolean => Buffer.byteLength(value, "utf8") <= 256;
-const person = z.strictObject({ name: z.string().refine(bytes), email: z.string().refine(bytes) });
+const within256Bytes = (value: string): boolean => Buffer.byteLength(value, "utf8") <= 256;
+const person = z.strictObject({ name: z.string().refine(within256Bytes), email: z.string().refine(within256Bytes) });
 const rising = (keys: readonly string[]): boolean => keys.every((key, i) => i === 0 || (keys[i - 1] as string) < key);
 
 /** One commit of the chain; an `other` commit holds the empty string four times and no key (brief ST-33, 4.4). */

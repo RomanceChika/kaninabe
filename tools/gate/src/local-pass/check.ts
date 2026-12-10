@@ -2,8 +2,7 @@ import path from "node:path";
 import { guarded, report } from "../commands.ts";
 import { topLevel } from "../collect/checkout.ts";
 import { blobBytes, chainFactsOf, entryAt, versionOfEntry } from "../collect/facts.ts";
-import { UTF8 } from "../collect/git.ts";
-import { gitAs } from "../collect/git.ts";
+import { UTF8, gitAs } from "../collect/git.ts";
 import { history, isCommit } from "../collect/history.ts";
 import { REASONS } from "../collect/reasons.ts";
 import { chainFactsSchema } from "../facts.ts";
@@ -58,8 +57,9 @@ const oneCheckout = (local: Local, gitDir: string, workTree: string): void => {
 };
 
 /**
- * `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.7): refuses a head with no local record of its tree, a record that does not fit, and a head
- * whose review record is not ready for a push. Exit 0 green, 1 findings, 2 could not run.
+ * `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.7): refuses a head with no local record of its tree, a record that does not fit, a head
+ * whose review record is not ready for a push, and commits that the head's own `identity` block does not allow (ST-33). It stops when the head's
+ * `bindings.yaml` is missing or not well formed. Exit 0 green, 1 findings, 2 could not run.
  */
 export const check = (head: string, gitDir: string, workTree: string, rows: readonly Row[], local: Local, io: Io): number =>
   guarded(io, () => {

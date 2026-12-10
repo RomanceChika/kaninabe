@@ -155,9 +155,9 @@ jobs:
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
           umask 077
-          want="2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"
+          want="e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"
           dir="$RUNNER_TEMP/gate-node"; archive="$RUNNER_TEMP/gate-node.tar.xz"; log="$RUNNER_TEMP/gate-node-log"
-          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 120 --output "$archive" "https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz" > "$log" 2>&1 || stop "cannot download Node"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 120 --output "$archive" "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz" > "$log" 2>&1 || stop "cannot download Node"
           sha256sum < "$archive" > "$archive.sum" || stop "cannot hash the Node archive"
           printf '%s  -\n' "$want" > "$archive.want" || stop "cannot write the expected hash record"
           cmp -s "$archive.want" "$archive.sum" || stop "the Node archive does not have the pinned sha256"

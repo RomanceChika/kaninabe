@@ -1,4 +1,4 @@
-/** Every reason for which `gate local-pass` could not run, beyond those of the collecting units (ST-26, 4.7): fixed texts that hold nothing of the input. */
+/** Every reason for which `gate local-pass` could not run, beyond those of the collecting units (ST-26, 4.7) and the reasons of the head's `bindings.yaml` (ST-33, 4.6): fixed texts that hold nothing of the input. */
 export const LOCAL_REASONS = {
   noHead: "the checkout has no commit",
   submodule: "the tree holds a submodule",

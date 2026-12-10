@@ -1,7 +1,7 @@
 import path from "node:path";
 import { guarded, report } from "../commands.ts";
 import { topLevel } from "../collect/checkout.ts";
-import { chainFactsOf } from "../collect/facts.ts";
+import { blobBytes, chainFactsOf, entryAt, versionOfEntry } from "../collect/facts.ts";
 import { gitAs } from "../collect/git.ts";
 import { history, isCommit } from "../collect/history.ts";
 import { REASONS } from "../collect/reasons.ts";
@@ -11,8 +11,12 @@ import { finding } from "../finding.ts";
 import type { Finding } from "../finding.ts";
 import { stop } from "../load-facts.ts";
 import type { Io } from "../main.ts";
-import { pushRules } from "../review-record.ts";
+import { identityOf } from "../identity.ts";
+import type { Identity } from "../identity.ts";
+import { parseBindings } from "../review-input.ts";
+import { BINDINGS, commitIdentityFindings, pushRules } from "../review-record.ts";
 import { keyOfHead } from "./key.ts";
+import type { Sys } from "../collect/sys.ts";
 import type { Local } from "./local.ts";
 import { readRecord } from "./local-record.ts";
 import { LOCAL_REASONS } from "./reasons.ts";
@@ -26,6 +30,24 @@ const stale = (): Finding => finding("local-pass-stale", PUSH, "the recorded loc
 export const checkedChainFacts = (facts: unknown): ChainFacts => {
   const checked = chainFactsSchema.safeParse(facts);
   return checked.success ? checked.data : stop(REASONS.invalidOutput);
+};
+
+const MOST_BINDINGS = 256 * 1024;
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** The identity block of the `bindings.yaml` of the head commit (brief ST-33, 4.6); the reasons are those of the record gate about that file. */
+const headIdentity = (sys: Sys, head: string): Identity => {
+  const entry = entryAt(sys, head, BINDINGS);
+  const version = entry === null ? null : versionOfEntry(sys, entry, MOST_BINDINGS);
+  if (version === null || typeof version !== "object") return stop(`${BINDINGS} is not there`);
+  let text: string;
+  try {
+    text = UTF8.decode(blobBytes(sys, version.object));
+  } catch {
+    return stop(`${BINDINGS} is not there`);
+  }
+  const identity = identityOf(parseBindings(text));
+  return identity === "absent" || identity === "malformed" ? stop(`${BINDINGS}: the identity block is not well formed`) : identity;
 };
 
 /** Step 0: the hook's own readings name this checkout, a git directory and a work tree (real paths). */
@@ -53,5 +75,5 @@ export const check = (head: string, gitDir: string, workTree: string, rows: read
     const facts = checkedChainFacts(made.facts);
     const listed = rows.map((row) => row.id);
     const same = record.checks.length === listed.length && record.checks.every((id, i) => id === listed[i]);
-    return report("local-pass check", [...(same ? [] : [stale()]), ...pushRules(facts)], io);
+    return report("local-pass check", [...(same ? [] : [stale()]), ...pushRules(facts), ...commitIdentityFindings(facts, headIdentity(sys, head))], io);
   });

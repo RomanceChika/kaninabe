@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { recordSchema } from "../record.ts";
 import type { RecordFile } from "../record.ts";
 import { stop } from "../load-facts.ts";
+import { objectFactsOf } from "./commit-object.ts";
 import { countOf, fieldsOf, gitOk } from "./git.ts";
 import type { Commit } from "./history.ts";
 import { REASONS } from "./reasons.ts";
@@ -136,8 +137,11 @@ export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, 
   const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;
   const texts = only === undefined ? past.commits.map(() => null) : recordTexts(sys, past.commits, only);
   const record = recordOf(texts.at(-1) ?? null);
-  const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i] }));
-  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief: briefOf(sys, request.head, record) };
+  const brief = briefOf(sys, request.head, record);
+  // The objects of the commits come after every other call, one commit at a time (brief ST-33, 4.3).
+  const objects = past.commits.map((commit) => objectFactsOf(sys, commit.sha, commit.parents));
+  const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i], ...objects[i] }));
+  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief };
   return { facts, record, read };
 };
 

@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Bindings } from "../../shared/src/bindings.ts";
 import { castOf } from "./casts.ts";
+import { identityOf } from "./identity.ts";
+import type { Identity } from "./identity.ts";
 import { PR, finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import { chainOf, isValid, rangeLegal, stands } from "./chain.ts";
@@ -13,7 +15,7 @@ import type { RecordFile, Round } from "./record.ts";
 /** Every rule id `gate review-record` can answer with. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
   "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-  "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service",
+  "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service", "commit-identity",
 ] as const;
 type RuleId = (typeof reviewRuleIds)[number];
 
@@ -157,9 +159,16 @@ const changedCast = (chain: Chain, name: string): boolean =>
  * or when the head has no well-formed record); a cast that changed within the PR, is not there or is not active is one `binding-cast`
  * finding, and the two rules of the roles are judged on the others. Stops, with fixed reasons, when a cast cannot be relied on.
  */
-const bindingRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
+const bindingRules = (facts: ChainFacts, bindings: Bindings): { readonly found: Finding[]; readonly identity: Identity } => {
   const base = castOf(bindings, DEFAULT);
   if (typeof base === "string" || base.state !== "active") return stop(`${BINDINGS}: the default cast is not well formed`);
+  // The identity block is judged directly after the default cast and before the named cast (brief ST-33, 4.5).
+  const identity = identityOf(bindings);
+  if (identity === "absent" || identity === "malformed") return stop(`${BINDINGS}: the identity block is not well formed`);
+  return { found: castRules(facts, bindings), identity };
+};
+
+const castRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
   const chain = chainOf(facts);
   const head = chain.versions.at(-1);
   const readable = head !== undefined && head !== null && head !== "malformed";
@@ -171,6 +180,21 @@ const bindingRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
   if (cast === "malformed") return stop(`${BINDINGS}: the cast is not well formed`);
   return cast.state === "active" ? roleRules(cast.roles) : [red("binding-cast", label, "the record names a cast that is not active")];
 };
+
+/** The finding of the rule `commit-identity` for one commit: the first line of the table of brief ST-33, 4.5 that applies. */
+const identityMessage = (commit: ChainFacts["commits"][number], identity: Identity): string | undefined => {
+  if (commit.form === "other") return "the commit object is not in the plain form";
+  if (commit.author.name !== identity.author.name || commit.author.email !== identity.author.email) return "the author is not the identity of the bindings";
+  if (commit.committer.name !== identity.committer.name || commit.committer.email !== identity.committer.email) return "the committer is not the identity of the bindings";
+  return commit.keys.some((key) => identity.refusedKeys.includes(key)) ? "a line of the message opens with a refused key" : undefined;
+};
+
+/** The findings of the rule `commit-identity` (ST-33, 4.5): at most one for each commit of the chain, in the order of the chain. The check before a push calls it with the head's own block. */
+export const commitIdentityFindings = (facts: ChainFacts, identity: Identity): Finding[] =>
+  facts.commits.flatMap((commit) => {
+    const message = identityMessage(commit, identity);
+    return message === undefined ? [] : [red("commit-identity", sha8(commit.sha), message)];
+  });
 
 /** The rules over the chain, in the order of the rules; `whole` is given when the identity of the PR is known (the rule `answer` needs it). */
 const chainRules = (facts: ChainFacts, whole: Facts | undefined): Finding[] => {
@@ -190,12 +214,13 @@ const chainRules = (facts: ChainFacts, whole: Facts | undefined): Finding[] => {
 
 /** The findings of `gate review-record`, in the order of the rules (brief S0-2b1, 4.4). */
 export const reviewRecord = (facts: Facts, bindings: Bindings): Finding[] => {
-  const bound = bindingRules(facts, bindings);
-  return [...chainRules(facts, facts), ...bound];
+  const { found, identity } = bindingRules(facts, bindings);
+  return [...chainRules(facts, facts), ...found, ...commitIdentityFindings(facts, identity)];
 };
 
 /**
  * The findings a head must be free of before a push (ST-26, 4.6): the rules of `reviewRecord` without the rule `answer`, the rules of the
- * bindings and every finding of the external reviewer. It needs neither the identity of the PR nor the bindings.
+ * bindings and every finding of the external reviewer. It needs neither the identity of the PR nor the bindings. The rule of the commits' identity
+ * is not among its rules: its caller, the check before a push, adds it by the head's own block.
  */
 export const pushRules = (facts: ChainFacts): Finding[] => chainRules(facts, undefined).filter((f) => f.path !== "reviewer-b");

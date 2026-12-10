@@ -301,6 +301,22 @@
       "role": "reviewer-b",
       "verdict": "clear",
       "brief": "49604d0a79457f50069627347fbe3b4d4906b758432c5067e3c17030e89afb40"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "code-rule": 2,
+        "test-gap": 3
+      },
+      "commit": "01275866a5946677a45ba81836b5318cbb1c1cae"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "a724825d458aa349e255aae75d9f65f04244673a"
     }
   ]
 }

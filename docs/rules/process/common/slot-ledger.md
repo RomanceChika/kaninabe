@@ -172,7 +172,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
 例外を持っているあいだの扱い: test と file は 1 つの PR で一緒に変えられる。そこで、`bindings.yaml` か document の test を変える PR の reviewer は、`cast-default` の implementer の service の名前とその block、および test の定数を、base の版と比べる。読み手の model 以外を変えるなら、`confirmed` への移行と一緒でなければならない。`guard_read_model` に書いた model 名は宣言であり、実行の証拠として取らない。
 
-関門(`gate review-record`)は、base の `bindings.yaml` から `cast-default`、その 3 つの actor、その actor の service を読み、`cast-default` が整っていない(無い・形が違う・`active` でない)ときは止まる。
+関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 3 つの actor と、その actor の service)を読む。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。
 
 ### 台帳の決まり
 

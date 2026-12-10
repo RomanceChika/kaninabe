@@ -224,3 +224,43 @@ export const STANDARD_BINDINGS = [
   ...serviceBlock("service-two", "app-two"),
   "",
 ].join("\n");
+
+/** One cast of a made-up `bindings.yaml`: its name, its state, and the service and model of the actor that takes each role. */
+export interface CastSpec {
+  readonly name: string;
+  readonly state: "active" | "candidate";
+  readonly roles: {
+    readonly implementer: { readonly service: string; readonly model: string };
+    readonly "reviewer-a": { readonly service: string; readonly model: string };
+    readonly "reviewer-b": { readonly service: string; readonly model: string };
+  };
+}
+
+/**
+ * A well-formed `bindings.yaml` text for the given casts: per cast three actor blocks (one per role), the cast block, and one
+ * well-formed service block for each service named. The gate reads none of the role blocks, so they are left out.
+ */
+export const castsText = (casts: readonly CastSpec[]): string => {
+  const services = [...new Set(casts.flatMap((c) => Object.values(c.roles).map((r) => r.service)))];
+  const actorKey = (cast: CastSpec, role: string): string => `${cast.name}-${role}`;
+  return [
+    ...casts.flatMap((cast) =>
+      (["implementer", "reviewer-a", "reviewer-b"] as const).flatMap((role) => [
+        `actor-${actorKey(cast, role)}:`,
+        `  name: "${actorKey(cast, role)}"`,
+        `  service: "${cast.roles[role].service}"`,
+        `  model: "${cast.roles[role].model}"`,
+        '  request: "session"',
+      ]),
+    ),
+    ...casts.flatMap((cast) => [
+      `cast-${cast.name}:`,
+      `  state: "${cast.state}"`,
+      `  implementer: "${actorKey(cast, "implementer")}"`,
+      `  reviewer_a: "${actorKey(cast, "reviewer-a")}"`,
+      `  reviewer_b: "${actorKey(cast, "reviewer-b")}"`,
+    ]),
+    ...services.flatMap((service) => serviceBlock(service, `app-${service}`)),
+    "",
+  ].join("\n");
+};

@@ -87,6 +87,25 @@ describe("the record over the commits (brief S0-2b1, 4.3)", () => {
     expect(pointOf(same, H(2))).toBe(H(1));
   });
 
+  it.each([
+    ["adds cast", { cast: undefined }, { cast: "second" }],
+    ["removes cast", { cast: "second" }, { cast: undefined }],
+    ["changes cast to another name", { cast: "second" }, { cast: "third" }],
+    ["writes default where the first had none", { cast: undefined }, { cast: "default" }],
+  ])("does not take a commit that changes only the record and %s for record-only (ST-32, 4.2)", (_name, first, second) => {
+    const chain = chainFor([{ paths: SRC(1), record: rec([briefA()], first) }, { paths: [RECORD_PATH], record: rec([briefA()], second) }]);
+    expect(pointOf(chain, H(2))).toBe(H(2));
+  });
+
+  it.each([
+    ["both without cast", { cast: undefined }],
+    ["both with the same cast", { cast: "second" }],
+    ["both with default", { cast: "default" }],
+  ])("takes a commit that keeps the same cast (%s) and appends a round for record-only (ST-32, 4.2)", (_name, header) => {
+    const chain = chainFor([{ paths: SRC(1), record: rec([briefA()], header) }, { paths: [RECORD_PATH], record: rec([briefA(), briefA()], header) }]);
+    expect(pointOf(chain, H(2))).toBe(H(1));
+  });
+
   it("takes a commit with a malformed version for record-only, and compares the next well-formed version with the last one before it", () => {
     const rounds = (header: Raw) => rec([briefA()], header);
     const same = chainFor([{ paths: SRC(1), record: rounds({}) }, { paths: [RECORD_PATH], record: "{" }, { paths: [RECORD_PATH], record: rounds({}) }]);

@@ -255,6 +255,6 @@ describe("gate judge through main (brief S0-2b4a, 4.6)", () => {
     const io: Io = { read: () => undefined, out: (l) => lines.push(l) };
     expect(run(["judge", "a.json", "b.json"], io, {} as Sys)).toBe(2);
     expect(main(["judge", "a.json"], io)).toBe(2);
-    expect(lines).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass run <base>", "usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass run <base>"]);
+    expect(lines).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>", "usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"]);
   });
 });

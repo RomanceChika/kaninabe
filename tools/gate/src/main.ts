@@ -4,6 +4,7 @@ import { FINDING_COMMANDS, findingsOf, guarded, report } from "./commands.ts";
 import { collect } from "./collect/collect.ts";
 import type { Sys } from "./collect/sys.ts";
 import { judge } from "./judge.ts";
+import { check } from "./local-pass/check.ts";
 import type { Local } from "./local-pass/local.ts";
 import { ROWS } from "./local-pass/rows.ts";
 import { run } from "./local-pass/run.ts";
@@ -16,7 +17,7 @@ export interface Io {
   out(line: string): void;
 }
 
-const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass run <base>"];
+const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"];
 
 const usage = (io: Io): number => {
   for (const line of USAGE) io.out(line);
@@ -25,10 +26,13 @@ const usage = (io: Io): number => {
 
 const SHA = /^[0-9a-f]{40}$/;
 
-/** `gate local-pass run <base>` (ST-26a, 4.1); anything else under `local-pass` (`check` too, until ST-26b) is the usage. */
+/** `gate local-pass run <base>` and `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.1); anything else is the usage. */
 const localPass = (args: readonly string[], io: Io, local: Local | undefined): number => {
-  const [word, base = ""] = args;
-  return local !== undefined && word === "run" && args.length === 2 && SHA.test(base) ? run(base, ROWS, local, io) : usage(io);
+  const [word, first = "", second = "", third = ""] = args;
+  if (local === undefined || !SHA.test(first)) return usage(io);
+  if (word === "run" && args.length === 2) return run(first, ROWS, local, io);
+  const absolute = second.startsWith("/") && third.startsWith("/");
+  return word === "check" && args.length === 4 && absolute ? check(first, second, third, ROWS, local, io) : usage(io);
 };
 
 /** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3. */

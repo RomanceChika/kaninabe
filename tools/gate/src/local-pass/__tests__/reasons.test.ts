@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOCAL_REASONS } from "../reasons.ts";
+import { check } from "../check.ts";
 import { run } from "../run.ts";
 import { BASE_FILES, OK, capture, localOf, placeOf, reasonLine, repos } from "./support.ts";
 import { writeFileSync } from "node:fs";
@@ -15,6 +16,8 @@ const EXACT: Record<Key, string> = {
   changed: "the run changed the work tree",
   gitDir: "the git directory cannot be read or written",
   running: "another run holds the lock of this work tree",
+  otherGitDir: "the push names another git directory than this work tree's",
+  otherWorkTree: "the push names another work tree than this one",
   logWrite: "the log of a row cannot be written",
 };
 
@@ -72,6 +75,18 @@ const CASES: Record<Key, () => { code: number; out: string[] }> = {
     local.lock(path.join(placeOf(repo), "lock"));
     const c = capture();
     return { code: run(base, OK, local, c.io), out: c.out };
+  },
+  otherGitDir: () => {
+    const repo = make();
+    const head = repo.commit(BASE_FILES, "base");
+    const c = capture();
+    return { code: check(head, "/nonexistent/git", repo.dir, OK, localOf(repo), c.io), out: c.out };
+  },
+  otherWorkTree: () => {
+    const repo = make();
+    const head = repo.commit(BASE_FILES, "base");
+    const c = capture();
+    return { code: check(head, repo.gitDir, "/nonexistent/tree", OK, localOf(repo), c.io), out: c.out };
   },
 };
 

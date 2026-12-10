@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { GIT_OUTPUT_LIMIT, gitEnvironment, gitOutcome, pathOf, realSys } from "../collect/sys.ts";
 import type { GitOutcome, Sys } from "../collect/sys.ts";
@@ -20,6 +20,8 @@ export interface Local {
   start(argv: readonly string[], log: string, append: boolean): Started;
   /** Creates the log empty, making its folder when missing; throws for any failure. */
   emptyLog(log: string): void;
+  /** The text of a file, undefined when it is not there; throws for any other failure. */
+  read(file: string): string | undefined;
   /** Writes `text` to a new temporary file beside `file` and renames it onto `file`, making the folder when missing. */
   replace(file: string, text: string): void;
   /** Creates an empty file only if it is not there, making its folder when missing: true when it created the file, false when the file was already there; throws for any other failure. */
@@ -53,6 +55,14 @@ export const realLocal = (root: string, env: Readonly<Record<string, string | un
     const file = path.resolve(root, log);
     mkdirSync(path.dirname(file), { recursive: true });
     closeSync(openSync(file, "w"));
+  },
+  read: (file) => {
+    try {
+      return readFileSync(path.resolve(root, file), "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw error;
+    }
   },
   replace: (file, text) => {
     const target = path.resolve(root, file);

@@ -20,7 +20,7 @@ describe("cli", () => {
     });
     process.argv = ["node", "cli.ts", "unknown"];
     await import("../cli.ts");
-    expect(lines).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>\n", "       gate local-pass run <base>\n"]);
+    expect(lines).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>\n", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>\n"]);
     expect(process.exitCode).toBe(2);
   });
 

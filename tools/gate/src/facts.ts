@@ -3,14 +3,16 @@ import { sha, sha256 } from "./record.ts";
 
 const inRecords = z.string().startsWith("records/");
 
-/** The plain data about a PR's commits that the record gates read (brief S0-2b1, 4.2). A later unit makes it from git. */
-export const factsSchema = z
+/** Today's rule of the facts: a commit holds a record text only when the PR has a record path. */
+const hasRecordPath = (facts: { readonly recordPath?: string | undefined; readonly commits: readonly { readonly record: string | null }[] }): boolean =>
+  facts.recordPath !== undefined || facts.commits.every((commit) => commit.record === null);
+
+/** The plain data about the commits of a PR that the record gates read (brief S0-2b1, 4.2), without who the PR is (ST-26, 4.6). */
+export const chainFactsSchema = z
   .strictObject({
     base: sha,
     head: sha,
     mergeBase: sha,
-    repository: z.string().regex(/^[^/\s]+\/[^/\s]+$/),
-    pr: z.number().int().positive(),
     recordPath: inRecords.optional(),
     records: z.array(z.strictObject({ path: inRecords, status: z.enum(["added", "modified", "deleted"]) })),
     commits: z
@@ -18,11 +20,29 @@ export const factsSchema = z
       .min(1),
     brief: z.strictObject({ sha256 }).nullable(),
   })
-  .refine((facts) => facts.recordPath !== undefined || facts.commits.every((commit) => commit.record === null));
+  .refine(hasRecordPath);
+export type ChainFacts = z.infer<typeof chainFactsSchema>;
+
+const chain = chainFactsSchema.shape;
+
+/** The chain facts and the identity of the PR (brief S0-2b1, 4.2). A later unit makes it from git. One object with the keys in today's order: the file `gate collect` writes follows it. */
+export const factsSchema = z
+  .strictObject({
+    base: chain.base,
+    head: chain.head,
+    mergeBase: chain.mergeBase,
+    repository: z.string().regex(/^[^/\s]+\/[^/\s]+$/),
+    pr: z.number().int().positive(),
+    recordPath: chain.recordPath,
+    records: chain.records,
+    commits: chain.commits,
+    brief: chain.brief,
+  })
+  .refine(hasRecordPath);
 export type Facts = z.infer<typeof factsSchema>;
 
 /** The commits are a chain from the merge base to the head: each one's first parent is the one before it, all shas differ. */
-export const isChain = (facts: Facts): boolean => {
+export const isChain = (facts: ChainFacts): boolean => {
   const shas = facts.commits.map((commit) => commit.sha);
   const firstParents = facts.commits.map((commit) => commit.parents[0]);
   return (

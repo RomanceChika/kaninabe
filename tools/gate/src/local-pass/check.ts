@@ -39,9 +39,10 @@ const headIdentity = (sys: Sys, head: string): Identity => {
   const entry = entryAt(sys, head, BINDINGS);
   const version = entry === null ? null : versionOfEntry(sys, entry, MOST_BINDINGS);
   if (version === null || typeof version !== "object") return stop(BINDINGS_REASONS.missing);
+  const bytes = blobBytes(sys, version.object);
   let text: string;
   try {
-    text = UTF8.decode(blobBytes(sys, version.object));
+    text = UTF8.decode(bytes);
   } catch {
     return stop(BINDINGS_REASONS.missing);
   }

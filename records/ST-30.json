@@ -100,6 +100,12 @@
         "external": 1
       },
       "brief": "726b8e32376a16864d94880541caceacc8a4195dd03de1311f7d7cb325a636c2"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "303781d5bad135ac27090a518628074c4bf61077"
     }
   ]
 }

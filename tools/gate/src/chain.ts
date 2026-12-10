@@ -26,7 +26,7 @@ const versionOf = (text: string | null): Version => {
 };
 
 const sameHeader = (a: RecordFile, b: RecordFile): boolean =>
-  a.record === b.record && a.id === b.id && a.unit === b.unit && a.kind === b.kind && a.place === b.place;
+  a.record === b.record && a.id === b.id && a.unit === b.unit && a.kind === b.kind && a.place === b.place && a.cast === b.cast;
 
 const lastWellFormed = (versions: readonly Version[], before: number): RecordFile | undefined =>
   versions.slice(0, before).reverse().find((v): v is RecordFile => v !== null && v !== "malformed");

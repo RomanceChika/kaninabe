@@ -107,6 +107,31 @@
       "role": "reviewer-b",
       "verdict": "clear",
       "brief": "3adcba494610b6bf8234fad35681a9efc6f1bc558b421063b5e7a18aa598f920"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2,
+        "implementation-defect": 1
+      },
+      "commit": "bcb980cd7056d5e532918c1e24fc977effdff036"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "41178b94f9959c495d991cdbecf4dfa195b6d897"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "6742299f20b690fce677a227709665c203e7c48b"
     }
   ]
 }

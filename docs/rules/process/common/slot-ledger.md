@@ -34,7 +34,7 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 列は 9 つで、順も名前も固定である。
 
 - `slot`: slot の名前。小文字・数字・ハイフンの語で、2 行で重ならない。
-- `kind`: `role`(作業の担い手)か `value`(値)。
+- `kind`: `role`(作業の担い手)・`value`(値)・`table`(`bindings.yaml` の top level の block の族)のどれか。`table` の行は、同じ前置きで始まる block の族 1 つ(`actors`・`casts`・`services`)を表す。
 - `read_by`: 読む者。`agent`・`gate`・`generator`・`scan` のどれか 1 つ。
 - `bound_in`: 結ぶ場所。1 つ以上を `・` で区切り、それぞれをコードの書式で書く: repository の根からの path、`git config <key>`、`env <名前>`(環境変数)、`secret <名前>`(CI の secret store の secret)。
 - `required`: `yes` か `no`。`yes` の slot は、repository が必ず結ぶ。
@@ -46,10 +46,13 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 | slot | kind | read_by | bound_in | required | sensitivity | default | overridable | constraint |
 |---|---|---|---|---|---|---|---|---|
 | planner | role | agent | `bindings.yaml` | yes | public |  | yes | 作業を計画し、台帳の行と PR の切り方を決める |
-| implementer | role | agent | `bindings.yaml` | yes | public |  | yes | 変更を書き、review を頼み、指摘を裁き、記録を書く |
+| implementer | role | agent | `bindings.yaml` | yes | public |  | no | 変更を書き、review を頼み、指摘を裁き、記録を書く |
 | reviewer-a | role | agent | `bindings.yaml` | yes | public |  | no | 書き込まない(`writes: false`)。reviewer-b と別の actor。依頼する側の結論を見せられずに読む(機械では見られない。決まりで守る) |
 | reviewer-b | role | agent | `bindings.yaml` | yes | public |  | no | 書き込まない(`writes: false`)。reviewer-a と別の actor。依頼する側の結論を見せられずに読む(機械では見られない。決まりで守る) |
 | owner | role | agent | `bindings.yaml` | yes | public |  | no | repository の持ち主。持ち主だけが出せる判断と承認を出す |
+| actors | table | gate | `bindings.yaml` | yes | public |  | no | 役を担う者。1 人につき 1 つの block `actor-<name>` を置く |
+| casts | table | gate | `bindings.yaml` | yes | public |  | no | 3 つの役(implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`)。`cast-default` は必須で `active` |
+| services | table | gate | `bindings.yaml` | yes | public |  | no | actor が動く service が、公開の前の guard の務めをどの手段で満たすか(`service-<name>`) |
 | required-contexts | value | gate | `scripts/required-contexts.tsv` | yes | public |  | no | ruleset が求めてよい check の名前と、それを定める workflow。関門は base から読む |
 | privileged-workflows | value | gate | `scripts/privileged-workflows.tsv` | yes | public |  | no | 特権の event で動く workflow の閉じた一覧。関門は base から読む |
 | basis-paths | value | gate | `basis-paths.tsv` | yes | public |  | no | path を基準・生成物・実装に分ける一覧。関門は base から読む |
@@ -89,31 +92,91 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 
 ### 手元での上書き
 
-- `overridable` が `yes` の slot は、手元でだけ上書きできる。上書きの環境変数は `<env_prefix>BIND_<slot>` で、`<slot>` は slot の名前を大文字にし、`-` を `_` にしたものである(この repository の `implementer` なら `KANINABE_BIND_IMPLEMENTER`)。この変数が在れば、手元ではその値が commit された binding に勝つ。
+- `overridable` が `yes` の slot は、手元でだけ上書きできる。上書きの環境変数は `<env_prefix>BIND_<slot>` で、`<slot>` は slot の名前を大文字にし、`-` を `_` にしたものである(この repository の `planner` なら `KANINABE_BIND_PLANNER`)。この変数が在れば、手元ではその値が commit された binding に勝つ。
 - CI と関門は上書きを読まず、commit された binding だけで判定する。
-- `reviewer-a`・`reviewer-b`・`owner` は上書きできない(`no`)。review の独立と記録は、commit された binding に対して約束するものだからである。既存の口の行も `no` である(上書きの変数を読まない。走査の設定は、いまの scripts の順で環境変数が git config に勝つが、これはこの上書きの仕組みではない)。
+- `implementer`・`reviewer-a`・`reviewer-b`・`owner` は上書きできない(`no`)。review の独立と記録は、commit された binding に対して約束するものだからである。`implementer` は、関門が cast を base の commit された file から読み、手元の上書きを読む者がいないので、上書きしても効かない。既存の口の行も `no` である(上書きの変数を読まない。走査の設定は、いまの scripts の順で環境変数が git config に勝つが、これはこの上書きの仕組みではない)。
 - 上書きした値にも、その slot の `constraint` が掛かる。上書きが有効なとき、binding を読むコマンドは警告を出し、PR の本文の `## Procedure` に上書きした slot の名前を書く(`private` と `secret` の slot の値は書かない)。
 - **いまは決まりだけで、機械は見ない。** binding を読むコマンドがまだ無いので、上書きを読む実装・警告・`## Procedure` への記載の確かめは後の PR である([known-gaps.md](../../../known-gaps.md) の 60)。document の test が見るのは、列の値と、上書きできない役が `no` であることまでである。
 
 ### `bindings.yaml` の形
 
-repository の根に置き、commit する。top level の key は、`env_prefix` と、この台帳の slot のうち `bound_in` が `bindings.yaml` のものだけである(台帳に無い key は error)。
+repository の根に置き、commit する。top level の key は、次の 3 種類のどれか 1 つである(どれでもない key は error)。
+
+1. `env_prefix`。
+2. block の族の key: `actor-`・`cast-`・`service-` で始まり、続く部分がその族の名前の形に合うもの。値は block である。台帳に族の行(`actors`・`casts`・`services`)が無いときは、台帳に無い key と同じく error。`actors`・`casts`・`services` という名前そのものの key は error(族は block で結ぶ)。
+3. この台帳の slot のうち `kind` が `role` か `value` で、`bound_in` が `bindings.yaml` のもの。
+
+名前の形: actor と service の名前は `[a-z0-9]+(-[a-z0-9]+)*`、cast の名前は `[a-z0-9]+`、小文字の名前(model・app)は `[a-z0-9][a-z0-9.-]*`。値は二重引用符で囲んだ 1 行の文字列、`true` / `false`、または `[...]` の語の並びで書く。block の中の key は小文字と `_` だけで、block の中に block は無い。
 
 - `env_prefix`: 必須。この file が名指す環境変数の名前の prefix で、大文字・数字・`_` からなり、末尾が `_` である(この repository では `KANINABE_`)。1 台の機械に複数の repository があっても環境変数が衝突しないためである。`public` でない slot の参照(環境変数の名前)は、どれもこの prefix で始まる。複数の repository で同じ値を使うときは、いまはそれぞれの prefix の名前で重ねて持つ。prefix の規則が掛かるのは `bindings.yaml` の参照だけで、既存の口(`SCAN_WORDS_FILE`・`SCAN_OWNER` など、prefix の無いいまの名前)は変えない。
-
-- 役の slot の値は写像で、key は次のものだけである。`actor` と `request` は、どの役でも必須である。値は二重引用符で囲んだ 1 行の文字列、`true` / `false`、または `[...]` の語の並びで書く。
-  - `actor`: 必須。その役を担う者(自由文 1 行)。
-  - `request`: 必須。頼み方。`session`・`subagent`・`pr-comment`・`chat`・`cli` のどれか 1 つ。
-  - `mention`: `request` が `pr-comment` のときだけ書き、そのときは必須。comment に付ける mention を空白で区切って書く。
-  - `writes`: 書き込むか。`reviewer-a` と `reviewer-b` では必須で `false`。
-  - `service`: `implementer`・`reviewer-a`・`reviewer-b` では必須で、ほかの役には書かない。その役を担う service の名前(小文字・数字・`.`・`-`)。`reviewer-b` の `service` は `implementer` の `service` と異なる。
-  - `model`: `implementer`・`reviewer-a`・`reviewer-b` では必須で、ほかの役には書かない。その役を担う model の名前(小文字・数字・`.`・`-`)。3 つの役の `model` は互いに異なる。関門(`gate review-record`)は base の `bindings.yaml` からこの 2 つを読む。
-- `required: yes` の役の slot は、どれも `bindings.yaml` に結ぶ。`reviewer-a` と `reviewer-b` の `actor` は異なる。
+- `implementer`・`reviewer-a`・`reviewer-b` の block は、key を `writes` の 1 つだけ持つ。`implementer` は `true`、2 つの reviewer は `false`。それ以外の key(`actor`・`request`・`mention`・`service`・`model` を含む)は error。誰がこの役を担うかは cast が決める。
+- `planner` と `owner` の block: `actor` と `request` が必須(`actor` は自由文 1 行)。`request` は `session`・`subagent`・`pr-comment`・`chat`・`cli` のどれか。`mention` は `request` が `pr-comment` のときだけ書き、そのときは必須。`writes` は任意で真偽。`service` と `model` は書かない。
+- `required: yes` の slot(役の slot と、`table` の行の族)は、どれも `bindings.yaml` に結ぶ。族の行が `required: yes` なら、その族の block が 1 つ以上要る。
 - `private` と `secret` の slot を `bindings.yaml` に書くときは、値の代わりに、値を持つ環境変数の名前を二重引用符で囲んで書く(`^[A-Z][A-Z0-9_]*$` の形で、`env_prefix` で始まる)。
+
+#### 3 つの族
+
+**`actor-<name>`**(誰が役を担うか): key は次のものだけ。
+
+| key | 値 | 必須 |
+|---|---|---|
+| `name` | 空でない文字列。その actor の呼び名 | yes |
+| `service` | service の名前 | yes |
+| `model` | 小文字の名前 | yes |
+| `request` | `session`・`subagent`・`pr-comment`・`chat`・`cli`・`task` のどれか。頼み方 | yes |
+| `mention` | `@名前` を空白 1 つで区切ったもの | `request` が `pr-comment` のときだけ書き、そのときは必須 |
+
+**`cast-<name>`**(3 つの役を誰が担うか): key はちょうど 4 つ。
+
+| key | 値 |
+|---|---|
+| `state` | `"active"` か `"candidate"`。`candidate` は、書いてあっても使えない |
+| `implementer`・`reviewer_a`・`reviewer_b` | actor の名前。block `actor-<その名前>` が在る。`reviewer_a` は役 `reviewer-a`、`reviewer_b` は役 `reviewer-b` |
+
+**`service-<name>`**(公開の前の guard の務めをどの手段で満たすか): 次の key だけ。`guard_read_model` のほかは全部必須。
+
+| key | 値と、宣べること |
+|---|---|
+| `guard_scan`・`guard_words`・`guard_refuse` | `before` か `after`。secret の走査・語の検査・拒否が、公開の前に起きるか、後か |
+| `guard_read` | `confirmed`・`declared`・`unconfirmed`。公開の前の読み手の model が、platform の記録で確かめられている(`confirmed`)か、読み手を始める call の引数で固定されていて platform の記録は無い(`declared`)か、分からない(`unconfirmed`)か |
+| `guard_read_model` | 小文字の名前。その読み手の model。`guard_read` が `confirmed` か `declared` なら必須。`unconfirmed` なら無くてよい |
+| `guard_texts` | `sender`・`none`。service が送る text を走査して読む(`sender`)か、text を送らない(`none`)か |
+| `git_identity` | `clone`・`platform`・`unconfirmed`。git の identity が clone の設定にある(`clone`)か、platform が設定して測れる(`platform`)か、分からない(`unconfirmed`)か |
+| `setup` | `environment`・`script`。環境の準備をどこでするか |
+| `network` | `policy`・`off`。作業の間の network |
+| `inputs` | `any`・`public-only`。環境が持つもの |
+| `start` | `session`・`task`。1 つの作業の始め方 |
+| `app` | 小文字の名前。service の comment が hosting service の上で現れる app の短い識別子。service ごとに異なる |
+
+#### 表のあいだの決まり
+
+document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
+
+- A2: どの cast も名指さない actor block は error。
+- C2: `cast-default` が在り、`state` が `active`。
+- C3: cast の 3 つの actor の `model` は互いに異なり、`name` も異なり、`reviewer_b` の actor の `service` は implementer の actor の `service` と異なる。
+- C4: 3 つの actor の `service` それぞれに block `service-<その名前>` が在る。
+- C5: implementer の service block に `guard_read_model` があれば、implementer の actor の `model` と異なる。
+- C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` である(`cast-default` に限り `declared` でもよい)。
+- S2: `guard_scan`・`guard_words`・`guard_refuse` の `after` は、`network: "off"` かつ `inputs: "public-only"` のときだけ。
+- S3: `guard_read: "declared"` は `start: "session"` のときだけ。
+- S4: `declared` は、`cast-default` の implementer の actor の service の block だけに在る。
+- S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。
+- S6: `declared` の移行の例外は固定してある。document の test が定数 `DECLARED_EXCEPTION`(`null`、または service の名前とその block の `guard_read_model` を除いた key)を持ち、`cast-default` の implementer の service block が `declared` であることと、定数が `null` でないことは同値で、定数と block は key ごとに等しい。
+
+3 つの文:
+
+- **確かめられていないものは「満たした」ことにしない。** implementer の service が `confirmed` でない(または git の identity が分からない)cast は `candidate` である。
+- **`declared` は、いまある実際の運用のための移行の例外で、`cast-default` の implementer の service にだけ在る。** その service を別のものに替える PR、またはその block を(読み手の model 以外を)変える PR で終わり、`confirmed` にして定数を `null` にする。
+- **値は宣言である。** test が証明するのは表のあいだの整合で、環境が宣言どおりであることではない。
+
+例外を持っているあいだの扱い: test と file は 1 つの PR で一緒に変えられる。そこで、`bindings.yaml` か document の test を変える PR の reviewer は、`cast-default` の implementer の service の名前とその block、および test の定数を、base の版と比べる。読み手の model 以外を変えるなら、`confirmed` への移行と一緒でなければならない。`guard_read_model` に書いた model 名は宣言であり、実行の証拠として取らない。
+
+関門(`gate review-record`)は、base の `bindings.yaml` から `cast-default`、その 3 つの actor、その actor の service を読み、`cast-default` が整っていない(無い・形が違う・`active` でない)ときは止まる。
 
 ### 台帳の決まり
 
 - slot を足す・消す・結ぶ場所を変えるときは、この台帳と、結ぶ場所の file を同じ PR で直す。
-- playbook は役の slot だけを名指し(段の `by`)、`writes: false` の役(reviewer)の actor と、mention の語を書かない(ほかの役の actor は一般の句なので、突き合わせない)。product の関門(template)が読む記録の行の名前(`## Review` の `- opus:` と `- codex:`)は、product の関門が記録の file に移るまで、道具の名前のままである(framework の関門が読む記録の file は、役の名前だけを書く)([known-gaps.md](../../../known-gaps.md) の 59)。
+- playbook は役の slot だけを名指し(段の `by`)、cast が reviewer として名指す actor の `name` と、mention の語を書かない(implementer を担うだけの actor の `name` は一般の句でよく、突き合わせない)。product の関門(template)が読む記録の行の名前(`## Review` の `- opus:` と `- codex:`)は、product の関門が記録の file に移るまで、道具の名前のままである(framework の関門が読む記録の file は、役の名前だけを書く)([known-gaps.md](../../../known-gaps.md) の 59)。
 - 既存の結ぶ場所(TSV・git config・環境変数・secret)は、形を変えずに行として載せる。関門が base から読む性質は、TSV のまま保つ。
 - この repository では、document の test(`tests/slot-ledger/`)がこの決まりを見る。product の側で `bindings.yaml` を確かめるコマンドは、まだ無い([known-gaps.md](../../../known-gaps.md) の 60)。

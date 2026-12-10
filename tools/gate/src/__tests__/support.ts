@@ -175,16 +175,52 @@ export const clearSteps = (at = 3): Step[] => {
   ];
 };
 
-/** The `bindings.yaml` that every review-record case reads unless it brings its own: three roles, three models, the external reviewer on another service. */
+/** A service block that passes the gate's reading (W3 to W6 of brief ST-31) with the reader's model confirmed. */
+const serviceBlock = (name: string, app: string): string[] => [
+  `service-${name}:`,
+  '  guard_scan: "before"',
+  '  guard_words: "before"',
+  '  guard_refuse: "before"',
+  '  guard_read: "confirmed"',
+  '  guard_read_model: "model-four"',
+  '  guard_texts: "sender"',
+  '  git_identity: "clone"',
+  '  setup: "script"',
+  '  network: "policy"',
+  '  inputs: "any"',
+  '  start: "session"',
+  `  app: "${app}"`,
+];
+
+/** The `bindings.yaml` that every review-record case reads unless it brings its own: the default cast takes three actors on three models, the external reviewer on another service. */
 export const STANDARD_BINDINGS = [
   "implementer:",
+  "  writes: true",
+  "reviewer-a:",
+  "  writes: false",
+  "reviewer-b:",
+  "  writes: false",
+  "actor-one:",
+  '  name: "one"',
   '  service: "service-one"',
   '  model: "model-one"',
-  "reviewer-a:",
+  '  request: "session"',
+  "actor-two:",
+  '  name: "two"',
   '  service: "service-one"',
   '  model: "model-two"',
-  "reviewer-b:",
+  '  request: "subagent"',
+  "actor-three:",
+  '  name: "three"',
   '  service: "service-two"',
   '  model: "model-three"',
+  '  request: "cli"',
+  "cast-default:",
+  '  state: "active"',
+  '  implementer: "one"',
+  '  reviewer_a: "two"',
+  '  reviewer_b: "three"',
+  ...serviceBlock("service-one", "app-one"),
+  ...serviceBlock("service-two", "app-two"),
   "",
 ].join("\n");

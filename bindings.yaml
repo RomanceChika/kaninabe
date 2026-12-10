@@ -1,28 +1,62 @@
-# The bindings of this repository: which actor takes each role named by the playbooks, and how it is asked.
-# The slots, the keys and their rules are in docs/rules/process/common/slot-ledger.md.
+# The bindings of this repository: who takes each role named by the playbooks, on which service and model, and how it is asked.
+# The slots, the tables, their keys and their rules are in docs/rules/process/common/slot-ledger.md.
 # The prefix of every environment variable name this file refers to, so that two repositories on one machine do not collide.
 env_prefix: "KANINABE_"
 planner:
   actor: "計画と設計を行う agent"
   request: "session"
 implementer:
-  actor: "実装を行う agent"
-  request: "session"
-  service: "anthropic"
-  model: "sonnet"
+  writes: true
 reviewer-a:
-  actor: "Opus"
-  request: "subagent"
   writes: false
-  service: "anthropic"
-  model: "opus"
 reviewer-b:
-  actor: "Codex"
-  request: "pr-comment"
-  mention: "@codex @dot"
   writes: false
-  service: "openai"
-  model: "codex"
 owner:
   actor: "repository の持ち主"
   request: "chat"
+actor-sonnet:
+  name: "実装を行う agent"
+  service: "anthropic"
+  model: "sonnet"
+  request: "session"
+actor-opus:
+  name: "Opus"
+  service: "anthropic"
+  model: "opus"
+  request: "subagent"
+actor-codex:
+  name: "Codex"
+  service: "openai"
+  model: "codex"
+  request: "pr-comment"
+  mention: "@codex @dot"
+cast-default:
+  state: "active"
+  implementer: "sonnet"
+  reviewer_a: "opus"
+  reviewer_b: "codex"
+service-anthropic:
+  guard_scan: "before"
+  guard_words: "before"
+  guard_refuse: "before"
+  guard_read: "declared"
+  guard_read_model: "opus"
+  guard_texts: "sender"
+  git_identity: "clone"
+  setup: "script"
+  network: "policy"
+  inputs: "any"
+  start: "session"
+  app: "claude"
+service-openai:
+  guard_scan: "after"
+  guard_words: "after"
+  guard_refuse: "after"
+  guard_read: "unconfirmed"
+  guard_texts: "none"
+  git_identity: "unconfirmed"
+  setup: "environment"
+  network: "off"
+  inputs: "public-only"
+  start: "task"
+  app: "chatgpt-codex-connector"

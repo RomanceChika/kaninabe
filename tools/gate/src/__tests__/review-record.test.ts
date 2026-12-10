@@ -221,6 +221,8 @@ const cases: readonly Case[] = [
   { name: "the first reviewer on the service of the implementer is allowed", given: plain(g()), expected: [], silent: ["binding-service", "binding-model"] },
 ];
 
+const NOT_WELL_FORMED = "bindings.yaml: the default cast is not well formed";
+
 const run = (given: Raw, roles = ROLES): string[] => brief(reviewRecord(factsSchema.parse(given), roles));
 
 const inFile = (value: unknown, name = "in.json", extra: Record<string, string> = {}): Record<string, string> => ({
@@ -295,11 +297,10 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
   it.each([
     ["is not there", {}, "bindings.yaml is not there"],
     ["is refused by its reader, with a line number", { "bindings.yaml": 'a: true\nB: 1' }, "bindings.yaml: line 2: unsupported line"],
-    ["lacks a role", { "bindings.yaml": 'implementer:\n  service: "s"\n  model: "m"' }, "bindings.yaml: role reviewer-a has no service"],
-    ["has a role without a model", { "bindings.yaml": STANDARD_BINDINGS.replace('  model: "model-three"\n', "") }, "bindings.yaml: role reviewer-b has no model"],
-    ["has an empty service", { "bindings.yaml": STANDARD_BINDINGS.replace("service-two", "") }, "bindings.yaml: role reviewer-b has no service"],
-    ["has a role that is a value", { "bindings.yaml": STANDARD_BINDINGS.replace("implementer:", "implementer: true").replace('  service: "service-one"\n  model: "model-one"\n', "") }, "bindings.yaml: role implementer has no service"],
-    ["has a service that is a boolean", { "bindings.yaml": STANDARD_BINDINGS.replace('"service-two"', "true") }, "bindings.yaml: role reviewer-b has no service"],
+    ["has no cast-default", { "bindings.yaml": STANDARD_BINDINGS.replace("cast-default:", "cast-other:") }, NOT_WELL_FORMED],
+    ["has a cast-default with a missing actor", { "bindings.yaml": STANDARD_BINDINGS.replace("actor-three:", "actor-spare:") }, NOT_WELL_FORMED],
+    ["has a cast-default with a service block that lacks a key", { "bindings.yaml": STANDARD_BINDINGS.replace('  app: "app-two"\n', "") }, NOT_WELL_FORMED],
+    ["has a cast-default that is a candidate", { "bindings.yaml": STANDARD_BINDINGS.replace('state: "active"', 'state: "candidate"') }, NOT_WELL_FORMED],
   ])("exits 2 when bindings.yaml %s", (_name, extra, reason) => {
     const map: Record<string, string> = { "in.json": JSON.stringify(plain(g())), ...extra };
     expect(go(map)).toEqual({ code: 2, out: [`gate: could not run (${reason})`] });

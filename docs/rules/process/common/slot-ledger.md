@@ -166,7 +166,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
 3 つの文:
 
-- **確かめられていないものは「満たした」ことにしない。** implementer の service が `confirmed` でない(または git の identity が分からない)cast は `candidate` である。
+- **確かめられていないものは「満たした」ことにしない。** 次の移行の例外(`cast-default` の `declared`)を除き、implementer の service が `confirmed` でない(または git の identity が分からない)cast は `candidate` である。`declared` は、読み手の model が実行で確かめられたという意味ではない。
 - **`declared` は、いまある実際の運用のための移行の例外で、`cast-default` の implementer の service にだけ在る。** その service を別のものに替える PR、またはその block を(読み手の model 以外を)変える PR で終わり、`confirmed` にして定数を `null` にする。
 - **値は宣言である。** test が証明するのは表のあいだの整合で、環境が宣言どおりであることではない。
 

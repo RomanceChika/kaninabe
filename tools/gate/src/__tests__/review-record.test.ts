@@ -6,7 +6,7 @@ import { factsSchema } from "../facts.ts";
 import { main } from "../main.ts";
 import { reviewRecord, reviewRuleIds } from "../review-record.ts";
 import {
-  BRIEF, FINDING, H, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, castsText, clearSteps,
+  BRIEF, FINDING, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, castsText, clearSteps,
   diffA, facts, fake, fullA, fullB, green, intentB, plain, rd, rec,
 } from "./support.ts";
 import type { CastSpec, Raw } from "./support.ts";
@@ -48,6 +48,17 @@ const src = (n: number): string[] => [`tools/gate/src/c${n}.ts`];
 const sub = "records/sub/ST-99.json";
 const noRecord = (): Raw => facts([{ paths: src(1), record: null }, { paths: src(2), record: null }], { recordPath: undefined, records: [], brief: null });
 
+/** The facts with some commits changed: `patches` maps the index of a commit in the chain to the keys that replace its own. */
+const edit = (given: Raw, patches: Readonly<Record<number, Raw>>): Raw => ({
+  ...given,
+  commits: (given["commits"] as Raw[]).map((commit, i) => ({ ...commit, ...(patches[i] ?? {}) })),
+});
+const who = (name: string = IDENTITY.name, email: string = IDENTITY.email): Raw => ({ name, email });
+const REAL_IDENTITY = readBindings(readRoot("bindings.yaml"))["identity"] as Record<string, string>;
+const OF_REAL: Raw = { author: who(REAL_IDENTITY["author_name"], REAL_IDENTITY["author_email"]), committer: who(REAL_IDENTITY["committer_name"], REAL_IDENTITY["committer_email"]) };
+const OTHER = "commit-identity";
+const THREE = (): Raw => facts([{ paths: WITH_SRC(1), record: rec(green(3)) }, { paths: WITH_SRC(2), record: rec(green(3)) }, { paths: WITH_SRC(3), record: rec(green(3)) }]);
+
 interface Case {
   readonly name: string;
   readonly given: Raw;
@@ -69,7 +80,7 @@ const Y = rec;
 const WITH_SRC = (n: number): string[] => [...src(n), RECORD_PATH];
 
 const cases: readonly Case[] = [
-  { name: "baseline: a record that is complete", given: plain(g()), expected: [], silent: ["record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range", "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service"] },
+  { name: "baseline: a record that is complete", given: plain(g()), expected: [], silent: ["record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range", "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service", "commit-identity"] },
   { name: "the clear chain of the fixture", given: facts(clearSteps()), expected: [], silent: ["record-count", "record-rewritten", "full-round", "intent-round"] },
   // 1 record-count
   { name: "no record entry", given: plain(g(), { over: { records: [] } }), expected: ["record-count (pr)"] },
@@ -266,9 +277,27 @@ const cases: readonly Case[] = [
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: a cast that is not active", given: plain(g(), { path: sub, header: { cast: "second" } }), casts: [named("second", "candidate")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: the cast changed", given: casted([undefined, "second"], sub), casts: [named("second", "active")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json", given: plain(g(), { path: sub, header: { cast: "third" } }), expected: ["record-name (pr)", "binding-cast (pr)"] },
+  // 16 commit-identity (ST-33, 4.5)
+  { name: "every commit plain, both identities equal, other keys present: nothing", given: edit(plain(g()), { 0: { keys: ["feat", "other-key"] }, 1: { keys: ["fix"] } }), expected: [], silent: [OTHER] },
+  { name: "a commit not in the plain form", given: edit(plain(g()), { 1: { form: "other", author: who("", ""), committer: who("", ""), keys: [] } }), expected: [`${OTHER} ${sha8(2)}`] },
+  { name: "an author name that differs", given: edit(plain(g()), { 0: { author: who("u") } }), expected: [`${OTHER} ${sha8(1)}`] },
+  { name: "an author address that differs", given: edit(plain(g()), { 0: { author: who(IDENTITY.name, "u@example.com") } }), expected: [`${OTHER} ${sha8(1)}`] },
+  { name: "a committer name that differs", given: edit(plain(g()), { 1: { committer: who("u") } }), expected: [`${OTHER} ${sha8(2)}`] },
+  { name: "a committer address that differs", given: edit(plain(g()), { 1: { committer: who(IDENTITY.name, "u@example.com") } }), expected: [`${OTHER} ${sha8(2)}`] },
+  { name: "a refused key", given: edit(plain(g()), { 1: { keys: ["co-authored-by"] } }), expected: [`${OTHER} ${sha8(2)}`] },
+  { name: "the other refused key of the block", given: edit(plain(g()), { 0: { keys: ["feat", "refused-key"] } }), expected: [`${OTHER} ${sha8(1)}`] },
+  { name: "a name that differs only in the case of a letter", given: edit(plain(g()), { 0: { author: who("T") } }), expected: [`${OTHER} ${sha8(1)}`] },
+  { name: "an address with a trailing space", given: edit(plain(g()), { 0: { committer: who(IDENTITY.name, `${IDENTITY.email} `) } }), expected: [`${OTHER} ${sha8(1)}`] },
+  { name: "author and committer both differ: one finding", given: edit(plain(g()), { 0: { author: who("u"), committer: who("v") } }), expected: [`${OTHER} ${sha8(1)}`] },
+  { name: "three commits of which the first and the third are at fault: two findings in the order of the chain", given: edit(THREE(), { 0: { author: who("u") }, 2: { keys: ["co-authored-by"] } }), expected: [`${OTHER} ${sha8(1)}`, `${OTHER} ${sha8(3)}`] },
+  { name: "the order: a finding of the chain rules, binding-model and commit-identity", given: edit(plain(without(g(), 3)), { 0: { author: who("u") } }), roles: SHARED, expected: ["full-round reviewer-a", "binding-model bindings.yaml", `${OTHER} ${sha8(1)}`] },
+  { name: "the order: binding-cast and commit-identity", given: edit(plain(g(), { header: { cast: "third" } }), { 0: { author: who("u") } }), expected: ["binding-cast (record)", `${OTHER} ${sha8(1)}`] },
+  { name: "the order: a head with a malformed record, then commit-identity", given: edit(plain("{"), { 0: { author: who("u") } }), expected: ["record-malformed (record)", `${OTHER} ${sha8(1)}`] },
+  { name: "a finding of the chain rules does not hide commit-identity", given: edit(plain(without(g(), 3)), { 1: { keys: ["co-authored-by"] } }), expected: ["full-round reviewer-a", `${OTHER} ${sha8(2)}`] },
 ];
 
 const NOT_WELL_FORMED = "bindings.yaml: the default cast is not well formed";
+const IDENTITY_STOP = "bindings.yaml: the identity block is not well formed";
 
 const run = (given: Raw, roles = ROLES, casts: readonly CastSpec[] = []): string[] => brief(reviewRecord(factsSchema.parse(given), bindingsOf(roles, ...casts)));
 
@@ -295,10 +324,10 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
     expect([...red, ...silent].filter((id) => !(reviewRuleIds as readonly (string | undefined)[]).includes(id))).toEqual([]);
   });
 
-  it("has the 15 rules of the brief, in order (ST-32: binding-cast stands before binding-model)", () => {
+  it("has the 16 rules of the brief, in order (ST-32: binding-cast stands before binding-model; ST-33: commit-identity is the last)", () => {
     expect(reviewRuleIds).toEqual([
       "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-      "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service",
+      "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service", "commit-identity",
     ]);
   });
 });
@@ -322,7 +351,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
   });
 
   it("reads the real bindings.yaml of the repository: the three roles are read and the two binding rules earn nothing (brief S0-2b4a, 4.4)", () => {
-    const result = go(inFile(plain(g()), "in.json", { "bindings.yaml": readRoot("bindings.yaml") }));
+    const result = go(inFile(edit(plain(g()), { 0: OF_REAL, 1: OF_REAL }), "in.json", { "bindings.yaml": readRoot("bindings.yaml") }));
     expect(result).toEqual({ code: 0, out: ["gate review-record: green"] });
   });
 
@@ -348,6 +377,8 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     ["has a cast-default with a missing actor", { "bindings.yaml": STANDARD_BINDINGS.replace("actor-three:", "actor-spare:") }, NOT_WELL_FORMED],
     ["has a cast-default with a service block that lacks a key", { "bindings.yaml": STANDARD_BINDINGS.replace('  app: "app-two"\n', "") }, NOT_WELL_FORMED],
     ["has a cast-default that is a candidate", { "bindings.yaml": STANDARD_BINDINGS.replace('state: "active"', 'state: "candidate"') }, NOT_WELL_FORMED],
+    ["has no identity block", { "bindings.yaml": STANDARD_BINDINGS.replace("\nidentity:\n", "\nidentity-x:\n") }, IDENTITY_STOP],
+    ["has an identity block with a key missing", { "bindings.yaml": STANDARD_BINDINGS.replace('  author_name: "t"\n', "") }, IDENTITY_STOP],
   ])("exits 2 when bindings.yaml %s", (_name, extra, reason) => {
     const map: Record<string, string> = { "in.json": JSON.stringify(plain(g())), ...extra };
     expect(go(map)).toEqual({ code: 2, out: [`gate: could not run (${reason})`] });
@@ -356,6 +387,9 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
   it.each([
     ["a record that names a cast whose block is malformed, with a finding of the chain rules", plain(without(g(), 3), { header: { cast: "second" } }), { "bindings.yaml": bindingsText(named("second", "active")).replace("actor-second-implementer:", "actor-spare:") }, "bindings.yaml: the cast is not well formed"],
     ["a default cast that is not well formed while the record names an absent cast", plain(g(), { header: { cast: "third" } }), { "bindings.yaml": STANDARD_BINDINGS.replace("cast-default:", "cast-other:") }, NOT_WELL_FORMED],
+    ["a commit at fault, a finding of the chain rules and an identity block with a key missing: the stop and nothing else", edit(plain(without(g(), 3)), { 0: { author: who("u") } }), { "bindings.yaml": STANDARD_BINDINGS.replace('  author_name: "t"\n', "") }, IDENTITY_STOP],
+    ["a default cast that is not well formed and no identity block: the reason of the default cast", plain(g()), { "bindings.yaml": STANDARD_BINDINGS.replace("cast-default:", "cast-other:").replace("\nidentity:\n", "\nidentity-x:\n") }, NOT_WELL_FORMED],
+    ["an identity block that is not well formed and a record that names a cast whose block is malformed: the reason of the identity block", plain(g(), { header: { cast: "second" } }), { "bindings.yaml": bindingsText(named("second", "active")).replace("actor-second-implementer:", "actor-spare:").replace('  author_name: "t"\n', "") }, IDENTITY_STOP],
   ])("exits 2 for %s, and prints nothing else (ST-32, 4.3)", (_name, given, extra, reason) => {
     expect(go({ "in.json": JSON.stringify(given), ...extra })).toEqual({ code: 2, out: [`gate: could not run (${reason})`] });
   });
@@ -445,6 +479,32 @@ describe("the messages and the paths of binding-cast, and the name of a cast nev
     const text = bindingsText(named(CAST, "active")).replace(`actor-${CAST}-implementer:`, "actor-spare:");
     const result = go({ "in.json": JSON.stringify(plain(g(), { header: { cast: CAST } })), "bindings.yaml": text });
     expect(result).toEqual({ code: 2, out: ["gate: could not run (bindings.yaml: the cast is not well formed)"] });
+  });
+});
+
+describe("the rule commit-identity: the messages, the paths, and no value in an output (ST-33, 4.5)", () => {
+  const found = (given: Raw, bindings: Bindings = bindingsOf(ROLES)) => reviewRecord(factsSchema.parse(given), bindings).filter((f) => f.rule === OTHER);
+
+  it("says why in the four fixed sentences, the first line that applies", () => {
+    const other = { form: "other", author: who("", ""), committer: who("", ""), keys: [] };
+    expect(found(edit(plain(g()), { 0: other })).map((f) => f.message)).toEqual(["the commit object is not in the plain form"]);
+    expect(found(edit(plain(g()), { 0: { author: who("u"), committer: who("v"), keys: ["co-authored-by"] } })).map((f) => f.message)).toEqual(["the author is not the identity of the bindings"]);
+    expect(found(edit(plain(g()), { 0: { committer: who("v"), keys: ["co-authored-by"] } })).map((f) => f.message)).toEqual(["the committer is not the identity of the bindings"]);
+    expect(found(edit(plain(g()), { 0: { keys: ["co-authored-by"] } })).map((f) => f.message)).toEqual(["a line of the message opens with a refused key"]);
+  });
+
+  it("the path is the first 8 characters of the id of the commit", () => {
+    expect(found(edit(plain(g()), { 1: { keys: ["co-authored-by"] } })).map((f) => f.path)).toEqual([sha8(2)]);
+  });
+
+  it("no output holds the name, the address or the key: each is a marker used nowhere else", () => {
+    const text = STANDARD_BINDINGS.replace('author_name: "t"', 'author_name: "zzblockname"').replace('committer_email: "t@example.com"', 'committer_email: "zzblock@example.com"').replace("refused-key", "zzblockkey");
+    const given = edit(plain(g()), { 0: { author: who("zzcommitname", "zzcommit@example.com") }, 1: { keys: ["zzblockkey"] } });
+    const out = found(given, readBindings(text));
+    expect(out).toHaveLength(2);
+    for (const f of out) expect(`${f.path} ${f.message}`).not.toMatch(/zz/);
+    const result = go({ "in.json": JSON.stringify(given), "bindings.yaml": text });
+    expect(result.out.join("\n")).not.toMatch(/zz/);
   });
 });
 

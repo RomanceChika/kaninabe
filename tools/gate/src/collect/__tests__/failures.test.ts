@@ -259,6 +259,11 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(linear(1), { sys: viaGit((a) => (args("--name-status")(a) ? done("A\0") : undefined)) }),
     () => history(oneRecord, { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("many\n") : undefined)) }),
     () => history(linear(1), { sys: viaGit((a) => (args("merge-base", "--all")(a) ? done("") : undefined)) }),
+    // the objects of the commits (ST-33, 4.3): the size call fails or is not a count; the object call fails or prints nothing
+    () => history(linear(1), { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("", 3) : undefined)) }),
+    () => history(linear(1), { sys: viaGit((a) => (args("cat-file", "-s")(a) ? done("many\n") : undefined)) }),
+    () => history(linear(1), { sys: viaGit((a) => (args("cat-file", "commit")(a) ? done("", 3) : undefined)) }),
+    () => history(linear(1), { sys: viaGit((a) => (args("cat-file", "commit")(a) ? done("") : undefined)) }),
     () => history(linear(1), { sys: edited(args("merge-base", "--all"), (out) => Buffer.concat([out, out]).subarray(0, -1)) }),
     // an empty path in any listing is not in the form
     () => history(linear(1), { sys: viaGit((a) => (args("--name-only")(a) ? done("\0") : undefined)) }),
@@ -461,10 +466,11 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     const head = repo.commit({ "more.txt": "m\n" });
     const calls: string[] = [];
     const spy = viaGit((a) => {
-      if (a[0] === "cat-file" && (a[1] === "-s" || a[1] === "blob")) calls.push(a[1]);
+      if (a[0] === "cat-file" && (a[1] === "-s" || a[1] === "blob" || a[1] === "commit")) calls.push(a[1]);
       return undefined;
     });
     expect(attempt(repo, b0, head, { sys: spy }).code).toBe(0);
-    expect(calls).toEqual(["-s", "-s", "blob", "blob", "-s", "blob"]); // the record versions, then the brief
+    // the record versions, then the brief, then for each of the two commits of the PR the size and the object (ST-33, 4.3)
+    expect(calls).toEqual(["-s", "-s", "blob", "blob", "-s", "blob", "-s", "commit", "-s", "commit"]);
   });
 });

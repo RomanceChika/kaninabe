@@ -1,0 +1,8 @@
+{
+  "command": "review-record",
+  "exit": 1,
+  "findings": [
+    { "rule": "commit-identity", "path": "00000002" },
+    { "rule": "commit-identity", "path": "00000004" }
+  ]
+}

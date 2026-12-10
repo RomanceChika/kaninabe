@@ -69,6 +69,15 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     for (const name of ["facts.json", "scope.json"]) expect(readFileSync(path.join(a.dest, name), "utf8")).toBe(readFileSync(path.join(again.dest, name), "utf8"));
   });
 
+  it("is red with one commit-identity finding when one commit is made under another committer, the author unchanged (ST-33)", () => {
+    const repo = make();
+    tables(repo);
+    const [base, head] = pr(repo, { who: { committer: { name: "someone", email: "someone@example.com" } } });
+    const a = judged(repo, base, head);
+    expect(a.out).toEqual([LINE_BOTH, expect.stringMatching(/^commit-identity [0-9a-f]{8}: the committer is not the identity of the bindings$/), "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: green", "gate judge: red"]);
+    expect(a.code).toBe(1);
+  });
+
   it("is red when the record gate finds something and the scope gates are green (the intent round is missing)", () => {
     const repo = make();
     tables(repo);

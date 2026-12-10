@@ -34,7 +34,7 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 列は 9 つで、順も名前も固定である。
 
 - `slot`: slot の名前。小文字・数字・ハイフンの語で、2 行で重ならない。
-- `kind`: `role`(作業の担い手)・`value`(値)・`table`(`bindings.yaml` の top level の block の族)のどれか。`table` の行は、同じ前置きで始まる block の族 1 つ(`actors`・`casts`・`services`)を表す。
+- `kind`: `role`(作業の担い手)・`value`(値)・`table`(`bindings.yaml` の top level の block)のどれか。`table` の行は、同じ前置きで始まる block の族 1 つ(`actors`・`casts`・`services`)か、1 つの block `identity` を表す。
 - `read_by`: 読む者。`agent`・`gate`・`generator`・`scan` のどれか 1 つ。
 - `bound_in`: 結ぶ場所。1 つ以上を `・` で区切り、それぞれをコードの書式で書く: repository の根からの path、`git config <key>`、`env <名前>`(環境変数)、`secret <名前>`(CI の secret store の secret)。
 - `required`: `yes` か `no`。`yes` の slot は、repository が必ず結ぶ。
@@ -53,6 +53,7 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 | actors | table | gate | `bindings.yaml` | yes | public |  | no | 役を担う者。1 人につき 1 つの block `actor-<name>` を置く |
 | casts | table | gate | `bindings.yaml` | yes | public |  | no | 3 つの役(implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`)。`cast-default` は必須で `active` |
 | services | table | gate | `bindings.yaml` | yes | public |  | no | actor が動く service が、公開の前の guard の務めをどの手段で満たすか(`service-<name>`) |
+| identity | table | gate | `bindings.yaml` | yes | public |  | no | PR の commit が持つべき author と committer(それぞれ name と email)と、commit の message の行の頭に置けない key。block `identity` が 1 つ、key はちょうど 5 つ |
 | required-contexts | value | gate | `scripts/required-contexts.tsv` | yes | public |  | no | ruleset が求めてよい check の名前と、それを定める workflow。関門は base から読む |
 | privileged-workflows | value | gate | `scripts/privileged-workflows.tsv` | yes | public |  | no | 特権の event で動く workflow の閉じた一覧。関門は base から読む |
 | basis-paths | value | gate | `basis-paths.tsv` | yes | public |  | no | path を基準・生成物・実装に分ける一覧。関門は base から読む |
@@ -100,11 +101,12 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 
 ### `bindings.yaml` の形
 
-repository の根に置き、commit する。top level の key は、次の 3 種類のどれか 1 つである(どれでもない key は error)。
+repository の根に置き、commit する。top level の key は、次の 4 種類のどれか 1 つである(どれでもない key は error)。
 
 1. `env_prefix`。
 2. block の族の key: `actor-`・`cast-`・`service-` で始まり、続く部分がその族の名前の形に合うもの。値は block である。台帳に族の行(`actors`・`casts`・`services`)が無いときは、台帳に無い key と同じく error。`actors`・`casts`・`services` という名前そのものの key は error(族は block で結ぶ)。
 3. この台帳の slot のうち `kind` が `role` か `value` で、`bound_in` が `bindings.yaml` のもの。
+4. `identity`。値は block である。台帳に行 `identity` が無いときは、台帳に無い key と同じく error。
 
 名前の形: actor と service の名前は `[a-z0-9]+(-[a-z0-9]+)*`、cast の名前は `[a-z0-9]+`、小文字の名前(model・app)は `[a-z0-9][a-z0-9.-]*`。値は二重引用符で囲んだ 1 行の文字列、`true` / `false`、または `[...]` の語の並びで書く。block の中の key は小文字と `_` だけで、block の中に block は無い。
 
@@ -148,6 +150,18 @@ repository の根に置き、commit する。top level の key は、次の 3 �
 | `start` | `session`・`task`。1 つの作業の始め方 |
 | `app` | 小文字の名前。service の comment が hosting service の上で現れる app の短い識別子。service ごとに異なる |
 
+**`identity`**(commit の identity): block は 1 つで、key はちょうど次の 5 つ。
+
+| key | 値 |
+|---|---|
+| `author_name`・`author_email` | PR の commit の author の name と address |
+| `committer_name`・`committer_email` | PR の commit の committer の name と address |
+| `refused_keys` | `[...]` の語の並び。commit の message の行の頭に置けない key |
+
+block が整っているとは、key がちょうどこの 5 つで、4 つの文字列がどれも次の(a)から(d)を満たし、`refused_keys` が 1 つ以上の語の並びで、各語が `^[a-z][a-z0-9-]{0,63}$` の形で、同じ語が 2 度無いことである。(a) 空でない。(b) UTF-8 で 256 byte 以下。(c) U+0000 から U+001F、U+007F、U+FFFD、`<`、`>` を含まない。(d) 空白と `,`・`:`・`;`・`"`・`'`・`\` のどれかで始まらず、終わらない。理由: git は commit を作るとき、name と address の両端から空白・制御文字と(d)の文字を取り除き、`<` と `>` はどこにあっても取り除く。それらを含む block は、clone で作った commit のどれも持てない identity を求めてしまう。(c)が制御文字(文字列の中)・U+007F・U+FFFD について git より厳しいのは意図である(git はそれらを残す)。identity は普通の文字の 1 行だからである。
+
+この block は `public` である。scan の持ち主の slot(`scan-owner`)は scan の入力で、private の repository が見せない名前であってよいので `public` でないが、commit の identity は、性質として、repository のどの commit にも書かれているからである。
+
 #### 表のあいだの決まり
 
 document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
@@ -162,6 +176,9 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - S3: `guard_read: "declared"` は `start: "session"` のときだけ。
 - S4: `declared` は、`cast-default` の implementer の actor の service の block だけに在る。
 - S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。
+- I1: block `identity` の key は、ちょうど 5 つ(`author_name`・`author_email`・`committer_name`・`committer_email`・`refused_keys`)である。
+- I2: `identity` の 4 つの文字列は、どれも整っている(上の(a)から(d))。
+- I3: `identity` の `refused_keys` は 1 つ以上の語の並びで、各語は形に合い、同じ語が 2 度無い。
 - S6: `declared` の移行の例外は固定してある。document の test が定数 `DECLARED_EXCEPTION`(`null`、または service の名前とその block の `guard_read_model` を除いた key)を持ち、`cast-default` の implementer の service block が `declared` であることと、定数が `null` でないことは同値で、定数と block は key ごとに等しい。
 
 3 つの文:
@@ -172,7 +189,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
 例外を持っているあいだの扱い: test と file は 1 つの PR で一緒に変えられる。そこで、`bindings.yaml` か document の test を変える PR の reviewer は、`cast-default` の implementer の service の名前とその block、および test の定数を、base の版と比べる。読み手の model 以外を変えるなら、`confirmed` への移行と一緒でなければならない。`guard_read_model` に書いた model 名は宣言であり、実行の証拠として取らない。
 
-関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 3 つの actor と、その actor の service)を読む。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。
+関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 3 つの actor と、その actor の service)を読む。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。
 
 ### 台帳の決まり
 

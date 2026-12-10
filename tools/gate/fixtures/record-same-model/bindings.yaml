@@ -44,3 +44,9 @@ service-service-two:
   inputs: "any"
   start: "session"
   app: "app-two"
+identity:
+  author_name: "t"
+  author_email: "t@example.com"
+  committer_name: "t"
+  committer_email: "t@example.com"
+  refused_keys: [co-authored-by, refused-key]

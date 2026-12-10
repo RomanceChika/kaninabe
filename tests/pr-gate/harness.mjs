@@ -196,7 +196,13 @@ export const codeLines = (run) => logicalLines(run).map((l) => l.trim()).filter(
 
 export const hexOf = (text) => createHash('sha256').update(text).digest('hex');
 
-export const GIT_ENV = { PATH: '/usr/bin:/bin', HOME: '/nonexistent', LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 'fixture', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 'fixture' };
+/** The identity of every commit the fixtures make (author and committer alike). */
+export const IDENTITY = { name: 't', email: 'fixture' };
+
+/** A bindings.yaml text whose block `identity` has the four strings of the identity above (the rest of the text is as it was). */
+export const withIdentity = (text) => text.replace(/^(  (?:author|committer)_(name|email): ")[^"]*"$/gm, (_all, head, kind) => `${head}${kind === 'name' ? IDENTITY.name : IDENTITY.email}"`);
+
+export const GIT_ENV = { PATH: '/usr/bin:/bin', HOME: '/nonexistent', LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: IDENTITY.name, GIT_AUTHOR_EMAIL: IDENTITY.email, GIT_COMMITTER_NAME: IDENTITY.name, GIT_COMMITTER_EMAIL: IDENTITY.email };
 
 /** Runs git in `cwd` with the neutral environment, throws on failure, returns stdout without the final line feed. */
 export function gitIn(cwd, ...args) {

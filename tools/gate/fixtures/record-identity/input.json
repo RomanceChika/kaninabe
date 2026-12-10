@@ -1,0 +1,24 @@
+{
+  "base": "0000038500000000000000000000000000000000",
+  "head": "0000000500000000000000000000000000000000",
+  "mergeBase": "0000038400000000000000000000000000000000",
+  "repository": "owner/name",
+  "pr": 80,
+  "recordPath": "records/ST-99.json",
+  "records": [
+    {
+      "path": "records/ST-99.json",
+      "status": "added"
+    }
+  ],
+  "brief": {
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "commits": [
+    {"sha":"0000000100000000000000000000000000000000","parents":["0000038400000000000000000000000000000000"],"paths":["tools/gate/src/__tests__/a.test.ts","records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"brief\",\"role\":\"reviewer-a\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"brief\",\"role\":\"reviewer-b\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"}]}","form":"plain","author":{"name":"t","email":"t@example.com"},"committer":{"name":"t","email":"t@example.com"},"keys":[]},
+    {"sha":"0000000200000000000000000000000000000000","parents":["0000000100000000000000000000000000000000"],"paths":["records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"brief\",\"role\":\"reviewer-a\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"brief\",\"role\":\"reviewer-b\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"}]}","form":"plain","author":{"name":"other","email":"t@example.com"},"committer":{"name":"t","email":"t@example.com"},"keys":[]},
+    {"sha":"0000000300000000000000000000000000000000","parents":["0000000200000000000000000000000000000000"],"paths":["tools/gate/src/a.ts"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"brief\",\"role\":\"reviewer-a\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"brief\",\"role\":\"reviewer-b\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"}]}","form":"plain","author":{"name":"t","email":"t@example.com"},"committer":{"name":"t","email":"t@example.com"},"keys":[]},
+    {"sha":"0000000400000000000000000000000000000000","parents":["0000000300000000000000000000000000000000"],"paths":["records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"brief\",\"role\":\"reviewer-a\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"brief\",\"role\":\"reviewer-b\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"},{\"scope\":\"full\",\"role\":\"reviewer-a\",\"commit\":\"0000000300000000000000000000000000000000\",\"verdict\":\"clear\"}]}","form":"plain","author":{"name":"t","email":"t@example.com"},"committer":{"name":"t","email":"t@example.com"},"keys":["co-authored-by"]},
+    {"sha":"0000000500000000000000000000000000000000","parents":["0000000400000000000000000000000000000000"],"paths":["records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[{\"scope\":\"brief\",\"role\":\"reviewer-a\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"brief\",\"role\":\"reviewer-b\",\"brief\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"verdict\":\"clear\"},{\"scope\":\"basis\",\"role\":\"reviewer-a\",\"commit\":\"0000000100000000000000000000000000000000\",\"verdict\":\"clear\"},{\"scope\":\"full\",\"role\":\"reviewer-a\",\"commit\":\"0000000300000000000000000000000000000000\",\"verdict\":\"clear\"},{\"scope\":\"full\",\"role\":\"reviewer-b\",\"commit\":\"0000000300000000000000000000000000000000\",\"answer\":\"https://github.com/owner/name/pull/80#issuecomment-10\",\"verdict\":\"clear\"},{\"scope\":\"intent\",\"role\":\"reviewer-b\",\"commit\":\"0000000300000000000000000000000000000000\",\"answer\":\"https://github.com/owner/name/pull/80#issuecomment-11\",\"verdict\":\"clear\"}]}","form":"plain","author":{"name":"t","email":"t@example.com"},"committer":{"name":"t","email":"t@example.com"},"keys":[]}
+  ]
+}

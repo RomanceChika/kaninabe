@@ -4,8 +4,8 @@ import path from "node:path";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { GIT_OUTPUT_LIMIT, realSys } from "../collect/sys.ts";
 import type { Sys } from "../collect/sys.ts";
-import { MARKER, RECORD, REPOSITORY, run } from "../collect/__tests__/repo.ts";
-import type { Files, Repo } from "../collect/__tests__/repo.ts";
+import { IDENTITY, MARKER, RECORD, REPOSITORY, run } from "../collect/__tests__/repo.ts";
+import type { Files, Repo, Who } from "../collect/__tests__/repo.ts";
 import type { Io } from "../main.ts";
 import { nodeIo } from "../node-io.ts";
 
@@ -33,6 +33,8 @@ interface Variant {
   readonly early?: boolean;
   /** A module PR of the module `base`, whose brief is in the base commit: the PR has no path outside the module, and no reviewer line is asked of it. */
   readonly module?: true;
+  /** The identity that the implementation commit is made under (the git environment of the repository when it is left out). */
+  readonly who?: Who;
 }
 
 /** A PR of a basis commit, a record commit, an implementation commit and the final record commit. Returns the base and the head. */
@@ -45,7 +47,7 @@ export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   if (variant.early === true) repo.commit(source);
   const first = repo.commit({ ...(module ? {} : { [BRIEF]: BRIEF_TEXT }), [`${root}/__tests__/a.test.ts`]: `// ${MARKER}\n`, [RECORD]: recordText(briefRounds(), header), ...variant.basis });
   repo.commit({ [RECORD]: recordText([...briefRounds(), { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }], header) });
-  const implemented = variant.early === true ? first : repo.commit(source);
+  const implemented = variant.early === true ? first : repo.commit(source, undefined, variant.who);
   const full = (role: "reviewer-a" | "reviewer-b", answer?: string): object => ({ scope: "full", role, verdict: "clear", commit: implemented, ...(answer === undefined ? {} : { answer }) });
   const rounds = [
     ...briefRounds(),
@@ -58,8 +60,12 @@ export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
 };
 
 /** The tables of the base that the gates read from the root of the checkout; none is tracked, as in a checkout of the base. */
+/** The real file's text with its `identity` block's four strings replaced by the identity of the test repositories (their git environment). */
+const withTestIdentity = (text: string): string =>
+  text.replace(/^(  (?:author|committer)_(name|email): ")[^"]*"$/gm, (_all, head: string, kind: string) => `${head}${kind === "name" ? IDENTITY.name : IDENTITY.email}"`);
+
 const TABLES: Readonly<Record<string, string>> = {
-  "bindings.yaml": readRoot("bindings.yaml"),
+  "bindings.yaml": withTestIdentity(readRoot("bindings.yaml")),
   "basis-paths.tsv": readRoot("basis-paths.tsv"),
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),

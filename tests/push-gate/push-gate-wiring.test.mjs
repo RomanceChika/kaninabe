@@ -1880,7 +1880,7 @@ describe('the local pass: the hook hands the gate its readings of the git direct
   const nodeLog = () => (existsSync(path.join(sb.dir, 'node.log')) ? readFileSync(path.join(sb.dir, 'node.log'), 'utf8').split('\n').filter(Boolean) : []);
   const cli = `${path.dirname(hook)}/../tools/gate/src/cli.ts`;
   const gitOut = (flag) => spawnSync('git', ['rev-parse', flag], { cwd: sb.repo, encoding: 'utf8' }).stdout.trim();
-  const asked = 'pre-push: the local pass or the internal review of this head is missing';
+  const asked = 'pre-push: the check of this head before a push did not pass';
   /** A copy of the hook and the scripts in which push-range.sh records that it was started and ends with 3. */
   const hookWithMarkedRange = () => {
     const root = path.join(sb.dir, 'copy');
@@ -1936,7 +1936,7 @@ describe('the local pass: the hook hands the gate its readings of the git direct
       '# The git directory and the work tree are read here, in the environment git gave the hook, and the gate holds them against its own reading.',
       'local_git_dir=$(git rev-parse --absolute-git-dir) || refuse "could not read the git directory of this push"',
       'local_work_tree=$(git rev-parse --show-toplevel) || refuse "could not read the work tree of this push"',
-      'node "$here/../tools/gate/src/cli.ts" local-pass check "$head" "$local_git_dir" "$local_work_tree" || refuse "the local pass or the internal review of this head is missing: run \'node tools/gate/src/cli.ts local-pass run <the current commit of the base branch>\' on a clean work tree and record the internal full round, then push again"',
+      'node "$here/../tools/gate/src/cli.ts" local-pass check "$head" "$local_git_dir" "$local_work_tree" || refuse "the check of this head before a push did not pass; its lines above say why. A missing local pass: run \'node tools/gate/src/cli.ts local-pass run <the current commit of the base branch>\' on a clean work tree. A finding of the record: record the internal full round. A commit not in the plain form, under another identity or with a refused line: rebuild it, or stop and report, as the flow document says. Then push again"',
     ]);
     assert.equal(lines.filter((l) => l.includes('local-pass check')).length, 2); // the call, and the header item of the hook
     assert.ok(existsSync(fileURLToPath(new URL('../../tools/gate/src/cli.ts', import.meta.url))));

@@ -15,6 +15,6 @@
     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "commits": [
-    {"sha":"0000000100000000000000000000000000000000","parents":["0000038400000000000000000000000000000000"],"paths":["tools/gate/src/__tests__/t1.test.ts","tools/gate/src/s1.ts","records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[]}"}
+    {"sha":"0000000100000000000000000000000000000000","parents":["0000038400000000000000000000000000000000"],"paths":["tools/gate/src/__tests__/t1.test.ts","tools/gate/src/s1.ts","records/ST-99.json"],"record":"{\"record\":1,\"id\":\"ST-99\",\"unit\":\"ST-99\",\"kind\":\"stopper\",\"rounds\":[]}","form":"plain","author":{"name":"t","email":"t@example.com"},"committer":{"name":"t","email":"t@example.com"},"keys":[]}
   ]
 }

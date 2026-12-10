@@ -517,6 +517,10 @@ describe("this repository's slot ledger and bindings", () => {
     for (const line of ['- opus:', '- codex:', '- basis-opus:', '- basis-codex:']) assert.ok(gate.includes(line), line);
   });
 
+  it('AGENTS.md names no actor and no mention of the bindings: it speaks of roles (ST-32, D1)', () => {
+    assert.deepEqual(namedActors(read('AGENTS.md'), bindings), []);
+  });
+
   it('the review playbook has steps with by', () => {
     assert.ok(stepRoles(read('docs/rules/process/common/playbooks/review.md')).length > 0);
   });

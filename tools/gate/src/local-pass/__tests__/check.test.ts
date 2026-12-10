@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, chmodSync 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { REPO, basisA, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
+import { readBindings } from "../../../../shared/src/bindings.ts";
+import { REPO, basisA, castsText, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
 import { chainFactsOf } from "../../collect/facts.ts";
 import { history } from "../../collect/history.ts";
 import { factsSchema } from "../../facts.ts";
@@ -311,7 +312,7 @@ describe("gate local-pass check: what is not kept is green although review-recor
     const sys = localOf(repo).sys;
     const made = chainFactsOf(sys, { base, head }, history(sys, base, head));
     const facts = factsSchema.parse({ ...made.facts, repository: REPO, pr: 80 });
-    return reviewRecord(facts, SAME).map((f) => f.rule);
+    return reviewRecord(facts, readBindings(castsText([{ name: "default", state: "active", roles: SAME }]))).map((f) => f.rule);
   };
   /** The case: `check` is green and `gate review-record` has this rule among its findings. */
   const greenButRed = (rule: string, rounds: (pr: Pr) => Record<string, unknown>[], first?: readonly Record<string, unknown>[]): void => {

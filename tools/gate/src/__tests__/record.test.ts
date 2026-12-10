@@ -34,6 +34,25 @@ describe("the record (brief S0-2b1, 4.1)", () => {
     expect(ok(rec([], { place: "" }))).toBe(false);
   });
 
+  it("accepts cast as a name of the form [a-z0-9]+, and leaves an absent key absent (ST-32, 4.1)", () => {
+    for (const cast of ["default", "a1", "second"]) expect(ok(rec([], { cast }))).toBe(true);
+    expect(ok(rec([]))).toBe(true);
+    const parsed = recordSchema.parse(rec([]));
+    expect("cast" in parsed).toBe(false);
+    expect(recordSchema.parse(rec([], { cast: "a1" })).cast).toBe("a1");
+  });
+
+  it.each([
+    ["an empty cast", ""],
+    ["a cast with a capital", "Cast"],
+    ["a cast with a dash", "a-b"],
+    ["a cast with an underscore", "a_b"],
+    ["a number", 1],
+    ["null", null],
+  ])("refuses %s as cast (ST-32, 4.1)", (_name, cast) => {
+    expect(ok(rec([], { cast }))).toBe(false);
+  });
+
   it.each([
     ["a record number other than 1", { record: 2 }],
     ["an id that starts with a dash", { id: "-A" }],

@@ -2,9 +2,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { chainFactsSchema, factsSchema } from "../../facts.ts";
 import type { ChainFacts } from "../../facts.ts";
+import { readBindings } from "../../../../shared/src/bindings.ts";
+import type { Bindings } from "../../../../shared/src/bindings.ts";
 import { reviewRecord, pushRules } from "../../review-record.ts";
 import type { Roles } from "../../review-record.ts";
-import { FINDING, H, basisA, briefA, briefB, diffA, facts, fullA, fullB, green, intentB, plain, rd, rec } from "../../__tests__/support.ts";
+import { FINDING, H, basisA, briefA, briefB, castsText, diffA, facts, fullA, fullB, green, intentB, plain, rd, rec } from "../../__tests__/support.ts";
 import type { Raw } from "../../__tests__/support.ts";
 
 const FIXTURES = new URL("../../../fixtures/", import.meta.url);
@@ -20,27 +22,41 @@ const SAME: Roles = {
   "reviewer-a": { service: "service-one", model: "model-one" },
   "reviewer-b": { service: "service-one", model: "model-one" },
 };
-const KEPT_OUT = (f: { rule: string; path: string }): boolean => ["answer", "binding-model", "binding-service"].includes(f.rule) || f.path === "reviewer-b";
+const bindingsOn = (roles: Roles): Bindings => readBindings(castsText([{ name: "default", state: "active", roles }]));
+/** Two bindings: one that earns no binding finding, one that earns `binding-model` and `binding-service`. */
+const GOOD_BINDINGS = bindingsOn(GOOD);
+const SAME_BINDINGS = bindingsOn(SAME);
+const KEPT_OUT = (f: { rule: string; path: string }): boolean => ["answer", "binding-cast", "binding-model", "binding-service"].includes(f.rule) || f.path === "reviewer-b";
 
-/** The equality of 4.6: `pushRules(f)` is `reviewRecord(f, roles)` without these findings, order kept. */
+/** The equality of 4.6: `pushRules(f)` is `reviewRecord(f, bindings)` without these findings, order kept (meant for bindings on which `reviewRecord` does not stop). */
 const holds = (given: unknown): void => {
   const parsed = factsSchema.parse(given);
   const { repository: _repository, pr: _pr, ...chain } = parsed;
   void _repository;
   void _pr;
-  for (const roles of [GOOD, SAME]) {
-    expect(pushRules(chain)).toEqual(reviewRecord(parsed, roles).filter((f) => !KEPT_OUT(f)));
+  for (const bindings of [GOOD_BINDINGS, SAME_BINDINGS]) {
+    expect(pushRules(chain)).toEqual(reviewRecord(parsed, bindings).filter((f) => !KEPT_OUT(f)));
   }
 };
 
 describe("pushRules: the findings a head must be free of before a push (ST-26, 4.6)", () => {
   const folders = readdirSync(FIXTURES).filter((name) => name.startsWith("record-"));
-  it("there are the nine fixture folders of review-record", () => expect(folders).toHaveLength(9));
+  it("there are the eleven fixture folders of review-record", () => expect(folders).toHaveLength(11));
   for (const name of folders) {
-    it(`equals review-record without the rules answer, binding-model, binding-service and the reviewer-b findings: ${name}`, () => {
+    it(`equals review-record without the rules answer, binding-cast, binding-model, binding-service and the reviewer-b findings: ${name}`, () => {
       holds(JSON.parse(readFileSync(new URL(`${name}/input.json`, FIXTURES), "utf8")));
     });
   }
+
+  it("on record-cast-absent review-record has a binding-cast finding and pushRules has none (the equality alone cannot tell the two codes apart)", () => {
+    const given = JSON.parse(readFileSync(new URL("record-cast-absent/input.json", FIXTURES), "utf8")) as unknown;
+    const parsed = factsSchema.parse(given);
+    const { repository: _repository, pr: _pr, ...chain } = parsed;
+    void _repository;
+    void _pr;
+    expect(reviewRecord(parsed, GOOD_BINDINGS).map((f) => f.rule)).toEqual(["binding-cast"]);
+    expect(pushRules(chain).map((f) => f.rule)).toEqual([]);
+  });
 
   const cases: [string, Raw][] = [
     ["green", plain(green())],

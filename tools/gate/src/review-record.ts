@@ -1,16 +1,19 @@
 import { isDeepStrictEqual } from "node:util";
+import type { Bindings } from "../../shared/src/bindings.ts";
+import { castOf } from "./casts.ts";
 import { PR, finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import { chainOf, isValid, rangeLegal, stands } from "./chain.ts";
 import type { Chain } from "./chain.ts";
 import type { ChainFacts, Facts } from "./facts.ts";
+import { stop } from "./load-facts.ts";
 import { answerParts } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 
 /** Every rule id `gate review-record` can answer with. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
   "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-  "intent-round", "unit-missing", "brief-round", "answer", "binding-model", "binding-service",
+  "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service",
 ] as const;
 type RuleId = (typeof reviewRuleIds)[number];
 
@@ -26,6 +29,7 @@ export interface Roles {
 }
 
 const RECORD = "(record)";
+const DEFAULT = "default";
 export const BINDINGS = "bindings.yaml";
 const NAME = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
 const WITH_INTENT: readonly string[] = ["module", "contract", "stopper"];
@@ -135,12 +139,37 @@ const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Fact
   ];
 };
 
-const bindings = (roles: Roles): Finding[] => {
+/** `binding-model` and `binding-service` on the three roles of one cast. */
+const roleRules = (roles: Roles): Finding[] => {
   const models = new Set([roles.implementer.model, roles["reviewer-a"].model, roles["reviewer-b"].model]);
   return [
     ...(models.size === 3 ? [] : [red("binding-model", BINDINGS, "the three roles are not on three different models")]),
     ...(roles["reviewer-b"].service === roles.implementer.service ? [red("binding-service", BINDINGS, "reviewer-b is on the service of the implementer")] : []),
   ];
+};
+
+/** Whether an earlier version of the record names another cast than `name`, an absent key and `default` being the same cast. */
+const changedCast = (chain: Chain, name: string): boolean =>
+  chain.versions.slice(0, -1).some((v) => v !== null && v !== "malformed" && (v.cast ?? DEFAULT) !== name);
+
+/**
+ * The rules of the bindings (brief ST-32, 4.3): the cast to judge is the one the head's record names (`default` when it names none
+ * or when the head has no well-formed record); a cast that changed within the PR, is not there or is not active is one `binding-cast`
+ * finding, and the two rules of the roles are judged on the others. Stops, with fixed reasons, when a cast cannot be relied on.
+ */
+const bindingRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
+  const base = castOf(bindings, DEFAULT);
+  if (typeof base === "string" || base.state !== "active") return stop(`${BINDINGS}: the default cast is not well formed`);
+  const chain = chainOf(facts);
+  const head = chain.versions.at(-1);
+  const readable = head !== undefined && head !== null && head !== "malformed";
+  const name = readable ? (head.cast ?? DEFAULT) : DEFAULT;
+  const label = namedOf(facts).label;
+  if (readable && changedCast(chain, name)) return [red("binding-cast", label, "the cast changed within the PR")];
+  const cast = castOf(bindings, name);
+  if (cast === "absent") return [red("binding-cast", label, "the record names a cast that the base does not have")];
+  if (cast === "malformed") return stop(`${BINDINGS}: the cast is not well formed`);
+  return cast.state === "active" ? roleRules(cast.roles) : [red("binding-cast", label, "the record names a cast that is not active")];
 };
 
 /** The rules over the chain, in the order of the rules; `whole` is given when the identity of the PR is known (the rule `answer` needs it). */
@@ -160,10 +189,13 @@ const chainRules = (facts: ChainFacts, whole: Facts | undefined): Finding[] => {
 };
 
 /** The findings of `gate review-record`, in the order of the rules (brief S0-2b1, 4.4). */
-export const reviewRecord = (facts: Facts, roles: Roles): Finding[] => [...chainRules(facts, facts), ...bindings(roles)];
+export const reviewRecord = (facts: Facts, bindings: Bindings): Finding[] => {
+  const bound = bindingRules(facts, bindings);
+  return [...chainRules(facts, facts), ...bound];
+};
 
 /**
- * The findings a head must be free of before a push (ST-26, 4.6): the rules of `reviewRecord` without the rule `answer`, the two rules of the
+ * The findings a head must be free of before a push (ST-26, 4.6): the rules of `reviewRecord` without the rule `answer`, the rules of the
  * bindings and every finding of the external reviewer. It needs neither the identity of the PR nor the bindings.
  */
 export const pushRules = (facts: ChainFacts): Finding[] => chainRules(facts, undefined).filter((f) => f.path !== "reviewer-b");

@@ -67,7 +67,7 @@ const cases: readonly Case[] = [
   ["tsconfig.base.json", "stopper"],
   ["vitest.v3.config.mts", "stopper"],
   ["tools/tsconfig.json", "stopper"],
-  // the files of today's gates that are on the allowlist of gate-data.json are stopper; nothing else under tests/ is
+  // the files of today's gates that are on the allowlist of gate-data.json are stopper; nothing else under tests/ is, except the document tests of the rule documents
   ["basis-paths.tsv", "stopper"],
   ["tests/basis-paths/classify-paths.test.mjs", "stopper"],
   ["tests/basis-paths/x", "stopper"],
@@ -93,9 +93,16 @@ const cases: readonly Case[] = [
   ["scripts/privileged-workflows.tsv", "stopper"],
   ["docs/known-gaps.md", "stopper"],
   ["AGENTS.md", "stopper"],
+  ["CLAUDE.md", "stopper"], // the tool's pointer file, a root file of freeze.allowRootFiles
+  ["tests/playbook-ledger/playbook-ledger.test.mjs", "stopper"], // the document tests of the rule documents
+  ["tests/rule-hierarchy/rule-hierarchy.test.mjs", "stopper"],
   ["scripts/check-review-record.sh", "frozen"],
   ["scripts/push-gate.sh", "frozen"],
   ["tests/bin/x", "frozen"],
+  ["tests/playbook-ledgerx/x", "frozen"],
+  ["tests/rule-hierarchy.mjs", "frozen"],
+  ["CLAUDE.md.bak", "frozen"],
+  ["docs/CLAUDE.md", "frozen"],
   ["tests/pr-gatex/x", "frozen"],
   ["docs/known-gaps.md.bak", "frozen"],
   ["docs/known-gapsx.md", "frozen"],
@@ -140,12 +147,12 @@ describe("classify", () => {
 });
 
 describe("the two lists together (brief S0-2b4a, 4.1)", () => {
-  const maintained = /^(tests\/|\.githooks\/|scripts\/|docs\/|AGENTS\.md$)/;
+  const maintained = /^(tests\/|\.githooks\/|scripts\/|docs\/|AGENTS\.md$|CLAUDE\.md$)/;
   const covered = cases.filter(([path, cls]) => cls === "record" || (cls === "stopper" && maintained.test(path))).map(([path]) => path);
   const stopper: ScopeInput = { kind: "stopper", paths: covered, bookSections: [], changedLines: 0, reviewerLines: 2, sizeClass: "normal", released: [] };
 
   it("names a path of each new entry of the allow list and of the root files", () => {
-    expect(covered).toEqual(expect.arrayContaining(["records/S0-2b4a.json", ".githooks/pre-push", "scripts/check-workflows.mjs", "docs/known-gaps.md", "AGENTS.md"]));
+    expect(covered).toEqual(expect.arrayContaining(["records/S0-2b4a.json", ".githooks/pre-push", "scripts/check-workflows.mjs", "docs/known-gaps.md", "AGENTS.md", "CLAUDE.md", "tests/playbook-ledger/playbook-ledger.test.mjs", "tests/rule-hierarchy/rule-hierarchy.test.mjs"]));
   });
 
   it("earns no frozen-path from gate freeze with the real architecture for any path that is a record or a maintained stopper", () => {

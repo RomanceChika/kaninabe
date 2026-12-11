@@ -651,6 +651,8 @@
         "tests/basis-record/**",
         "tests/strip-signature/**",
         "tests/push-gate/**",
+        "tests/playbook-ledger/**",
+        "tests/rule-hierarchy/**",
         ".githooks/**",
         "scripts/strip-pr-signature.sh",
         "scripts/scan-pr-text.sh",
@@ -670,13 +672,14 @@
         ".gitignore",
         "bindings.yaml",
         "basis-paths.tsv",
-        "AGENTS.md"
+        "AGENTS.md",
+        "CLAUDE.md"
       ],
       "frozen": [
         "legacy/**",
         "framework/**"
       ],
-      "note": "the files that the job gate runs, that pin it, and that the push hook runs are maintained with v3: the tests and tables of the gates, the hooks, AGENTS.md and the list of known gaps are on the list for that reason; the rest of scripts/ and of tests/ stays frozen"
+      "note": "the files that the job gate runs, that pin it, and that the push hook runs are maintained with v3: the tests and tables of the gates, the hooks, AGENTS.md and the list of known gaps are on the list for that reason; so are the document tests of the rule documents (the playbook ledger, the hierarchy of the rule documents) and the tool's pointer file CLAUDE.md, which the rule documents are maintained with; the rest of scripts/ and of tests/ stays frozen"
     },
     "dated": {
       "rule": "R47: rows that switch a gate on from a stage (written by that stage's wiring PR). Due dates, stop dates and limits are not here: they live in plan/dates.json (R80, S0-2c)",

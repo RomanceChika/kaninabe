@@ -3,16 +3,20 @@
  * docs/rules/meta/standards/reference_policy.md; reason: docs/rules/decisions/common/ADR-0002-legal-structure-documentation.md).
  *
  * The rule documents are layered: `principles` above `architecture` above `process`; `meta` says how rules are written and
- * `decisions` records why. This test reads the front matter of every `.md` under docs/rules and checks, and nothing more:
+ * `decisions` records why. This test reads the front matter of every `.md` under docs/rules and checks:
  *   front-matter  the file has front matter, a `doc_type`, and (non-templates) its reference keys in the one-line form;
  *   layer         the `doc_type` is the one of the layer the file sits in (`README.md` is a `directory_guide`);
  *   unique-id     no two documents have the same `id`;
  *   resolves      what a `meta`, `principles` or `architecture` document names in `norms` / `decisions` / `definitions` exists;
  *   direction     those layers never name a `process` document (the rows of "参照の可否" that say 不可, judged by place);
  *   upper-norm    an `architecture` document names a principle, a `process` document a principle or an architecture document.
- * It does not judge whether the content of a document follows what it names (review does) and does not read links in the body.
- * The rules are pure functions over a list of { path, text }, so the same functions run on the real tree and on small lists
- * that must fail.
+ * A seventh rule stands beside them (docs/rules/meta/standards/reference_policy.md, 「名指されない文書を置かない」):
+ *   named         every rule document (not a README.md, a template or a document with `deprecated: true`) is named by at
+ *                 least one other such document or by AGENTS.md: by its id as a word, by a relative link, or by its path.
+ * The six rules above read the front matter and nothing more; `named` reads the whole text. None of them judges whether the
+ * content of a document follows what it names (review does), and `named` asks that another document names a document, not
+ * that the document can be reached from the entry. The rules are pure functions over a list of { path, text }, so the same
+ * functions run on the real tree and on small lists that must fail.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -116,6 +120,43 @@ const A = 'docs/rules/architecture/a.md';
 const X = 'docs/rules/process/a.md';
 const base = () => [doc(P, 'principle', { id: 'PRIN-1' }), doc(A, 'architecture', { id: 'ARCH-1', norms: ['PRIN-1'] }), doc(X, 'process', { id: 'PROC-1', norms: ['ARCH-1'] })];
 
+const AGENTS = 'AGENTS.md';
+const isDeprecated = (text) => (frontMatter(text) ?? []).includes('deprecated: true');
+
+/** True when `text` holds `needle` with a character before and after it that is not of the given sets (the full stops after it are read as a run). */
+function containsWhole(text, needle, before, after, stops) {
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
+    const b = text[at - 1];
+    let end = at + needle.length;
+    if ((b !== undefined && before.test(b)) || (text[end] !== undefined && after.test(text[end]))) continue;
+    if (stops) { while (text[end] === '.') end += 1; if (text[end] !== undefined && after.test(text[end])) continue; }
+    return true;
+  }
+  return false;
+}
+
+/** Whether the referrer's whole text names the target: by path, by a relative link, or by the target's id. */
+function names(referrer, target, id) {
+  if (containsWhole(referrer.text, target.path, /[A-Za-z0-9._/-]/, /[A-Za-z0-9_/-]/, true)) return true;
+  for (const m of referrer.text.matchAll(/\]\(([^)\s]*)/g)) {
+    const link = m[1].split('#')[0];
+    if (link === '' || /^[a-z]+:/.test(link)) continue;
+    if (path.posix.normalize(path.posix.join(path.posix.dirname(referrer.path), link)) === target.path) return true;
+  }
+  return id !== undefined && containsWhole(referrer.text, id, /[A-Za-z0-9_-]/, /[A-Za-z0-9_-]/, false);
+}
+
+/** The rule `named`: every target (not a README.md, a template or a deprecated document) is named by another target or by AGENTS.md. */
+function namedProblems(files, agentsText) {
+  const targets = files.filter((f) => path.posix.basename(f.path) !== 'README.md' && !isTemplate(f.path) && !isDeprecated(f.text));
+  const agents = { path: AGENTS, text: agentsText };
+  return targets.flatMap((target) => {
+    const id = readDoc(target).id;
+    const referrers = [...targets.filter((o) => o !== target), agents];
+    return referrers.some((r) => names(r, target, id)) ? [] : [problem('named', target, 'no other rule document and not AGENTS.md names this document')];
+  });
+}
+
 function walk(rel) {
   return readdirSync(path.join(repoRoot, rel), { withFileTypes: true }).flatMap((e) => {
     const child = path.posix.join(rel, e.name);
@@ -135,6 +176,66 @@ describe('the rule documents of this repository', () => {
       assert.deepEqual(rule(docs), []);
     });
   }
+});
+
+describe('the rule named, on the real tree', () => {
+  it('has no problem', () => {
+    const files = walk(ROOT);
+    assert.deepEqual(namedProblems(files, readFileSync(path.join(repoRoot, AGENTS), 'utf8')), []);
+  });
+});
+
+describe('the rule named refuses a rule document that nothing names', () => {
+  const T = 'docs/rules/meta/standards/x.md';
+  const target = (text = '# x\n', extra = []) => ({ path: T, text: ['---', 'doc_type: meta', ...extra, '---', '', text].join('\n') });
+  const other = (text, p = 'docs/rules/process/o.md', extra = []) => ({ path: p, text: ['---', 'doc_type: process', ...extra, '---', '', text].join('\n') });
+  // Every target other than the one under test is named through the text given as AGENTS.md, so that the only problem, if any, is the one of T.
+  const run = (files, agents = '', all = false) => {
+    const named = files.filter((f) => f.path !== T && f.path !== 'docs/rules/meta/README.md' && !/template\.md$/.test(f.path)).map((f) => f.path).join('\n');
+    return namedProblems(files, `${all ? '' : named}\n${agents}`).map((q) => `${q.rule} ${q.path}`);
+  };
+  const refused = [`named ${T}`];
+  it('a target that nothing mentions; one named only by a deprecated document, a README.md, a template, or itself', () => {
+    assert.deepEqual(run([target()]), refused);
+    assert.deepEqual(run([target(), other(`see ${T}`, 'docs/rules/process/d.md', ['deprecated: true'])]), refused);
+    assert.deepEqual(run([target(), { path: 'docs/rules/meta/README.md', text: `[x](./standards/x.md) ${T}` }]), refused);
+    assert.deepEqual(run([target(), { path: 'docs/rules/process/template.md', text: `${T}` }]), refused);
+    assert.deepEqual(run([target(`mentions ${T} in its own text\n`)]), refused);
+  });
+  it('a link that resolves to another file does not name the target', () => {
+    assert.deepEqual(run([target(), other('[x](../standards/y.md) and [z](https://example.org/x.md)')]), refused);
+  });
+  it('an id is a word: ADR-01000 and XADR-0100 do not name ADR-0100', () => {
+    const t = target('# x\n', ['id: ADR-0100']);
+    assert.deepEqual(run([t, other('ADR-01000')]), refused);
+    assert.deepEqual(run([t, other('XADR-0100')]), refused);
+  });
+  it('a path is read whole: x.md.bak, x.md..bak and other/docs/... do not name it', () => {
+    assert.deepEqual(run([target(), other(`${T}.bak`)]), refused);
+    assert.deepEqual(run([target(), other(`${T}..bak`)]), refused);
+    assert.deepEqual(run([target(), other(`other/${T}`)]), refused);
+  });
+  it('not a problem: a relative link with a fragment from another folder; the path in a quoted front matter string; an id in norms and in the text', () => {
+    assert.deepEqual(run([target(), other('[x](../meta/standards/x.md#z)')]), []);
+    assert.deepEqual(run([target(), other('x', 'docs/rules/process/o.md', ['read_first:', `  - "${T}"`])]), []);
+    const t = target('# x\n', ['id: ADR-0100']);
+    assert.deepEqual(run([t, other('x', 'docs/rules/process/o.md', ['norms: [ADR-0100]'])]), []);
+    assert.deepEqual(run([t, other('see ADR-0100.')]), []);
+    assert.deepEqual(run([t, other('(see ADR-0100)')]), []);
+  });
+  it('not a problem: a link from AGENTS.md; the path before a quotation mark, a space, 「…」 and a full stop at the end of a line', () => {
+    assert.deepEqual(run([target()], '[x](docs/rules/meta/standards/x.md)'), []);
+    for (const tail of ['"', ' ', ' の「見出し」', '.\n', '.']) assert.deepEqual(run([target(), other(`see ${T}${tail}`)]), [], tail);
+  });
+  it('not a problem: two targets that name each other, with nothing from AGENTS.md', () => {
+    const a = { path: 'docs/rules/meta/standards/a.md', text: '---\ndoc_type: meta\n---\ndocs/rules/meta/standards/b.md\n' };
+    const b = { path: 'docs/rules/meta/standards/b.md', text: '---\ndoc_type: meta\n---\ndocs/rules/meta/standards/a.md\n' };
+    assert.deepEqual(run([a, b], '', true), []);
+  });
+  it('a README.md, a template and a deprecated document are never reported', () => {
+    const files = [{ path: 'docs/rules/meta/README.md', text: '# r\n' }, { path: 'docs/rules/meta/standards/template.md', text: '---\ndoc_type: meta\n---\n' }, other('x', 'docs/rules/process/d.md', ['deprecated: true'])];
+    assert.deepEqual(run(files), []);
+  });
 });
 
 describe('the rules refuse a broken hierarchy', () => {

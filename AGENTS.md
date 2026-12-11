@@ -94,6 +94,19 @@
 - PR の本文に `## Review` の節は要りません(この repository の関門は、記録の file を読みます)。題と本文に、見えない文字(幅の無い文字、向きを変える文字、byte order mark など)と、行の途中の carriage return を書きません(語の一覧の走査から語を隠せるからです。そのうちの決まった範囲の文字か、行の途中の carriage return が題か本文にあれば、pr-gate が赤にします)。本文には HTML のタグもコメントも、footnote(`[^`)も書きません(読む人に見えるものと、squash commit の message に入るものを一致させるための決まりです。この 2 つを、この repository の関門はもう機械では確かめません)。
 - pr-gate の run が job 0 の `startup_failure` で終わったら、merge せず、持ち主に知らせます。原因はこの症状だけでは決めません: `pull_request_target` を許す Actions の policy が無いことが候補の 1 つで、run の診断の表示と policy の path の設定を持ち主が確かめます(持ち主の設定。[development-flow.md](docs/rules/process/common/development-flow.md) の「特権の event の workflow と、持ち主の設定」)。
 
+## commit の前の関門
+
+静的に確かめられることは、commit の段階で止めます。`.githooks/pre-commit` が、commit のたびに次を回します(hook の経路は、下の `sh scripts/setup-dev-env.sh` が入れます。Node.js 24(`verify` は `.nvmrc` の版でだけ動きます)と、`npm ci`・`npm --prefix legacy/spec-tools ci` が要ります。検査によっては `python3` と actionlint も使います。無ければ、その検査が赤になります)。
+
+- いつも: stage した中身の secret の走査(gitleaks)。
+- `records/` の下の file だけの commit: 上に加えて、記録の file の形の検査だけ。
+- 何も stage していない commit(`--allow-empty`、message だけを直す `--amend`): 上の走査だけ。
+- それ以外の commit: frozen の検査と文書の test をいつも回し、stage した path に応じて、`verify`、module の木、arch、型、workflow、script の文の検査、import の fence、framework の型と lint を回します。どの path がどの検査を選ぶかは、表 `tools/gate/src/pre-commit/rows.ts` が持ちます。
+- 検査は work tree を読みます。work tree が stage した中身と同じでなければ、検査の前に止まります(stage していない変更と、追跡していない file は、stage するか退避してから commit します)。この確かめには限りがあります(assume-unchanged や skip-worktree の印を付けた file の変更は見えません。git に追跡している file を尋ねる検査は、repository 自身の index を読みます。`docs/known-gaps.md`)。
+- test の code を stage して、実装を stage していない commit(test を先に書く、基準の commit)では、arch と型を回しません。実装の commit と、push の前の検査が見ます。
+- 結果は検査ごとに 1 行です。赤のときは `.build/logs/pre-commit/` の log を読みます。
+- `--no-verify` で飛ばしません(決まり)。hook は飛ばせるので、拘束するのは CI と PR の required check です。hook は、早く止めるためにあります。
+
 ## push の前の関門(public)
 
 **対応する環境**: `scripts/setup-dev-env.sh` が入れる道具(gitleaks と actionlint の固定版)は **linux x64 だけ**です。git は **2.40 以上**が要ります(走査が tree の属性を読まないために `--attr-source` を使います。古い git では走査が止まります)。ほかの OS・CPU では、setup は止まります。**最初の push の前に**、固定の版の gitleaks と actionlint を手で入れ、`core.hooksPath` を `.githooks` にします。

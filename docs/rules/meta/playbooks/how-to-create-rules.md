@@ -16,6 +16,7 @@ read_first:
   - "docs/rules/meta/standards/frontmatter_policy.md"
   - "docs/rules/meta/standards/id_policy.md"
   - "docs/rules/meta/standards/template_policy.md"
+  - "docs/rules/meta/standards/markdown_conventions.md"
 steps:
   - id: classify
     do: "何を書くかから、doc_type を 1 つ決める(doc_types.md の、その doc_type の節の「書くこと」と「書いてはいけないこと」)。決まりをどの層の文書が持つかは、doc_types.md の decision の節の「決まりは層の文書が持つ。」に従う。process の中の standards と playbooks の分けは、subcategory_policy.md に従う。次に scope を決め、placement_policy.md の表から置き場を引く。"

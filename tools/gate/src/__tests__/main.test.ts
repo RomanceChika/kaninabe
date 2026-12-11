@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import type { Sys } from "../collect/sys.ts";
 import { main } from "../main.ts";
+import type { Hook } from "../pre-commit/hook.ts";
 import type { Io } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
 
@@ -170,5 +171,25 @@ describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
     const f = fake(tables());
     expect(collect(["collect", "request.json"], f.io, {} as Sys)).toBe(2);
     expect(f.out).toEqual(["gate: could not run (the request file is not there)"]);
+  });
+});
+
+describe("gate pre-commit through main (ST-40, 4.3)", () => {
+  const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"];
+  const nothing: Hook = { git: () => ({ kind: "done", status: 0, stdout: Buffer.alloc(0) }), start: () => ({ kind: "done", status: 0 }) };
+
+  it("runs the command with the interface of the hook and exits with its code", () => {
+    const f = fake(tables());
+    expect(main(["pre-commit"], f.io, undefined, undefined, nothing)).toBe(0);
+    expect(f.out).toEqual(["gate pre-commit: green (nothing staged)"]);
+  });
+
+  it("prints the usage for `pre-commit x`, and for `pre-commit` without the interface", () => {
+    const withArgument = fake(tables());
+    expect(main(["pre-commit", "x"], withArgument.io, undefined, undefined, nothing)).toBe(2);
+    expect(withArgument.out).toEqual(USAGE);
+    const withoutHook = fake(tables());
+    expect(main(["pre-commit"], withoutHook.io)).toBe(2);
+    expect(withoutHook.out).toEqual(USAGE);
   });
 });

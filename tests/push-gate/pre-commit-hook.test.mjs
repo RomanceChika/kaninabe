@@ -30,15 +30,15 @@ const stub = (name, body) => {
   writeFileSync(file, `#!/bin/sh\n${body}\n`);
   chmodSync(file, 0o755);
 };
-/** A stub that records its arguments, one start per line, and exits with `status` (for node: `check` for `-e`, `status` otherwise). */
+/** A stub that records its arguments, one argument per line and a line `@@end-of-start@@` after each start, and exits with `status` (for node: `check` for `-e`, `status` otherwise). */
 const recorder = (name, status, check = status) => {
   const log = path.join(dir, `${name}.args`);
-  stub(name, `{ printf '%s\\n' "$@"; echo '--'; } >> '${log}'\nif [ "$1" = "-e" ]; then exit ${check}; fi\nexit ${status}`);
+  stub(name, `{ printf '%s\\n' "$@"; echo '@@end-of-start@@'; } >> '${log}'\nif [ "$1" = "-e" ]; then exit ${check}; fi\nexit ${status}`);
   return log;
 };
-/** The starts of a stub, each as the list of its arguments (the stub writes one argument per line and a line `--` after each start). */
+/** The starts of a stub, each as the list of its arguments (the stub writes one argument per line and a line `@@end-of-start@@` after each start). */
 const starts = (log) => {
-  try { return readFileSync(log, 'utf8').split('--\n').filter(Boolean).map((one) => one.split('\n').slice(0, -1)); } catch { return []; }
+  try { return readFileSync(log, 'utf8').split('@@end-of-start@@\n').filter(Boolean).map((one) => one.split('\n').slice(0, -1)); } catch { return []; }
 };
 
 beforeEach(() => {

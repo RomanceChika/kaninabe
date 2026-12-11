@@ -51,8 +51,8 @@ const byPlace = (path: string): PathClassName | undefined => {
   return TREES.find(([dir]) => under(path, dir))?.[1];
 };
 
-/** The folders of the gates that v3 maintains, which are on the allowlist of `gate-data.json` (so that the v3 trees can be entered in them). */
-const GATE_DIRS = ["tests/basis-paths", "tests/pr-gate", "tests/slot-ledger", "tests/review-record", "tests/basis-record", "tests/strip-signature", "tests/push-gate", ".githooks"];
+/** The folders of the gates that v3 maintains, which are on the allowlist of `gate-data.json` (so that the v3 trees can be entered in them); they include the document tests of the rule documents (the playbook ledger, the hierarchy of the rule documents). */
+const GATE_DIRS = ["tests/basis-paths", "tests/pr-gate", "tests/slot-ledger", "tests/review-record", "tests/basis-record", "tests/strip-signature", "tests/push-gate", "tests/playbook-ledger", "tests/rule-hierarchy", ".githooks"];
 /** The files of those gates that are named one by one: what the job `gate` runs and what it pins. */
 const GATE_FILES = [
   "scripts/strip-pr-signature.sh",

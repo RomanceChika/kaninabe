@@ -59,14 +59,14 @@ function readFirstPaths(text) {
   const out = [];
   let on = false;
   for (const line of frontMatter(text) ?? []) {
-    if (/^read_first:\s*$/.test(line)) { on = true; continue; }
+    if (line === 'read_first:') { on = true; continue; }
     if (!on) continue;
     const m = /^ {2}- (.*)$/.exec(line);
     if (m) {
       let v = m[1];
       if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
       out.push(v.split(' の「')[0]);
-    } else if (/^\S/.test(line)) on = false;
+    } else if (line.length > 0 && line[0] !== ' ') on = false;
   }
   return out;
 }
@@ -74,9 +74,9 @@ function readFirstPaths(text) {
 /** The files a document links to by an inline link (front matter included, code included), resolved against its directory. */
 function linkTargets(file) {
   const out = [];
-  for (const m of file.text.matchAll(/\]\(\s*<?([^\s>)]+)/g)) {
+  for (const m of file.text.matchAll(/\]\( *<?([^\s>)]+)/g)) {
     const target = m[1].split('#')[0];
-    if (target === '' || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(target)) continue;
+    if (target === '' || /^[A-Za-z]+:/.test(target)) continue;
     out.push(path.posix.normalize(path.posix.join(path.posix.dirname(file.path), target)));
   }
   return out;
@@ -149,7 +149,10 @@ const STD = 'docs/rules/meta/standards/x.md';
 const PB = 'docs/rules/meta/playbooks/p.md';
 const structuredPb = (readFirst) => `---\nread_first:\n${readFirst.map((r) => `  - ${r}`).join('\n')}\nsteps:\n  - id: a\n---\n\n# p\n`;
 const doc = (p, text = '# x\n') => ({ path: p, text });
-const only = (list, rule) => { assert.equal(list.length, 1, list.join('\n')); assert.ok(list[0].startsWith(`${rule}: `), list[0]); };
+const only = (list, rule, file) => {
+  assert.equal(list.length, 1, list.join('\n'));
+  assert.ok(list[0].startsWith(`${rule}: ${file}: `), list[0]);
+};
 
 describe('the real tree', () => {
   const files = readTree();
@@ -164,13 +167,13 @@ describe('the real tree', () => {
 });
 
 describe('names-standard', () => {
-  const tree = (pb) => [doc(STD), doc('docs/rules/meta/standards/README.md'), doc('docs/rules/meta/standards/template.md'), doc('docs/rules/meta/standards/sub/deep/y.md'), pb];
+  const tree = (pb) => [doc(STD), doc('docs/rules/meta/other/o.md'), doc('docs/rules/meta/standards/README.md'), doc('docs/rules/meta/standards/template.md'), doc('docs/rules/meta/standards/sub/deep/y.md'), pb];
   const fails = (readFirst) => namesStandard(tree(doc(PB, structuredPb(readFirst))), []);
-  it('fails: only an id', () => only(fails(['PRIN-0012']), 'names-standard'));
-  it('fails: a path outside a standards directory', () => only(fails(['docs/rules/meta/playbooks/other.md']), 'names-standard'));
-  it('fails: a path under standards that is not in the tree', () => only(fails(['docs/rules/meta/standards/missing.md']), 'names-standard'));
-  it('fails: the README of a standards directory', () => only(fails(['docs/rules/meta/standards/README.md']), 'names-standard'));
-  it('fails: a template of a standards directory', () => only(fails(['docs/rules/meta/standards/template.md']), 'names-standard'));
+  it('fails: only an id', () => only(fails(['PRIN-0012']), 'names-standard', PB));
+  it('fails: a path outside a standards directory', () => only(fails(['docs/rules/meta/other/o.md']), 'names-standard', PB));
+  it('fails: a path under standards that is not in the tree', () => only(fails(['docs/rules/meta/standards/missing.md']), 'names-standard', PB));
+  it('fails: the README of a standards directory', () => only(fails(['docs/rules/meta/standards/README.md']), 'names-standard', PB));
+  it('fails: a template of a standards directory', () => only(fails(['docs/rules/meta/standards/template.md']), 'names-standard', PB));
   it('passes: a quoted entry with a heading', () => assert.deepEqual(fails([`"${STD} の「節」"`]), []));
   it('passes: an unquoted bare path', () => assert.deepEqual(fails([STD]), []));
   it('passes: a standard two directories below standards', () => assert.deepEqual(fails(['docs/rules/meta/standards/sub/deep/y.md']), []));
@@ -178,22 +181,22 @@ describe('names-standard', () => {
 
 describe('prose-closed', () => {
   const prose = doc(PB, '---\nread_first:\n  - x\n---\n\n# p\n\n## A\n');
-  it('fails: a prose playbook that is not listed', () => only(proseClosed([prose], []), 'prose-closed'));
-  it('fails: a listed file that is structured', () => only(proseClosed([doc(PB, structuredPb(['x']))], [PB]), 'prose-closed'));
-  it('fails: a listed file that is not in the tree', () => only(proseClosed([], [PB]), 'prose-closed'));
+  it('fails: a prose playbook that is not listed', () => only(proseClosed([prose], []), 'prose-closed', PB));
+  it('fails: a listed file that is structured', () => only(proseClosed([doc(PB, structuredPb(['x']))], [PB]), 'prose-closed', PB));
+  it('fails: a listed file that is not in the tree', () => only(proseClosed([], [PB]), 'prose-closed', PB));
   it('passes: a listed prose playbook', () => assert.deepEqual(proseClosed([prose], [PB]), []));
 });
 
 describe('no-playbook-link', () => {
   const link = (text, from = STD) => noPlaybookLink([doc(from, text), doc(PB, structuredPb(['x']))], []);
   const rel = '../playbooks/p.md';
-  it('fails: a relative link', () => only(link(`[a](${rel})`), 'no-playbook-link'));
-  it('fails: with a fragment', () => only(link(`[a](${rel}#h)`), 'no-playbook-link'));
-  it('fails: with a title after the target', () => only(link(`[a](${rel} "t")`), 'no-playbook-link'));
-  it('fails: with the target in angle brackets', () => only(link(`[a](<${rel}>)`), 'no-playbook-link'));
-  it('fails: inside a code span', () => only(link(`\`[a](${rel})\``), 'no-playbook-link'));
-  it('fails: two directories below standards', () => only(link('[a](../../../playbooks/p.md)', 'docs/rules/meta/standards/sub/deep/z.md'), 'no-playbook-link'));
-  it('fails: in the front matter', () => only(link(`---\nx: [a](${rel})\n---\n`), 'no-playbook-link'));
+  it('fails: a relative link', () => only(link(`[a](${rel})`), 'no-playbook-link', STD));
+  it('fails: with a fragment', () => only(link(`[a](${rel}#h)`), 'no-playbook-link', STD));
+  it('fails: with a title after the target', () => only(link(`[a](${rel} "t")`), 'no-playbook-link', STD));
+  it('fails: with the target in angle brackets', () => only(link(`[a](<${rel}>)`), 'no-playbook-link', STD));
+  it('fails: inside a code span', () => only(link(`\`[a](${rel})\``), 'no-playbook-link', STD));
+  it('fails: two directories below standards', () => only(link('[a](../../../playbooks/p.md)', 'docs/rules/meta/standards/sub/deep/z.md'), 'no-playbook-link', 'docs/rules/meta/standards/sub/deep/z.md'));
+  it('fails: in the front matter', () => only(link(`---\nx: [a](${rel})\n---\n`), 'no-playbook-link', STD));
   it('passes: the README of a standards directory', () => assert.deepEqual(link(`[a](${rel})`, 'docs/rules/meta/standards/README.md'), []));
   it('passes: a template', () => assert.deepEqual(link(`[a](${rel})`, 'docs/rules/meta/standards/template.md'), []));
   it('passes: the README or the template of a playbooks directory', () => assert.deepEqual(
@@ -205,9 +208,9 @@ describe('no-playbook-link', () => {
 
 describe('pending-live', () => {
   const pb = (readFirst) => doc(PB, structuredPb(readFirst));
-  it('fails: a listed playbook that names a standard document', () => only(pendingLive([doc(STD), pb([STD])], [PB], []), 'pending-live'));
-  it('fails: a listed playbook that is not in the tree', () => only(pendingLive([], [PB], []), 'pending-live'));
-  it('fails: a listed playbook that is prose', () => only(pendingLive([doc(PB, '# p\n')], [PB], []), 'pending-live'));
-  it('fails: a listed pair whose document holds no such link', () => only(pendingLive([doc(STD), pb(['x'])], [], [[STD, PB]]), 'pending-live'));
+  it('fails: a listed playbook that names a standard document', () => only(pendingLive([doc(STD), pb([STD])], [PB], []), 'pending-live', PB));
+  it('fails: a listed playbook that is not in the tree', () => only(pendingLive([], [PB], []), 'pending-live', PB));
+  it('fails: a listed playbook that is prose', () => only(pendingLive([doc(PB, '# p\n')], [PB], []), 'pending-live', PB));
+  it('fails: a listed pair whose document holds no such link', () => only(pendingLive([doc(STD), pb(['x'])], [], [[STD, PB]]), 'pending-live', STD));
   it('passes: a needed entry', () => assert.deepEqual(pendingLive([doc(STD, '[a](../playbooks/p.md)'), pb(['x'])], [PB], [[STD, PB]]), []));
 });

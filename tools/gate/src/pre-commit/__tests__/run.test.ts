@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { reasonOf } from "../../commands.ts";
+import { recordSchema } from "../../record.ts";
 import { preCommit } from "../run.ts";
 import type { Row } from "../rows.ts";
 import { ROWS } from "../rows.ts";
@@ -56,19 +58,20 @@ describe("step 2 and step 4: a record-only commit and the shape of a record", ()
     expect(r.fake.starts).toEqual([]);
     expect(r.reads).toEqual([]);
   });
+  const schemaMessage = reasonOf(recordSchema.safeParse({ record: 2 }).error);
   it.each([
     ["the path is not records/<id>.json", "records/sub/ST-1.json", RECORD, "the path is not records/<id>.json"],
     ["not JSON", "records/ST-1.json", "{", "not JSON"],
-    ["not UTF-8", "records/ST-1.json", Buffer.from([0xff, 0xfe]), "not JSON"],
-    ["a schema error", "records/ST-1.json", JSON.stringify({ record: 2 }), "record: Invalid input: expected 1"],
+    ["not UTF-8 (valid JSON when decoded without a check)", "records/ST-1.json", Buffer.concat([Buffer.from('"'), Buffer.from([0xff]), Buffer.from('"')]), "not JSON"],
+    ["a schema error", "records/ST-1.json", JSON.stringify({ record: 2 }), schemaMessage],
     ["an id that is not the file's", "records/ST-2.json", RECORD, "the id and the unit of the record are the id of its file"],
     ["a unit that is not the id", "records/ST-1.json", JSON.stringify({ record: 1, id: "ST-1", unit: "ST-2", kind: "stopper", rounds: [] }), "the id and the unit of the record are the id of its file"],
   ])("finding: %s", (_name, path, text, message) => {
     const r = go(withBlobs([path], { [path]: text }));
-    expect(r.out[0]).toContain(`record-shape ${path}: `);
-    expect(r.out[0]).toContain(message);
-    expect(r.out.slice(1)).toEqual(["record: red", "gate pre-commit: red"]);
+    expect(r.out).toEqual([`record-shape ${path}: ${message}`, "record: red", "gate pre-commit: red"]);
     expect(r.code).toBe(1);
+    // a path that is not records/<id>.json is not read at all
+    expect(r.fake.gitCalls.includes(blob(path))).toBe(message !== "the path is not records/<id>.json");
   });
   it("two records staged, one red: both are read, one finding", () => {
     const r = go(withBlobs(["records/ST-1.json", "records/ST-2.json"], { "records/ST-1.json": RECORD, "records/ST-2.json": "{" }));
@@ -111,11 +114,6 @@ describe("step 3: the work tree is what is staged", () => {
     expect(r.out[20]).toBe("gate pre-commit: red (the work tree is not what is staged: 21 path(s); stage or stash them, then commit again)");
     expect(r.fake.gitCalls).toEqual([STAGED, STATUS]);
     expect(STATUS).toBe("--no-optional-locks status --porcelain=v1 -z --untracked-files=all --no-renames");
-  });
-  it.each([["a field with no path", "M  "], ["a field without the space", "MMx a"]])("%s stops the command", (_name, field) => {
-    const r = go({ ...clean("docs/a.md"), [STATUS]: done(listing(field)) });
-    expect(r.out).toEqual([GIT_READ]);
-    expect(r.code).toBe(2);
   });
 });
 

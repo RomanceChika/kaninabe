@@ -33,10 +33,13 @@ const stub = (name, body) => {
 /** A stub that records its arguments, one start per line, and exits with `status` (for node: `check` for `-e`, `status` otherwise). */
 const recorder = (name, status, check = status) => {
   const log = path.join(dir, `${name}.args`);
-  stub(name, `echo "$*" >> '${log}'\nif [ "$1" = "-e" ]; then exit ${check}; fi\nexit ${status}`);
+  stub(name, `{ printf '%s\\n' "$@"; echo '--'; } >> '${log}'\nif [ "$1" = "-e" ]; then exit ${check}; fi\nexit ${status}`);
   return log;
 };
-const starts = (log) => { try { return readFileSync(log, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+/** The starts of a stub, each as the list of its arguments (the stub writes one argument per line and a line `--` after each start). */
+const starts = (log) => {
+  try { return readFileSync(log, 'utf8').split('--\n').filter(Boolean).map((one) => one.split('\n').slice(0, -1)); } catch { return []; }
+};
 
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'pre-commit-hook-')));
@@ -51,7 +54,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const run = (extra = {}) => {
   const r = spawnSync('/bin/sh', [path.join(tree, '.githooks/pre-commit')], { cwd: tree, encoding: 'utf8', env: { PATH: `${bin}:${tools}`, ...extra } });
-  return { status: r.status, out: r.stdout + r.stderr };
+  return { status: r.status, out: r.stdout + r.stderr, err: r.stderr };
 };
 
 describe('.githooks/pre-commit', () => {
@@ -59,7 +62,7 @@ describe('.githooks/pre-commit', () => {
     const node = recorder('node', 0);
     const r = run();
     assert.equal(r.status, 1);
-    assert.match(r.out, /pre-commit: gitleaks is not installed/);
+    assert.match(r.err, /pre-commit: gitleaks is not installed/);
     assert.deepEqual(starts(node), []);
   });
   it('2. gitleaks exits 1: exit 1, node not started, the arguments are exactly the staged scan', () => {
@@ -67,7 +70,7 @@ describe('.githooks/pre-commit', () => {
     const node = recorder('node', 0);
     const r = run();
     assert.equal(r.status, 1);
-    assert.deepEqual(starts(gitleaks), ['git --pre-commit --staged --no-banner --redact']);
+    assert.deepEqual(starts(gitleaks), [['git', '--pre-commit', '--staged', '--no-banner', '--redact']]);
     assert.deepEqual(starts(node), []);
   });
   it('3. no node on PATH: exit 1, the line about Node.js', () => {
@@ -82,7 +85,7 @@ describe('.githooks/pre-commit', () => {
     const r = run();
     assert.equal(r.status, 1);
     assert.match(r.out, /pre-commit: Node\.js 24 or later is not on PATH/);
-    assert.deepEqual(starts(node).filter((line) => !line.startsWith('-e ')), []);
+    assert.deepEqual(starts(node).filter((args) => args[0] !== '-e'), []);
   });
   for (const missing of ['node_modules', 'legacy/spec-tools/node_modules']) {
     it(`5. ${missing} missing: exit 1, the line about the dependencies, the command not started`, () => {
@@ -92,7 +95,7 @@ describe('.githooks/pre-commit', () => {
       const r = run();
       assert.equal(r.status, 1);
       assert.match(r.out, /pre-commit: the dependencies are not installed/);
-      assert.deepEqual(starts(node).filter((line) => !line.startsWith('-e ')), []);
+      assert.deepEqual(starts(node).filter((args) => args[0] !== '-e'), []);
     });
   }
   for (const status of [0, 1]) {
@@ -101,8 +104,7 @@ describe('.githooks/pre-commit', () => {
       const node = recorder('node', status, 0);
       const r = run();
       assert.equal(r.status, status);
-      const last = starts(node).at(-1);
-      assert.equal(last, `${path.join(tree, '.githooks')}/../tools/gate/src/cli.ts pre-commit`);
+      assert.deepEqual(starts(node).at(-1), [`${path.join(tree, '.githooks')}/../tools/gate/src/cli.ts`, 'pre-commit']);
     });
   }
   it('7. SKIP_SECRET_SCAN=1: the line that it is not honoured is printed and gitleaks is started all the same', () => {

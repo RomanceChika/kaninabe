@@ -224,7 +224,7 @@ describe('the rule named refuses a rule document that nothing names', () => {
     assert.deepEqual(run([t, other('(see ADR-0100)')]), []);
   });
   it('not a problem: a link from AGENTS.md; the path before a quotation mark, a space, 「…」 and a full stop at the end of a line', () => {
-    assert.deepEqual(run([target()], '[x](docs/rules/meta/standards/x.md)'), []);
+    assert.deepEqual(run([target()], '[x](./docs/rules/meta/standards/x.md)'), []);
     for (const tail of ['"', ' ', ' の「見出し」', '.\n', '.']) assert.deepEqual(run([target(), other(`see ${T}${tail}`)]), [], tail);
   });
   it('not a problem: two targets that name each other, with nothing from AGENTS.md', () => {
@@ -234,7 +234,7 @@ describe('the rule named refuses a rule document that nothing names', () => {
   });
   it('a README.md, a template and a deprecated document are never reported', () => {
     const files = [{ path: 'docs/rules/meta/README.md', text: '# r\n' }, { path: 'docs/rules/meta/standards/template.md', text: '---\ndoc_type: meta\n---\n' }, other('x', 'docs/rules/process/d.md', ['deprecated: true'])];
-    assert.deepEqual(run(files), []);
+    assert.deepEqual(run(files, '', true), []);
   });
 });
 

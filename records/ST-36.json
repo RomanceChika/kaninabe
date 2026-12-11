@@ -1,0 +1,65 @@
+{
+  "record": 1,
+  "id": "ST-36",
+  "unit": "ST-36",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "06ed9ea61fca18b127d5ce4e63f96c56a54f5960a77893862aa88b848a7c8608"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "2297706609e8fe1ba51e6c8c72287c02558a2602faf6d68412690fdef62439bb"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "2297706609e8fe1ba51e6c8c72287c02558a2602faf6d68412690fdef62439bb"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "731658ef159b4f91adf1bc3ac086cd874c3ceb0c"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "7c8462479aae76505c4908cac735b3f88f675a02"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "eb6473d7f5314c93f1e6dd279e74b3e560f1f6ed",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/94#issuecomment-7607733648"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "eb6473d7f5314c93f1e6dd279e74b3e560f1f6ed",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/94#issuecomment-7607735156"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "eb6473d7f5314c93f1e6dd279e74b3e560f1f6ed",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/94#issuecomment-7608272863"
+    }
+  ]
+}

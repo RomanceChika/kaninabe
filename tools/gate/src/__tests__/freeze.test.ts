@@ -14,6 +14,11 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
   });
 
+  it("is silent on the document tests of the rule documents and on CLAUDE.md (brief ST-36, 4.3)", () => {
+    const paths = ["tests/playbook-ledger/a", "tests/rule-hierarchy/a", "CLAUDE.md"];
+    expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
+  });
+
   it("is still red on the rest of scripts/, of tests/ and of docs/ (brief S0-2b4a, 4.1)", () => {
     const paths = ["scripts/push-gate.sh", "tests/bin/x", "docs/other.md"];
     expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));

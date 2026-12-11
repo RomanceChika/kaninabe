@@ -7,7 +7,7 @@ scope: repository
 
 [doc_types.md](./doc_types.md) が**層と層の境界**を決めるのに対し、この文書は**層の内部**のサブディレクトリの責務を決める。「この情報はどのサブカテゴリに書くか」で迷わないようにするためのものである。
 
-対象は 2 つの分割である。`process/` の **standards と playbooks**、`system/standards/` の **conventions と layers**。
+対象は 2 つの分割である。`process/` の **standards と playbooks**(`meta/` の standards と playbooks も、同じ分け方に従う)、`system/standards/` の **conventions と layers**。
 
 ## standards と playbooks
 
@@ -39,8 +39,12 @@ scope: repository
 
 - **playbooks が standards の内容を要約・転記することを禁じる。** 参照リンクだけで代替する
 - **standards は playbooks の存在に依存しない。** 単体で定義として完結していること
+- **standard の文書は、playbook の file に link しない。** 手順が変わるたびに standard を直すことになるからである。手順への入口が要るときは、事態を言葉で書き、[playbook の台帳](../../process/common/playbook-ledger.md) を指す
+- **構造の形の playbook は、実施する standard の文書を `read_first` に 1 つ以上挙げる。** 実施する standard を持たない手順は、決まりを自分の中に抱えているか、決まりの無い作業を手順にしているかの、どちらかである
 
 これは単一情報源(PRIN-0007)のサブカテゴリ版である。手順書に定義がコピーされた瞬間に二重管理が始まり、片方だけが古くなる。手順を読んでいて定義が知りたくなったら、リンクを踏んで standards を読む —— その一手間が、定義を 1 か所に保つ対価である。
+
+**上の 2 つの決まり(standard の文書は playbook の file に link しない、構造の形の playbook は standard の文書を挙げる)の執行者は、document の test(`tests/playbook-ledger/`)である。** ここでいう standard の文書は、`docs/rules/` の下の `standards` という名の directory の下(深さを問わない)の `.md` のうち、`README.md` とテンプレートを除いたものである。playbook の file は、[playbook の台帳](../../process/common/playbook-ledger.md) の「台帳の決まり」のとおりである。構造の形の playbook は、frontmatter に `steps` を持つ playbook である。test が見るのは 3 つである: standard の文書の Markdown の link(`](行き先)` の形。題を添えた形と、行き先を `<` `>` で囲んだ形を含む。code の中に例として書いた link も数える)、構造の形の playbook の `read_first` の path、構造の形でない playbook が増えていないこと。link にしていない言及、参照の形の link(`[名前]: 行き先`)、HTML の link と、挙げた standard を手順が実際に実施しているかは、review が見る。書き直しを待つ文書のための例外は、test の中の一覧だけが持ち、[known-gaps.md](../../../known-gaps.md) に載せる。要らなくなった行が一覧に残ると、test が赤になる。一覧に行を足すことは test では止まらないので、足す変更は review が見る(足してよい理由は、書き直しを待つ文書があることだけである)。
 
 ### スキルとの関係
 
@@ -76,4 +80,4 @@ backend の層は `domain` / `operation` / `composition` / `infrastructure` / `p
 
 - [doc_types.md](./doc_types.md) — 層と層の境界(この文書は層の内部を扱う)
 - [placement_policy.md](./placement_policy.md) — doc_type × scope から置き場所を決める対応表。上のサブカテゴリはそこに現れる
-- [../playbooks/how-to-create-rules.md](../playbooks/how-to-create-rules.md) — 実際に 1 本作るときの手順
+- [playbook の台帳](../../process/common/playbook-ledger.md) — ルール文書を足す・直す・評価する手順の入口(事態から引く)

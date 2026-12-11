@@ -1,6 +1,7 @@
 ---
 doc_type: process
 scope: common
+# norms: [...]  ← 必須。上位の層(principle か architecture)の文書の id を 1 つ以上書く(frontmatter_policy.md の「process の `norms` は必須」)。
 ---
 
 <!--

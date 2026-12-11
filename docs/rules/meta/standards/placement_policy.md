@@ -9,6 +9,7 @@ decisions: [ADR-0005]
 この対応表は、**「何の文書か」が決まった時点で「どこに置くか」が機械的に決まる**ようにするためにある。置き場所に判断の余地を残すと、同じ種類の文書が 2 か所に散り、探す側が全文検索に落ちる。
 
 - `scope` の値域は **common / backend / frontend** の 3 つである(フロントマターの `scope` にはこのほか `repository` / `feature` を取りうる。値域の正は [frontmatter_policy](./frontmatter_policy.md))
+- **scope に迷ったら `common` に置く。** backend か frontend に固有だと確かなときにだけ分ける。先に分けると、同じ中身が両方に書かれる(PRIN-0007)
 - 以下の表ではリポジトリのルートを `repo/` と表記する
 - 新しい doc_type を増やすときは、**この一覧と [id_policy](./id_policy.md) を同時に更新する**
 
@@ -97,7 +98,7 @@ A15 / A19 を全体の阻害にしなかったのは、判定の大半(接地・
 
 **自分の種類を検査する群(T 群 = `data_tables`・Q 群 = `queries` ほか)は、判定の母集合が入力そのもの**なので、未選択は母集合が空という事実で、行は出さない(従来どおり、各群が自分の種類を読めたかで飛び、行は「…スキップしました」)。他の群が**裏づけの先として読む**側(A15 の `data_tables`・Y8 の `data_tables`・X5 の `data_tables` など)が、入力の状態を受けて未選択も阻害も言う。ただし自分の種類を検査する群でも、**採ったのに渡せない(阻害)ことは名指す**(T 群・X 群が部分のモデルで回らず、`T1〜T18` / `X1〜X6` の行で見ていないと言う)。T 群が**裏づけに読むほかの種類**(T6 / T11 / T12)は、裏づけの先として読む側なので阻害を段ごとに言い、未選択は裏づけが無い事実として黙る(上の表)。**まだ移していないのは**、操作の属性の導出(`OperationCatalogs` の `dataTables` / `notifications` / `jobs`。S19・Y5・U 群が読む。テーブル仕様のうち落とした表の分だけは、読めた表のまま回して見ていないことを行で言う)・ユースケース群の `UsecaseInput.actions`・画面群の他の任意の欄である。
 
-## rules 配下（doc_type: directory_guide, principle, architecture, process, decision）
+## rules 配下（doc_type: directory_guide, principle, architecture, process, decision, meta）
 
 | doc_type | 置き場所 |
 |---|---|
@@ -106,6 +107,7 @@ A15 / A19 を全体の阻害にしなかったのは、判定の大半(接地・
 | `architecture` | `docs/rules/architecture/system/{scope}/` または `docs/rules/architecture/specification/{scope}/` |
 | `process` | `docs/rules/process/{scope}/` |
 | `decision` | `docs/rules/decisions/{scope}/` |
+| `meta` | `docs/rules/meta/standards/`(決まり・定義)または `docs/rules/meta/playbooks/`(ルール文書そのものを足す・直す・評価する手順) |
 
 **directory_guide の補足。** 入口は 1 つとし、AI 用と人間用に分けない([ADR-0005](../../decisions/common/ADR-0005-single-entry-point.md))。README.md は常に directory_guide であり、**仕様・規約・プロセスの内容を README に書かない**。書式は [repo/docs/template.directory_guide.md](../../../template.directory_guide.md)(rules と specs に共通の 1 枚)。
 

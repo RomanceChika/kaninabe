@@ -1,6 +1,7 @@
 ---
 doc_type: process
 scope: common | backend | frontend
+# norms: [...]  ← 必須。上位の層(principle か architecture)の文書の id を 1 つ以上書く(frontmatter_policy.md の「process の `norms` は必須」)。
 ---
 
 <!--
@@ -10,8 +11,8 @@ process 直下の既定テンプレート(doc_type: process)。
 テンプレートの解決順は「同階層 → 上」(template_policy.md)であり、
 同じディレクトリに別の template.md があればそちらが優先される。
 
-frontmatter はこの 2 キーだけを持つ。scope は common / backend / frontend から 1 つ選ぶ。
-id / norms / decisions の欄はこのテンプレートには無い(必要な階層のテンプレートが別に持つ)。
+frontmatter は doc_type と scope を持ち、norms はコメントの行で示す。scope は common / backend / frontend から 1 つ選ぶ。
+norms は必須で、frontmatter のコメントの行を、従う上位の層の文書の id に書き換える。id / decisions の欄はこのテンプレートには無い(必要な階層のテンプレートが別に持つ)。
 
 「（任意）」が付いた節は省略してよい。この注記が省略可否の宣言そのものであり、
 M5(テンプレート準拠)の必須節の判定はこの表記を見ている。付け外しは検査結果を変える。

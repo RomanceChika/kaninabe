@@ -1,0 +1,154 @@
+{
+  "record": 1,
+  "id": "ST-38",
+  "unit": "ST-38",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 3,
+        "brief-gap": 14
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 10
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 3
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 1
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 2
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "3854e9b24e7b00482ed4b63ec297841fab9b16c4a3439dd325a9770cb62391d2"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "a6d1fb25385493f96f4e9c16f28b1c671a5bcd64178119c227a50ec5678fcbaf"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 3,
+        "brief-gap": 1
+      },
+      "commit": "e6436b320174cdedce7fc60efd09ae1c28136d84"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "c8b27e215511fff6c29d6fc3bcf746ef6d44533c"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "db8f4b108a00d70f2d9ac43c851d96a84559723b"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "4b12b575dabe1cd8207ace24a7429ab089ebe9a3",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/96#issuecomment-7612245965"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "4b12b575dabe1cd8207ace24a7429ab089ebe9a3",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/96#issuecomment-7612247388"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "4b12b575dabe1cd8207ace24a7429ab089ebe9a3",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/96#issuecomment-7612832963"
+    }
+  ]
+}

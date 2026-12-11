@@ -214,3 +214,4 @@ accepted (2026-12-04)
 - 生成ブロックの目印(`AUTO-GENERATED`)は HTML の comment の形で、この PR の文書には書かない。人が読む文を playbook の file の外へ生成するので、playbook の file に目印は要らない。
 - 用語: playbook・skill・pin・PR は英語のまま使う。新しい日本語の造語は足さない。
 - 追記(2026-12-11): この repository 自身の入口も、D5 が product に求めるのと同じ形にした。ルーティング表・コマンド・作業の流れは `AGENTS.md` に置き、`CLAUDE.md` は `AGENTS.md` を指すだけである。理由は、入口が 1 つの道具の file にあると、ほかの道具で動く agent が同じ表に着かないからである。
+- 追記(2026-12-11、ルール文書の playbook): ルール文書の 4 本(`docs/rules/meta/playbooks/`)を frontmatter の構造に書き直した。構造に書き直す前の playbook は、仕様の 4 本だけである。この 4 本が持っていた決まり(影響の大きさ、廃止の作法、確かめる上位の層の範囲など)は meta の standards に移した。手順の file に決まりの本体を置かないためである。

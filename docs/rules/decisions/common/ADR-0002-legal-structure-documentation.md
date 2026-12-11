@@ -154,3 +154,5 @@ Timeline: 前身での構築は 2026-02。このリポジトリでは 2026-08-06
 **追記(2026-08-25)**: ディレクトリの採番(`00_` 〜 `50_`)は廃止し、`meta` / `principles` / `architecture` / `process` / `decisions` の名前だけを使う。Positive 2 に挙げた「番号台で直感的に分かる」は、読む順をルーティング表(CLAUDE.md)とハンドブック(`docs/book/`)が配るようになった時点で効果を失っていた。あわせて **`domain` 層は rules から削除した**(実体 0 本のまま。上の「未完了」と「段階的移行の順序 ④」は中止である)。ドメイン知識(W)は規範ではなくプロジェクトの所有物であり、住所は `docs/specs/` の隣である。
 
 **追記(2026-12-11)**: 階層を機械でも守る。テンプレートを除く architecture と process の文書は、上位の層の文書を `norms` に 1 つ以上挙げる(process の `norms` は、それまで「確認の結果、無ければ省略してよい」だった)。文書の `doc_type` が置き場の層と合うこと、meta・principle・architecture の文書が process の文書を参照しないことと合わせて、document の test(`tests/rule-hierarchy/`)が見る。理由は、決まりを横に並べて足していくと、どれにも従わない文書が増え、上へ辿る読み方が成り立たなくなるからである。中身が上位に従っているかは、機械では見ず、review が見る。
+
+**追記(2026-12-11、standards と playbooks の向き)**: process と meta の層の中の向きも固定する。standards は「何が正しいか」を持ち、playbooks はそれを実施する手順である。構造の形の playbook は実施する standard の文書を名指し、standard の文書は playbook の file に link しない。理由は、決まりが手順の中に置かれると、同じ決まりを別の手順が使えず、手順ごとに写しが増えるからである。あわせて、決まりは層の文書が持ち、decision は理由と経緯だけを持つと定めた(決まりが decision にしか無いと、層を上へ辿っても決まりに着かない)。書き直しを待つ文書の例外は、document の test(`tests/playbook-ledger/`)の中の一覧が持つ。

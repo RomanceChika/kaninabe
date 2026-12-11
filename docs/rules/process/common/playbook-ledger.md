@@ -65,14 +65,14 @@ decisions: [ADR-0022]
 | どの手順も覆わない・段が書かれたとおりに行えない | [no-procedure.md](./playbooks/no-procedure.md) | exists | 止まり、事態を書き出して報告し、判断を受ける |  |
 | ルール文書を足す | [how-to-create-rules.md](../../meta/playbooks/how-to-create-rules.md) | exists | doc_type・配置・frontmatter・ID・参照・上位との整合 |  |
 | ルール文書を直す | [rule-update.md](../../meta/playbooks/rule-update.md) | exists | 影響の分析・参照の整合・廃止の作法 |  |
-| 書いたルール文書を評価する | [rule-evaluation.md](../../meta/playbooks/rule-evaluation.md) | exists | 独立の目で見るチェックリスト |  |
-| ルール文書の作成と評価を繰り返す | [rule-generation-workflow.md](../../meta/playbooks/rule-generation-workflow.md) | exists | 作成と評価のループの段取り |  |
+| 書いたルール文書を評価する | [rule-evaluation.md](../../meta/playbooks/rule-evaluation.md) | exists | 書いた者とは別の者による、決まった観点と条件の判定 |  |
+| ルール文書の作成と評価を繰り返す | [rule-generation-workflow.md](../../meta/playbooks/rule-generation-workflow.md) | exists | 決める・書く・評価するの段取り。評価は変更の review の中で頼む |  |
 
 ### 台帳の決まり
 
 - **playbook の根**は、`docs/rules/` の下の `playbooks` という名の directory 全部である。根の直下の `.md` のうち、`README.md` と `template.md`・`template.*.md` を除いたものが playbook である。根の下の directory に `.md` を置かない。
 - 根にある playbook は、どれも**ちょうど 1 行**に載る。`exists` の行は実在する playbook を指す。`to-be-written` の行は、まだ無い path を根の中に持ち、`scope` が空でない。`situation` も path も file 名(`.md` を除いた部分)も、2 行で重ならない。
-- `situation` は、その playbook の frontmatter の `applies_when` のどれかと同じ文字列である(frontmatter の構造で書いた playbook について。この一致を見る検査 M13 は後の PR。構造に書き直す前の 8 本は対象外)。
+- `situation` は、その playbook の frontmatter の `applies_when` のどれかと同じ文字列である(frontmatter の構造で書いた playbook について。この一致を見る検査 M13 は後の PR。構造に書き直す前の 4 本は対象外)。
 - `interim` は `to-be-written` の行にだけ書く。リンクは実在する file を指し、`の「{見出し}」` を添えたら、その file にその見出しがある。
 - `interim` は、playbook ができた行から 1 行ずつ消える(`exists` にする PR で消す)。1.0 の時点で `interim` の列は全部空である([ADR-0022](../../decisions/common/ADR-0022-written-procedures.md) の D7)。「関門や CI が壊れている」の行の `interim` は、`scope` に書いた 2 つの場合だけを覆う。
 - **食い違ったとき。** standard や規則の文書と `interim` の文書が食い違えば、standard や規則の文書が勝つ。同じ行の 2 つの `interim` が食い違う、または `interim` が規則と食い違ってその段を書かれたとおりに行えないときは、[no-procedure.md](./playbooks/no-procedure.md) に従う。

@@ -75,7 +75,7 @@ scope: repository
 
 **playbook(手順書)の形は 1 つである。** 手順の中身は frontmatter の構造だけが持ち(key と値の形の正は [frontmatter_policy.md](./frontmatter_policy.md) の「playbook 専用」)、本文は題の行(H1)だけにする。決定は [ADR-0022](../../decisions/common/ADR-0022-written-procedures.md)。
 
-- 正のテンプレートは `docs/rules/process/common/playbooks/template.md` の 1 枚である。いま playbook を 1 本も持たない `playbooks` の箱(backend・frontend の 4 箱と `common/tooling/playbooks`)の `template.md` は、その 1 枚を指すだけの短い file で、形を持ち直さない。
+- 正のテンプレートは `docs/rules/process/common/playbooks/template.md` の 1 枚である。いま playbook を 1 本も持たない `playbooks` の箱(backend・frontend の 4 箱と `common/tooling/playbooks`)の `template.md` は、その 1 枚を指すだけの短い file で、形を持ち直さない。`meta/playbooks/` の `template.md` も、同じくその 1 枚を指すだけである(`doc_type` は `meta`)。
 - **散文のまま残る playbook は、いまのテンプレートと M5 の検査のままにする。** `common/specification/playbooks` に H2 を持たないテンプレートを置くと、そこの 4 本が黙って M5 から外れるので、置かない。散文の playbook が M5 から外れるのは、構造の形に書き直したときだけである。同じ箱の散文の playbook は、まとめて書き直す(1 本だけ書き直すと、題の行だけの本文が古いテンプレートの M5 に当たる)。最後の 1 本を書き直す PR が、その箱に H2 を持たないテンプレートを置く。
 - どの playbook も、目的(`purpose`)・いつ使うか(`applies_when`)・先に読むもの(`read_first`)・番号の順の段(`steps`。各段に外から確かめられる完了の条件 `done_when`)・止まる条件(`stop_conditions`)・PR に書くこと(`record_in_pr`)を持つ。
 - **構造の形の playbook のテンプレートは H2 を持たない。** そのため M5 は構造の形の playbook を検査しない(下の「M5 が検査しない文書」の「テンプレートが H2 を持たない」)。中身の形は M13 が見る(後の PR)。

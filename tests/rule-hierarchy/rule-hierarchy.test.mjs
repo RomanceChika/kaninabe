@@ -72,10 +72,10 @@ const RULES = {
   'front-matter': (docs) => docs.flatMap((d) => d.form.map((m) => problem('front-matter', d, m))),
   layer: (docs) => docs.flatMap((d) => {
     if (d.docType === undefined) return [];
-    const base = path.posix.basename(d.path);
-    const want = base === 'README.md' ? 'directory_guide' : LAYER_TYPE[d.layer];
-    if (want === undefined) return [problem('layer', d, 'the file sits where no layer holds it')];
-    if (base !== 'README.md' && d.layer === undefined) return [problem('layer', d, 'a file directly in docs/rules that is not README.md')];
+    const readme = path.posix.basename(d.path) === 'README.md';
+    if (d.layer === undefined) return readme ? (d.docType === 'directory_guide' ? [] : [problem('layer', d, 'doc_type is not directory_guide')]) : [problem('layer', d, 'a file directly in docs/rules that is not README.md')];
+    if (!Object.hasOwn(LAYER_TYPE, d.layer)) return [problem('layer', d, `${d.layer} is not one of the five layers`)];
+    const want = readme ? 'directory_guide' : LAYER_TYPE[d.layer];
     return d.docType === want ? [] : [problem('layer', d, `doc_type ${d.docType} in a place that wants ${want}`)];
   }),
   'unique-id': (docs) => {
@@ -96,7 +96,7 @@ const RULES = {
   },
   'upper-norm': (docs) => {
     const ids = byId(docs);
-    return docs.filter((d) => !d.template && UPPER[d.docType]).flatMap((d) => {
+    return docs.filter((d) => !d.template && Object.hasOwn(UPPER, d.docType ?? '')).flatMap((d) => {
       const ok = (d.lists.norms ?? []).some((i) => UPPER[d.docType].includes(ids.get(i)?.docType));
       return ok ? [] : [problem('upper-norm', d, `${d.docType} names no document of ${UPPER[d.docType].join(' or ')} in norms`)];
     });
@@ -154,6 +154,7 @@ describe('the rules refuse a broken hierarchy', () => {
     assert.deepEqual(only('layer', [doc('docs/rules/process/README.md', 'process')]), ['docs/rules/process/README.md']);
     assert.deepEqual(only('layer', [doc('docs/rules/stray.md', 'process')]), ['docs/rules/stray.md']);
     assert.deepEqual(only('layer', [doc('docs/rules/extra/a.md', 'process')]), ['docs/rules/extra/a.md']);
+    assert.deepEqual(only('layer', [doc('docs/rules/extra/README.md', 'directory_guide')]), ['docs/rules/extra/README.md']);
     assert.deepEqual(only('layer', [doc('docs/rules/README.md', 'directory_guide'), doc('docs/rules/process/README.md', 'directory_guide')]), []);
   });
   it('unique-id: two documents with one id; a template that repeats an id is not a problem', () => {

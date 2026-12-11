@@ -16,7 +16,7 @@ review で出た指摘の種類を 1 行ずつ載せる。同じ種類が 2 回�
 
 ## 全体の手順・流れ（概要）
 
-0. planner は、`docs/rules/` を変えられる kind の unit の brief を書くとき、この手順を行う(ほかの kind の brief では行わない)。行うのは、その brief の最初の版を書くときの 1 回で、版を改めるときには行わない(その unit 自身の brief の round の指摘は、次にこの手順を行う brief が読む)。前にこの手順を行った brief とは、`docs/rules/` を変えられる kind の unit の brief のうち、1 つ前に書いたものであり、「前に行ったあと」とは、その brief の行 `Started:` の時刻のあとである。planner は、自分が読める次の 2 つの指摘を、下の「台帳」の行と、まだ merge されていない先の brief が足す行と比べる: (a) この手順を前に行ったあとに planner が答えを受け取り、裁いた、brief の round の指摘。(b) この手順を前に行ったあとに merge された unit の PR の上の、reviewer-b の答えの comment(その unit の記録の round の `answer` の link が指す)。
+0. planner は、`docs/rules/` を変えられる kind の unit の brief を書くとき、この手順を行う(ほかの kind の brief では行わない)。行うのは、その brief の最初の版を書くときの 1 回で、版を改めるときには行わない(その unit 自身の brief の round の指摘は、次にこの手順を行う brief が読む)。前にこの手順を行った brief とは、`docs/rules/` を変えられる kind の unit の brief のうち、1 つ前に書いたものであり、「前に行ったあと」とは、その brief の行 `Started:` の時刻のあとである。planner は、自分が読める次の 2 つの指摘を、下の「台帳」の行と、まだ merge されていない先の brief が足す行と比べる: (a) この手順を前に行ったあとに planner が答えを受け取った、brief の round の指摘。(b) この手順を前に行ったあとに merge された unit の PR の上の、reviewer-b の答えの comment(その unit の記録の round の `answer` の link が指す)。
 1. 指摘がどの決まりにも覆われておらず、同じ種類の行も無ければ、行を足し、`first` にその指摘が出た unit の id を書く。
 2. 同じ種類の行があり、`closed-by` が空で、指摘が出た unit が `first` の unit と違うなら、`second` にその unit の id を書く(すでに書いてあればそのまま)。`first` と同じ unit の指摘では、行を変えない。
 3. 指摘を覆う決まりがすでにあれば(行の `closed-by` が書いてある場合を含む)、行は足さず、変えない。決まりはあって、守られなかったのである。覆う決まりとは、architecture か process か meta の文書の 1 行、または機械の検査である。principle だけが覆う指摘は、覆われていないと数える。

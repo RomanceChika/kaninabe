@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { factsSchema } from "../../facts.ts";
 import { main } from "../../main.ts";
 import { STANDARD_BINDINGS, fake } from "../../__tests__/support.ts";
-import { LINE_BOTH, LINE_NO_RECORD, MARKER, REPOSITORY, attempt, commitLink, line, repos, viaGit, written } from "./repo.ts";
+import { IDENTITY, LINE_BOTH, LINE_NO_RECORD, MARKER, REPOSITORY, attempt, commitLink, line, repos, viaGit, written } from "./repo.ts";
 import type { Attempt } from "./repo.ts";
 
 const make = repos();
@@ -13,7 +13,9 @@ const P = "records/ST-99.json";
 const BRIEF_PATH = "docs/handoffs/ST-99.md";
 const recordText = (place: string, extra: Record<string, unknown> = {}): string =>
   JSON.stringify({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", place, rounds: [], ...extra });
-const step = (sha: string, parent: string, paths: string[], record: string | null = null) => ({ sha, parents: [parent], paths, record });
+/** What the facts hold of the form and the identity of an ordinary commit of the test repositories (ST-33). */
+const PLAIN = { form: "plain", author: { ...IDENTITY }, committer: { ...IDENTITY }, keys: [] as string[] };
+const step = (sha: string, parent: string, paths: string[], record: string | null = null) => ({ sha, parents: [parent], paths, record, ...PLAIN });
 const facts = (base: string, head: string, mergeBase: string, commits: unknown[], more: Record<string, unknown> = {}) => ({
   base, head, mergeBase, repository: REPOSITORY, pr: 7, records: [], commits, brief: null, ...more,
 });
@@ -62,7 +64,7 @@ describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
     const m = repo.git("rev-parse", "HEAD");
     const a = attempt(repo, b0, m);
     ok(a);
-    expect(written(a)).toEqual(facts(b0, m, b0, [step(c1, b0, ["x.txt"]), { sha: m, parents: [c1, s1], paths: ["side.txt"], record: null }]));
+    expect(written(a)).toEqual(facts(b0, m, b0, [step(c1, b0, ["x.txt"]), { sha: m, parents: [c1, s1], paths: ["side.txt"], record: null, ...PLAIN }]));
   });
 
   it("accepts a root that is reached through a link to the top level", () => {

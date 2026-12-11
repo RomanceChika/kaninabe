@@ -2,6 +2,9 @@ import { stop } from "../load-facts.ts";
 import { REASONS } from "./reasons.ts";
 import type { Sys } from "./sys.ts";
 
+/** The decoder of text that must be UTF-8: it refuses an invalid byte and keeps a byte order mark. */
+export const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 /** A git call that ended with one of the statuses that the caller accepts. */
 interface Done {
   readonly status: number;

@@ -27,7 +27,15 @@ export interface Repo {
   readonly gitDir: string;
   git(...args: string[]): string;
   /** Writes the files (`null` deletes), commits everything, returns the sha. */
-  commit(files?: Files, message?: string): string;
+  commit(files?: Files, message?: string, who?: Who): string;
+}
+
+/** The identity that the environment of git below sets for every commit (author and committer alike). */
+export const IDENTITY = { name: "t", email: "t@example.com" } as const;
+/** A pair of identities for one commit; the environment variables of git set them, and a `-c user.*` option does not win over them. */
+export interface Who {
+  readonly author?: { readonly name: string; readonly email: string };
+  readonly committer?: { readonly name: string; readonly email: string };
 }
 
 const ENV = {
@@ -35,17 +43,22 @@ const ENV = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   HOME: "/nonexistent",
   XDG_CONFIG_HOME: "/nonexistent",
-  GIT_AUTHOR_NAME: "t",
-  GIT_AUTHOR_EMAIL: "t@example.com",
-  GIT_COMMITTER_NAME: "t",
-  GIT_COMMITTER_EMAIL: "t@example.com",
+  GIT_AUTHOR_NAME: IDENTITY.name,
+  GIT_AUTHOR_EMAIL: IDENTITY.email,
+  GIT_COMMITTER_NAME: IDENTITY.name,
+  GIT_COMMITTER_EMAIL: IDENTITY.email,
   GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z",
   GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
 };
 
+const environmentOf = (who: Who): Record<string, string> => ({
+  ...(who.author === undefined ? {} : { GIT_AUTHOR_NAME: who.author.name, GIT_AUTHOR_EMAIL: who.author.email }),
+  ...(who.committer === undefined ? {} : { GIT_COMMITTER_NAME: who.committer.name, GIT_COMMITTER_EMAIL: who.committer.email }),
+});
+
 /** Runs git with an explicit environment made here (never the process environment, never the neutral one of the tool). */
-export const gitIn = (cwd: string, args: readonly string[]): string =>
-  execFileSync("git", [...args], { cwd, env: { ...ENV, PATH: process.env.PATH ?? "" }, encoding: "utf8", maxBuffer: 1 << 28 }).trimEnd();
+export const gitIn = (cwd: string, args: readonly string[], who: Who = {}): string =>
+  execFileSync("git", [...args], { cwd, env: { ...ENV, ...environmentOf(who), PATH: process.env.PATH ?? "" }, encoding: "utf8", maxBuffer: 1 << 28 }).trimEnd();
 
 /** Call at the top of a `describe`: the returned function makes repositories that are removed after each test. */
 export const repos = (): ((options?: { separate?: boolean }) => Repo) => {
@@ -62,9 +75,10 @@ export const repos = (): ((options?: { separate?: boolean }) => Repo) => {
     mkdirSync(dir);
     mkdirSync(outs);
     const git = (...args: string[]): string => gitIn(dir, args);
+    const gitAs = (who: Who, ...args: string[]): string => gitIn(dir, args, who);
     git("init", "-q", "-b", "main", ...(options.separate === true ? [`--separate-git-dir=${gitDir}`] : []));
     writeFileSync(path.join(gitDir, "info", "exclude"), "request.json\narchitecture.json\n");
-    const commit = (files: Files = {}, message = `commit ${MARKER}`): string => {
+    const commit = (files: Files = {}, message = `commit ${MARKER}`, who: Who = {}): string => {
       for (const [name, content] of Object.entries(files)) {
         const target = path.join(dir, name);
         if (content === null) rmSync(target, { recursive: true, force: true });
@@ -75,7 +89,7 @@ export const repos = (): ((options?: { separate?: boolean }) => Repo) => {
         }
       }
       git("add", "-A");
-      git("commit", "-q", "--allow-empty", "-m", message);
+      gitAs(who, "commit", "-q", "--allow-empty", "-m", message);
       return git("rev-parse", "HEAD");
     };
     return { root, dir, outs, gitDir, git, commit };

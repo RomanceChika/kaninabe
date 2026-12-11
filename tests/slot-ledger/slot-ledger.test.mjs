@@ -13,7 +13,8 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +33,16 @@ const NOT_OVERRIDABLE = ['implementer', 'reviewer-a', 'reviewer-b', 'owner'];
 const KINDS = new Set(['role', 'value', 'table']);
 // The names of the rows of kind `table`: each stands for a family of top-level blocks of bindings.yaml, whose prefix is the row name without the final `s`, then `-`.
 const FAMILIES = ['actors', 'casts', 'services'];
+// The one block `identity` (ST-33): a row of kind `table` that is not a family; its top-level key is its own name.
+const IDENTITY = 'identity';
+const IDENTITY_KEYS = ['author_name', 'author_email', 'committer_name', 'committer_email', 'refused_keys'];
+const IDENTITY_STRINGS = IDENTITY_KEYS.slice(0, 4);
+const REFUSED_KEY = /^[a-z][a-z0-9-]{0,63}$/;
+const identityStringHolds = (v) => {
+  if (typeof v !== 'string' || v === '' || Buffer.byteLength(v, 'utf8') > 256) return false;
+  if (/[\u0000-\u001f\u007f\ufffd<>]/.test(v)) return false;
+  return !/^[ ,:;"'\\]|[ ,:;"'\\]$/.test(v);
+};
 const familyPrefix = (row) => `${row.slice(0, -1)}-`;
 const READERS = new Set(['agent', 'gate', 'generator', 'scan']);
 const REQUIRED = new Set(['yes', 'no']);
@@ -136,7 +147,7 @@ function checkSlotLedger(rows, { tracked, readsConfig, readsEnv, readsSecret }) 
     const places = parsePlaces(r.boundIn);
     if (places === null || places.length === 0) { problems.push(`${at}: bound_in must be code spans joined by ・ (a path, git config <key>, env <NAME> or secret <NAME>)`); continue; }
     if (r.kind === 'table') {
-      if (!FAMILIES.includes(r.slot)) problems.push(`${at}: a table is one of ${FAMILIES.join(', ')}`);
+      if (!FAMILIES.includes(r.slot) && r.slot !== IDENTITY) problems.push(`${at}: a table is one of ${[...FAMILIES, IDENTITY].join(', ')}`);
       if (r.readBy !== 'gate') problems.push(`${at}: a table is read by gate`);
       if (places.length !== 1 || places[0].name !== BINDINGS) problems.push(`${at}: a table is bound in ${BINDINGS} only`);
       if (r.required !== 'yes') problems.push(`${at}: a table is required`);
@@ -196,6 +207,22 @@ function parseBindings(text) {
   return out;
 }
 
+/** I1 to I3 on the block `identity`: the problems name the key and never a value. */
+function checkIdentity(block, add) {
+  const keys = Object.keys(block);
+  for (const k of IDENTITY_KEYS) if (!keys.includes(k)) add('I1', `"${IDENTITY}": ${k} is missing`);
+  for (const k of keys) if (!IDENTITY_KEYS.includes(k)) add('I1', `"${IDENTITY}": unknown key ${k}`);
+  for (const k of IDENTITY_STRINGS) if (k in block && !identityStringHolds(block[k])) add('I2', `"${IDENTITY}": ${k} is not a well-formed string`);
+  const list = block.refused_keys;
+  if ('refused_keys' in block) {
+    if (!Array.isArray(list) || list.length === 0) add('I3', `"${IDENTITY}": refused_keys must be a list of at least one item`);
+    else {
+      if (!list.every((item) => typeof item === 'string' && REFUSED_KEY.test(item))) add('I3', `"${IDENTITY}": an item of refused_keys is not of the form`);
+      if (new Set(list).size !== list.length) add('I3', `"${IDENTITY}": refused_keys holds an item twice`);
+    }
+  }
+}
+
 /** Checks the parsed bindings against the ledger rows. Returns a list of problems, each beginning with the id of its rule in
  * square brackets. A problem names a block's key and the key inside it, and never a value. `exception` is the pinned transition
  * exception of `guard_read: "declared"` (S6): null, or `{ service, block }`. */
@@ -207,8 +234,15 @@ function checkBindings(bindings, rows, exception = DECLARED_EXCEPTION) {
   const prefix = bindings[PREFIX_KEY];
   if (typeof prefix !== 'string' || !ENV_PREFIX.test(prefix)) add('top', `${PREFIX_KEY} is required: capital letters, digits and _, ending with _`);
   const blocks = { actors: new Map(), casts: new Map(), services: new Map() };
+  let identity = null;
   for (const [key, v] of Object.entries(bindings)) {
     if (key === PREFIX_KEY) continue;
+    if (key === IDENTITY) {
+      if (!bySlot.has(key)) add('top', `"${key}" is not a slot of the ledger`);
+      else if (!isBlock(v)) add('top', `"${key}" must be a block of keys`);
+      else identity = v;
+      continue;
+    }
     if (FAMILIES.includes(key)) { add('top', `"${key}" is a family of the ledger: it is bound by its blocks, not by a key of its own`); continue; }
     const family = FAMILIES.find((f) => key.startsWith(familyPrefix(f)));
     if (family !== undefined) {
@@ -249,7 +283,9 @@ function checkBindings(bindings, rows, exception = DECLARED_EXCEPTION) {
   for (const r of rows) {
     if (r.kind === 'role' && r.required === 'yes' && !(r.slot in bindings)) add('top', `required role "${r.slot}" is not bound`);
     if (r.kind === 'table' && r.required === 'yes' && FAMILIES.includes(r.slot) && blocks[r.slot].size === 0) add('top', `required table ${r.slot} is not bound`);
+    if (r.kind === 'table' && r.required === 'yes' && r.slot === IDENTITY && identity === null && !(IDENTITY in bindings && !isBlock(bindings[IDENTITY]))) add('top', `required table ${IDENTITY} is not bound`);
   }
+  if (identity !== null) checkIdentity(identity, add);
   const passA1 = checkActors(blocks, add);
   const passC1 = checkCasts(blocks, bySlot.get('casts')?.kind === 'table', add);
   const passS1 = checkServices(blocks, add);
@@ -472,9 +508,9 @@ describe("this repository's slot ledger and bindings", () => {
     assert.deepEqual(checkSlotLedger(rows, facts), []);
   });
 
-  it('has the five roles, the three tables and the existing places of this repository as rows', () => {
+  it('has the five roles, the three tables, the identity row and the existing places of this repository as rows', () => {
     assert.deepEqual([...roles].sort(), ['implementer', 'owner', 'planner', 'reviewer-a', 'reviewer-b']);
-    assert.deepEqual(rows.filter((r) => r.kind === 'table').map((r) => r.slot), FAMILIES);
+    assert.deepEqual(rows.filter((r) => r.kind === 'table').map((r) => r.slot), [...FAMILIES, IDENTITY]);
     for (const slot of ['required-contexts', 'privileged-workflows', 'basis-paths', 'scan-exclusions', 'defective-versions', 'product-declaration', 'scan-words', 'scan-owner']) {
       assert.ok(rows.some((r) => r.slot === slot), `row ${slot}`);
     }
@@ -608,7 +644,7 @@ describe('the checks refuse broken input', () => {
       return `| ${f.slot} | ${f.kind} | ${f.readBy} | ${f.boundIn} | ${f.required} | ${f.sensitivity} | ${f.def} | ${f.overridable} | c |`;
     };
     assert.equal(ledgerProblems(row()), '');
-    assert.match(ledgerProblems(row({ slot: 'things' })), /a table is one of actors, casts, services/);
+    assert.match(ledgerProblems(row({ slot: 'things' })), /a table is one of actors, casts, services, identity/);
     assert.match(ledgerProblems(row({ readBy: 'agent' })), /a table is read by gate/);
     assert.match(ledgerProblems(row({ boundIn: '`a.tsv`' })), /a table is bound in bindings\.yaml only/);
     assert.match(ledgerProblems(row({ boundIn: '`bindings.yaml`・`a.tsv`' })), /a table is bound in bindings\.yaml only/);
@@ -658,6 +694,79 @@ describe('the checks refuse broken input', () => {
     assert.ok(lines.length >= 6);
     for (const line of lines) assert.match(line, /^\[(top|role|A1|A2|C[1-6]|S[1-6])\] /);
     assert.doesNotMatch(lines.join('\n'), /Secret/);
+  });
+
+  describe('the block identity (ST-33, 4.7)', () => {
+    const MARK = 'zq9marker';
+    const block = () => ({ author_name: 'N', author_email: 'a@example.com', committer_name: 'M', committer_email: 'c@example.com', refused_keys: ['k-one', 'k-two'] });
+    const withRow = { rows: [...tableRows, tableRow(IDENTITY)] };
+    const lines = (patch, options = withRow) => bindingLines((b) => { b.identity = block(); patch(b.identity, b); }, [], options);
+    const text = (patch, options) => lines(patch, options).join('\n');
+    const ids = (patch) => new Set(lines(patch).map((l) => /^\[([A-Za-z0-9]+)\]/.exec(l)?.[1]));
+
+    it('accepts a well-formed block, and the ledger row of kind table', () => {
+      assert.deepEqual(lines(() => {}), []);
+      assert.equal(ledgerProblems(...roleRows, ...tableRows, tableRow(IDENTITY)), '');
+    });
+
+    it('I1: each of the five keys missing, and an unknown key', () => {
+      for (const k of IDENTITY_KEYS) {
+        assert.match(text((i) => { delete i[k]; }), new RegExp(`^\\[I1\\] "identity": ${k} is missing`, 'm'), k);
+        assert.deepEqual([...ids((i) => { delete i[k]; })], ['I1'], k);
+      }
+      assert.match(text((i) => { i.extra = 'x'; }), /^\[I1\] "identity": unknown key extra/m);
+    });
+
+    it('I2: each condition on a string of the block', () => {
+      const bad = ['', 'x'.repeat(257), 'a\u0001b', 'a\u007fb', 'a�b', 'a<b', 'a>b', ' a', 'a ', ',a', 'a,', ':a', 'a:', ';a', 'a;', '"a', "a'", '\\a', 'a\\'];
+      for (const v of bad) for (const k of IDENTITY_STRINGS) {
+        assert.match(text((i) => { i[k] = v; }), new RegExp(`^\\[I2\\] "identity": ${k} is not a well-formed string`, 'm'), `${k} ${JSON.stringify(v)}`);
+      }
+      assert.equal(text((i) => { i.author_name = 'x'.repeat(256); }), '', '256 bytes pass');
+      assert.equal(text((i) => { i.author_name = 'é'.repeat(128); }), '', '256 bytes of two-byte letters pass');
+      assert.match(text((i) => { i.author_name = 'é'.repeat(129); }), /^\[I2\]/m, '258 bytes fail');
+      assert.match(text((i) => { i.author_name = 5; }), /^\[I2\]/m, 'a non-string fails');
+    });
+
+    it('I3: an empty list, a duplicate, an item that starts with a digit, an item of 65 characters, a string for the list', () => {
+      for (const v of [[], ['a', 'a'], ['1a'], ['a'.repeat(65)], 'a', [5]]) assert.match(text((i) => { i.refused_keys = v; }), /^\[I3\] "identity": /m, JSON.stringify(v));
+      assert.equal(text((i) => { i.refused_keys = ['a'.repeat(64)]; }), '', '64 characters pass');
+    });
+
+    it('the key is accepted only with the ledger row, and must be a block; a required row without the key is a problem', () => {
+      assert.match(text(() => {}, { rows: tableRows }), /^\[top\] "identity" is not a slot of the ledger/m);
+      assert.match(text(() => {}, withRow).concat(bindingProblems((b) => { b.identity = 'x'; }, [], withRow)), /^\[top\] "identity" must be a block of keys/m);
+      assert.match(bindingProblems(() => {}, [], withRow), /^\[top\] required table identity is not bound/m);
+      assert.equal(bindingProblems(() => {}, [], { rows: tableRows }), '', 'a ledger without the row and bindings without the block');
+    });
+
+    it('no problem text holds a value', () => {
+      const marked = (i) => { for (const k of IDENTITY_STRINGS) i[k] = `${MARK}<`; i.refused_keys = [MARK.toUpperCase(), `${MARK}-`, `${MARK}-`]; i.extra = MARK; };
+      const all = text(marked);
+      assert.match(all, /^\[I2\]/m);
+      assert.equal(all.toLowerCase().includes(MARK), false);
+    });
+
+    it('the round trip: a commit made with the strings of the block reads back with the same four strings', () => {
+      const real = parseBindings(read(BINDINGS)).identity;
+      const alone = { author_name: `.${'é'.repeat(127)}.`, author_email: `.${'e'.repeat(252)}é.`, committer_name: `.é${'n'.repeat(252)}.`, committer_email: `.${'é'.repeat(127)}.` };
+      for (const v of Object.values(alone)) assert.equal(Buffer.byteLength(v, 'utf8'), 256);
+      for (const id of [real, alone]) {
+        const dir = mkdtempSync(path.join(tmpdir(), 'identity-'));
+        try {
+          const env = { PATH: process.env.PATH, HOME: '/nonexistent', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', LC_ALL: 'C.UTF-8',
+            GIT_AUTHOR_NAME: id.author_name, GIT_AUTHOR_EMAIL: id.author_email, GIT_COMMITTER_NAME: id.committer_name, GIT_COMMITTER_EMAIL: id.committer_email };
+          const run = (...args) => spawnSync('git', args, { cwd: dir, env, encoding: 'utf8' });
+          assert.equal(run('init', '-q').status, 0);
+          assert.equal(run('commit', '-q', '--allow-empty', '-m', 'x').status, 0);
+          const object = run('cat-file', 'commit', 'HEAD').stdout;
+          assert.ok(object.includes(`\nauthor ${id.author_name} <${id.author_email}> `), 'author');
+          assert.ok(object.includes(`\ncommitter ${id.committer_name} <${id.committer_email}> `), 'committer');
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      }
+    });
   });
 
   describe('top level and roles', () => {

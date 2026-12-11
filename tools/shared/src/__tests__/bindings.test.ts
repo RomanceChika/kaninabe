@@ -6,7 +6,7 @@ describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
   it("reads the real file: five roles, the actors, the default cast, the services and env_prefix (brief ST-31, 4.6)", () => {
     const read = readBindings(readRoot("bindings.yaml"));
     expect(Object.keys(read).sort()).toEqual([
-      "actor-codex", "actor-opus", "actor-sonnet", "cast-default", "env_prefix", "implementer", "owner", "planner", "reviewer-a", "reviewer-b",
+      "actor-codex", "actor-opus", "actor-sonnet", "cast-default", "env_prefix", "identity", "implementer", "owner", "planner", "reviewer-a", "reviewer-b",
       "service-anthropic", "service-openai",
     ]);
     expect(read["env_prefix"]).toBe("KANINABE_");

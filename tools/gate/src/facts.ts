@@ -3,6 +3,24 @@ import { sha, sha256 } from "./record.ts";
 
 const inRecords = z.string().startsWith("records/");
 
+const within256Bytes = (value: string): boolean => Buffer.byteLength(value, "utf8") <= 256;
+const person = z.strictObject({ name: z.string().refine(within256Bytes), email: z.string().refine(within256Bytes) });
+const rising = (keys: readonly string[]): boolean => keys.every((key, i) => i === 0 || (keys[i - 1] as string) < key);
+
+/** One commit of the chain; an `other` commit holds the empty string four times and no key (brief ST-33, 4.4). */
+const commitSchema = z
+  .strictObject({
+    sha,
+    parents: z.array(sha).min(1),
+    paths: z.array(z.string().min(1)),
+    record: z.string().nullable(),
+    form: z.enum(["plain", "other"]),
+    author: person,
+    committer: person,
+    keys: z.array(z.string().regex(/^[a-z][a-z0-9-]{0,63}$/)).max(200).refine(rising),
+  })
+  .refine((commit) => commit.form === "plain" || ([commit.author.name, commit.author.email, commit.committer.name, commit.committer.email].every((v) => v === "") && commit.keys.length === 0));
+
 /** Today's rule of the facts: a commit holds a record text only when the PR has a record path. */
 const hasRecordPath = (facts: { readonly recordPath?: string | undefined; readonly commits: readonly { readonly record: string | null }[] }): boolean =>
   facts.recordPath !== undefined || facts.commits.every((commit) => commit.record === null);
@@ -15,9 +33,7 @@ export const chainFactsSchema = z
     mergeBase: sha,
     recordPath: inRecords.optional(),
     records: z.array(z.strictObject({ path: inRecords, status: z.enum(["added", "modified", "deleted"]) })),
-    commits: z
-      .array(z.strictObject({ sha, parents: z.array(sha).min(1), paths: z.array(z.string().min(1)), record: z.string().nullable() }))
-      .min(1),
+    commits: z.array(commitSchema).min(1),
     brief: z.strictObject({ sha256 }).nullable(),
   })
   .refine(hasRecordPath);

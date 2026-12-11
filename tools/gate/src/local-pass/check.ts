@@ -1,8 +1,8 @@
 import path from "node:path";
 import { guarded, report } from "../commands.ts";
 import { topLevel } from "../collect/checkout.ts";
-import { chainFactsOf } from "../collect/facts.ts";
-import { gitAs } from "../collect/git.ts";
+import { blobBytes, chainFactsOf, entryAt, versionOfEntry } from "../collect/facts.ts";
+import { UTF8, gitAs } from "../collect/git.ts";
 import { history, isCommit } from "../collect/history.ts";
 import { REASONS } from "../collect/reasons.ts";
 import { chainFactsSchema } from "../facts.ts";
@@ -11,8 +11,12 @@ import { finding } from "../finding.ts";
 import type { Finding } from "../finding.ts";
 import { stop } from "../load-facts.ts";
 import type { Io } from "../main.ts";
-import { pushRules } from "../review-record.ts";
+import { identityOf } from "../identity.ts";
+import type { Identity } from "../identity.ts";
+import { parseBindings } from "../review-input.ts";
+import { BINDINGS, BINDINGS_REASONS, commitIdentityFindings, pushRules } from "../review-record.ts";
 import { keyOfHead } from "./key.ts";
+import type { Sys } from "../collect/sys.ts";
 import type { Local } from "./local.ts";
 import { readRecord } from "./local-record.ts";
 import { LOCAL_REASONS } from "./reasons.ts";
@@ -28,6 +32,24 @@ export const checkedChainFacts = (facts: unknown): ChainFacts => {
   return checked.success ? checked.data : stop(REASONS.invalidOutput);
 };
 
+const MOST_BINDINGS = 256 * 1024;
+
+/** The identity block of the `bindings.yaml` of the head commit (brief ST-33, 4.6); the reasons are those of the record gate about that file. */
+const headIdentity = (sys: Sys, head: string): Identity => {
+  const entry = entryAt(sys, head, BINDINGS);
+  const version = entry === null ? null : versionOfEntry(sys, entry, MOST_BINDINGS);
+  if (version === null || typeof version !== "object") return stop(BINDINGS_REASONS.missing);
+  const bytes = blobBytes(sys, version.object);
+  let text: string;
+  try {
+    text = UTF8.decode(bytes);
+  } catch {
+    return stop(BINDINGS_REASONS.missing);
+  }
+  const identity = identityOf(parseBindings(text));
+  return identity === "absent" || identity === "malformed" ? stop(BINDINGS_REASONS.identity) : identity;
+};
+
 /** Step 0: the hook's own readings name this checkout, a git directory and a work tree (real paths). */
 const oneCheckout = (local: Local, gitDir: string, workTree: string): void => {
   const [top, realGitDir] = topLevel(local.sys);
@@ -36,8 +58,9 @@ const oneCheckout = (local: Local, gitDir: string, workTree: string): void => {
 };
 
 /**
- * `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.7): refuses a head with no local record of its tree, a record that does not fit, and a head
- * whose review record is not ready for a push. Exit 0 green, 1 findings, 2 could not run.
+ * `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.7): refuses a head with no local record of its tree, a record that does not fit, a head
+ * whose review record is not ready for a push, and commits that the head's own `identity` block does not allow (ST-33). It stops when the head's
+ * `bindings.yaml` is missing or not well formed. Exit 0 green, 1 findings, 2 could not run.
  */
 export const check = (head: string, gitDir: string, workTree: string, rows: readonly Row[], local: Local, io: Io): number =>
   guarded(io, () => {
@@ -53,5 +76,5 @@ export const check = (head: string, gitDir: string, workTree: string, rows: read
     const facts = checkedChainFacts(made.facts);
     const listed = rows.map((row) => row.id);
     const same = record.checks.length === listed.length && record.checks.every((id, i) => id === listed[i]);
-    return report("local-pass check", [...(same ? [] : [stale()]), ...pushRules(facts)], io);
+    return report("local-pass check", [...(same ? [] : [stale()]), ...pushRules(facts), ...commitIdentityFindings(facts, headIdentity(sys, head))], io);
   });

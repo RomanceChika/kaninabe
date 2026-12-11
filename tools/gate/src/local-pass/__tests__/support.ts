@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { basisA, briefA, briefB, fullA, fullB, rec } from "../../__tests__/support.ts";
 import type { Io } from "../../main.ts";
-import { MARKER, repos } from "../../collect/__tests__/repo.ts";
+import { IDENTITY, MARKER, repos } from "../../collect/__tests__/repo.ts";
 import type { Repo } from "../../collect/__tests__/repo.ts";
 import { realLocal } from "../local.ts";
 import type { Local } from "../local.ts";
@@ -46,7 +46,18 @@ export const expectedKey = (repo: Repo, head: string): string => {
   return createHash("sha256").update(text).digest("hex");
 };
 
-export const BASE_FILES = { ".gitignore": ".build/\n", "base.txt": "b\n" };
+/** A `bindings.yaml` that holds only an `identity` block: the identity of the git environment of the test repositories, and two refused keys. */
+export const IDENTITY_TEXT = [
+  "identity:",
+  `  author_name: "${IDENTITY.name}"`,
+  `  author_email: "${IDENTITY.email}"`,
+  `  committer_name: "${IDENTITY.name}"`,
+  `  committer_email: "${IDENTITY.email}"`,
+  "  refused_keys: [co-authored-by, refused-key]",
+  "",
+].join("\n");
+
+export const BASE_FILES = { ".gitignore": ".build/\n", "base.txt": "b\n", "bindings.yaml": IDENTITY_TEXT };
 
 /** The history of a PR for the record gate: base, the basis commit (brief, record with the brief rounds, a test), one implementation commit. */
 export interface Pr {

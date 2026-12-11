@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { recordSchema } from "../record.ts";
 import type { RecordFile } from "../record.ts";
 import { stop } from "../load-facts.ts";
-import { countOf, fieldsOf, gitOk } from "./git.ts";
+import { objectFactsOf } from "./commit-object.ts";
+import { UTF8, countOf, fieldsOf, gitOk } from "./git.ts";
 import type { Commit } from "./history.ts";
 import { REASONS } from "./reasons.ts";
 import type { Sys } from "./sys.ts";
@@ -15,7 +16,6 @@ const FIXED_DIFF = [
   "diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--ignore-submodules=none", "-O/dev/null",
   "--diff-algorithm=myers", "-z",
 ];
-const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const RAW_ENTRY = /^:[0-7]{6} [0-7]{6} [0-9a-f]{40} [0-9a-f]{40} [ADMT]$/;
 const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted", M: "modified", T: "modified" };
 
@@ -90,7 +90,7 @@ const versionAt = (sys: Sys, sha: string, target: string, most: number): Version
 export const blobBytes = (sys: Sys, object: string): Buffer => gitOk(sys, ["cat-file", "blob", object]);
 const textOf = (bytes: Buffer): string => {
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    return UTF8.decode(bytes);
   } catch {
     return "";
   }
@@ -136,8 +136,11 @@ export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, 
   const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;
   const texts = only === undefined ? past.commits.map(() => null) : recordTexts(sys, past.commits, only);
   const record = recordOf(texts.at(-1) ?? null);
-  const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i] }));
-  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief: briefOf(sys, request.head, record) };
+  const brief = briefOf(sys, request.head, record);
+  // The objects of the commits come after every other call, one commit at a time (brief ST-33, 4.3).
+  const objects = past.commits.map((commit) => objectFactsOf(sys, commit.sha, commit.parents));
+  const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i], ...objects[i] }));
+  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief };
   return { facts, record, read };
 };
 

@@ -26,7 +26,7 @@ const bindingsOn = (roles: Roles): Bindings => readBindings(castsText([{ name: "
 /** Two bindings: one that earns no binding finding, one that earns `binding-model` and `binding-service`. */
 const GOOD_BINDINGS = bindingsOn(GOOD);
 const SAME_BINDINGS = bindingsOn(SAME);
-const KEPT_OUT = (f: { rule: string; path: string }): boolean => ["answer", "binding-cast", "binding-model", "binding-service"].includes(f.rule) || f.path === "reviewer-b";
+const KEPT_OUT = (f: { rule: string; path: string }): boolean => ["answer", "binding-cast", "binding-model", "binding-service", "commit-identity"].includes(f.rule) || f.path === "reviewer-b";
 
 /** The equality of 4.6: `pushRules(f)` is `reviewRecord(f, bindings)` without these findings, order kept (meant for bindings on which `reviewRecord` does not stop). */
 const holds = (given: unknown): void => {
@@ -41,9 +41,9 @@ const holds = (given: unknown): void => {
 
 describe("pushRules: the findings a head must be free of before a push (ST-26, 4.6)", () => {
   const folders = readdirSync(FIXTURES).filter((name) => name.startsWith("record-"));
-  it("there are the eleven fixture folders of review-record", () => expect(folders).toHaveLength(11));
+  it("there are the twelve fixture folders of review-record", () => expect(folders).toHaveLength(12));
   for (const name of folders) {
-    it(`equals review-record without the rules answer, binding-cast, binding-model, binding-service and the reviewer-b findings: ${name}`, () => {
+    it(`equals review-record without the rules answer, binding-cast, binding-model, binding-service, commit-identity and the reviewer-b findings: ${name}`, () => {
       holds(JSON.parse(readFileSync(new URL(`${name}/input.json`, FIXTURES), "utf8")));
     });
   }
@@ -55,6 +55,16 @@ describe("pushRules: the findings a head must be free of before a push (ST-26, 4
     void _repository;
     void _pr;
     expect(reviewRecord(parsed, GOOD_BINDINGS).map((f) => f.rule)).toEqual(["binding-cast"]);
+    expect(pushRules(chain).map((f) => f.rule)).toEqual([]);
+  });
+
+  it("on record-identity review-record has the two commit-identity findings and pushRules has none (the check before a push adds them itself)", () => {
+    const given = JSON.parse(readFileSync(new URL("record-identity/input.json", FIXTURES), "utf8")) as unknown;
+    const parsed = factsSchema.parse(given);
+    const { repository: _repository, pr: _pr, ...chain } = parsed;
+    void _repository;
+    void _pr;
+    expect(reviewRecord(parsed, GOOD_BINDINGS).map((f) => f.rule)).toEqual(["commit-identity", "commit-identity"]);
     expect(pushRules(chain).map((f) => f.rule)).toEqual([]);
   });
 

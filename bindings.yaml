@@ -60,3 +60,9 @@ service-openai:
   inputs: "public-only"
   start: "task"
   app: "chatgpt-codex-connector"
+identity:
+  author_name: "RomanceChika"
+  author_email: "RomanceChika@users.noreply.github.com"
+  committer_name: "RomanceChika"
+  committer_email: "RomanceChika@users.noreply.github.com"
+  refused_keys: [co-authored-by, claude-session]

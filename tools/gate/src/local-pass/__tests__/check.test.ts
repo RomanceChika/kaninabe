@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, chmodSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, chmodSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -16,9 +16,10 @@ import { run } from "../run.ts";
 import { ROWS } from "../rows.ts";
 import type { Row } from "../rows.ts";
 import {
-  BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, BRIEF_TEXT, OK, RECORD_FILE, addExternalRounds, addInternalRound, capture, expectedKey, greenPr, localOf, placeOf,
-  reasonLine, recordText, repos, row,
+  BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, BRIEF_TEXT, IDENTITY_TEXT, OK, RECORD_FILE, addExternalRounds, addInternalRound, capture, expectedKey, greenPr, localOf,
+  placeOf, reasonLine, recordText, repos, row,
 } from "./support.ts";
+import type { Files, Who } from "../../collect/__tests__/repo.ts";
 import type { Pr, Repo } from "./support.ts";
 
 const make = repos();
@@ -328,16 +329,97 @@ describe("gate local-pass check: what is not kept is green although review-recor
     greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]));
   it("answer: an answer of another repository", () =>
     greenButRed("answer", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), rd("full", "reviewer-b", { commit: pr.c2, answer: "https://github.com/other/name/pull/80#issuecomment-10" })]));
-  it("binding-model: the three roles on one model (the bindings are not read by check)", () => {
+  it("binding-model: the three roles on one model (the casts are not read by check)", () => {
     const { repo, pr, head } = flow();
     expect(reviewRed(repo, pr.base, head)).toContain("binding-model");
-    expect(readdirSync(repo.dir).includes("bindings.yaml")).toBe(false);
+    expect(repo.git("show", `${head}:bindings.yaml`)).not.toContain("cast-");
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   });
-  it("binding-service: reviewer-b on the service of the implementer (the bindings are not read by check)", () => {
+  it("binding-service: reviewer-b on the service of the implementer (the casts are not read by check)", () => {
     const { repo, pr, head } = flow();
     expect(reviewRed(repo, pr.base, head)).toContain("binding-service");
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+});
+
+describe("gate local-pass check: the identity of the commits, judged by the head's own bindings.yaml (ST-33, 4.6)", () => {
+  const STOP = (reason: string): { code: number; out: string[] } => ({ code: 2, out: [reasonLine(reason)] });
+  /** The flow of 4.7 with `changes` in the basis commit; the implementation commit is made by `who` with `message`; `rounds` replaces the internal full round. */
+  const flowOf = (
+    changes: Files = {},
+    options: { who?: Who; message?: string; rounds?: (pr: Pr) => Record<string, unknown>[] } = {},
+  ): { repo: Repo; pr: Pr; head: string } => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS), ...changes }, "basis");
+    const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, options.message ?? "implementation", options.who ?? {});
+    const pr = { base, c1, c2 };
+    expect(runIn(repo, base)).toBe(0);
+    return { repo, pr, head: options.rounds === undefined ? addInternalRound(repo, pr) : repo.commit({ [RECORD_FILE]: recordText(options.rounds(pr)) }, "record") };
+  };
+  const OTHER_ONE = { name: "someone", email: "someone@example.com" };
+
+  it("a head whose commits all carry the identity of its block is green (the commits of the other cases are made as this one)", () => {
+    const { repo, head } = flowOf();
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+  it("one commit under another author's name: exit 1 with commit-identity, and the message of the rule", () => {
+    const { repo, pr, head } = flowOf({}, { who: { author: OTHER_ONE } });
+    const r = checkIn(repo, head);
+    only(r, "commit-identity");
+    expect(r.out).toEqual([`commit-identity ${pr.c2.slice(0, 8)}: the author is not the identity of the bindings`, finalLine(1)]);
+  });
+  it("one commit under another committer, and one with a refused key in its message: one finding each", () => {
+    const { repo, head } = flowOf({}, { who: { committer: OTHER_ONE } });
+    expect(checkIn(repo, head).out[0]).toMatch(/^commit-identity [0-9a-f]{8}: the committer is not the identity of the bindings$/);
+    const second = flowOf({}, { message: "implementation\n\nco-authored-by: someone" });
+    expect(checkIn(second.repo, second.head).out[0]).toMatch(/^commit-identity [0-9a-f]{8}: a line of the message opens with a refused key$/);
+  });
+  it("the findings come after those of today (a finding of the record, then commit-identity)", () => {
+    const { repo, head } = flowOf({}, { who: { author: OTHER_ONE }, rounds: (pr) => [...BRIEF_ROUNDS, basisA(pr.c1)] });
+    expect(rulesOf(checkIn(repo, head).out)).toEqual(["full-round", "commit-identity"]);
+  });
+  it("the head's block is the one that judges: a block that names the other identity makes the same head red", () => {
+    const { repo, head } = flowOf({ "bindings.yaml": IDENTITY_TEXT.replace('author_name: "t"', 'author_name: "someone"') });
+    only(checkIn(repo, head), "commit-identity");
+  });
+
+  const stops: [string, Files, string][] = [
+    ["no bindings.yaml in the head", { "bindings.yaml": null }, "bindings.yaml is not there"],
+    ["a text that the reader refuses", { "bindings.yaml": "a: true\nB: 1" }, "bindings.yaml: line 2: unsupported line"],
+    ["no identity block", { "bindings.yaml": "a: true\n" }, "bindings.yaml: the identity block is not well formed"],
+    ["an identity block with a key missing", { "bindings.yaml": IDENTITY_TEXT.replace('  author_name: "t"\n', "") }, "bindings.yaml: the identity block is not well formed"],
+    ["a bindings.yaml above the limit", { "bindings.yaml": `${IDENTITY_TEXT}# ${"x".repeat(262144)}\n` }, "bindings.yaml is not there"],
+    ["a bindings.yaml that is not UTF-8", { "bindings.yaml": Buffer.from([0xff, 0xfe, 0x0a]) }, "bindings.yaml is not there"],
+  ];
+  it.each(stops)("stops with the reason of the record gate: %s", (_name, changes, reason) => {
+    const { repo, head } = flowOf(changes);
+    expect(checkIn(repo, head)).toEqual(STOP(reason));
+  });
+  it("fake: a git call that cannot read the blob of the head's bindings.yaml stops with git could not be read, not with the file missing", () => {
+    const { repo, head } = flow();
+    const real = localOf(repo);
+    const blob = repo.git("rev-parse", `${head}:bindings.yaml`).trim();
+    const sys = { ...real.sys, git: (args: readonly string[]) => (args[0] === "cat-file" && args[1] === "blob" && args.includes(blob) ? ({ kind: "done", status: 128, stdout: Buffer.alloc(0) } as const) : real.sys.git(args)) };
+    expect(checkIn(repo, head, OK, { ...real, sys })).toEqual({ code: 2, out: [reasonLine("git could not be read")] });
+  });
+  it("stops with the first reason for a bindings.yaml that is a link", () => {
+    const repo = make();
+    const base = repo.commit(BASE_FILES, "base");
+    repo.commit({ "bindings.yaml": null }, "no file");
+    symlinkSync("elsewhere.yaml", path.join(repo.dir, "bindings.yaml"));
+    repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
+    expect(runIn(repo, base)).toBe(0);
+    const head = addInternalRound(repo, { base, c1: c2, c2 });
+    expect(checkIn(repo, head)).toEqual(STOP("bindings.yaml is not there"));
+  });
+  it("a head with no local record still ends with today's finding and reads no bindings", () => {
+    const repo = make();
+    const base = repo.commit({ ...BASE_FILES, "bindings.yaml": null });
+    const head = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
+    expect(base).not.toBe(head);
+    expect(checkIn(repo, head)).toEqual({ code: 1, out: [MISSING, finalLine(1)] });
   });
 });
 

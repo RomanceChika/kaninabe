@@ -64,6 +64,44 @@ describe("PR facts, the schema (brief S0-2b1, 4.2)", () => {
   });
 });
 
+describe("PR facts, the form and the identity of a commit (brief ST-33, 4.4)", () => {
+  const withCommit = (change: Raw): Raw => {
+    const commits = commitsOf(clear());
+    return clear({ commits: [{ ...commits[0], ...change }, ...commits.slice(1)] });
+  };
+  const blank = { name: "", email: "" };
+
+  it.each(["form", "author", "committer", "keys"])("requires the key %s of a commit", (key) => {
+    expect(ok(withCommit({ [key]: undefined }))).toBe(false);
+  });
+
+  it.each([
+    ["a form of another word", { form: "odd" }],
+    ["a name of 257 bytes", { author: { name: "x".repeat(257), email: "a@example.com" } }],
+    ["an address of 257 bytes", { committer: { name: "c", email: "x".repeat(257) } }],
+    ["a person with an unknown key", { author: { name: "a", email: "a@example.com", extra: 1 } }],
+    ["keys that are not sorted", { keys: ["b", "a"] }],
+    ["keys with a duplicate", { keys: ["a", "a"] }],
+    ["a key with an upper-case letter", { keys: ["Upper"] }],
+    ["201 keys", { keys: Array.from({ length: 201 }, (_, i) => `k${String(i).padStart(3, "0")}`) }],
+    ["an other commit with a name that is not empty", { form: "other", author: { name: "a", email: "" }, committer: blank, keys: [] }],
+    ["an other commit with an address that is not empty", { form: "other", author: blank, committer: { name: "", email: "c@example.com" }, keys: [] }],
+    ["an other commit with a key", { form: "other", author: blank, committer: blank, keys: ["a"] }],
+  ])("refuses %s", (_name, change) => {
+    expect(ok(withCommit(change))).toBe(false);
+  });
+
+  it("accepts 256 bytes, 200 keys, and an other commit with four empty strings and no key", () => {
+    expect(ok(withCommit({ author: { name: "x".repeat(256), email: "\u00e9".repeat(128) } }))).toBe(true);
+    expect(ok(withCommit({ keys: Array.from({ length: 200 }, (_, i) => `k${String(i).padStart(3, "0")}`) }))).toBe(true);
+    expect(ok(withCommit({ form: "other", author: blank, committer: blank, keys: [] }))).toBe(true);
+  });
+
+  it("holds the keys of a commit in the order of brief 4.3 in what the schema gives back", () => {
+    expect(Object.keys(factsSchema.parse(clear()).commits[0] as object)).toEqual(["sha", "parents", "paths", "record", "form", "author", "committer", "keys"]);
+  });
+});
+
 describe("PR facts, not a chain is could-not-run (brief S0-2b1, 4.2)", () => {
   const wrong = (index: number, parents: string[]): Raw => {
     const commits = commitsOf(clear());

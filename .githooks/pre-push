@@ -11,7 +11,7 @@
 #     push has been read for publication, and must be written again after any new commit;
 #   - every push of a tag is refused, a deletion included (tags are made and deleted by the tag workflow only);
 #   - the local pass: `node tools/gate/src/cli.ts local-pass check <head> <git dir> <work tree>` must pass (the local run was green on this tree and
-#     the internal review is recorded; a guard against forgetting, not binding: docs/rules/process/common/development-flow.md);
+#     the internal review is recorded, and the commits are in the plain form, under the identity of the head's identity block and without a refused key; a guard against forgetting, not binding: docs/rules/process/common/development-flow.md);
 #   - then the gate runs, always in words mode (no way to ask for general mode here), over the commits that the destination does
 #     not itself say it has (scripts/push-range.sh prints exactly that set, which is also what the content reviewer reads). The word list is $SCAN_WORDS_FILE or git config kaninabe.scanWords; the owner is $SCAN_OWNER or
 #     kaninabe.scanOwner. Skipping this hook (--no-verify, no hooksPath) is forbidden by rule; it cannot be prevented.
@@ -62,7 +62,7 @@ done
 # The git directory and the work tree are read here, in the environment git gave the hook, and the gate holds them against its own reading.
 local_git_dir=$(git rev-parse --absolute-git-dir) || refuse "could not read the git directory of this push"
 local_work_tree=$(git rev-parse --show-toplevel) || refuse "could not read the work tree of this push"
-node "$here/../tools/gate/src/cli.ts" local-pass check "$head" "$local_git_dir" "$local_work_tree" || refuse "the local pass or the internal review of this head is missing: run 'node tools/gate/src/cli.ts local-pass run <the current commit of the base branch>' on a clean work tree and record the internal full round, then push again"
+node "$here/../tools/gate/src/cli.ts" local-pass check "$head" "$local_git_dir" "$local_work_tree" || refuse "the check of this head before a push did not pass; its lines above say why. A missing local pass: run 'node tools/gate/src/cli.ts local-pass run <the current commit of the base branch>' on a clean work tree. A finding of the record: record the internal full round. A commit not in the plain form, under another identity or with a refused line: rebuild it, or stop and report, as the flow document says. Then push again"
 
 if [ -z "${SCAN_WORDS_FILE:-}" ]; then
   cfg_get kaninabe.scanWords; w=$cfg_v

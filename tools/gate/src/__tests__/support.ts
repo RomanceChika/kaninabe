@@ -136,6 +136,18 @@ export interface Step {
 }
 const textOf = (record: unknown): string | null => (record === null ? null : typeof record === "string" ? record : JSON.stringify(record));
 
+/** The identity that `facts()` gives every commit, and that the `identity` block of the made-up bindings below demands. */
+export const IDENTITY = { name: "t", email: "t@example.com" } as const;
+/** The made-up `identity` block of the bindings cases: the values of `IDENTITY`, and two refused keys. */
+export const identityBlock = (): string[] => [
+  "identity:",
+  `  author_name: "${IDENTITY.name}"`,
+  `  author_email: "${IDENTITY.email}"`,
+  `  committer_name: "${IDENTITY.name}"`,
+  `  committer_email: "${IDENTITY.email}"`,
+  "  refused_keys: [co-authored-by, refused-key]",
+];
+
 /** The facts of a chain of commits (oldest first), parents made from the order; `over` replaces any key. */
 export const facts = (steps: readonly Step[], over: Raw = {}): Raw => ({
   base: H(901),
@@ -145,7 +157,7 @@ export const facts = (steps: readonly Step[], over: Raw = {}): Raw => ({
   pr: PR_NUMBER,
   recordPath: RECORD_PATH,
   records: [{ path: RECORD_PATH, status: "added" }],
-  commits: steps.map((s, i) => ({ sha: H(i + 1), parents: [i === 0 ? MERGE_BASE : H(i)], paths: s.paths, record: textOf(s.record) })),
+  commits: steps.map((s, i) => ({ sha: H(i + 1), parents: [i === 0 ? MERGE_BASE : H(i)], paths: s.paths, record: textOf(s.record), form: "plain", author: { ...IDENTITY }, committer: { ...IDENTITY }, keys: [] })),
   brief: { sha256: BRIEF },
   ...over,
 });
@@ -222,6 +234,7 @@ export const STANDARD_BINDINGS = [
   '  reviewer_b: "three"',
   ...serviceBlock("service-one", "app-one"),
   ...serviceBlock("service-two", "app-two"),
+  ...identityBlock(),
   "",
 ].join("\n");
 
@@ -261,6 +274,7 @@ export const castsText = (casts: readonly CastSpec[]): string => {
       `  reviewer_b: "${actorKey(cast, "reviewer-b")}"`,
     ]),
     ...services.flatMap((service) => serviceBlock(service, `app-${service}`)),
+    ...identityBlock(),
     "",
   ].join("\n");
 };

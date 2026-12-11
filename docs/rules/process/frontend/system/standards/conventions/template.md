@@ -1,6 +1,7 @@
 ---
 doc_type: process
 scope: frontend
+# norms: [...]  ← 必須。上位の層(principle か architecture)の文書の id を 1 つ以上書く(frontmatter_policy.md の「process の `norms` は必須」)。
 ---
 
 <!-- 適用範囲: docs/rules/process/frontend/system/standards/conventions/ 配下に新しく規約を作るときの型紙。

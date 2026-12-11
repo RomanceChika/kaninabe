@@ -18,9 +18,9 @@ norms: []
 | Playbook | 用途 |
 |---|---|
 | [how-to-create-rules.md](./how-to-create-rules.md) | ルール文書を新しく 1 本作る。doc_type の判定から上位原則との整合確認まで |
-| [rule-update.md](./rule-update.md) | 既存のルール文書を直す。影響分析と廃止の作法を含む |
-| [rule-evaluation.md](./rule-evaluation.md) | 書き上がったルール文書をレビュアーが 6 観点で評価する |
-| [rule-generation-workflow.md](./rule-generation-workflow.md) | 上の 3 本を「設計 → 実装 → 独立レビュー → 裁定」のループに組む段取り |
+| [rule-update.md](./rule-update.md) | 既存のルール文書を直す。参照元の洗い出しと、ADR を書くかの判定を含む |
+| [rule-evaluation.md](./rule-evaluation.md) | 書き上がったルール文書を、書いた者とは別の者が、決まった観点と条件で評価する |
+| [rule-generation-workflow.md](./rule-generation-workflow.md) | ルール文書を足す・直す作業を、決める・書く・評価するに分けて通す。評価は変更の review の中で頼む |
 
 AGENTS.md のルーティング表が名指ししているのは how-to-create-rules.md である。ルール文書を足す作業はそこから入る。
 

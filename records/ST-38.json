@@ -1,0 +1,108 @@
+{
+  "record": 1,
+  "id": "ST-38",
+  "unit": "ST-38",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 3,
+        "brief-gap": 14
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 10
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 3
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 1
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 2
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "3854e9b24e7b00482ed4b63ec297841fab9b16c4a3439dd325a9770cb62391d2"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "a6d1fb25385493f96f4e9c16f28b1c671a5bcd64178119c227a50ec5678fcbaf"
+    }
+  ]
+}

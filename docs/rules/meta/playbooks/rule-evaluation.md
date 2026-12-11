@@ -1,112 +1,56 @@
 ---
 doc_type: meta
 scope: repository
-norms: [PRIN-0007, PRIN-0008]
+norms: [PRIN-0007, PRIN-0008, PRIN-0012]
+decisions: [ADR-0002, ADR-0022]
+purpose: "書かれた、または直されたルール文書を、書いた者とは別の者が、決まった観点と条件で判定し、当たった条件を 1 件ずつ答える。"
+applies_when:
+  - "書いたルール文書を評価する"
+read_first:
+  - "PRIN-0012"
+  - "docs/rules/meta/standards/reference_policy.md"
+  - "docs/rules/meta/standards/doc_types.md"
+  - "docs/rules/meta/standards/placement_policy.md の「rules 配下（doc_type: directory_guide, principle, architecture, process, decision, meta）」"
+  - "docs/rules/meta/standards/subcategory_policy.md の「standards と playbooks」"
+  - "docs/rules/meta/standards/change_policy.md"
+  - "docs/rules/meta/standards/template_policy.md"
+  - "docs/rules/meta/standards/frontmatter_policy.md"
+  - "docs/rules/meta/standards/id_policy.md"
+steps:
+  - id: upper
+    do: "いちばん重い観点から見る。評価する文書の norms に挙げた文書を全部読み、次に reference_policy.md の「上位の層を確かめる範囲」の表の範囲を読む(principle は全部)。書いた者の説明より先に、上位の文書から、あるべき中身を組み立てて比べる。指摘にする条件: (1) 中身が上位の層の文書と食い違う。(2) 中身が従っている上位の文書が norms に無い。(3) norms に挙げた文書の決まりを、本文が守っていない。(4) architecture か process の文書が、上位の層の文書を norms に 1 つも挙げていない。"
+    done_when:
+      - artifact: "path:{upper の判定と指摘の下書き。working tree の外に置き、公開の PR に手元の絶対 path を書かない}"
+  - id: layer
+    do: "決まりが、それを持つ層にあるかを見る。指摘にする条件: (1) doc_types.md の、その doc_type の節の「書いてはいけないこと」に当たる中身がある。(2) doc_types.md の decision の節の「決まりは層の文書が持つ。」に反して、決まりが decision にしか無い。(3) subcategory_policy.md の「standards と playbooks」の分けに反して、決まり・定義の本体が playbook にある、または手順が standard にある。(4) subcategory_policy.md の「重複を避けるルール」に反している。(5) 置き場が placement_policy.md の表と違う。"
+    done_when:
+      - artifact: "path:{layer の判定と指摘の下書き。working tree の外に置き、公開の PR に手元の絶対 path を書かない}"
+  - id: consistency
+    do: "同じ directory のほかの文書と、言葉と決まりを比べる。指摘にする条件: (1) 既存の文書と食い違う定義がある。(2) 同じものを別の名前で呼んでいる。(3) 同じ決まりが 2 つの文書にある(片方を参照に落とす)。(4) 直した文書を参照している文書が、直したあとの中身と食い違ったまま残っている。"
+    done_when:
+      - artifact: "path:{consistency の判定と指摘の下書き。working tree の外に置き、公開の PR に手元の絶対 path を書かない}"
+  - id: form
+    do: "形を見る。指摘にする条件: (1) 解決されるテンプレート(template_policy.md の「解決手順（優先順位）」)の必須の節が欠けている、または節の語彙が閉じたテンプレートに無い節がある。(2) frontmatter_policy.md の「doc_type ごとの必須フロントマター対応表」の必須の key が欠けている。(3) id が id_policy.md の形に合わない、重なっている、または使われた id を使い回している。(4) 文書が削除されている(change_policy.md の「廃止の作法」)。"
+    done_when:
+      - artifact: "path:{form の判定と指摘の下書き。working tree の外に置き、公開の PR に手元の絶対 path を書かない}"
+  - id: machine
+    do: "document の test と、文書の整合の検査を回し、結果を書き留める。指摘にする条件: どちらかが exit 0 で終わらない、または評価する文書を名指す warning がある(M5 はテンプレートの節、M6 は循環参照)。赤や warning のときも、この段は結果を書き留めて終わり、その結果を answer の答えに入れる。"
+    done_when:
+      - command: "npm run test:bin"
+        expect: "終わる(終了の code を問わない。tests/rule-hierarchy と tests/playbook-ledger の test を含む)"
+      - command: "npm run verify"
+        expect: "終わる(終了の code を問わない)"
+      - artifact: "path:{machine の結果(2 つの終了の code、赤の test の名前、評価する文書を名指す error と warning の行)の下書き。working tree の外に置き、公開の PR に手元の絶対 path を書かない}"
+  - id: answer
+    do: "観点ごとに、当たった条件と場所(file と行)を 1 件ずつ答える。どの条件にも当たらない観点は、指摘なしと答える。判定は、良いと思うかではなく、条件に当たったかで決める。指摘には重さを 1 つ付ける。重さの種類は、評価を頼んだ review の手順(台帳の「review を頼み、指摘を裁く」の行の playbook)のものである。直し方の案を添えてよいが、文書は直さない。答えは 1 つにまとめ、頼まれた形で返す。"
+    done_when:
+      - artifact: "report:観点ごとの判定と指摘@reply"
+    note: "頼まれた形が PR の comment の役では、その comment が reply である。"
+stop_conditions:
+  - "評価する文書を自分が書いた(書いた者とは別の者が評価する。頼んだ者に返す)。"
+  - "評価する差分、または評価する file が渡されていない。"
+record_in_pr:
+  - "評価した者は PR の本文を直さない。## Procedure への記録は、評価を頼んだ者が、頼んだ側の手順のとおりに書く: この playbook の名前(rule-evaluation)と、観点(upper・layer・consistency・form・machine)ごとの、役ごとの判定である。どの答えから写すかは、頼んだ側の手順が決める。"
 ---
 
-# ルール文書の評価
-
-書き上がったルール文書を、**独立した目で**評価するためのチェックリストである。ビルダー×レビュアー体制のレビュアー側が使う。
-
-6 つの観点を順に見る。並びは重要度の順で、**上位原則との整合が最も重い**。テンプレートの節が揃っているかより、書いてある内容が原則と矛盾していないかのほうが、後から直す代償が大きいためである。
-
-各観点には**不合格の条件**を明示してある。「良いと思う」ではなく、条件に当たったかどうかで判定する(判定可能な形にしておくことが、評価が評価として機能する条件である)。
-
-## 目的
-
-- **ルールが上位原則に矛盾していないことを保証する**
-- **doc_type の境界の逸脱を検出する**
-- テンプレート・フロントマター・参照の整合を確認する
-
-## 前提条件
-
-- 評価の対象が作成または更新済みであること
-- 変更内容の概要(新規か更新か、何を変えたか)が把握されていること
-
-**評価者は、書いた本人とは別であることが望ましい。** 書いた側は自分の意図で本文の空白を補って読むので、書いてあることと書いたつもりのことを区別できない。
-
-## 参照するもの
-
-**[../standards/](../standards/README.md) 配下の全ファイルを読んでから評価を始める。** 6 観点のうち 4 つはそこに正がある。サブエージェントに評価を任せる場合は、**オーケストレーターが読むべき文書のパスをプロンプトに明示する**(サブエージェントは AGENTS.md を読まない)。
-
-## 手順（概要）
-
-### 手順1: 上位原則との整合性チェック（最重要）
-
-1. 対象の `norms` を確認する
-2. `norms` の各 ID の文書を読み、矛盾がないかを確認する
-3. **principles 配下の全 PRIN** を読み、矛盾がないかを確認する
-4. 層に応じた上位レイヤーを確認する
-
-| 対象の doc_type | 確認する上位 |
-|---|---|
-| `architecture` | 全 PRIN |
-| `process` | 全 PRIN + 関連する architecture |
-| `decision` | 全 PRIN + 関連する architecture |
-
-**不合格の条件**
-
-- 上位の原則に矛盾する内容がある
-- `norms` に記載すべき上位文書が記載されていない
-- `norms` に記載された ID が存在しない
-
-### 手順2: 概念の一貫性チェック
-
-既存の文書と概念・用語が矛盾していないことを見る。同じディレクトリの他の文書を確認し、用語の使い方が既存と一致するか、同じ概念に別の定義や解釈が生まれていないかを確かめる。
-
-**不合格の条件**
-
-- 既存と矛盾する概念定義がある
-- 用語が統一されていない(同じものを別の名前で呼んでいる)
-- 既存のルールと重複している
-
-3 つ目が単一情報源(PRIN-0007)への違反である。**同じことが 2 か所に書かれていたら、どちらかを参照に落とす。**
-
-### 手順3: doc_type 境界の遵守チェック
-
-[doc_types.md](../standards/doc_types.md) を読み、内容がその doc_type の「書くこと」に合致しているか、「書いてはいけないこと」に違反していないかを見る。
-
-**不合格の条件**
-
-- 「書いてはいけないこと」に該当する内容がある
-- 内容が doc_type の責務を逸脱している
-
-### 手順4: テンプレート準拠チェック
-
-解決されるテンプレートを確認し、必須の節(H2)が全て存在するかを見る。
-
-**テンプレートが `h2_policy: open` を宣言している場合(現状 directory_guide)は、テンプレートに無い節を咎めない。** 案内すべき中身がディレクトリごとに違うためである。判断の基準は [template_policy.md](../standards/template_policy.md)。
-
-**不合格の条件**
-
-- 必須の節が欠けている
-- closed なテンプレートの配下で、正当な理由なく節が追加されている
-
-### 手順5: 参照整合性チェック
-
-```bash
-npm run verify
-```
-
-**不合格の条件**
-
-- 検証がエラーで終わる
-- 存在しない ID への参照がある(M3)
-- 循環参照がある(M6)
-
-### 手順6: フロントマターの正確性チェック
-
-[frontmatter_policy.md](../standards/frontmatter_policy.md) と [id_policy.md](../standards/id_policy.md) を確認する。
-
-**不合格の条件**
-
-- 必須フィールドが欠けている
-- ID が命名規則に違反している
-- ID が重複している
-
-## 関連ドキュメント
-
-- [how-to-create-rules.md](./how-to-create-rules.md) — 新規作成の手順。この評価はその出力を見る
-- [rule-update.md](./rule-update.md) — 更新の手順
-- [rule-generation-workflow.md](./rule-generation-workflow.md) — 作成と評価をループに組む段取り
-- [../standards/README.md](../standards/README.md) — 評価の前に読む standards の一覧
+# 書いたルール文書を評価する

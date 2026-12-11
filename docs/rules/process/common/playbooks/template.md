@@ -1,6 +1,7 @@
 ---
 doc_type: process
 scope: common
+norms: [PRIN-0012]
 purpose: この手順を終えると何が達成されているかを 1 行で書く。
 applies_when:
   - 台帳の行の situation と同じ言葉で、この手順を使う事態を書く。

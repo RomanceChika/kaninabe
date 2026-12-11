@@ -54,9 +54,11 @@ decisions: [ADR-0005, ADR-0009]
 
 | キー | 意味 |
 |---|---|
-| `stability` | `high` / `medium` / `low`。値の意味は [../playbooks/rule-update.md](../playbooks/rule-update.md) |
+| `stability` | `high`(変わる見込みが低く、変えたときの影響が大きい)/ `medium`(状況によって変わりうる)/ `low`(変わる見込みが高い。試している段階) |
 
 **`audience`（`ai` / `human` の書き分け）は廃止した。** 検証器（M1）が一度も読まない死語彙だったため（[ADR-0009](../../decisions/common/ADR-0009-retire-audience-key.md)）。AI 向けの文書かどうかは配置とファイル名・本文の宣言で示し、フロントマターのキーは持たない。新規に書かない。
+
+**更新日の key は持たない。** いつ何を変えたかは git の履歴が持つ。文書の中に日付を二重に持たせない(PRIN-0007)。
 
 ### 5. domain_glossary 専用
 
@@ -67,13 +69,13 @@ decisions: [ADR-0005, ADR-0009]
 
 ### 6. playbook 専用
 
-playbook(`playbooks` という名の directory に置く `doc_type: process` の手順書)は、**手順の中身を frontmatter の構造だけで持つ**。本文は題の行(H1)だけで、節を書かない。人が読む文は、別の置き場へ生成する(この file には書き戻さない)。決定は [ADR-0022](../../decisions/common/ADR-0022-written-procedures.md)、形の決まりは [template_policy.md](./template_policy.md) の「playbook の形」。対象は playbook だけで、ほかのルール文書の形は変えない(広げるのは別の決定)。
+playbook(`playbooks` という名の directory に置く手順書。`doc_type` は置き場の層のもので、process の箱では `process`、`meta/playbooks/` では `meta` である)は、**手順の中身を frontmatter の構造だけで持つ**。本文は題の行(H1)だけで、節を書かない。人が読む文は、別の置き場へ生成する(この file には書き戻さない)。決定は [ADR-0022](../../decisions/common/ADR-0022-written-procedures.md)、形の決まりは [template_policy.md](./template_policy.md) の「playbook の形」。対象は playbook だけで、ほかのルール文書の形は変えない(広げるのは別の決定)。
 
 | キー | 必須 | 値の形 |
 |---|---|---|
 | `purpose` | 必須 | 1 行の文字列。この手順を終えると何が達成されているか |
 | `applies_when` | 必須 | 文字列の並び(1 つ以上)。この手順を使う事態。台帳の行の `situation` はこの並びのどれかと同じ文字列である |
-| `read_first` | 必須 | 文字列の並び(1 つ以上)。各要素は文書の id(`PRIN-0012` など、[id_policy.md](./id_policy.md) の形)か path。path のあとに ` の「{見出し}」` を続けて節を、さらに ` の「{太字の項目}」` を続けて節の中の項目を指してよい |
+| `read_first` | 必須 | 文字列の並び(1 つ以上)。各要素は文書の id(`PRIN-0012` など、[id_policy.md](./id_policy.md) の形)か path。path のあとに ` の「{見出し}」` を続けて節を、さらに ` の「{太字の項目}」` を続けて節の中の項目を指してよい。要素のうち 1 つ以上は、その playbook が実施する standard の文書の path である([subcategory_policy.md](./subcategory_policy.md) の「重複を避けるルール」) |
 | `steps` | 必須 | 写像の並び(1 つ以上)。各要素の key は下の表のものだけ |
 | `stop_conditions` | 必須 | 文字列の並び(1 つ以上)。いつ止まって人に報告するか |
 | `record_in_pr` | 必須 | 文字列の並び(1 つ以上)。PR の本文の `## Procedure` に何を書くか |
@@ -94,12 +96,12 @@ playbook(`playbooks` という名の directory に置く `doc_type: process` の
 - **playbook は役だけを書き、actor を名指さない。** どの model・service・人がその役を担い、どう頼むかは、repository ごとの `bindings.yaml` が結ぶ([ADR-0023](../../decisions/common/ADR-0023-slots-and-bindings.md))。playbook の file に、cast が reviewer として名指す actor の `name` と、全部の `mention` の語を書かない(implementer を担うだけの actor の `name` と、`planner` と `owner` の `actor` は「計画と設計を行う agent」のような一般の句なので、突き合わせない)。例外は、product の関門(template)が読む `## Review` の記録の行の名前(`- opus:` と `- codex:`、`- basis-opus:` と `- basis-codex:`)を、その記号つきの形で書くことだけで、product の関門が記録の file に移るまで続く([known-gaps.md](../../../known-gaps.md) の 59)。
 - **道具の名前を規範の key に書かない。** 特定の agent・editor・AI のサービスの名前は、例として `note` にだけ書く。`done_when` の `command` に書くのは、どの agent でも同じく実行できるコマンドである。
 - **path は framework の根からの相対で書く**(`read_first` と `command`)。product で使うときは、pin した folder の名前(`kaninabe/`)を前に付けて読む。framework と product の両方に当たる playbook(review など)も、この既定のとおり framework の根からの相対で書き、product では framework の script と CLI の path にだけ `kaninabe/` を前に付けて走らせる(`templates/workflows/pr-gate.product.yml` の呼び方と同じ。`sh kaninabe/scripts/NAME.sh`)。command の入力(PR の本文・head の sha・product の根の file)は、走らせている repository のものである。ただし、product の作業だけに当たる playbook(pin の移動など)の `command` は、product の根で文字どおり走る形で書く(framework の CLI と script は `kaninabe/` の下、`basis-paths.tsv` などは product の根)。その playbook は、そのことを `note` でも示す。
-- 共通のキー(`doc_type` / `scope` / `norms` / `decisions`)はほかの process と同じである。
-- **執行者はまだ無い。** 必須の欠け・`done_when` の無い段・値の形の誤りを見る検査(M13)は後の PR で入る([known-gaps.md](../../../known-gaps.md) の 57)。それまでは書き手と review が守る。
+- 共通のキー(`doc_type` / `scope` / `norms` / `decisions`)は、同じ層のほかの文書と同じである。
+- **執行者はまだ無い。** 必須の欠け・`done_when` の無い段・値の形の誤りを見る検査(M13)は後の PR で入る([known-gaps.md](../../../known-gaps.md) の 57)。それまでは書き手と review が守る。ただし、`read_first` が standard の文書を挙げていることだけは、document の test(`tests/playbook-ledger/`)が見る。
 
 ## meta ドキュメント専用ルール
 
-- **meta が使う項目:** `doc_type`(必須)/ `scope`(必須)/ `stability` / `norms` / `decisions` / `definitions` / `dependencies`(いずれも任意)
+- **meta が使う項目:** `doc_type`(必須)/ `scope`(必須)/ `stability` / `norms` / `decisions` / `definitions` / `dependencies`(いずれも任意)。`meta/playbooks/` の playbook は、加えて「6. playbook 専用」の key を使う
 - **meta で禁止する項目: `targets`。** 理由は、meta が判断の対象にならないためである。`targets` は「その決定が何に影響するか」を書く欄であり、文書の書き方を定める meta には対応するものが無い
 - **meta は principle を参照してよい。** meta は「ルール文書の形式・構造」を定めるメタレベルにあるが、**meta 自身も文書である以上、原則には従う**。meta が単一情報源(PRIN-0007)や追跡可能性(PRIN-0008)に従わなければ、ルールの書き方そのものが整合を失い、文書全体の品質を保証できなくなる。だから meta も `norms` で従う原則を明示する。参照の向きの議論は [reference_policy.md](./reference_policy.md) にまとめてある
 

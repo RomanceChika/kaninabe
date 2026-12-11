@@ -109,3 +109,21 @@ norms: [PRIN-0008]
 1. **位置づけ。** meta は「ルール文書の形式・構造」を定義するメタレベルにあり、principle は「内容・価値観」を定義する。次元は違うが、**meta 自身も文書である以上、原則に従う必要がある**
 2. **整合性の保証。** meta が単一情報源(PRIN-0007)や追跡可能性(PRIN-0008)に従わなければ、ルールの書き方そのものが整合を失う。書き方が壊れれば、その書き方で書かれた全文書の品質を保証できない
 3. **向き。** meta → principle は可、principle → meta は通常不要である。原則は内容を定義し、書き方は meta に委ねる、という分業だからである
+
+## 上位の層を確かめる範囲
+
+文書を足す・直す・評価するときに、中身が従っていることを確かめる上位の層の範囲は、doc_type で決まる。
+
+| doc_type | 確かめる範囲 |
+|---|---|
+| `meta` | principle の全部 |
+| `architecture` | principle の全部 |
+| `process` | principle の全部と、関連する architecture |
+| `decision` | principle の全部と、関連する architecture |
+| `spec` | principle の全部と、関連する architecture・process |
+| `domain_glossary` / `domain_invariant` / `domain_example` | principle の全部 |
+
+表に無い doc_type の文書も、principle の全部を確かめる。
+
+- **principle は、抜き出さずに全部を読む。** 関係がありそうなものだけを読むと、関係に気づかなかった原則への違反が残る
+- **フロントマターの形は機械が見るが、中身が上位の文書に従っているかは review が見る。** だから、足すとき・直すとき・評価するときの手順は、どれもこの表の範囲を読む段を持つ

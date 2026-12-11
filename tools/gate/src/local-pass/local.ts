@@ -5,7 +5,7 @@ import { GIT_OUTPUT_LIMIT, gitEnvironment, gitOutcome, pathOf, realSys } from ".
 import type { GitOutcome, Sys } from "../collect/sys.ts";
 
 /** What happened to a row: it ended (with a status, null when a signal ended it), or it could not be started. */
-type Started = { readonly kind: "done"; readonly status: number | null } | { readonly kind: "not-started" };
+export type Started = { readonly kind: "done"; readonly status: number | null } | { readonly kind: "not-started" };
 
 /** Everything `gate local-pass` does outside the process (ST-26, 4.3). It reports what happened and decides nothing. */
 export interface Local {

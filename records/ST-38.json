@@ -103,6 +103,22 @@
       "role": "reviewer-b",
       "verdict": "clear",
       "brief": "a6d1fb25385493f96f4e9c16f28b1c671a5bcd64178119c227a50ec5678fcbaf"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 3,
+        "brief-gap": 1
+      },
+      "commit": "e6436b320174cdedce7fc60efd09ae1c28136d84"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "c8b27e215511fff6c29d6fc3bcf746ef6d44533c"
     }
   ]
 }

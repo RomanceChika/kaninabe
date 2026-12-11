@@ -27,6 +27,7 @@ scope: common
 | [PRIN-0010](./PRIN-0010-least-privilege.md) | 最小権限と責務分離を守る |
 | [PRIN-0011](./PRIN-0011-document-layer-separation.md) | ドキュメントレイヤーの分離 |
 | [PRIN-0012](./PRIN-0012-follow-written-procedures.md) | 作業は書かれた手順に従う |
+| [PRIN-0013](./PRIN-0013-made-from-a-source.md) | 仕組みの全部を、出典に基づいて作る |
 
 **この表を実体と一致させ続けることが、このディレクトリの README の義務である。** 原則を足したら、この表に 1 行足す。
 

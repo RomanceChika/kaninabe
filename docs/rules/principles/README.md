@@ -16,7 +16,7 @@ principle は憲法にあたる。抽象度は高く保ち、「ここでは〇�
 
 | ディレクトリ | 中身 |
 |---|---|
-| [common/](./common/README.md) | スコープに閉じない共通の原則(`PRIN-0001-xxx` 形式)。**現在ある原則 11 本の一覧は common の README が持つ** |
+| [common/](./common/README.md) | スコープに閉じない共通の原則(`PRIN-0001-xxx` 形式)。**現在ある原則の一覧は common の README が持つ** |
 | [backend/](./backend/README.md) | backend 固有の原則(`PRIN-BE-0001-xxx` 形式)。現在 0 本 |
 | [frontend/](./frontend/README.md) | frontend 固有の原則(`PRIN-FE-0001-xxx` 形式)。現在 0 本 |
 
@@ -36,7 +36,7 @@ principle は憲法にあたる。抽象度は高く保ち、「ここでは〇�
 
 common から整備し、続いて backend / frontend を同じ構成で揃える。
 
-現状、common は 11 本、backend と frontend は 0 本である。スコープ固有の原則を起こす条件は、**common で言い切れない事情が実際に出た時点**であり、先回りして作らない。各スコープの起票条件は [backend/README.md](./backend/README.md) と [frontend/README.md](./frontend/README.md) が持つ。
+現状、原則があるのは common だけで、backend と frontend は 0 本である。スコープ固有の原則を起こす条件は、**common で言い切れない事情が実際に出た時点**であり、先回りして作らない。各スコープの起票条件は [backend/README.md](./backend/README.md) と [frontend/README.md](./frontend/README.md) が持つ。
 
 backend 固有の原則の候補として「観測可能性は境界で扱う」が挙がっているが、**まだ起こしていない**(`PRIN-BE-0001` は欠番ではなく未採番である)。
 

@@ -11,6 +11,7 @@
 3. 製品の宣言は [product.md](product.md)(仕様・生成物の置き場、使う仕様の種類)。この木ではデモ製品(図書館の題材)が置かれている。自分の製品に使うときは、`product.md` と `docs/specs` を差し替える。
 4. サブエージェントはこのファイルを読まない。**オーケストレーターが必読文書のパスをプロンプトに明示する責務を持つ**。
 5. **作業は書かれた playbook に従う**。従う手順は [playbook の台帳](docs/rules/process/common/playbook-ledger.md) から引き、手順が覆わなければ止まって報告する([PRIN-0012](docs/rules/principles/common/PRIN-0012-follow-written-procedures.md))。下のスキルは、playbook ができるまで台帳の `interim` として従う文書であり、playbook への移しを待っている。
+6. **仕組みの全部を、出典に基づいて作る**。code・tool・検査・文書を足すときは、先に出典を定め、出典との食い違いのうち機械で検出できる部分を検査にする。まだ満たせない箇所は [docs/known-gaps.md](docs/known-gaps.md) に載せる。([PRIN-0013](docs/rules/principles/common/PRIN-0013-made-from-a-source.md))
 
 ## タスク種別ごとのルーティング(必読の文書)
 

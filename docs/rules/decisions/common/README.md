@@ -40,6 +40,7 @@ scope: common
 | [ADR-0023](./ADR-0023-slots-and-bindings.md) | playbook は役だけを書く — 役と値は slot の台帳に載せ、repository ごとの file で結ぶ | accepted | 2026-12-04 | playbook は道具(model・service)を名指さず、役(`planner`・`implementer`・`reviewer-a`・`reviewer-b`・`owner`)だけを書く。役と repository ごとの値の全数は slot の台帳 1 枚が持ち、役は repository の根の `bindings.yaml` で結ぶ。関門・生成器・走査の値は既存の置き場のまま台帳に載せる。値の置き場は sensitivity(`public`・`private`・`secret`)で分け、公開しない値の契約は環境変数だけ。記録の行の改名・product の検査・環境変数の欠けの報告は後の PR |
 | [ADR-0024](./ADR-0024-system-create-entries.md) | system だけが起こす作成を、遷移と同じ発火元の宣言で起こす — `{entity}.create` を `runs` と `scans` の値域に入れ、R2 は作成と遷移の入口を入口ごとに判定する | accepted | 2026-12-05 | `creates` に system の規則だけを持つ作成は入口を宣言する口が無く、入口が無くても黙って通り、Server Action が実行者の通れない口として生成された。新しい key は足さず、`{entity}.create` を auth の `runs` と `scans` の値域に入れる(主語の作成は主語が `absentValue(flow)` の行だけ)。A10 の母集合に system の作成を足し(充足は scans・unscanned・受信の `event_id_table`・写しの snapshot)、R2 は役の根拠を書く system の操作(作成も遷移も)の宣言された入口を入口ごとに判定し、条件の無い `runs` の行と `due_from` の無い job の `fires` を名指し、役の根拠の欄を持つ写しを snapshot が作る形は未対応として拒む(`unscanned` は免除で発火元ではない。system の編集が遷移の入口を借りる残りは閉じない)、`isSystemOnlyOperation` を作成に広げ、A7 は `by_role: system` を過剰としない。名前と主 export 名は予約 ID に決め打ち。設計の PR → 実装の PR |
 | [ADR-0025](./ADR-0025-user-sync-external-write.md) | 利用者の操作が起こす外部への書き込みを、同期の呼び出しとして宣言する — `external_spec` に `invocation: user_sync` を足し、予約の行・利用者による再操作・掃除ジョブをひと組で必須にする | accepted | 2026-12-05 | 外部の書き込みは outbox 経由と決めていたが、前提はシステムが自動で再試行する書き込みで、利用者が再操作する書き込みは想定外だった。`invocation: user_sync` の行だけ action から同期で呼べる。先に予約の行を取り(一意の INV が二重を止める)、再試行は利用者(`external_failure`)、結果が分からない失敗は予約を `pending` に残して掃除が確かめ、冪等は `external_key`(予約の行の id を渡す)か新しい値 `reconcile`(目印の突き合わせ)の 2 通りだけで `none` は書けない。省略は今の outbox のまま。設計の PR → 実装の PR |
+| [ADR-0026](./ADR-0026-framework-made-from-sources.md) | 仕組み自身にも、product に求める厳しさを求める — 出典に基づいて作ることを原則にする | accepted | 2026-12-11 | 仕組みの code・tool・検査・文書を出典に基づいて作り、静的解析でできることは静的解析で行い、変更に要る情報をリポジトリの中で完結させる。原則の文は PRIN-0013 |
 
 ## カテゴリ別
 
@@ -76,6 +77,7 @@ scope: common
 
 - **ADR-0022** — 作業は書かれた playbook に従い、手順が覆わない事態では止まって報告する。playbook は frontmatter の構造で書き(自由文は `note` だけ)、入口は位置の動かない台帳 1 枚。skill は playbook を指すだけ。代償は、手順が書かれるまで報告が増えること、各段を順に行ったかを機械が見ないこと、台帳の path を動かせないこと。
 - **ADR-0023** — playbook は役だけを書き、役と値は slot の台帳に載せて repository ごとの `bindings.yaml` で結ぶ。公開しない値は環境変数の名前だけを commit する。代償は、記録の行の名前が関門の PR まで道具の名前のままであること。
+- **ADR-0026** — product に求める厳しさを仕組み自身にも求める。何かを作るときは出典に基づき、静的解析でできることは静的解析で行い、変更に要る情報はリポジトリの中で完結させる(PRIN-0013)。代償は、作る前に出典を作る手間と、満たすまで原則と現状が食い違う期間があること。
 
 実運用では、ビルダー×レビュアー体制（設計凍結 → 実装 → 独立レビュー → 裁定）、3 台帳の分業（`NOTES.md` / `BACKLOG.md` / `review-queue.md`）、「わざと壊す確認」による検査自体の検査、`.claude/skills/` の 3 スキル（add-operation / add-query / add-screen）といったプロセス上の決定が確立しているが、ADR にはなっていない。ここは記録漏れである。
 

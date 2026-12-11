@@ -11,6 +11,8 @@
  * The table runs from its header to the next heading; a blank line between rows is an error.
  * The checks are pure functions over a parsed table and lists of files, so the same functions run on this repository's ledger
  * and on small tables that must fail.
+ * The entry files are checked too: AGENTS.md is the one entry (it links to the ledger and holds the routing heading), CLAUDE.md only
+ * points to it, and every relative link of the two resolves.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -200,9 +202,28 @@ describe("this repository's playbook ledger", () => {
     assert.ok(!existsRel('docs/rules/process/common/specification/playbooks/template.md'));
   });
 
-  it('is linked from the entry files of this repository', () => {
+  it('is linked from AGENTS.md, whose routing heading is exactly as written', () => {
+    const agents = read('AGENTS.md');
+    assert.ok(agents.includes(`](${LEDGER})`), `AGENTS.md links to ${LEDGER}`);
+    assert.ok(agents.split('\n').includes('## タスク種別ごとのルーティング(必読の文書)'), 'AGENTS.md has the routing heading');
+  });
+
+  it('has a CLAUDE.md that only points to AGENTS.md', () => {
+    const text = read('CLAUDE.md');
+    const lines = text.split('\n');
+    assert.ok(text.includes('](AGENTS.md)'), 'CLAUDE.md links to AGENTS.md');
+    assert.equal(lines.filter((l) => l === '@AGENTS.md').length, 1, 'one line reads the entry into the tool');
+    assert.equal(lines.filter((l) => l.startsWith('## ')).length, 0, 'CLAUDE.md has no section');
+    assert.ok(text.replace(/\n$/, '').split('\n').length <= 10, 'CLAUDE.md has at most 10 lines');
+  });
+
+  it('has only links that resolve in the two entry files', () => {
     for (const entry of ['AGENTS.md', 'CLAUDE.md']) {
-      assert.ok(read(entry).includes(`](${LEDGER})`), `${entry} links to ${LEDGER}`);
+      for (const m of read(entry).matchAll(/\]\(([^)\s]+)\)/g)) {
+        const target = m[1].split('#')[0];
+        if (target === '' || /^https?:/.test(target)) continue;
+        assert.ok(existsSync(path.join(repoRoot, target)), `${entry} links to ${target}, which does not exist`);
+      }
     }
   });
 });

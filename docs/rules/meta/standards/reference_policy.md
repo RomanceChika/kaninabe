@@ -100,6 +100,8 @@ norms: [PRIN-0008]
 
 **この表で最も重要なのは、principle / architecture / meta から process への参照が不可であることである。** 上位の層が下位の手順に依存してはいけない。原則が「この手順に従う」と書いた瞬間、手順を変えるたびに原則を直すことになり、原則が原則でなくなる。手順の側が上位を参照する —— 向きは常にそちらである。
 
+**この表のうち、process への参照が不可である 3 行(meta・principle・architecture)は、document の test(`tests/rule-hierarchy/`)も見る。** 層は文書の置き場で決める(README は、置かれた層の文書として数える。M3 と同じ)。見るのはフロントマターの `norms` / `decisions` / `definitions` に挙げた id で(M3 が見るのは `norms` と `decisions`)、本文のリンクは見ない(本文のリンクは読み進めるための案内であって、グラフの一部ではない。上の「徹底ルール」)。同じ test は、architecture と process の文書が上位の層の文書を `norms` に 1 つ以上挙げていることも見る([frontmatter_policy.md](./frontmatter_policy.md))。
+
 ## metaとprincipleの関係
 
 **meta は principle を参照できる。** 根拠は 3 つある。

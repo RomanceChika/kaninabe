@@ -1,0 +1,55 @@
+{
+  "record": 1,
+  "id": "ST-37",
+  "unit": "ST-37",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 1,
+        "brief-gap": 10
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "e8c39e58e97f258730c40d285c8f22deddd3ce3a4cc9ed0cb37e32170ba0d850"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "0b13cb81a7485a22d6bf0aa8a007542589ffad3faa837564e5cc79d663a29049"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "design-error": 1,
+        "brief-gap": 2
+      },
+      "brief": "0b13cb81a7485a22d6bf0aa8a007542589ffad3faa837564e5cc79d663a29049"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "703bf9a6aef306c92cb8300ab260cc4ab0757a131798833b20355786526d3f47"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "703bf9a6aef306c92cb8300ab260cc4ab0757a131798833b20355786526d3f47"
+    }
+  ]
+}

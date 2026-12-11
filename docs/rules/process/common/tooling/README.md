@@ -9,7 +9,7 @@ scope: common
 
 検証器・生成器・静的解析といった、**開発を支える側のツール**についての品質基準・拡張手順・利用ガイドを置く箱である。仕様のルール(specification)でもプロダクトコードのルール(system)でもない、第三の対象を扱う。
 
-このリポジトリで実際に対象になるのは `legacy/spec-tools/` 配下のツール群である。仕様を読んで意味を検証する検査器(V 群・A 群・Q 群・T 群・N 群・J 群・K 群・S 群・M 群・G 群・U 群)と、仕様から文書と実装部品を作る生成器がここに入る。使う側の入口はルートで叩く `npm run verify` / `npm run generate` / `npm run generate:check` であり、コマンドの一覧は CLAUDE.md の「コマンド」節にある。
+このリポジトリで実際に対象になるのは `legacy/spec-tools/` 配下のツール群である。仕様を読んで意味を検証する検査器(V 群・A 群・Q 群・T 群・N 群・J 群・K 群・S 群・M 群・G 群・U 群)と、仕様から文書と実装部品を作る生成器がここに入る。使う側の入口はルートで叩く `npm run verify` / `npm run generate` / `npm run generate:check` であり、コマンドの一覧は AGENTS.md の「コマンド」節にある。
 
 ## サブディレクトリ
 

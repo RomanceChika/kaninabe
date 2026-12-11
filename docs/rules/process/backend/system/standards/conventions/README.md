@@ -28,7 +28,7 @@ norms: [ARCH-BE-0001, PRIN-0002, PRIN-0003]
 
 **規約を読んでも書き方が像を結ばないときは、`docs/specs/` の仕様と [題材](../../../../../../../legacy/spec-tools/__tests__/fixtures/samples)(図書館ほか)を先に読む。** 仕様から何が導かれるかが通して読めるので、そこから逆に各規約へ戻るほうが早い。
 
-日常の入口としては、リポジトリ直下の `CLAUDE.md` のルーティング表がこの配下の [server-actions.md](./server-actions.md) / [logging.md](./logging.md) / [testing/](./testing/README.md) / [enforcement-matrix.md](./enforcement/enforcement-matrix.md) を直接指している。この README は、そこに載っていない文書を探すときと、新しい規約を足すときのためのものである。
+日常の入口としては、リポジトリ直下の `AGENTS.md` のルーティング表がこの配下の [server-actions.md](./server-actions.md) / [logging.md](./logging.md) / [testing/](./testing/README.md) / [enforcement-matrix.md](./enforcement/enforcement-matrix.md) を直接指している。この README は、そこに載っていない文書を探すときと、新しい規約を足すときのためのものである。
 
 なお、エラー処理・文書化・コード値と表示文言の対応・テストケースの点検表に相当する規約はまだ無い。移植元にはあったが Go + Echo 前提の内容だったため持ち込まず、書き起こしは未着手である。
 

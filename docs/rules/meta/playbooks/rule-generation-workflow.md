@@ -51,7 +51,7 @@ norms: [PRIN-0007, PRIN-0008]
 - ユーザーの要求
 - doc_type と scope(新規の場合)
 - 対象のファイルパス(更新の場合)
-- 読むべき正典のパス(**サブエージェントは CLAUDE.md を読まないので、必読文書はプロンプトに明示する**)
+- 読むべき正典のパス(**サブエージェントは AGENTS.md を読まないので、必読文書はプロンプトに明示する**)
 - worktree のパス(分離した作業場を使う場合)
 
 手順は [how-to-create-rules.md](./how-to-create-rules.md) / [rule-update.md](./rule-update.md) に従う。

@@ -9,7 +9,7 @@ decisions: [ADR-0005, ADR-0009]
 
 **全ての文書に YAML フロントマターを付ける。** 目的は 3 つで、参照できること・依存関係を機械可読にすること・状態を管理できることである。本文だけで済ませると、文書同士の関係が散文の中に埋まり、機械からも人からも辿れなくなる(PRIN-0008)。
 
-**執行者は `npm run verify` の M1 である。** M1 は共通必須(`doc_type` / `scope`)と、doc_type ごとの追加必須項目を見る。フロントマターが `---` で閉じていない文書も M1 としてエラーになる。**この文書の「doc_type ごとの必須フロントマター対応表」が検証器の実装の出典であり、表を変えるときは検証器と一緒に直す。**
+**執行者は `npm run verify` の M1 である。** M1 は共通必須(`doc_type` / `scope`)と、doc_type ごとの追加必須項目を見る。フロントマターが `---` で閉じていない文書も M1 としてエラーになる。**この文書の「doc_type ごとの必須フロントマター対応表」が検証器の実装の出典であり、表を変えるときは検証器と一緒に直す。**process の行の `norms` だけは、M1 ではなく document の test(`tests/rule-hierarchy/`)が見る。
 
 ## フロントマター全項目一覧
 
@@ -27,7 +27,7 @@ decisions: [ADR-0005, ADR-0009]
 
 | キー | 意味 |
 |---|---|
-| `norms` | この文書が従う規範・ルール。**違反したら問題**であるものの id を列挙する。参照が存在する場合に限り書く(directory_guide だけは例外。下記) |
+| `norms` | この文書が従う規範・ルール。**違反したら問題**であるものの id を列挙する。参照が存在する場合に限り書く(directory_guide・architecture・process は例外。下記) |
 | `decisions` | 内容が基づく意思決定(ADR)の id。任意だが推奨 |
 | `definitions` | この文書が正とする定義の出典。定義が衝突したときに「どれが正か」を決める id |
 | `targets` | その判断が影響する対象。**decision のみ**で必須 |
@@ -113,7 +113,7 @@ playbook(`playbooks` という名の directory に置く `doc_type: process` の
 | `meta` | (なし) | |
 | `principle` | `id` | |
 | `architecture` | `id` / `norms` | `norms` は必須。architecture は必ず原則を参照する |
-| `process` | (なし) | `norms` は条件付き(下記) |
+| `process` | `norms` | 上位の層(principle か architecture)の文書の id を 1 つ以上書く(下記。テンプレートを除く) |
 | `decision` | `id` / `targets` / `status` | |
 | `spec` | `id` | `decisions` は推奨 |
 | `domain_glossary` | `id` / `term_id` | `aliases` は推奨 |
@@ -136,8 +136,14 @@ playbook(`playbooks` という名の directory に置く `doc_type: process` の
 
 3 番目だけが例外的に M1 の担当なのは、**そこが唯一の検査経路だから**である。V 群は文書の `id` を読まず、`design_token_spec` の `id` は導出元を持たないため G0 も見ていない。M1 が見なければ、`id` を書き忘れた仕様が M2 の台帳から静かに落ち、重複も形式も無検査になる。これらの `id` は `spec_ids: [item-access]` のように A 群・Q 群の参照先として実際に使われるので、欠落は検出しなければならない。逆に `action_spec` / `query_spec` / `screen_spec` / `chrome_spec` の `id` は A0 / Q0 / S0 が導出元との一致まで見ているので、M1 では重ねない。
 
-### process の `norms` は条件付き必須
+### process の `norms` は必須
 
-process(standards / playbooks)を書くときは、**principles と関連する architecture を確認し、従うべき原則・アーキテクチャを特定する。** 確認の結果、参照すべきものが無ければ `norms` を省略してよい。
+process(standards / playbooks)の文書は、`norms` に、**上位の層の文書の id を 1 つ以上**書く。process にとっての上位の層は、principle と architecture である。process は上位の層の決まりを実施する層であり([ADR-0002](../../decisions/common/ADR-0002-legal-structure-documentation.md))、どの上位の文書にも従わない process の文書は、この階層の中に場所を持たない。
 
-**ただし「確認しないで省略」は不可である。** ここに機械の執行者は無く、確認したかどうかは外から見えない。それでも規則として残すのは、`norms` の空白が「無かった」と「調べていない」のどちらなのかで、後から読む人の判断が変わるからである。確認した結果として空なら、フロントマターにコメントで `# norms: 確認済み（該当なし）` と残す。
+書く前に、principles の全部と、関連する architecture を読み、その文書が実際に従うものを選ぶ。挙げるのは、違反したら問題になるものだけである([reference_policy.md](./reference_policy.md) の `norms`)。数を合わせるために、従っていない文書を挙げない。
+
+従う上位の文書が見つからないときは、`norms` を空にせず、止まって報告する。その文書が要らないか、上位の層に書くべき規範が欠けているかの、どちらかだからである。
+
+テンプレート(`template.md`・`template.*.md`)は雛形で、決まりを持たないので、対象外である。
+
+**執行者は document の test(`tests/rule-hierarchy/`)である。** この test は、テンプレートを除く architecture と process の文書が、上位の層の文書を `norms` に 1 つ以上挙げていること、文書の `doc_type` が置き場の層と合っていること、参照の向き([reference_policy.md](./reference_policy.md) の「参照の可否」)を見る。挙げた上位の文書に**中身が**従っているかは、機械では見ない。それは review が見る。

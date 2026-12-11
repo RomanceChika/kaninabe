@@ -83,6 +83,7 @@ decisions: [ADR-0022]
 
 - 手順の正は playbook だけである。skill や、ある道具だけが読む指示の file は、playbook を指すだけで、段も条件も足さない。
 - skill が playbook に無い段を持つときは、その段を playbook に書き、skill を playbook を指すだけに縮める。いまの 3 本(add-operation・add-query・add-screen)は、上の表の `to-be-written` の行の `interim` として、この移しを待っている。
+- この repository の入口は `AGENTS.md` の 1 つである。道具ごとの入口の file(`CLAUDE.md`)は `AGENTS.md` を指すだけで、節も決まりも持たない(document の test `tests/playbook-ledger/` が見る)。
 
 ### product の入口
 

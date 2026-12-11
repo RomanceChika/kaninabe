@@ -99,7 +99,7 @@ decisions: [ADR-0009]
 
 | 何を知りたいか | どこ |
 |---|---|
-| 日々の作業でどの正典を読むか | リポジトリ直下の `CLAUDE.md` のルーティング表。**サブエージェントは `CLAUDE.md` を読まないので、必読文書のパスはオーケストレーターがプロンプトに明示する**(同 大原則 4) |
+| 日々の作業でどの正典を読むか | リポジトリ直下の `AGENTS.md` のルーティング表。**サブエージェントは `AGENTS.md` を読まないので、必読文書のパスはオーケストレーターがプロンプトに明示する**(同 大原則 4) |
 | どの手順に従うか | [playbook の台帳](./playbook-ledger.md)。手順の正は playbook だけで、skill は playbook を指すだけ。`.claude/skills/` の 3 本(`add-operation` / `add-query` / `add-screen`)は、playbook ができるまでの台帳の `interim` である |
 | backend の実装手順 | [process/backend/system/playbooks/](../backend/system/playbooks/README.md)(現在は README と template のみで、実文書はまだ無い) |
 | 未処理の項目・経緯・判断待ち | `BACKLOG.md`(未処理の正・消し込み式)/ `NOTES.md`(経緯の一次記録)/ `review-queue.md`(ユーザー判断待ち) |

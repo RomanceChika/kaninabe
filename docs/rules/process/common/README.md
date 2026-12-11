@@ -23,7 +23,7 @@ backend にも frontend にも属さないプロセス文書の置き場であ�
 
 ### この枝でいちばん使われる2本
 
-この README は経路の索引であって、実務の入口は CLAUDE.md のルーティング表である。そこから名指しされる正典のうち、この枝にあるのは次の2本になる。
+この README は経路の索引であって、実務の入口は AGENTS.md のルーティング表である。そこから名指しされる正典のうち、この枝にあるのは次の2本になる。
 
 - [specification/playbooks/domain-spec-change.md](./specification/playbooks/domain-spec-change.md) — 「ドメイン仕様の追加・変更」の必読正典。ルーティング表の第一エントリであり、Skill `add-operation` が実際に踏む台本でもある。
 - [specification/standards/domain-spec-writing.md](./specification/standards/domain-spec-writing.md) — その書き方の正。スキーマ・ガード式の文法・検証の範囲を宣言している。

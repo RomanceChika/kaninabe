@@ -24,7 +24,7 @@ scope: backend
 
 **この箱は現在空である。** 実運用で仕様を書く手順は次の 2 つが担っている。
 
-- [process/common/specification/playbooks/domain-spec-change.md](../../../common/specification/playbooks/domain-spec-change.md) — ドメイン仕様を変える手順。CLAUDE.md のルーティング表の筆頭に置かれている。
+- [process/common/specification/playbooks/domain-spec-change.md](../../../common/specification/playbooks/domain-spec-change.md) — ドメイン仕様を変える手順。AGENTS.md のルーティング表の筆頭に置かれている。
 - `.claude/skills/add-operation/SKILL.md` / `.claude/skills/add-query/SKILL.md` — 操作を 1 つ、読み取り経路を 1 本足すときの実行版。**スキルは手順の索引であって正典ではない。**
 
 ### 複雑なケース（今後追加予定）

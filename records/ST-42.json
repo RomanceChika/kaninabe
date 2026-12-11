@@ -75,6 +75,13 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "7b2d89ae617e76e91b5979ab0b8c3a682d008272"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "7b2d89ae617e76e91b5979ab0b8c3a682d008272",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/101#issuecomment-7620543116"
     }
   ]
 }

@@ -1,0 +1,74 @@
+{
+  "record": 1,
+  "id": "ST-42",
+  "unit": "ST-42",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 13
+      },
+      "brief": "77fb3906aaeb5aae2384452a0fa8de3dcc31ee48865502dd4fb8a4f4ae1a734a"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 12
+      },
+      "brief": "4274875f6b63b37804a5427c245939592b313ea8f174b56106fe692c40353942"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 13
+      },
+      "brief": "252e75ac41adeea559c863e75225a8b034140f39331ecf54b379e390c6bc3628"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 3
+      },
+      "brief": "4bb68194aa97e0af0fef3a6984de2d0fbc7675150dc78e58ce65a3b3ebd22b46"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "external": 1
+      },
+      "brief": "252e75ac41adeea559c863e75225a8b034140f39331ecf54b379e390c6bc3628"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "683e746837ba8b95e2f55b89a51db98480a8aeddaf804c965e1a98f8fca8e8a1"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 3
+      },
+      "brief": "683e746837ba8b95e2f55b89a51db98480a8aeddaf804c965e1a98f8fca8e8a1"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "683e746837ba8b95e2f55b89a51db98480a8aeddaf804c965e1a98f8fca8e8a1"
+    }
+  ]
+}

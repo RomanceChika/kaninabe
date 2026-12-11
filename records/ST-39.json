@@ -120,6 +120,18 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "f816d2520d0c8ca89d493eaa304d1b9879e443b3"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "f9fe1f1e394536be41e64510e90de3efaeafd56d"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "48c9431bac8156d66d11a427601b512b2c42f0bcb24152d696412e8444ac4c9b"
     }
   ]
 }

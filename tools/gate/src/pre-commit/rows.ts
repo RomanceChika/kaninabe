@@ -20,8 +20,8 @@ const ROOT = ["package.json", "package-lock.json"] as const;
 /**
  * The checks of the commit hook, in this order. A check that can be judged without running the code under test is a row; a test that runs
  * the code it judges (the unit tests, the tests that start the scripts) is not one: it stays with the local pass and with CI. No row is
- * selected by a path under `legacy/` or `framework/`: `frozen` refuses such a path, and the checks of those trees resolve from a lockfile
- * that a PR cannot change.
+ * selected by a path under `legacy/` or `framework/`: `frozen` refuses such a path, and nothing is gained by running the checks of those
+ * trees beside that refusal (a change of the root lockfile selects the framework rows through `ROOT`).
  */
 export const ROWS: readonly Row[] = [
   { id: "frozen", argv: ["node", "tools/arch/src/cli.ts", "frozen"], when: "always" },

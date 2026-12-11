@@ -26,7 +26,7 @@ const MOST_NAMED = 20;
 
 /**
  * Step 3: the paths of the work tree that differ from what is staged (the second status character is not a space: a change that is not
- * staged, an untracked file that git does not ignore), each as `<status> <path>`'s path, in the order of the listing.
+ * staged, an untracked file that git does not ignore), each as the path after the two status characters and the space, in the order of the listing.
  */
 export const notAsStaged = (hook: Hook): string[] =>
   textFields(gitBytes(hook, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]))

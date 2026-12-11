@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { reasonOf } from "../../commands.ts";
 import { recordSchema } from "../../record.ts";
 import { preCommit } from "../run.ts";
-import type { Row } from "../rows.ts";
-import { ROWS } from "../rows.ts";
 import { BASIS, LOG, RECORDS, STAGED, STATUS, blob, clean, done, fakeHook, fakeIo, listing, reasonLine } from "./support.ts";
 import type { Ending } from "./support.ts";
 
@@ -14,10 +12,10 @@ const withBlobs = (staged: string[], blobs: Record<string, Buffer | string>): Re
   [RECORDS]: done(listing(...staged.filter((p) => p.startsWith("records/")))),
   ...Object.fromEntries(Object.entries(blobs).map(([path, text]) => [blob(path), done(text)])),
 });
-const go = (git: Record<string, ReturnType<typeof done>>, endings: Record<string, Ending> = {}, files: Record<string, string> = {}, rows: readonly Row[] = ROWS) => {
+const go = (git: Record<string, ReturnType<typeof done>>, endings: Record<string, Ending> = {}, files: Record<string, string> = {}) => {
   const fake = fakeHook(git, endings);
   const io = fakeIo(files);
-  return { code: preCommit(fake.hook, io.io, rows), out: io.out, fake, reads: io.reads };
+  return { code: preCommit(fake.hook, io.io), out: io.out, fake, reads: io.reads };
 };
 
 describe("step 1: the staged paths", () => {
@@ -163,7 +161,7 @@ describe("step 6: which rows the staged paths select, and the test-first basis c
     expect(ids("tools/gate/src/pre-commit/__tests__/a.test.ts", "tools/gate/src/pre-commit/a.ts")).toEqual(["frozen", "documents", "arch", "types"]);
   });
   it("an arch path without a test path runs both", () => {
-    expect(ids("arch/v3/x.json")).toContain("types");
+    expect(ids("arch/v3/x.json")).toEqual(["frozen", "documents", "tree", "arch", "types"]);
   });
   it.each([["is not there", {}], ["is refused by the reader", { "basis-paths.tsv": "implementation\tx\n" }]])("a basis-paths.tsv that %s stops the command before any line of a check", (_name, files) => {
     const r = go(clean("arch/v3/x.json"), {}, files);

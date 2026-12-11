@@ -1,6 +1,7 @@
 import { readRoot } from "../../../../shared/src/__tests__/read-root.ts";
 import type { GitOutcome } from "../../collect/sys.ts";
 import type { Io } from "../../main.ts";
+import type { Started } from "../../local-pass/local.ts";
 import type { Hook } from "../hook.ts";
 
 export const STAGED = "diff --cached --name-only -z --no-renames HEAD --";
@@ -14,8 +15,8 @@ export const reasonLine = (reason: string): string => `gate: could not run (${re
 export const listing = (...fields: readonly string[]): Buffer => Buffer.from(fields.map((field) => `${field}\0`).join(""));
 export const done = (stdout: Buffer | string = Buffer.alloc(0), status: number | null = 0): GitOutcome => ({ kind: "done", status, stdout: Buffer.from(stdout) });
 
-/** What a started row did: it ended with a status, or could not be started. */
-export type Ending = { readonly kind: "done"; readonly status: number | null } | { readonly kind: "not-started" };
+/** What a started row did (the type of the interface). */
+export type Ending = Started;
 export interface Start {
   readonly argv: readonly string[];
   readonly log: string;
@@ -74,5 +75,5 @@ export const fakeIo = (files: Record<string, string> = {}): { readonly io: Io; r
 /** The real `basis-paths.tsv` of the repository. */
 export const BASIS = readRoot("basis-paths.tsv");
 
-/** The answers of the three listings of a commit of the given staged paths, with a work tree that is as staged and no record. */
+/** The answers of the two listings of a commit of the given staged paths: the staged paths, and a work tree that is as staged. */
 export const clean = (...staged: string[]): Record<string, GitOutcome> => ({ [STAGED]: done(listing(...staged)), [STATUS]: done() });

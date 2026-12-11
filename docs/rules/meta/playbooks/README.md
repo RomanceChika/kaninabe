@@ -22,7 +22,7 @@ norms: []
 | [rule-evaluation.md](./rule-evaluation.md) | 書き上がったルール文書をレビュアーが 6 観点で評価する |
 | [rule-generation-workflow.md](./rule-generation-workflow.md) | 上の 3 本を「設計 → 実装 → 独立レビュー → 裁定」のループに組む段取り |
 
-CLAUDE.md のルーティング表が名指ししているのは how-to-create-rules.md である。ルール文書を足す作業はそこから入る。
+AGENTS.md のルーティング表が名指ししているのは how-to-create-rules.md である。ルール文書を足す作業はそこから入る。
 
 ## 参照するもの
 

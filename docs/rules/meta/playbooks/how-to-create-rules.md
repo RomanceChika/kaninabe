@@ -96,15 +96,13 @@ README(directory_guide)を作る場合は `docs/template.directory_guide.md` が
 ### 手順
 
 1. **該当する上位レイヤーの全文書を読み、矛盾がないことを確認する。** 特に、作ろうとしている doc_type の「書いてはいけないこと」([doc_types.md](../standards/doc_types.md))に違反していないか、原則に反する内容が無いか
-2. **確認の結果、従うべき原則・アーキテクチャ・ドメイン定義の ID を `norms` に列挙する。** 参照すべきものが無ければ `norms` を省略してよい。**ただし「確認しないで省略」は不可である**
+2. **確認の結果、従うべき原則・アーキテクチャ・ドメイン定義の ID を `norms` に列挙する。** `architecture` の文書は principle を、`process` の文書は principle か architecture を、1 つ以上挙げる。従う上位の文書が見つからないときは、`norms` を空にせず、止まって報告する([frontmatter_policy.md](../standards/frontmatter_policy.md) の「process の `norms` は必須」)
 
 **原則の適用対象は全文書であり、例外は無い。** 確認は「関係しそうな PRIN を抜粋して見る」ではなく、[principles](../../principles/README.md) の全走査である。常時コンテキストに載せておく必要は無いが、作成時には必ず通す。
 
-参照すべきものが無かった場合は、フロントマターにコメントで `# norms: 確認済み（該当なし）` と残す。空白が「無かった」のか「調べていない」のかを、後から読む人が区別できるようにするためである。
+**`architecture` の `norms` も、`process` の `norms` も必須である**(architecture は principles を、process は principles か architecture を参照する。テンプレートを除く。document の test `tests/rule-hierarchy/` が見る)。
 
-**`architecture` の `norms` は必須**(必ず principles を参照する)、**`process` の `norms` は条件付き必須**である。
-
-なお、この作業をサブエージェントに投げる場合は、**オーケストレーターが読むべき文書のパスをプロンプトに明示する**。サブエージェントは CLAUDE.md を読まないため、「全 PRIN を確認せよ」とだけ書いても対象に辿り着けない。
+なお、この作業をサブエージェントに投げる場合は、**オーケストレーターが読むべき文書のパスをプロンプトに明示する**。サブエージェントは AGENTS.md を読まないため、「全 PRIN を確認せよ」とだけ書いても対象に辿り着けない。
 
 ## チェックリスト
 
@@ -115,7 +113,7 @@ README(directory_guide)を作る場合は `docs/template.directory_guide.md` が
 - [ ] ID を採番した(必要な場合)
 - [ ] 解決されたテンプレートに従って本文を作成した
 - [ ] 参照を追加した(`norms` / `decisions` / `definitions`)
-- [ ] `norms` を確認した(architecture は必須、process は条件付き必須)
+- [ ] `norms` を確認した(architecture も process も必須)
 - [ ] ファイル名が `{ID}-{slug}.md` になっている
 - [ ] **`npm run verify` が通る**(M1〜M6 が文書の整合を、M7〜M9 が用語の綴りを見る。M1〜M4・M7 は error、M5・M6・M8・M9 は warning)
 

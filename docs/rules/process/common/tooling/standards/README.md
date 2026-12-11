@@ -18,7 +18,7 @@ scope: common
 | [dependency-patch-policy.md](./dependency-patch-policy.md) | 依存の脆弱性を直す期限(重大度ごと)・push の判断・SBOM をいつ作って保つか。受け入れ表の期限の上限もここ |
 | [template.md](./template.md) | この階層で新規文書を作るときの見出し構成。`検証方法` 節まで含めて4節すべてが必須 |
 
-`scripts-code-quality.md` は CLAUDE.md のルーティング表に「legacy/spec-tools のコードを書く」の正典として載っており、**この枝の実運用の入口は README ではなく配下の文書のほう**である。
+`scripts-code-quality.md` は AGENTS.md のルーティング表に「legacy/spec-tools のコードを書く」の正典として載っており、**この枝の実運用の入口は README ではなく配下の文書のほう**である。
 
 規約が実装から逆に参照されている箇所もある。たとえば `legacy/spec-tools/lib/model/docs/template.ts` の冒頭コメントは「規約: scripts-code-quality.md『I/O と純粋ロジックの分離』」を名指しており、コードを読んだ人がその場から規約へ戻れるようになっている。規約 → 実装コメントの逆参照は、規約が生きているかどうかの実地の目印になる。
 

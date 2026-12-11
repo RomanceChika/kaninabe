@@ -17,7 +17,7 @@ scope: common
 | [term-ledger-writing.md](./term-ledger-writing.md) | 用語の台帳(`docs/specs/terms.md`。`term_ledger`)の書き方。1 語 1 行の宣言と、使わない綴り(`avoid`)を禁じる検査(M7〜M9 / M11) |
 | [template.md](./template.md) | この階層で新規文書を作るときの見出し構成。4節すべてが必須 |
 
-`domain-spec-writing.md` は CLAUDE.md のルーティング表から「ドメイン仕様の追加・変更」の書き方の正として直接名指しされる。この枝は文書3本の小さな箱だが、通行量は多い。
+`domain-spec-writing.md` は AGENTS.md のルーティング表から「ドメイン仕様の追加・変更」の書き方の正として直接名指しされる。この枝は文書3本の小さな箱だが、通行量は多い。
 
 **V1〜V12 は検査の全部ではない。** これはドメイン仕様を見る V 群の範囲であり、`npm run verify` はこのほかに A 群(action_spec と実装・テストのトレース)・Q 群(query_spec)・T 群(data_table)・N 群(notification_spec)・J 群(job_spec)・K 群(config_spec)・S 群(screen_spec)・M 群(文書構造)・G 群(視覚層)・U 群(UX リント)を同時に回している。domain-spec-writing.md が引き受けているのは、そのうち V 群が見る範囲だと理解して読む。
 

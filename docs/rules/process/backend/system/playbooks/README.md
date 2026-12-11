@@ -28,7 +28,7 @@ scope: backend
 | 手順 | 現在どこが担っているか |
 |---|---|
 | Server Action・ルートハンドラの追加 | `.claude/skills/add-operation`(規約の正は [conventions/server-actions.md](../standards/conventions/server-actions.md) / [route-handlers.md](../standards/conventions/route-handlers.md)) |
-| 開発フロー | CLAUDE.md の「変更の流れ」と各スキル冒頭のビルダー×レビュアー体制 |
+| 開発フロー | AGENTS.md の「変更の流れ」と各スキル冒頭のビルダー×レビュアー体制 |
 | 課題の分析と計画 | スキルの設計凍結フェーズ |
 | 課題の実装ループ | スキルの実装フェーズ |
 | 課題解決のワークフロー全体 | スキル 3 本 |

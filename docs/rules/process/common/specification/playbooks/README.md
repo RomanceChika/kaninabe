@@ -18,7 +18,7 @@ scope: common
 | [domain-spec-change.md](./domain-spec-change.md) | ドメイン仕様(`docs/specs/domain/`)の追加・変更の標準手順。編集 → verify ループ → generate → 意味レビュー → 判断の記録 → コミット |
 | [dsl-extension-triage.md](./dsl-extension-triage.md) | 「DSL に書けない」に当たったときの判定手順。迂回パターン集との突合 → 別の見方からの検討 → 2実例ルール → 起票。**拡張候補を起票する前に通す関門**であり、迂回の実例集(追記専用)もここが持つ |
 
-先頭の1本は CLAUDE.md のルーティング表の第一エントリ(「ドメイン仕様の追加・変更」)であり、人間が手で回すときの手順書であると同時に、**Skill が実行する台本**でもある。`.claude/skills/add-operation/SKILL.md` はこの手順をそのまま踏む。台本は既に稼働しているので、手順を変えるときは Skill 側の踏み順とずれないかを確認する。
+先頭の1本は AGENTS.md のルーティング表の第一エントリ(「ドメイン仕様の追加・変更」)であり、人間が手で回すときの手順書であると同時に、**Skill が実行する台本**でもある。`.claude/skills/add-operation/SKILL.md` はこの手順をそのまま踏む。台本は既に稼働しているので、手順を変えるときは Skill 側の踏み順とずれないかを確認する。
 
 ## 参照するもの
 

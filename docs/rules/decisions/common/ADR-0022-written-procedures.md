@@ -213,3 +213,4 @@ accepted (2026-12-04)
 - この ADR は、まだ無い検査の行を enforcement-matrix に足さない(M13・P16・関門の確認は、検査が入る PR で足す)。
 - 生成ブロックの目印(`AUTO-GENERATED`)は HTML の comment の形で、この PR の文書には書かない。人が読む文を playbook の file の外へ生成するので、playbook の file に目印は要らない。
 - 用語: playbook・skill・pin・PR は英語のまま使う。新しい日本語の造語は足さない。
+- 追記(2026-12-11): この repository 自身の入口も、D5 が product に求めるのと同じ形にした。ルーティング表・コマンド・作業の流れは `AGENTS.md` に置き、`CLAUDE.md` は `AGENTS.md` を指すだけである。理由は、入口が 1 つの道具の file にあると、ほかの道具で動く agent が同じ表に着かないからである。

@@ -98,4 +98,4 @@ npm run test:spec-tools # code-examples.ts の切り出し(extractRegion / extra
 
 - [scripts-code-quality.md](./scripts-code-quality.md) — `legacy/spec-tools/` 配下のコード品質規約全般
 - [PRIN-0007 単一の正](../../../../../rules/principles/common/PRIN-0007-single-source-of-truth.md)
-- CLAUDE.md ルーティング表「書き方の例を見たい」
+- AGENTS.md ルーティング表「書き方の例を見たい」

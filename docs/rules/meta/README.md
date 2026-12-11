@@ -57,4 +57,4 @@ rules 全体(principles〜decisions)の説明は [../README.md](../README.md) �
 
 **meta の規範の多くは機械で執行される。** `npm run verify` の M 群がそれで、M1(フロントマター必須項目)・M2(id の一意性と形式)・M3(参照先の実在)・M4(リンク切れ)・M5(テンプレート準拠 H2)・M6(循環参照)が `docs/rules/` と `docs/specs/` の全文書を 1 つの台帳として走査する。M1〜M4 は error、M5・M6 は warning である。**M7〜M9(と台帳の形を見る M11)は用語の台帳を見る別の群**で、規約・設計メモ・ブックの本文を台帳に照らす(書き方と検査は [term-ledger-writing.md](../process/common/specification/standards/term-ledger-writing.md))。**この層の文書を直したら verify を通してから閉じる。**
 
-**作業の入口は CLAUDE.md のルーティング表である。** 「ディレクトリの入口は README ひとつ」はディレクトリ単位の話であり、実際の作業は CLAUDE.md の「やること → 読む文書」の表から直接目的の正典へ飛ぶ。この README は、その先で文書の形に迷ったときに戻ってくる場所である。
+**作業の入口は AGENTS.md のルーティング表である。** 「ディレクトリの入口は README ひとつ」はディレクトリ単位の話であり、実際の作業は AGENTS.md の「やること → 読む文書」の表から直接目的の正典へ飛ぶ。この README は、その先で文書の形に迷ったときに戻ってくる場所である。

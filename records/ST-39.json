@@ -1,0 +1,310 @@
+{
+  "record": 1,
+  "id": "ST-39",
+  "unit": "ST-39",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 19
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 11
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 6
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 3
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "4cae03b829fa73685d9c5d6524e98c5c4c29d389618ebdb1a96c3250a96bf1b4"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 7
+      },
+      "brief": "4cae03b829fa73685d9c5d6524e98c5c4c29d389618ebdb1a96c3250a96bf1b4"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 3
+      },
+      "brief": "28c2280724fca7774cf897abd111d42a7c29cefc800786a1e009f7086005054b"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "48c9431bac8156d66d11a427601b512b2c42f0bcb24152d696412e8444ac4c9b"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "ed92aa86bbe3e4f21e12605ed710aa86f3504d01"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "f816d2520d0c8ca89d493eaa304d1b9879e443b3"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "f9fe1f1e394536be41e64510e90de3efaeafd56d"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "48c9431bac8156d66d11a427601b512b2c42f0bcb24152d696412e8444ac4c9b"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "f437ab4988feaeca217ffe6dde20f33e47161ac07df0063a8c6e9e4a2b8f5769"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "720dc54ca628793ff497142796ae70f5eee12a35"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "c6022bd69b98a373cd901db47069b9d6cbbd2a4611b4c44e31a8fb53f6037d54"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "ab40c250d30628dbff07e238750465e00b8ed433"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "6f5adafd4e1c122d127d1ea55a7880bdff7ae34dca5f163077d42b6784b0b1f9"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "9e21607272555246c4fe926824b239355dcc5e8f"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 2,
+        "brief-gap": 1
+      },
+      "commit": "73b75d0c4d3c4c99f9cf59f30956886639dd6e2c"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "f7a2a06a38b1d834380f41c992b3dea1409703d8",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/97#issuecomment-7614716987"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "f7a2a06a38b1d834380f41c992b3dea1409703d8",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/97#issuecomment-7614719008"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "db9af162f9203034bee83894685c7d499a3795d8787210deb5a3f3dd7f9b021a"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "c1931e27d1535c546c3e6d2d1a124229a13ec88a"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "b58a7935fe8b449095614bbc1f974df8c0b38d28026dcded96e9c17292ceeb7d"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "8d95f044fe6b0e182b80dbcb9024a42ad31b4873"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "b0d56f3dc936b02adcf63bd7223871d5ea2fe44a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "b0d56f3dc936b02adcf63bd7223871d5ea2fe44a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "b0d56f3dc936b02adcf63bd7223871d5ea2fe44a"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "b58a7935fe8b449095614bbc1f974df8c0b38d28026dcded96e9c17292ceeb7d"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "da40532207efd04557c496c0843870e07665b980",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/97#issuecomment-7616138155"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "da40532207efd04557c496c0843870e07665b980",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/97#issuecomment-7616139216"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "e7fe0bec3a621a050f63698108b161033c55897f",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/97#issuecomment-7616821710"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "123d4c3e256567c8746236b71a921f1fa62dfb70",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/97#issuecomment-7617565712"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "a90a818bf2461be986761f1297d8b7a0ad8777fd",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/97#issuecomment-7618336219"
+    }
+  ]
+}

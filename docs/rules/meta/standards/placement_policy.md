@@ -123,6 +123,8 @@ A15 / A19 を全体の阻害にしなかったのは、判定の大半(接地・
 
 **slot の台帳と binding。** playbook・関門・生成器が名指す役と値(slot)の索引は、playbook の台帳の隣の **`docs/rules/process/common/slot-ledger.md`**(`doc_type: process`)の 1 枚が持つ。役・actor・cast・service を結ぶ file は、repository の根の `bindings.yaml`(commit する)である。役に誰が就くかと頼み方は actor の block と cast が持ち、service の block は、公開の前の guard の務めを満たす手段を宣べる。公開しない値と秘密の値は、この file に環境変数の名前だけを書き、値は実行する環境の環境変数から読む。product では product の根に置き、framework の folder の中には置かない。関門・生成器・走査が読む値は、いまの置き場(根と `scripts/` の TSV、`product.md`、git config と環境変数)のままである([ADR-0023](../../decisions/common/ADR-0023-slots-and-bindings.md))。
 
+**指摘の台帳。** review で出た指摘の種類と、それを止める決まりの場所の索引は、同じ場所の **`docs/rules/process/common/finding-ledger.md`**(`doc_type: process`)の 1 枚が持つ。
+
 **ドメイン知識(W)は rules 配下に置かない。** `domain_glossary` / `domain_invariant` / `domain_example` / `domain_design_context` は業務知識であり、規範ではなくプロジェクトの所有物である。住所は `docs/specs/` の隣の **`docs/knowledge/`**(下記)であり、`docs/rules` には置かない。
 
 ## 個別のコーディングルールと例の置き場所

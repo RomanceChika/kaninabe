@@ -1,4 +1,7 @@
+import { matchCommand, usageLines } from "../../shared/src/commands.ts";
+import type { Handlers } from "../../shared/src/commands.ts";
 import { extraArguments, refusedArgument } from "./args.ts";
+import { commands } from "./commands.table.ts";
 import { parsers } from "./parsers/registry.ts";
 import { failureLines, okLine } from "./print.ts";
 import { rows } from "./rows.table.ts";
@@ -32,8 +35,8 @@ const say = (io: Io, lines: readonly string[]): void => {
   io.out(`${lines.join("\n")}\n`);
 };
 
-const listRows = (io: Io, first: string): number => {
-  say(io, [first, ...rows.map((r) => `  ${r.name}`)]);
+const listRows = (io: Io, first: readonly string[]): number => {
+  say(io, [...first, ...rows.map((r) => `  ${r.name}`)]);
   return 2;
 };
 
@@ -123,17 +126,24 @@ const runLocked = async (row: Row, extra: readonly string[], io: Io): Promise<nu
   }
 };
 
-/** The exit code of `quiet <row> [arguments]`: the wrapped command's, 1 for a signal, 2 for what `quiet` itself refuses or cannot do. */
+/** The handlers of `commands`: one per row of the table, a missing or an extra one is a type error. */
+const handlers = (io: Io): Handlers<typeof commands, Promise<number>> => ({
+  "": async ([name, ...rest]) => {
+    const row = rows.find((r) => r.name === name);
+    if (row === undefined) return listRows(io, [`quiet: unknown row ${String(name)}`]);
+    const extra = extraArguments(rest);
+    const refused = refusedArgument(row, extra);
+    if (refused !== undefined) {
+      say(io, [`quiet: ${refused} cannot be changed for ${row.name}`]);
+      return 2;
+    }
+    return runLocked(row, extra, io);
+  },
+});
+
+/** The exit code of `quiet`: the wrapped command's, 1 for a signal, 2 for what `quiet` itself refuses or cannot do. */
 export const main = async (argv: readonly string[], io: Io): Promise<number> => {
-  const [name, ...rest] = argv;
-  if (name === undefined) return listRows(io, "usage: quiet <row> [arguments]");
-  const row = rows.find((r) => r.name === name);
-  if (row === undefined) return listRows(io, `quiet: unknown row ${name}`);
-  const extra = extraArguments(rest);
-  const refused = refusedArgument(row, extra);
-  if (refused !== undefined) {
-    say(io, [`quiet: ${refused} cannot be changed for ${row.name}`]);
-    return 2;
-  }
-  return runLocked(row, extra, io);
+  const matched = matchCommand(commands, argv);
+  if (matched === undefined) return listRows(io, usageLines("quiet", commands));
+  return handlers(io)[matched.row.name](matched.rest);
 };

@@ -1,9 +1,14 @@
+import { matchCommand, usageLines } from "../../shared/src/commands.ts";
+import type { Handlers } from "../../shared/src/commands.ts";
 import { classify, pathTableOf } from "../../shared/src/path-class.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import type { Architecture } from "../../shared/src/schemas.ts";
 import { check } from "./check.ts";
 import type { Snapshot } from "./check.ts";
+import { commands } from "./commands.table.ts";
+import { readme } from "./readme.ts";
 import { sync } from "./sync.ts";
+import { tables } from "./tables.ts";
 
 /** Everything `arch` does to the outside world; the tests pass a fake. */
 export interface Io {
@@ -15,7 +20,6 @@ export interface Io {
   out(line: string): void;
 }
 
-const USAGE = "usage: arch check | arch sync | arch frozen <path>...";
 const TREES = ["compiler/", "packages/", "conformance/"];
 
 const need = (io: Io, path: string): unknown => {
@@ -27,10 +31,10 @@ const need = (io: Io, path: string): unknown => {
 const architectureOf = (io: Io): Architecture =>
   architectureSchema.parse({ tree: need(io, "arch/v3/module-tree.json"), gate: need(io, "arch/v3/gate-data.json") });
 
-const snapshotOf = (io: Io, architecture: Architecture): Snapshot => {
+const snapshotOf = (io: Io, architecture: Architecture, paths: readonly string[]): Snapshot => {
   const table = pathTableOf(architecture);
   const files: Record<string, string> = {};
-  for (const path of io.tracked()) {
+  for (const path of paths) {
     const wanted = TREES.some((t) => path.startsWith(t)) || classify(path, table).class !== "frozen";
     const text = wanted ? io.read(path) : undefined;
     if (text !== undefined) files[path] = text;
@@ -39,14 +43,15 @@ const snapshotOf = (io: Io, architecture: Architecture): Snapshot => {
 };
 
 const runCheck = (io: Io): number => {
-  const findings = check(snapshotOf(io, architectureOf(io)));
+  const paths = io.tracked();
+  const findings = check(snapshotOf(io, architectureOf(io), paths), paths);
   for (const f of findings) io.out(`${f.check} ${f.path}: ${f.message}`);
   io.out(findings.length === 0 ? "arch check: green" : `arch check: ${findings.length} finding(s)`);
   return findings.length === 0 ? 0 : 1;
 };
 
 const runSync = (io: Io): number => {
-  const files = sync(architectureOf(io));
+  const files = { ...sync(architectureOf(io)), "tools/README.md": readme(tables) };
   for (const [path, text] of Object.entries(files)) io.write(path, text);
   io.out(`arch sync: wrote ${Object.keys(files).length} file(s)`);
   return 0;
@@ -61,17 +66,24 @@ const runFrozen = (io: Io, paths: readonly string[]): number => {
   return frozen.length === 0 ? 0 : 1;
 };
 
+/** One handler per row of `commands`: the table and this object cannot differ. */
+const handlersOf = (io: Io): Handlers<typeof commands> => ({
+  check: () => runCheck(io),
+  sync: () => runSync(io),
+  frozen: (paths) => runFrozen(io, paths),
+});
+
 /** The exit code of `arch <command>`: 0 green, 1 findings, 2 could not run. */
 export const main = (args: readonly string[], io: Io): number => {
-  const [command, ...rest] = args;
+  const matched = matchCommand(commands, args);
+  if (matched === undefined) {
+    for (const line of usageLines("arch", commands)) io.out(line);
+    return 2;
+  }
   try {
-    if (command === "check") return runCheck(io);
-    if (command === "sync") return runSync(io);
-    if (command === "frozen") return runFrozen(io, rest);
+    return handlersOf(io)[matched.row.name](matched.rest);
   } catch (error) {
     io.out(`arch: could not run (${error instanceof Error ? error.message : "unknown error"})`);
     return 2;
   }
-  io.out(USAGE);
-  return 2;
 };

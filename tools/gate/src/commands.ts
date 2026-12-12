@@ -15,8 +15,7 @@ import { reviewRecordFindings } from "./review-input.ts";
 import { riderPathsSchema } from "./riders.ts";
 
 /** The four commands that read one input file and answer with findings. */
-export const FINDING_COMMANDS = ["freeze", "pr-scope", "review-record", "basis"] as const;
-export type FindingCommand = (typeof FINDING_COMMANDS)[number];
+export type FindingCommand = "freeze" | "pr-scope" | "review-record" | "basis";
 
 const RIDERS = "arch/v3/rider-paths.json";
 

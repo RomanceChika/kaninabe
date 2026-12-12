@@ -13,7 +13,12 @@ import { notAsStaged, stagedPaths, unstagedLines } from "./staged.ts";
 const LOGS = ".build/logs/pre-commit";
 const MOST_PATHS = 1000;
 const BASIS_LIST = "basis-paths.tsv";
-const SKIPPED = "skipped (test code is staged and no implementation: judged at the implementation commit and before the push)";
+const TEST_FIRST = "skipped (test code is staged and no implementation: judged at the implementation commit and before the push)";
+const TABLE_FIRST = "skipped (a definition table of the tools is staged and no implementation: judged at the commit of the code and before the push)";
+/** The definition tables of the tools (tool-interface.md): the table of the commands of a program of `tools/`, and the table of the tools outside `tools/`. */
+const DEFINITION_TABLES = ["tools/*/src/commands.table.ts", "tools/outside.table.ts"] as const;
+/** The place of the tools that are of the class basis: a row of a key of the root scripts is committed with its key, and that commit is whole, so it is judged. */
+const ROOT_SCRIPTS = "package.json";
 
 const selected = (row: Row, paths: readonly string[]): boolean => row.when === "always" || paths.some((path) => (row.when as readonly string[]).some((glob) => globMatches(glob, path)));
 
@@ -41,13 +46,27 @@ const runRow = (row: Row, paths: readonly string[], hook: Hook): boolean => {
   return results.every(Boolean);
 };
 
+/**
+ * Why the rows `headOnly` are not run on these staged paths, or nothing when they run (tool-interface.md, 止める時点). They run when the commit
+ * stages a path of the class `implementation`, and when it stages a definition table of the tools together with the root `package.json` (a script
+ * key and its row are complete in that commit, whatever else it stages). Otherwise they are skipped when it stages test code, and when it stages a
+ * definition table: a definition that waits for its code is judged at the commit of the code and before the push.
+ */
+export const skipReason = (paths: readonly string[], head: BasisList): string | undefined => {
+  if (paths.some((path) => basisClass(head, path) === "implementation")) return undefined;
+  const table = paths.some((path) => DEFINITION_TABLES.some((glob) => globMatches(glob, path)));
+  if (table && paths.includes(ROOT_SCRIPTS)) return undefined;
+  if (paths.some(isTestPath)) return TEST_FIRST;
+  return table ? TABLE_FIRST : undefined;
+};
+
 /** Steps 5 to 7: the rows that the staged paths select, each printed when it has ended; all of them run even after one is red. */
 const runRows = (chosen: readonly Row[], paths: readonly string[], head: BasisList | undefined, hook: Hook, io: Io): boolean => {
-  const testFirst = head !== undefined && paths.some(isTestPath) && !paths.some((path) => basisClass(head, path) === "implementation");
+  const skip = head === undefined ? undefined : skipReason(paths, head);
   let green = true;
   for (const row of chosen) {
-    if (row.headOnly === true && testFirst) {
-      io.out(`${row.id}: ${SKIPPED}`);
+    if (row.headOnly === true && skip !== undefined) {
+      io.out(`${row.id}: ${skip}`);
       continue;
     }
     const ok = runRow(row, paths, hook);

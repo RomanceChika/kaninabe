@@ -7,7 +7,7 @@ scope: common
 
 # process/common — スコープに閉じないプロセスの入口
 
-backend にも frontend にも属さないプロセス文書の置き場である。**仕様をどう書くか**(specification)と**開発を支えるツールをどう扱うか**(tooling)の2本立てで、そこに全 Skill・playbook が共通で踏む実行ガイドラインが加わる。
+backend にも frontend にも属さないプロセス文書の置き場である。**仕様をどう書くか**(specification)と**開発を支えるツールをどう扱うか**(tooling)の2本立てで、そこに全 Skill・playbook が共通で踏む実行ガイドラインと、スコープに閉じない playbook(playbooks)と、スコープに閉じない作業の standard(standards)が加わる。
 
 ## サブディレクトリ
 
@@ -18,6 +18,7 @@ backend にも frontend にも属さないプロセス文書の置き場であ�
 | [slot-ledger.md](./slot-ledger.md) | slot の台帳。playbook・関門・生成器が名指す役と値と、repository ごとに結ぶ場所の唯一の索引 |
 | [finding-ledger.md](./finding-ledger.md) | 指摘の台帳。review で出た指摘の種類と、それを止める決まりの場所の索引 |
 | [playbooks/](./playbooks/README.md) | スコープに閉じない playbook と、playbook の形の正のテンプレート |
+| [standards/](./standards/README.md) | スコープに閉じない作業の standard。brief の書き方の置き場 |
 | [development-flow.md](./development-flow.md) | 開発の流れ。branch・review・CI の段と起動の条件・merge の条件・release の関門 |
 | [specification/](./specification/README.md) | スコープに閉じない仕様の standards(基準)と playbooks(手順)。ドメイン仕様(`docs/specs/domain/`)の書き方の置き場 |
 | [tooling/](./tooling/README.md) | 開発ツール(検証器・生成器・静的解析)の品質基準・拡張手順・利用ガイドの置き場。内訳は standards / playbooks / guides の3箱 |

@@ -50,7 +50,7 @@ scope: repository
 
 - `system/standards/` の配下に `conventions/`(規約)を置く。
 - `layers/`(層ごとの実装のきまり)は **backend にのみ置く**。frontend には置かない。
-- `common/` は 4 箱に縛られず、必要に応じてサブディレクトリを置く(現状は `specification/` と `tooling/`)。
+- `common/` は 4 箱に縛られず、必要に応じてサブディレクトリを置く(現状は `playbooks/`・`standards/`・`specification/`・`tooling/`)。
 
 **テンプレートは各箱に置く。** `standards/` と `playbooks/`、および `conventions/` と `layers/` にそれぞれ `template.md` を置く。新規文書がどのテンプレートに従うかは解決順「**同階層 → 上**」で決まる([template_policy.md](../meta/standards/template_policy.md))。同階層に `template.md` があればそれを、無ければ 1 つ上へ遡る。
 
@@ -80,6 +80,7 @@ scope: repository
 | [common/](./common/README.md) | スコープに閉じない共通プロセス。`ai_execution_guidelines.md` を持つ | 整備済み |
 | [common/playbook-ledger.md](./common/playbook-ledger.md) | playbook の台帳。事態から従う手順を引く唯一の入口で、path は動かさない | 整備済み |
 | [common/playbooks/](./common/playbooks/README.md) | スコープに閉じない playbook(計画・実装・review・merge・pin・release)。playbook の形の正のテンプレート | 一部整備 |
+| [common/standards/](./common/standards/README.md) | スコープに閉じない作業の standard(`brief-writing.md`) | 一部整備 |
 | [common/specification/](./common/specification/README.md) | スコープに閉じない仕様プロセス | 整備済み |
 | [common/specification/standards/](./common/specification/standards/README.md) | 仕様書のスキーマ・文法・基準(`domain-spec-writing.md`) | 整備済み |
 | [common/specification/playbooks/](./common/specification/playbooks/README.md) | ドメイン仕様を変える手順(`domain-spec-change.md`) | 整備済み |
@@ -132,6 +133,7 @@ process/
 │   ├── ai_execution_guidelines.md
 │   ├── playbook-ledger.md   # playbook の台帳(path は動かさない)
 │   ├── playbooks/
+│   ├── standards/
 │   ├── specification/{standards,playbooks}/
 │   └── tooling/{standards,playbooks,guides}/
 ├── backend/

@@ -1,0 +1,130 @@
+---
+doc_type: process
+scope: common
+norms: [PRIN-0012, PRIN-0013, PRIN-0006, PRIN-0007, ARCH-0002]
+decisions: [ADR-0022, ADR-0026]
+---
+
+# brief の書き方
+
+brief(1 つの unit の変更の指示)の目的と、持つ項目と、確定の条件を定める規約。
+
+## 目的・スコープ
+
+- **目的:** brief が伝えるものを、満たすべき goal と、implementer が持ってよい権限と責任の範囲の 2 つに限る。個別の手順は playbook が持ち、書き方は standard が持つ。brief が手順や file の中身を運ぶと、同じ文を brief と成果物の 2 か所で review することになり、1 文の直しが brief 全体の読み直しになる。
+- **スコープ:** この repository の unit の brief(`docs/handoffs/<unit>.md`)。この standard が `dev` に入る前に書かれた brief は直さない。product の brief の形は、ここでは定めない。
+
+## ルール
+
+### brief の位置づけ
+
+- brief は、1 つの unit の変更の指示である。出典ではない([ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md))。
+- brief は planner が書く。implementer は brief の goal を、brief が与える範囲の中で満たす。手順は playbook の台帳から引き、書き方は standard を読む。reviewer は brief に照らして判定する。
+- **brief は、file の中身を指定しない。** 全文も、置き換える前と後の文も、設計の文の引用も載せない。ルール文書が持つ決まりも写さず、その文書を名指す。
+- brief で file の中身を指定したくなるのは、書き方を決める standard が足りないときである。planner は brief に書き足さず、standard を直す unit を立てる。
+- **例外は、standard を決める段階の unit である。** まだ standard が無いもの(新しいルール文書、tool の interface の型、定義の表)を作る unit では、planner がその文や型を先に書く。書く場所は brief ではなく、commit か、implementer がそのまま commit にする patch である(下の「planner が先に書くもの」)。
+- **穴**とは、brief も、名指された standard も決めておらず、項目 10 の list にも載っていないことである。項目 11 が、この unit ではしないと書いたことは、穴ではない。穴に当たった implementer は、自分で埋めずに止まり、planner に報告する。
+
+### 形
+
+- brief の file は `docs/handoffs/<unit>.md` で、次の骨組みを持つ。題の行、版の段落、行 `Cast:`(あるとき)、行 `Started:`、行 `Kind:`、そのあとに項目 1 から項目 12 を、この見出しのまま、この順で持つ。`## ` で始まる行は、項目の見出しのほかに持たない。
+
+```text
+# Brief <unit>: <変更がすることを 1 行で>
+
+Version <数>.
+
+Cast: <cast の名前>
+
+Started: <YYYY-MM-DDThh:mmZ>
+
+Kind: <kind>
+
+## 1. Goal
+## 2. Base
+## 3. Read
+## 4. Scope
+## 5. Commits
+## 6. Procedure
+## 7. Facts
+## 8. Done when
+## 9. Review points
+## 10. Left to the implementer
+## 11. Not in this unit
+## 12. Stops
+```
+
+- 行 `Cast:` と行 `Started:` の意味は、[development-flow.md](../development-flow.md) の「framework: review の記録の file」の「記録の file。」と、「review」の「数字の出どころ。」が持つ。行 `Kind:` の値は、その unit の記録の file の `kind` と同じ値である(値の範囲は、同じ「記録の file。」が持つ)。
+- 項目の値は、list で書く(項目 4 の `named` だけは表)。文章で書くのは、項目 1 の文だけである。値が無い項目には `none` と書く。command は、そのまま実行できる形で、backquote に挟んで書く。実行する人が補う値は shell の変数で書き(`$BASE` など)、変数の意味を、その値を決める項目か、変数を初めて使う箇所に書く。
+
+### 項目が持つもの
+
+| 項目 | 持つもの | 形 |
+|---|---|---|
+| 1 Goal | merge のあとに成り立つこと。外から確かめられる文で書く | 文の list |
+| 2 Base | 事実を測った `dev` の commit の完全な id(`- dev:`)と、先に `dev` に入っている unit(`- needs:`) | list の 2 項 |
+| 3 Read | この unit で従う standard と仕様の file の path。planner が先に書いたものがあれば、その名前と、それが決めるもの(`given:`) | path の list と、`- given:` の 1 項 |
+| 4 Scope | 触ってよい folder か glob(`- may change:`)、触ってはいけない glob(`- must not change:`)、名指す file の表(`- named:`。列は path、change、why named)。`named` の file は、`must not change` の glob に当たっても変えてよい | list の 3 項と表 |
+| 5 Commits | commit の順と、どの commit にどの class の path が入るか | list |
+| 6 Procedure | implementer が従う、playbook の台帳の行の `situation` の文字列 | list |
+| 7 Facts | base で成り立つべきこと。1 つの事実は `- command:`、`expected:`、`measured:` の 3 つを持つ | list |
+| 8 Done when | 完了の条件。1 つの条件は番号と、`command:`、`expected:`、`fails when:`、`when:`(`planning`、`before the push`、`on the PR` のどれか)を持つ | 番号つきの list |
+| 9 Review points | 機械で確かめられず、reviewer が読んで判定すること | list |
+| 10 Left to the implementer | implementer が決めてよいこと。implementer は、決めたことを PR の本文に書く | list |
+| 11 Not in this unit | この unit がしないこと | list |
+| 12 Stops | implementer が止まって planner に報告する事態 | list |
+
+### 項目の書き方
+
+- **項目 4 は、範囲で書く。** implementer が中身を決める file は、1 つずつ挙げず、触ってよい folder を `may change` に書く。`named` に載せるのは、`given` が変える file の全部と、planner が意図して名指す file で、名指す理由を横に書く。`given` が変更の全部である unit では、`may change` は `none` である。
+- **PR の差分は、項目 4 に収まる。** 差分の path はどれも、`named` に入るか、`may change` に入って `must not change` に入らない。`named` の file は全部、`change` の列のとおりに変わっている(足す、直す、消す)。項目 8 の最初の条件が、これを確かめる。
+- **事実は、command と、期待する出力で書く(項目 7)。** 測った数のうち、ほかの unit の merge で動きうるものは `measured` に書き、実際の base で成り立つべきことを `expected` に書く。
+- **git やほかの外の tool が何をするかの事実は、固定された版で測って書く。** 測っていないことは、事実として書かない。
+- **完了の条件は、command と、期待する結果と、赤になる誤りで書く(項目 8)。** `fails when` には、その条件がどの誤った変更で赤になるかを書く。書くのは、planner が実際に赤になることを確かめた誤りだけである。赤になる誤りを書けない条件は、何も確かめていないので、載せない。`when` には、その条件を確かめられる最初の時点を書く: planner が `given` と brief だけで確かめられる(`planning`)、implementer が最初の push の前の head で確かめる(`before the push`)、PR の上でしか確かめられない(`on the PR`)。`planning` の条件は、implementer も `before the push` の時点で確かめ直す。確かめ直すのは、元の条件が対象にした段階(たとえば、記録の file を足す前の基準の commit)であり、その段階を commit として名指す(command の中か、項目 8 の頭の 1 文で)。push する head の条件は、別の条件として書く。
+- **implementer は、項目 8 の条件ごとに、実行した command と、その出力の要点を、PR の本文に書く。**
+- **決まりを変える unit では、その決まりを述べている文の全部を、同じ変更で揃える。** planner は、探した command を項目 7 に書く。
+- **変える path ごとに、その path を名指す決まりを読む。** ほかの変更と混ぜない path(`basis-paths.tsv`、`.github/**`、走査から外す list など。[development-flow.md](../development-flow.md) の「基準の commit の記録」の「一覧の変更の扱い。」)は、その決まりのとおりに unit を切る。
+- **関門が読む入力ごとに、base の側から読むか head の側から読むかを確かめる。** base の側から読まれる入力の変更に、同じ PR のほかの変更が頼ることはできない。その変更は、先に merge する別の unit にする。
+- **入力を受ける code を作る unit では、失敗したときと、意地の悪い入力のときの振る舞いが、項目 3 の file で決まっていることを確かめる。** 決まっていない振る舞いは、項目 10 に載せるか、項目 11 に書く。
+- **限りの list(`docs/known-gaps.md` に足す項目など)を変える unit では、implementer が測った限りを足してよいかを、項目 10 に書く。**
+- **新しい検査や tool を足す unit では、同じことをする検査や tool がすでに無いことを確かめた command を、項目 7 に書く。** 確かめる場所は、tool の一覧(`tools/README.md`)と、検査の一覧(`tools/checks.table.ts`)と、ルール文書である。
+
+### planner が先に書くもの
+
+- standard を決める段階の unit で planner が先に書く文や型は、項目 3 の `given` が名指す。`given` が名指すのは、planner の commit か、implementer がそのまま基準の commit にする patch である。
+- `given` の中身は、PR の差分として review する。`given` の 1 文を直しても、brief の版は改めない。brief を改めるのは、brief の file の文が変わるときだけである(下の「版と確定」)。
+- reviewer の指摘が `given` の文の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直したものを、implementer が commit する。implementer は、`given` を当てる前に、引き継ぎの報告が持つ `given` の sha256(commit で渡されたときは commit の完全な id)と、手元の `given` を比べ、違えば当てずに止まり、planner に報告する。
+- `given` の patch は、repository の外にある。planner が commit を書ける cast ができるまでの形である([known-gaps.md](../../../../known-gaps.md))。
+
+### 版と確定
+
+- brief の版は、file の sha256 で名指す。版を改めたら、版の段落の数を 1 つ上げる。
+- brief が**確定**するのは、同じ sha256 の版に対して、reviewer-a と reviewer-b の `brief` の round がどちらも clear になったときである。planner が brief を implementer に渡すのは、確定のあとである。round の形は、[development-flow.md](../development-flow.md) の「framework: review の記録の file」の「round。」が持ち、確定のあとで版を改めた brief の PR が merge に要る round は、同じ節の「merge の条件(関門が見るもの)。」が持つ。
+- brief の文と、brief の round を頼む文は公開される。語の一覧を渡した文の走査を通っていない文を、この repository の issue か PR の題、本文、comment として外に出さない。語を見ない走査(一覧を渡さない走査、効く行が 0 本の一覧を渡した走査)は、通ったことにしない。
+- `given` を持つ unit の brief は、planner が `given` と brief を、brief の項目 2 が名指す `dev` の commit に当て、項目 8 の条件のうち `planning` のものを全部確かめてから、確定に進む。brief に書く数は、その実行から写す。
+- 項目 7 の事実は、implementer が作業を始めるときに、実際の base で測り直す。成り立たない事実は、項目 12 の止まる事態である。
+- 確定した brief を改めるのは、brief の file の文が変わるときである。`given` の中身だけが変わるときは、改めない。brief も `given` も変えない指摘には、planner が採否と理由を答える。
+
+## 検証方法
+
+| 確かめること | 手段 |
+|---|---|
+| unit の PR が brief を `docs/handoffs/<unit>.md` に持つこと、その版を名指す reviewer-a の clear な `brief` の round があること、reviewer-b の `brief` の round が [development-flow.md](../development-flow.md) の「merge の条件(関門が見るもの)。」のとおりにあること | 関門の `review-record` の検査(`gate judge`) |
+| brief が基準の commit に積まれていること | 関門の `basis` の検査。path の class は `tools/shared/src/path-class.ts` と `basis-paths.tsv` が持つ |
+| 項目の見出しと順が骨組みのとおりであること、項目が上の表の形を持つこと | review(`brief` の round) |
+| brief が file の中身を載せていないこと | review(`brief` の round) |
+| 行 `Kind:` が、記録の file の `kind` と同じ値であること | review(`full` の round)。機械の検査は無い(brief の形を読む検査が持つ) |
+| PR の差分が項目 4 に収まること | 項目 8 の最初の条件(implementer の実行)と、review(`full` の round) |
+| 項目 8 の command が、書かれた結果を出すこと | implementer の実行と、reviewer-a の `full` の round |
+| 項目 10 が任せたことのほかに、brief も standard も決めていないことを implementer が決めていないこと | review(`full` の round)。PR の本文の、項目 10 について書いた部分と照らす |
+
+- brief の形を読む機械の検査、PR の差分を項目 4 と比べる検査、項目 7 と項目 8 の command を brief から読んで回す tool は、まだ無い([known-gaps.md](../../../../known-gaps.md))。
+
+## 関連ドキュメント
+
+- [PRIN-0012](../../../principles/common/PRIN-0012-follow-written-procedures.md) — 作業は書かれた手順に従う
+- [PRIN-0013](../../../principles/common/PRIN-0013-made-from-a-source.md) — 仕組みの全部を、出典に基づいて作る
+- [ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md) — brief は出典ではない
+- [development-flow.md](../development-flow.md) — review の記録の file、基準の commit、round
+- [finding-ledger.md](../finding-ledger.md) — brief を書くときに行う、指摘の台帳の手順
+- [playbook の台帳](../playbook-ledger.md) — 作業を計画する事態の手順は、ここから引く

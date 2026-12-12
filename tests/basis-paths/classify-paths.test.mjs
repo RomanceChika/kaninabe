@@ -1040,6 +1040,14 @@ describe('classify-paths.sh: this repository (7)', () => {
     assert.equal(cls('conformance/SPEC.md'), 'basis');
     assert.equal(cls('tools/checks.table.ts'), 'basis', 'a table of rows with their plants: data');
     assert.equal(cls('tools/x/package.json'), 'basis');
+    assert.equal(cls('tools/x/src/commands.table.ts'), 'basis', 'the table of the commands of a program: a definition, by the line above the line of tools/*/src/*');
+    assert.equal(cls('tools/x/src/commands.table.test.ts'), 'implementation', 'a name that only starts like the table is source');
+    assert.equal(cls('tools/x/src/sub/commands.table.ts'), 'implementation', 'only a file directly in src/ is the table');
+    assert.equal(cls('tools/x/y/src/commands.table.ts'), 'basis', 'the * of a pattern crosses a slash, as for tools/*/src/*: a program deeper in tools/ has its table too');
+    assert.equal(cls('tools/outside.table.ts'), 'basis');
+    assert.equal(cls('tools/README.md'), 'basis');
+    assert.deepEqual(oracle(readList(listFile), 'tools/outside.table.ts'), { cls: 'basis', matched: true }, 'a line of the list names the file: its class is no fall to unmatched');
+    assert.deepEqual(oracle(readList(listFile), 'tools/README.md'), { cls: 'basis', matched: true }, 'a line of the list names the file: its class is no fall to unmatched');
     assert.equal(cls('compilerx/y/src/a.ts'), 'basis', 'a tree whose name only starts like one is not one');
     assert.equal(cls('docs/compiler/x/src/a.ts'), 'basis', 'a tree of the same name below another directory is not one');
     assert.equal(cls('legacy/tools/x/src/a.ts'), 'basis', 'the same for tools/');

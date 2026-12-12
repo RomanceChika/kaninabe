@@ -1,0 +1,41 @@
+{
+  "record": 1,
+  "id": "ST-47",
+  "unit": "ST-47",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "e47d09d05e1d5904b4a2b95a9a21ee7b459ac67baaff47b1072c9419ce23733a",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/104#issuecomment-7644980664"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "e47d09d05e1d5904b4a2b95a9a21ee7b459ac67baaff47b1072c9419ce23733a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "f32f6610e50ed07b94f31d970d4239d22ee3553c"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "449f8799cf967dd712a8fe3324fecc1a8ec4e10c",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/106#issuecomment-7645462062"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "449f8799cf967dd712a8fe3324fecc1a8ec4e10c",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/106#issuecomment-7645463040"
+    }
+  ]
+}

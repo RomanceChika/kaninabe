@@ -66,7 +66,7 @@ ID の採番とフロントマターの書式は [id_policy.md](../meta/standard
 
 | 探しもの | 見る場所 |
 |---|---|
-| リポジトリ全体の構成・計算基盤の配置 | [system/common/](./system/common/README.md) |
+| リポジトリ全体の構成・計算基盤の配置・仕組み自身の出典の体系 | [system/common/](./system/common/README.md) |
 | `app/` の層構成と依存方向、サーバー側の主要構造 | [system/backend/](./system/backend/README.md) |
 | 層ごとの構造文書 | [system/backend/layers/](./system/backend/layers/README.md) |
 | UI 側のコード構造 | [system/frontend/](./system/frontend/README.md) |

@@ -93,7 +93,7 @@ Kind: <kind>
 
 - standard を決める段階の unit で planner が先に書く文や型は、項目 3 の `given` が名指す。`given` が名指すのは、planner の commit か、implementer がそのまま基準の commit にする patch である。
 - `given` の中身は、PR の差分として review する。`given` の 1 文を直しても、brief の版は改めない。brief を改めるのは、brief の file の文が変わるときだけである(下の「版と確定」)。
-- reviewer の指摘が `given` の文の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直したものを、implementer が commit する。直した `given` は、最初の push の前でも後でも、前の commit を作り直さずに、[development-flow.md](../development-flow.md) の「順番(関門が見るもの)。」が言う、あとから基準を直すときの形で、branch の先に足す。implementer は、`given` を当てる前に、引き継ぎの報告が持つ `given` の sha256(commit で渡されたときは commit の完全な id)と、手元の `given` を比べ、違えば当てずに止まり、planner に報告する。
+- reviewer の指摘が `given` の文の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直したものを、implementer が commit する。直した `given` は、最初の push の前でも後でも、前の commit を作り直さずに、[development-flow.md](../development-flow.md) の「順番(関門が見るもの)。」が言う、あとから基準を直すときの形で、branch の先に足す。直した `given` を足したあとは、項目 8 の `planning` の条件のうち木の中身を見るものを、足した基準の commit で確かめ直す(planner は渡す前に、implementer は積んだあとに)。基準の commit までの path の差分を見る条件は、最初の基準の commit のものとして残り、そのあとの path は、push する head の全部の差分を見る条件が確かめる。brief が基準の commit を 1 つと書いていても、`given` の直しで基準の commit は増える。implementer は、`given` を当てる前に、引き継ぎの報告が持つ `given` の sha256(commit で渡されたときは commit の完全な id)と、手元の `given` を比べ、違えば当てずに止まり、planner に報告する。
 - `given` の patch は、repository の外にある。planner が commit を書ける cast ができるまでの形である([known-gaps.md](../../../../known-gaps.md))。
 
 ### 版と確定

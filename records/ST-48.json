@@ -269,6 +269,15 @@
         "brief-gap": 1
       },
       "commit": "d2e7ab1b6b2691f2b741165a76888e82ec2fff9a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 2
+      },
+      "commit": "386bbee7c704554c2936dd0346da0dd8856f170e"
     }
   ]
 }

@@ -77,7 +77,7 @@ Kind: <kind>
 ### 項目の書き方
 
 - **項目 4 は、範囲で書く。** implementer が中身を決める file は、1 つずつ挙げず、触ってよい folder を `may change` に書く。`named` に載せるのは、`given` が変える file の全部と、planner が意図して名指す file で、名指す理由を横に書く。`given` が変更の全部である unit では、`may change` は `none` である。
-- **PR の差分は、項目 4 に収まる。** 差分の path はどれも、`named` に入るか、`may change` に入って `must not change` に入らない。`named` の file は全部、`change` の列のとおりに変わっている(足す、直す、消す)。項目 8 の最初の条件が、これを確かめる。
+- **PR の差分は、項目 4 に収まる。** 差分の path はどれも、`named` に入るか、`may change` に入って `must not change` に入らない。`named` の file は全部、`change` の列のとおりに変わっている(足す、直す、消す)。項目 8 は、これを確かめる条件を持つ: push する head と最後の head について、base からの全部の差分を項目 4 と比べる条件である。基準の commit までの差分だけを見る条件は、これとは別の条件として書く。
 - **事実は、command と、期待する出力で書く(項目 7)。** 測った数のうち、ほかの unit の merge で動きうるものは `measured` に書き、実際の base で成り立つべきことを `expected` に書く。
 - **git やほかの外の tool が何をするかの事実は、固定された版で測って書く。** 測っていないことは、事実として書かない。
 - **完了の条件は、command と、期待する結果と、赤になる誤りで書く(項目 8)。** `fails when` には、その条件がどの誤った変更で赤になるかを書く。書くのは、planner が実際に赤になることを確かめた誤りだけである。赤になる誤りを書けない条件は、何も確かめていないので、載せない。`when` には、その条件を確かめられる最初の時点を書く: planner が `given` と brief だけで確かめられる(`planning`)、implementer が最初の push の前の head で確かめる(`before the push`)、PR の上でしか確かめられない(`on the PR`)。`planning` の条件は、implementer も `before the push` の時点で確かめ直す。確かめ直すのは、元の条件が対象にした段階(たとえば、記録の file を足す前の基準の commit)であり、その段階を commit として名指す(command の中か、項目 8 の頭の 1 文で)。push する head の条件は、別の条件として書く。
@@ -93,7 +93,7 @@ Kind: <kind>
 
 - standard を決める段階の unit で planner が先に書く文や型は、項目 3 の `given` が名指す。`given` が名指すのは、planner の commit か、implementer がそのまま基準の commit にする patch である。
 - `given` の中身は、PR の差分として review する。`given` の 1 文を直しても、brief の版は改めない。brief を改めるのは、brief の file の文が変わるときだけである(下の「版と確定」)。
-- reviewer の指摘が `given` の文の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直したものを、implementer が commit する。implementer は、`given` を当てる前に、引き継ぎの報告が持つ `given` の sha256(commit で渡されたときは commit の完全な id)と、手元の `given` を比べ、違えば当てずに止まり、planner に報告する。
+- reviewer の指摘が `given` の文の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直したものを、implementer が commit する。直した `given` は、最初の push の前でも後でも、前の commit を作り直さずに、[development-flow.md](../development-flow.md) の「順番(関門が見るもの)。」が言う、あとから基準を直すときの形で、branch の先に足す。implementer は、`given` を当てる前に、引き継ぎの報告が持つ `given` の sha256(commit で渡されたときは commit の完全な id)と、手元の `given` を比べ、違えば当てずに止まり、planner に報告する。
 - `given` の patch は、repository の外にある。planner が commit を書ける cast ができるまでの形である([known-gaps.md](../../../../known-gaps.md))。
 
 ### 版と確定
@@ -114,7 +114,7 @@ Kind: <kind>
 | 項目の見出しと順が骨組みのとおりであること、項目が上の表の形を持つこと | review(`brief` の round) |
 | brief が file の中身を載せていないこと | review(`brief` の round) |
 | 行 `Kind:` が、記録の file の `kind` と同じ値であること | review(`full` の round)。機械の検査は無い(brief の形を読む検査が持つ) |
-| PR の差分が項目 4 に収まること | 項目 8 の最初の条件(implementer の実行)と、review(`full` の round) |
+| PR の差分が項目 4 に収まること | 項目 8 の、push する head と最後の head の全部の差分を見る条件(implementer の実行)と、review(`full` の round) |
 | 項目 8 の command が、書かれた結果を出すこと | implementer の実行と、reviewer-a の `full` の round |
 | 項目 10 が任せたことのほかに、brief も standard も決めていないことを implementer が決めていないこと | review(`full` の round)。PR の本文の、項目 10 について書いた部分と照らす |
 

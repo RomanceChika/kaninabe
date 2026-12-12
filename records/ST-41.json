@@ -89,6 +89,12 @@
         "process": 1
       },
       "commit": "5bbe3f335485cdbe731bce77c9d07e007366b140"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "dcc0a6877c9c7130c2736e74688cf481334dc4bf"
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { repos } from "../collect/__tests__/repo.ts";
 import { pr, tables, writeRequest } from "./judge-repo.ts";
+import { GATE_USAGE } from "./usage.ts";
 
 const argv = process.argv;
 
@@ -20,7 +21,7 @@ describe("cli", () => {
     });
     process.argv = ["node", "cli.ts", "unknown"];
     await import("../cli.ts");
-    expect(lines).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>\n", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>\n"]);
+    expect(lines).toEqual(GATE_USAGE.map((line) => `${line}\n`));
     expect(process.exitCode).toBe(2);
   });
 

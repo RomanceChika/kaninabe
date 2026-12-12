@@ -1,8 +1,13 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
+import { wrongCounts } from "../../../shared/src/__tests__/wrong-counts.ts";
+import { matchCommand } from "../../../shared/src/commands.ts";
+import { commands } from "../commands.table.ts";
 import type { Sys } from "../collect/sys.ts";
 import { main } from "../main.ts";
+import type { Local } from "../local-pass/local.ts";
 import type { Hook } from "../pre-commit/hook.ts";
 import type { Io } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
@@ -45,7 +50,38 @@ describe("gate command line (brief S0-2a, 3)", () => {
   ])("exits 2 with the usage on %s", (_name, args, files) => {
     const f = fake(files);
     expect(main(args, f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"]);
+    expect(f.out).toEqual(GATE_USAGE);
+  });
+
+  // Arguments of the form the handlers ask for (a full commit id first, absolute paths after it) and the three outside interfaces: with them
+  // a handler that is reached does its work (it reads a file or uses an interface), so a usage here comes from the count alone.
+  const wellFormed = (place: number): string => (place === 0 ? "0".repeat(40) : "/x");
+  it.each(wrongCounts(commands, wellFormed))("takes the count of the arguments from the table: exits 2 with the usage on %s, and no handler works", (_name, args) => {
+    const f = fake(tables());
+    const used: string[] = [];
+    const io: Io = {
+      ...f.io,
+      read: (path) => {
+        used.push(`read ${path}`);
+        return f.io.read(path);
+      },
+    };
+    const outside = <T extends object>(name: string): T =>
+      new Proxy<T>({} as T, {
+        get: (_target, key) => {
+          used.push(`${name}.${String(key)}`);
+          return undefined;
+        },
+      });
+    expect(matchCommand(commands, args)).toBeUndefined();
+    expect(main(args, io, outside<Sys>("sys"), outside<Local>("local"), outside<Hook>("hook"))).toBe(2);
+    expect(f.out).toEqual(GATE_USAGE);
+    expect(used).toEqual([]);
+  });
+
+  it("has a case of a wrong count for every command of the table (each takes a bounded count)", () => {
+    const cases = wrongCounts(commands).map(([name]) => name);
+    for (const row of commands) expect(cases.some((name) => name.startsWith(`"${row.name}" with `)), row.name).toBe(true);
   });
 
   it.each([
@@ -164,7 +200,7 @@ describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
   it("prints the usage when it is given no interface of git", () => {
     const f = fake(tables());
     expect(main(["collect", "request.json"], f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"]);
+    expect(f.out).toEqual(GATE_USAGE);
   });
 
   it("exits 2 with one line when the request file is not there", () => {
@@ -174,8 +210,65 @@ describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
   });
 });
 
+describe("gate reaches the handler of a row for a count its row allows, and not for another (ST-44, 4.6)", () => {
+  const recording = (files: Record<string, string>): { readonly io: Io; readonly out: string[]; readonly reads: string[] } => {
+    const f = fake(files);
+    const reads: string[] = [];
+    return {
+      out: f.out,
+      reads,
+      io: {
+        ...f.io,
+        read: (path) => {
+          reads.push(path);
+          return f.io.read(path);
+        },
+      },
+    };
+  };
+  const counting = (): { readonly hook: Hook; readonly calls: string[] } => {
+    const calls: string[] = [];
+    return {
+      calls,
+      hook: {
+        git: () => {
+          calls.push("git");
+          return { kind: "done", status: 0, stdout: Buffer.alloc(0) };
+        },
+        start: () => {
+          calls.push("start");
+          return { kind: "done", status: 0 };
+        },
+      },
+    };
+  };
+
+  it("a command that reads an input: the handler reads it for one argument, and nothing is read for two", () => {
+    const one = recording(withInput(stopper));
+    expect(main(["pr-scope", "in.json"], one.io)).toBe(0);
+    expect(one.reads).toContain("in.json");
+    expect(one.out).toEqual(["gate pr-scope: green"]);
+    const two = recording(withInput(stopper));
+    expect(main(["pr-scope", "in.json", "more"], two.io)).toBe(2);
+    expect(two.reads).toEqual([]);
+    expect(two.out).toEqual(GATE_USAGE);
+  });
+
+  it("a command with an outside interface: the handler calls it for no argument, and it is not called for one", () => {
+    const none = counting();
+    const f = fake(tables());
+    expect(main(["pre-commit"], f.io, undefined, undefined, none.hook)).toBe(0);
+    expect(none.calls).not.toEqual([]);
+    const one = counting();
+    const g = fake(tables());
+    expect(main(["pre-commit", "x"], g.io, undefined, undefined, one.hook)).toBe(2);
+    expect(one.calls).toEqual([]);
+    expect(g.out).toEqual(GATE_USAGE);
+  });
+});
+
 describe("gate pre-commit through main (ST-40, 4.3)", () => {
-  const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"];
+  const USAGE = GATE_USAGE;
   const nothing: Hook = { git: () => ({ kind: "done", status: 0, stdout: Buffer.alloc(0) }), start: () => ({ kind: "done", status: 0 }) };
 
   it("runs the command with the interface of the hook and exits with its code", () => {
@@ -195,7 +288,7 @@ describe("gate pre-commit through main (ST-40, 4.3)", () => {
 });
 
 describe("gate commit-identity through main (ST-41, 4.2)", () => {
-  const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"];
+  const USAGE = GATE_USAGE;
   const ID = "0123456789abcdef0123456789abcdef01234567";
   const failing: Sys = { git: () => ({ kind: "done", status: 128, stdout: Buffer.alloc(0) }) } as unknown as Sys;
 

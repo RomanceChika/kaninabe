@@ -22,6 +22,10 @@ export const checkRows = [
   { id: "generated-drift", summary: "a file `arch sync` writes that differs from what it would write now", red: "root-tsconfig-edited", silent: "tools-tsconfig-edited" },
   { id: "book-table-drift", summary: "the `module-table` block of the book differs from the table printed from the tree", red: "book-cell-edited", silent: "book-prose-edited" },
   { id: "v3-script-direct", summary: "a root script named `v3:*` whose text is not `node tools/quiet/src/cli.ts <its own name>`", red: "v3-test-calls-vitest", silent: "plain-script-edited" },
+  { id: "commands-impl", summary: "a program of `tools/` that is not in the tables of `tools/arch/src/tables.ts`, whose sources import no `commands.table.ts`, or whose table names a command twice (a missing or an extra handler is a type error)", red: "gate-table-unimported", silent: "gate-main-edited" },
+  { id: "tools-readme-drift", summary: "`tools/README.md` differs from what `arch sync` writes from the tables of the tools", red: "readme-row-edited", silent: "tools-notes-added" },
+  { id: "outside-table", summary: "a tool of `scripts/`, `.githooks/`, `bin/` or the root scripts without a row of `tools/outside.table.ts` (or a row without its tool, or a `wraps` that is no program), over all tracked paths", red: "script-without-row", silent: "script-list-added" },
+  { id: "commands-table-missing", summary: "a directory of `tools/` with `src/cli.ts` and no `src/commands.table.ts`", red: "table-removed", silent: "table-edited" },
 ] as const;
 
 export type CheckId = (typeof checkRows)[number]["id"];

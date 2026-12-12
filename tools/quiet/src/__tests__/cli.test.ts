@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { usageLines } from "../../../shared/src/commands.ts";
+import { commands } from "../commands.table.ts";
 
 const argv = process.argv;
 
@@ -23,7 +25,7 @@ describe("cli", () => {
     });
     process.argv = ["node", "cli.ts"];
     await import("../cli.ts");
-    expect(chunks.join("").split("\n")[0]).toBe("usage: quiet <row> [arguments]");
+    expect(chunks.join("").split("\n")[0]).toBe(usageLines("quiet", commands)[0]);
     expect(process.exitCode).toBe(2);
   });
 

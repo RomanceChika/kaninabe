@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { GATE_USAGE } from "../../__tests__/usage.ts";
 import { main } from "../../main.ts";
 import { LOCAL_REASONS } from "../reasons.ts";
 import { capture, localOf, reasonLine, repos } from "./support.ts";
 
 const make = repos();
-const USAGE = [
-  "usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>",
-  "       gate local-pass <run <base>|check <head> <git dir> <work tree>>",
-];
+const USAGE = GATE_USAGE;
 const H = "1".repeat(40);
 
 const attempt = (args: readonly string[], withLocal = true): { code: number; out: string[] } => {
@@ -46,7 +44,7 @@ describe("the command line of gate local-pass (ST-26a, 4.1)", () => {
     expect(r.out).toEqual(USAGE);
     expect(r.code).toBe(2);
   });
-  it("the other commands print both lines too (an unknown command, no file)", () => {
+  it("the other commands print the usage too (an unknown command, no file)", () => {
     expect(attempt(["unknown"]).out).toEqual(USAGE);
     expect(attempt([]).out).toEqual(USAGE);
     expect(attempt(["freeze"]).out).toEqual(USAGE);

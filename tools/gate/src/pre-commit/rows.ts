@@ -1,7 +1,8 @@
 /**
  * One check of the commit hook (ST-40, 4.2): its id, the program with its arguments, and when it is selected. `when` is `always` or a
  * list of globs (the syntax of `glob.ts`): the row is selected when a staged path matches one of them. `headOnly` marks the rows that a
- * test-first basis commit skips (a commit that stages test code and no implementation: it can be red there for the reason "not built yet").
+ * commit without implementation skips: a commit that stages no path of the class `implementation` and stages test code (the test-first commit), or a definition
+ * table of the tools (`tools/<n>/src/commands.table.ts`, `tools/outside.table.ts`) without the root `package.json`: it can be red there for the reason "not built yet".
  */
 export interface Row {
   readonly id: string;
@@ -14,6 +15,12 @@ const CODE = [
   "tools/**", "compiler/**", "packages/**", "conformance/**", "arch/v3/**", "architecture.json", "package.json", "package-lock.json",
   "tsconfig.json", "tsconfig.base.json", "vitest.v3.config.mts", "vitest.v3.aliases.json",
 ] as const;
+/**
+ * The places of the tools outside `tools/` (tool-interface.md). The paths that a row of `outside` names elsewhere need no glob of their own while they lie
+ * under `CODE`; the test of this table reads `outside` and fails when a path of a row selects no `arch` row (the gate does not import `outside`: its copy in a
+ * pull-request run holds `tools/gate` and `tools/shared` only).
+ */
+const OUTSIDE = ["scripts/**", ".githooks/**", "bin/**"] as const;
 const DOCS = ["docs/**", "AGENTS.md", "CLAUDE.md"] as const;
 const ROOT = ["package.json", "package-lock.json"] as const;
 
@@ -31,7 +38,7 @@ export const ROWS: readonly Row[] = [
     when: "always",
   },
   { id: "tree", argv: ["python3", "arch/v3/module-tree-check.py"], when: ["arch/v3/**"] },
-  { id: "arch", argv: ["npm", "run", "v3:arch"], when: CODE, headOnly: true },
+  { id: "arch", argv: ["npm", "run", "v3:arch"], when: [...CODE, ...OUTSIDE], headOnly: true },
   { id: "types", argv: ["npm", "run", "v3:typecheck"], when: CODE, headOnly: true },
   { id: "verify", argv: ["npm", "run", "verify", "--", "--fail-on-unclassified"], when: [...DOCS, ...ROOT] },
   { id: "workflows", argv: ["actionlint", "-no-color", "-shellcheck=", "-pyflakes="], when: [".github/**"] },

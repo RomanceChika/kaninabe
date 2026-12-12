@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { check } from "../check.ts";
-import { greenSnapshot, withFile, withoutFile } from "./fixtures.ts";
+import { checkAll, greenSnapshot, withFile, withoutFile } from "./fixtures.ts";
 
 const packageOf = (scripts: Record<string, string> | undefined): string => `${JSON.stringify(scripts === undefined ? { name: "x" } : { name: "x", scripts }, null, 2)}\n`;
 const mine = (scripts: Record<string, string> | undefined) =>
-  check(withFile(greenSnapshot(), "package.json", packageOf(scripts))).filter((f) => f.check === "v3-script-direct");
+  checkAll(withFile(greenSnapshot(), "package.json", packageOf(scripts))).filter((f) => f.check === "v3-script-direct");
 
 describe("check v3-script-direct (brief ST-27, 4.4)", () => {
   it("is silent on the three scripts that call the runner with their own name", () => {
@@ -46,7 +45,7 @@ describe("check v3-script-direct (brief ST-27, 4.4)", () => {
   });
 
   it("is silent when there is no root package.json in the snapshot", () => {
-    expect(check(withoutFile(greenSnapshot(), "package.json"))).toEqual([]);
+    expect(checkAll(withoutFile(greenSnapshot(), "package.json")).filter((f) => f.check === "v3-script-direct")).toEqual([]);
   });
 
   it("is silent when the root package.json has no scripts", () => {

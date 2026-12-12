@@ -68,6 +68,7 @@
 - `npm run verify` — 仕様の意味検証と、仕様 ⇔ テストの追跡。`-- --fail-on-unclassified` を付けると、台帳に載らない警告が 1 件でもあれば exit 1。
 - `npm run generate` — 仕様から文書(図・表・要約)と実装の部品(zod・遷移表・SQL など)を生成する。
 - `npm run generate:check` — 生成物がいまの仕様と一致しているかを見る(自分の製品の根で回す。この木のデモ製品には実装の木が無いので、ここでは回さない)。
+- すべての tool(`tools/` の program と、その外の script・hook など)の一覧と引数と起動される場面は [tools/README.md](tools/README.md)(定義の表から `arch sync` が生成する)。
 - `npm run test:spec-tools` / `typecheck:spec-tools` / `lint:spec-tools` — 検証器・生成器自体のテスト・型・コード規約。
 - `npm run typecheck:framework` / `lint:framework` — 実行時パッケージ・adapter・lint 設定の型とコード規約。
 - 初回は `npm ci` と `npm --prefix legacy/spec-tools ci`(検証器・生成器は自分の lockfile を持つ)。Node.js 24 以上。
@@ -104,7 +105,8 @@
 - 何も stage していない commit(`--allow-empty`、message だけを直す `--amend`): 上の走査だけ。
 - それ以外の commit: frozen の検査と文書の test をいつも回し、stage した path に応じて、`verify`、module の木、arch、型、workflow、script の文の検査、import の fence、framework の型と lint を回します。どの path がどの検査を選ぶかは、表 `tools/gate/src/pre-commit/rows.ts` が持ちます。
 - 検査は work tree を読みます。work tree が stage した中身と同じでなければ、検査の前に止まります(stage していない変更と、追跡していない file は、stage するか退避してから commit します)。この確かめには限りがあります(assume-unchanged や skip-worktree の印を付けた file の変更は見えません。git に追跡している file を尋ねる検査は、repository 自身の index を読みます。`docs/known-gaps.md`)。
-- test の code を stage して、実装を stage していない commit(test を先に書く、基準の commit)では、arch と型を回しません。実装の commit と、push の前の検査が見ます。
+- test の code を stage して、実装を stage していない commit(test を先に書く、基準の commit)では、arch と型を回しません(次の行の、定義の表と根の `package.json` を一緒に stage した commit を除きます)。実装の commit と、push の前の検査が見ます。
+- tool の定義の表(`tools/<program>/src/commands.table.ts` か `tools/outside.table.ts`)を stage して、実装の class の path(`basis-paths.tsv` で見ます)を stage していない commit も、同じに arch と型を回しません。実装を待つ定義(command の行と、`scripts/` の `.sh`・`.mjs`、`.githooks/`、`bin/` の file の行)は、その code より前の commit に積みます。定義の表と一緒に根の `package.json` も stage していれば、test の code を stage していても、検査を回します(script の key の行は、key と同じ commit に積みます)。
 - 結果は検査ごとに 1 行です。赤のときは `.build/logs/pre-commit/` の log を読みます。
 - `--no-verify` で飛ばしません(決まり)。hook は飛ばせるので、拘束するのは CI と PR の required check です。hook は、早く止めるためにあります。
 

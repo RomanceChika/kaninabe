@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { GATE_USAGE } from "./usage.ts";
 import { REASONS } from "../collect/reasons.ts";
 import type { Sys } from "../collect/sys.ts";
 import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, attempt, repos, run } from "../collect/__tests__/repo.ts";
@@ -264,6 +265,6 @@ describe("gate judge through main (brief S0-2b4a, 4.6)", () => {
     const io: Io = { read: () => undefined, out: (l) => lines.push(l) };
     expect(run(["judge", "a.json", "b.json"], io, {} as Sys)).toBe(2);
     expect(main(["judge", "a.json"], io)).toBe(2);
-    expect(lines).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>", "usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"]);
+    expect(lines).toEqual([...GATE_USAGE, ...GATE_USAGE]);
   });
 });

@@ -6,5 +6,5 @@
     "outDir": "../.build/tools",
     "tsBuildInfoFile": "../.build/tools/tsconfig.tsbuildinfo"
   },
-  "include": ["*/src", "checks.table.ts", "__tests__"]
+  "include": ["*/src", "checks.table.ts", "outside.table.ts", "__tests__"]
 }

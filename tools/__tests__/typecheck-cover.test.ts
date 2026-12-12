@@ -14,16 +14,16 @@ const filesUnder = (dir: string): string[] =>
   });
 
 /**
- * The three places the type check of `tools/tsconfig.json` reads: the sources of a tool folder, the table of checks, the tests
- * of the root. A name that starts with a dot is never read by the wildcard of the type check, so it is not covered.
+ * The places the type check of `tools/tsconfig.json` reads: the sources of a tool folder, the two root tables (of checks and of the tools
+ * outside `tools/`), the tests of the root. A name that starts with a dot is never read by the wildcard of the type check, so it is not covered.
  */
 const covered = (file: string): boolean =>
-  !file.split("/").some((part) => part.startsWith(".")) && (file === "checks.table.ts" || file.startsWith("__tests__/") || /^[^/]+\/src\//.test(file));
+  !file.split("/").some((part) => part.startsWith(".")) && (file === "checks.table.ts" || file === "outside.table.ts" || file.startsWith("__tests__/") || /^[^/]+\/src\//.test(file));
 
 describe("the type check covers every tool folder (brief ST-29, 4.6)", () => {
-  it("reads the three places and no folder by name", () => {
+  it("reads the four places and no folder by name", () => {
     const config = JSON.parse(readFileSync(path.join(TOOLS, "tsconfig.json"), "utf8")) as { include: string[] };
-    expect(config.include).toEqual(["*/src", "checks.table.ts", "__tests__"]);
+    expect(config.include).toEqual(["*/src", "checks.table.ts", "outside.table.ts", "__tests__"]);
   });
 
   it("names no exclude and no files list, which would narrow what the include reads", () => {
@@ -38,6 +38,7 @@ describe("the type check covers every tool folder (brief ST-29, 4.6)", () => {
 
   it.each([
     ["checks.table.ts", true],
+    ["outside.table.ts", true],
     ["__tests__/a.test.ts", true],
     ["gate/src/main.ts", true],
     ["gate/src/__tests__/a.test.ts", true],

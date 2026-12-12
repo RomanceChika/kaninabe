@@ -10,6 +10,8 @@ import { finding } from "./finding.ts";
 import type { Finding, Snapshot } from "./finding.ts";
 import { scriptDirect } from "./script-direct.ts";
 import { sync } from "./sync.ts";
+import { tables } from "./tables.ts";
+import { toolFindings } from "./tool-checks.ts";
 
 export type { Finding, Snapshot } from "./finding.ts";
 
@@ -73,8 +75,11 @@ const bookDrift = (files: Snapshot, architecture: Architecture): Finding[] => {
   return same ? [] : [finding("book-table-drift", BOOK, "the module-table block differs from the table printed from the tree")];
 };
 
-/** `arch check` over a snapshot of the tracked files. Findings are sorted by path, then by check. */
-export const check = (files: Snapshot): Finding[] => {
+/**
+ * `arch check` over a snapshot of the tracked files that are not frozen, and over all the tracked paths (the frozen ones too: the tools
+ * outside `tools/` are mostly in frozen trees). Findings are sorted by path, then by check.
+ */
+export const check = (files: Snapshot, paths: readonly string[]): Finding[] => {
   const architecture = architectureOf(files);
   const ctx: Context = { architecture, table: pathTableOf(architecture) };
   const found = [
@@ -84,6 +89,7 @@ export const check = (files: Snapshot): Finding[] => {
     ...generatedDrift(files, architecture),
     ...bookDrift(files, architecture),
     ...scriptDirect(files),
+    ...toolFindings(files, paths, tables),
   ];
   return found.sort((a, b) => a.path.localeCompare(b.path) || a.check.localeCompare(b.check));
 };

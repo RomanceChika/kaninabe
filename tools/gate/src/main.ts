@@ -1,6 +1,10 @@
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import type { Architecture } from "../../shared/src/schemas.ts";
-import { FINDING_COMMANDS, findingsOf, guarded, report } from "./commands.ts";
+import { matchCommand, usageLines } from "../../shared/src/commands.ts";
+import type { Handlers } from "../../shared/src/commands.ts";
+import { findingsOf, guarded, report } from "./commands.ts";
+import type { FindingCommand } from "./commands.ts";
+import { commands } from "./commands.table.ts";
 import { collect } from "./collect/collect.ts";
 import { commitIdentity } from "./commit-identity.ts";
 import type { Sys } from "./collect/sys.ts";
@@ -20,45 +24,46 @@ export interface Io {
   out(line: string): void;
 }
 
-const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"];
-
 const usage = (io: Io): number => {
-  for (const line of USAGE) io.out(line);
+  for (const line of usageLines("gate", commands)) io.out(line);
   return 2;
 };
 
 const SHA = /^[0-9a-f]{40}$/;
 
-/** `gate local-pass run <base>` and `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.1); anything else is the usage. */
-const localPass = (args: readonly string[], io: Io, local: Local | undefined): number => {
-  const [word, first = "", second = "", third = ""] = args;
-  if (local === undefined || !SHA.test(first)) return usage(io);
-  if (word === "run" && args.length === 2) return run(first, ROWS, local, io);
-  const absolute = second.startsWith("/") && third.startsWith("/");
-  return word === "check" && args.length === 4 && absolute ? check(first, second, third, ROWS, local, io) : usage(io);
-};
-
-/** `gate commit-identity <commit>` (ST-41, 4.2): a full id of 40 lower-case hexadecimal digits and the interface of git; anything else is the usage. */
-const identityCommand = (args: readonly string[], io: Io, sys: Sys | undefined): number => {
-  const [, id = ""] = args;
-  return sys !== undefined && args.length === 2 && SHA.test(id) ? commitIdentity(id, sys, io) : usage(io);
-};
-
-/** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3, `pre-commit` the interface of the commit hook (ST-40, 4.4). */
-export const main = (args: readonly string[], io: Io, sys?: Sys, local?: Local, hook?: Hook): number => {
-  const [command, file, ...extra] = args;
-  if (command === "local-pass") return localPass(args.slice(1), io, local);
-  if (command === "commit-identity") return identityCommand(args, io, sys);
-  if (command === "pre-commit") return args.length === 1 && hook !== undefined ? preCommit(hook, io) : usage(io);
-  if (file === undefined || extra.length > 0) return usage(io);
+/** One handler per row of `commands`: the table and this object cannot differ, a missing or an extra handler is a type error. The arguments are as many as the row's `args` allow. */
+const handlersOf = (io: Io, sys: Sys | undefined, local: Local | undefined, hook: Hook | undefined): Handlers<typeof commands> => {
   const architecture = (): Architecture => architectureSchema.parse(jsonOf(io, "architecture.json"));
-  if (command === "collect" && sys !== undefined) {
-    return guarded(io, () => {
-      collect(file, io, sys, architecture);
-      return 0;
-    });
-  }
-  if (command === "judge" && sys !== undefined) return judge(file, io, sys, architecture);
-  const found = FINDING_COMMANDS.find((name) => name === command);
-  return found === undefined ? usage(io) : guarded(io, () => report(found, findingsOf(found, file, io), io));
+  const found =
+    (command: FindingCommand) =>
+    ([file]: readonly string[]): number =>
+      guarded(io, () => report(command, findingsOf(command, String(file), io), io));
+  return {
+    freeze: found("freeze"),
+    "pr-scope": found("pr-scope"),
+    "review-record": found("review-record"),
+    basis: found("basis"),
+    collect: ([file]) =>
+      sys === undefined
+        ? usage(io)
+        : guarded(io, () => {
+            collect(String(file), io, sys, architecture);
+            return 0;
+          }),
+    judge: ([file]) => (sys === undefined ? usage(io) : judge(String(file), io, sys, architecture)),
+    "local-pass run": ([base]) => (local === undefined || !SHA.test(String(base)) ? usage(io) : run(String(base), ROWS, local, io)),
+    "local-pass check": ([head, gitDir, workTree]) => {
+      const absolute = String(gitDir).startsWith("/") && String(workTree).startsWith("/");
+      return local === undefined || !SHA.test(String(head)) || !absolute ? usage(io) : check(String(head), String(gitDir), String(workTree), ROWS, local, io);
+    },
+    "pre-commit": () => (hook === undefined ? usage(io) : preCommit(hook, io)),
+    "commit-identity": ([id]) => (sys === undefined || !SHA.test(String(id)) ? usage(io) : commitIdentity(String(id), sys, io)),
+  };
+};
+
+/** The exit code of `gate <command> ...`: 0 pass, 1 red, 2 could not run or the usage. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3, `pre-commit` the interface of the commit hook (ST-40, 4.4). */
+export const main = (args: readonly string[], io: Io, sys?: Sys, local?: Local, hook?: Hook): number => {
+  const matched = matchCommand(commands, args);
+  if (matched === undefined) return usage(io);
+  return handlersOf(io, sys, local, hook)[matched.row.name](matched.rest);
 };

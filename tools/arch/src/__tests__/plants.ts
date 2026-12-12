@@ -75,4 +75,15 @@ export const plants: Readonly<Record<string, Plant>> = {
   },
   "plain-script-edited": quiet((s) => edit(s, "package.json", withScript("quiet", "npx vitest run"))),
   "book-prose-edited": quiet((s) => edit(s, "arch/v3/interfaces.md", replaceOnce("**Unit rules** (same file)", "**Unit rules** (the same file)"))),
+  "gate-table-unimported": {
+    apply: (s) => edit(s, "tools/gate/src/main.ts", () => "export const main = (): number => 0;\n"),
+    offender: "tools/gate/src",
+  },
+  "gate-main-edited": quiet((s) => edit(s, "tools/gate/src/main.ts", (t) => `${t}// edited\n`)),
+  "readme-row-edited": { apply: (s) => edit(s, "tools/README.md", (t) => t.replace("`arch check`", "`arch verify`")), offender: "tools/README.md" },
+  "tools-notes-added": quiet((s) => withFile(s, "tools/notes.md", "A note beside the list.\n")),
+  "script-without-row": addFile("scripts/new-tool.sh", "echo new\n"),
+  "script-list-added": quiet((s) => withFile(s, "scripts/new-list.tsv", "a\tb\n")),
+  "table-removed": { apply: (s) => withoutFile(s, "tools/quiet/src/commands.table.ts"), offender: "tools/quiet/src/commands.table.ts" },
+  "table-edited": quiet((s) => edit(s, "tools/quiet/src/commands.table.ts", (t) => `${t}// edited\n`)),
 };

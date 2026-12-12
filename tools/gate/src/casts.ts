@@ -1,13 +1,13 @@
 import { isBlock } from "../../shared/src/bindings.ts";
 import type { Bindings } from "../../shared/src/bindings.ts";
-import type { Roles } from "./review-record.ts";
+import type { Role, Roles } from "./review-record.ts";
 
-/** A cast of the bindings: whether it may be chosen, and who takes the three roles (the service and the model of each actor). */
+/** A cast of the bindings: whether it may be chosen, and who takes the four roles (the service and the model of each actor). */
 export type Cast = { readonly state: "active" | "candidate"; readonly roles: Roles };
 
 const ACTOR_OR_SERVICE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LOWER = /^[a-z0-9][a-z0-9.-]*$/;
-const CAST_KEYS = ["state", "implementer", "reviewer_a", "reviewer_b"];
+const CAST_KEYS = ["state", "planner", "implementer", "reviewer_a", "reviewer_b"];
 const WORDS: Readonly<Record<string, readonly string[]>> = {
   guard_scan: ["before", "after"], guard_words: ["before", "after"], guard_refuse: ["before", "after"],
   guard_read: ["confirmed", "declared", "unconfirmed"], guard_texts: ["sender", "none"], git_identity: ["clone", "platform", "unconfirmed"],
@@ -39,7 +39,7 @@ const serviceHolds = (service: Block): boolean => {
 
 /**
  * The cast `name` of the bindings (brief ST-31, 4.4): `"absent"` when there is no block `cast-<name>`, `"malformed"` when
- * any of W1 to W6 fails, otherwise its state and the service and model of its three actors. Reads nothing of the role
+ * any of W1 to W6 fails, otherwise its state and the service and model of its four actors (the planner, the implementer and the two reviewers). Reads nothing of the role
  * blocks, of `request`, `mention` or `name`; throws and prints nothing.
  */
 export const castOf = (bindings: Bindings, name: string): Cast | "absent" | "malformed" => {
@@ -48,22 +48,22 @@ export const castOf = (bindings: Bindings, name: string): Cast | "absent" | "mal
   const cast = blockOf(bindings, key);
   if (cast === undefined) return "malformed";
   const state = cast["state"];
-  const names = [cast["implementer"], cast["reviewer_a"], cast["reviewer_b"]].map((value) => formOf(value, ACTOR_OR_SERVICE));
+  const names = [cast["planner"], cast["implementer"], cast["reviewer_a"], cast["reviewer_b"]].map((value) => formOf(value, ACTOR_OR_SERVICE));
   if (!Object.keys(cast).every((k) => CAST_KEYS.includes(k)) || Object.keys(cast).length !== CAST_KEYS.length) return "malformed";
   if ((state !== "active" && state !== "candidate") || names.includes(undefined)) return "malformed";
   const actors = names.map((actor) => blockOf(bindings, `actor-${actor}`));
   const taken = actors.map((actor) => ({ service: formOf(actor?.["service"], ACTOR_OR_SERVICE), model: formOf(actor?.["model"], LOWER) }));
   if (taken.some((role) => role.service === undefined || role.model === undefined)) return "malformed";
-  const [implementer, reviewerA, reviewerB] = taken as [{ service: string; model: string }, { service: string; model: string }, { service: string; model: string }];
-  const names3 = [implementer.service, reviewerA.service, reviewerB.service];
-  const services = names3.map((service) => blockOf(bindings, `service-${service}`));
+  const [planner, implementer, reviewerA, reviewerB] = taken as [Role, Role, Role, Role];
+  const used = [planner.service, implementer.service, reviewerA.service, reviewerB.service];
+  const services = used.map((service) => blockOf(bindings, `service-${service}`));
   if (services.some((service) => service === undefined || !serviceHolds(service))) return "malformed";
-  const [own] = services as [Block, ...Block[]];
+  const own = services[1] as Block;
   if (state === "active" && (own["git_identity"] === "unconfirmed" || !(own["guard_read"] === "confirmed" || (own["guard_read"] === "declared" && name === "default")))) return "malformed";
   const allowed = allowedDeclared(bindings, name, implementer.service);
-  const declared = names3.filter((service, index) => (services[index] as Block)["guard_read"] === "declared");
+  const declared = used.filter((service, index) => (services[index] as Block)["guard_read"] === "declared");
   if (allowed === undefined || declared.some((service) => service !== allowed)) return "malformed";
-  return { state, roles: { implementer, "reviewer-a": reviewerA, "reviewer-b": reviewerB } };
+  return { state, roles: { planner, implementer, "reviewer-a": reviewerA, "reviewer-b": reviewerB } };
 };
 
 /** W6: the one service where `declared` may stand, the implementer's service of `cast-default`; undefined when that cast cannot be relied on. */

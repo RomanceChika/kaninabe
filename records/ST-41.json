@@ -1,83 +1,94 @@
 {
- "record": 1,
- "id": "ST-41",
- "unit": "ST-41",
- "kind": "stopper",
- "rounds": [
-  {
-   "scope": "brief",
-   "role": "reviewer-a",
-   "verdict": "findings",
-   "causes": {
-    "brief-gap": 11
-   },
-   "brief": "22462d93530af52088ec8f60b2217db886f6c4b6ba8068b9ceb068bf3d16783b"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-a",
-   "verdict": "findings",
-   "causes": {
-    "brief-gap": 5
-   },
-   "brief": "23d3cda33a8a4b0495673900e0e253d29f4c4a070acd059fee1129a54831ee8a"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-b",
-   "verdict": "findings",
-   "causes": {
-    "brief-gap": 2
-   },
-   "brief": "23d3cda33a8a4b0495673900e0e253d29f4c4a070acd059fee1129a54831ee8a"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-a",
-   "verdict": "findings",
-   "causes": {
-    "brief-gap": 3
-   },
-   "brief": "bc085f1ad10d8ba3ce48ce059b82885420180f0e3ad2765b75dc1bfb5ae40f51"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-a",
-   "verdict": "findings",
-   "causes": {
-    "brief-gap": 2
-   },
-   "brief": "62fb0b36fb4f1ea3388eb8e784abb6ae52a50462d5d310f88e8baec7d6531fc9"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-b",
-   "verdict": "clear",
-   "brief": "62fb0b36fb4f1ea3388eb8e784abb6ae52a50462d5d310f88e8baec7d6531fc9"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-b",
-   "verdict": "findings",
-   "causes": {
-    "brief-gap": 1
-   },
-   "brief": "da04f1696fd4bf86bb4a5b0b42f9858b3f043e32e10ebd7d0c31835659ad28bb"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-b",
-   "verdict": "clear",
-   "brief": "b99bd4637599780731a5d7384a3a2c0764611aa48cb50850dd88c5e26346fa95"
-  },
-  {
-   "scope": "brief",
-   "role": "reviewer-a",
-   "verdict": "findings",
-   "causes": {
-    "brief-gap": 4
-   },
-   "brief": "b99bd4637599780731a5d7384a3a2c0764611aa48cb50850dd88c5e26346fa95"
-  }
- ]
+  "record": 1,
+  "id": "ST-41",
+  "unit": "ST-41",
+  "kind": "stopper",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 11
+      },
+      "brief": "22462d93530af52088ec8f60b2217db886f6c4b6ba8068b9ceb068bf3d16783b"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 5
+      },
+      "brief": "23d3cda33a8a4b0495673900e0e253d29f4c4a070acd059fee1129a54831ee8a"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "23d3cda33a8a4b0495673900e0e253d29f4c4a070acd059fee1129a54831ee8a"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 3
+      },
+      "brief": "bc085f1ad10d8ba3ce48ce059b82885420180f0e3ad2765b75dc1bfb5ae40f51"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "62fb0b36fb4f1ea3388eb8e784abb6ae52a50462d5d310f88e8baec7d6531fc9"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "62fb0b36fb4f1ea3388eb8e784abb6ae52a50462d5d310f88e8baec7d6531fc9"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "da04f1696fd4bf86bb4a5b0b42f9858b3f043e32e10ebd7d0c31835659ad28bb"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "b99bd4637599780731a5d7384a3a2c0764611aa48cb50850dd88c5e26346fa95"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "b99bd4637599780731a5d7384a3a2c0764611aa48cb50850dd88c5e26346fa95"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 3,
+        "brief-gap": 1,
+        "process": 1
+      },
+      "commit": "5bbe3f335485cdbe731bce77c9d07e007366b140"
+    }
+  ]
 }

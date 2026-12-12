@@ -293,6 +293,26 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "bfbef7c9b4fe707133e9bcf5d7ef49ae1039b50f"
+    },
+    {
+      "scope": "diff",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "rule-undecided": 1
+      },
+      "commit": "bfbf55bbf600d0f072c4a58812d96530e5e5a26b",
+      "since": "90d3608580cc7940b42a326a21b942aa01ffe3b7"
+    },
+    {
+      "scope": "diff",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "rule-undecided": 1
+      },
+      "commit": "a825ed728d7f3e56d7d61890f8d3bce992247ffa",
+      "since": "90d3608580cc7940b42a326a21b942aa01ffe3b7"
     }
   ]
 }

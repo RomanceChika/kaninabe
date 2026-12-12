@@ -309,7 +309,7 @@ describe("gate local-pass check: what is not kept is green although review-recor
     "reviewer-a": { service: "s", model: "m" },
     "reviewer-b": { service: "s", model: "m" },
   };
-  /** The rule ids of `gate review-record` on the facts of this PR (the identity of the PR that the answer links of the fixtures name, and the same service and model for all three roles added). */
+  /** The rule ids of `gate review-record` on the facts of this PR (the identity of the PR that the answer links of the fixtures name, and the same service and model for all four roles added). */
   const reviewRed = (repo: Repo, base: string, head: string): string[] => {
     const sys = localOf(repo).sys;
     const made = chainFactsOf(sys, { base, head }, history(sys, base, head));
@@ -330,7 +330,7 @@ describe("gate local-pass check: what is not kept is green although review-recor
     greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]));
   it("answer: an answer of another repository", () =>
     greenButRed("answer", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), rd("full", "reviewer-b", { commit: pr.c2, answer: "https://github.com/other/name/pull/80#issuecomment-10" })]));
-  it("binding-model: the three roles on one model (the casts are not read by check)", () => {
+  it("binding-model: the four roles on one model (the casts are not read by check)", () => {
     const { repo, pr, head } = flow();
     expect(reviewRed(repo, pr.base, head)).toContain("binding-model");
     expect(repo.git("show", `${head}:bindings.yaml`)).not.toContain("cast-");

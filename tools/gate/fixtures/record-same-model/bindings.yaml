@@ -1,7 +1,7 @@
 actor-four:
   name: "four"
   service: "service-one"
-  model: "model-one"
+  model: "model-four"
   request: "session"
 actor-one:
   name: "one"

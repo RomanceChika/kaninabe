@@ -72,6 +72,19 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "d64dc399f9f88494d2657d2e989e78864a587f62"
+    },
+    {
+      "scope": "diff",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "3169d99e1d66de9c281406b85d51d24f547b297e",
+      "since": "b19c325fc75a6d031b2c6f488e4384cb54c72fbb"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "3169d99e1d66de9c281406b85d51d24f547b297e"
     }
   ]
 }

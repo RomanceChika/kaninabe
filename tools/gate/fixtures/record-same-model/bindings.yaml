@@ -1,3 +1,8 @@
+actor-four:
+  name: "four"
+  service: "service-one"
+  model: "model-one"
+  request: "session"
 actor-one:
   name: "one"
   service: "service-one"
@@ -15,6 +20,7 @@ actor-three:
   request: "cli"
 cast-default:
   state: "active"
+  planner: "four"
   implementer: "one"
   reviewer_a: "two"
   reviewer_b: "three"

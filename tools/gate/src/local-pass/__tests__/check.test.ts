@@ -304,6 +304,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
 
 describe("gate local-pass check: what is not kept is green although review-record would be red", () => {
   const SAME = {
+    planner: { service: "s", model: "m" },
     implementer: { service: "s", model: "m" },
     "reviewer-a": { service: "s", model: "m" },
     "reviewer-b": { service: "s", model: "m" },

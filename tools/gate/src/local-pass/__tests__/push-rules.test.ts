@@ -12,12 +12,14 @@ import type { Raw } from "../../__tests__/support.ts";
 const FIXTURES = new URL("../../../fixtures/", import.meta.url);
 
 const GOOD: Roles = {
+  planner: { service: "service-one", model: "model-four" },
   implementer: { service: "service-one", model: "model-one" },
   "reviewer-a": { service: "service-one", model: "model-two" },
   "reviewer-b": { service: "service-two", model: "model-three" },
 };
 /** Roles that make `binding-model` and `binding-service` red. */
 const SAME: Roles = {
+  planner: { service: "service-one", model: "model-one" },
   implementer: { service: "service-one", model: "model-one" },
   "reviewer-a": { service: "service-one", model: "model-one" },
   "reviewer-b": { service: "service-one", model: "model-one" },

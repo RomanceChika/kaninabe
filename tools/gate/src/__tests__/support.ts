@@ -188,7 +188,7 @@ export const clearSteps = (at = 3): Step[] => {
 };
 
 /** A service block that passes the gate's reading (W3 to W6 of brief ST-31) with the reader's model confirmed. */
-const serviceBlock = (name: string, app: string): string[] => [
+export const serviceBlock = (name: string, app: string): string[] => [
   `service-${name}:`,
   '  guard_scan: "before"',
   '  guard_words: "before"',
@@ -206,12 +206,19 @@ const serviceBlock = (name: string, app: string): string[] => [
 
 /** The `bindings.yaml` that every review-record case reads unless it brings its own: the default cast takes three actors on three models, the external reviewer on another service. */
 export const STANDARD_BINDINGS = [
+  "planner:",
+  "  writes: true",
   "implementer:",
   "  writes: true",
   "reviewer-a:",
   "  writes: false",
   "reviewer-b:",
   "  writes: false",
+  "actor-four:",
+  '  name: "four"',
+  '  service: "service-one"',
+  '  model: "model-four"',
+  '  request: "session"',
   "actor-one:",
   '  name: "one"',
   '  service: "service-one"',
@@ -229,6 +236,7 @@ export const STANDARD_BINDINGS = [
   '  request: "cli"',
   "cast-default:",
   '  state: "active"',
+  '  planner: "four"',
   '  implementer: "one"',
   '  reviewer_a: "two"',
   '  reviewer_b: "three"',
@@ -243,6 +251,7 @@ export interface CastSpec {
   readonly name: string;
   readonly state: "active" | "candidate";
   readonly roles: {
+    readonly planner: { readonly service: string; readonly model: string };
     readonly implementer: { readonly service: string; readonly model: string };
     readonly "reviewer-a": { readonly service: string; readonly model: string };
     readonly "reviewer-b": { readonly service: string; readonly model: string };
@@ -250,7 +259,7 @@ export interface CastSpec {
 }
 
 /**
- * A well-formed `bindings.yaml` text for the given casts: per cast three actor blocks (one per role), the cast block, and one
+ * A well-formed `bindings.yaml` text for the given casts: per cast four actor blocks (one per role), the cast block, and one
  * well-formed service block for each service named. The gate reads none of the role blocks, so they are left out.
  */
 export const castsText = (casts: readonly CastSpec[]): string => {
@@ -258,7 +267,7 @@ export const castsText = (casts: readonly CastSpec[]): string => {
   const actorKey = (cast: CastSpec, role: string): string => `${cast.name}-${role}`;
   return [
     ...casts.flatMap((cast) =>
-      (["implementer", "reviewer-a", "reviewer-b"] as const).flatMap((role) => [
+      (["planner", "implementer", "reviewer-a", "reviewer-b"] as const).flatMap((role) => [
         `actor-${actorKey(cast, role)}:`,
         `  name: "${actorKey(cast, role)}"`,
         `  service: "${cast.roles[role].service}"`,
@@ -269,6 +278,7 @@ export const castsText = (casts: readonly CastSpec[]): string => {
     ...casts.flatMap((cast) => [
       `cast-${cast.name}:`,
       `  state: "${cast.state}"`,
+      `  planner: "${actorKey(cast, "planner")}"`,
       `  implementer: "${actorKey(cast, "implementer")}"`,
       `  reviewer_a: "${actorKey(cast, "reviewer-a")}"`,
       `  reviewer_b: "${actorKey(cast, "reviewer-b")}"`,

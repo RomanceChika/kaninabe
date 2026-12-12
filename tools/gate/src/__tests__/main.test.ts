@@ -193,3 +193,33 @@ describe("gate pre-commit through main (ST-40, 4.3)", () => {
     expect(withoutHook.out).toEqual(USAGE);
   });
 });
+
+describe("gate commit-identity through main (ST-41, 4.2)", () => {
+  const USAGE = ["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"];
+  const ID = "0123456789abcdef0123456789abcdef01234567";
+  const failing: Sys = { git: () => ({ kind: "done", status: 128, stdout: Buffer.alloc(0) }) } as unknown as Sys;
+
+  it.each([
+    ["no id", ["commit-identity"]],
+    ["a further argument", ["commit-identity", ID, "x"]],
+    ["a name that is not an id", ["commit-identity", "HEAD"]],
+    ["an id in upper case", ["commit-identity", ID.toUpperCase()]],
+    ["an id of 39 digits", ["commit-identity", ID.slice(1)]],
+  ])("prints the usage and exits 2 for %s", (_name, args) => {
+    const f = fake(tables());
+    expect(main(args, f.io, failing)).toBe(2);
+    expect(f.out).toEqual(USAGE);
+  });
+
+  it("prints the usage when it is given no interface of git", () => {
+    const f = fake(tables());
+    expect(main(["commit-identity", ID], f.io)).toBe(2);
+    expect(f.out).toEqual(USAGE);
+  });
+
+  it("reaches the command for a valid call (here git fails, so it could not run)", () => {
+    const f = fake(tables());
+    expect(main(["commit-identity", ID], f.io, failing)).toBe(2);
+    expect(f.out).toEqual(["gate: could not run (git could not be read)"]);
+  });
+});

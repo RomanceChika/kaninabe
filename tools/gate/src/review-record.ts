@@ -189,7 +189,7 @@ const castRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
 };
 
 /** The finding of the rule `commit-identity` for one commit: the first line of the table of brief ST-33, 4.5 that applies. */
-const identityMessage = (commit: ChainFacts["commits"][number], identity: Identity): string | undefined => {
+export const identityMessage = (commit: ChainFacts["commits"][number], identity: Identity): string | undefined => {
   if (commit.form === "other") return "the commit object is not in the plain form";
   if (commit.author.name !== identity.author.name || commit.author.email !== identity.author.email) return "the author is not the identity of the bindings";
   if (commit.committer.name !== identity.committer.name || commit.committer.email !== identity.committer.email) return "the committer is not the identity of the bindings";

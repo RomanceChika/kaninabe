@@ -107,6 +107,10 @@
 - 結果は検査ごとに 1 行です。赤のときは `.build/logs/pre-commit/` の log を読みます。
 - `--no-verify` で飛ばしません(決まり)。hook は飛ばせるので、拘束するのは CI と PR の required check です。hook は、早く止めるためにあります。
 
+message を書き終えたあとは、もう 1 つの hook `.githooks/commit-msg` が、これから作られる commit を、どの ref も指さない object として組み立てます(stage した木、親は `HEAD`、message、git が使う author と committer)。その 1 つの commit に、次の 2 つを回します。(1) 語の一覧による走査と一般の走査(メールアドレスの形、手元の path、attribution の行など。`scripts/scan-public.sh`)。その commit の木の file 全部と、message と、author と committer を見ます。語の一覧と owner の教え方は、下の「push の前の関門」と同じで、一覧が無い・空・読めない・効く行が 0 本のときは、commit を通さずに止まります。(2) commit の形と identity と、message の行頭の key の検査(`node tools/gate/src/cli.ts commit-identity`)。stage した `bindings.yaml` の block `identity` で見ます。どちらも、push のときに初めて見つかると commit を作り直すことになるので、commit の段階で止めます。
+
+git は、`git cherry-pick` と `git revert` が自分で作る commit(衝突で止まり、`--continue` か `git commit` で終えるものは、hook が見ます)と、rebase が積み直す commit(`reword` で message を書き直すものを除く。`squash` は含む)では、この hook を呼びません。message の file が、git が `git commit -v` で diff の前に置く行(`>8` の印の行)を持つときは、その行より後ろを見ません(`-m` や `-F` の message がその行を持つと、git は後ろを残すことがあります。そこは push の前の検査が見ます)。editor で message を書くときは、git があとで除く comment の行も走査に入ります(広く見る側です)。push の前の検査と CI は、これまでどおり本物の commit を見ます(`docs/known-gaps.md`)。
+
 ## push の前の関門(public)
 
 **対応する環境**: `scripts/setup-dev-env.sh` が入れる道具(gitleaks と actionlint の固定版)は **linux x64 だけ**です。git は **2.40 以上**が要ります(走査が tree の属性を読まないために `--attr-source` を使います。古い git では走査が止まります)。ほかの OS・CPU では、setup は止まります。**最初の push の前に**、固定の版の gitleaks と actionlint を手で入れ、`core.hooksPath` を `.githooks` にします。

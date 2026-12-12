@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { parseBasisPaths } from "../../../shared/src/basis-paths.ts";
 import type { Io } from "../main.ts";
@@ -355,7 +356,7 @@ describe("gate basis on the command line (brief S0-2b2, 4.3)", () => {
   it("gives the usage line of the commands for a command outside them", () => {
     const f = fake(inFiles(GOOD));
     expect(main(["merge", "in.json"], f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"]);
+    expect(f.out).toEqual(GATE_USAGE);
   });
 
   it("does not need the facts of the PR to hold a bindings.yaml: the command reads none", () => {

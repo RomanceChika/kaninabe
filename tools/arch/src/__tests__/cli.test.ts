@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { usageLines } from "../../../shared/src/commands.ts";
+import { commands } from "../commands.table.ts";
 
 const argv = process.argv;
 
@@ -18,7 +20,7 @@ describe("cli", () => {
     });
     process.argv = ["node", "cli.ts", "unknown"];
     await import("../cli.ts");
-    expect(lines).toEqual(["usage: arch check | arch sync | arch frozen <path>...\n"]);
+    expect(lines).toEqual(usageLines("arch", commands).map((line) => `${line}\n`));
     expect(process.exitCode).toBe(2);
   });
 });

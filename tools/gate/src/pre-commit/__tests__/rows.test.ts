@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readRootJson } from "../../../../shared/src/__tests__/read-root.ts";
 import { globMatches } from "../../glob.ts";
+import { outside } from "../../../../outside.table.ts";
 import { NONE, ROWS } from "../rows.ts";
 import type { Row } from "../rows.ts";
 
@@ -44,9 +45,14 @@ describe("the table of the commit hook (ST-40, 4.2)", () => {
     ["package-lock.json", ["frozen", "documents", "arch", "types", "verify", "fence", "framework-types", "framework-lint"]],
     ["legacy/x.ts", ["frozen", "documents"]],
     ["framework/x.ts", ["frozen", "documents"]],
-    [".githooks/pre-push", ["frozen", "documents", "script-text"]],
+    [".githooks/pre-push", ["frozen", "documents", "arch", "script-text"]],
+    ["scripts/push-gate.sh", ["frozen", "documents", "arch", "script-text", "fence"]],
+    ["bin/kaninabe.mjs", ["frozen", "documents", "arch"]],
+    ["arch/v3/module-tree-check.py", ["frozen", "documents", "tree", "arch", "types"]],
+    ["tools/outside.table.ts", ["frozen", "documents", "arch", "types"]],
+    ["tools/README.md", ["frozen", "documents", "arch", "types"]],
     [".github/workflows/ci.yml", ["frozen", "documents", "workflows", "workflow-table"]],
-    ["scripts/privileged-workflows.tsv", ["frozen", "documents", "workflow-table", "script-text", "fence"]],
+    ["scripts/privileged-workflows.tsv", ["frozen", "documents", "arch", "workflow-table", "script-text", "fence"]],
     ["tests/push-gate/no-pipes.test.mjs", ["frozen", "documents", "workflow-table", "script-text", "fence"]],
     ["records/ST-1.json", ["frozen", "documents"]],
     ["AGENTS.md", ["frozen", "documents", "verify"]],
@@ -54,6 +60,12 @@ describe("the table of the commit hook (ST-40, 4.2)", () => {
     ["labs/x/y.ts", ["frozen", "documents"]],
   ])("%s selects %j", (path, ids) => {
     expect(chosen(path)).toEqual(ids);
+  });
+
+  it("the arch row is selected by every path that a row of `outside` names, and by the places of the four tool kinds and the root package.json (tool-interface.md)", () => {
+    const keys = Object.keys((readRootJson("package.json") as { scripts: Record<string, string> }).scripts);
+    for (const row of outside.filter((r) => !keys.includes(r.name))) expect(chosen(row.name), row.name).toContain("arch");
+    for (const path of ["scripts/x.sh", ".githooks/x", "bin/x.mjs", "tools/x/src/a.ts", "package.json"]) expect(chosen(path), path).toContain("arch");
   });
 
   it("the globs of NONE select no row besides the two that always run", () => {

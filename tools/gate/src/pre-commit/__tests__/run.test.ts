@@ -146,7 +146,7 @@ describe("step 6: which rows the staged paths select, and the test-first basis c
     [["arch/v3/x.json"], ["frozen", "documents", "tree", "arch", "types"]],
     [["package.json"], ["frozen", "documents", "arch", "types", "verify", "fence", "framework-types", "framework-lint"]],
     [["legacy/x.ts", "framework/x.ts"], ["frozen", "documents"]],
-    [[".githooks/pre-push"], ["frozen", "documents", "script-text"]],
+    [[".githooks/pre-push"], ["frozen", "documents", "arch", "script-text"]],
     [[".github/workflows/ci.yml"], ["frozen", "documents", "workflows", "workflow-table"]],
   ])("%j selects %j", (staged, expected) => {
     expect(ids(...staged)).toEqual(expected);
@@ -156,6 +156,46 @@ describe("step 6: which rows the staged paths select, and the test-first basis c
     const skip = "skipped (test code is staged and no implementation: judged at the implementation commit and before the push)";
     expect(r.out).toEqual(["frozen: green", "documents: green", `arch: ${skip}`, `types: ${skip}`, "gate pre-commit: green"]);
     expect(r.fake.ids()).toEqual(["frozen", "documents"]);
+  });
+  const TABLE = "tools/gate/src/commands.table.ts";
+  const OUTSIDE = "tools/outside.table.ts";
+  const TEST = "tools/gate/src/__tests__/a.test.ts";
+  const TABLE_SKIP = "skipped (a definition table of the tools is staged and no implementation: judged at the commit of the code and before the push)";
+  const TEST_SKIP = "skipped (test code is staged and no implementation: judged at the implementation commit and before the push)";
+  it.each([
+    ["only commands.table.ts", [TABLE], TABLE_SKIP],
+    ["commands.table.ts and a README of tools", [TABLE, "tools/README.md"], TABLE_SKIP],
+    ["commands.table.ts and a test file", [TABLE, TEST], TEST_SKIP],
+    ["commands.table.ts and the code of a program of tools", [TABLE, "tools/gate/src/main.ts"], undefined],
+    ["commands.table.ts and tools/outside.table.ts", [TABLE, OUTSIDE], TABLE_SKIP],
+    ["commands.table.ts and a script", [TABLE, "scripts/x.sh"], undefined],
+    ["commands.table.ts and a data file under scripts", [TABLE, "scripts/x.tsv"], TABLE_SKIP],
+    ["commands.table.ts and a hook", [TABLE, ".githooks/pre-commit"], undefined],
+    ["commands.table.ts and bin", [TABLE, "bin/x"], undefined],
+    ["commands.table.ts and the root package.json", [TABLE, "package.json"], undefined],
+    ["tools/outside.table.ts alone", [OUTSIDE], TABLE_SKIP],
+    ["tools/outside.table.ts and the root package.json", [OUTSIDE, "package.json"], undefined],
+    ["commands.table.ts, the root package.json and a test file", [TABLE, "package.json", TEST], undefined],
+    ["tools/outside.table.ts, the root package.json and a test file", [OUTSIDE, "package.json", TEST], undefined],
+    ["the root package.json and a test file", ["package.json", TEST], TEST_SKIP],
+    ["tools/outside.table.ts and a test file", [OUTSIDE, TEST], TEST_SKIP],
+    ["test code alone (the test-first commit, unchanged)", [TEST], TEST_SKIP],
+    ["test code and the code of a tool", [TEST, "tools/gate/src/main.ts"], undefined],
+    ["a table that is not under src of a program", ["tools/commands.table.ts"], undefined],
+    ["the root package.json alone", ["package.json"], undefined],
+  ])("%s: the rows arch and types are %s", (_name, staged, skip) => {
+    const r = go(clean(...staged), {}, { "basis-paths.tsv": BASIS });
+    if (skip === undefined) {
+      expect(r.fake.ids()).toContain("arch");
+      expect(r.fake.ids()).toContain("types");
+      expect(r.out.filter((line) => line.includes("skipped"))).toEqual([]);
+    }
+    else {
+      expect(r.out).toContain(`arch: ${skip}`);
+      expect(r.out).toContain(`types: ${skip}`);
+      expect(r.fake.ids()).not.toContain("arch");
+      expect(r.fake.ids()).not.toContain("types");
+    }
   });
   it("test code with an implementation path runs both", () => {
     expect(ids("tools/gate/src/pre-commit/__tests__/a.test.ts", "tools/gate/src/pre-commit/a.ts")).toEqual(["frozen", "documents", "arch", "types"]);

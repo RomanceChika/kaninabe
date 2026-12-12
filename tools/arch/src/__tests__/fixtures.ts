@@ -1,8 +1,11 @@
 import { readRoot as root, readRootJson } from "../../../shared/src/__tests__/read-root.ts";
 import { architectureSchema } from "../../../shared/src/schemas.ts";
 import type { Architecture } from "../../../shared/src/schemas.ts";
+import { readme } from "../readme.ts";
 import { sync } from "../sync.ts";
-import type { Snapshot } from "../check.ts";
+import { tables } from "../tables.ts";
+import { check } from "../check.ts";
+import type { Finding, Snapshot } from "../check.ts";
 
 export const architecture: Architecture = architectureSchema.parse({
   tree: readRootJson("arch/v3/module-tree.json"),
@@ -19,23 +22,32 @@ const shellFiles = (): Record<string, string> => {
   return files;
 };
 
-/** The root package.json of a correct tree: the scripts the check `v3-script-direct` reads (brief ST-27, 4.4). */
-const rootPackage = (): string =>
-  `${JSON.stringify(
-    {
-      name: "kaninabe",
-      scripts: {
-        quiet: "node tools/quiet/src/cli.ts",
-        "v3:test": "node tools/quiet/src/cli.ts v3:test",
-        "v3:typecheck": "node tools/quiet/src/cli.ts v3:typecheck",
-        "v3:arch": "node tools/quiet/src/cli.ts v3:arch",
-      },
-    },
-    null,
-    2,
-  )}\n`;
+/** The keys of the scripts of the root package.json of this repository: what says which rows of `outside` are script rows (the name of a row does not). */
+const realKeys = new Set(Object.keys((readRootJson("package.json") as { scripts: Record<string, string> }).scripts));
 
-/** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells, the root package.json and one tools file. */
+/** The scripts of the root package.json of a correct tree: one key per script row of `outside`; the `v3:*` ones are what the check `v3-script-direct` wants. */
+const rootScripts = (): Record<string, string> =>
+  Object.fromEntries(
+    tables.outside.filter((row) => realKeys.has(row.name)).map((row) => [row.name, row.name.startsWith("v3:") ? `node tools/quiet/src/cli.ts ${row.name}` : "node run.mjs"]),
+  );
+
+const rootPackage = (): string => `${JSON.stringify({ name: "kaninabe", scripts: rootScripts() }, null, 2)}\n`;
+
+/** The files of the tools outside `tools/`, one per row of `outside` that names a path (the frozen ones are in a snapshot of a test only). */
+const outsideFiles = (): Record<string, string> =>
+  Object.fromEntries(tables.outside.filter((row) => !realKeys.has(row.name)).map((row) => [row.name, "# fixture\n"]));
+
+/** The three programs of `tools/`: a `cli.ts`, a `main.ts` that imports its table, and the table (the text of the table is not read). */
+const programFiles = (): Record<string, string> =>
+  Object.fromEntries(
+    Object.keys(tables.programs).flatMap((name) => [
+      [`tools/${name}/src/cli.ts`, 'import { main } from "./main.ts";\nmain();\n'],
+      [`tools/${name}/src/main.ts`, 'import { commands } from "./commands.table.ts";\nexport const main = (): number => commands.length;\n'],
+      [`tools/${name}/src/commands.table.ts`, "export const commands = [];\n"],
+    ]),
+  );
+
+/** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells, the root package.json, the three programs of tools/ with the tool list, and one file of each tool outside tools/. */
 export const greenSnapshot = (): Record<string, string> => ({
   "arch/v3/module-tree.json": root("arch/v3/module-tree.json"),
   "arch/v3/gate-data.json": root("arch/v3/gate-data.json"),
@@ -43,7 +55,9 @@ export const greenSnapshot = (): Record<string, string> => ({
   ...sync(architecture),
   ...shellFiles(),
   "package.json": rootPackage(),
-  "tools/arch/src/cli.ts": 'import { run } from "./run.ts";\nrun();\n',
+  ...programFiles(),
+  ...outsideFiles(),
+  "tools/README.md": readme(tables),
   "tools/arch/src/run.ts": "export const run = (): void => {};\n",
   "tools/tsconfig.json": "{}\n",
   // Frozen trees hold code that names modules and calls require; `arch check` must not read it (tracked files outside the v3 tree).
@@ -64,3 +78,6 @@ export const edit = (s: Snapshot, path: string, change: (text: string) => string
   if (text === undefined) throw new Error(`fixture has no ${path}`);
   return withFile(s, path, change(text));
 };
+
+/** `check` over a snapshot whose tracked paths are exactly its files (the second parameter of `check` has no default). */
+export const checkAll = (s: Snapshot): Finding[] => check(s, Object.keys(s));

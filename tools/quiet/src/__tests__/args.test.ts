@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { matchCommand, usageLines } from "../../../shared/src/commands.ts";
+import { wrongCounts } from "../../../shared/src/__tests__/wrong-counts.ts";
+import { commands } from "../commands.table.ts";
 import { exits, lockOf, NAMES, runMain, V3_TEST_ARGS } from "./support.ts";
 
 const REFUSED_LOCK = "quiet: v3:test is already running";
@@ -7,9 +10,26 @@ describe("no row and an unknown row (row 7)", () => {
   it("prints the usage line and the names of the rows, and exits 2, when there is no argument", async () => {
     const { code, fake } = await runMain([]);
     expect(code).toBe(2);
-    expect(fake.lines()[0]).toBe("usage: quiet <row> [arguments]");
+    expect(fake.lines()[0]).toBe(usageLines("quiet", commands)[0]);
     for (const name of NAMES) expect(fake.stdout()).toContain(name);
     expect(fake.mutations()).toEqual([]);
+  });
+
+  it.each(wrongCounts(commands))("takes the count of the arguments from the table: prints the usage line and exits 2 for %s", async (_name, args) => {
+    expect(matchCommand(commands, args)).toBeUndefined();
+    const { code, fake } = await runMain(args);
+    expect(code).toBe(2);
+    expect(fake.lines()[0]).toBe(usageLines("quiet", commands)[0]);
+    expect(fake.mutations()).toEqual([]);
+  });
+
+  it("reaches the handler of its command for one argument (the command of the row is started), and starts nothing for none", async () => {
+    const one = await runMain(["v3:arch"]);
+    expect(one.fake.ran).toHaveLength(1);
+    const none = await runMain([]);
+    expect(none.code).toBe(2);
+    expect(none.fake.ran).toEqual([]);
+    expect(none.fake.mutations()).toEqual([]);
   });
 
   it("prints `quiet: unknown row <name>` and the names of the rows, and exits 2, for a row that is not in the table", async () => {

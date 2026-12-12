@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { readBindings } from "../../../shared/src/bindings.ts";
 import type { Bindings } from "../../../shared/src/bindings.ts";
@@ -398,7 +399,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     const f = fake({});
     expect(main(["review-record"], f.io)).toBe(2);
     expect(main(["review-record", "a", "b"], f.io)).toBe(2);
-    expect(f.out).toEqual(["usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>", "usage: gate <freeze|pr-scope|review-record|collect|basis|judge> <input.json>", "       gate local-pass <run <base>|check <head> <git dir> <work tree>>"]);
+    expect(f.out).toEqual([...GATE_USAGE, ...GATE_USAGE]);
   });
 });
 

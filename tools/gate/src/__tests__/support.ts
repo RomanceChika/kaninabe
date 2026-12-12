@@ -204,7 +204,7 @@ export const serviceBlock = (name: string, app: string): string[] => [
   `  app: "${app}"`,
 ];
 
-/** The `bindings.yaml` that every review-record case reads unless it brings its own: the default cast takes three actors on three models, the external reviewer on another service. */
+/** The `bindings.yaml` that every review-record case reads unless it brings its own: the default cast takes four actors on the models of the planner, the implementer and the two reviewers, the external reviewer on another service. */
 export const STANDARD_BINDINGS = [
   "planner:",
   "  writes: true",

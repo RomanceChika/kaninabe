@@ -359,7 +359,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     expect(go(inFile(plain(g()), "in.json", { "bindings.yaml": same })).out[0]).toMatch(/^binding-model bindings\.yaml: /);
   });
 
-  it("reads the real bindings.yaml of the repository: the three roles are read and the two binding rules earn nothing (brief S0-2b4a, 4.4)", () => {
+  it("reads the real bindings.yaml of the repository: the four roles are read and the two binding rules earn nothing (brief S0-2b4a, 4.4)", () => {
     const result = go(inFile(edit(plain(g()), { 0: OF_REAL, 1: OF_REAL }), "in.json", { "bindings.yaml": readRoot("bindings.yaml") }));
     expect(result).toEqual({ code: 0, out: ["gate review-record: green"] });
   });

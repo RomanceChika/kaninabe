@@ -44,7 +44,7 @@ const cast = (patch: (data: Data) => void, name = "default"): ReturnType<typeof 
 const block = (data: Data, key: string): Record<string, Value> => data[key] as Record<string, Value>;
 
 describe("castOf: a cast that is well formed (brief ST-31, 4.4, 4.7)", () => {
-  it("gives the state and the service and model of the three actors of the default cast", () => {
+  it("gives the state and the service and model of the four actors of the default cast", () => {
     expect(cast(() => {})).toEqual({
       state: "active",
       roles: {
@@ -194,6 +194,13 @@ describe("castOf: W5, a cast that is active", () => {
     expect(cast((d) => { block(d, "cast-other")["state"] = "active"; block(d, "cast-other")["implementer"] = "impl"; block(d, "service-svc-a")["guard_read"] = "declared"; }, "other")).toBe("malformed");
   });
 
+  it("holds the implementer's service to W5 when the planner is on another service, and does not hold the planner's service to it", () => {
+    const apart = (d: Data): void => { block(d, "actor-plan")["service"] = "svc-d"; d["service-svc-d"] = service("app-d"); };
+    expect(cast((d) => { apart(d); block(d, "service-svc-a")["git_identity"] = "unconfirmed"; })).toBe("malformed");
+    expect(cast((d) => { apart(d); block(d, "service-svc-a")["guard_read"] = "unconfirmed"; })).toBe("malformed");
+    expect(cast((d) => { apart(d); block(d, "service-svc-d")["git_identity"] = "unconfirmed"; block(d, "service-svc-d")["guard_read"] = "unconfirmed"; })).not.toBe("malformed");
+  });
+
   it("does not hold the services of the reviewers to W5", () => {
     expect(cast((d) => { block(d, "service-svc-b")["git_identity"] = "unconfirmed"; block(d, "service-svc-b")["guard_read"] = "unconfirmed"; })).not.toBe("malformed");
   });
@@ -202,7 +209,8 @@ describe("castOf: W5, a cast that is active", () => {
 describe("castOf: W6, the exception of declared, also on the planner's service (S4)", () => {
   it("is malformed for declared on the service of the planner when that is not the default implementer's service, and allowed when it is", () => {
     expect(cast((d) => { block(d, "actor-plan")["service"] = "svc-d"; d["service-svc-d"] = { ...service("app-d"), guard_read: "declared" }; })).toBe("malformed");
-    expect(cast((d) => { block(d, "actor-plan")["service"] = "svc-b"; block(d, "service-svc-b")["guard_read"] = "declared"; })).toBe("malformed");
+    expect(cast((d) => { d["actor-plan2"] = { name: "Plan 2", service: "svc-d", model: "m-plan", request: "session" }; block(d, "cast-other")["planner"] = "plan2"; d["service-svc-d"] = { ...service("app-d"), guard_read: "declared" }; }, "other")).toBe("malformed");
+    expect(cast((d) => { d["actor-plan2"] = { name: "Plan 2", service: "svc-d", model: "m-plan", request: "session" }; block(d, "cast-other")["planner"] = "plan2"; d["service-svc-d"] = service("app-d"); }, "other")).not.toBe("malformed");
     expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; })).toMatchObject({ roles: { planner: { service: "svc-a" } } });
   });
 });

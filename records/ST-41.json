@@ -101,6 +101,81 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "4b4e190875de270275f6b1ef9736f2163429e019"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "commit": "1b9695852fd7713071ed845903c0f23a990ab905"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 2
+      },
+      "commit": "55b25fa200b8836fb7d911cf8ee2065a80317163"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 2
+      },
+      "commit": "55b25fa200b8836fb7d911cf8ee2065a80317163"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "f570592eb671ae353e28db4f85c9ced66ce56dd2"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "f570592eb671ae353e28db4f85c9ced66ce56dd2"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "6a8f19ae11f0c216dd9d00eda207346ee8827bca"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "6a8f19ae11f0c216dd9d00eda207346ee8827bca"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "b99bd4637599780731a5d7384a3a2c0764611aa48cb50850dd88c5e26346fa95"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "def429e2fbfc57dfd3ed7171620fdbfe8d0d3b6f"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "def429e2fbfc57dfd3ed7171620fdbfe8d0d3b6f"
     }
   ]
 }

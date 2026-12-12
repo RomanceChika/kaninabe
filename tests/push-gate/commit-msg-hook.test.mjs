@@ -201,20 +201,21 @@ describe('.githooks/commit-msg', () => {
     assert.deepEqual(starts(node), []);
   });
 
-  it('6. green: the object is the staged tree on HEAD with the message, the author and the committer; nothing else changes', () => {
+  /** Case 6 and case 16: both stubs green; what the stubs were given is the object of the staged tree on HEAD, and nothing else changes. */
+  const expectGreen = ({ messageName = 'MSG', wordList = list } = {}) => {
     const scan = scanStub(0);
     const node = nodeStub(0);
     stage('two.txt', 'two\n');
     const before = state();
     const message = 'a subject\n\nA body.\n';
-    const r = run([messageFile(message)]);
+    const r = run([messageFile(message, messageName)], { SCAN_WORDS_FILE: wordList });
     assert.equal(r.status, 0);
     assert.equal(starts(scan).length, 1);
     const [first, second, third, ...environmentLines] = starts(scan)[0];
     assert.equal(first, '--revs');
     assert.equal(third, `^${before.head}`);
     assert.match(second, /^[0-9a-f]{40}$/);
-    assert.deepEqual(environmentLines, [`SCAN_WORDS_FILE=${list}`, 'SCAN_OWNER=unset']);
+    assert.deepEqual(environmentLines, [`SCAN_WORDS_FILE=${wordList}`, 'SCAN_OWNER=unset']);
     const made = objectOf(second);
     assert.equal(made.tree, git('write-tree'));
     assert.deepEqual(made.parents, [before.head]);
@@ -224,6 +225,10 @@ describe('.githooks/commit-msg', () => {
     assert.deepEqual(starts(node), [[`${repo}/.githooks/../tools/gate/src/cli.ts`, 'commit-identity', second]]);
     assert.deepEqual(state(), before);
     assert.deepEqual(listing(tmp), []);
+  };
+
+  it('6. green: the object is the staged tree on HEAD with the message, the author and the committer; nothing else changes', () => {
+    expectGreen();
   });
 
   it('7. the message stops at the scissors line: the comment line stays, the scissors line and what follows do not', () => {
@@ -373,16 +378,9 @@ describe('.githooks/commit-msg', () => {
   });
 
   it('16. a space in the path of the message file and in the path of the word list: as case 6', () => {
-    const scan = scanStub(0);
-    const node = nodeStub(0);
     const spaced = path.join(dir, 'a list with spaces.txt');
     writeFileSync(spaced, 'zzqx-pattern\n');
-    stage('two.txt', 'two\n');
-    const r = run([messageFile('m\n', 'a message with spaces')], { SCAN_WORDS_FILE: spaced });
-    assert.equal(r.status, 0);
-    assert.equal(starts(scan).length, 1);
-    assert.equal(starts(scan)[0].at(-2), `SCAN_WORDS_FILE=${spaced}`);
-    assert.equal(starts(node).length, 1);
+    expectGreen({ messageName: 'a message with spaces', wordList: spaced });
   });
 
   it('17. through git: `git commit --amend` is given the tree of HEAD, HEAD as its one parent and the new message', () => {

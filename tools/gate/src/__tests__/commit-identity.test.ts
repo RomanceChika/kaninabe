@@ -117,7 +117,7 @@ describe("gate commit-identity (brief ST-41, 4.2)", () => {
 
     it("the identity block is not well formed", () => {
       const repo = make();
-      const id = repo.commit({ "bindings.yaml": STANDARD_BINDINGS.replace("  refused_keys: [co-authored-by, refused-key]", "  refused_keys: not-a-list") });
+      const id = repo.commit({ "bindings.yaml": STANDARD_BINDINGS.replace("  refused_keys: [co-authored-by, refused-key]", '  refused_keys: "not-a-list"') });
       expect(attempt(repo, id)).toEqual(stopped(BINDINGS_REASONS.identity));
     });
 

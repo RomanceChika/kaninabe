@@ -313,6 +313,19 @@
       },
       "commit": "a825ed728d7f3e56d7d61890f8d3bce992247ffa",
       "since": "90d3608580cc7940b42a326a21b942aa01ffe3b7"
+    },
+    {
+      "scope": "diff",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "a825ed728d7f3e56d7d61890f8d3bce992247ffa",
+      "since": "90d3608580cc7940b42a326a21b942aa01ffe3b7"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "a825ed728d7f3e56d7d61890f8d3bce992247ffa"
     }
   ]
 }

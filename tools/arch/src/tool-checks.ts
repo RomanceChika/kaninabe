@@ -38,7 +38,7 @@ const takesCommands = (text: string): boolean =>
     return clause.namedBindings.elements.some((element) => !element.isTypeOnly && (element.propertyName ?? element.name).text === "commands");
   });
 
-const namesTwice = (rows: readonly CommandRow[]): string[] => rows.map((r) => r.name).filter((name, i, all) => all.indexOf(name) !== i);
+const namesTwice = (names: readonly string[]): string[] => names.filter((name, i, all) => all.indexOf(name) !== i);
 
 /**
  * The check `commands-impl`: what a type cannot say about a program and its table. A command without a handler, or a handler without a
@@ -51,7 +51,7 @@ export const commandsImpl = (files: Snapshot, paths: readonly string[], tables: 
   const unlisted = present.filter((p) => !Object.hasOwn(tables.programs, p)).map((p) => finding("commands-impl", `tools/${p}/src/cli.ts`, `the program ${p} is not in tools/arch/src/tables.ts, so the tool list cannot show it`));
   const gone = Object.keys(tables.programs).filter((p) => !present.includes(p)).map((p) => finding("commands-impl", tableOf(p), `tools/arch/src/tables.ts lists the program ${p}, which has no tools/${p}/src/cli.ts`));
   const unused = present.filter((p) => !sourcesOf(files, p).some(takesCommands)).map((p) => finding("commands-impl", `tools/${p}/src`, `no source of ${p} imports the value commands from ./${TABLE}: the program must take its commands from the table`));
-  const twice = Object.entries(tables.programs).flatMap(([p, rows]) => namesTwice(rows).map((name) => finding("commands-impl", tableOf(p), `the command "${name}" is in the table twice`)));
+  const twice = Object.entries(tables.programs).flatMap(([p, rows]) => namesTwice(rows.map((r) => r.name)).map((name) => finding("commands-impl", tableOf(p), `the command "${name}" is in the table twice`)));
   return [...unlisted, ...gone, ...unused, ...twice];
 };
 
@@ -59,7 +59,12 @@ export const commandsImpl = (files: Snapshot, paths: readonly string[], tables: 
 export const readmeDrift = (files: Snapshot, tables: Tables): Finding[] =>
   files[README] === readme(tables) ? [] : [finding("tools-readme-drift", README, `${README} differs from what arch sync writes from the tables`)];
 
-const keysOf = (files: Snapshot): string[] => Object.keys(packageSchema.parse(JSON.parse(files["package.json"] ?? "{}")).scripts ?? {});
+/** The keys of the root scripts, read from the file's own object: a schema read would drop a key such as `__proto__`. */
+const keysOf = (files: Snapshot): string[] => {
+  const parsed: unknown = JSON.parse(files["package.json"] ?? "{}");
+  packageSchema.parse(parsed);
+  return Object.keys((parsed as { scripts?: object }).scripts ?? {});
+};
 
 const isOutsideTool = (path: string): boolean => SCRIPT.test(path) || path.startsWith(".githooks/") || path.startsWith("bin/");
 
@@ -79,7 +84,7 @@ export const outsideTable = (files: Snapshot, paths: readonly string[], tables: 
   const noTool = rows.filter((r) => !paths.includes(r.name) && !keys.includes(r.name)).map((r) => finding("outside-table", "tools/outside.table.ts", `the row ${r.name} names no tracked path and no script of package.json`));
   const programs = programsOf(paths);
   const noProgram = rows.filter(isWrap).filter((r) => !programs.includes(r.wraps)).map((r) => finding("outside-table", "tools/outside.table.ts", `the row ${r.name} wraps ${r.wraps}, which is no program of tools/`));
-  const twice = rows.map((r) => r.name).filter((name, i, all) => all.indexOf(name) !== i).map((name) => finding("outside-table", "tools/outside.table.ts", `the row ${name} is in the table twice`));
+  const twice = namesTwice(rows.map((r) => r.name)).map((name) => finding("outside-table", "tools/outside.table.ts", `the row ${name} is in the table twice`));
   return [...noRow, ...noKeyRow, ...both, ...noTool, ...noProgram, ...twice];
 };
 

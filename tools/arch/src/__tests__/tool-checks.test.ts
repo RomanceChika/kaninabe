@@ -233,6 +233,16 @@ describe("check outside-table", () => {
     expect(judge(missing).map((f) => f.path)).toEqual(["tools/outside.table.ts"]);
   });
 
+  it("sees a script key that every object inherits, written in package.json (a key of the file's own)", () => {
+    const text = '{"scripts":{"__proto__":"x","constructor":"y","toString":"z"}}';
+    const found = judge(withFile(greenSnapshot(), "package.json", text)).filter((f) => f.message.startsWith("the script "));
+    expect(found.map((f) => f.message)).toEqual([
+      "the script __proto__ has no row in tools/outside.table.ts",
+      "the script constructor has no row in tools/outside.table.ts",
+      "the script toString has no row in tools/outside.table.ts",
+    ]);
+  });
+
   it("reads a package.json without scripts, or none, as holding no script", () => {
     const keys = Object.keys((JSON.parse(greenSnapshot()["package.json"] ?? "{}") as { scripts: Record<string, string> }).scripts).length;
     expect(judge(withFile(greenSnapshot(), "package.json", "{}")).length).toBe(keys);

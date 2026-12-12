@@ -23,7 +23,7 @@ describe("usageLines (tool-interface.md: one function makes the usage of a progr
     expect(usageLines("quiet", [{ name: "", summary: "s", args: [{ name: "row", summary: "r" }], when: ["hand"] }])).toEqual(["usage: quiet <row>"]);
   });
 
-  it("is a line per row, in the order of the table", () => {
+  it("is no line for a table of no row, and the syntax of a row is its name and its arguments", () => {
     expect(usageLines("p", [])).toEqual([]);
     expect(syntaxOf(rows[0])).toBe("run <base>");
   });

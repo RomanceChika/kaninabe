@@ -183,7 +183,7 @@ describe("step 6: which rows the staged paths select, and the test-first basis c
     ["test code and the code of a tool", [TEST, "tools/gate/src/main.ts"], undefined],
     ["a table that is not under src of a program", ["tools/commands.table.ts"], undefined],
     ["the root package.json alone", ["package.json"], undefined],
-  ])("%s: the rows arch and types are %s", (_name, staged, skip) => {
+  ])("%s", (_name, staged, skip) => {
     const r = go(clean(...staged), {}, { "basis-paths.tsv": BASIS });
     if (skip === undefined) {
       expect(r.fake.ids()).toContain("arch");

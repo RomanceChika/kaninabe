@@ -49,6 +49,13 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "brief": "da67c0854097aa1285e3d2ffbdc07de45bb5eb0a7f3ae098cf06f2c842ff54fa"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "da67c0854097aa1285e3d2ffbdc07de45bb5eb0a7f3ae098cf06f2c842ff54fa",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/102#issuecomment-7646410550"
     }
   ]
 }

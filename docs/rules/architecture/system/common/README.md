@@ -7,7 +7,7 @@ scope: common
 
 # architecture/system/common — リポジトリ全体の構成
 
-この階層が担当するのは、**スコープに閉じないコードレベルのアーキテクチャ**である。具体的にはリポジトリ全体の構成と、実行基盤の役割分担がここに入る。
+この階層が担当するのは、**スコープに閉じないコードレベルのアーキテクチャ**である。具体的にはリポジトリ全体の構成と、実行基盤の役割分担、仕組み自身の出典の体系がここに入る。
 
 `backend` にも `frontend` にも寄せられない「どこで何が動くか」を 1 か所に集める場所である。
 
@@ -18,6 +18,7 @@ scope: common
 | ID | 文書 | 内容 |
 |---|---|---|
 | ARCH-0001 | [ARCH-0001-compute-placement.md](./ARCH-0001-compute-placement.md) | 計算基盤の配置ポリシー。処理の種類から実行場所が一意に決まる配置決定表、Vercel・Cloudflare・Supabase の責務分担、既定を外れる場合の昇格条件、ホスティング制約への対処 |
+| ARCH-0002 | [ARCH-0002-sources-of-the-framework.md](./ARCH-0002-sources-of-the-framework.md) | 仕組み自身の出典の体系。出典の 5 種類(ルール文書・module の interface・tool の interface・data の表・test)と、その置き場、作ったものと突き合わせるもの |
 
 `ARCH-xxxx` を足したらこの表に行を足す。
 

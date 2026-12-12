@@ -9,7 +9,7 @@ scope: repository
 
 この階層が担当するのは、**コード・実行系のアーキテクチャ**である。レイヤー構成、ディレクトリ配置、依存の向き、技術スタックの構造がここに集まる。
 
-仕様書の構成は [specification/](../specification/README.md)、ツールコードの構造は [tooling/](../tooling/README.md) が持つ。ここに書くのは「動くコードの形」だけである。
+仕様書の構成は [specification/](../specification/README.md)、ツールコードの構造は [tooling/](../tooling/README.md) が持つ。ここに書くのは「動くコードの形」と、リポジトリ全体の構成である。
 
 ---
 
@@ -17,7 +17,7 @@ scope: repository
 
 | スコープ | パス | 内容 |
 |---|---|---|
-| common | [common/](./common/README.md) | リポジトリ全体の構成。計算基盤の配置ポリシー(ARCH-0001) |
+| common | [common/](./common/README.md) | リポジトリ全体の構成。計算基盤の配置ポリシー(ARCH-0001)、仕組み自身の出典の体系(ARCH-0002) |
 | backend | [backend/](./backend/README.md) | `app/` パッケージの層構成と依存方向(ARCH-BE-0001)。Server Action・読み取り経路・外部連携・非同期ジョブそれぞれの構造。層の詳細は [backend/layers/](./backend/layers/README.md) に委譲する |
 | frontend | [frontend/](./frontend/README.md) | UI 側のコード構造。配下に `ARCH-FE-xxxx` はまだ無い。層構成と依存方向は `app/` 全体を扱う ARCH-BE-0001 が持つ |
 

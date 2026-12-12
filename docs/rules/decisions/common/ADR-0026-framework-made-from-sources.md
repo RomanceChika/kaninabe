@@ -99,7 +99,7 @@ accepted (2026-12-11)
 ### Tasks
 
 - [x] 原則 PRIN-0013 を足す(この決定と同じ変更)
-- [ ] 出典の種類と置き場、それぞれを何が突き合わせるかを定める architecture の層の文書を書く
+- [x] 出典の種類と置き場、それぞれを何が突き合わせるかを定める architecture の層の文書を書く([ARCH-0002](../../architecture/system/common/ARCH-0002-sources-of-the-framework.md))
 - [ ] tool の interface の決まりを process の層の standard に書き、tool の一覧を定義から導く
 - [ ] 変更を計画する手順と、指示の文書の形を、リポジトリの中に書く
 

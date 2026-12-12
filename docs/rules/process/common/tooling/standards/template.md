@@ -6,7 +6,7 @@ scope: common
 
 <!--
   適用範囲: tooling/standards 配下の新規文書用の型紙。ツールコードの品質基準・規約を書くときに使う。
-  - 対象は legacy/spec-tools/ 配下のツールコード。app/ の執行ルールは backend スコープの conventions/enforcement/ へ。
+  - 対象はツール(tool-interface.md が定める tool と legacy/spec-tools/)。app/ の執行ルールは backend スコープの conventions/enforcement/ へ。
   - ツールの使い方は guides/、拡張手順は playbooks/ の範囲。
   H2 の4節はすべて必須(（任意）を付けていない)。とくに `検証方法` を落とさない。
 -->

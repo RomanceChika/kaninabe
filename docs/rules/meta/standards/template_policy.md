@@ -60,16 +60,16 @@ scope: repository
 | `screen_spec` / `chrome_spec` | `docs/specs/frontend/screens/template.screen_spec.md` / `docs/specs/frontend/chrome/template.chrome_spec.md` |
 | その他(process / decision ほか) | 同じ「同階層 → 上」で解決する |
 
-`process/` は複数の階層に `template.md` を持つ。現状 18 枚あり、**より深い階層にあるものが勝つ**。内訳はスコープごとに揃っていない。
+`process/` は複数の階層に `template.md` を持つ。現状 19 枚あり、**より深い階層にあるものが勝つ**。内訳はスコープごとに揃っていない。
 
 | スコープ | 置かれている場所 |
 |---|---|
 | ルート | `process/template.md` |
 | backend(8 枚) | `specification/playbooks` / `specification/standards` / `system/playbooks` / `system/standards` / `system/standards/layers` / `system/standards/conventions` / 同 `conventions/enforcement` / 同 `conventions/testing` |
 | frontend(4 枚) | `specification/playbooks` / `specification/standards` / `system/playbooks` / `system/standards/conventions` |
-| common(5 枚) | `playbooks` / `specification/standards` / `tooling/guides` / `tooling/playbooks` / `tooling/standards` |
+| common(6 枚) | `playbooks` / `standards` / `specification/standards` / `tooling/guides` / `tooling/playbooks` / `tooling/standards` |
 
-**common に `system/` は無い**(common に置くのは仕様の書き方・ツールの規約・scope に閉じない playbook と台帳で、プロダクトコードの実装規約はスコープ側にある)。`common/specification/playbooks` には `template.md` が無く、そこにある散文の playbook は `process/template.md` で解決される。逆に **backend だけが `layers` と `conventions` の下位 3 種を持つ**。「どのスコープにも同じ形がある」と思って探すと外れる。
+**common に `system/` は無い**(common に置くのは仕様の書き方・ツールの規約・scope に閉じない作業の standard・scope に閉じない playbook と台帳で、プロダクトコードの実装規約はスコープ側にある)。`common/specification/playbooks` には `template.md` が無く、そこにある散文の playbook は `process/template.md` で解決される。逆に **backend だけが `layers` と `conventions` の下位 3 種を持つ**。「どのスコープにも同じ形がある」と思って探すと外れる。
 
 ## playbook の形
 

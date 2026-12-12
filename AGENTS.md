@@ -46,6 +46,7 @@
 | ログを出す | [logging.md](docs/rules/process/backend/system/standards/conventions/logging.md) |
 | どのサービスに何を載せるか | [ARCH-0001](docs/rules/architecture/system/common/ARCH-0001-compute-placement.md) |
 | 造語を足す・綴りを改める | [term-ledger-writing.md](docs/rules/process/common/specification/standards/term-ledger-writing.md)(造語は台帳に載せてから使う) |
+| 作業を計画する・brief を書く | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「作業を計画する」の行 + [brief-writing.md](docs/rules/process/common/standards/brief-writing.md)(brief の目的と項目、確定の条件) |
 | PR を出す・review を頼む・CI の起動を変える・merge する | [development-flow.md](docs/rules/process/common/development-flow.md)(どの検査を・どこで・いつ回すか。merge の条件) |
 | ルール文書の追加・変更 | [how-to-create-rules.md](docs/rules/meta/playbooks/how-to-create-rules.md) + [placement_policy.md](docs/rules/meta/standards/placement_policy.md)(文書は上位の層を `norms` で名指す。名指しと参照の向きは `tests/rule-hierarchy/` が見る) |
 | 検証器・生成器(`legacy/spec-tools`)のコードを書く | [scripts-code-quality.md](docs/rules/process/common/tooling/standards/scripts-code-quality.md) |

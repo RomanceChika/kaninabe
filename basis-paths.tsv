@@ -13,6 +13,9 @@ implementation	bin/*	command line entry point
 implementation	.githooks/*	git hooks, code that runs on a developer's machine
 implementation	.github/workflows/*	workflows are code that a test-first change edits after its tests (the pull request template beside them is prose and stays basis)
 implementation	templates/workflows/*.yml	workflow templates that a product copies byte for byte: code, edited after the tests that pin them
+basis	tools/*/src/commands.table.ts	the table of the commands of a program of tools/: a definition, committed before the code of the tool, so it stays basis inside an implementation tree
+basis	tools/outside.table.ts	the table of the tools outside the programs of tools/: a definition, committed before the code of its tool
+basis	tools/README.md	the list of the tools, written from the tables of the tools: it changes with a table and is committed with it
 implementation	tools/*/src/*	source of the checks and tools of the v3 tree (a __tests__ folder inside stays basis by the first line)
 implementation	compiler/*/src/*	source of a compiler module of the v3 tree, at module and at unit depth
 implementation	packages/*/src/*	source of a package of the v3 tree, including packages/adapters/* and packages/hosts/*

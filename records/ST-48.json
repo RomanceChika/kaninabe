@@ -278,6 +278,15 @@
         "process": 2
       },
       "commit": "386bbee7c704554c2936dd0346da0dd8856f170e"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 2
+      },
+      "commit": "011243675abe50e214c7746e73c89890ec366ee3"
     }
   ]
 }

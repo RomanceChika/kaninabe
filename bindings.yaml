@@ -2,9 +2,11 @@
 # The slots, the tables, their keys and their rules are in docs/rules/process/common/slot-ledger.md.
 # The prefix of every environment variable name this file refers to, so that two repositories on one machine do not collide.
 env_prefix: "KANINABE_"
-planner:
-  actor: "計画と設計を行う agent"
+strategist:
+  actor: "戦略と unit の list を決める agent"
   request: "session"
+planner:
+  writes: true
 implementer:
   writes: true
 reviewer-a:
@@ -14,6 +16,11 @@ reviewer-b:
 owner:
   actor: "repository の持ち主"
   request: "chat"
+actor-fable:
+  name: "計画と設計を行う agent"
+  service: "anthropic"
+  model: "fable"
+  request: "session"
 actor-sonnet:
   name: "実装を行う agent"
   service: "anthropic"
@@ -32,6 +39,7 @@ actor-codex:
   mention: "@codex @dot"
 cast-default:
   state: "active"
+  planner: "fable"
   implementer: "sonnet"
   reviewer_a: "opus"
   reviewer_b: "codex"

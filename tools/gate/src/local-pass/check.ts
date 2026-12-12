@@ -35,7 +35,7 @@ export const checkedChainFacts = (facts: unknown): ChainFacts => {
 const MOST_BINDINGS = 256 * 1024;
 
 /** The identity block of the `bindings.yaml` of the head commit (brief ST-33, 4.6); the reasons are those of the record gate about that file. */
-const headIdentity = (sys: Sys, head: string): Identity => {
+export const headIdentity = (sys: Sys, head: string): Identity => {
   const entry = entryAt(sys, head, BINDINGS);
   const version = entry === null ? null : versionOfEntry(sys, entry, MOST_BINDINGS);
   if (version === null || typeof version !== "object") return stop(BINDINGS_REASONS.missing);

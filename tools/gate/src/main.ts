@@ -2,6 +2,7 @@ import { architectureSchema } from "../../shared/src/schemas.ts";
 import type { Architecture } from "../../shared/src/schemas.ts";
 import { FINDING_COMMANDS, findingsOf, guarded, report } from "./commands.ts";
 import { collect } from "./collect/collect.ts";
+import { commitIdentity } from "./commit-identity.ts";
 import type { Sys } from "./collect/sys.ts";
 import { judge } from "./judge.ts";
 import { check } from "./local-pass/check.ts";
@@ -37,10 +38,17 @@ const localPass = (args: readonly string[], io: Io, local: Local | undefined): n
   return word === "check" && args.length === 4 && absolute ? check(first, second, third, ROWS, local, io) : usage(io);
 };
 
+/** `gate commit-identity <commit>` (ST-41, 4.2): a full id of 40 lower-case hexadecimal digits and the interface of git; anything else is the usage. */
+const identityCommand = (args: readonly string[], io: Io, sys: Sys | undefined): number => {
+  const [, id = ""] = args;
+  return sys !== undefined && args.length === 2 && SHA.test(id) ? commitIdentity(id, sys, io) : usage(io);
+};
+
 /** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3, `pre-commit` the interface of the commit hook (ST-40, 4.4). */
 export const main = (args: readonly string[], io: Io, sys?: Sys, local?: Local, hook?: Hook): number => {
   const [command, file, ...extra] = args;
   if (command === "local-pass") return localPass(args.slice(1), io, local);
+  if (command === "commit-identity") return identityCommand(args, io, sys);
   if (command === "pre-commit") return args.length === 1 && hook !== undefined ? preCommit(hook, io) : usage(io);
   if (file === undefined || extra.length > 0) return usage(io);
   const architecture = (): Architecture => architectureSchema.parse(jsonOf(io, "architecture.json"));

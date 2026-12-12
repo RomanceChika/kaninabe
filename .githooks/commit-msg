@@ -1,0 +1,60 @@
+#!/bin/sh
+# The checks of a commit's message and identity (docs/rules/process/common/development-flow.md, "commit の message と identity の検査").
+# One-time setup: sh scripts/setup-dev-env.sh
+# Git passes the path of the file that holds the message. The hook builds the commit that is about to be made as an object
+# that no ref names (the staged tree, the parent HEAD, the message up to the scissors line, the author and the committer
+# that git would use), and judges that one commit:
+# 1. the scan of the word list and of the generic rules (scripts/scan-public.sh): content, message, author and committer.
+#    Fail closed: no word list, no commit. The list is $SCAN_WORDS_FILE or git config kaninabe.scanWords; the owner is
+#    $SCAN_OWNER or git config kaninabe.scanOwner (as in .githooks/pre-push).
+# 2. its form, its identity and the keys of its message, by the identity block of the staged bindings.yaml
+#    (node tools/gate/src/cli.ts commit-identity).
+# Both run even when the first is red. Skipping this hook (--no-verify, no hooksPath) is forbidden by rule; it cannot be
+# prevented. The push hook and CI judge the real commits.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+refuse() { echo "commit-msg: $*" >&2; exit 1; }
+# cfg_get <key>: sets $cfg_v to the value, empty when the key is not set (git config exit 1); any other status refuses.
+cfg_get() {
+  cfg_rc=0; cfg_v=$(git config --get "$1") || cfg_rc=$?
+  [ "$cfg_rc" -le 1 ] || refuse "could not read git config $1"
+}
+[ "$#" -ge 1 ] && [ -f "$1" ] || refuse "git did not name the file of the message"
+if [ -z "${SCAN_WORDS_FILE:-}" ]; then
+  cfg_get kaninabe.scanWords; SCAN_WORDS_FILE=$cfg_v
+fi
+if [ -z "${SCAN_OWNER:-}" ]; then
+  cfg_get kaninabe.scanOwner; SCAN_OWNER=$cfg_v
+fi
+if [ -n "$SCAN_WORDS_FILE" ] && [ -f "$SCAN_WORDS_FILE" ] && [ -r "$SCAN_WORDS_FILE" ] && [ -s "$SCAN_WORDS_FILE" ]; then :
+else refuse "the word list is not set, or is missing, empty or unreadable (SCAN_WORDS_FILE, or git config kaninabe.scanWords); without it nothing is committed"; fi
+# scan-public.sh takes every line that is not empty and does not begin with '#' as a pattern; with none, nothing would be scanned.
+words_rc=0; LC_ALL=C grep -q '^[^#]' "$SCAN_WORDS_FILE" || words_rc=$?
+[ "$words_rc" = 0 ] || refuse "the word list has no pattern (only comments and blank lines), or could not be searched; without a pattern nothing is committed"
+export SCAN_WORDS_FILE
+[ -z "$SCAN_OWNER" ] || export SCAN_OWNER
+command -v node >/dev/null 2>&1 || refuse "Node.js is not on PATH. Install Node.js 24 or later and retry."
+
+msg=
+trap '[ -z "$msg" ] || rm -f "$msg"' EXIT
+msg=$(mktemp) || refuse "could not make a temporary file"
+sed -n '/^# ------------------------ >8 ------------------------$/q;p' "$1" > "$msg" || refuse "could not read the file of the message"
+tree=$(git write-tree) || refuse "could not write the staged tree"
+if parent=$(git rev-parse --verify -q 'HEAD^{commit}'); then
+  commit=$(git commit-tree "$tree" -p "$parent" -F "$msg") || refuse "could not build the commit object"
+  set -- "$commit" "^$parent"
+else
+  # No commit at HEAD: the repository has no commit yet (git says so itself), or HEAD cannot be read, which refuses.
+  state=$(git --no-optional-locks status --porcelain=v2 --branch --untracked-files=no) || refuse "could not read HEAD"
+  case $state in
+    "# branch.oid (initial)"*) ;;
+    *) refuse "could not read HEAD" ;;
+  esac
+  commit=$(git commit-tree "$tree" -F "$msg") || refuse "could not build the commit object"
+  set -- "$commit"
+fi
+
+rc=0
+sh "$here/../scripts/scan-public.sh" --revs "$@" || rc=1
+node "$here/../tools/gate/src/cli.ts" commit-identity "$commit" || rc=1
+[ "$rc" = 0 ] || refuse "the commit is refused; the lines above say why (a place of the scan is a path and a line, or the message; a finding of commit-identity names the rule that the commit breaks). Correct it and commit again"

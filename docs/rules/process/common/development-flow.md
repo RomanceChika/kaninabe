@@ -137,6 +137,7 @@ CI の起動は 2 種類のリポジトリで違う。framework は push のた�
 - **PR の本文。** `## Review` の節は要らない。`## Procedure` は書く(「書かれた手順に従う」)。pr-gate は、題と本文について、走査(語の一覧・帰属の行・手元の path・mail の形)と、決まった範囲の見えない文字(U+200B から U+200F、U+202A から U+202E、U+2060 から U+2064、U+2066 から U+2069、U+FEFF)と行の途中の carriage return が無いことを見る(この範囲の外の見えない文字は通る)。HTML のタグと comment、footnote(`[^`)は書かない。この 2 つは決まりであり、機械は見ない。
 - **偽りの記録を書かない。** 記録は手で書くものであり、reviewer-b の comment は依頼した側と同じ account から投稿されるので、機械は「独立した review があった」ことまでは証明しない(上の「記録。」と同じ)。決まりで守る。
 - **push の前の local の検査。** framework の PR の head は、`gate local-pass run <base>` が緑になり、review の記録の file に内部 reviewer の指摘ゼロの全体の round が入ってから push する。`run` は、きれいな work tree で v3 の検査の list(module の木の検査、typecheck、test、arch、frozen、script の test)を 1 回走らせ、全部が緑のときだけ、head の tree を key にした local の記録を git directory の中に残す。同じ work tree で `run` は同時に 1 つだけ走り、2 つ目は止まる。`run` が途中で止められて(Ctrl-C、kill、時間切れ)、前の local の記録を消せずに止まって、または終わりに lock を消せずに lock が残り、その work tree で `run` が走っていないときは、その work tree の git directory の中の folder `kaninabe/local-pass` を丸ごと消してから(lock と local の記録の両方)、`run` をやり直す。lock がある間は、`run` も `check` も止まる。record の file の中身だけを変える commit は key を変えない。pre-push の hook は `gate local-pass check <head> <git directory> <work tree>` を呼び、local の記録がない head と、push の前に満たせる review の記録の rule(外部 reviewer の round と cast の rule を除いた全部と、head 自身の block `identity` で見る `commit-identity`)が赤の head を止める。legacy の木の検査と database の job は CI に残る。この検査は忘れないための guard で、拘束力はない。CI から、local の検査が走ったかどうかは見えない。
+- **commit の前の検査。** 静的に確かめられることは、commit の段階で止める。`.githooks/pre-commit` は、stage した中身の secret の走査のあと、`node tools/gate/src/cli.ts pre-commit` を呼ぶ。この command は、stage した path から表(`tools/gate/src/pre-commit/rows.ts`)で検査を選び、work tree が stage した中身と同じであることを確かめてから回す(同じでなければ、検査の前に止まる。この確かめの限りは `docs/known-gaps.md` にある)。frozen の検査と文書の test は、記録だけの commit と、何も stage していない commit のほかは、いつも回る。`records/` の下の file だけの commit は、走査と、記録の file の形の検査だけである。test の code を stage して実装を stage していない commit(基準の commit)では、arch と型を回さない(その時点で赤でよいからである。「仕様・test・実装の関係」)。検査の対象の code を走らせる test(unit test、script を実行して確かめる test)は、commit では回さず、push の前の local の検査と CI が回す。これは早く止めるための guard で、拘束力はない(hook は飛ばせる)。拘束するのは PR の required check である。
 
 ### 仕様・test・実装の関係
 
@@ -332,6 +333,7 @@ product の template(`templates/workflows/pr-gate.product.yml`)は同じ検査�
 
 | 時点 | framework(public) | product(private) | 位置づけ |
 |---|---|---|---|
+| commit(手元の hook) | 静的な検査のうち、stage した path が選ぶもの(「commit の前の検査。」) | secret の走査(product の hook は、この表の外で決める) | 早く止めるため。拘束しない |
 | push の前(手元) | `light`(DB に関わるなら `db` も) | その変更の種類が指す段 | evidence。早く気づくため |
 | PR への push(draft を含む) | `light` + `db` | 回さない | framework は早く知るため |
 | ready にしたとき(reopen、ready のし直しを含む) | `light` + `db`(その head でまだ回っていなければ) | 変更の種類が指す段。head と `dev` の先頭を merge した木に対して回し、検査した base の sha と木の sha を出力に残す | **merge の proof** |

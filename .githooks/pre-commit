@@ -1,6 +1,10 @@
 #!/bin/sh
-# Secret scan of everything being committed. Fail closed: no scanner, no commit.
-# One-time setup: git config core.hooksPath .githooks   (npm run hooks:install)
+# The checks of a commit (docs/rules/process/common/development-flow.md, "commit の前の検査").
+# One-time setup: sh scripts/setup-dev-env.sh   (npm run hooks:install)
+# 1. The secret scan of everything being committed. Fail closed: no scanner, no commit.
+# 2. The static checks that the staged paths select (tools/gate/src/pre-commit/rows.ts), on a work tree that is
+#    what is staged. Fail closed: no Node.js 24, no installed dependencies, no commit.
+# Skipping this hook (--no-verify, no hooksPath) is forbidden by rule; it cannot be prevented. CI is the binding check.
 if [ "${SKIP_SECRET_SCAN:-}" = "1" ]; then
   echo "pre-commit: SKIP_SECRET_SCAN is not honoured; secret safety is absolute." >&2
 fi
@@ -8,4 +12,14 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks is not installed. Install it (https://github.com/gitleaks/gitleaks/releases) and retry." >&2
   exit 1
 fi
-exec gitleaks git --pre-commit --staged --no-banner --redact
+gitleaks git --pre-commit --staged --no-banner --redact || exit 1
+here=$(cd "$(dirname "$0")" && pwd)
+if ! command -v node >/dev/null 2>&1 || ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)'; then
+  echo "pre-commit: Node.js 24 or later is not on PATH. Install it and retry." >&2
+  exit 1
+fi
+if [ ! -d "$here/../node_modules" ] || [ ! -d "$here/../legacy/spec-tools/node_modules" ]; then
+  echo "pre-commit: the dependencies are not installed. Run 'npm ci' and 'npm --prefix legacy/spec-tools ci', then retry." >&2
+  exit 1
+fi
+exec node "$here/../tools/gate/src/cli.ts" pre-commit

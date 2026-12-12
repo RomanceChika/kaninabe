@@ -8,6 +8,8 @@ import { check } from "./local-pass/check.ts";
 import type { Local } from "./local-pass/local.ts";
 import { ROWS } from "./local-pass/rows.ts";
 import { run } from "./local-pass/run.ts";
+import type { Hook } from "./pre-commit/hook.ts";
+import { preCommit } from "./pre-commit/run.ts";
 import { jsonOf } from "./read-json.ts";
 
 /** Everything `gate` does to the outside world; the tests pass a fake. Paths are relative to the root of the base checkout. */
@@ -35,10 +37,11 @@ const localPass = (args: readonly string[], io: Io, local: Local | undefined): n
   return word === "check" && args.length === 4 && absolute ? check(first, second, third, ROWS, local, io) : usage(io);
 };
 
-/** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3. */
-export const main = (args: readonly string[], io: Io, sys?: Sys, local?: Local): number => {
+/** The exit code of `gate <command> <input.json>`: 0 pass, 1 red, 2 could not run. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3, `pre-commit` the interface of the commit hook (ST-40, 4.4). */
+export const main = (args: readonly string[], io: Io, sys?: Sys, local?: Local, hook?: Hook): number => {
   const [command, file, ...extra] = args;
   if (command === "local-pass") return localPass(args.slice(1), io, local);
+  if (command === "pre-commit") return args.length === 1 && hook !== undefined ? preCommit(hook, io) : usage(io);
   if (file === undefined || extra.length > 0) return usage(io);
   const architecture = (): Architecture => architectureSchema.parse(jsonOf(io, "architecture.json"));
   if (command === "collect" && sys !== undefined) {

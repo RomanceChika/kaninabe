@@ -23,20 +23,12 @@ const cellsOf = (line: string): string[] =>
 /** Read only item 4. Consume the whole list and table so a repeated key or an extra row cannot be ignored. */
 const scopeOf = (text: string): Scope | undefined => {
   const lines: string[] = [];
-  let inBlock = false;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trimEnd();
-    // Unsupported fences are unreadable even inside a code block.
-    if (/^[ \t]+(?:```|~~~)/.test(line) || line.startsWith("````") || line.startsWith("~~~")) return undefined;
-    if (inBlock) {
-      if (line === "```") inBlock = false;
-      continue;
-    }
-    // Keep the opening line so item 4's strict grammar rejects any block.
-    inBlock = line.startsWith("```");
+  if (text.includes("\r")) return undefined;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/(?<![ \t])[ \t]+$/, "");
+    if (/\s$/.test(line) || /^\s*(?:```|~~~)/.test(line)) return undefined;
     if (line) lines.push(line);
   }
-  if (inBlock) return undefined;
   const headings = lines.filter((line) => /^##\s+4\./.test(line));
   if (headings.length !== 1 || headings[0] !== "## 4. Scope") return undefined;
   const start = lines.indexOf(headings[0]) + 1;

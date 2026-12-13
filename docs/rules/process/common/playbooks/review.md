@@ -84,7 +84,7 @@ stop_conditions:
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
   - "## Procedure に、この playbook の名前(review)と、段ごとの結果を書く: 頼んだ head の sha、役ごとの依頼と答えの証拠(pr-comment の役は comment の URL。それ以外の役は、保存したことだけを書き、手元の絶対 path は書かない)、往復の数、仕分けの要点(採用・不採用・起票の件数)、収束した head の sha。"
-note: "どの model・service が reviewer-a と reviewer-b を担うかは repository ごとの bindings.yaml の、その unit の cast の actor が持ち、この playbook は役だけを名指す。この repository の binding は、development-flow.md の「review」が名指す 2 つの reviewer である。この repository では、その default の cast の下で、push の前の読みは reviewer-a を取る actor が行い、その model は implementer の service が読み手に名指す model である(だれが読んでよいかは AGENTS.md が言う)。command の script の path は framework の根からの相対で、product では kaninabe/ を前に付けて走らせる(frontmatter_policy.md の path の規則)。"
+note: "どの model・service が reviewer-a と reviewer-b を担うかは repository ごとの bindings.yaml の、その unit の cast の actor が持ち、この playbook は役だけを名指す。`default` の cast の binding は、development-flow.md の「review」が名指す 2 つの reviewer である。この repository では、その default の cast の下で、push の前の読みは reviewer-a を取る actor が行い、その model は implementer の service が読み手に名指す model である(だれが読んでよいかは AGENTS.md が言う)。command の script の path は framework の根からの相対で、product では kaninabe/ を前に付けて走らせる(frontmatter_policy.md の path の規則)。"
 ---
 
 # review を頼み、指摘を裁く

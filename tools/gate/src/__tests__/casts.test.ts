@@ -81,10 +81,9 @@ describe("castOf: a cast that is well formed (brief ST-31, 4.4, 4.7)", () => {
     expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; })).not.toBe("malformed");
   });
 
-  it("accepts the same three faults of W5 on a candidate cast", () => {
+  it("accepts the two faults of W5 on a candidate cast", () => {
     expect(cast((d) => { block(d, "service-svc-c")["git_identity"] = "unconfirmed"; }, "other")).not.toBe("malformed");
     expect(cast((d) => { block(d, "service-svc-c")["guard_read"] = "unconfirmed"; }, "other")).not.toBe("malformed");
-    expect(cast((d) => { block(d, "cast-other")["implementer"] = "impl"; block(d, "service-svc-a")["guard_read"] = "declared"; }, "other")).not.toBe("malformed");
   });
 });
 

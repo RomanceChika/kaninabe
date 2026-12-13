@@ -237,6 +237,10 @@ describe("castOf: declared may stand on the service of any actor of any cast (ST
     expect(cast((d) => { other(d); declared(d, "service-svc-b"); }, "other")).not.toBe("malformed");
   });
 
+  it("is well formed for declared on the implementer's service of a candidate cast, as it is on an active one", () => {
+    expect(cast((d) => { declared(d, "service-svc-c"); }, "other")).toMatchObject({ state: "candidate", roles: { implementer: { service: "svc-c", model: "m-c" } } });
+  });
+
   it("is well formed for declared on more than one service of a cast", () => {
     expect(cast((d) => { declared(d, "service-svc-a"); declared(d, "service-svc-b"); })).not.toBe("malformed");
     expect(cast((d) => { other(d); declared(d, "service-svc-c"); declared(d, "service-svc-b"); declaredApart(d, "plan"); }, "other")).not.toBe("malformed");

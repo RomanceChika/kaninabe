@@ -162,9 +162,10 @@ describe("the recorded fixtures through the command line", () => {
   const dir = new URL("../../fixtures/", import.meta.url);
   const names = readdirSync(dir).sort();
 
-  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1, the seven of S0-2b2, the two of ST-32 and the one of ST-33", () => {
+  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1, the seven of S0-2b2, the two of ST-32 the one of ST-33 and the two of ST-54", () => {
     expect(names).toEqual([
       "basis-contract", "basis-mixed", "basis-pairs", "basis-rebuilt", "basis-src-first", "basis-test-only-fix", "basis-unreviewed",
+      "brief-inside", "brief-outside",
       "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
       "record-brief-edited", "record-brief-unreviewed", "record-cast-absent", "record-cast-second", "record-clear", "record-diff-only", "record-foreign", "record-full-older",
       "record-header-changed", "record-identity", "record-rebuilt", "record-same-model",

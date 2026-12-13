@@ -11,20 +11,34 @@ import { nodeIo } from "../node-io.ts";
 
 // Support of the tests of `gate judge` (brief S0-2b4a, 4.6): a repository with a PR that every gate calls green, and its variants.
 const UNIT = "ST-99";
-const BRIEF = `docs/handoffs/${UNIT}.md`;
-const BRIEF_TEXT = `a brief ${MARKER}\n`;
-const BRIEF_SHA = createHash("sha256").update(BRIEF_TEXT).digest("hex");
+export const BRIEF = `docs/handoffs/${UNIT}.md`;
+export const briefText = (module = false): string => [
+  `# Brief ${UNIT} ${MARKER}`,
+  "",
+  "## 4. Scope",
+  "",
+  module ? "- may change: `compiler/base/src/`" : "- may change: `tools/gate/src/**`, `README.md`",
+  `- must not change: \`${MARKER}/**\`, \`tools/gate/src/__tests__/outside.test.ts\``,
+  "- named:",
+  "",
+  "| path | change | why named |",
+  "|---|---|---|",
+  ...(module ? [] : [`| ${BRIEF} | add | ${MARKER} |`]),
+  `| ${RECORD} | add | ${MARKER} |`,
+  "",
+  "## 5. Commits",
+  "",
+  `- ${MARKER}`,
+  "",
+].join("\n");
 const link = (n: number): string => `https://github.com/${REPOSITORY}/pull/7#issuecomment-${n}`;
 /** The header of a record: a stopper PR with a unit and a brief, or a module PR of the module `base` with a unit whose brief is in the base commit. */
 const STOPPER = { unit: UNIT, kind: "stopper" };
 const MODULE = { unit: UNIT, kind: "module", place: "base" };
 const recordText = (rounds: readonly object[], header: object): string => `${JSON.stringify({ record: 1, id: UNIT, ...header, rounds }, null, 1)}\n`;
-const briefRounds = (): object[] => [
-  { scope: "brief", role: "reviewer-a", verdict: "clear", brief: BRIEF_SHA },
-  { scope: "brief", role: "reviewer-b", verdict: "clear", brief: BRIEF_SHA },
-];
 
 interface Variant {
+  readonly brief?: string;
   /** A round of the final record commit that is left out. */
   readonly without?: "full-a" | "intent";
   /** Files of the basis commit besides its own. */
@@ -40,17 +54,20 @@ interface Variant {
 /** A PR of a basis commit, a record commit, an implementation commit and the final record commit. Returns the base and the head. */
 export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const module = variant.module === true;
-  const base = repo.commit({ "base.txt": "b\n", ...(module ? { [BRIEF]: BRIEF_TEXT } : {}) });
+  const text = variant.brief ?? briefText(module);
+  const digest = createHash("sha256").update(text).digest("hex");
+  const briefRounds = ["reviewer-a", "reviewer-b"].map((role) => ({ scope: "brief", role, verdict: "clear", brief: digest }));
+  const base = repo.commit({ "base.txt": "b\n", ...(module ? { [BRIEF]: text } : {}) });
   const header = module ? MODULE : STOPPER;
   const root = module ? "compiler/base/src" : "tools/gate/src";
   const source = { [`${root}/a.ts`]: `export const a = "${MARKER}";\n` };
   if (variant.early === true) repo.commit(source);
-  const first = repo.commit({ ...(module ? {} : { [BRIEF]: BRIEF_TEXT }), [`${root}/__tests__/a.test.ts`]: `// ${MARKER}\n`, [RECORD]: recordText(briefRounds(), header), ...variant.basis });
-  repo.commit({ [RECORD]: recordText([...briefRounds(), { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }], header) });
+  const first = repo.commit({ ...(module ? {} : { [BRIEF]: text }), [`${root}/__tests__/a.test.ts`]: `// ${MARKER}\n`, [RECORD]: recordText(briefRounds, header), ...variant.basis });
+  repo.commit({ [RECORD]: recordText([...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }], header) });
   const implemented = variant.early === true ? first : repo.commit(source, undefined, variant.who);
   const full = (role: "reviewer-a" | "reviewer-b", answer?: string): object => ({ scope: "full", role, verdict: "clear", commit: implemented, ...(answer === undefined ? {} : { answer }) });
   const rounds = [
-    ...briefRounds(),
+    ...briefRounds,
     { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first },
     ...(variant.without === "full-a" ? [] : [full("reviewer-a")]),
     full("reviewer-b", link(11)),

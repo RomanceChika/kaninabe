@@ -1,0 +1,10 @@
+{
+  "command": "brief-scope",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "brief-outside",
+      "path": "tools/gate/fixtures/extra.json"
+    }
+  ]
+}

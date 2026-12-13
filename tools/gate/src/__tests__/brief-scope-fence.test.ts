@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { briefScope } from "../brief-scope.ts";
-import { RECORD, repos } from "../collect/__tests__/repo.ts";
+import { MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
 import { BRIEF, briefText, judged, pr, tables } from "./judge-repo.ts";
 import { brief, input } from "./support.ts";
 
 const make = repos();
+const mayChange = "- may change: `tools/gate/src/**`, `README.md`";
+const dataRow = `| ${BRIEF} | add | ${MARKER} |`;
 const example = [
   "```markdown",
   "## 4. Scope",
@@ -46,9 +48,13 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
     expect(check(briefText() + line + "\n")).toEqual([`brief-unreadable ${BRIEF}`]);
   });
 
-  it.each(["~", "~~", "  ~", "\t~~", "~ example", "~~ example"])("ignores %j in item 3", (line) => {
+  it.each(["~", "~~", "  ~", "\t~~", "~ example", "~~ example", "``x", "see a ``` b", "x ~~~ y"])("ignores %j in item 3", (line) => {
     const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + line + "\n\n## 4. Scope");
     expect(check(text)).toEqual(["brief-outside other.ts"]);
+  });
+
+  it.each(["```", "~~~"])("allows %j at the end of may change prose in item 5", (marker) => {
+    expect(check(briefText() + "- may change: see " + marker + "\n")).toEqual(["brief-outside other.ts"]);
   });
 
   it.each([
@@ -59,13 +65,23 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
     expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);
   });
 
-  it.each([
-    ["full-width space", "\u3000"],
-    ["non-breaking space", "\u00a0"],
-    ["form feed", "\f"],
-  ])("rejects a trailing %s on the named key", (_name, suffix) => {
-    const text = briefText().replace("- named:\n", "- named:" + suffix + "\n");
-    expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);
+  describe.each([
+    ["named key", briefText(), "- named:"],
+    ["item 5 prose", briefText() + "note\n", "note"],
+    ["item 3 prose", briefText().replace("## 4. Scope", "## 3. Example\nx\n\n## 4. Scope"), "x"],
+    ["table data row", briefText(), dataRow],
+    ["may change line", briefText(), mayChange],
+  ])("%s", (_name, text, line) => {
+    it.each([
+      ["full-width space", "\u3000"],
+      ["non-breaking space", "\u00a0"],
+      ["form feed", "\f"],
+      ["vertical tab", "\v"],
+      ["CR", "\r"],
+    ])("rejects a trailing %s", (_character, suffix) => {
+      const invalid = text.replace("\n" + line + "\n", "\n" + line + suffix + "\n");
+      expect(check(invalid)).toEqual([`brief-unreadable ${BRIEF}`]);
+    });
   });
 
   it.each(["  ", "\t"])("allows a line containing only %j in item 4", (whitespace) => {
@@ -75,7 +91,9 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
 
   it.each([
     ["scope heading", "## 4. Scope"],
-    ["may change line", "- may change: `tools/gate/src/**`, `README.md`"],
+    ["may change line", mayChange],
+    ["must not change line", `- must not change: \`${MARKER}/**\`, \`tools/gate/src/__tests__/outside.test.ts\``],
+    ["table data row", dataRow],
     ["named key", "- named:"],
     ["table header row", "| path | change | why named |"],
   ])("allows trailing spaces and tabs on the %s", (_name, line) => {
@@ -94,6 +112,7 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
 
   it.each([
     ["key line", "  - may change: `other.ts`"],
+    ["plain line", "  note"],
     ["table row", "\t| other.ts | add | x |"],
   ])("reports exactly one unreadable brief for an extra indented %s in item 4", (_name, line) => {
     const text = briefText().replace("\n\n## 5. Commits", "\n" + line + "\n\n## 5. Commits");

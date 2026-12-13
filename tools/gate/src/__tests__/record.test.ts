@@ -166,9 +166,10 @@ describe("the field from of a brief round (brief ST-50)", () => {
     ["a full round of the first reviewer", rd("full", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), fullA(H(1))],
     ["a full round of the second reviewer", rd("full", "reviewer-b", { commit: H(1), answer: answerLink(1), from: "c".repeat(64) }), fullB(H(1), 1)],
     ["an intent round", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(1), from: "c".repeat(64) }), intentB(H(1), 1)],
-  ])("refuses from on %s, and accepts the round without it", (_name, withFrom, without) => {
+  ])("refuses from on %s, and accepts the round without it and a clear brief round with from", (_name, withFrom, without) => {
     expect(ok(withRound(withFrom))).toBe(false);
     expect(ok(withRound(without))).toBe(true);
+    expect(ok(withRound(linkA(OLD_BRIEF, "c".repeat(64))))).toBe(true);
   });
 
   it.each([

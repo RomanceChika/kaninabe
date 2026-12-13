@@ -24,7 +24,7 @@ const blockOf = (bindings: Bindings, key: string): Block | undefined => {
 
 const formOf = (value: unknown, form: RegExp): string | undefined => (typeof value === "string" && form.test(value) ? value : undefined);
 
-/** W3 and W4 of one service block: exactly the keys, in their forms, and where `after` and `declared` may stand. */
+/** W3 and W4 of one service block: exactly the keys, in their forms, and where `after` and `declared` may stand (`declared` on any service with `start: "session"`). */
 const serviceHolds = (service: Block): boolean => {
   const keysFit = Object.keys(service).every((key) => SERVICE_KEYS.includes(key));
   const wordsFit = Object.entries(WORDS).every(([key, words]) => typeof service[key] === "string" && words.includes(service[key]));
@@ -38,9 +38,9 @@ const serviceHolds = (service: Block): boolean => {
 };
 
 /**
- * The cast `name` of the bindings (brief ST-31, 4.4): `"absent"` when there is no block `cast-<name>`, `"malformed"` when
- * any of W1 to W6 fails, otherwise its state and the service and model of its four actors (the planner, the implementer and the two reviewers). Reads nothing of the role
- * blocks, of `request`, `mention` or `name`; throws and prints nothing.
+ * The cast `name` of the bindings (brief ST-31, 4.4; brief ST-51): `"absent"` when there is no block `cast-<name>`, `"malformed"` when
+ * any of W1 to W5 fails, otherwise its state and the service and model of its four actors (the planner, the implementer and the two reviewers).
+ * A cast is judged on its own blocks only. Reads nothing of the role blocks, of `request`, `mention` or `name`; throws and prints nothing.
  */
 export const castOf = (bindings: Bindings, name: string): Cast | "absent" | "malformed" => {
   const key = `cast-${name}`;
@@ -59,16 +59,6 @@ export const castOf = (bindings: Bindings, name: string): Cast | "absent" | "mal
   const services = used.map((service) => blockOf(bindings, `service-${service}`));
   if (services.some((service) => service === undefined || !serviceHolds(service))) return "malformed";
   const own = services[1] as Block;
-  if (state === "active" && (own["git_identity"] === "unconfirmed" || !(own["guard_read"] === "confirmed" || (own["guard_read"] === "declared" && name === "default")))) return "malformed";
-  const allowed = allowedDeclared(bindings, name, implementer.service);
-  const declared = used.filter((service, index) => (services[index] as Block)["guard_read"] === "declared");
-  if (allowed === undefined || declared.some((service) => service !== allowed)) return "malformed";
+  if (state === "active" && (own["git_identity"] === "unconfirmed" || own["guard_read"] === "unconfirmed")) return "malformed";
   return { state, roles: { planner, implementer, "reviewer-a": reviewerA, "reviewer-b": reviewerB } };
-};
-
-/** W6: the one service where `declared` may stand, the implementer's service of `cast-default`; undefined when that cast cannot be relied on. */
-const allowedDeclared = (bindings: Bindings, name: string, ownImplementerService: string): string | undefined => {
-  if (name === "default") return ownImplementerService;
-  const base = castOf(bindings, "default");
-  return typeof base === "string" || base.state !== "active" ? undefined : base.roles.implementer.service;
 };

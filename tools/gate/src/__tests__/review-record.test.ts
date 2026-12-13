@@ -8,7 +8,7 @@ import { main } from "../main.ts";
 import { reviewRecord, reviewRuleIds } from "../review-record.ts";
 import {
   BRIEF, FINDING, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, castsText, clearSteps, serviceBlock,
-  diffA, facts, fake, fullA, fullB, green, intentB, plain, rd, rec,
+  diffA, facts, fake, fullA, fullB, green, intentB, linkA, linkB, plain, rd, rec,
 } from "./support.ts";
 import type { CastSpec, Raw } from "./support.ts";
 
@@ -45,6 +45,12 @@ const fA = fullA(H(2));
 const fB = fullB(H(2), 10);
 const iB = intentB(H(2), 11);
 const g = green;
+const V0 = "c".repeat(64);
+const V1 = OLD_BRIEF;
+/** The rounds after the brief rounds; the cases that are red for the second reviewer hold no clear intent round (brief ST-50, item 9). */
+const REST = g().slice(2);
+const REST_NO_INTENT = REST.slice(0, 3);
+const NO_INTENT = "intent-round reviewer-b";
 const fullBwith = (answer: string): Raw => rd("full", "reviewer-b", { commit: H(2), answer });
 const intentBwith = (answer: string): Raw => rd("intent", "reviewer-b", { commit: H(2), answer });
 const src = (n: number): string[] => [`tools/gate/src/c${n}.ts`];
@@ -237,6 +243,29 @@ const cases: readonly Case[] = [
   { name: "a last earlier brief round with findings", given: plain([bA, briefB(OLD_BRIEF), briefB(OLD_BRIEF, FINDING), ...g().slice(2)]), expected: ["brief-round reviewer-b"] },
   { name: "a clear earlier brief round followed by one with findings", given: plain([bA, briefB(OLD_BRIEF), briefB("c".repeat(64), FINDING), ...g().slice(2)]), expected: ["brief-round reviewer-b"] },
   { name: "an earlier brief round with findings followed by a clear one", given: plain([bA, briefB(OLD_BRIEF, FINDING), briefB(OLD_BRIEF), ...g().slice(2)]), expected: [], silent: ["brief-round"] },
+  // 11b brief-round: the chain of a revision that only rewords (brief ST-50)
+  { name: "chain: first reviewer findings then clear on the next version with from, second reviewer clear on the first", given: plain([briefA(V1, FINDING), briefB(V1), linkA(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
+  { name: "chain: the same with the two roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
+  { name: "chain: two links of the first reviewer", given: plain([briefA(V0, FINDING), briefB(V0), linkA(V1, V0), linkA(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
+  { name: "chain: two links of the second reviewer", given: plain([briefB(V0, FINDING), briefA(V0), linkB(V1, V0), linkB(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
+  { name: "chain: a link of the first reviewer and then a link of the second", given: plain([briefA(V0, FINDING), briefB(V0), linkA(V1, V0), linkB(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
+  { name: "chain: a link of the second reviewer and then a link of the first", given: plain([briefB(V0, FINDING), briefA(V0), linkB(V1, V0), linkA(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
+  { name: "chain: the from version is covered for neither reviewer (both findings)", given: plain([briefA(V1, FINDING), briefB(V1, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: the same with the two roles swapped", given: plain([briefA(V1, FINDING), briefB(V1, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "chain: the from version has no round of either reviewer", given: plain([linkA(BRIEF, V0), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: the from version has no round of either reviewer, roles swapped", given: plain([linkB(BRIEF, V0), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "chain: a chain that returns to a version already taken (first reviewer links)", given: plain([linkA(V1, BRIEF), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: a chain that returns to a version already taken (second reviewer links)", given: plain([linkB(V1, BRIEF), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "chain: from equal to the version of the same round (first reviewer)", given: plain([linkA(BRIEF, BRIEF), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: from equal to the version of the same round (second reviewer)", given: plain([linkB(BRIEF, BRIEF), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "chain: the last round of the second reviewer on the from version is findings after a clear one", given: plain([briefA(V1), briefB(V1), briefB(V1, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: the last round of the first reviewer on the from version is findings after a clear one", given: plain([briefB(V1), briefA(V1), briefA(V1, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "chain: the second reviewer's last round on the committed version is findings and the first reviewer's link names a version clear for the second", given: plain([briefB(V1), briefA(V1), briefB(BRIEF, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: the first reviewer's last round on the committed version is findings and the second reviewer's link names a version clear for the first", given: plain([briefA(V1), briefB(V1), briefA(BRIEF, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "chain: a link followed by a round of the same reviewer without from", given: plain([briefA(V1, FINDING), briefB(V1), linkA(BRIEF, V1), briefA(BRIEF), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: a link followed by a round of the same reviewer without from, roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "chain: a link followed by a round of the same reviewer with findings", given: plain([briefA(V1, FINDING), briefB(V1), linkA(BRIEF, V1), briefA(BRIEF, FINDING), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-a", "brief-round reviewer-b"] },
+  { name: "chain: a link followed by a round of the same reviewer with findings, roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF, FINDING), ...REST]), expected: ["brief-round reviewer-a", "brief-round reviewer-b"] },
   // 12 answer
   { name: "a full round answer in another repository", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", "other/name")), iB]), expected: ["answer (pr)"] },
   { name: "a full round answer on another number", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", REPO, 81)), iB]), expected: ["answer (pr)"] },

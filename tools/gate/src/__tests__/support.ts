@@ -119,6 +119,9 @@ export const rd = (scope: string, role: string, fields: Raw = {}, causes?: Raw):
 });
 export const briefA = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer-a", { brief: text }, causes);
 export const briefB = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer-b", { brief: text }, causes);
+/** A clear brief round that carries `from`: the version it follows (brief ST-50). */
+export const linkA = (text: string, from: string): Raw => rd("brief", "reviewer-a", { brief: text, from });
+export const linkB = (text: string, from: string): Raw => rd("brief", "reviewer-b", { brief: text, from });
 export const basisA = (commit: string, causes?: Raw): Raw => rd("basis", "reviewer-a", { commit }, causes);
 export const diffA = (commit: string, since: string, causes?: Raw): Raw => rd("diff", "reviewer-a", { commit, since }, causes);
 export const fullA = (commit: string, causes?: Raw): Raw => rd("full", "reviewer-a", { commit }, causes);

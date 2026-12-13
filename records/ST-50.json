@@ -116,6 +116,89 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "0ea9f937680d7791adc86bdd148038e6c91806ab"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "0ea9f937680d7791adc86bdd148038e6c91806ab",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/113#issuecomment-7666384205"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "0ea9f937680d7791adc86bdd148038e6c91806ab",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/113#issuecomment-7666386094"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "7a5a63776ffc7d417b1e561a225265f06f025435"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "7a5a63776ffc7d417b1e561a225265f06f025435"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "62ceeb0a76159beb311377704a84f7f105e61f6b"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "62ceeb0a76159beb311377704a84f7f105e61f6b"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "11235de608dbd9fa26eb0afae850731d8180709c"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "commit": "11235de608dbd9fa26eb0afae850731d8180709c"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "b9b3da3f15741752a1ea2697f02904b8e21bab77"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "b9b3da3f15741752a1ea2697f02904b8e21bab77"
     }
   ]
 }

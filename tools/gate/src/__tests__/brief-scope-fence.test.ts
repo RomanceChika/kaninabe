@@ -68,6 +68,15 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
   });
 
   it.each([
+    ["an indented backquote fence", "  ```"],
+    ["an indented tilde fence", "  ~~~"],
+    ["a tab-indented backquote fence", "\t```"],
+  ])("reports exactly one unreadable brief for %s inside a code block", (_name, line) => {
+    const text = briefText() + "\n```\nexample\n" + line + "\n```\n";
+    expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);
+  });
+
+  it.each([
     ["one space", " "],
     ["two spaces", "  "],
     ["a tab", "\t"],

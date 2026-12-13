@@ -106,17 +106,35 @@ const diffRounds = (chain: Chain, rounds: readonly Round[]): Finding[] => {
 const intentRed = (chain: Chain, record: RecordFile, rounds: readonly Round[]): boolean =>
   WITH_INTENT.includes(record.kind) && !closes(chain, lastOf(chain, rounds, { scope: "intent", role: "reviewer-b" }));
 
+/** The last brief round of a role on one version of the brief (any version: the chain walks the earlier ones). */
+const lastOn = (rounds: readonly Round[], role: string, version: string): Last =>
+  rounds.filter((r) => r.scope === "brief" && r.role === role && r.brief === version).at(-1);
+
+/**
+ * Whether `role` is covered for a version of the brief (brief ST-50): its own last round on the version is clear, or it has no round
+ * on the version and the last round of one of the two roles on it is clear and carries `from`, and the version `from` names covers
+ * the role in the same way. A version is taken once; a role whose last round on a version is findings is not covered by the chain.
+ */
+const covers = (rounds: readonly Round[], role: string, version: string, taken: readonly string[]): boolean => {
+  if (taken.includes(version)) return false;
+  const own = lastOn(rounds, role, version);
+  if (own !== undefined) return own.verdict === "clear";
+  return REVIEWERS.some((other) => {
+    const link = lastOn(rounds, other, version);
+    return link !== undefined && link.verdict === "clear" && link.from !== "" && covers(rounds, role, link.from, [...taken, version]);
+  });
+};
+
 const briefRounds = (chain: Chain, record: RecordFile, rounds: readonly Round[]): Finding[] => {
   if (record.unit === undefined) return [];
-  if (chain.facts.brief === null) return [red("brief-round", PR, "the unit has no brief file")];
-  const a = lastOf(chain, rounds, { scope: "brief", role: "reviewer-a" });
-  const b = lastOf(chain, rounds, { scope: "brief", role: "reviewer-b" });
+  const text = chain.facts.brief;
+  if (text === null) return [red("brief-round", PR, "the unit has no brief file")];
   const earlier = rounds.filter((r) => r.scope === "brief" && r.role === "reviewer-b").at(-1);
-  const bOk = b === undefined
-    ? WITH_INTENT.includes(record.kind) && !intentRed(chain, record, rounds) && earlier?.verdict === "clear"
-    : b.verdict === "clear";
+  const bOwn = lastOn(rounds, "reviewer-b", text.sha256);
+  const bOk = covers(rounds, "reviewer-b", text.sha256, []) ||
+    (bOwn === undefined && WITH_INTENT.includes(record.kind) && !intentRed(chain, record, rounds) && earlier?.verdict === "clear");
   return [
-    ...(a?.verdict === "clear" ? [] : [red("brief-round", "reviewer-a", "reviewer-a has no clear brief round on the brief")]),
+    ...(covers(rounds, "reviewer-a", text.sha256, []) ? [] : [red("brief-round", "reviewer-a", "reviewer-a has no clear brief round on the brief")]),
     ...(bOk ? [] : [red("brief-round", "reviewer-b", "reviewer-b has no clear brief round on the brief")]),
   ];
 };

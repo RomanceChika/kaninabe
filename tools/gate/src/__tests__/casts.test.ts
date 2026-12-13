@@ -76,12 +76,12 @@ describe("castOf: a cast that is well formed (brief ST-31, 4.4, 4.7)", () => {
     expect(cast((d) => { block(d, "actor-rev-b")["request"] = "pr-comment"; delete block(d, "actor-rev-b")["mention"]; })).not.toBe("malformed");
   });
 
-  it("accepts guard_read_model absent with unconfirmed, and declared on the default implementer's service", () => {
+  it("accepts guard_read_model absent with unconfirmed, and declared on the implementer's service of the default cast", () => {
     expect(cast((d) => { block(d, "service-svc-b")["guard_read"] = "unconfirmed"; delete block(d, "service-svc-b")["guard_read_model"]; })).not.toBe("malformed");
     expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; })).not.toBe("malformed");
   });
 
-  it("accepts the same three faults of W5 on a candidate cast, where W6 allows (declared only on the default implementer's service)", () => {
+  it("accepts the same three faults of W5 on a candidate cast", () => {
     expect(cast((d) => { block(d, "service-svc-c")["git_identity"] = "unconfirmed"; }, "other")).not.toBe("malformed");
     expect(cast((d) => { block(d, "service-svc-c")["guard_read"] = "unconfirmed"; }, "other")).not.toBe("malformed");
     expect(cast((d) => { block(d, "cast-other")["implementer"] = "impl"; block(d, "service-svc-a")["guard_read"] = "declared"; }, "other")).not.toBe("malformed");
@@ -188,10 +188,11 @@ describe("castOf: W4, the means of a service", () => {
 });
 
 describe("castOf: W5, a cast that is active", () => {
-  it("is malformed for git_identity unconfirmed, guard_read unconfirmed, and declared for a cast other than default, on the implementer's service", () => {
+  it("is malformed for git_identity unconfirmed and guard_read unconfirmed on the implementer's service, in the default cast and in another cast", () => {
     expect(cast((d) => { block(d, "service-svc-a")["git_identity"] = "unconfirmed"; })).toBe("malformed");
     expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "unconfirmed"; })).toBe("malformed");
-    expect(cast((d) => { block(d, "cast-other")["state"] = "active"; block(d, "cast-other")["implementer"] = "impl"; block(d, "service-svc-a")["guard_read"] = "declared"; }, "other")).toBe("malformed");
+    expect(cast((d) => { block(d, "cast-other")["state"] = "active"; block(d, "service-svc-c")["git_identity"] = "unconfirmed"; }, "other")).toBe("malformed");
+    expect(cast((d) => { block(d, "cast-other")["state"] = "active"; block(d, "service-svc-c")["guard_read"] = "unconfirmed"; }, "other")).toBe("malformed");
   });
 
   it("holds the implementer's service to W5 when the planner is on another service, and does not hold the planner's service to it", () => {
@@ -206,28 +207,53 @@ describe("castOf: W5, a cast that is active", () => {
   });
 });
 
-describe("castOf: W6, the exception of declared, also on the planner's service (S4)", () => {
-  it("is malformed for declared on the service of the planner when that is not the default implementer's service, and allowed when it is", () => {
-    expect(cast((d) => { block(d, "actor-plan")["service"] = "svc-d"; d["service-svc-d"] = { ...service("app-d"), guard_read: "declared" }; })).toBe("malformed");
-    expect(cast((d) => { d["actor-plan2"] = { name: "Plan 2", service: "svc-d", model: "m-plan", request: "session" }; block(d, "cast-other")["planner"] = "plan2"; d["service-svc-d"] = { ...service("app-d"), guard_read: "declared" }; }, "other")).toBe("malformed");
-    expect(cast((d) => { d["actor-plan2"] = { name: "Plan 2", service: "svc-d", model: "m-plan", request: "session" }; block(d, "cast-other")["planner"] = "plan2"; d["service-svc-d"] = service("app-d"); }, "other")).not.toBe("malformed");
-    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; })).toMatchObject({ roles: { planner: { service: "svc-a" } } });
-  });
-});
+const other = (d: Data): void => { block(d, "cast-other")["state"] = "active"; };
+const declared = (d: Data, key: string): void => { block(d, key)["guard_read"] = "declared"; };
+/** The actor `role` on its own service svc-d, which is declared, so that no other role of any cast shares it. */
+const declaredApart = (d: Data, role: string): void => { block(d, `actor-${role}`)["service"] = "svc-d"; d["service-svc-d"] = { ...service("app-d"), guard_read: "declared" }; };
 
-describe("castOf: W6, the exception of declared", () => {
-  it("is malformed for declared on a service of the default cast other than the implementer's", () => {
-    expect(cast((d) => { block(d, "service-svc-b")["guard_read"] = "declared"; })).toBe("malformed");
+describe("castOf: declared may stand on the service of any actor of any cast (ST-51)", () => {
+  it("is well formed for declared on the implementer's service of an active cast other than default, and reads its four roles", () => {
+    expect(cast((d) => { other(d); declared(d, "service-svc-c"); }, "other")).toEqual({
+      state: "active",
+      roles: {
+        planner: { service: "svc-a", model: "m-plan" },
+        implementer: { service: "svc-c", model: "m-c" },
+        "reviewer-a": { service: "svc-a", model: "m-a" },
+        "reviewer-b": { service: "svc-b", model: "m-b" },
+      },
+    });
   });
 
-  it("is malformed for declared on a service of another cast that the default implementer is not on", () => {
-    expect(cast((d) => { block(d, "service-svc-c")["guard_read"] = "declared"; }, "other")).toBe("malformed");
+  it.each([
+    ["the planner", "plan"],
+    ["reviewer-a", "rev-a"],
+  ])("is well formed for declared on a service of %s that no other role of the cast is on, in the default cast and in another cast", (_name, role) => {
+    expect(cast((d) => { declaredApart(d, role); })).not.toBe("malformed");
+    expect(cast((d) => { other(d); declaredApart(d, role); }, "other")).not.toBe("malformed");
   });
 
-  it("judges another cast as malformed while cast-default is absent, malformed, or a candidate", () => {
-    expect(cast((d) => { delete d["cast-default"]; }, "other")).toBe("malformed");
-    expect(cast((d) => { delete block(d, "cast-default")["state"]; }, "other")).toBe("malformed");
-    expect(cast((d) => { block(d, "cast-default")["state"] = "candidate"; }, "other")).toBe("malformed");
-    expect(cast(() => {}, "other")).not.toBe("malformed");
+  it("is well formed for declared on the service of reviewer-b, in the default cast and in another cast", () => {
+    expect(cast((d) => { declared(d, "service-svc-b"); })).not.toBe("malformed");
+    expect(cast((d) => { other(d); declared(d, "service-svc-b"); }, "other")).not.toBe("malformed");
+  });
+
+  it("is well formed for declared on more than one service of a cast", () => {
+    expect(cast((d) => { declared(d, "service-svc-a"); declared(d, "service-svc-b"); })).not.toBe("malformed");
+    expect(cast((d) => { other(d); declared(d, "service-svc-c"); declared(d, "service-svc-b"); declaredApart(d, "plan"); }, "other")).not.toBe("malformed");
+  });
+
+  it("is malformed for declared with start task on any role's service, as before", () => {
+    expect(cast((d) => { declared(d, "service-svc-b"); block(d, "service-svc-b")["start"] = "task"; })).toBe("malformed");
+    expect(cast((d) => { other(d); declared(d, "service-svc-c"); block(d, "service-svc-c")["start"] = "task"; }, "other")).toBe("malformed");
+  });
+
+  it("judges a cast other than default on its own blocks, whether cast-default is readable and active or not", () => {
+    const own = (d: Data): void => { other(d); declared(d, "service-svc-c"); };
+    expect(cast((d) => { own(d); delete d["cast-default"]; }, "other")).not.toBe("malformed");
+    expect(cast((d) => { own(d); delete block(d, "cast-default")["state"]; }, "other")).not.toBe("malformed");
+    expect(cast((d) => { own(d); block(d, "cast-default")["state"] = "candidate"; }, "other")).not.toBe("malformed");
+    expect(cast((d) => { delete d["cast-default"]; }, "other")).not.toBe("malformed");
+    expect(cast((d) => { delete block(d, "cast-default")["state"]; block(d, "cast-other")["state"] = "active"; block(d, "service-svc-c")["guard_read"] = "unconfirmed"; }, "other")).toBe("malformed");
   });
 });

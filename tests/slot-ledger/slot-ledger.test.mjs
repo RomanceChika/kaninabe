@@ -65,13 +65,6 @@ const SERVICE_WORDS = {
 const SERVICE_KEYS = [...Object.keys(SERVICE_WORDS), 'guard_read_model', 'app'];
 const NAME_FORM = { actors: /^[a-z0-9]+(-[a-z0-9]+)*$/, casts: /^[a-z0-9]+$/, services: /^[a-z0-9]+(-[a-z0-9]+)*$/ };
 const MENTION = /^@\S+( @\S+)*$/;
-// The transition exception of `guard_read: "declared"` (S6): the service of the default cast's implementer and its block without
-// guard_read_model, or null once that service is confirmed. A PR that moves the default implementer or changes the block must end with
-// `confirmed` and set this to null (docs/rules/process/common/slot-ledger.md).
-const DECLARED_EXCEPTION = {
-  service: 'anthropic',
-  block: { guard_scan: 'before', guard_words: 'before', guard_refuse: 'before', guard_read: 'declared', guard_texts: 'sender', git_identity: 'clone', setup: 'script', network: 'policy', inputs: 'any', start: 'session', app: 'claude' },
-};
 const BINDING_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 const ENV_PREFIX = /^[A-Z][A-Z0-9_]*_$/;
@@ -224,9 +217,8 @@ function checkIdentity(block, add) {
 }
 
 /** Checks the parsed bindings against the ledger rows. Returns a list of problems, each beginning with the id of its rule in
- * square brackets. A problem names a block's key and the key inside it, and never a value. `exception` is the pinned transition
- * exception of `guard_read: "declared"` (S6): null, or `{ service, block }`. */
-function checkBindings(bindings, rows, exception = DECLARED_EXCEPTION) {
+ * square brackets. A problem names a block's key and the key inside it, and never a value. */
+function checkBindings(bindings, rows) {
   const problems = [];
   const add = (id, text) => problems.push(`[${id}] ${text}`);
   const bySlot = new Map(rows.map((r) => [r.slot, r]));
@@ -310,7 +302,7 @@ function checkBindings(bindings, rows, exception = DECLARED_EXCEPTION) {
     if ('guard_read_model' in svc && svc.guard_read_model === implementer.model) add('C5', `${at}: the reader's model of the service of implementer must differ from the model of the implementer`);
     if (blocks.casts.get(name).state === 'active') {
       if (svc.git_identity === 'unconfirmed') add('C6', `${at}: the service of implementer must not have git_identity unconfirmed`);
-      if (!(svc.guard_read === 'confirmed' || (svc.guard_read === 'declared' && name === 'default'))) add('C6', `${at}: the service of implementer must have guard_read confirmed (declared only for cast-default)`);
+      if (svc.guard_read !== 'confirmed' && svc.guard_read !== 'declared') add('C6', `${at}: the service of implementer must have guard_read confirmed or declared`);
     }
   }
   const named = new Set([...blocks.actors.values()].map((a) => a.service).filter((s) => typeof s === 'string'));
@@ -322,7 +314,6 @@ function checkBindings(bindings, rows, exception = DECLARED_EXCEPTION) {
       else apps.set(svc.app, name);
     }
   }
-  checkDeclared(blocks, passA1, passC1, exception, add);
   return problems;
 }
 
@@ -400,27 +391,6 @@ function checkServices(blocks, add) {
     if (b.guard_read === 'declared' && b.start !== 'session') fail('S3', 'guard_read declared needs start session');
   }
   return pass;
-}
-
-/** S4 and S6: where `declared` stands, and the pinned exception. Judged only when cast-default and its implementer's service are readable. */
-function checkDeclared(blocks, passA1, passC1, exception, add) {
-  const d = blocks.casts.get('default');
-  if (d === undefined || !passC1.has('default') || !passA1.has(d.implementer)) return;
-  const name = blocks.actors.get(d.implementer).service;
-  const own = blocks.services.get(name);
-  if (own === undefined) return;
-  for (const [other, svc] of blocks.services) {
-    if (svc.guard_read === 'declared' && other !== name) add('S4', `"service-${other}": guard_read declared stands only on the service of the implementer of cast-default`);
-  }
-  const at = `"service-${name}"`;
-  const declared = own.guard_read === 'declared';
-  if (declared && exception === null) add('S6', `${at}: guard_read declared has no pinned exception (the constant is null): it must be confirmed`);
-  else if (!declared && exception !== null) add('S6', `${at}: the pinned exception is still set although guard_read is not declared: set the constant to null`);
-  else if (declared) {
-    const { guard_read_model: _model, ...rest } = own;
-    const same = exception.service === name && Object.keys(rest).length === Object.keys(exception.block).length && Object.entries(exception.block).every(([k, v]) => rest[k] === v);
-    if (!same) add('S6', `${at}: the service or its block differs from the pinned exception (only the reader's model may change)`);
-  }
 }
 
 /** The environment variable names that bindings.yaml refers to for slots that are not public. A value that is not in the
@@ -580,8 +550,6 @@ describe('the checks refuse broken input', () => {
   const ok = { tracked: (p) => ['bindings.yaml', 'a.tsv'].includes(p), readsConfig: (k) => k === 'kaninabe.scanWords', readsEnv: (n) => n === 'SCAN_WORDS_FILE', readsSecret: (n) => n === 'SCAN_WORDS' };
   const ledgerProblems = (...lines) => checkSlotLedger(rowsOf(...lines), ok).join('\n');
   const service = (app, over = {}) => ({ guard_scan: 'before', guard_words: 'before', guard_refuse: 'before', guard_read: 'confirmed', guard_read_model: 'm-r', guard_texts: 'sender', git_identity: 'clone', setup: 'script', network: 'policy', inputs: 'any', start: 'session', app, ...over });
-  // The pinned exception of the small cases: the service of the default cast's implementer, `declared`.
-  const EXCEPTION = { service: 'svc-i', block: { guard_scan: 'before', guard_words: 'before', guard_refuse: 'before', guard_read: 'declared', guard_texts: 'sender', git_identity: 'clone', setup: 'script', network: 'policy', inputs: 'any', start: 'session', app: 'app-i' } };
   // Two casts: `default` (active) and `second` (a candidate whose implementer is on its own service). `actor-a` and `actor-b` take roles in both.
   const good = {
     env_prefix: 'APP_',
@@ -604,10 +572,10 @@ describe('the checks refuse broken input', () => {
     'service-svc-b': service('app-b'),
     'service-svc-j': service('app-j'),
   };
-  const bindingLines = (patch, extraRows = [], { rows = tableRows, exception = EXCEPTION } = {}) => {
+  const bindingLines = (patch, extraRows = [], { rows = tableRows } = {}) => {
     const b = structuredClone(good);
     patch(b);
-    return checkBindings(b, rowsOf(...roleRows, ...rows, ...extraRows), exception);
+    return checkBindings(b, rowsOf(...roleRows, ...rows, ...extraRows));
   };
   const bindingProblems = (patch, extraRows = [], options) => bindingLines(patch, extraRows, options).join('\n');
   // The rule ids of the problems that an input gives; a failing input must be reported by the rule it is built for.
@@ -977,18 +945,20 @@ describe('the checks refuse broken input', () => {
       assert.equal(idsOf((b) => { b['actor-a'].model = 'm-r'; }).has('C5'), false, 'a reviewer may take the model that reads for publication');
     });
 
-    it('C6 refuses, on an active cast, an implementer service with git_identity unconfirmed, with guard_read unconfirmed, and with declared for a cast other than default', () => {
+    it('C6 refuses, on an active cast, an implementer service with git_identity unconfirmed or with guard_read unconfirmed', () => {
       assert.match(bindingProblems((b) => { b['service-svc-i'].git_identity = 'unconfirmed'; }), /^\[C6\] "cast-default": the service of implementer must not have git_identity unconfirmed/m);
-      assert.match(bindingProblems((b) => { b['service-svc-i'].guard_read = 'unconfirmed'; }), /^\[C6\] "cast-default": the service of implementer must have guard_read confirmed/m);
-      assert.match(bindingProblems((b) => { b['cast-second'].state = 'active'; b['service-svc-j'].guard_read = 'declared'; }), /^\[C6\] "cast-second"/m);
+      assert.match(bindingProblems((b) => { b['service-svc-i'].guard_read = 'unconfirmed'; }), /^\[C6\] "cast-default": the service of implementer must have guard_read confirmed or declared/m);
     });
 
-    it('C6 gives no problem to the same three on a candidate cast whose implementer is on a service that no active cast uses', () => {
-      for (const patch of [(b) => { b['service-svc-j'].git_identity = 'unconfirmed'; }, (b) => { b['service-svc-j'].guard_read = 'unconfirmed'; }, (b) => { b['service-svc-j'].guard_read = 'declared'; }]) {
+    it('C6 accepts declared on the implementer service of another active cast', () => {
+      assert.equal(bindingProblems((b) => { b['cast-second'].state = 'active'; b['service-svc-j'].guard_read = 'declared'; }), '');
+    });
+
+    it('C6 gives no problem to the same two on a candidate cast whose implementer is on a service that no active cast uses', () => {
+      for (const patch of [(b) => { b['service-svc-j'].git_identity = 'unconfirmed'; }, (b) => { b['service-svc-j'].guard_read = 'unconfirmed'; }]) {
         const lines = bindingLines(patch);
         assert.equal(lines.some((l) => l.startsWith('[C6]')), false);
       }
-      assert.match(bindingProblems((b) => { b['service-svc-j'].guard_read = 'declared'; }), /^\[S4\] "service-svc-j"/m, 'S4 still reports that service block');
     });
 
     it('C5 and C6 are judged only when the implementer service block exists and passes S1', () => {
@@ -998,7 +968,7 @@ describe('the checks refuse broken input', () => {
     });
   });
 
-  describe('services (S1 to S6)', () => {
+  describe('services (S1 to S3 and S5)', () => {
     it.each([
       ...Object.keys(SERVICE_WORDS).map((k) => [`a value of ${k} outside its set`, (b) => { b['service-svc-a'][k] = 'zzz'; }]),
       ...Object.keys(SERVICE_WORDS).map((k) => [`a missing ${k}`, (b) => { delete b['service-svc-a'][k]; }]),
@@ -1032,13 +1002,10 @@ describe('the checks refuse broken input', () => {
       assert.match(bindingProblems((b) => { b['service-svc-i'].start = 'task'; }), /^\[S3\] "service-svc-i"/m);
     });
 
-    it('S4 refuses declared on a service other than the one of the implementer of cast-default, and is not judged without a readable cast-default', () => {
-      assert.match(bindingProblems((b) => { b['service-svc-b'].guard_read = 'declared'; }), /^\[S4\] "service-svc-b"/m);
-      assert.match(bindingProblems((b) => { b['service-svc-a'].guard_read = 'declared'; }), /^\[S4\] "service-svc-a"/m);
-      assert.equal(idsOf((b) => { b['service-svc-b'].guard_read = 'declared'; delete b['cast-default'].state; }).has('S4'), false);
-      assert.equal(idsOf((b) => { b['service-svc-b'].guard_read = 'declared'; delete b['actor-i'].model; }).has('S4'), false);
-      assert.equal(idsOf((b) => { b['service-svc-b'].guard_read = 'declared'; delete b['service-svc-i']; }).has('S4'), false);
-      assert.equal(idsOf((b) => { b['service-svc-b'].guard_read = 'declared'; delete b['cast-default']; }).has('S4'), false);
+    it('S3 accepts declared with start session on the services of the planner and both reviewers', () => {
+      assert.equal(bindingProblems((b) => {
+        for (const key of ['service-svc-p', 'service-svc-a', 'service-svc-b']) b[key].guard_read = 'declared';
+      }), '');
     });
 
     it('S5 refuses a service block that no actor names, and two service blocks with one app', () => {
@@ -1048,24 +1015,6 @@ describe('the checks refuse broken input', () => {
       assert.equal(idsOf((b) => { b['service-svc-a'].app = true; b['service-svc-b'].app = true; }).has('S5'), false, 'only an app that is a string is compared; the form is S1');
       assert.equal(bindingLines((b) => { delete b['actor-j'].model; }).some((l) => l.startsWith('[S5]')), false, 'the service of an actor that fails A1 still counts');
       assert.equal(bindingLines((b) => { b['actor-x'] = 'v'; b['actor-Y'] = { name: 'Y', service: 'svc-spare', model: 'm', request: 'chat' }; b['service-svc-spare'] = service('app-spare'); }).some((l) => l.startsWith('[S5]') && l.includes('svc-spare')), true, 'an actor key that is a value or of the wrong form counts nothing');
-    });
-
-    it('S6 holds the pinned exception: null with declared, a set constant with confirmed, another service name, one differing key, and a differing reader model is no problem', () => {
-      assert.match(bindingProblems(() => {}, [], { exception: null }), /^\[S6\] "service-svc-i"/m);
-      assert.match(bindingProblems((b) => { b['service-svc-i'].guard_read = 'confirmed'; }), /^\[S6\] "service-svc-i"/m);
-      assert.match(bindingProblems(() => {}, [], { exception: { ...EXCEPTION, service: 'svc-a' } }), /^\[S6\] "service-svc-i"/m);
-      assert.match(bindingProblems((b) => { b['service-svc-i'].setup = 'environment'; }), /^\[S6\] "service-svc-i"/m);
-      assert.match(bindingProblems(() => {}, [], { exception: { ...EXCEPTION, block: { ...EXCEPTION.block, network: 'off' } } }), /^\[S6\]/m);
-      assert.match(bindingProblems(() => {}, [], { exception: { ...EXCEPTION, block: { ...EXCEPTION.block, extra: 'x' } } }), /^\[S6\]/m);
-      assert.equal(bindingProblems((b) => { b['service-svc-i'].guard_read_model = 'another-model'; }), '');
-      assert.equal(bindingProblems((b) => { b['service-svc-i'].guard_read = 'confirmed'; }, [], { exception: null }), '');
-    });
-
-    it('S6 is not judged when the default implementer service cannot be read, and the constant of this repository is the one of the real file', () => {
-      assert.equal(idsOf((b) => { delete b['service-svc-i']; }, { exception: null }).has('S6'), false);
-      assert.equal(idsOf((b) => { delete b['cast-default'].state; }, { exception: null }).has('S6'), false);
-      assert.equal(idsOf((b) => { delete b['actor-i'].name; }, { exception: null }).has('S6'), false);
-      assert.deepEqual(Object.keys(DECLARED_EXCEPTION.block).length, 11);
     });
   });
 

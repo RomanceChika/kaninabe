@@ -37,10 +37,17 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
     expect(check(text)).toEqual(["brief-outside other.ts"]);
   });
 
+  it.each(["  ", "\t"])("allows a line containing only %j in item 4", (whitespace) => {
+    const text = briefText().replace("- named:\n\n", "- named:\n" + whitespace + "\n");
+    expect(check(text)).toEqual(["brief-outside other.ts"]);
+  });
+
   it.each([
     ["scope heading", "## 4. Scope"],
+    ["may change line", "- may change: `tools/gate/src/**`, `README.md`"],
     ["named key", "- named:"],
-    ["closing fence", "```"],
+    ["table header row", "| path | change | why named |"],
+    ["opening fence", "```"],
   ])("allows trailing spaces and tabs on the %s", (_name, line) => {
     const text = briefText() + "\n```\nexample\n```\n";
     expect(check(text.replace(line + "\n", line + " \n"))).toEqual(["brief-outside other.ts"]);

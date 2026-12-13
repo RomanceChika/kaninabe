@@ -1,0 +1,29 @@
+{
+  "kind": "stopper",
+  "unit": "ST-99",
+  "paths": [
+    "docs/handoffs/ST-99.md",
+    "records/ST-99.json",
+    "tools/gate/src/a.ts"
+  ],
+  "bookSections": [],
+  "changedLines": 15,
+  "reviewerLines": 2,
+  "briefScope": {
+    "text": "## 4. Scope\n\n- may change: `tools/gate/src/`\n- must not change: none\n- named:\n\n| path | change | why named |\n|---|---|---|\n| docs/handoffs/ST-99.md | add | the brief |\n| records/ST-99.json | add | the record |\n",
+    "changes": [
+      {
+        "path": "docs/handoffs/ST-99.md",
+        "status": "A"
+      },
+      {
+        "path": "records/ST-99.json",
+        "status": "A"
+      },
+      {
+        "path": "tools/gate/src/a.ts",
+        "status": "A"
+      }
+    ]
+  }
+}

@@ -33,7 +33,7 @@ export const verdictOf = ({ collect: collected, steps }: Outcomes): Verdict => {
   return all.includes("red") ? { line: "gate judge: red", code: 1 } : { line: "gate judge: green", code: 0 };
 };
 
-const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run" } };
+const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run" } };
 
 /** One gate through the function of its command; any failure is the line of the command that could not run. */
 const gate = (command: FindingCommand, file: string, io: Io): Step => {
@@ -73,7 +73,7 @@ const collected = (file: string, io: Io, sys: Sys, architecture: () => Architect
   }
 };
 
-/** The four gates on the files that `collect` wrote, in the order of the brief; each runs whatever the others answered. */
+/** The gates on the files that `collect` wrote, in the order of the brief; each runs whatever the others answered. */
 const gates = (made: Made, io: Io): Outcomes => {
   const file = (name: string): string => path.join(made.dir, name);
   const scope = made.scope ? file("scope.json") : undefined;
@@ -84,13 +84,14 @@ const gates = (made: Made, io: Io): Outcomes => {
       basis: gate("basis", file("facts.json"), io),
       freeze: scoped("freeze", scope, io),
       "pr-scope": scoped("pr-scope", scope, io),
+      "brief-scope": scoped("brief-scope", scope, io),
     },
   };
 };
 
 /**
- * `gate judge <request.json>`: `collect`, then the four gates on what it wrote, in one process (brief S0-2b4a, 4.6).
- * Nothing runs after a failed `collect`; the two scope gates need the scope.
+ * `gate judge <request.json>`: `collect`, then the gates on what it wrote, in one process (brief S0-2b4a, 4.6).
+ * Nothing runs after a failed `collect`; the scope gates need the scope.
  */
 export const judge = (file: string, io: Io, sys: Sys, architecture: () => Architecture): number => {
   const say = quiet(io);

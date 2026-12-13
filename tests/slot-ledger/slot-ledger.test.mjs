@@ -29,7 +29,7 @@ const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const LEDGER = 'docs/rules/process/common/slot-ledger.md';
 const BINDINGS = 'bindings.yaml';
 const HEADER = ['slot', 'kind', 'read_by', 'bound_in', 'required', 'sensitivity', 'default', 'overridable', 'constraint'];
-const NOT_OVERRIDABLE = ['implementer', 'reviewer-a', 'reviewer-b', 'owner'];
+const NOT_OVERRIDABLE = ['planner', 'implementer', 'reviewer-a', 'reviewer-b', 'owner'];
 const KINDS = new Set(['role', 'value', 'table']);
 // The names of the rows of kind `table`: each stands for a family of top-level blocks of bindings.yaml, whose prefix is the row name without the final `s`, then `-`.
 const FAMILIES = ['actors', 'casts', 'services'];
@@ -51,10 +51,10 @@ const REQUESTS = new Set(['session', 'subagent', 'pr-comment', 'chat', 'cli']);
 const ACTOR_REQUESTS = new Set([...REQUESTS, 'task']);
 const ROLE_KEYS = new Set(['actor', 'request', 'mention', 'writes']);
 const ROLE_REQUIRED = ['actor', 'request'];
-// The three roles that only say whether they write: who takes them is a cast's business.
-const ROLE_WRITES = { implementer: true, 'reviewer-a': false, 'reviewer-b': false };
+// The four roles that only say whether they write: who takes them is a cast's business.
+const ROLE_WRITES = { planner: true, implementer: true, 'reviewer-a': false, 'reviewer-b': false };
 const ACTOR_KEYS = ['name', 'service', 'model', 'request', 'mention'];
-const CAST_KEYS = ['state', 'implementer', 'reviewer_a', 'reviewer_b'];
+const CAST_KEYS = ['state', 'planner', 'implementer', 'reviewer_a', 'reviewer_b'];
 const CAST_ACTORS = CAST_KEYS.slice(1);
 const GUARDS = ['guard_scan', 'guard_words', 'guard_refuse'];
 const SERVICE_WORDS = {
@@ -141,7 +141,7 @@ function checkSlotLedger(rows, { tracked, readsConfig, readsEnv, readsSecret }) 
     if (!r.constraint) problems.push(`${at}: constraint is empty`);
     if (r.def && r.sensitivity !== 'public') problems.push(`${at}: a ${r.sensitivity} slot has no default`);
     if (!REQUIRED.has(r.overridable)) problems.push(`${at}: overridable must be yes or no`);
-    if (NOT_OVERRIDABLE.includes(r.slot) && r.overridable !== 'no') problems.push(`${at}: the implementer, the reviewers and the owner are not overridable`);
+    if (NOT_OVERRIDABLE.includes(r.slot) && r.overridable !== 'no') problems.push(`${at}: the planner, the implementer, the reviewers and the owner are not overridable`);
     if (FAMILIES.some((f) => r.slot.startsWith(familyPrefix(f)))) problems.push(`${at}: the name starts with the prefix of a family of blocks`);
     if (r.kind !== 'table' && FAMILIES.includes(r.slot)) problems.push(`${at}: the name of a family of blocks is for a row of kind table`);
     const places = parsePlaces(r.boundIn);
@@ -260,7 +260,7 @@ function checkBindings(bindings, rows, exception = DECLARED_EXCEPTION) {
       if (!isBlock(v)) { add('top', `role "${key}" must be a block of keys`); continue; }
       if (Object.hasOwn(ROLE_WRITES, key)) {
         for (const k of Object.keys(v)) if (k !== 'writes') add('role', `role "${key}": unknown key ${k}`);
-        if (v.writes !== ROLE_WRITES[key]) add('role', `role "${key}": ${key === 'implementer' ? 'the implementer must have writes: true' : 'a reviewer must have writes: false'}`);
+        if (v.writes !== ROLE_WRITES[key]) add('role', `role "${key}": ${ROLE_WRITES[key] ? `the ${key} must have writes: true` : 'a reviewer must have writes: false'}`);
         continue;
       }
       for (const k of Object.keys(v)) if (!ROLE_KEYS.has(k)) add('role', `role "${key}": unknown key ${k}`);
@@ -290,16 +290,24 @@ function checkBindings(bindings, rows, exception = DECLARED_EXCEPTION) {
   const passC1 = checkCasts(blocks, bySlot.get('casts')?.kind === 'table', add);
   const passS1 = checkServices(blocks, add);
   for (const [name, cast] of blocks.casts) {
-    const trio = CAST_ACTORS.map((k) => blocks.actors.get(cast[k]));
-    if (!passC1.has(name) || !trio.every((a, i) => passA1.has(cast[CAST_ACTORS[i]]) && a !== undefined)) continue;
+    if (!passC1.has(name) || !CAST_ACTORS.every((k) => passA1.has(cast[k]))) continue;
+    const planner = blocks.actors.get(cast.planner);
+    const implementer = blocks.actors.get(cast.implementer);
+    const reviewerA = blocks.actors.get(cast.reviewer_a);
+    const reviewerB = blocks.actors.get(cast.reviewer_b);
+    const trio = [implementer, reviewerA, reviewerB];
     const at = `"cast-${name}"`;
     if (new Set(trio.map((a) => a.model)).size !== 3) add('C3', `${at}: the models of the three actors must be three different values`);
     if (new Set(trio.map((a) => a.name)).size !== 3) add('C3', `${at}: the names of the three actors must be three different values`);
-    if (trio[2].service === trio[0].service) add('C3', `${at}: reviewer_b must be on another service than implementer`);
-    CAST_ACTORS.forEach((k, i) => { if (!blocks.services.has(trio[i].service)) add('C4', `${at}: the actor of ${k} is on a service that has no block`); });
-    const svc = blocks.services.get(trio[0].service);
-    if (svc === undefined || !passS1.has(trio[0].service)) continue;
-    if ('guard_read_model' in svc && svc.guard_read_model === trio[0].model) add('C5', `${at}: the reader's model of the service of implementer must differ from the model of the implementer`);
+    if (reviewerB.service === implementer.service) add('C3', `${at}: reviewer_b must be on another service than implementer`);
+    for (const k of CAST_ACTORS) {
+      if (!blocks.services.has(blocks.actors.get(cast[k]).service)) add('C4', `${at}: the actor of ${k} is on a service that has no block`);
+    }
+    if (planner.model === reviewerA.model || planner.model === reviewerB.model) add('C7', `${at}: the model of the planner must differ from both reviewer models`);
+    if (planner.service === reviewerA.service && planner.service === reviewerB.service) add('C7', `${at}: the planner must be on another service than at least one reviewer`);
+    const svc = blocks.services.get(implementer.service);
+    if (svc === undefined || !passS1.has(implementer.service)) continue;
+    if ('guard_read_model' in svc && svc.guard_read_model === implementer.model) add('C5', `${at}: the reader's model of the service of implementer must differ from the model of the implementer`);
     if (blocks.casts.get(name).state === 'active') {
       if (svc.git_identity === 'unconfirmed') add('C6', `${at}: the service of implementer must not have git_identity unconfirmed`);
       if (!(svc.guard_read === 'confirmed' || (svc.guard_read === 'declared' && name === 'default'))) add('C6', `${at}: the service of implementer must have guard_read confirmed (declared only for cast-default)`);
@@ -450,7 +458,7 @@ function stepRoles(text) {
 
 /** Which names of the bindings a playbook's text contains, after the record-line names are removed: the `name` of every actor
  * that some cast names as `reviewer_a` or `reviewer_b`, and every token of every mention (of an actor and of a role). The
- * `name` of an actor that no cast names as a reviewer is a general phrase, and the roles have no `actor`, so they are not
+ * `name` of an actor that no cast names as a reviewer is a general phrase, as is the `actor` of a direct role, so they are not
  * searched for. Each finding names the block and the key, never the value, so that no value of bindings.yaml is printed. */
 function namedActors(text, bindings) {
   const stripped = text.replace(RECORD_LINE, '').toLowerCase();
@@ -508,8 +516,8 @@ describe("this repository's slot ledger and bindings", () => {
     assert.deepEqual(checkSlotLedger(rows, facts), []);
   });
 
-  it('has the five roles, the three tables, the identity row and the existing places of this repository as rows', () => {
-    assert.deepEqual([...roles].sort(), ['implementer', 'owner', 'planner', 'reviewer-a', 'reviewer-b']);
+  it('has the six roles, the three tables, the identity row and the existing places of this repository as rows', () => {
+    assert.deepEqual([...roles].sort(), ['implementer', 'owner', 'planner', 'reviewer-a', 'reviewer-b', 'strategist']);
     assert.deepEqual(rows.filter((r) => r.kind === 'table').map((r) => r.slot), [...FAMILIES, IDENTITY]);
     for (const slot of ['required-contexts', 'privileged-workflows', 'basis-paths', 'scan-exclusions', 'defective-versions', 'product-declaration', 'scan-words', 'scan-owner']) {
       assert.ok(rows.some((r) => r.slot === slot), `row ${slot}`);
@@ -526,9 +534,9 @@ describe("this repository's slot ledger and bindings", () => {
     assert.equal(git('check-ignore', '-q', '.env.example').status, 1, '.env.example may be committed');
   });
 
-  it('marks the implementer, the reviewers and the owner as not overridable, and the planner as overridable', () => {
+  it('marks only the strategist as overridable among the six roles', () => {
     const o = Object.fromEntries(rows.filter((r) => r.kind === 'role').map((r) => [r.slot, r.overridable]));
-    assert.deepEqual(o, { planner: 'yes', implementer: 'no', 'reviewer-a': 'no', 'reviewer-b': 'no', owner: 'no' });
+    assert.deepEqual(o, { strategist: 'yes', planner: 'no', implementer: 'no', 'reviewer-a': 'no', 'reviewer-b': 'no', owner: 'no' });
   });
 
   it('keeps .env and .envrc ignored and untracked', () => {
@@ -567,7 +575,7 @@ describe('the checks refuse broken input', () => {
   const rowsOf = (...lines) => parseSlotLedger([...head, ...lines, '', '### 次'].join('\n'));
   const role = (name, required = 'yes') => `| ${name} | role | agent | \`bindings.yaml\` | ${required} | public |  | ${NOT_OVERRIDABLE.includes(name) ? 'no' : 'yes'} | c |`;
   const tableRow = (name) => `| ${name} | table | gate | \`bindings.yaml\` | yes | public |  | no | c |`;
-  const roleRows = ['planner', 'implementer', 'reviewer-a', 'reviewer-b', 'owner'].map((r) => role(r));
+  const roleRows = ['strategist', 'planner', 'implementer', 'reviewer-a', 'reviewer-b', 'owner'].map((r) => role(r));
   const tableRows = FAMILIES.map(tableRow);
   const ok = { tracked: (p) => ['bindings.yaml', 'a.tsv'].includes(p), readsConfig: (k) => k === 'kaninabe.scanWords', readsEnv: (n) => n === 'SCAN_WORDS_FILE', readsSecret: (n) => n === 'SCAN_WORDS' };
   const ledgerProblems = (...lines) => checkSlotLedger(rowsOf(...lines), ok).join('\n');
@@ -577,17 +585,20 @@ describe('the checks refuse broken input', () => {
   // Two casts: `default` (active) and `second` (a candidate whose implementer is on its own service). `actor-a` and `actor-b` take roles in both.
   const good = {
     env_prefix: 'APP_',
-    planner: { actor: 'p', request: 'session' },
+    strategist: { actor: 's', request: 'session' },
+    planner: { writes: true },
     implementer: { writes: true },
     'reviewer-a': { writes: false },
     'reviewer-b': { writes: false },
     owner: { actor: 'o', request: 'chat' },
+    'actor-p': { name: 'P', service: 'svc-p', model: 'm-p', request: 'session' },
     'actor-i': { name: 'I', service: 'svc-i', model: 'm-i', request: 'session' },
     'actor-a': { name: 'A', service: 'svc-a', model: 'm-a', request: 'subagent' },
     'actor-b': { name: 'B', service: 'svc-b', model: 'm-b', request: 'pr-comment', mention: '@b @bb' },
     'actor-j': { name: 'J', service: 'svc-j', model: 'm-j', request: 'task' },
-    'cast-default': { state: 'active', implementer: 'i', reviewer_a: 'a', reviewer_b: 'b' },
-    'cast-second': { state: 'candidate', implementer: 'j', reviewer_a: 'a', reviewer_b: 'b' },
+    'cast-default': { state: 'active', planner: 'p', implementer: 'i', reviewer_a: 'a', reviewer_b: 'b' },
+    'cast-second': { state: 'candidate', planner: 'p', implementer: 'j', reviewer_a: 'a', reviewer_b: 'b' },
+    'service-svc-p': service('app-p'),
     'service-svc-i': service('app-i', { guard_read: 'declared' }),
     'service-svc-a': service('app-a'),
     'service-svc-b': service('app-b'),
@@ -633,8 +644,13 @@ describe('the checks refuse broken input', () => {
     assert.match(ledgerProblems('| reviewer-b | role | agent | `bindings.yaml` | yes | public |  | yes | c |'), /not overridable/);
   });
 
-  it('refuses an overridable implementer, and names the implementer with the reviewers and the owner', () => {
-    assert.match(ledgerProblems('| implementer | role | agent | `bindings.yaml` | yes | public |  | yes | c |'), /the implementer, the reviewers and the owner are not overridable/);
+  it('allows a strategist override and refuses a planner override', () => {
+    assert.equal(ledgerProblems('| strategist | role | agent | `bindings.yaml` | yes | public |  | yes | c |'), '');
+    assert.match(ledgerProblems('| planner | role | agent | `bindings.yaml` | yes | public |  | yes | c |'), /not overridable/);
+  });
+
+  it('refuses an overridable implementer and names all roles that cannot be overridden', () => {
+    assert.match(ledgerProblems('| implementer | role | agent | `bindings.yaml` | yes | public |  | yes | c |'), /the planner, the implementer, the reviewers and the owner are not overridable/);
     assert.equal(ledgerProblems(...roleRows, ...tableRows), '');
   });
 
@@ -686,7 +702,7 @@ describe('the checks refuse broken input', () => {
 
   it('passes bindings that hold, with two casts and with three casts', () => {
     assert.equal(bindingProblems(() => {}), '');
-    assert.equal(bindingProblems((b) => { b['cast-third'] = { state: 'candidate', implementer: 'j', reviewer_a: 'b', reviewer_b: 'a' }; }), '');
+    assert.equal(bindingProblems((b) => { b['cast-third'] = { state: 'candidate', planner: 'p', implementer: 'j', reviewer_a: 'b', reviewer_b: 'a' }; }), '');
   });
 
   it('begins every problem with the id of its rule, and prints no value', () => {
@@ -815,17 +831,27 @@ describe('the checks refuse broken input', () => {
       assert.match(bindingProblems((b) => { b.implementer = 'x'; }), /^\[top\] role "implementer" must be a block of keys/m);
     });
 
-    it('holds planner and owner to actor and request, with no service and no model', () => {
-      assert.match(bindingProblems((b) => { b.owner.kind = 'x'; }), /^\[role\] role "owner": unknown key kind/m);
-      assert.match(bindingProblems((b) => { delete b.owner.request; }), /role "owner": request is missing/);
-      assert.match(bindingProblems((b) => { delete b.planner.actor; }), /role "planner": actor is missing/);
-      assert.match(bindingProblems((b) => { b.owner.actor = ' '; }), /actor must be a non-empty string/);
-      for (const k of ['service', 'model']) for (const r of ['planner', 'owner']) assert.match(bindingProblems((b) => { b[r][k] = 'x'; }), new RegExp(`role "${r}": unknown key ${k}$`, 'm'));
-      assert.match(bindingProblems((b) => { b.planner.writes = 'x'; }), /role "planner": writes must be true or false/);
-      assert.equal(bindingProblems((b) => { b.planner.writes = true; }), '');
+    it('refuses a planner block with an extra key or writes set to false', () => {
+      assert.match(bindingProblems((b) => { b.planner.actor = 'p'; }), /^\[role\] role "planner": unknown key actor$/m);
+      assert.match(bindingProblems((b) => { b.planner.writes = false; }), /^\[role\] role "planner": the planner must have writes: true$/m);
+      assert.match(bindingProblems((b) => { delete b.planner.writes; }), /^\[role\] role "planner": the planner must have writes: true$/m);
     });
 
-    it('refuses an unknown request, a pr-comment without a mention, and a mention without a pr-comment, for planner and owner', () => {
+    it('refuses a missing strategist', () => {
+      assert.match(bindingProblems((b) => { delete b.strategist; }), /^\[top\] required role "strategist" is not bound$/m);
+    });
+
+    it('holds strategist and owner to actor and request, with no service and no model', () => {
+      assert.match(bindingProblems((b) => { b.owner.kind = 'x'; }), /^\[role\] role "owner": unknown key kind/m);
+      assert.match(bindingProblems((b) => { delete b.owner.request; }), /role "owner": request is missing/);
+      assert.match(bindingProblems((b) => { delete b.strategist.actor; }), /role "strategist": actor is missing/);
+      assert.match(bindingProblems((b) => { b.owner.actor = ' '; }), /actor must be a non-empty string/);
+      for (const k of ['service', 'model']) for (const r of ['strategist', 'owner']) assert.match(bindingProblems((b) => { b[r][k] = 'x'; }), new RegExp(`role "${r}": unknown key ${k}$`, 'm'));
+      assert.match(bindingProblems((b) => { b.strategist.writes = 'x'; }), /role "strategist": writes must be true or false/);
+      assert.equal(bindingProblems((b) => { b.strategist.writes = true; }), '');
+    });
+
+    it('refuses an unknown request, a pr-comment without a mention, and a mention without a pr-comment, for strategist and owner', () => {
       assert.match(bindingProblems((b) => { b.owner.request = 'mail'; }), /role "owner": unknown request$/);
       assert.doesNotMatch(bindingProblems((b) => { b.owner.request = 'mail'; }), /mail/);
       assert.match(bindingProblems((b) => { b.owner.request = 'task'; }), /role "owner": unknown request$/, 'task is a request of an actor only');
@@ -867,22 +893,25 @@ describe('the checks refuse broken input', () => {
       assert.equal(bindingProblems((b) => { delete b['cast-second']; delete b['actor-j']; delete b['service-svc-j']; }), '');
       assert.equal(idsOf((b) => { delete b['cast-default'].state; b['cast-second'].reviewer_a = 'i'; b['cast-second'].implementer = 'a'; b['actor-z'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).has('A2'), true, 'z is named by no cast');
       assert.equal(bindingLines((b) => { delete b['cast-default'].state; }).some((l) => l.startsWith('[A2]')), false, 'the names of a cast that fails C1 are counted');
-      assert.equal(bindingLines((b) => { b['cast-spare-x'] = { state: 'active', implementer: 'zz', reviewer_a: 'zz', reviewer_b: 'zz' }; b['actor-zz'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).some((l) => l.startsWith('[A2]')), true, 'a cast key of the wrong form is not a cast block: zz is named by no cast');
+      assert.equal(bindingLines((b) => { b['cast-spare-x'] = { state: 'active', planner: 'p', implementer: 'zz', reviewer_a: 'zz', reviewer_b: 'zz' }; b['actor-zz'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).some((l) => l.startsWith('[A2]')), true, 'a cast key of the wrong form is not a cast block: zz is named by no cast');
       assert.equal(bindingLines((b) => { b['cast-spare'] = 'x'; b['actor-zz'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).some((l) => l.startsWith('[A2]') && l.includes('actor-zz')), true, 'a cast key that is a value counts nothing');
     });
   });
 
-  describe('casts (C1 to C6)', () => {
+  describe('casts (C1 to C7)', () => {
     it.each([
       ['an unknown key', (b) => { b['cast-default'].note = 'x'; }],
       ['a missing state', (b) => { delete b['cast-default'].state; }],
+      ['a missing planner', (b) => { delete b['cast-default'].planner; }],
       ['a missing implementer', (b) => { delete b['cast-default'].implementer; }],
       ['a missing reviewer_a', (b) => { delete b['cast-default'].reviewer_a; }],
       ['a missing reviewer_b', (b) => { delete b['cast-default'].reviewer_b; }],
       ['a state of another word', (b) => { b['cast-second'].state = 'retired'; }],
+      ['a planner that is not an actor name', (b) => { b['cast-second'].planner = 'J'; }],
       ['an implementer that is not an actor name', (b) => { b['cast-second'].implementer = 'J'; }],
       ['a reviewer_a that is not an actor name', (b) => { b['cast-second'].reviewer_a = true; }],
       ['a reviewer_b that is not an actor name', (b) => { b['cast-second'].reviewer_b = 'b--b'; }],
+      ['a planner without an actor block', (b) => { b['cast-second'].planner = 'nobody'; }],
       ['an implementer without an actor block', (b) => { b['cast-second'].implementer = 'nobody'; }],
       ['a reviewer_a without an actor block', (b) => { b['cast-second'].reviewer_a = 'nobody'; }],
       ['a reviewer_b without an actor block', (b) => { b['cast-second'].reviewer_b = 'nobody'; }],
@@ -892,8 +921,8 @@ describe('the checks refuse broken input', () => {
 
     it('C1 gives a problem on each role key whose actor block does not exist when the actors row is missing, and names no actor', () => {
       const lines = bindingLines(() => {}, [], { rows: [tableRow('casts'), tableRow('services')] }).filter((l) => l.startsWith('[C1]'));
-      assert.equal(lines.length, 6);
-      assert.doesNotMatch(lines.join('\n'), /"[iabj]"/);
+      assert.equal(lines.length, 8);
+      assert.doesNotMatch(lines.join('\n'), /"[piabj]"/);
     });
 
     it('C2 refuses a missing cast-default (or one that is a value, or has no block), and one that is not active', () => {
@@ -920,9 +949,27 @@ describe('the checks refuse broken input', () => {
       assert.equal(idsOf((b) => { b['actor-a'].model = 'm-i'; delete b['cast-default'].state; }).has('C3'), false);
     });
 
-    it('C4 refuses an actor on a service that has no block, whichever of the three roles', () => {
-      for (const service of ['svc-i', 'svc-a', 'svc-b']) assert.match(bindingProblems((b) => { delete b[`service-${service}`]; }), /^\[C4\] "cast-default"/m, service);
+    it('C4 refuses an actor on a service that has no block, whichever of the four roles', () => {
+      for (const service of ['svc-p', 'svc-i', 'svc-a', 'svc-b']) assert.match(bindingProblems((b) => { delete b[`service-${service}`]; }), /^\[C4\] "cast-default"/m, service);
       assert.match(bindingProblems((b) => { delete b['service-svc-j']; }), /^\[C4\] "cast-second"/m);
+    });
+
+    it.each(['a', 'b'])('C7 refuses the model of reviewer_%s for the planner', (r) => {
+      const problems = bindingProblems((b) => { b['actor-p'].model = b[`actor-${r}`].model; });
+      assert.match(problems, /^\[C7\] "cast-default": the model/m);
+      assert.match(problems, /^\[C7\] "cast-second": the model/m);
+    });
+
+    it('C7 refuses a planner on the service of both reviewers', () => {
+      assert.match(bindingProblems((b) => { b['actor-p'].service = 'svc-b'; b['actor-a'].service = 'svc-b'; delete b['service-svc-p']; delete b['service-svc-a']; }), /^\[C7\] "cast-default": the planner must be on another service/m);
+    });
+
+    it.each(['a', 'b'])('C7 allows the planner to share a service with reviewer_%s alone', (r) => {
+      assert.equal(bindingProblems((b) => { b['actor-p'].service = b[`actor-${r}`].service; delete b['service-svc-p']; }), '');
+    });
+
+    it('C7 allows the planner and implementer to be the same actor', () => {
+      assert.equal(bindingProblems((b) => { b['cast-default'].planner = 'i'; }), '');
     });
 
     it('C5 refuses a reader model equal to the model of the implementer, and only for the implementer service', () => {
@@ -1054,10 +1101,11 @@ describe('the checks refuse broken input', () => {
       'actor-codex': { name: 'Codex', request: 'pr-comment', mention: '@codex @dot' },
       'actor-builder': { name: 'the builder', request: 'session' },
       'actor-both': { name: 'Gemini', request: 'cli' },
-      'cast-default': { state: 'active', implementer: 'builder', reviewer_a: 'opus', reviewer_b: 'codex' },
-      'cast-other': { state: 'candidate', implementer: 'both', reviewer_a: 'opus', reviewer_b: 'codex' },
-      'cast-third': { state: 'candidate', implementer: 'opus', reviewer_a: 'both', reviewer_b: 'codex' },
-      planner: { actor: 'p', request: 'pr-comment', mention: '@plan' },
+      'cast-default': { state: 'active', planner: 'p', implementer: 'builder', reviewer_a: 'opus', reviewer_b: 'codex' },
+      'cast-other': { state: 'candidate', planner: 'p', implementer: 'both', reviewer_a: 'opus', reviewer_b: 'codex' },
+      'cast-third': { state: 'candidate', planner: 'p', implementer: 'opus', reviewer_a: 'both', reviewer_b: 'codex' },
+      'actor-p': { name: 'the planner', request: 'session' },
+      strategist: { actor: 's', request: 'pr-comment', mention: '@plan' },
       owner: { actor: 'the owner', request: 'chat' },
     };
     assert.deepEqual(stepRoles(text('x').replace('reviewer-a', 'reviewer')), ['reviewer']);
@@ -1066,9 +1114,9 @@ describe('the checks refuse broken input', () => {
     assert.deepEqual(namedActors(text('write - opus: and - codex: and - basis-codex:'), b), []);
     assert.deepEqual(namedActors(text('the opus line'), b), ['the name of actor-opus']);
     assert.deepEqual(namedActors(text('write - OPUS: here'), b), ['the name of actor-opus']);
-    assert.deepEqual(namedActors(text('the builder does it, the owner reviews'), b), [], 'the name of an actor that only implements is a general phrase');
+    assert.deepEqual(namedActors(text('the planner plans, the builder does it, the owner reviews'), b), [], 'the name of an actor that only implements is a general phrase');
     assert.deepEqual(namedActors(text('gemini'), b), ['the name of actor-both'], 'an actor that implements in one cast and reviews in another is searched');
-    assert.deepEqual(namedActors(text('ask @plan'), b), ['a mention of planner']);
+    assert.deepEqual(namedActors(text('ask @plan'), b), ['a mention of strategist']);
     assert.deepEqual(namedActors(text('the owner'), b), [], 'no role block has an actor that is searched');
   });
 });

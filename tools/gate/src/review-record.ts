@@ -25,6 +25,7 @@ export interface Role {
   readonly model: string;
 }
 export interface Roles {
+  readonly planner: Role;
   readonly implementer: Role;
   readonly "reviewer-a": Role;
   readonly "reviewer-b": Role;
@@ -143,12 +144,20 @@ const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Fact
   ];
 };
 
-/** `binding-model` and `binding-service` on the three roles of one cast. */
+/**
+ * `binding-model` and `binding-service` on the four roles of one cast (rule C7 of the slot ledger): the implementer and the two reviewers
+ * are on three different models and the planner is on the model of neither reviewer; reviewer-b is not on the service of the implementer
+ * and the planner is not on the service of both reviewers. The planner may be the actor of the implementer.
+ */
 const roleRules = (roles: Roles): Finding[] => {
-  const models = new Set([roles.implementer.model, roles["reviewer-a"].model, roles["reviewer-b"].model]);
+  const reviewers = [roles["reviewer-a"], roles["reviewer-b"]];
+  const models = new Set([roles.implementer.model, ...reviewers.map((role) => role.model)]);
   return [
-    ...(models.size === 3 ? [] : [red("binding-model", BINDINGS, "the three roles are not on three different models")]),
+    ...(models.size === 3 && !reviewers.some((role) => role.model === roles.planner.model)
+      ? []
+      : [red("binding-model", BINDINGS, "the implementer and the two reviewers are not on three different models, or the planner is on the model of a reviewer")]),
     ...(roles["reviewer-b"].service === roles.implementer.service ? [red("binding-service", BINDINGS, "reviewer-b is on the service of the implementer")] : []),
+    ...(reviewers.every((role) => role.service === roles.planner.service) ? [red("binding-service", BINDINGS, "the planner is on the service of both reviewers")] : []),
   ];
 };
 

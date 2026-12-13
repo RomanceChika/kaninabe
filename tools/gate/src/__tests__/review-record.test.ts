@@ -7,17 +7,19 @@ import { factsSchema } from "../facts.ts";
 import { main } from "../main.ts";
 import { reviewRecord, reviewRuleIds } from "../review-record.ts";
 import {
-  BRIEF, FINDING, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, castsText, clearSteps,
+  BRIEF, FINDING, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, castsText, clearSteps, serviceBlock,
   diffA, facts, fake, fullA, fullB, green, intentB, plain, rd, rec,
 } from "./support.ts";
 import type { CastSpec, Raw } from "./support.ts";
 
 const ROLES = {
+  planner: { service: "service-one", model: "model-four" },
   implementer: { service: "service-one", model: "model-one" },
   "reviewer-a": { service: "service-one", model: "model-two" },
   "reviewer-b": { service: "service-two", model: "model-three" },
 };
 const SECOND: CastSpec["roles"] = {
+  planner: { service: "service-one", model: "model-four" },
   implementer: { service: "service-one", model: "model-one" },
   "reviewer-a": { service: "service-one", model: "model-two" },
   "reviewer-b": { service: "service-two", model: "model-three" },
@@ -27,7 +29,7 @@ const bindingsOf = (roles: typeof ROLES, ...more: readonly CastSpec[]): Bindings
   readBindings(castsText([{ name: "default", state: "active", roles }, ...more]));
 const named = (name: string, state: "active" | "candidate", roles: CastSpec["roles"] = SECOND): CastSpec => ({ name, state, roles });
 const SHARED = { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } };
-const ONE = { implementer: { service: "service-one", model: "model-one" }, "reviewer-a": { service: "service-one", model: "model-one" }, "reviewer-b": { service: "service-one", model: "model-one" } };
+const ONE = { planner: { service: "service-one", model: "model-one" }, implementer: { service: "service-one", model: "model-one" }, "reviewer-a": { service: "service-one", model: "model-one" }, "reviewer-b": { service: "service-one", model: "model-one" } };
 /** The facts of one record over as many commits as given casts (`undefined` is no key, "{" a malformed version); the rounds never change. */
 const casted = (casts: readonly (string | undefined)[], path = RECORD_PATH): Raw =>
   facts(casts.map((cast, i) => ({ paths: [...src(i + 1), path], record: cast === "{" ? "{" : rec(green(casts.length), { cast }) })), { recordPath: path, records: [{ path, status: "added" }] });
@@ -251,8 +253,15 @@ const cases: readonly Case[] = [
   { name: "the first reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } }, expected: ["binding-model bindings.yaml"] },
   { name: "the second reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-one" } }, expected: ["binding-model bindings.yaml"] },
   { name: "the two reviewers on one model", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-two" } }, expected: ["binding-model bindings.yaml"] },
-  { name: "the second reviewer on the service of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-one", model: "model-three" } }, expected: ["binding-service bindings.yaml"] },
-  { name: "both bindings rules at once", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-one", model: "model-one" } }, expected: ["binding-model bindings.yaml", "binding-service bindings.yaml"] },
+  { name: "the second reviewer on the service of the implementer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" }, "reviewer-b": { service: "service-one", model: "model-three" } }, expected: ["binding-service bindings.yaml"] },
+  { name: "both bindings rules at once", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" }, "reviewer-b": { service: "service-one", model: "model-one" } }, expected: ["binding-model bindings.yaml", "binding-service bindings.yaml"] },
+  { name: "the planner on the model of the first reviewer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-one", model: "model-two" } }, expected: ["binding-model bindings.yaml"] },
+  { name: "the planner on the model of the second reviewer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-one", model: "model-three" } }, expected: ["binding-model bindings.yaml"] },
+  { name: "the planner on the service of both reviewers", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-two", model: "model-two" }, planner: { service: "service-two", model: "model-four" } }, expected: ["binding-service bindings.yaml"] },
+  { name: "both reviewers on one service and the planner on another: no finding", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-two", model: "model-two" }, "reviewer-b": { service: "service-two", model: "model-three" } }, expected: [], silent: ["binding-service", "binding-model"] },
+  { name: "the planner on the service of the first reviewer alone is allowed", given: plain(g()), expected: [], silent: ["binding-service", "binding-model"] },
+  { name: "the planner on the service of the second reviewer alone is allowed", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" } }, expected: [], silent: ["binding-service", "binding-model"] },
+  { name: "the planner is the actor of the implementer: no finding", given: plain(g()), bindings: readBindings(bindingsText().replace('planner: "default-planner"', 'planner: "default-implementer"')), expected: [], silent: ["binding-service", "binding-model", "binding-cast"] },
   { name: "the first reviewer on the service of the implementer is allowed", given: plain(g()), expected: [], silent: ["binding-service", "binding-model"] },
   // 15 binding-cast (ST-32, 4.3)
   { name: "no cast key: the default cast is judged", given: plain(g()), expected: [], silent: ["binding-cast", "binding-model", "binding-service"] },
@@ -351,7 +360,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     expect(go(inFile(plain(g()), "in.json", { "bindings.yaml": same })).out[0]).toMatch(/^binding-model bindings\.yaml: /);
   });
 
-  it("reads the real bindings.yaml of the repository: the three roles are read and the two binding rules earn nothing (brief S0-2b4a, 4.4)", () => {
+  it("reads the real bindings.yaml of the repository: the four roles are read and the two binding rules earn nothing (brief S0-2b4a, 4.4)", () => {
     const result = go(inFile(edit(plain(g()), { 0: OF_REAL, 1: OF_REAL }), "in.json", { "bindings.yaml": readRoot("bindings.yaml") }));
     expect(result).toEqual({ code: 0, out: ["gate review-record: green"] });
   });
@@ -377,6 +386,18 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     ["has no cast-default", { "bindings.yaml": STANDARD_BINDINGS.replace("cast-default:", "cast-other:") }, NOT_WELL_FORMED],
     ["has a cast-default with a missing actor", { "bindings.yaml": STANDARD_BINDINGS.replace("actor-three:", "actor-spare:") }, NOT_WELL_FORMED],
     ["has a cast-default with a service block that lacks a key", { "bindings.yaml": STANDARD_BINDINGS.replace('  app: "app-two"\n', "") }, NOT_WELL_FORMED],
+    ["has a cast-default of four keys: no planner", { "bindings.yaml": STANDARD_BINDINGS.replace('  planner: "four"\n', "") }, NOT_WELL_FORMED],
+    ["has a cast-default whose planner has no actor block", { "bindings.yaml": STANDARD_BINDINGS.replace("actor-four:", "actor-spare:") }, NOT_WELL_FORMED],
+    ["has a cast-default whose planner has no service", { "bindings.yaml": STANDARD_BINDINGS.replace('  service: "service-one"\n  model: "model-four"', '  model: "model-four"') }, NOT_WELL_FORMED],
+    ["has a cast-default whose planner has no model", { "bindings.yaml": STANDARD_BINDINGS.replace('  model: "model-four"\n', "") }, NOT_WELL_FORMED],
+    ["has a cast-default whose planner is on a service without a block", { "bindings.yaml": STANDARD_BINDINGS.replace('  service: "service-one"\n  model: "model-four"', '  service: "service-nine"\n  model: "model-four"') }, NOT_WELL_FORMED],
+    [
+      "has a cast-default whose planner is on a service that is declared where S4 does not allow it",
+      {
+        "bindings.yaml": `${STANDARD_BINDINGS.replace('  service: "service-one"\n  model: "model-four"', '  service: "service-three"\n  model: "model-four"')}${serviceBlock("service-three", "app-three").join("\n").replace('guard_read: "confirmed"', 'guard_read: "declared"')}\n`,
+      },
+      NOT_WELL_FORMED,
+    ],
     ["has a cast-default that is a candidate", { "bindings.yaml": STANDARD_BINDINGS.replace('state: "active"', 'state: "candidate"') }, NOT_WELL_FORMED],
     ["has no identity block", { "bindings.yaml": STANDARD_BINDINGS.replace("\nidentity:\n", "\nidentity-x:\n") }, IDENTITY_STOP],
     ["has an identity block with a key missing", { "bindings.yaml": STANDARD_BINDINGS.replace('  author_name: "t"\n', "") }, IDENTITY_STOP],

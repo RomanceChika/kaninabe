@@ -11,14 +11,15 @@ const service = (app: string): Record<string, Value> => ({
   guard_texts: "sender", git_identity: "clone", setup: "script", network: "policy", inputs: "any", start: "session", app,
 });
 
-/** Two casts: `default` (active, on svc-a and svc-b) and `other` (candidate, its implementer on svc-c). */
+/** Two casts: `default` (active, four actors on svc-a and svc-b) and `other` (candidate, its implementer on svc-c). */
 const base = (): Data => ({
+  "actor-plan": { name: "Plan", service: "svc-a", model: "m-plan", request: "session" },
   "actor-impl": { name: "Impl", service: "svc-a", model: "m-impl", request: "session" },
   "actor-rev-a": { name: "Rev A", service: "svc-a", model: "m-a", request: "subagent" },
   "actor-rev-b": { name: "Rev B", service: "svc-b", model: "m-b", request: "pr-comment", mention: "@rb" },
   "actor-impl2": { name: "Impl 2", service: "svc-c", model: "m-c", request: "cli" },
-  "cast-default": { state: "active", implementer: "impl", reviewer_a: "rev-a", reviewer_b: "rev-b" },
-  "cast-other": { state: "candidate", implementer: "impl2", reviewer_a: "rev-a", reviewer_b: "rev-b" },
+  "cast-default": { state: "active", planner: "plan", implementer: "impl", reviewer_a: "rev-a", reviewer_b: "rev-b" },
+  "cast-other": { state: "candidate", planner: "plan", implementer: "impl2", reviewer_a: "rev-a", reviewer_b: "rev-b" },
   "service-svc-a": service("app-a"),
   "service-svc-b": service("app-b"),
   "service-svc-c": service("app-c"),
@@ -43,10 +44,11 @@ const cast = (patch: (data: Data) => void, name = "default"): ReturnType<typeof 
 const block = (data: Data, key: string): Record<string, Value> => data[key] as Record<string, Value>;
 
 describe("castOf: a cast that is well formed (brief ST-31, 4.4, 4.7)", () => {
-  it("gives the state and the service and model of the three actors of the default cast", () => {
+  it("gives the state and the service and model of the four actors of the default cast", () => {
     expect(cast(() => {})).toEqual({
       state: "active",
       roles: {
+        planner: { service: "svc-a", model: "m-plan" },
         implementer: { service: "svc-a", model: "m-impl" },
         "reviewer-a": { service: "svc-a", model: "m-a" },
         "reviewer-b": { service: "svc-b", model: "m-b" },
@@ -90,6 +92,10 @@ describe("castOf: W1, the cast block", () => {
   it.each([
     ["the key given as a value", (d: Data) => { d["cast-default"] = "x"; }],
     ["a missing state", (d: Data) => { delete block(d, "cast-default")["state"]; }],
+    ["a missing planner (a cast of four keys)", (d: Data) => { delete block(d, "cast-default")["planner"]; }],
+    ["a planner that is a flag", (d: Data) => { block(d, "cast-default")["planner"] = true; }],
+    ["a planner name with a capital", (d: Data) => { block(d, "cast-default")["planner"] = "Plan"; }],
+    ["a planner name that is empty", (d: Data) => { block(d, "cast-default")["planner"] = ""; }],
     ["a missing implementer", (d: Data) => { delete block(d, "cast-default")["implementer"]; }],
     ["a missing reviewer_a", (d: Data) => { delete block(d, "cast-default")["reviewer_a"]; }],
     ["a missing reviewer_b", (d: Data) => { delete block(d, "cast-default")["reviewer_b"]; }],
@@ -113,6 +119,11 @@ describe("castOf: W2, the actors", () => {
     ["a reviewer_a without an actor block", (d: Data) => { delete d["actor-rev-a"]; }],
     ["a reviewer_b without an actor block", (d: Data) => { delete d["actor-rev-b"]; }],
     ["an actor that is a value", (d: Data) => { d["actor-impl"] = "x"; }],
+    ["a planner without an actor block", (d: Data) => { delete d["actor-plan"]; }],
+    ["a planner without a service", (d: Data) => { delete block(d, "actor-plan")["service"]; }],
+    ["a planner without a model", (d: Data) => { delete block(d, "actor-plan")["model"]; }],
+    ["a planner whose service has a capital", (d: Data) => { block(d, "actor-plan")["service"] = "Svc-a"; }],
+    ["a planner whose model has a capital", (d: Data) => { block(d, "actor-plan")["model"] = "M-plan"; }],
     ["an actor without a service", (d: Data) => { delete block(d, "actor-impl")["service"]; }],
     ["an actor without a model", (d: Data) => { delete block(d, "actor-impl")["model"]; }],
     ["an actor whose service has a capital", (d: Data) => { block(d, "actor-impl")["service"] = "Svc-a"; }],
@@ -153,7 +164,13 @@ describe("castOf: W3, the service blocks", () => {
     expect(cast((d) => { block(d, "service-svc-b")["extra"] = "x"; })).toBe("malformed");
   });
 
-  it("does not read the service block of a service that none of the three actors is on", () => {
+  it("is malformed for a planner on a service without a block, and reads the planner's service block as it reads the others", () => {
+    expect(cast((d) => { block(d, "actor-plan")["service"] = "svc-d"; })).toBe("malformed");
+    expect(cast((d) => { block(d, "actor-plan")["service"] = "svc-d"; d["service-svc-d"] = service("app-d"); })).not.toBe("malformed");
+    expect(cast((d) => { block(d, "actor-plan")["service"] = "svc-d"; d["service-svc-d"] = { ...service("app-d"), guard_scan: "never" }; })).toBe("malformed");
+  });
+
+  it("does not read the service block of a service that none of the four actors is on", () => {
     expect(cast((d) => { d["service-svc-c"] = "x"; })).not.toBe("malformed");
   });
 });
@@ -177,8 +194,24 @@ describe("castOf: W5, a cast that is active", () => {
     expect(cast((d) => { block(d, "cast-other")["state"] = "active"; block(d, "cast-other")["implementer"] = "impl"; block(d, "service-svc-a")["guard_read"] = "declared"; }, "other")).toBe("malformed");
   });
 
+  it("holds the implementer's service to W5 when the planner is on another service, and does not hold the planner's service to it", () => {
+    const apart = (d: Data): void => { block(d, "actor-plan")["service"] = "svc-d"; d["service-svc-d"] = service("app-d"); };
+    expect(cast((d) => { apart(d); block(d, "service-svc-a")["git_identity"] = "unconfirmed"; })).toBe("malformed");
+    expect(cast((d) => { apart(d); block(d, "service-svc-a")["guard_read"] = "unconfirmed"; })).toBe("malformed");
+    expect(cast((d) => { apart(d); block(d, "service-svc-d")["git_identity"] = "unconfirmed"; block(d, "service-svc-d")["guard_read"] = "unconfirmed"; })).not.toBe("malformed");
+  });
+
   it("does not hold the services of the reviewers to W5", () => {
     expect(cast((d) => { block(d, "service-svc-b")["git_identity"] = "unconfirmed"; block(d, "service-svc-b")["guard_read"] = "unconfirmed"; })).not.toBe("malformed");
+  });
+});
+
+describe("castOf: W6, the exception of declared, also on the planner's service (S4)", () => {
+  it("is malformed for declared on the service of the planner when that is not the default implementer's service, and allowed when it is", () => {
+    expect(cast((d) => { block(d, "actor-plan")["service"] = "svc-d"; d["service-svc-d"] = { ...service("app-d"), guard_read: "declared" }; })).toBe("malformed");
+    expect(cast((d) => { d["actor-plan2"] = { name: "Plan 2", service: "svc-d", model: "m-plan", request: "session" }; block(d, "cast-other")["planner"] = "plan2"; d["service-svc-d"] = { ...service("app-d"), guard_read: "declared" }; }, "other")).toBe("malformed");
+    expect(cast((d) => { d["actor-plan2"] = { name: "Plan 2", service: "svc-d", model: "m-plan", request: "session" }; block(d, "cast-other")["planner"] = "plan2"; d["service-svc-d"] = service("app-d"); }, "other")).not.toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; })).toMatchObject({ roles: { planner: { service: "svc-a" } } });
   });
 });
 

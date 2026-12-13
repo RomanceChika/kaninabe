@@ -19,9 +19,9 @@ brief(1 つの unit の変更の指示)の目的と、持つ項目と、確定�
 ### brief の位置づけ
 
 - brief は、1 つの unit の変更の指示である。出典ではない([ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md))。
-- brief は planner が書く。implementer は brief の goal を、brief が与える範囲の中で満たす。手順は playbook の台帳から引き、書き方は standard を読む。reviewer は brief に照らして判定する。
+- brief は planner が書く。項目 1 と 6 と 11、行 `Cast:`、行 `Kind:`、項目 2 の `needs:` は strategist が決める。planner はこれらを変えず、変えたいときは止まって strategist に報告する。implementer は brief の goal を、brief が与える範囲の中で満たす。手順は playbook の台帳から引き、書き方は standard を読む。reviewer は brief に照らして判定する。
 - **brief は、file の中身を指定しない。** 全文も、置き換える前と後の文も、設計の文の引用も載せない。ルール文書が持つ決まりも写さず、その文書を名指す。
-- brief で file の中身を指定したくなるのは、書き方を決める standard が足りないときである。planner は brief に書き足さず、standard を直す unit を立てる。
+- brief で file の中身を指定したくなるのは、書き方を決める standard が足りないときである。planner は brief に書き足さず、standard を直す unit が要ることを strategist に報告する。
 - **例外は、standard を決める段階の unit である。** まだ standard が無いもの(新しいルール文書、tool の interface の型、定義の表)を作る unit では、planner がその文や型を先に書く。書く場所は brief ではなく、commit か、implementer がそのまま commit にする patch である(下の「planner が先に書くもの」)。
 - **穴**とは、brief も、名指された standard も決めておらず、項目 10 の list にも載っていないことである。項目 11 が、この unit ではしないと書いたことは、穴ではない。穴に当たった implementer は、自分で埋めずに止まり、planner に報告する。
 
@@ -83,18 +83,17 @@ Kind: <kind>
 - **完了の条件は、command と、期待する結果と、赤になる誤りで書く(項目 8)。** `fails when` には、その条件がどの誤った変更で赤になるかを書く。書くのは、planner が実際に赤になることを確かめた誤りだけである。赤になる誤りを書けない条件は、何も確かめていないので、載せない。`when` には、その条件を確かめられる最初の時点を書く: planner が `given` と brief だけで確かめられる(`planning`)、implementer が最初の push の前の head で確かめる(`before the push`)、PR の上でしか確かめられない(`on the PR`)。`planning` の条件は、implementer も `before the push` の時点で確かめ直す。確かめ直すのは、元の条件が対象にした段階(たとえば、記録の file を足す前の基準の commit)であり、その段階を commit として名指す(command の中か、項目 8 の頭の 1 文で)。push する head の条件は、別の条件として書く。
 - **implementer は、項目 8 の条件ごとに、実行した command と、その出力の要点を、PR の本文に書く。**
 - **決まりを変える unit では、その決まりを述べている文の全部を、同じ変更で揃える。** planner は、探した command を項目 7 に書く。
-- **変える path ごとに、その path を名指す決まりを読む。** ほかの変更と混ぜない path(`basis-paths.tsv`、`.github/**`、走査から外す list など。[development-flow.md](../development-flow.md) の「基準の commit の記録」の「一覧の変更の扱い。」)は、その決まりのとおりに unit を切る。
-- **関門が読む入力ごとに、base の側から読むか head の側から読むかを確かめる。** base の側から読まれる入力の変更に、同じ PR のほかの変更が頼ることはできない。その変更は、先に merge する別の unit にする。
+- **変える path ごとに、その path を名指す決まりを読む。** ほかの変更と混ぜない path(`basis-paths.tsv`、`.github/**`、走査から外す list など。[development-flow.md](../development-flow.md) の「基準の commit の記録」の「一覧の変更の扱い。」)は、その決まりのとおりに unit を切る(切るのは strategist である)。
+- **関門が読む入力ごとに、base の側から読むか head の側から読むかを確かめる。** base の側から読まれる入力の変更に、同じ PR のほかの変更が頼ることはできない。その変更は、先に merge する別の unit にする(unit を分けるのは strategist である。planner は、切り方が合わないと分かったら、自分で分けずに止まり、strategist に報告する)。
 - **入力を受ける code を作る unit では、失敗したときと、意地の悪い入力のときの振る舞いが、項目 3 の file で決まっていることを確かめる。** 決まっていない振る舞いは、項目 10 に載せるか、項目 11 に書く。
 - **限りの list(`docs/known-gaps.md` に足す項目など)を変える unit では、implementer が測った限りを足してよいかを、項目 10 に書く。**
 - **新しい検査や tool を足す unit では、同じことをする検査や tool がすでに無いことを確かめた command を、項目 7 に書く。** 確かめる場所は、tool の一覧(`tools/README.md`)と、検査の一覧(`tools/checks.table.ts`)と、ルール文書である。
 
 ### planner が先に書くもの
 
-- standard を決める段階の unit で planner が先に書く文や型は、項目 3 の `given` が名指す。`given` が名指すのは、planner の commit か、implementer がそのまま基準の commit にする patch である。
+- standard を決める段階の unit で planner が先に書く文や型は、項目 3 の `given` が名指す。ふつうは planner が brief と `given` を、`bindings.yaml` の `identity` に従って項目 2 の base に基準の commit として積む。planner は push しない。implementer は受け取った commit の列を、そのまま基準の commit の列の先頭として使う。patch で渡すときは、implementer がそのまま基準の commit にする。
 - `given` の中身は、PR の差分として review する。`given` の 1 文を直しても、brief の版は改めない。brief を改めるのは、brief の file の文が変わるときだけである(下の「版と確定」)。
-- reviewer の指摘が `given` の文の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直したものを、implementer が commit する。直した `given` は、最初の push の前でも後でも、前の commit を作り直さずに、[development-flow.md](../development-flow.md) の「順番(関門が見るもの)。」が言う、あとから基準を直すときの形で、branch の先に足す。直した `given` を足したあとは、項目 8 の `planning` の条件のうち木の中身を見るものを、足した基準の commit で確かめ直す(planner は渡す前に、implementer は積んだあとに)。基準の commit までの path の差分を見る条件は、最初の基準の commit のものとして残り、そのあとの path は、push する head の全部の差分を見る条件が確かめる。brief が基準の commit を 1 つと書いていても、`given` の直しで基準の commit は増える。implementer は、`given` を当てる前に、引き継ぎの報告が持つ `given` の sha256(commit で渡されたときは commit の完全な id)と、手元の `given` を比べ、違えば当てずに止まり、planner に報告する。
-- `given` の patch は、repository の外にある。planner が commit を書ける cast ができるまでの形である([known-gaps.md](../../../../known-gaps.md))。
+- reviewer の指摘が `given` の文の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直し、commit か patch で implementer に渡す。直した `given` は、最初の push の前でも後でも、前の commit を作り直さずに、[development-flow.md](../development-flow.md) の「順番(関門が見るもの)。」が言う、あとから基準を直すときの形で、branch の先に足す。直した `given` を足したあとは、項目 8 の `planning` の条件のうち木の中身を見るものを、足した基準の commit で確かめ直す(planner は手元に積んで確かめてから渡す。implementer は自分の branch に積んだあとに確かめる)。基準の commit までの path の差分を見る条件は、最初の基準の commit のものとして残り、そのあとの path は、push する head の全部の差分を見る条件が確かめる。brief が基準の commit を 1 つと書いていても、`given` の直しで基準の commit は増える。implementer は、`given` を当てる前に、引き継ぎの報告が持つ `given` の sha256(commit で渡されたときは commit の完全な id)と、手元の `given` を比べ、違えば当てずに止まり、planner に報告する。
 
 ### 版と確定
 
@@ -127,4 +126,4 @@ Kind: <kind>
 - [ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md) — brief は出典ではない
 - [development-flow.md](../development-flow.md) — review の記録の file、基準の commit、round
 - [finding-ledger.md](../finding-ledger.md) — brief を書くときに行う、指摘の台帳の手順
-- [playbook の台帳](../playbook-ledger.md) — 作業を計画する事態の手順は、ここから引く
+- [playbook の台帳](../playbook-ledger.md) — unit の list を決める事態と、作業を計画する事態の手順は、ここから引く

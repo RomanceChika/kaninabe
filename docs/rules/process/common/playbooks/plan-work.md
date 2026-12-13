@@ -63,7 +63,7 @@ steps:
       - "【重大】か【普通】の指摘が、同じ役との 3 往復のあとも残る(続けずに、unit を分けるか設計に戻るかを strategist に相談する)"
   - id: hand-over
     by: "planner"
-    do: "確定した brief と、あれば given を、push せずに commit のまま(たとえば bundle で)か、patch で implementer に渡す。commit は bindings.yaml の identity に従い、項目 2 が名指す dev の commit に積む。commit で渡すときは、積んだ列の全部を渡す。implementer は受け取った commit の列を、そのまま基準の commit の列の先頭として使う。渡すのは、brief の file、版の sha256、given があればそのものと、chain の段で確かめた given の sha256(commit で渡すときは、列の最初と最後の commit の完全な id)、2 つの役の brief の round の全部(round ごとに、読んだ版の sha256、verdict、答えの場所。findings の round では、指摘の原因ごとの件数も)、下読みの回数、strategist から受け取った報告(そのまま)である。"
+    do: "確定した brief と、あれば given を、push せずに commit のまま(たとえば bundle で)か、patch で implementer に渡す。commit は bindings.yaml の identity に従い、項目 2 が名指す dev の commit に積む。commit で渡すときは、積んだ列の全部を渡す。implementer は受け取った commit の列を、そのまま基準の commit の列の先頭として使う。渡すのは、brief の file、版の sha256、given があればそのものと、chain の段で確かめた given の sha256(commit で渡すときは、列の最初と最後の commit の完全な id)、2 つの役の brief の round の全部(round ごとに、読んだ版の sha256、あるときは `from` の sha256、verdict、答えの場所。findings の round では、指摘の原因ごとの件数も。`from` は、implementer が版の連鎖を記録に写せるように、報告と記録にそのまま持つ)、下読みの回数、strategist から受け取った報告(そのまま)である。"
     done_when:
       - artifact: "report:{strategist から受け取った報告、brief の版の sha256、brief が名指す dev の commit、given の場所と sha256(commit で渡すときは、列の最初と最後の commit の完全な id)、brief の round の全部、下読みの回数}@reply"
     note: "報告は planner の返信に置く。implementer は、作業を頼まれるときに、この報告を受け取る。"

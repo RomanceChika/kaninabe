@@ -14,11 +14,17 @@ const scope = (may: string, must = "none", rows: string[] = []): string =>
   ["## 4. Scope", "", `- may change: ${may}`, `- must not change: ${must}`, "- named:", "", HEADER, ...rows, ""].join("\n");
 
 type Status = "A" | "M" | "D" | "T";
-const check = (text: string, diff: Record<string, Status>): string[] => {
+const findings = (text: string, diff: Record<string, Status>) => {
   const changes = Object.entries(diff).map(([path, status]) => ({ path, status }));
   const found = briefScope(input({ kind: "stopper", unit: UNIT, paths: Object.keys(diff), briefScope: { text, changes } }));
-  expect(JSON.stringify(found)).not.toContain(MARKER);
-  return brief(found);
+  for (const { message } of found) expect(message).not.toContain(MARKER);
+  return found;
+};
+
+const check = (text: string, diff: Record<string, Status>): string[] => {
+  const result = findings(text, diff);
+  expect(JSON.stringify(result)).not.toContain(MARKER);
+  return brief(result);
 };
 
 describe("brief-scope: changed paths (ST-54, item 9)", () => {
@@ -31,6 +37,14 @@ describe("brief-scope: changed paths (ST-54, item 9)", () => {
     const must = "`private/**`, `tools/gate/src/collect/`";
     expect(check(scope(may, must), { [SOURCE]: "A", [DEEP]: "M" })).toEqual([`brief-outside ${DEEP}`]);
     expect(check(scope(may, must, [row(DEEP, "edit")]), { [SOURCE]: "A", [DEEP]: "M" })).toEqual([]);
+  });
+
+  it("keeps both matching globs out of the finding message", () => {
+    const path = `tools/gate/src/${MARKER}/a.ts`;
+    const diff = { [path]: "M" } as const;
+    const marked = findings(scope("`tools/gate/src/" + MARKER + "/**`", "`**/" + MARKER + "/*.ts`"), diff);
+    expect(brief(marked)).toEqual([`brief-outside ${path}`]);
+    expect(marked).toEqual(findings(scope(GLOB, "`**/*.ts`"), diff));
   });
 
   it.each(["`tools/gate/src/`", GLOB])("%s covers descendants only", (glob) => {
@@ -81,6 +95,13 @@ describe("brief-scope: named changes even inside may change (ST-54, item 9)", ()
 describe("brief-scope: unreadable item 4 (ST-54, item 9)", () => {
   const named = row(SOURCE, "add");
   const valid = scope("none", "none", [named]);
+
+  it("keeps the offending line out of the unreadable finding", () => {
+    const marked = findings(scope("`" + MARKER + "/**"), {});
+    expect(brief(marked)).toEqual([`brief-unreadable ${BRIEF}`]);
+    expect(marked).toEqual(findings(scope("`other/**"), {}));
+  });
+
   it.each([
     ["empty brief", ""],
     ["missing heading", valid.replace("## 4. Scope", "## 5. Commits")],
@@ -98,6 +119,7 @@ describe("brief-scope: unreadable item 4 (ST-54, item 9)", () => {
     ["unknown change", valid.replace("add", MARKER)],
     ["glob path", valid.replace(SOURCE, "tools/*.ts")],
     ["pipe in path", valid.replace(SOURCE, "a|b.ts")],
+    ["escaped pipe in path", valid.replace(named, "| a\\|b.ts | add | x |")],
     ["two headings", valid + "\n" + valid],
     ["identical may lines", valid.replace("- named:", "- may change: none\n- named:")],
     ["two may lines", valid.replace("- named:", `- may change: ${GLOB}\n- named:`)],

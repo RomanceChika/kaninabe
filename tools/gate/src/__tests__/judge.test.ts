@@ -289,6 +289,24 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
     expect(a.out.join("\n")).not.toContain(MARKER);
   });
 
+  it("prints the changed path but neither matching glob", () => {
+    const file = `tools/gate/src/__tests__/outside-${MARKER}.test.ts`;
+    const runWith = (may: string, must: string) => {
+      const repo = make();
+      tables(repo);
+      const brief = briefText()
+        .replace("tools/gate/src/**", may + "`, `tools/gate/src/**/a*.ts")
+        .replace("tools/gate/src/__tests__/outside.test.ts", must);
+      const [base, head] = pr(repo, { brief, basis: { [file]: "// test\n" } });
+      return judged(repo, base, head).out;
+    };
+    const out = runWith(`tools/gate/src/**/*-${MARKER}.*`, `**/outside-${MARKER}.test.*`);
+    const prefix = `brief-outside ${file}: `;
+    expect(out).toEqual([...EARLIER_GREEN, expect.stringContaining(prefix), "gate brief-scope: 1 finding(s)", "gate judge: red"]);
+    expect(out.join("\n").replace(prefix, "")).not.toContain(MARKER);
+    expect(out).toEqual(runWith("tools/gate/src/__tests__/*", "**/outside-*.test.ts"));
+  });
+
   it("uses the merge base even when the checkout at the base tip has another brief and an extra path", () => {
     const repo = make();
     tables(repo);
@@ -314,6 +332,7 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
   });
 
   it.each([
+    ["unterminated glob", briefText().replace("tools/gate/src/**`", `tools/gate/src/${MARKER}/**`), /^brief-unreadable docs\/handoffs\/ST-99\.md: /],
     ["unreadable", briefText().replace("| add |", `| ${MARKER} |`), /^brief-unreadable docs\/handoffs\/ST-99\.md: /],
     ["wrong change", briefText().replace("| add |", "| edit |"), /^brief-change docs\/handoffs\/ST-99\.md: /],
   ] as const)("reports only the path from the brief for %s", (_name, text, rule) => {

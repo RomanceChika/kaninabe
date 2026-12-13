@@ -266,6 +266,9 @@ const cases: readonly Case[] = [
   { name: "chain: a link followed by a round of the same reviewer without from, roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF), ...REST]), expected: ["brief-round reviewer-a"] },
   { name: "chain: a link followed by a round of the same reviewer with findings", given: plain([briefA(V1, FINDING), briefB(V1), linkA(BRIEF, V1), briefA(BRIEF, FINDING), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-a", "brief-round reviewer-b"] },
   { name: "chain: a link followed by a round of the same reviewer with findings, roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF, FINDING), ...REST]), expected: ["brief-round reviewer-a", "brief-round reviewer-b"] },
+  { name: "chain: a link followed by a round of the same reviewer with findings, roles swapped, no intent round", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF, FINDING), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-a", "brief-round reviewer-b"] },
+  { name: "chain: a middle version on which the second reviewer's last round is findings", given: plain([briefB(V0), briefA(V0), linkA(V1, V0), briefB(V1, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
+  { name: "chain: a middle version on which the first reviewer's last round is findings", given: plain([briefA(V0), briefB(V0), linkB(V1, V0), briefA(V1, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
   // 12 answer
   { name: "a full round answer in another repository", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", "other/name")), iB]), expected: ["answer (pr)"] },
   { name: "a full round answer on another number", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", REPO, 81)), iB]), expected: ["answer (pr)"] },

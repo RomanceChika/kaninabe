@@ -91,6 +91,21 @@
         "test-gap": 3
       },
       "commit": "2ef222d3eb3fc4e35dc780fd766c1bb7357bb3ff"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "923ac0038e71ba79874939ac028fd26393bf2519"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "4008703b8bc26eaa3c477243f59c455e5d1ebae8"
     }
   ]
 }

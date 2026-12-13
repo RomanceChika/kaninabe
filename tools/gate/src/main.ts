@@ -41,6 +41,7 @@ const handlersOf = (io: Io, sys: Sys | undefined, local: Local | undefined, hook
   return {
     freeze: found("freeze"),
     "pr-scope": found("pr-scope"),
+    "brief-scope": found("brief-scope"),
     "review-record": found("review-record"),
     basis: found("basis"),
     collect: ([file]) =>

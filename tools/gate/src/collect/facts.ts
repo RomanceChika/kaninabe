@@ -110,6 +110,8 @@ interface PrFacts {
   readonly facts: Record<string, unknown>;
   /** The head's version of the record when it is well-formed. */
   readonly record: RecordFile | undefined;
+  /** Absent for a missing brief, empty for an entry that cannot be read as text. */
+  readonly briefText: string | undefined;
   /** The reader of paths of this run, which holds the total of the path lists so far. */
   readonly read: (field: Buffer) => string;
 }
@@ -122,10 +124,12 @@ const recordTexts = (sys: Sys, commits: readonly Commit[], target: string): (str
   return versions.map((v) => (v !== null && typeof v === "object" ? textOf(blobBytes(sys, v.object)) : v));
 };
 
-/** The sha256 of the brief file of the unit of a well-formed record (point 9). */
-const briefOf = (sys: Sys, head: string, record: RecordFile | undefined): { sha256: string } | null => {
+/** Hash the original bytes for review-record and decode the same blob for brief-scope. */
+const briefOf = (sys: Sys, head: string, record: RecordFile | undefined): { brief: { sha256: string } | null; briefText: string | undefined } => {
   const version = record?.unit === undefined ? null : versionAt(sys, head, `docs/handoffs/${record.unit}.md`, BRIEF_BLOB);
-  return version !== null && typeof version === "object" ? { sha256: createHash("sha256").update(blobBytes(sys, version.object)).digest("hex") } : null;
+  if (version === null || typeof version === "string") return { brief: null, briefText: version ?? undefined };
+  const bytes = blobBytes(sys, version.object);
+  return { brief: { sha256: createHash("sha256").update(bytes).digest("hex") }, briefText: textOf(bytes) };
 };
 
 /** The chain facts from git for a proven history (brief S0-2b3a, 4.3 points 6 to 10, without the identity of the PR: ST-26, 4.6). */
@@ -136,12 +140,12 @@ export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, 
   const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;
   const texts = only === undefined ? past.commits.map(() => null) : recordTexts(sys, past.commits, only);
   const record = recordOf(texts.at(-1) ?? null);
-  const brief = briefOf(sys, request.head, record);
+  const { brief, briefText } = briefOf(sys, request.head, record);
   // The objects of the commits come after every other call, one commit at a time (brief ST-33, 4.3).
   const objects = past.commits.map((commit) => objectFactsOf(sys, commit.sha, commit.parents));
   const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i], ...objects[i] }));
   const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief };
-  return { facts, record, read };
+  return { facts, record, briefText, read };
 };
 
 /** The PR facts from git for a proven history: the chain facts and the two keys that say whose PR it is. */

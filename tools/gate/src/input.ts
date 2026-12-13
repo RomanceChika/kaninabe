@@ -9,6 +9,10 @@ export const scopeInputSchema = z.strictObject({
   place: z.string().min(1).optional(),
   unit: z.string().min(1).optional(),
   paths: z.array(z.string().min(1)),
+  briefScope: z.strictObject({
+    text: z.string(),
+    changes: z.array(z.strictObject({ path: z.string().min(1), status: z.enum(["A", "M", "D", "T"]) })),
+  }).optional(),
   bookSections: z.array(z.number().int()),
   changedLines: count,
   reviewerLines: count,

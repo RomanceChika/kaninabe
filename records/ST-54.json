@@ -235,6 +235,22 @@
         "brief-gap": 1
       },
       "commit": "f58ecb66524288500f7d9a7f9818c3dd69e26489"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 3,
+        "brief-gap": 1
+      },
+      "commit": "1593b759c7c07cc554aee4156628e43ad1887fec"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "6818612292b2b38b44d22efb3fc7916bdd1fef33"
     }
   ]
 }

@@ -98,7 +98,10 @@ Kind: <kind>
 ### 版と確定
 
 - brief の版は、file の sha256 で名指す。版を改めたら、版の段落の数を 1 つ上げる。
-- brief が**確定**するのは、同じ sha256 の版に対して、reviewer-a と reviewer-b の `brief` の round がどちらも clear になったときである。planner が brief を implementer に渡すのは、確定のあとである。round の形は、[development-flow.md](../development-flow.md) の「framework: review の記録の file」の「round。」が持ち、確定のあとで版を改めた brief の PR が merge に要る round は、同じ節の「merge の条件(関門が見るもの)。」が持つ。
+- **説明だけを直した版**とは、直前の版と違うところが、版の段落、項目 7 の行 `measured:` の値、項目 8 の行 `fails when:` の値、項目 9 の list の各項だけに限られる版である。ほかのところは、行 `command:`・`expected:`・`when:` の全部も、項目 1 から 6 と 10 から 12 も、1 byte も違わない。ほかのところも直したら、新しい版を両方の reviewer が読む。
+- 説明だけを直したときで、かつ直前の版が、もう一方の reviewer について確定の条件(その役の、その版の最後の round が clear であること、または `from` の連なり)を満たしているときは、指摘を出した reviewer だけが新しい版を読み、その版に対する clear な `brief` の round の `from` に、直前の版の sha256 を書く。これは、説明だけを直したという申告である。`findings` の round には `from` を書かない。
+- brief が**確定**するのは、その版について、reviewer-a と reviewer-b の両方の clear な `brief` の round がそろったときである。その版を名指す round のほかに、説明だけを直した版では、指摘を出した reviewer の、その版を名指す最後の round が clear で `from` を持つときの、その `from` が名指す版に対する、もう一方の reviewer の、その版を名指す最後の round が clear であるものも数える。数えるのは、調べている役が、確定を調べる版(新しい版)を名指す round を 1 つも持たないときだけである。その役の、新しい版を名指す最後の round が `findings` なら、その版は数えない(`from` が名指す前の版に clear があっても、同じである)。説明だけの直しが続いたときは、版ごとに `from` をたどる。同じ版を 2 度たどらない。planner が brief を implementer に渡すのは、確定のあとである。round の形は、[development-flow.md](../development-flow.md) の「framework: review の記録の file」の「round。」が持ち、確定のあとで版を改めた brief の PR が merge に要る round は、同じ節の「merge の条件(関門が見るもの)。」が持つ。
+- `from` のある版で説明だけを直したかは、項目 9 に確かめることとして書く。reviewer-a は `full` の round で、reviewer-b は `intent` の round で、最後の brief と issue か PR にある各版を読み、直したところを版ごとに確かめる。関門が持つのは版の sha256 だけで、文の違いは見ない。
 - brief の文と、brief の round を頼む文は公開される。語の一覧を渡した文の走査を通っていない文を、この repository の issue か PR の題、本文、comment として外に出さない。語を見ない走査(一覧を渡さない走査、効く行が 0 本の一覧を渡した走査)は、通ったことにしない。
 - `given` を持つ unit の brief は、planner が `given` と brief を、brief の項目 2 が名指す `dev` の commit に当て、項目 8 の条件のうち `planning` のものを全部確かめてから、確定に進む。brief に書く数は、その実行から写す。
 - 項目 7 の事実は、implementer が作業を始めるときに、実際の base で測り直す。成り立たない事実は、項目 12 の止まる事態である。
@@ -108,7 +111,8 @@ Kind: <kind>
 
 | 確かめること | 手段 |
 |---|---|
-| unit の PR が brief を `docs/handoffs/<unit>.md` に持つこと、その版を名指す reviewer-a の clear な `brief` の round があること、reviewer-b の `brief` の round が [development-flow.md](../development-flow.md) の「merge の条件(関門が見るもの)。」のとおりにあること | 関門の `review-record` の検査(`gate judge`) |
+| unit の PR が brief を `docs/handoffs/<unit>.md` に持つこと、両方の reviewer の `brief` の round が [development-flow.md](../development-flow.md) の「merge の条件(関門が見るもの)。」のとおりにあること | 関門の `review-record` の検査(`gate judge` の `brief-round`) |
+| `from` のある版で説明だけを直したこと | review(reviewer-a の `full` の round と reviewer-b の `intent` の round) |
 | brief が基準の commit に積まれていること | 関門の `basis` の検査。path の class は `tools/shared/src/path-class.ts` と `basis-paths.tsv` が持つ |
 | 項目の見出しと順が骨組みのとおりであること、項目が上の表の形を持つこと | review(`brief` の round) |
 | brief が file の中身を載せていないこと | review(`brief` の round) |

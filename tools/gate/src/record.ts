@@ -18,13 +18,13 @@ const ANY = new RegExp(`^${LINK}$`);
 // A field a round does not have reads as "": no commit, brief text or link is ever empty, so it can never match one.
 const optional = (field: z.ZodString) => field.default("");
 
-const FIELDS = ["brief", "commit", "since", "answer"] as const;
+const FIELDS = ["brief", "from", "commit", "since", "answer"] as const;
 type Field = (typeof FIELDS)[number];
 
 /** Which fields each scope and role have: the required ones, and the one that may be there. */
 const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonly may: readonly Field[] }>> = {
-  "brief/reviewer-a": { need: ["brief"], may: ["answer"] },
-  "brief/reviewer-b": { need: ["brief"], may: ["answer"] },
+  "brief/reviewer-a": { need: ["brief"], may: ["answer", "from"] },
+  "brief/reviewer-b": { need: ["brief"], may: ["answer", "from"] },
   "question/implementer": { need: ["brief"], may: [] },
   "basis/reviewer-a": { need: ["commit"], may: [] },
   "diff/reviewer-a": { need: ["commit", "since"], may: [] },
@@ -39,6 +39,8 @@ const roundShape = z.strictObject({
   verdict: z.enum(["clear", "findings"]),
   causes: z.partialRecord(z.enum(CAUSES), z.number().int().positive()).optional(),
   brief: optional(sha256),
+  /** The version a revision that only rewords follows (brief ST-50): only a clear brief round has it. */
+  from: optional(sha256),
   commit: optional(sha),
   since: optional(sha),
   answer: optional(z.string().regex(ANY)),
@@ -53,7 +55,8 @@ const fits = (round: Shaped): boolean => {
   const complete = shape.need.every((field) => present.includes(field));
   const link = round.answer === "" || round.scope === "brief" || PULL.test(round.answer);
   const causes = round.causes === undefined ? round.verdict === "clear" : round.verdict === "findings" && Object.keys(round.causes).length > 0;
-  return closed && complete && link && causes;
+  const follows = round.from === "" || round.verdict === "clear";
+  return closed && complete && link && causes && follows;
 };
 
 /** One round of review; a field it does not have is the empty string. */

@@ -25,14 +25,15 @@ const scopeOf = (text: string): Scope | undefined => {
   const lines: string[] = [];
   let inBlock = false;
   for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    // Unsupported fences are unreadable even inside a code block.
+    if (/^[ \t]+(?:```|~~~)/.test(line) || line.startsWith("````") || line.startsWith("~~~")) return undefined;
     if (inBlock) {
-      if (raw === "```") inBlock = false;
+      if (line === "```") inBlock = false;
       continue;
     }
-    if (raw.startsWith("````") || raw.startsWith("~~~")) return undefined;
     // Keep the opening line so item 4's strict grammar rejects any block.
-    inBlock = raw.startsWith("```");
-    const line = raw.trim();
+    inBlock = line.startsWith("```");
     if (line) lines.push(line);
   }
   if (inBlock) return undefined;

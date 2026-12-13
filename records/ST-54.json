@@ -266,6 +266,21 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "619999c13532bfaf36dfae643c2ffaf134f0a05a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "commit": "a0871d5ac3f847ef6f6a9f17f98886a0cdabe84d"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "a0871d5ac3f847ef6f6a9f17f98886a0cdabe84d"
     }
   ]
 }

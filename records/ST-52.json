@@ -108,6 +108,12 @@
         "brief-gap": 1
       },
       "commit": "6061bbc85d22be998923643b21eda318e9d50be1"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "6061bbc85d22be998923643b21eda318e9d50be1"
     }
   ]
 }

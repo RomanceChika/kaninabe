@@ -38,6 +38,7 @@ it.each([
   ["missing path", "A\0"],
   ["unknown status", `X\0${RECORD_PATH}\0`],
   ["mismatched path", "A\0other.ts\0"],
+  ["extra entry", `A\0${RECORD_PATH}\0M\0other.ts\0`],
 ])("collect rejects a %s in the brief diff", (_name, listing) => {
   expect(() => collect(listing)).toThrow(REASONS.gitRead);
 });

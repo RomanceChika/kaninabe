@@ -35,6 +35,8 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
     ["four backquotes without a scope example", "````\nexample\n````"],
     ["a tilde fence", "~~~\nexample\n~~~"],
     ["an indented backquote fence", "  ```\nexample\n  ```"],
+    ["a tab-indented backquote fence", "\t```\nexample\n\t```"],
+    ["an indented four-backquote fence", "  ````\nexample\n  ````"],
     ["an indented tilde fence", "  ~~~"],
   ])("reports exactly one unreadable brief for %s in item 3", (_marker, block) => {
     const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + block + "\n\n## 4. Scope");
@@ -56,9 +58,16 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
     ["heading", /^## 4\./m],
     ["key lines", /^- (?:may change|must not change|named):/gm],
     ["table rows", /^\|/gm],
-    ["key lines and table rows", /^(?:- (?:may change|must not change|named):|\|)/gm],
   ])("reports exactly one unreadable brief for indentation of the %s", (_name, pattern) => {
     expect(check(briefText().replace(pattern, "  $&"))).toEqual([`brief-unreadable ${BRIEF}`]);
+  });
+
+  it.each([
+    ["heading", "  ## 4. Scope"],
+    ["key line", "  - may change: `other.ts`"],
+    ["table row", "  | other.ts | add | x |"],
+  ])("ignores an indented %s in item 5", (_name, line) => {
+    expect(check(briefText() + line + "\n")).toEqual(["brief-outside other.ts"]);
   });
 
   it("allows a nested list line in item 5", () => {

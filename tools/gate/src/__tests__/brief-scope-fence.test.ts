@@ -32,6 +32,7 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
 
   it.each([
     ["four backquotes around a scope example", example.replaceAll("```", "````")],
+    ["four backquotes without a scope example", "````\nexample\n````"],
     ["a tilde fence", "~~~\nexample\n~~~"],
     ["a duplicate scope heading between indented backquotes", "  ```\n  ## 4. Scope\n  - may change: `other.ts`\n  ```"],
   ])("reports exactly one unreadable brief for %s in item 3", (_marker, block) => {
@@ -49,6 +50,8 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
     ["inside item 4", briefText().replace("## 5. Commits", "```\n## 5. Commits")],
     ["after item 4", briefText() + "\n```\nexample\n"],
     ["with text on the closing line", briefText() + "\n```\nexample\n```text\n"],
+    ["with trailing whitespace on the closing line", briefText() + "\n```\nexample\n``` \n"],
+    ["with four backquotes on the closing line", briefText() + "\n```\nexample\n````\n"],
   ])("reports exactly one unreadable brief for an unclosed code block %s", (_where, text) => {
     expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);
   });

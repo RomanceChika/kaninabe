@@ -23,17 +23,18 @@ const check = (text: string): string[] => {
 
 describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
   it.each([
-    ["three backquotes", example],
-    ["four backquotes", example.replaceAll("```", "````")],
-  ])("uses only the real scope after an example fenced with %s in item 3", (_marker, block) => {
+    ["markdown", example],
+    ["text", example.replace("```markdown", "```text")],
+  ])("uses only the real scope after a %s example in item 3", (_language, block) => {
     const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + block + "\n## 4. Scope");
     expect(check(text)).toEqual(["brief-outside other.ts"]);
   });
 
   it.each([
-    ["indented backquotes", "  ```\n  ## 4. Scope\n  - may change: `other.ts`\n  ```"],
-    ["tildes", "~~~\n## 4. Scope\n- may change: `other.ts`\n~~~"],
-  ])("counts the duplicate scope heading between %s in item 3", (_marker, block) => {
+    ["four backquotes around a scope example", example.replaceAll("```", "````")],
+    ["a tilde fence", "~~~\nexample\n~~~"],
+    ["a duplicate scope heading between indented backquotes", "  ```\n  ## 4. Scope\n  - may change: `other.ts`\n  ```"],
+  ])("reports exactly one unreadable brief for %s in item 3", (_marker, block) => {
     const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + block + "\n\n## 4. Scope");
     expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);
   });
@@ -47,6 +48,7 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
     ["before item 4", "```\n" + briefText()],
     ["inside item 4", briefText().replace("## 5. Commits", "```\n## 5. Commits")],
     ["after item 4", briefText() + "\n```\nexample\n"],
+    ["with text on the closing line", briefText() + "\n```\nexample\n```text\n"],
   ])("reports exactly one unreadable brief for an unclosed code block %s", (_where, text) => {
     expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);
   });

@@ -1583,7 +1583,18 @@ exit ${status}
 const UNIT = 'S0-2b4b';
 const BRIEF_PATH = `docs/handoffs/${UNIT}.md`;
 const RECORD_PATH = `records/${UNIT}.json`;
-const BRIEF_TEXT = 'a brief of one line\n';
+const BRIEF_TEXT = `## 4. Scope
+
+- may change: \`${RECORD_PATH}\`, \`legacy/x.txt\`
+- must not change: none
+- named:
+
+| path | change | why named |
+|---|---|---|
+| ${BRIEF_PATH} | add | The fixture brief |
+| tests/pr-gate/x.test.mjs | add | The basis test |
+| .github/workflows/extra.yml | add | The implementation workflow |
+`;
 const BRIEF_SHA = hexOf(BRIEF_TEXT);
 const PR_NUMBER = 42;
 const answer = (n) => `https://github.com/${REPO}/pull/${PR_NUMBER}#issuecomment-${n}`;

@@ -149,7 +149,7 @@ Node.js 24 以上が要ります。
 
 ## Review guidelines
 
-この節は、review の役(`reviewer-a` か `reviewer-b`)を取る agent に向けています。だれが取っても同じです。review をしているあいだは書き込みません(commit・push・PR の作成・branch の作成をしません)。どの agent がどの役を取り、したがってどの agent が書いてよいかは、`bindings.yaml` の active な cast が言います。この節より上は実装する agent 向けの決まりで、review の役はこの節に従います(上の決まりは、レビューで照らす基準として使います)。
+この節は、review の役(`reviewer-a` か `reviewer-b`)を取る agent に向けています。だれが取っても同じです。review をしているあいだは書き込みません(commit・push・PR の作成・branch の作成をしません)。どの agent がどの役を取り、したがってどの agent が書いてよいかは、`bindings.yaml` の、その unit の cast(上の「その unit の cast」)が言います。この節より上は実装する agent 向けの決まりで、review の役はこの節に従います(上の決まりは、レビューで照らす基準として使います)。
 
 ### やること
 

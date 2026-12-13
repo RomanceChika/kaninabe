@@ -24,10 +24,14 @@ const cellsOf = (line: string): string[] =>
 const scopeOf = (text: string): Scope | undefined => {
   const lines: string[] = [];
   let inBlock = false;
-  for (const raw of text.split("\n")) {
-    // Check before trimming. Keep the delimiters so item 4's strict grammar rejects any block.
-    if (raw.startsWith("```")) inBlock = !inBlock;
-    else if (inBlock) continue;
+  for (const raw of text.split(/\r?\n/)) {
+    if (inBlock) {
+      if (raw === "```") inBlock = false;
+      continue;
+    }
+    if (raw.startsWith("````") || raw.startsWith("~~~")) return undefined;
+    // Keep the opening line so item 4's strict grammar rejects any block.
+    inBlock = raw.startsWith("```");
     const line = raw.trim();
     if (line) lines.push(line);
   }

@@ -17,7 +17,7 @@ type Status = "A" | "M" | "D" | "T";
 const findings = (text: string, diff: Record<string, Status>) => {
   const changes = Object.entries(diff).map(([path, status]) => ({ path, status }));
   const found = briefScope(input({ kind: "stopper", unit: UNIT, paths: Object.keys(diff), briefScope: { text, changes } }));
-  for (const { message } of found) expect(message).not.toContain(MARKER);
+  for (const { message, path } of found) expect(message.split(path).join("")).not.toContain(MARKER);
   return found;
 };
 

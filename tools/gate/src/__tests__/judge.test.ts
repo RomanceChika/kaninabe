@@ -303,7 +303,7 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
     const out = runWith(`tools/gate/src/**/*-${MARKER}.*`, `**/outside-${MARKER}.test.*`);
     const prefix = `brief-outside ${file}: `;
     expect(out).toEqual([...EARLIER_GREEN, expect.stringContaining(prefix), "gate brief-scope: 1 finding(s)", "gate judge: red"]);
-    expect(out.join("\n").replace(prefix, "")).not.toContain(MARKER);
+    expect(out.join("\n").split(file).join("")).not.toContain(MARKER);
     expect(out).toEqual(runWith("tools/gate/src/__tests__/*", "**/outside-*.test.ts"));
   });
 

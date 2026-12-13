@@ -66,6 +66,27 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "d94fcf003ab9dc3c11b766b1774d4db94aa389c9"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2
+      },
+      "commit": "b2c7ff05fd68d0ced114a74931c200c53e5f26c5"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "5e2eeaa8b76e94d17aae6ccd3cc2d41fbc566998"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "5e2eeaa8b76e94d17aae6ccd3cc2d41fbc566998"
     }
   ]
 }

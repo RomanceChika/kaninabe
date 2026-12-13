@@ -190,7 +190,7 @@ export const clearSteps = (at = 3): Step[] => {
   ];
 };
 
-/** A service block that passes the gate's reading (W3 to W6 of brief ST-31) with the reader's model confirmed. */
+/** A service block that passes the gate's reading (W3 to W5 of brief ST-31) with the reader's model confirmed. */
 export const serviceBlock = (name: string, app: string): string[] => [
   `service-${name}:`,
   '  guard_scan: "before"',

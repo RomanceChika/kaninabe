@@ -397,6 +397,11 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     expect(result).toEqual({ code: 0, out: ["gate review-record: green"] });
   });
 
+  it("reads a cast-default whose planner is on a service that is declared (ST-51): the gate goes on", () => {
+    const bindings = `${STANDARD_BINDINGS.replace('  service: "service-one"\n  model: "model-four"', '  service: "service-three"\n  model: "model-four"')}${serviceBlock("service-three", "app-three").join("\n").replace('guard_read: "confirmed"', 'guard_read: "declared"')}\n`;
+    expect(go(inFile(plain(g()), "in.json", { "bindings.yaml": bindings }))).toEqual({ code: 0, out: ["gate review-record: green"] });
+  });
+
   it("exits 2 with a fixed text when the input file is missing, is not JSON, does not fit the schema, or is not a chain: four different texts", () => {
     const texts = [
       go({ "bindings.yaml": STANDARD_BINDINGS }).out,
@@ -423,13 +428,6 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     ["has a cast-default whose planner has no service", { "bindings.yaml": STANDARD_BINDINGS.replace('  service: "service-one"\n  model: "model-four"', '  model: "model-four"') }, NOT_WELL_FORMED],
     ["has a cast-default whose planner has no model", { "bindings.yaml": STANDARD_BINDINGS.replace('  model: "model-four"\n', "") }, NOT_WELL_FORMED],
     ["has a cast-default whose planner is on a service without a block", { "bindings.yaml": STANDARD_BINDINGS.replace('  service: "service-one"\n  model: "model-four"', '  service: "service-nine"\n  model: "model-four"') }, NOT_WELL_FORMED],
-    [
-      "has a cast-default whose planner is on a service that is declared where S4 does not allow it",
-      {
-        "bindings.yaml": `${STANDARD_BINDINGS.replace('  service: "service-one"\n  model: "model-four"', '  service: "service-three"\n  model: "model-four"')}${serviceBlock("service-three", "app-three").join("\n").replace('guard_read: "confirmed"', 'guard_read: "declared"')}\n`,
-      },
-      NOT_WELL_FORMED,
-    ],
     ["has a cast-default that is a candidate", { "bindings.yaml": STANDARD_BINDINGS.replace('state: "active"', 'state: "candidate"') }, NOT_WELL_FORMED],
     ["has no identity block", { "bindings.yaml": STANDARD_BINDINGS.replace("\nidentity:\n", "\nidentity-x:\n") }, IDENTITY_STOP],
     ["has an identity block with a key missing", { "bindings.yaml": STANDARD_BINDINGS.replace('  author_name: "t"\n', "") }, IDENTITY_STOP],

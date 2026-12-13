@@ -172,26 +172,21 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - C3: cast の `implementer`・`reviewer_a`・`reviewer_b` の 3 つの actor の `model` は互いに異なり、`name` も異なり、`reviewer_b` の actor の `service` は implementer の actor の `service` と異なる。
 - C4: 4 つの役の actor の `service` それぞれに block `service-<その名前>` が在る。
 - C5: implementer の service block に `guard_read_model` があれば、implementer の actor の `model` と異なる。
-- C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` である(`cast-default` に限り `declared` でもよい)。
+- C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` か `declared` である。
 - C7: `planner` の actor の `model` は、`reviewer_a` と `reviewer_b` のどちらの actor の `model` とも異なる。`service` は、少なくとも一方の reviewer の actor の `service` と異なる。これで brief を書いた者とは別の service の reviewer が少なくとも 1 人、その brief を読む。`planner` と `implementer` は同じ actor でもよい。
 - S2: `guard_scan`・`guard_words`・`guard_refuse` の `after` は、`network: "off"` かつ `inputs: "public-only"` のときだけ。
-- S3: `guard_read: "declared"` は `start: "session"` のときだけ。
-- S4: `declared` は、`cast-default` の implementer の actor の service の block だけに在る。
+- S3: `guard_read: "declared"` は、どの cast のどの役の actor の service でも、`start: "session"` のときだけ。
 - S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。
-- S6: `declared` の移行の例外は固定してある。document の test が定数 `DECLARED_EXCEPTION`(`null`、または service の名前とその block の `guard_read_model` を除いた key)を持ち、`cast-default` の implementer の service block が `declared` であることと、定数が `null` でないことは同値で、定数と block は key ごとに等しい。
 - I1: block `identity` の key は、ちょうど 5 つ(`author_name`・`author_email`・`committer_name`・`committer_email`・`refused_keys`)である。
 - I2: `identity` の 4 つの文字列は、どれも整っている(上の(a)から(d))。
 - I3: `identity` の `refused_keys` は 1 つ以上の語の並びで、各語は形に合い、同じ語が 2 度無い。
 
-3 つの文:
+2 つの文:
 
-- **確かめられていないものは「満たした」ことにしない。** 次の移行の例外(`cast-default` の `declared`)を除き、implementer の service が `confirmed` でない(または git の identity が分からない)cast は `candidate` である。`declared` は、読み手の model が実行で確かめられたという意味ではない。
-- **`declared` は、いまある実際の運用のための移行の例外で、`cast-default` の implementer の service にだけ在る。** その service を別のものに替える PR、またはその block を(読み手の model 以外を)変える PR で終わり、`confirmed` にして定数を `null` にする。
+- **確かめられていないものは「満たした」ことにしない。** implementer の service の `guard_read` か `git_identity` が `unconfirmed` の cast は `candidate` である。`declared` は、読み手の model が実行で確かめられたという意味ではない。
 - **値は宣言である。** test が証明するのは表のあいだの整合で、環境が宣言どおりであることではない。
 
-例外を持っているあいだの扱い: test と file は 1 つの PR で一緒に変えられる。そこで、`bindings.yaml` か document の test を変える PR の reviewer は、`cast-default` の implementer の service の名前とその block、および test の定数を、base の版と比べる。読み手の model 以外を変えるなら、`confirmed` への移行と一緒でなければならない。`guard_read_model` に書いた model 名は宣言であり、実行の証拠として取らない。
-
-関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 4 つの役の actor と、その actor の service)を読む。cast の key が C1 の 5 つと違う場合、planner の actor かその service の block が整っていない場合も、cast が整っていないとする。planner の actor について読むのは、ほかの 3 つの役と同じく `service` と `model` だけである。`declared` が在ってよい service の決まり(S4)は、planner の actor の service にも同じく掛かる(4 つの役の actor の service のうち、`cast-default` の implementer の service でないものが `declared` なら、cast が整っていないとする)。整っていない cast は、`candidate` であっても止まる(整っているかを、`active` かどうかより先に見る)。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。
+関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 4 つの役の actor と、その actor の service)を読む。cast の key が C1 の 5 つと違う場合、planner の actor かその service の block が整っていない場合も、cast が整っていないとする。planner の actor について読むのは、ほかの 3 つの役と同じく `service` と `model` だけである。planner の actor の service も、ほかの 3 つの役の actor の service と同じ決まりで見る。整っていない cast は、`candidate` であっても止まる(整っているかを、`active` かどうかより先に見る)。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。
 
 ### 台帳の決まり
 

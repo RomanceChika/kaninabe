@@ -16,9 +16,9 @@ read_first:
 steps:
   - id: list
     by: "strategist"
-    do: "unit の list と優先順位を決める。unit ごとに goal、kind、順、この unit ではしないこと、cast を決める。このあとの段は、unit ごとに行う。"
+    do: "unit の list と優先順位を決める。unit ごとに goal、kind、順、この unit ではしないこと、cast を決める。順は、その unit より先に dev に入っている必要がある unit の id の list で決める(brief の項目 2 の needs: に書く値である。無ければ、無いと決める)。このあとの段は、unit ごとに行う。"
     done_when:
-      - artifact: "path:{unit の list と優先順位。unit ごとの goal、kind、順、この unit ではしないこと、cast}"
+      - artifact: "path:{unit の list と優先順位。unit ごとの goal、kind、順(先に dev に入っている必要がある unit の id。無ければ none)、この unit ではしないこと、cast}"
     stop_if:
       - "owner だけが出せる判断が要る(owner に渡す)"
   - id: rows
@@ -44,7 +44,7 @@ steps:
     by: "strategist"
     do: "list の段で決めた cast が planner に名指す actor に、決めたことと確かめたことを報告し、その actor に brief を書く作業を頼むときに、この報告を渡す。brief ができる前なので、cast は brief の行 Cast: からではなく、list の段の記録から読む。"
     done_when:
-      - artifact: "report:{unit の goal、kind、cast、この unit ではしないこと、rows で引いた行の situation の文字列、existing で探した command、cut で決めた PR の切り方と順、段ごとの作業の記録の場所}@reply"
+      - artifact: "report:{unit の goal、kind、cast、先に dev に入っている必要がある unit の id(brief の項目 2 の needs: に書く値。無ければ none)、この unit ではしないこと、rows で引いた行の situation の文字列、existing で探した command、cut で決めた PR の切り方と順、段ごとの作業の記録の場所}@reply"
     note: "報告は strategist の返信に置く。planner は、作業を頼まれるときに、この報告を受け取る。"
 stop_conditions:
   - "owner だけが出せる判断が要るときは、止まって owner に渡す。"

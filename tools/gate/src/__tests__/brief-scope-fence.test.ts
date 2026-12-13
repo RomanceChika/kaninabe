@@ -25,9 +25,26 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
   it.each([
     ["markdown", example],
     ["text", example.replace("```markdown", "```text")],
-  ])("uses only the real scope after a %s example in item 3", (_language, block) => {
+    ["space-terminated", example.replace("```\n", "``` \n")],
+    ["tab-terminated", example.replace("```\n", "```\t\n")],
+  ])("uses only the real scope after a %s example in item 3", (_case, block) => {
     const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + block + "\n## 4. Scope");
     expect(check(text)).toEqual(["brief-outside other.ts"]);
+  });
+
+  it.each(["~", "~~", "  ~", "\t~~"])("ignores a line starting with %j in item 3", (prefix) => {
+    const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + prefix + " example\n\n## 4. Scope");
+    expect(check(text)).toEqual(["brief-outside other.ts"]);
+  });
+
+  it.each([
+    ["scope heading", "## 4. Scope"],
+    ["named key", "- named:"],
+    ["closing fence", "```"],
+  ])("allows trailing spaces and tabs on the %s", (_name, line) => {
+    const text = briefText() + "\n```\nexample\n```\n";
+    expect(check(text.replace(line + "\n", line + " \n"))).toEqual(["brief-outside other.ts"]);
+    expect(check(text.replace(line + "\n", line + "\t\n"))).toEqual(["brief-outside other.ts"]);
   });
 
   it.each([
@@ -63,6 +80,14 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
   });
 
   it.each([
+    ["key line", "  - may change: `other.ts`"],
+    ["table row", "\t| other.ts | add | x |"],
+  ])("reports exactly one unreadable brief for an extra indented %s in item 4", (_name, line) => {
+    const text = briefText().replace("\n\n## 5. Commits", "\n" + line + "\n\n## 5. Commits");
+    expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);
+  });
+
+  it.each([
     ["heading", "  ## 4. Scope"],
     ["key line", "  - may change: `other.ts`"],
     ["table row", "  | other.ts | add | x |"],
@@ -84,7 +109,6 @@ describe("brief-scope: code blocks (ST-54, brief-writing item 4)", () => {
     ["inside item 4", briefText().replace("## 5. Commits", "```\n## 5. Commits")],
     ["after item 4", briefText() + "\n```\nexample\n"],
     ["with text on the closing line", briefText() + "\n```\nexample\n```text\n"],
-    ["with trailing whitespace on the closing line", briefText() + "\n```\nexample\n``` \n"],
     ["with four backquotes on the closing line", briefText() + "\n```\nexample\n````\n"],
   ])("reports exactly one unreadable brief for an unclosed code block %s", (_where, text) => {
     expect(check(text)).toEqual([`brief-unreadable ${BRIEF}`]);

@@ -209,6 +209,7 @@ describe("brief-run in process (ST-56, item 9)", () => {
   });
 });
 
+// Structure of this implementation (a timer chain in an exported `deadline`), kept for coverage; item 9 does not require it.
 describe("deadline of brief-run", () => {
   it("fires once after a delay above the limit of one timer, and not before", () => {
     vi.useFakeTimers();

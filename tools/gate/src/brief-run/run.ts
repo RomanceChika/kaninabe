@@ -18,7 +18,9 @@ const run = async (words: readonly string[], local: Local, io: Io): Promise<numb
   const root = local.gitPlain(["rev-parse", "--show-toplevel"]);
   if (root.kind !== "done" || root.status !== 0) throw new Error("cannot determine work tree root");
   const cwd = root.stdout.toString().replace(/\n$/, "");
-  const dir = path.join(".build/logs/brief-run", path.basename(options.file, ".md"));
+  const stem = path.basename(options.file, ".md");
+  if (/^\.*$/.test(stem)) throw new Error("the name of the brief file leaves no folder for its logs");
+  const dir = path.join(".build/logs/brief-run", stem);
   mkdirSync(path.join(cwd, dir), { recursive: true });
   const jobs = entries.map(({ item, number, command, expected }) => {
     const id = `${item}.${number}`;

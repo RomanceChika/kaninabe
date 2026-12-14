@@ -28,7 +28,7 @@ describe("the verdict of a run (brief S0-2b4a, 4.6)", () => {
     expect(verdictOf({ collect: "failed", steps: steps({ basis: "red" }) })).toEqual(COULD_NOT);
   });
 
-  it.each(["review-record", "basis", "freeze", "pr-scope", "brief-scope"] as const)("row 2: a gate that could not run (%s) is could not run, beside the other gates", (gate) => {
+  it.each(["review-record", "basis", "freeze", "pr-scope", "brief-scope", "brief-form"] as const)("row 2: a gate that could not run (%s) is could not run, beside the other gates", (gate) => {
     const others: Step = gate === "basis" ? "red" : "green";
     expect(verdictOf(outcome("facts-and-scope", { [gate]: "could-not-run", ...(gate === "basis" ? {} : { basis: others }) }))).toEqual(COULD_NOT);
   });
@@ -47,7 +47,7 @@ describe("the verdict of a run (brief S0-2b4a, 4.6)", () => {
   });
 
   it("row 4: a finding of any gate is red, also when no scope was written and review-record is red", () => {
-    for (const gate of ["review-record", "basis", "freeze", "pr-scope", "brief-scope"] as const) expect(verdictOf(outcome("facts-and-scope", { [gate]: "red" }))).toEqual(RED);
+    for (const gate of ["review-record", "basis", "freeze", "pr-scope", "brief-scope", "brief-form"] as const) expect(verdictOf(outcome("facts-and-scope", { [gate]: "red" }))).toEqual(RED);
     expect(verdictOf(outcome("facts", { "review-record": "red", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run" }))).toEqual(RED);
   });
 

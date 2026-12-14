@@ -154,7 +154,7 @@ describe("headings and bodies (3 to 7)", () => {
     ["base", dev, dev + "\n- dev: bad", "- dev: bad"],
     ["base", needs, "", base],
     ["base", needs, needs + "\n- needs: again", "needs: again"],
-    ["facts", command, "- other: x", "- other:"],
+    ["facts", command, command + "\n- other: x", "- other:"],
     ["facts", measured, "", facts],
     ["facts", expected, "", facts],
     ["facts", [command, expected, measured].join("\n"), "", facts],

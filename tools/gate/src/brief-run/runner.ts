@@ -68,6 +68,9 @@ export const execute = (command: string, cwd: string, env: NodeJS.ProcessEnv, lo
       } catch {
         // The process group may have exited before the close event.
       }
+      // A descendant that left the group may keep the pipes open; the deadline must still return.
+      child.stdout.destroy();
+      child.stderr.destroy();
     });
     for (const stream of [child.stdout, child.stderr]) {
       stream.on("data", output);

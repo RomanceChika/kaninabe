@@ -68,14 +68,22 @@ describe("brief-run judgement and order", () => {
   });
 });
 
-// Compare the same entry and log path with a normal exit 1 and the same output line count.
-const differsFromExitOne = (t: ReturnType<typeof tree>, index: number, line: string, ordinary: string) => {
-  const entries = Array.from({ length: index }, (_, i): [string] => [i + 1 === index ? ordinary : "true"]);
+// Compare the words beyond the common fields, including any note after the log path.
+// Neither a different exit code nor punctuation alone explains the failure.
+const redLine = (line: string) => {
+  expect(line).toMatch(/\bred\b.*\.build\/logs\/brief-run\//);
+  const fields = line.split(/\bred\b/)[1] ?? "";
+  const numbers = fields.split(".build/")[0]?.match(/\d+/g) ?? [];
+  const words = fields.replace(/\.build\/logs\/brief-run\/\S+/, "").match(/\p{L}+/gu) ?? [];
+  return { numbers, words };
+};
+
+const control = (t: ReturnType<typeof tree>, entries: Parameters<typeof brief>[0]) => {
   writeFileSync(path.join(t.root, t.file), brief(entries));
-  const result = t.run([t.file, ...facts, "--only", String(index)]);
+  const result = t.run([t.file, ...facts, "--only", String(entries.length)]);
   expect(result.code).toBe(1);
-  expect(result.lines[1]).toMatch(/\bred\b.*\b1\b/);
-  expect(line).not.toBe(result.lines[1]);
+  expect(result.lines).toHaveLength(2);
+  return redLine(String(result.lines[1]));
 };
 
 describe("brief-run process and logs", () => {
@@ -102,11 +110,15 @@ describe("brief-run process and logs", () => {
   });
 
   it("marks a mid-run log write failure red and runs the next entry", () => {
-    const t = tree(brief([["echo before"], ["head -c 8192 /dev/zero", "ok"], ["echo after"]]));
+    const command = "head -c 8192 /dev/zero";
+    const t = tree(brief([["echo before"], [command, "ok"], ["echo after"]]));
     const result = t.run([t.file, ...facts], t.root, true);
     t.check(result, 1,
       [["7.1", "green", 0, "before\n"], ["7.2", "red"], ["7.3", "green", 0, "after\n"]]);
-    differsFromExitOne(t, 2, String(result.lines[2]), "printf x; exit 1");
+    const failed = redLine(String(result.lines[2]));
+    const ordinary = control(t, [["echo before"], [command, "exit 1"]]);
+    expect(ordinary.numbers).toEqual(["0", "1"]);
+    expect(failed.words.length).toBeGreaterThan(ordinary.words.length);
   });
 
   it("reads the path at the call site and runs at the work tree root with stdin closed", () => {
@@ -129,7 +141,16 @@ describe("brief-run process and logs", () => {
     const t = tree(brief([["(sleep 2; echo late > FILE) & wait", "ok"], ["echo next"]]));
     const result = t.run([t.file, ...facts, "--timeout", "1"]);
     t.check(result, 1, [["7.1", "red"], ["7.2", "green", 0, "next\n"]]);
-    differsFromExitOne(t, 1, String(result.lines[1]), "exit 1");
+    const timeout = redLine(String(result.lines[1]));
+    // A signal may have no numeric exit code. Keep the ordinary control red even for zero.
+    const code = timeout.numbers.length >= 2 ? Number(timeout.numbers[0]) : 1;
+    const ordinary = control(t, [[`exit ${code}`, code === 0 ? "exit 1" : "exit 0"]]);
+    expect(ordinary.numbers).toEqual([String(code), "0"]);
+    expect(timeout.words.length).toBeGreaterThan(ordinary.words.length);
+    for (const signal of ["KILL", "TERM"]) {
+      const killed = control(t, [[`kill -${signal} $$`, "ok"]]);
+      expect(timeout.words).not.toEqual(killed.words);
+    }
     await wait(4000);
     expect(existsSync(path.join(t.root, "FILE"))).toBe(false);
   }, 15000);

@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -19,7 +20,10 @@ describe("brief-run dependencies (ST-56, item 9)", () => {
     for (const source of sources) {
       const { importedFiles } = ts.preProcessFile(readFileSync(source, "utf8"), true, true);
       for (const { fileName } of importedFiles) {
-        if (!fileName.startsWith(".")) continue;
+        if (!fileName.startsWith(".")) {
+          expect(isBuiltin(fileName) || fileName === "zod", source + " imports " + fileName).toBe(true);
+          continue;
+        }
         const target = path.resolve(path.dirname(source), fileName);
         expect(path.relative(tools, target), source + " imports " + fileName).toMatch(/^(gate|shared)\//);
         sources.add(target);

@@ -375,6 +375,21 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "0ae8734991dc4091a7af5208ebe396c33a4b514e"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "0ae8734991dc4091a7af5208ebe396c33a4b514e"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "08915e38aa38883bea584fc8cccc691bd21b6d40"
     }
   ]
 }

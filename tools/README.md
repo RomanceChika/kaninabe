@@ -31,10 +31,11 @@ When a tool starts:
 | `gate freeze <input.json>` | Judges the paths of a change against the freeze list of the base checkout. | `input.json`: the scope input of the change | part |
 | `gate pr-scope <input.json>` | Judges the scope of a change: its kind, its place, the sizes of its parts. | `input.json`: the scope input of the change | ci |
 | `gate brief-scope <input.json>` | Checks the changed paths and change types of a pull request against item 4 (Scope) of its brief. | `input.json`: the scope input of the change | part |
+| `gate brief-form <input.json>` | Checks the form of the unit brief and compares its Kind and Cast with the pull request record. | `input.json`: the scope input of the change | part |
 | `gate review-record <input.json>` | Judges the review record of a pull request against the casts of bindings.yaml. | `input.json`: the facts of the pull request that collect wrote | part |
 | `gate basis <input.json>` | Judges the order of the basis commits and the implementation commits of a change. | `input.json`: the facts of the pull request that collect wrote | part |
 | `gate collect <input.json>` | Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form. | `input.json`: the request: base, head, repository, pull request number and output place | part |
-| `gate judge <input.json>` | Runs collect and the judging commands in turn (freeze, pr-scope, and brief-scope only when collect wrote the scope input) and prints one verdict. | `input.json`: the request, as for collect | ci, hand |
+| `gate judge <input.json>` | Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, and brief-form only when collect wrote the scope input) and prints one verdict. | `input.json`: the request, as for collect | ci, hand |
 | `gate local-pass run <base>` | Runs the list of checks of the v3 tree once before a push and records the result. | `base`: the full id of the current commit of the base branch | hand |
 | `gate local-pass check <head> <git dir> <work tree>` | Judges whether the local pass and the review record of a head allow a push; the pre-push hook runs it. | `head`: the full id of the commit that is pushed<br>`git dir`: the absolute path of the git directory of the push<br>`work tree`: the absolute path of the work tree of the push | push, hand |
 | `gate pre-commit` | Runs the static checks that the staged paths select, on a work tree that is what is staged. |  | commit |

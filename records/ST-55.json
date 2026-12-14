@@ -135,6 +135,30 @@
       "verdict": "clear",
       "brief": "3de54ce777cbbb0d5352dad7ccd431f570b0651f4008ac96861341ae798deed6",
       "from": "44421896cb01f93c96680f690e4213a3c19d8f9ea872e7123dafaa53c403b465"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2
+      },
+      "commit": "421896226cd16371657d6062ca5a8459eb205732"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "46db756696ac377a57113a1f1ffd82e903dae1f1"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "35c023291504548542e94de1ea7e4beab162eaf8"
     }
   ]
 }

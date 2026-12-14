@@ -1,0 +1,10 @@
+{
+  "command": "brief-form",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "brief-form-cast",
+      "path": "docs/handoffs/ST-99.md"
+    }
+  ]
+}

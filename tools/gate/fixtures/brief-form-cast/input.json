@@ -1,0 +1,20 @@
+{
+  "kind": "stopper",
+  "unit": "ST-99",
+  "paths": [
+    "docs/handoffs/ST-99.md",
+    "records/ST-99.json",
+    "tools/gate/src/a.ts"
+  ],
+  "bookSections": [],
+  "changedLines": 15,
+  "reviewerLines": 2,
+  "briefScope": {
+    "text": "# Brief ST-99: Exercise the gate\nVersion 1.\nCast: astraimpl\nStarted: 2026-12-14T00:55Z\nKind: stopper\n\n## 1. Goal\n- Check the pull request.\n## 2. Base\n- dev: 0123456789abcdef0123456789abcdef01234567\n- needs: none\n## 3. Read\n- none\n## 4. Scope\n\n- may change: `tools/gate/src/`\n- must not change: none\n- named:\n\n| path | change | why named |\n|---|---|---|\n| docs/handoffs/ST-99.md | add | the brief |\n| records/ST-99.json | add | the record |\n\n## 5. Commits\n\n- Add tests before the implementation.\n## 6. Procedure\n- none\n## 7. Facts\n- command: git status\n  expected: clean\n  measured: clean\n## 8. Done when\n1. command: npm test\n   expected: green\n   fails when: a test fails\n   when: before the push\n## 9. Review points\n- none\n## 10. Left to the implementer\n- none\n## 11. Not in this unit\n- none\n## 12. Stops\n- none\n",
+    "changes": [
+      {"path": "docs/handoffs/ST-99.md", "status": "A"},
+      {"path": "records/ST-99.json", "status": "A"},
+      {"path": "tools/gate/src/a.ts", "status": "A"}
+    ]
+  }
+}

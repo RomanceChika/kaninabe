@@ -214,6 +214,21 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "afb185311de3cd28b32b08d53df5f758ea7e397e"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 2
+      },
+      "commit": "a87aa437ed37d5dbbb7700485c581558118edd52"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "a87aa437ed37d5dbbb7700485c581558118edd52"
     }
   ]
 }

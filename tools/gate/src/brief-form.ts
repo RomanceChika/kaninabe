@@ -76,11 +76,16 @@ const entryError = ({ heading, body }: Item, numbered: boolean): number | undefi
   const expected = numbered ? ["expected:", "fails when:", "when:"] : ["expected:", "measured:"];
   let count = 0;
   let keys: BriefLine[] = [];
+  let invalid: number | undefined;
+  const currentError = () => {
+    const order = orderError(keys, expected, invalid ?? heading);
+    return invalid !== undefined && (order === undefined || invalid < order) ? invalid : order;
+  };
   for (const line of body) {
     const { text, number } = line;
     const command = numbered ? /^[0-9]+\. command:/.test(text) : text.startsWith("- command:");
     if (command) {
-      const error = count ? orderError(keys, expected, heading) : undefined;
+      const error = count ? currentError() : undefined;
       if (error !== undefined) return error;
       count++;
       if (numbered && !text.startsWith(`${count}. `)) return number;
@@ -88,14 +93,18 @@ const entryError = ({ heading, body }: Item, numbered: boolean): number | undefi
       continue;
     }
     if (!count && numbered) continue;
-    if (!count || !/^[ \t]/.test(text)) return number;
+    if (!count) return number;
+    if (!/^[ \t]/.test(text)) {
+      invalid ??= number;
+      continue;
+    }
     const field = text.replace(/^[ \t]+/, "");
     const key = expected.find((k) => field.startsWith(k));
     if (!key) continue;
-    if (key === "when:" && !/^when: (planning|before the push|on the PR)$/.test(field)) return number;
+    if (key === "when:" && !/^when: (planning|before the push|on the PR)$/.test(field)) invalid ??= number;
     keys.push({ text: key, number });
   }
-  return orderError(keys, expected, heading);
+  return currentError();
 };
 
 const itemError = (item: Item, n: number): number | undefined => {

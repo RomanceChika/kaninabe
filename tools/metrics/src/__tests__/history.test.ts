@@ -96,6 +96,18 @@ describe("lead time from Started to the adding commit", () => {
     expect(run(r.cwd)).toEqual(single("2:05"));
   });
 
+  it("ignores a `log.follow` set in the repository's own configuration", () => {
+    const r = repo();
+    r.unit("A");
+    git(r.cwd, ["add", "-A"]);
+    git(r.cwd, ["mv", "records/A.json", "records/old.json"]);
+    r.commit("2026-12-01T09:45:00Z");
+    git(r.cwd, ["mv", "records/old.json", "records/A.json"]);
+    r.commit("2026-12-01T11:05:00Z");
+    git(r.cwd, ["config", "log.follow", "true"]);
+    expect(run(r.cwd)).toEqual(single("2:05"));
+  });
+
   it("reports unknown for every unit in a shallow clone even with both times visible", () => {
     const r = repo();
     r.unit("A");

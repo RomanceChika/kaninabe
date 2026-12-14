@@ -1,0 +1,140 @@
+{
+  "record": 1,
+  "id": "ST-55",
+  "unit": "ST-55",
+  "kind": "stopper",
+  "cast": "astraimpl",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 11
+      },
+      "brief": "b2c0c6bca9396605b15cd1355bda3bd9c701b8f80de342800bae30b6805f252e"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 3
+      },
+      "brief": "b2c0c6bca9396605b15cd1355bda3bd9c701b8f80de342800bae30b6805f252e",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/120#issuecomment-7684147239"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 10
+      },
+      "brief": "740b8837a85d7015c3fdb513912659485f62a097a2004ce1a1f2f91c27fbb319"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "740b8837a85d7015c3fdb513912659485f62a097a2004ce1a1f2f91c27fbb319",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/120#issuecomment-7684639479"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 7
+      },
+      "brief": "01119bab4056382cb774b7bd4ea52323b5ac0d2427497b577236a12f464e6e41"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "01119bab4056382cb774b7bd4ea52323b5ac0d2427497b577236a12f464e6e41",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/120#issuecomment-7685124114"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 7
+      },
+      "brief": "b6677b9c02707adeda741838a079f3978e90fc51acce7e140817ec890dd62229"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "b6677b9c02707adeda741838a079f3978e90fc51acce7e140817ec890dd62229",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/120#issuecomment-7685635203"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 5
+      },
+      "brief": "4298b867a863862eccd6db68aa5075d6437510cfc6ed72e85f4ded0d34abcb45"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "4298b867a863862eccd6db68aa5075d6437510cfc6ed72e85f4ded0d34abcb45",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/120#issuecomment-7690475162"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 5
+      },
+      "brief": "b81326516684cabb38655368dc268f90c0c7568f417023822b2ec7c4029dd3a3"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "b81326516684cabb38655368dc268f90c0c7568f417023822b2ec7c4029dd3a3",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/120#issuecomment-7691081453"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "44421896cb01f93c96680f690e4213a3c19d8f9ea872e7123dafaa53c403b465"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "44421896cb01f93c96680f690e4213a3c19d8f9ea872e7123dafaa53c403b465",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/120#issuecomment-7691722920"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "3de54ce777cbbb0d5352dad7ccd431f570b0651f4008ac96861341ae798deed6",
+      "from": "44421896cb01f93c96680f690e4213a3c19d8f9ea872e7123dafaa53c403b465"
+    }
+  ]
+}

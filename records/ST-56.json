@@ -249,6 +249,15 @@
         "code-rule": 3
       },
       "commit": "c2d97fe4bd268461d55ae1a18ee85222a7bedbd6"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "0120ff33c9568bd4dde61910d7caf1be8ad8a60e"
     }
   ]
 }

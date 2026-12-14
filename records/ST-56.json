@@ -239,6 +239,16 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "14f35c96f26de53adf5307198844ffe6a50bcf3d"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1,
+        "code-rule": 3
+      },
+      "commit": "c2d97fe4bd268461d55ae1a18ee85222a7bedbd6"
     }
   ]
 }

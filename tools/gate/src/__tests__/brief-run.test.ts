@@ -167,7 +167,7 @@ describe("brief-run process and logs", () => {
   }, 15000);
 
   it("returns at the deadline even when a descendant that left the process group holds the pipes", () => {
-    const t = tree(brief([["setsid sleep 6 & echo hi", "ok"], ["echo next"]]));
+    const t = tree(brief([["node -e \"require('node:child_process').spawn('sleep', ['5'], { detached: true, stdio: 'inherit' }).unref()\"; echo hi", "ok"], ["echo next"]]));
     const started = Date.now();
     const result = t.run([t.file, ...facts, "--timeout", "1"]);
     expect(Date.now() - started).toBeLessThan(4000);

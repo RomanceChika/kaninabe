@@ -89,6 +89,9 @@ const control = (t: ReturnType<typeof tree>, entries: Parameters<typeof brief>[0
   return redLine(String(result.lines[1]));
 };
 
+// A line that says a timeout or a failed write must also differ from the line of a death by any of these signals.
+const signals = ["KILL", "TERM", "ALRM", "INT", "HUP", "XFSZ"];
+
 describe("brief-run process and logs", () => {
   it("preserves large output, stderr and a final partial line without printing them", () => {
     const t = tree(brief([["head -c 1100000 /dev/zero | tr '\\000' x; echo tail; printf problem >&2"]]));
@@ -122,6 +125,10 @@ describe("brief-run process and logs", () => {
     const ordinary = control(t, [["echo before"], [command, "exit 1"]]);
     expect(ordinary.numbers).toEqual(["0", "1"]);
     expect(failed.words.filter((word) => !ownWords(command, "ok").has(word)).some((word) => !ordinary.words.includes(word))).toBe(true);
+    for (const signal of signals) {
+      const killed = control(t, [[`kill -${signal} $$`, "ok"]]);
+      expect(failed.words.filter((word) => !ownWords(command, "ok").has(word)).some((word) => !killed.words.includes(word))).toBe(true);
+    }
   });
 
   it("reads the path at the call site and runs at the work tree root with stdin closed", () => {
@@ -150,7 +157,7 @@ describe("brief-run process and logs", () => {
     const ordinary = control(t, [[`exit ${code}`, code === 0 ? "exit 1" : "exit 0"]]);
     expect(ordinary.numbers).toEqual([String(code), "0"]);
     expect(timeout.words.filter((word) => !ownWords("(sleep 2; echo late > FILE) & wait", "ok").has(word)).some((word) => !ordinary.words.includes(word))).toBe(true);
-    for (const signal of ["KILL", "TERM"]) {
+    for (const signal of signals) {
       const killed = control(t, [[`kill -${signal} $$`, "ok"]]);
       expect(timeout.words.filter((word) => !ownWords("(sleep 2; echo late > FILE) & wait", "ok").has(word)).some((word) => !killed.words.includes(word))).toBe(true);
     }

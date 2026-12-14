@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "vitest";
 import { brief, facts, touch, tree } from "./brief-run-support.ts";
@@ -14,22 +14,22 @@ describe("brief-run arguments (ST-56, item 9)", () => {
     "--unknown 7",
   ])("stops before any command for %s", (options) => {
     const t = tree(brief([[touch]], [[touch]]));
-    t.stop([t.file, ...t.markArgs, ...options.split(" ")], "optional");
+    t.stop([t.file, ...t.markArgs, ...options.split(" ")], { sha: "optional" });
   });
 
   it("requires --items even when both items have an entry 3", () => {
     const t = tree(brief([[touch], [touch], [touch]], [[touch], [touch], [touch]]));
-    t.stop([t.file, ...t.markArgs, "--only", "3"], "optional");
+    t.stop([t.file, ...t.markArgs, "--only", "3"], { sha: "optional" });
   });
 
   it("stops outside a git work tree", () => {
     const t = tree(brief([[touch]]), "outside.md", false);
-    t.stop([t.file, ...t.markArgs], "optional");
+    t.stop([t.file, ...t.markArgs], { sha: "optional" });
   });
 
   it("prints no digest for a missing path", () => {
     const t = tree(brief([[touch]]));
-    t.stop(["missing/" + t.file, ...t.markArgs], "absent");
+    t.stop(["missing/" + t.file, ...t.markArgs], { sha: "absent" });
   });
 
   it("stops if a file blocks the log folder", () => {
@@ -37,7 +37,7 @@ describe("brief-run arguments (ST-56, item 9)", () => {
     const dir = path.join(t.root, t.logs);
     mkdirSync(path.dirname(dir), { recursive: true });
     writeFileSync(dir, "blocked");
-    t.stop([t.file, ...t.markArgs]);
+    t.stop([t.file, ...t.markArgs], { repair: () => unlinkSync(dir) });
   });
 });
 
@@ -73,13 +73,19 @@ describe("brief-run names and values", () => {
     "echo '$QUOTED'", "echo $HOME"])("checks every selected entry before running 7.1 for %s", (cmd) => {
     const t = tree(brief([[touch], [cmd]]));
     const vars = cmd.includes("$BASE") ? ["--var", "BASE=given"] : [];
-    t.stop([t.file, ...t.markArgs, ...vars]);
+    const name = cmd.match(/[A-Z][A-Z0-9_]*/g)?.at(-1);
+    t.stop([t.file, ...t.markArgs, ...vars], { options: [...vars, "--var", name + "=given"] });
   });
 
   it("ignores positional, lower-case and workflow expressions and accepts an unused variable", () => {
     const t = tree(brief([["echo '$2 $name ${{ github.sha }}'"]]));
     t.check(t.run([t.file, ...facts, "--var", "UNUSED=1"]), 0,
       [["7.1", "green", 0, "$2 $name ${{ github.sha }}\n"]]);
+  });
+
+  it("inherits the calling environment without --var", () => {
+    const t = tree(brief([["printenv KANINABE_ST56_PROBE"]]));
+    t.check(t.run([t.file, ...facts]), 0, [["7.1", "green", 0, "1\n"]]);
   });
 
   it("passes literal environment values, splits once, allows empty and overrides HOME", () => {
@@ -101,8 +107,23 @@ describe("brief-run checks the whole brief before selection", () => {
     ["  measured:", "  missing:", "8"],
     ["   when: planning", "   when: later", "7"],
   ])("stops on a fault at %s", (from, to, item) => {
-    const t = tree(brief([[touch]], [[touch]]).replace(from, to));
-    t.stop([t.file, ...t.markArgs, "--items", item]);
+    const source = brief([[touch]], [[touch]]);
+    const t = tree(source.replace(from, to));
+    t.stop([t.file, ...t.markArgs, "--items", item], { source, options: ["--items", item] });
+  });
+
+  it("stops before the marker for an unclosed span in the selected facts", () => {
+    const source = brief([[touch], ["echo later"]]);
+    const t = tree(source.replace("`echo later`", "`echo later"));
+    t.stop([t.file, ...t.markArgs, ...facts], { source, options: facts });
+  });
+
+  it("runs both items despite faults in the header, goal and base (rules 2, 4, 5)", () => {
+    const t = tree(brief([["echo fact"]], [["echo condition"]])
+      .replace("Version 1.", "Version invalid")
+      .replace("- Check the pull request.", "No bullet")
+      .replace("- needs: none", ""));
+    t.check(t.run([t.file]), 0, [["7.1", "green", 0, "fact\n"], ["8.1", "green", 0, "condition\n"]]);
   });
 
   for (const item of ["7", "8"]) {
@@ -110,7 +131,8 @@ describe("brief-run checks the whole brief before selection", () => {
       "\t`true`", " `true\n   `"])("rejects command:%j in unselected item " + item, (bad) => {
       const source = item === "7" ? brief([["true"]], [[touch]]) : brief([[touch]], [["true"]]);
       const t = tree(source.replace("command: `true`", "command:" + bad));
-      t.stop([t.file, ...t.markArgs, "--items", item === "7" ? "8" : "7"]);
+      const options = ["--items", item === "7" ? "8" : "7"];
+      t.stop([t.file, ...t.markArgs, ...options], { source, options });
     });
   }
 });

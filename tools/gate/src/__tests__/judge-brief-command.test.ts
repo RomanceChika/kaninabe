@@ -34,10 +34,10 @@ it("keeps brief-run out of judge, local-pass, workflows and hooks (ST-56)", () =
   for (const file of ["tools/gate/src/judge.ts", "tools/gate/src/local-pass/rows.ts"]) {
     expect(readRoot(file), file).not.toMatch(/\bbrief-run\b/);
   }
-  for (const folder of [".github/workflows", ".githooks"]) {
+  for (const folder of [".github/workflows", ".githooks", "tools/gate/src/pre-commit"]) {
     const root = new URL(`../../../../${folder}/`, import.meta.url);
     for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
-      if (entry.isDirectory()) continue;
+      if (entry.isDirectory() || entry.parentPath.split(path.sep).includes("__tests__")) continue;
       const file = path.join(entry.parentPath, entry.name);
       expect(readFileSync(file, "utf8"), file).not.toMatch(/\bbrief-run\b/);
     }

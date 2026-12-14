@@ -10,6 +10,18 @@ const findings = (text: string) => {
   return briefForm(input({ kind: "stopper", unit: "ST-99", paths, briefScope: { text, changes } }));
 };
 
+// Derive the new id from a single fault, independently of the case under test.
+const checkCommandRule = (found: ReturnType<typeof findings>) => {
+  expect(found).toHaveLength(1);
+  const reference = findings(briefText().replace("`git status`", "git status"));
+  expect(reference).toHaveLength(1);
+  const rule = found[0]?.rule;
+  expect(rule).toBeTruthy();
+  expect(rule).toBe(reference[0]?.rule);
+  const existing = ["file", "head", "kind", "cast", "headings", "body", "base", "facts", "conditions"];
+  expect(existing.map((id) => "brief-form-" + id)).not.toContain(rule);
+};
+
 describe.each([
   [7, "- command:", " `git status`"],
   [8, "1. command:", " `npm test`"],
@@ -35,7 +47,7 @@ describe.each([
     "\t`true`",
     " `echo\n   hello`",
   ])("reports one finding for command:%j", (suffix) => {
-    expect(check(suffix)).toHaveLength(1);
+    checkCommandRule(check(suffix));
   });
 });
 
@@ -50,5 +62,5 @@ it.each([
   const text = briefText()
     .replace("## 8. Done when", fact + "## 8. Done when")
     .replace("## 9. Review points", condition + "## 9. Review points");
-  expect(findings(text)).toHaveLength(1);
+  checkCommandRule(findings(text));
 });

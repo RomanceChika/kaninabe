@@ -33,6 +33,7 @@ export const tree = (bytes: string | Buffer, file = "ST-99.md", git = true) => {
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, bytes);
   const mark = path.join(root, "ran");
+  const markArgs = ["--var", "MARK=" + mark];
   const logs = ".build/logs/brief-run/" + path.basename(file, ".md");
   const digest = "brief-run sha256 " + createHash("sha256").update(readFileSync(target)).digest("hex");
 
@@ -44,22 +45,35 @@ export const tree = (bytes: string | Buffer, file = "ST-99.md", git = true) => {
       "--import=data:text/javascript,process.on('SIGXFSZ',()=>{})", ...argv];
     const result = spawnSync(limit ? "prlimit" : process.execPath, limit ? limited : argv, {
       cwd, encoding: "utf8", timeout: 10000, input: "must not reach cat\n",
-      env: { PATH: process.env.PATH, HOME: root, GIT_CEILING_DIRECTORIES: path.dirname(root) },
+      env: { KANINABE_ST56_PROBE: "1", PATH: process.env.PATH, HOME: root, GIT_CEILING_DIRECTORIES: path.dirname(root) },
     });
     if (result.error) throw result.error;
     const output = result.stdout + result.stderr;
     return { code: result.status, output, lines: output.trimEnd().split("\n") };
   };
 
-  const stop = (args: string[], sha: "required" | "optional" | "absent" = "required") => {
+  const stopped = (args: string[], sha: "required" | "optional" | "absent" = "required") => {
     const { code, output, lines } = run(args);
     expect(code).toBe(2);
     expect(existsSync(mark)).toBe(false);
     expect(output).not.toMatch(/^[^\n]*[78]\.\d+\b.*\b(green|red|unjudged)\b/m);
-    // Argument errors may print usage. The old gate also exits 2 but lacks this command.
-    if (output.includes("usage: gate ")) expect(output).toContain("gate brief-run ");
     if (sha === "absent") expect(output).not.toContain("brief-run sha256");
-    else if (sha === "required" || output.includes("brief-run sha256")) expect(lines[0]).toBe(digest);
+    if (sha === "required") expect(lines[0]).toBe(digest);
+  };
+
+  const stop = (args: string[], control: {
+    sha?: "required" | "optional" | "absent";
+    source?: string;
+    options?: string[];
+    repair?: () => void;
+  } = {}) => {
+    stopped(args, control.sha);
+    if (!git) gitIn(root, ["init", "-q"]);
+    control.repair?.();
+    if (control.source !== undefined) writeFileSync(target, control.source);
+    const result = run([file, ...markArgs, ...(control.options ?? [])]);
+    expect(result.code).toBe(0);
+    expect(existsSync(mark)).toBe(true);
   };
 
   const check = (result: ReturnType<typeof run>, code: number, rows: Row[]): string[] => {
@@ -69,16 +83,17 @@ export const tree = (bytes: string | Buffer, file = "ST-99.md", git = true) => {
     expect(entries).toHaveLength(rows.length);
     const paths = rows.map(([id, verdict, status, content], i) => {
       const line = String(entries[i]);
-      const start = line.indexOf(logs + "/");
+      const start = line.search(/(?<![\w./-])\.build\/logs\/brief-run\//);
+      expect(line.slice(start).startsWith(logs + "/"), line).toBe(true);
       expect(start, line).toBeGreaterThan(0);
       const prefix = line.slice(0, start);
-      expect(prefix.match(/[78]\.\d+|green|red|unjudged/g)).toEqual([id, verdict]);
+      expect(prefix.match(/[78]\.\d+|\b(?:green|red|unjudged)\b/g)).toEqual([id, verdict]);
       const fields = prefix.slice(prefix.indexOf(verdict) + verdict.length).match(/\d+/g);
       if (status !== undefined && content !== undefined) {
         const count = content === "" ? 0 : content.replace(/\n$/, "").split("\n").length;
         expect(fields, line).toEqual([String(status), String(count)]);
       }
-      const relative = line.slice(start).trimEnd();
+      const relative = line.slice(start).split(/\s/, 1)[0] ?? "";
       expect(path.normalize(relative)).toBe(relative);
       expect(path.basename(relative).match(/\d+/g)).toEqual(id.split("."));
       const log = path.join(root, relative);
@@ -89,7 +104,7 @@ export const tree = (bytes: string | Buffer, file = "ST-99.md", git = true) => {
     return paths;
   };
 
-  return { root, file, logs, digest, run, check, stop, markArgs: ["--var", "MARK=" + mark] };
+  return { root, file, logs, digest, run, check, stop, markArgs };
 };
 
 export type Row = [id: string, verdict: "green" | "red" | "unjudged", status?: number, content?: string];

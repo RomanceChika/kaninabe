@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
-import { brief, facts, tree } from "./brief-run-support.ts";
+import { brief, facts, touch, tree } from "./brief-run-support.ts";
 import type { Row } from "./brief-run-support.ts";
 
 describe("brief-run on the fixture briefs (ST-56, conditions 4 to 7)", () => {
@@ -29,7 +29,11 @@ describe("brief-run on the fixture briefs (ST-56, conditions 4 to 7)", () => {
 
   it.each(["unbound", "unreadable"])("stops before any entry for %s", (name) => {
     const t = fixture(name);
-    t.stop([t.file, ...facts]);
+    // Keep the first call byte-for-byte on the fixture. Add the marker only to the repaired copy.
+    const source = readFileSync(path.join(t.root, t.file), "utf8")
+      .replace(/- command: `?true`?\n/, "- command: `" + touch + "`\n");
+    const options = name === "unbound" ? [...facts, "--var", "NOT_GIVEN_VAR=x"] : facts;
+    t.stop([t.file, ...facts], { source, options });
   });
 });
 
@@ -53,15 +57,26 @@ describe("brief-run judgement and order", () => {
   });
 
   it("runs only the first span of facts and conditions and ignores names in explanations", () => {
-    const t = tree(brief([["true"], ["echo done"]], [["true"], ["echo done"]])
-      .replaceAll("`true`", "`true` and `false`")
+    const t = tree(brief([["echo a"], ["echo done"]], [["echo b"], ["echo done"]])
+      .replace("`echo a`", "`echo a` and `echo extra`")
+      .replace("`echo b`", "`echo b` and `exit 3`")
       .replaceAll("`echo done`", "`echo done` (see `$UNBOUND`)"));
     t.check(t.run([t.file]), 0, [
-      ["7.1", "green", 0, ""], ["7.2", "green", 0, "done\n"],
-      ["8.1", "green", 0, ""], ["8.2", "green", 0, "done\n"],
+      ["7.1", "green", 0, "a\n"], ["7.2", "green", 0, "done\n"],
+      ["8.1", "green", 0, "b\n"], ["8.2", "green", 0, "done\n"],
     ]);
   });
 });
+
+// Compare the same entry and log path with a normal exit 1 and the same output line count.
+const differsFromExitOne = (t: ReturnType<typeof tree>, index: number, line: string, ordinary: string) => {
+  const entries = Array.from({ length: index }, (_, i): [string] => [i + 1 === index ? ordinary : "true"]);
+  writeFileSync(path.join(t.root, t.file), brief(entries));
+  const result = t.run([t.file, ...facts, "--only", String(index)]);
+  expect(result.code).toBe(1);
+  expect(result.lines[1]).toMatch(/\bred\b.*\b1\b/);
+  expect(line).not.toBe(result.lines[1]);
+};
 
 describe("brief-run process and logs", () => {
   it("preserves large output, stderr and a final partial line without printing them", () => {
@@ -88,8 +103,10 @@ describe("brief-run process and logs", () => {
 
   it("marks a mid-run log write failure red and runs the next entry", () => {
     const t = tree(brief([["echo before"], ["head -c 8192 /dev/zero", "ok"], ["echo after"]]));
-    t.check(t.run([t.file, ...facts], t.root, true), 1,
+    const result = t.run([t.file, ...facts], t.root, true);
+    t.check(result, 1,
       [["7.1", "green", 0, "before\n"], ["7.2", "red"], ["7.3", "green", 0, "after\n"]]);
+    differsFromExitOne(t, 2, String(result.lines[2]), "printf x; exit 1");
   });
 
   it("reads the path at the call site and runs at the work tree root with stdin closed", () => {
@@ -112,6 +129,7 @@ describe("brief-run process and logs", () => {
     const t = tree(brief([["(sleep 2; echo late > FILE) & wait", "ok"], ["echo next"]]));
     const result = t.run([t.file, ...facts, "--timeout", "1"]);
     t.check(result, 1, [["7.1", "red"], ["7.2", "green", 0, "next\n"]]);
+    differsFromExitOne(t, 1, String(result.lines[1]), "exit 1");
     await wait(4000);
     expect(existsSync(path.join(t.root, "FILE"))).toBe(false);
   }, 15000);

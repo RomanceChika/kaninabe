@@ -1,3 +1,4 @@
+import { GATE_USAGE } from "./usage.ts";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -58,7 +59,10 @@ export const tree = (bytes: string | Buffer, file = "ST-99.md", git = true) => {
     expect(existsSync(mark)).toBe(false);
     expect(output).not.toMatch(/^[^\n]*[78]\.\d+\b.*\b(green|red|unjudged)\b/m);
     if (sha === "absent") expect(output).not.toContain("brief-run sha256");
-    if (sha === "required") expect(lines[0]).toBe(digest);
+    if (sha === "required") {
+      expect(lines[0]).toBe(digest);
+      for (const line of GATE_USAGE) expect(lines).not.toContain(line);
+    }
   };
 
   const stop = (args: string[], control: {

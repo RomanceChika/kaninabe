@@ -31,7 +31,8 @@ describe("brief-run on the fixture briefs (ST-56, conditions 4 to 7)", () => {
     const t = fixture(name);
     // Keep the first call byte-for-byte on the fixture. Add the marker only to the repaired copy.
     const source = readFileSync(path.join(t.root, t.file), "utf8")
-      .replace(/- command: `?true`?\n/, "- command: `" + touch + "`\n");
+      .replace(/- command: `true`\n/, "- command: `" + touch + "`\n")
+      .replace(/- command: true\n/, "- command: `true`\n");
     const options = name === "unbound" ? [...facts, "--var", "NOT_GIVEN_VAR=x"] : facts;
     t.stop([t.file, ...facts], { source, options });
   });

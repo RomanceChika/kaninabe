@@ -23,6 +23,9 @@ Kind: stopper
 ## 6. Procedure
 - none
 ## 7. Facts
+- command: `true`
+  expected: exit 0
+  measured: exit 0
 - command: true
   expected: exit 0
   measured: exit 0

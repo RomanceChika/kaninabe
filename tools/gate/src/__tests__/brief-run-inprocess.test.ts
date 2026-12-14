@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
-import { closeSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -78,6 +78,16 @@ describe("brief-run in process (ST-56, item 9)", () => {
     const t = fixture(brief([["true"]]), false);
     expect(await briefRun([t.file, "--items", "9"], t.local, t.io)).toBe(2);
     expect(t.lines).toEqual(GATE_USAGE);
+  });
+
+  it.each([".md", "..md", "...md"])("stops before any command when the file name %s leaves no usable log folder", async (name) => {
+    const t = fixture(brief([[touch]]), true);
+    writeFileSync(path.join(t.root, name), readFileSync(path.join(t.root, t.file)));
+    const code = await briefRun([name, ...t.markArgs, ...facts], t.local, t.io);
+    expect(code).toBe(2);
+    expect(existsSync(path.join(t.root, "ran"))).toBe(false);
+    expect(existsSync(path.join(t.root, ".build/logs/brief-run/7.1.log"))).toBe(false);
+    expect(existsSync(path.join(t.root, ".build/logs/7.1.log"))).toBe(false);
   });
 
   it("rejects an unreadable path before printing a digest", async () => {

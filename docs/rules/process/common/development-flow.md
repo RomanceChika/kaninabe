@@ -102,7 +102,7 @@ CI の起動は 2 種類のリポジトリで違う。framework は push のた�
 - **Codex が答えないとき。** 待つ。そのあいだは別の branch の作業を進める。3 時間たっても答えが無ければ持ち主に知らせ、どうするかは持ち主が決める(自動で迂回する道は作らない)。頼める回数の上限は前提にせず、答えを待っている PR の数を見えるようにする。
 - **何を重点的に見てもらうか。** 変更の種類ごとに観点を変える: 仕様は矛盾と抜けている場合分けと権限、検査器・生成器は「すり抜ける入力」、SQL・権限・RLS は穴、CI とこの流れ自体は「必要な検査が飛ばされる経路」、pin の移動は生成物の差分の意味。
 - **同じ種類の指摘が 2 回出たら、決まりか検査にする。** 指摘の種類を覚えておく場所と、2 回目に何をするかは、[指摘の台帳](./finding-ledger.md) が持つ(framework。進め方は、指摘の台帳の「全体の手順・流れ（概要）」)。
-- **数字の出どころ。** unit ごとの review の回数と、指摘の原因ごとの件数は、記録の file(`records/<id>.json`)の round が持つ(framework)。かかった時間は、brief の行 `Started:` の時刻から、その unit の記録の file を足した `dev` の commit の committer の時刻までである。framework の unit の brief は、版の段落の直下(行 `Cast:` があればその次)に、行 `Started: <YYYY-MM-DDThh:mmZ>` を持つ(planner がその brief を書き始めた、UTC の時刻。版を改めても書き換えない)。関門の `brief-form` は、この行があることと形だけを読み、時刻の中身は読まない(その検査が判定する brief では、この行が無いことは指摘である)。この行を持たない brief の unit は、かかった時間を出せない。
+- **数字の出どころ。** unit ごとの review の回数と、指摘の原因ごとの件数は、記録の file(`records/<id>.json`)の round が持つ(framework)。かかった時間は、brief の行 `Started:` の時刻から、その unit の記録の file を足した `dev` の commit の committer の時刻までである。framework の unit の brief は、版の段落の直下(行 `Cast:` があればその次)に、行 `Started: <YYYY-MM-DDThh:mmZ>` を持つ(planner がその brief を書き始めた、UTC の時刻。版を改めても書き換えない)。関門の `brief-form` は、この行があることと形だけを読み、時刻の中身は読まない(その検査が判定する brief では、この行が無いことは指摘である)。この行を持たない brief の unit は、かかった時間を出せない。測った数字の読み方と次の unit に反映することは [feedback-loop.md](./standards/feedback-loop.md) に従う。
 
 ### framework: review の記録の file
 

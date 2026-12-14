@@ -9,6 +9,7 @@ applies_when:
 read_first:
   - "PRIN-0012"
   - "docs/rules/process/common/standards/brief-writing.md"
+  - "docs/rules/process/common/standards/feedback-loop.md"
   - "docs/rules/process/common/playbook-ledger.md"
   - "docs/rules/process/common/slot-ledger.md"
   - "docs/rules/process/common/development-flow.md の「全体の手順・流れ（概要）」"
@@ -16,7 +17,7 @@ read_first:
 steps:
   - id: list
     by: "strategist"
-    do: "unit の list と優先順位を決める。unit ごとに goal、kind、順、この unit ではしないこと、cast を決める。順は、その unit より先に dev に入っている必要がある unit の id の list で決める(brief の項目 2 の needs: に書く値である。無ければ、無いと決める)。このあとの段は、unit ごとに行う。"
+    do: "先に feedback-loop.md と `node tools/metrics/src/cli.ts` の出力を読む。unit の list と優先順位を決める。unit ごとに goal、kind、順、この unit ではしないこと、cast を決める。順は、その unit より先に dev に入っている必要がある unit の id の list で決める(brief の項目 2 の needs: に書く値である。無ければ、無いと決める)。このあとの段は、unit ごとに行う。"
     done_when:
       - artifact: "path:{unit の list と優先順位。unit ごとの goal、kind、順(先に dev に入っている必要がある unit の id。無ければ none)、この unit ではしないこと、cast}"
     stop_if:

@@ -66,6 +66,7 @@ describe("lead time from Started to the adding commit", () => {
     expect(run(r.cwd)).toEqual(single("2:05"));
   });
 
+  // Only an implementation that reads `-- records/` in one `git log` can fail this without `--no-renames`; the behaviour is the same for both forms.
   it("counts a rename into the record path as an addition", () => {
     const r = repo();
     r.unit("A");

@@ -59,6 +59,14 @@ describe("feedback-loop.md report", () => {
     expect(run(r.cwd, "--unit", "ST-2")).toEqual(report(second, ...emptyTotals));
   });
 
+  it("sorts ids as strings in ascending order (ST-10 before ST-9)", () => {
+    const r = repo();
+    r.unit("ST-9");
+    r.unit("ST-10");
+    r.unit("ST-1");
+    expect(run(r.cwd)).toEqual(report(plain("ST-1", "unknown"), plain("ST-10", "unknown"), plain("ST-9", "unknown"), ...emptyTotals));
+  });
+
   it("uses the file stem when unit is absent, including for the brief and history", () => {
     const r = repo();
     r.unit("ST-1");

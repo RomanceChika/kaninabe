@@ -118,7 +118,7 @@ describe("brief-run process and logs", () => {
     const failed = redLine(String(result.lines[2]));
     const ordinary = control(t, [["echo before"], [command, "exit 1"]]);
     expect(ordinary.numbers).toEqual(["0", "1"]);
-    expect(failed.words.length).toBeGreaterThan(ordinary.words.length);
+    expect(failed.words.some((word) => !ordinary.words.includes(word))).toBe(true);
   });
 
   it("reads the path at the call site and runs at the work tree root with stdin closed", () => {
@@ -146,7 +146,7 @@ describe("brief-run process and logs", () => {
     const code = timeout.numbers.length >= 2 ? Number(timeout.numbers[0]) : 1;
     const ordinary = control(t, [[`exit ${code}`, code === 0 ? "exit 1" : "exit 0"]]);
     expect(ordinary.numbers).toEqual([String(code), "0"]);
-    expect(timeout.words.length).toBeGreaterThan(ordinary.words.length);
+    expect(timeout.words.some((word) => !ordinary.words.includes(word))).toBe(true);
     for (const signal of ["KILL", "TERM"]) {
       const killed = control(t, [[`kill -${signal} $$`, "ok"]]);
       expect(timeout.words).not.toEqual(killed.words);

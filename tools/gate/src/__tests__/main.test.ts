@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
@@ -282,7 +283,9 @@ describe("gate commit-identity through main (ST-41, 4.2)", () => {
 
 describe("gate brief-form reads the ST-55 brief (condition 4)", () => {
   const path = "docs/handoffs/ST-55.md";
-  const briefScope = { text: readRoot(path), changes: [{ path, status: "A" }] };
+  // The merged brief, byte for byte, but for the one line whose span is followed by a comma (rule (9) of ST-56).
+  const text = readFileSync(`${import.meta.dirname}/brief-form-fixtures/ST-55.md`, "utf8");
+  const briefScope = { text, changes: [{ path, status: "A" }] };
   it.each(["astraimpl", undefined])("record cast %s", (cast) => {
     const f = fake(withInput({ ...stopper, paths: [path], unit: "ST-55", cast, briefScope }));
     expect(main(["brief-form", "in.json"], f.io)).toBe(cast ? 0 : 1);

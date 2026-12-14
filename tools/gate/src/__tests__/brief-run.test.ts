@@ -73,8 +73,8 @@ describe("brief-run judgement and order", () => {
 const redLine = (line: string) => {
   expect(line).toMatch(/\bred\b.*\.build\/logs\/brief-run\//);
   const fields = line.split(/\bred\b/)[1] ?? "";
-  const numbers = fields.split(".build/")[0]?.match(/\d+/g) ?? [];
-  const words = fields.replace(/\.build\/logs\/brief-run\/\S+/, "").match(/\p{L}+/gu) ?? [];
+  const numbers: string[] = fields.split(".build/")[0]?.match(/\d+/g) ?? [];
+  const words: string[] = fields.replace(/\.build\/logs\/brief-run\/\S+/, "").match(/\p{L}+/gu) ?? [];
   return { numbers, words };
 };
 

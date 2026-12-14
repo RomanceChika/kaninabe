@@ -127,6 +127,21 @@
       "verdict": "clear",
       "brief": "245e19b0ce5d61dde68a9f7cc48bc0708ef9830c29ccf0988ef984bf96cb36cc",
       "from": "a98ac00024ecb2719e033e627917ec9a2dee244e9286c9d09d76fa76c709ce0c"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 3
+      },
+      "commit": "0b2327167c2e69a7cfaa7ddf49e5d67a03537f51"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "90f9f7f8929358f3e1e98c6c54ef60248add5160"
     }
   ]
 }

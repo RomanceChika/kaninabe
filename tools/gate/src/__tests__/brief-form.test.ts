@@ -207,9 +207,10 @@ describe("one finding per rule", () => {
     ["facts", fact, [measured, expected, "sentence"], measured],
     ["facts", fact, [expected, "sentence"], "sentence"],
     ["facts", fact, [expected, "  expected: twice", measured, "sentence"], "expected: twice"],
-    ["conditions", condition, [fails, green, when], fails],
+    ["conditions", condition, [fails, green, when, "sentence"], fails],
+    ["conditions", condition, [fails, green, "   when: tomorrow"], fails],
     ["conditions", condition, [green, fails, "sentence"], "sentence"],
-    ["conditions", condition, [green, fails, "   fails when: twice", when], "fails when: twice"],
+    ["conditions", condition, [green, fails, "   fails when: twice", when, "sentence"], "fails when: twice"],
   ] as const)("%s reports the first broken line in %j replaced by %j", (rule, from, lines, at) => {
     check(scope(text.replace(from, lines.join("\n"))), [rule, at]);
   });

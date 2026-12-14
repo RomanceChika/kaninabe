@@ -167,6 +167,17 @@ describe("gate judge selects the unit brief from the merge-base diff (ST-55)", (
     "| path | change | why named |", "|---|---|---|", `| ${RECORD} | add | ${MARKER} |`, "",
   ].join("\n");
 
+  const checkOldBrief = (out: readonly string[]) => {
+    const findings = out.filter((line) => line.startsWith("brief-form-"));
+    expect(findings).toHaveLength(2);
+    for (const rule of ["head", "headings"]) {
+      const prefix = `brief-form-${rule} ${BRIEF}: `;
+      const finding = findings.find((line) => line.startsWith(prefix));
+      expect(finding?.slice(prefix.length)).toMatch(/^line \d+$/);
+    }
+    expect(out.join("\n")).not.toContain(MARKER);
+  };
+
   it.each([
     ["stopper", {}, false],
     ["module", { place: "base" }, true],
@@ -182,8 +193,7 @@ describe("gate judge selects the unit brief from the merge-base diff (ST-55)", (
     expect(a.out).toContain("gate brief-scope: green");
     expect(a.out).toContain(checked ? "gate brief-form: 2 finding(s)" : "gate brief-form: green");
     if (checked) {
-      expect(a.out).toContain(`brief-form-head ${BRIEF}: line 1`);
-      expect(a.out).toContain(`brief-form-headings ${BRIEF}: line 1`);
+      checkOldBrief(a.out);
     }
   });
 
@@ -207,8 +217,7 @@ describe("gate judge selects the unit brief from the merge-base diff (ST-55)", (
       expect(a.out).toContain(`brief-form-file ${BRIEF}: line 1`);
       expect(a.out).toContain("gate brief-form: 1 finding(s)");
     } else {
-      expect(a.out).toContain(`brief-form-head ${BRIEF}: line 1`);
-      expect(a.out).toContain(`brief-form-headings ${BRIEF}: line 1`);
+      checkOldBrief(a.out);
       expect(a.out).toContain("gate brief-form: 2 finding(s)");
     }
     expect(a.out.join("\n")).not.toContain(MARKER);

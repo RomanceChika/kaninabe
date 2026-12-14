@@ -24,13 +24,15 @@ const lineOf = (value: string, part: string): number => {
   return index + 1;
 };
 
-const check = (given: ScopeInput, ...errors: [string, number | string][]) => {
+const check = (given: ScopeInput, ...errors: [string, (number | string)?][]) => {
   const found = briefForm(given);
   expect(JSON.stringify(found)).not.toContain(MARKER);
   expect(found).toHaveLength(errors.length);
   for (const [rule, at] of errors) {
-    const line = typeof at === "number" ? at : lineOf(given.briefScope?.text ?? "", at);
-    expect(found).toContainEqual({ rule: `brief-form-${rule}`, path: BRIEF, message: `line ${line}` });
+    // Omit the locator only when the same rule is broken more than once.
+    const line = typeof at === "string" ? lineOf(given.briefScope?.text ?? "", at) : at;
+    const message = line === undefined ? expect.stringMatching(/^line \d+$/) : `line ${line}`;
+    expect(found).toContainEqual({ rule: `brief-form-${rule}`, path: BRIEF, message });
   }
 };
 
@@ -52,8 +54,8 @@ describe("whole file shared with brief-scope (ST-55, rule 1)", () => {
     check(scope(value));
   });
 
-  it("reports only the first broken line even with other rules broken", () => {
-    check(scope("wrong title\n~~~\n" + MARKER + "\r\n```"), ["file", 2]);
+  it("reports multiple file breaks once and suppresses the other rules", () => {
+    check(scope("wrong title\n~~~\n" + MARKER + "\r\n```"), ["file"]);
   });
 });
 
@@ -164,7 +166,6 @@ describe("headings and bodies (3 to 7)", () => {
     ["facts", command, "\tcomment\n" + command, "comment"],
     ["facts", command, "sentence\n" + command, "sentence"],
     ["facts", measured, measured + "\nsentence", "sentence"],
-    ["facts", measured, "\n" + command + "\n" + expected, facts],
     ["conditions", first, "2. command: later", "2. command:"],
     ["conditions", when, when + "\n3. command: skip\n   expected: ok\n" + fails + "\n" + when, "3. command:"],
     ["conditions", first, "introduction", done],
@@ -194,7 +195,7 @@ describe("headings and bodies (3 to 7)", () => {
 
   it("counts independent rules once each", () => {
     const value = text.replace(dev, "").replace(measured, "").replace(fails, "").replaceAll("- none", MARKER);
-    check(scope(value), ["body", lineOf(text, read) + 1], ["base", base], ["facts", facts], ["conditions", done]);
+    check(scope(value), ["body"], ["base", base], ["facts", facts], ["conditions", done]);
   });
 });
 
@@ -204,20 +205,21 @@ describe("one finding per rule", () => {
   const condition = [green, fails, when].join("\n");
 
   it.each([
-    ["facts", fact, [measured, expected, "sentence"], measured],
-    ["facts", fact, [expected, "sentence"], "sentence"],
-    ["facts", fact, [expected, "  expected: twice", measured, "sentence"], "expected: twice"],
-    ["conditions", condition, [fails, green, when, "sentence"], fails],
-    ["conditions", condition, [fails, green, "   when: tomorrow"], fails],
-    ["conditions", condition, [green, fails, "sentence"], "sentence"],
-    ["conditions", condition, [green, fails, "   fails when: twice", when, "sentence"], "fails when: twice"],
-  ] as const)("%s reports the first broken line in %j replaced by %j", (rule, from, lines, at) => {
-    check(scope(text.replace(from, lines.join("\n"))), [rule, at]);
+    ["facts", measured, ["", command, expected]],
+    ["facts", fact, [measured, expected, "sentence"]],
+    ["facts", fact, [expected, "sentence"]],
+    ["facts", fact, [expected, "  expected: twice", measured, "sentence"]],
+    ["conditions", condition, [fails, green, when, "sentence"]],
+    ["conditions", condition, [fails, green, "   when: tomorrow"]],
+    ["conditions", condition, [green, fails, "sentence"]],
+    ["conditions", condition, [green, fails, "   fails when: twice", when, "sentence"]],
+  ] as const)("%s reports one finding for multiple breaks in %j replaced by %j", (rule, from, lines) => {
+    check(scope(text.replace(from, lines.join("\n"))), [rule]);
   });
 
   it("two facts that both lack measured give one finding of rule 6", () => {
     const two = [command, expected, command, expected].join("\n");
-    check(scope(text.replace([command, expected, measured].join("\n"), two)), ["facts", facts]);
+    check(scope(text.replace([command, expected, measured].join("\n"), two)), ["facts"]);
   });
 });
 

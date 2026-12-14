@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-/** Runs one read-only git command in a neutral environment (no global or system configuration, `log.follow` off even when the repository sets it, no replace refs, none of the caller's `GIT_*`); its output without the last line feed, or nothing when it fails. */
+/** Runs one read-only git command in a neutral environment (no global or system configuration, `log.follow` off even when the repository sets it, no signature program, no replace refs, none of the caller's `GIT_*`); its output without the last line feed, or nothing when it fails. */
 const git = (dir: string, ...args: string[]): string | undefined => {
   const result = spawnSync("git", ["-C", dir, "-c", "log.follow=false", ...args], {
     encoding: "utf8",
@@ -43,7 +43,7 @@ const elapsed = (root: string, id: string): string => {
     return "unknown";
   }
   if (!Number.isFinite(start)) return "unknown";
-  const log = git(root, "log", "--first-parent", "--diff-filter=A", "--no-renames", "--format=%cI", "HEAD", "--", `records/${id}.json`);
+  const log = git(root, "log", "--first-parent", "--diff-filter=A", "--no-renames", "--no-show-signature", "--format=%cI", "HEAD", "--", `records/${id}.json`);
   if (!log) return "unknown";
   const end = Date.parse(log.slice(log.lastIndexOf("\n") + 1));
   const minutes = Math.floor((end - start) / 60_000);

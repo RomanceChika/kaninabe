@@ -252,6 +252,18 @@
         "rule-undecided": 1
       },
       "commit": "718df13ac746e8777844e630fa27f330f4cf57f4"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "09bc32b6a70249f2f70797786031e629e0ac8fb9"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "09bc32b6a70249f2f70797786031e629e0ac8fb9"
     }
   ]
 }

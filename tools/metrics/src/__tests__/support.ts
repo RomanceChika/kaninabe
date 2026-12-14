@@ -58,9 +58,6 @@ export const repo = () => {
 };
 
 export const run = (cwd: string, ...argv: string[]) => {
-  // The tool's own git must not read the developer's configuration either (for example `log.follow`).
-  vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
-  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   const out: string[] = [];
   const err: string[] = [];
   const code = main(argv, { cwd, out: (text) => out.push(text), err: (text) => err.push(text) });

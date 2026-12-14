@@ -103,6 +103,12 @@ describe("refusals", () => {
     expect(run(temporary())).toEqual(stop);
   });
 
+  it("stops when records is a file and not a folder", () => {
+    const r = repo();
+    r.write("records", "not a folder");
+    expect(run(r.cwd)).toEqual(stop);
+  });
+
   it("rejects a repeated option, an absent id and a path even if the file exists", () => {
     const r = repo();
     r.unit("A");

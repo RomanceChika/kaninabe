@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
@@ -76,6 +76,23 @@ describe("lead time from Started to the adding commit", () => {
     git(r.cwd, ["mv", "records/old.json", "records/A.json"]);
     r.commit("2026-12-01T11:05:00Z");
     expect(git(r.cwd, ["diff", "-M", "--name-status", "HEAD^", "HEAD"])).toBe("R100\trecords/old.json\trecords/A.json");
+    expect(run(r.cwd)).toEqual(single("2:05"));
+  });
+
+  it("does not read the caller's git configuration (`log.follow` would follow a rename)", () => {
+    const r = repo();
+    r.unit("A");
+    git(r.cwd, ["add", "-A"]);
+    git(r.cwd, ["mv", "records/A.json", "records/old.json"]);
+    r.commit("2026-12-01T09:45:00Z");
+    git(r.cwd, ["mv", "records/old.json", "records/A.json"]);
+    r.commit("2026-12-01T11:05:00Z");
+    const config = path.join(temporary(), "gitconfig");
+    writeFileSync(config, "[log]\n\tfollow = true\n");
+    vi.stubEnv("GIT_CONFIG_GLOBAL", config);
+    vi.stubEnv("GIT_CONFIG_COUNT", "1");
+    vi.stubEnv("GIT_CONFIG_KEY_0", "log.follow");
+    vi.stubEnv("GIT_CONFIG_VALUE_0", "true");
     expect(run(r.cwd)).toEqual(single("2:05"));
   });
 

@@ -32,7 +32,9 @@ const usage = (io: Io): number => {
 const SHA = /^[0-9a-f]{40}$/;
 
 /** One handler per row of `commands`: the table and this object cannot differ, a missing or an extra handler is a type error. The arguments are as many as the row's `args` allow. */
-const handlersOf = (io: Io, sys: Sys | undefined, local: Local | undefined, hook: Hook | undefined): Handlers<typeof commands> => {
+type BriefRunner<T> = (args: readonly string[], local: Local, io: Io) => T;
+
+const handlersOf = <T>(io: Io, sys: Sys | undefined, local: Local | undefined, hook: Hook | undefined, runner?: BriefRunner<T>): Handlers<typeof commands, number | T> => {
   const architecture = (): Architecture => architectureSchema.parse(jsonOf(io, "architecture.json"));
   const found =
     (command: FindingCommand) =>
@@ -43,6 +45,7 @@ const handlersOf = (io: Io, sys: Sys | undefined, local: Local | undefined, hook
     "pr-scope": found("pr-scope"),
     "brief-scope": found("brief-scope"),
     "brief-form": found("brief-form"),
+    "brief-run": (args) => local && runner ? runner(args, local, io) : usage(io),
     "review-record": found("review-record"),
     basis: found("basis"),
     collect: ([file]) =>
@@ -64,8 +67,8 @@ const handlersOf = (io: Io, sys: Sys | undefined, local: Local | undefined, hook
 };
 
 /** The exit code of `gate <command> ...`: 0 pass, 1 red, 2 could not run or the usage. `collect` and `judge` need the interface of git, `local-pass` the interface of 4.3, `pre-commit` the interface of the commit hook (ST-40, 4.4). */
-export const main = (args: readonly string[], io: Io, sys?: Sys, local?: Local, hook?: Hook): number => {
+export const main = <T = never>(args: readonly string[], io: Io, sys?: Sys, local?: Local, hook?: Hook, runner?: BriefRunner<T>): number | T => {
   const matched = matchCommand(commands, args);
   if (matched === undefined) return usage(io);
-  return handlersOf(io, sys, local, hook)[matched.row.name](matched.rest);
+  return handlersOf(io, sys, local, hook, runner)[matched.row.name](matched.rest);
 };

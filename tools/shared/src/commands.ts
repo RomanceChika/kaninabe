@@ -73,11 +73,35 @@ const arityFits = (row: CommandRow, count: number): boolean => {
   return count >= least && count <= most;
 };
 
+/** Consume a value even when it looks like another option. Repetition is up to the handler. */
+export const splitArguments = (row: CommandRow, words: readonly string[]) => {
+  const positional: string[] = [];
+  const options = new Map<string, string[]>();
+  const rest = words.values();
+  for (const word of rest) {
+    if (!row.options || !word.startsWith("-")) {
+      positional.push(word);
+      continue;
+    }
+    const option = row.options.find((o) => o.name === word);
+    if (!option) return undefined;
+    const values = options.get(word) ?? [];
+    if (option.value !== undefined) {
+      const next = rest.next();
+      if (next.done) return undefined;
+      values.push(next.value);
+    }
+    options.set(word, values);
+  }
+  return { positional, options };
+};
+
 /** The row that the arguments start with (the one with the most words in its name), and the arguments after its name; nothing when no row matches or the count of arguments does not fit its `args`. */
 export const matchCommand = <Row extends CommandRow>(rows: readonly Row[], argv: readonly string[]): { readonly row: Row; readonly rest: readonly string[] } | undefined => {
   const fits = rows.filter((row) => wordsOf(row.name).every((word, i) => argv[i] === word));
   const row = fits.sort((a, b) => wordsOf(b.name).length - wordsOf(a.name).length)[0];
   if (row === undefined) return undefined;
   const rest = argv.slice(wordsOf(row.name).length);
-  return arityFits(row, rest.length) ? { row, rest } : undefined;
+  const args = splitArguments(row, rest);
+  return args && arityFits(row, args.positional.length) ? { row, rest } : undefined;
 };

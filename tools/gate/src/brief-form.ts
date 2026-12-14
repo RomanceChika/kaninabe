@@ -71,45 +71,62 @@ const baseError = ({ heading, body }: Item): number | undefined => {
   return dev && needs ? undefined : heading;
 };
 
+export interface BriefEntry {
+  readonly item: 7 | 8;
+  readonly number: number;
+  readonly command: string;
+  expected: string;
+  when: string;
+}
+
+export const times = ["planning", "before the push", "on the PR"];
+
 /** Only the keys of the current item start fields. All other indented lines continue the preceding text. */
-const entryError = ({ heading, body }: Item, numbered: boolean): number | undefined => {
-  const expected = numbered ? ["expected:", "fails when:", "when:"] : ["expected:", "measured:"];
-  let count = 0;
+const readEntries = ({ heading, body }: Item, item: 7 | 8, report: Report): BriefEntry[] => {
+  const fields = item === 8 ? ["expected:", "fails when:", "when:"] : ["expected:", "measured:"];
+  const prefix = item === 8 ? /^[0-9]+\. command:/ : /^- command:/;
+  const rule = item === 8 ? "conditions" : "facts";
+  const entries: BriefEntry[] = [];
+  let entry: BriefEntry | undefined;
   let keys: BriefLine[] = [];
-  let invalid: number | undefined;
-  const currentError = () => {
-    const order = orderError(keys, expected, invalid ?? heading);
-    return invalid !== undefined && (order === undefined || invalid < order) ? invalid : order;
+  const checkFields = () => {
+    const error = orderError(keys, fields, heading);
+    if (error !== undefined) report(rule, error);
   };
-  for (const line of body) {
-    const { text, number } = line;
-    const command = numbered ? /^[0-9]+\. command:/.test(text) : text.startsWith("- command:");
-    if (command) {
-      const error = count ? currentError() : undefined;
-      if (error !== undefined) return error;
-      count++;
-      if (numbered && !text.startsWith(`${count}. `)) return number;
+  for (const { text, number } of body) {
+    const start = prefix.exec(text);
+    if (start) {
+      if (entry) checkFields();
+      const index = entries.length + 1;
+      if (item === 8 && !text.startsWith(`${index}. `)) report(rule, number);
+      const command = /^ `([^`]+)`( |$)/.exec(text.slice(start[0].length))?.[1];
+      if (command === undefined) report("command", number);
+      entry = { item, number: index, command: command ?? "", expected: "", when: "" };
+      entries.push(entry);
       keys = [];
       continue;
     }
-    if (!count && numbered) continue;
-    if (!count) return number;
-    if (!/^[ \t]/.test(text)) {
-      invalid ??= number;
+    if (!entry && item === 8) continue;
+    if (!entry || !/^[ \t]/.test(text)) {
+      report(rule, number);
       continue;
     }
     const field = text.replace(/^[ \t]+/, "");
-    const key = expected.find((k) => field.startsWith(k));
+    const key = fields.find((k) => field.startsWith(k));
     if (!key) continue;
-    if (key === "when:" && !/^when: (planning|before the push|on the PR)$/.test(field)) invalid ??= number;
+    if (key === "expected:") entry.expected = field.slice(key.length);
+    if (key === "when:") {
+      entry.when = field.slice(key.length + 1);
+      if (!field.startsWith("when: ") || !times.includes(entry.when)) report(rule, number);
+    }
     keys.push({ text: key, number });
   }
-  return currentError();
+  checkFields();
+  return entries;
 };
 
 const itemError = (item: Item, n: number): number | undefined => {
   if (n === 2) return baseError(item);
-  if (n === 7 || n === 8) return entryError(item, n === 8);
   const first = item.body[0];
   if (!first) return item.heading;
   if (!first.text.startsWith("- ")) return first.number;
@@ -117,7 +134,36 @@ const itemError = (item: Item, n: number): number | undefined => {
   return undefined;
 };
 
-/** ST-55, brief-writing.md rules 1 to 7. Item 4 belongs to brief-scope. */
+/** Without a scope input only the rules needed to run a brief apply (1, 3, 6, 7, 9). */
+export const readBrief = (text: string, report: Report, input?: ScopeInput): BriefEntry[] => {
+  const lines = briefLines(text);
+  if (typeof lines === "number") {
+    report("file", lines);
+    return [];
+  }
+  const headings = lines.flatMap((line, index) =>
+    line.text === "##" || line.text.startsWith("## ") ? [{ ...line, index }] : []);
+  if (input) headOf(lines.slice(0, headings[0]?.index), input, report);
+  const error = orderError(headings, HEADINGS, 1);
+  if (error !== undefined) {
+    report("headings", error);
+    return [];
+  }
+  const entries: BriefEntry[] = [];
+  for (const [index, line] of headings.entries()) {
+    const n = index + 1;
+    const item = { heading: line.number, body: lines.slice(line.index + 1, headings[n]?.index) };
+    if (n === 7 || n === 8) {
+      for (const entry of readEntries(item, n, report)) entries.push(entry);
+    } else if (input && n !== 4) {
+      const at = itemError(item, n);
+      if (at !== undefined) report(n === 2 ? "base" : "body", at);
+    }
+  }
+  return entries;
+};
+
+/** brief-writing.md rules 1 to 7 and 9. Item 4 belongs to brief-scope. */
 export const briefForm = (input: ScopeInput): Finding[] => {
   if (input.unit === undefined || input.briefScope === undefined) return [];
   const path = `docs/handoffs/${input.unit}.md`;
@@ -125,32 +171,11 @@ export const briefForm = (input: ScopeInput): Finding[] => {
   const changed = changes.some((c) => c.path === path && (c.status === "A" || c.status === "M" || c.status === "T"));
   if (!changed && input.kind !== "module" && input.kind !== "contract") return [];
   const found: Finding[] = [];
-  const report: Report = (rule, line) => {
-    found.push(finding(`brief-form-${rule}`, path, `line ${line}`));
-  };
-  const lines = briefLines(text);
-  if (typeof lines === "number") {
-    report("file", lines);
-    return found;
-  }
-  const headings = lines.flatMap((line, index) =>
-    line.text === "##" || line.text.startsWith("## ") ? [{ ...line, index }] : []);
-  headOf(lines.slice(0, headings[0]?.index), input, report);
-  const error = orderError(headings, HEADINGS, 1);
-  if (error !== undefined) {
-    report("headings", error);
-    return found;
-  }
   const rules = new Set<string>();
-  for (const [index, line] of headings.entries()) {
-    const n = index + 1;
-    if (n === 4) continue;
-    const body = lines.slice(line.index + 1, headings[n]?.index);
-    const at = itemError({ heading: line.number, body }, n);
-    if (at === undefined) continue;
-    const rule = n === 2 ? "base" : n === 7 ? "facts" : n === 8 ? "conditions" : "body";
-    if (!rules.has(rule)) report(rule, at);
+  readBrief(text, (rule, line) => {
+    if (rules.has(rule)) return;
     rules.add(rule);
-  }
+    found.push(finding(`brief-form-${rule}`, path, `line ${line}`));
+  }, input);
   return found;
 };

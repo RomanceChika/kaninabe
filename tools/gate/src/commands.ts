@@ -53,12 +53,16 @@ export const reasonOf = (error: unknown): string => {
   return error instanceof Error ? error.message.replace(/\s*\n\s*/g, " ") : "unknown error";
 };
 
+export const couldNotRun = (io: Io, error: unknown): number => {
+  io.out(`gate: could not run (${reasonOf(error)})`);
+  return 2;
+};
+
 /** Runs one command; any failure is one line `gate: could not run (<reason>)` and exit 2. */
 export const guarded = (io: Io, run: () => number): number => {
   try {
     return run();
   } catch (error) {
-    io.out(`gate: could not run (${reasonOf(error)})`);
-    return 2;
+    return couldNotRun(io, error);
   }
 };

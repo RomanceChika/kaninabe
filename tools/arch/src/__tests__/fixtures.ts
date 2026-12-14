@@ -37,7 +37,7 @@ const rootPackage = (): string => `${JSON.stringify({ name: "kaninabe", scripts:
 const outsideFiles = (): Record<string, string> =>
   Object.fromEntries(tables.outside.filter((row) => !realKeys.has(row.name)).map((row) => [row.name, "# fixture\n"]));
 
-/** The three programs of `tools/`: a `cli.ts`, a `main.ts` that imports its table, and the table (the text of the table is not read). */
+/** The four programs of `tools/`: a `cli.ts`, a `main.ts` that imports its table, and the table (the text of the table is not read). */
 const programFiles = (): Record<string, string> =>
   Object.fromEntries(
     Object.keys(tables.programs).flatMap((name) => [
@@ -47,7 +47,7 @@ const programFiles = (): Record<string, string> =>
     ]),
   );
 
-/** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells, the root package.json, the three programs of tools/ with the tool list, and one file of each tool outside tools/. */
+/** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells, the root package.json, the four programs of tools/ with the tool list, and one file of each tool outside tools/. */
 export const greenSnapshot = (): Record<string, string> => ({
   "arch/v3/module-tree.json": root("arch/v3/module-tree.json"),
   "arch/v3/gate-data.json": root("arch/v3/gate-data.json"),

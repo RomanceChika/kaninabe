@@ -1583,7 +1583,19 @@ exit ${status}
 const UNIT = 'S0-2b4b';
 const BRIEF_PATH = `docs/handoffs/${UNIT}.md`;
 const RECORD_PATH = `records/${UNIT}.json`;
-const BRIEF_TEXT = `## 4. Scope
+const BRIEF_TEXT = `# Brief ${UNIT}: Exercise the gate
+Version 1.
+Started: 2026-12-14T00:55Z
+Kind: stopper
+
+## 1. Goal
+- Check the pull request.
+## 2. Base
+- dev: 0123456789abcdef0123456789abcdef01234567
+- needs: none
+## 3. Read
+- none
+## 4. Scope
 
 - may change: \`${RECORD_PATH}\`, \`legacy/x.txt\`
 - must not change: none
@@ -1594,6 +1606,29 @@ const BRIEF_TEXT = `## 4. Scope
 | ${BRIEF_PATH} | add | The fixture brief |
 | tests/pr-gate/x.test.mjs | add | The basis test |
 | .github/workflows/extra.yml | add | The implementation workflow |
+
+## 5. Commits
+
+- Add tests before the implementation.
+## 6. Procedure
+- none
+## 7. Facts
+- command: git status
+  expected: clean
+  measured: clean
+## 8. Done when
+1. command: npm test
+   expected: green
+   fails when: a test fails
+   when: before the push
+## 9. Review points
+- none
+## 10. Left to the implementer
+- none
+## 11. Not in this unit
+- none
+## 12. Stops
+- none
 `;
 const BRIEF_SHA = hexOf(BRIEF_TEXT);
 const PR_NUMBER = 42;

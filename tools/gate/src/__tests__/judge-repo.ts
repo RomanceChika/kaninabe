@@ -12,9 +12,45 @@ import { nodeIo } from "../node-io.ts";
 // Support of the tests of `gate judge` (brief S0-2b4a, 4.6): a repository with a PR that every gate calls green, and its variants.
 const UNIT = "ST-99";
 export const BRIEF = `docs/handoffs/${UNIT}.md`;
-export const briefText = (module = false): string => [
-  `# Brief ${UNIT} ${MARKER}`,
-  "",
+export const withScope = (scope: string, kind = "stopper"): string => `# Brief ${UNIT}: ${MARKER}
+Version 1.
+Started: 2026-12-14T00:55Z
+Kind: ${kind}
+
+## 1. Goal
+- Check the pull request.
+## 2. Base
+- dev: 0123456789abcdef0123456789abcdef01234567
+- needs: none
+## 3. Read
+- none
+${scope}
+
+## 5. Commits
+
+- Add tests before the implementation.
+## 6. Procedure
+- none
+## 7. Facts
+- command: git status
+  expected: clean
+  measured: clean
+## 8. Done when
+1. command: npm test
+   expected: green
+   fails when: a test fails
+   when: before the push
+## 9. Review points
+- none
+## 10. Left to the implementer
+- none
+## 11. Not in this unit
+- none
+## 12. Stops
+- none
+`;
+
+export const briefText = (module = false): string => withScope([
   "## 4. Scope",
   "",
   module ? "- may change: `compiler/base/src/`" : "- may change: `tools/gate/src/**`, `README.md`",
@@ -25,12 +61,7 @@ export const briefText = (module = false): string => [
   "|---|---|---|",
   ...(module ? [] : [`| ${BRIEF} | add | ${MARKER} |`]),
   `| ${RECORD} | add | ${MARKER} |`,
-  "",
-  "## 5. Commits",
-  "",
-  `- ${MARKER}`,
-  "",
-].join("\n");
+].join("\n"), module ? "module" : "stopper");
 const link = (n: number): string => `https://github.com/${REPOSITORY}/pull/7#issuecomment-${n}`;
 /** The header of a record: a stopper PR with a unit and a brief, or a module PR of the module `base` with a unit whose brief is in the base commit. */
 const STOPPER = { unit: UNIT, kind: "stopper" };
@@ -39,6 +70,7 @@ const recordText = (rounds: readonly object[], header: object): string => `${JSO
 
 interface Variant {
   readonly brief?: string;
+  readonly cast?: string;
   /** A round of the final record commit that is left out. */
   readonly without?: "full-a" | "intent";
   /** Files of the basis commit besides its own. */
@@ -58,7 +90,7 @@ export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const digest = createHash("sha256").update(text).digest("hex");
   const briefRounds = ["reviewer-a", "reviewer-b"].map((role) => ({ scope: "brief", role, verdict: "clear", brief: digest }));
   const base = repo.commit({ "base.txt": "b\n", ...(module ? { [BRIEF]: text } : {}) });
-  const header = module ? MODULE : STOPPER;
+  const header = { ...(module ? MODULE : STOPPER), cast: variant.cast };
   const root = module ? "compiler/base/src" : "tools/gate/src";
   const source = { [`${root}/a.ts`]: `export const a = "${MARKER}";\n` };
   if (variant.early === true) repo.commit(source);

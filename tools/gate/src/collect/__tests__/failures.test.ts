@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { briefText } from "../../__tests__/judge-repo.ts";
 import { outputText, scopeText } from "../collect.ts";
 import { REASONS } from "../reasons.ts";
 import type { Sys } from "../sys.ts";
@@ -462,7 +463,7 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     const repo = make();
     const b0 = repo.commit({ "base.txt": "b\n" });
     const record = JSON.stringify({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", rounds: [] });
-    repo.commit({ [P]: record, "docs/handoffs/ST-99.md": "x\n" });
+    repo.commit({ [P]: record, "docs/handoffs/ST-99.md": briefText() });
     const head = repo.commit({ "more.txt": "m\n" });
     const calls: string[] = [];
     const spy = viaGit((a) => {

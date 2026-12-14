@@ -1,3 +1,4 @@
+import { briefLines } from "./brief-text.ts";
 import { finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import { globMatches } from "./glob.ts";
@@ -22,13 +23,9 @@ const cellsOf = (line: string): string[] =>
 
 /** Read only item 4. Consume the whole list and table so a repeated key or an extra row cannot be ignored. */
 const scopeOf = (text: string): Scope | undefined => {
-  const lines: string[] = [];
-  if (text.includes("\r")) return undefined;
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/(?<![ \t])[ \t]+$/, "");
-    if (/\s$/.test(line) || /^\s*(?:```|~~~)/.test(line)) return undefined;
-    if (line) lines.push(line);
-  }
+  const read = briefLines(text);
+  if (typeof read === "number") return undefined;
+  const lines = read.map((line) => line.text);
   const headings = lines.filter((line) => /^##\s+4\./.test(line));
   if (headings.length !== 1 || headings[0] !== "## 4. Scope") return undefined;
   const start = lines.indexOf(headings[0]) + 1;

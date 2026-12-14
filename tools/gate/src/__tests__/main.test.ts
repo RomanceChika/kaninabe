@@ -1,4 +1,3 @@
-import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
@@ -10,7 +9,7 @@ import { main } from "../main.ts";
 import type { Local } from "../local-pass/local.ts";
 import type { Hook } from "../pre-commit/hook.ts";
 import type { Io } from "../main.ts";
-import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
+import { baseFiles, fake } from "./support.ts";
 
 const tables = baseFiles;
 const withInput = (value: unknown): Record<string, string> => ({ ...tables(), "in.json": JSON.stringify(value) });
@@ -158,43 +157,6 @@ describe("every could-not-run is one line (brief ST-29, 4.3 b and d)", () => {
   });
 });
 
-describe("the recorded fixtures through the command line", () => {
-  const dir = new URL("../../fixtures/", import.meta.url);
-  const names = readdirSync(dir).sort();
-
-  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1, the seven of S0-2b2, the two of ST-32, the one of ST-33 and the two of ST-54", () => {
-    expect(names).toEqual([
-      "basis-contract", "basis-mixed", "basis-pairs", "basis-rebuilt", "basis-src-first", "basis-test-only-fix", "basis-unreviewed",
-      "brief-inside", "brief-outside",
-      "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
-      "record-brief-edited", "record-brief-unreviewed", "record-cast-absent", "record-cast-second", "record-clear", "record-diff-only", "record-foreign", "record-full-older",
-      "record-header-changed", "record-identity", "record-rebuilt", "record-same-model",
-      "replay-s0-0", "replay-s0-1a", "rider-book-other", "rider-book-own",
-    ]);
-  });
-
-  it.each(names)("%s gives its expected verdict", (name) => {
-    const path = `tools/gate/fixtures/${name}`;
-    const expected = JSON.parse(readRoot(`${path}/expected.json`)) as {
-      command: string;
-      exit: number;
-      findings: { rule: string; path: string }[];
-    };
-    const own = existsSync(new URL(`${name}/bindings.yaml`, dir)) ? readRoot(`${path}/bindings.yaml`) : STANDARD_BINDINGS;
-    const f = fake({ ...tables(), [`${path}/input.json`]: readRoot(`${path}/input.json`), "bindings.yaml": own });
-    expect(main([expected.command, `${path}/input.json`], f.io)).toBe(expected.exit);
-    const lines = f.out.slice(0, -1).map((l) => l.slice(0, l.indexOf(":")));
-    expect(lines).toEqual(expected.findings.map((x) => `${x.rule} ${x.path}`));
-  });
-
-  it("names the packages/runtime path in the output of contract-illegal", () => {
-    const path = "tools/gate/fixtures/contract-illegal/input.json";
-    const f = fake({ ...tables(), [path]: readRoot(path) });
-    main(["pr-scope", path], f.io);
-    expect(f.out.join("\n")).toContain("packages/runtime/src/index.ts");
-  });
-});
-
 const collect: (args: readonly string[], io: Io, sys: Sys) => number = main;
 
 describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
@@ -315,5 +277,17 @@ describe("gate commit-identity through main (ST-41, 4.2)", () => {
     const f = fake(tables());
     expect(main(["commit-identity", ID], f.io, failing)).toBe(2);
     expect(f.out).toEqual(["gate: could not run (git could not be read)"]);
+  });
+});
+
+describe("gate brief-form reads the ST-55 brief (condition 4)", () => {
+  const path = "docs/handoffs/ST-55.md";
+  const briefScope = { text: readRoot(path), changes: [{ path, status: "A" }] };
+  it.each(["astraimpl", undefined])("record cast %s", (cast) => {
+    const f = fake(withInput({ ...stopper, paths: [path], unit: "ST-55", cast, briefScope }));
+    expect(main(["brief-form", "in.json"], f.io)).toBe(cast ? 0 : 1);
+    expect(f.out).toEqual(cast
+      ? ["gate brief-form: green"]
+      : [`brief-form-cast ${path}: line 5`, "gate brief-form: 1 finding(s)"]);
   });
 });

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { briefText } from "../../__tests__/judge-repo.ts";
 import { basisA, briefA, briefB, fullA, fullB, rec } from "../../__tests__/support.ts";
 import type { Io } from "../../main.ts";
 import { IDENTITY, MARKER, repos } from "../../collect/__tests__/repo.ts";
@@ -13,7 +14,7 @@ export type { Repo };
 
 export const RECORD_FILE = "records/ST-99.json";
 export const BRIEF_FILE = "docs/handoffs/ST-99.md";
-export const BRIEF_TEXT = "the brief\n";
+export const BRIEF_TEXT = briefText();
 export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
 
 /** A fake `Io` that collects what a command prints. */

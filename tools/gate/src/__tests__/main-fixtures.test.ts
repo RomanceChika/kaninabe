@@ -1,0 +1,42 @@
+import { existsSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
+import { main } from "../main.ts";
+import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
+
+describe("the recorded fixtures through the command line", () => {
+  const dir = new URL("../../fixtures/", import.meta.url);
+  const names = readdirSync(dir).sort();
+
+  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1, the seven of S0-2b2, the two of ST-32, the one of ST-33, the two of ST-54 and the two of ST-55", () => {
+    expect(names).toEqual([
+      "basis-contract", "basis-mixed", "basis-pairs", "basis-rebuilt", "basis-src-first", "basis-test-only-fix", "basis-unreviewed",
+      "brief-form-cast", "brief-form-valid", "brief-inside", "brief-outside",
+      "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
+      "record-brief-edited", "record-brief-unreviewed", "record-cast-absent", "record-cast-second", "record-clear", "record-diff-only", "record-foreign", "record-full-older",
+      "record-header-changed", "record-identity", "record-rebuilt", "record-same-model",
+      "replay-s0-0", "replay-s0-1a", "rider-book-other", "rider-book-own",
+    ]);
+  });
+
+  it.each(names)("%s gives its expected verdict", (name) => {
+    const path = `tools/gate/fixtures/${name}`;
+    const expected = JSON.parse(readRoot(`${path}/expected.json`)) as {
+      command: string;
+      exit: number;
+      findings: { rule: string; path: string }[];
+    };
+    const own = existsSync(new URL(`${name}/bindings.yaml`, dir)) ? readRoot(`${path}/bindings.yaml`) : STANDARD_BINDINGS;
+    const f = fake({ ...baseFiles(), [`${path}/input.json`]: readRoot(`${path}/input.json`), "bindings.yaml": own });
+    expect(main([expected.command, `${path}/input.json`], f.io)).toBe(expected.exit);
+    const lines = f.out.slice(0, -1).map((l) => l.slice(0, l.indexOf(":")));
+    expect(lines).toEqual(expected.findings.map((x) => `${x.rule} ${x.path}`));
+  });
+
+  it("names the packages/runtime path in the output of contract-illegal", () => {
+    const path = "tools/gate/fixtures/contract-illegal/input.json";
+    const f = fake({ ...baseFiles(), [path]: readRoot(path) });
+    main(["pr-scope", path], f.io);
+    expect(f.out.join("\n")).toContain("packages/runtime/src/index.ts");
+  });
+});

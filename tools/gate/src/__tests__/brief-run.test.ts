@@ -152,7 +152,7 @@ describe("brief-run process and logs", () => {
     expect(timeout.words.filter((word) => !ownWords("(sleep 2; echo late > FILE) & wait", "ok").has(word)).some((word) => !ordinary.words.includes(word))).toBe(true);
     for (const signal of ["KILL", "TERM"]) {
       const killed = control(t, [[`kill -${signal} $$`, "ok"]]);
-      expect(timeout.words).not.toEqual(killed.words);
+      expect(timeout.words.filter((word) => !ownWords("(sleep 2; echo late > FILE) & wait", "ok").has(word)).some((word) => !killed.words.includes(word))).toBe(true);
     }
     await wait(4000);
     expect(existsSync(path.join(t.root, "FILE"))).toBe(false);

@@ -131,6 +131,15 @@
       "verdict": "clear",
       "brief": "0407b83f4d904f411649223b55577f0c3770d52c090cdba3a4f9f1c62158084b",
       "from": "77b6ba58e2dcb3f7c717bd8ae68c3a60f0cbe12b34e99bbc8daaeaa085a3efd8"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 10
+      },
+      "commit": "cee67145c0cc9dfce667b2d5053d0d981a58a21f"
     }
   ]
 }

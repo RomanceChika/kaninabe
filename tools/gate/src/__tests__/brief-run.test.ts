@@ -165,4 +165,12 @@ describe("brief-run process and logs", () => {
     await wait(4000);
     expect(existsSync(path.join(t.root, "FILE"))).toBe(false);
   }, 15000);
+
+  it("returns at the deadline even when a descendant that left the process group holds the pipes", () => {
+    const t = tree(brief([["setsid sleep 6 & echo hi", "ok"], ["echo next"]]));
+    const started = Date.now();
+    const result = t.run([t.file, ...facts, "--timeout", "1"]);
+    expect(Date.now() - started).toBeLessThan(4000);
+    t.check(result, 1, [["7.1", "red"], ["7.2", "green", 0, "next\n"]]);
+  }, 15000);
 });

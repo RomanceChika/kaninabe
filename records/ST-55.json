@@ -198,6 +198,24 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "6230a0918b3101072e27bbc61b035a6d58b59a8b"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "f44c6bf2dde879ad111ce96cfba8ccc21ec672ff"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "rule-undecided": 1
+      },
+      "commit": "9e333f064f20030a10c26cdb92a0915ad37fa3de"
     }
   ]
 }

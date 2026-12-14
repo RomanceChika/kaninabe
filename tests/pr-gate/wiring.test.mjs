@@ -1613,11 +1613,11 @@ Kind: stopper
 ## 6. Procedure
 - none
 ## 7. Facts
-- command: git status
+- command: \`git status\`
   expected: clean
   measured: clean
 ## 8. Done when
-1. command: npm test
+1. command: \`npm test\`
    expected: green
    fails when: a test fails
    when: before the push

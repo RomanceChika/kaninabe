@@ -112,11 +112,11 @@ const read = "## 3. Read";
 const dev = "- dev: 0123456789abcdef0123456789abcdef01234567";
 const needs = "- needs: none";
 const facts = "## 7. Facts";
-const command = "- command: git status";
+const command = "- command: `git status`";
 const expected = "  expected: clean";
 const measured = "  measured: clean";
 const done = "## 8. Done when";
-const first = "1. command: npm test";
+const first = "1. command: `npm test`";
 const fails = "   fails when: a test fails";
 const when = "   when: before the push";
 
@@ -166,8 +166,8 @@ describe("headings and bodies (3 to 7)", () => {
     ["facts", command, "\tcomment\n" + command, "comment"],
     ["facts", command, "sentence\n" + command, "sentence"],
     ["facts", measured, measured + "\nsentence", "sentence"],
-    ["conditions", first, "2. command: later", "2. command:"],
-    ["conditions", when, when + "\n3. command: skip\n   expected: ok\n" + fails + "\n" + when, "3. command:"],
+    ["conditions", first, "2. command: `later`", "2. command:"],
+    ["conditions", when, when + "\n3. command: `skip`\n   expected: ok\n" + fails + "\n" + when, "3. command:"],
     ["conditions", first, "introduction", done],
     ["conditions", fails, "", done],
     ["conditions", "   expected: green", "", done],

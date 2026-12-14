@@ -1,10 +1,12 @@
 import { readBook } from "../../shared/src/book-reader.ts";
+import { usageLines } from "../../shared/src/commands.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import { ZodError } from "zod";
 import { basisFindings } from "./basis-input.ts";
 import { BOOK } from "./book-rule.ts";
 import { briefForm } from "./brief-form.ts";
 import { briefScope } from "./brief-scope.ts";
+import { commands } from "./commands.table.ts";
 import type { Finding } from "./finding.ts";
 import { freeze } from "./freeze.ts";
 import { headingsOf } from "./headings.ts";
@@ -53,12 +55,22 @@ export const reasonOf = (error: unknown): string => {
   return error instanceof Error ? error.message.replace(/\s*\n\s*/g, " ") : "unknown error";
 };
 
+/** Prints the usage lines of every command and answers with the exit code of a call that could not be matched. */
+export const usage = (io: Io): number => {
+  for (const line of usageLines("gate", commands)) io.out(line);
+  return 2;
+};
+
+export const couldNotRun = (io: Io, error: unknown): number => {
+  io.out(`gate: could not run (${reasonOf(error)})`);
+  return 2;
+};
+
 /** Runs one command; any failure is one line `gate: could not run (<reason>)` and exit 2. */
 export const guarded = (io: Io, run: () => number): number => {
   try {
     return run();
   } catch (error) {
-    io.out(`gate: could not run (${reasonOf(error)})`);
-    return 2;
+    return couldNotRun(io, error);
   }
 };

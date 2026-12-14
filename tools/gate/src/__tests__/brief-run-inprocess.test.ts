@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
 import { closeSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { briefRun } from "../brief-run/run.ts";
@@ -31,6 +33,11 @@ const fixture = (source: string, git = true) => {
 };
 
 describe("brief-run in process (ST-56, item 9)", () => {
+  // These tests assume that the temp folder (TMPDIR) is not inside a git work tree.
+  it("has a temp folder outside any work tree", () => {
+    expect(spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: tmpdir(), encoding: "utf8" }).stdout.trim()).not.toBe("true");
+  });
+
   it.each(["local", "runner"])("prints usage without the %s", async (missing) => {
     const t = fixture(brief([["true"]]), false);
     const code = await main(["brief-run", t.file], t.io, undefined,
@@ -61,7 +68,8 @@ describe("brief-run in process (ST-56, item 9)", () => {
     for (const words of cases) {
       expect(await briefRun(words, t.local, t.io), JSON.stringify(words)).toBe(2);
     }
-    expect(t.lines).toEqual([]);
+    // Whether the digest line is printed for these is left to the implementer (item 9): only the entries are checked.
+    expect(t.lines.filter((line) => /^[78]\.\d+ /.test(line))).toEqual([]);
     expect(existsSync(path.join(t.root, "ran"))).toBe(false);
   });
 
@@ -165,6 +173,7 @@ describe("brief-run in process (ST-56, item 9)", () => {
     ]);
   });
 
+  // The next two tests are about the structure of this implementation (log closed with closeSync, output read from pipes), kept for coverage.
   it("reports a delayed close error even when all output reached the log", async () => {
     const t = fixture(brief([["echo ok"]]), false);
     const close = vi.mocked(closeSync);
@@ -173,9 +182,14 @@ describe("brief-run in process (ST-56, item 9)", () => {
       realClose.closeSync(fd);
       throw new Error("I/O error on close");
     });
-    const result = await execute("echo ok", t.root, process.env, t.root + "/log", 5);
-    expect(result).toEqual({ code: 0, lines: 1, failure: "log write failed" });
-    expect(readFileSync(t.root + "/log", "utf8")).toBe("ok\n");
+    try {
+      const result = await execute("echo ok", t.root, process.env, t.root + "/log", 5);
+      expect(result).toEqual({ code: 0, lines: 1, failure: "log write failed" });
+      expect(readFileSync(t.root + "/log", "utf8")).toBe("ok\n");
+    } finally {
+      close.mockReset();
+      close.mockImplementation(realClose.closeSync);
+    }
   });
 
   it("reports a broken output pipe even when the shell succeeds", async () => {

@@ -199,6 +199,22 @@ describe("headings and bodies (3 to 7)", () => {
 });
 
 describe("one finding per rule", () => {
+  const green = "   expected: green";
+  const tomorrow = "   when: tomorrow";
+  const fact = [expected, measured].join("\n");
+  const condition = [green, fails, when].join("\n");
+
+  it.each([
+    ["facts", fact, [measured, expected, "sentence"], measured],
+    ["facts", fact, [expected, measured, "sentence"], "sentence"],
+    ["facts", fact, [expected, "  expected: twice", measured, "sentence"], "expected: twice"],
+    ["conditions", condition, [fails, green, tomorrow], fails],
+    ["conditions", condition, [green, fails, tomorrow], tomorrow],
+    ["conditions", condition, [green, fails, "   fails when: twice", tomorrow], "fails when: twice"],
+  ] as const)("%s reports the first broken line in %j replaced by %j", (rule, from, lines, at) => {
+    check(scope(text.replace(from, lines.join("\n"))), [rule, at]);
+  });
+
   it("two facts that both lack measured give one finding of rule 6", () => {
     const two = [command, expected, command, expected].join("\n");
     check(scope(text.replace([command, expected, measured].join("\n"), two)), ["facts", facts]);

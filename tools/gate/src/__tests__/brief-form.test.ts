@@ -198,6 +198,13 @@ describe("headings and bodies (3 to 7)", () => {
   });
 });
 
+describe("one finding per rule", () => {
+  it("two facts that both lack measured give one finding of rule 6", () => {
+    const two = [command, expected, command, expected].join("\n");
+    check(scope(text.replace([command, expected, measured].join("\n"), two)), ["facts", facts]);
+  });
+});
+
 describe("applicability", () => {
   it.each(["A", "M", "T"] as const)("judges %s", (status) => {
     check(scope("", { briefScope: { text: "", changes: [{ path: BRIEF, status }] } }), ["file", 1]);

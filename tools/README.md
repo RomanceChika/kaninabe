@@ -42,6 +42,12 @@ When a tool starts:
 | `gate pre-commit` | Runs the static checks that the staged paths select, on a work tree that is what is staged. |  | commit |
 | `gate commit-identity <commit>` | Judges the form, the identity and the message keys of one commit by the identity block of bindings.yaml at that commit; the commit-msg hook runs it. | `commit`: the full id of the commit | commit |
 
+### metrics
+
+| Command | Summary | Arguments | When |
+| --- | --- | --- | --- |
+| `metrics [--unit <id>]` | Reports brief versions, full review rounds, lead time, target overruns and finding counts by cause for each unit. | `--unit <id>`: Limit the report and totals to this unit. | hand |
+
 ### quiet
 
 | Command | Summary | Arguments | When |

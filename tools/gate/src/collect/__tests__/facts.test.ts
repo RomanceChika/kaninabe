@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { briefText } from "../../__tests__/judge-repo.ts";
 import { factsSchema } from "../../facts.ts";
 import { main } from "../../main.ts";
 import { STANDARD_BINDINGS, fake } from "../../__tests__/support.ts";
@@ -265,11 +266,12 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
   it("prints nothing of a record text or of the name of a brief", () => {
     const repo = make();
     const b0 = repo.commit({ "base.txt": "b\n" });
-    const c1 = repo.commit({ [P]: recordText(MARKER, { unit: MARKER }), [`docs/handoffs/${MARKER}.md`]: "brief\n" });
+    const text = briefText().replaceAll("ST-99", MARKER);
+    const c1 = repo.commit({ [P]: recordText(MARKER, { unit: MARKER }), [`docs/handoffs/${MARKER}.md`]: text });
     const a = attempt(repo, b0, c1);
     ok(a, LINE_BOTH);
     expect(a.out.join("\n")).not.toContain(MARKER);
-    expect(briefOf(a)).toEqual({ sha256: sha256(Buffer.from("brief\n")) });
+    expect(briefOf(a)).toEqual({ sha256: sha256(Buffer.from(text)) });
   });
 
   it("gives null when the file is absent or a link", () => {

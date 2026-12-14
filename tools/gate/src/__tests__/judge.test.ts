@@ -9,7 +9,7 @@ import { verdictOf } from "../judge.ts";
 import type { Collected, Outcomes, Step } from "../judge.ts";
 import type { Io } from "../main.ts";
 import { main } from "../main.ts";
-import { BRIEF, briefText, judged, pr, tables } from "./judge-repo.ts";
+import { BRIEF, briefText, judged, pr, tables, withScope } from "./judge-repo.ts";
 
 const make = repos();
 
@@ -382,7 +382,7 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
   it("collects both sides of a rename and a type change from git", () => {
     const repo = make();
     tables(repo);
-    const text = [
+    const text = withScope([
       "## 4. Scope",
       "",
       "- may change: none",
@@ -397,7 +397,7 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
       "| new.ts | add | moved |",
       "| link.ts | edit | type change |",
       "",
-    ].join("\n");
+    ].join("\n"));
     const [base] = recordPr(repo, { [BRIEF]: text, "old.ts": null, "new.ts": "same\n" }, { "old.ts": "same\n", "link.ts": "a\n" }, { unit: "ST-99" });
     const link = path.join(repo.dir, "link.ts");
     unlinkSync(link);

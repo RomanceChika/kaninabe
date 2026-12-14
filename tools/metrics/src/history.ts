@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-/** Runs one read-only git command in a neutral environment (no configuration, no replace refs, none of the caller's `GIT_*`); its output without the last line feed, or nothing when it fails. */
+/** Runs one read-only git command in a neutral environment (no global or system configuration, `log.follow` off even when the repository sets it, no replace refs, none of the caller's `GIT_*`); its output without the last line feed, or nothing when it fails. */
 const git = (dir: string, ...args: string[]): string | undefined => {
-  const result = spawnSync("git", ["-C", dir, ...args], {
+  const result = spawnSync("git", ["-C", dir, "-c", "log.follow=false", ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
     env: {

@@ -9,7 +9,7 @@ export interface Result {
 }
 
 // Node treats delays above the signed 32-bit limit as one millisecond.
-const deadline = (ms: number, stop: () => void): (() => void) => {
+export const deadline = (ms: number, stop: () => void): (() => void) => {
   const limit = 2 ** 31 - 1;
   let timer: NodeJS.Timeout;
   const schedule = (left: number) => {
@@ -61,9 +61,8 @@ export const execute = (command: string, cwd: string, env: NodeJS.ProcessEnv, lo
     }
     let timedOut = false;
     const pid = child.pid;
-    const cancel = deadline(timeout * 1000, () => {
+    const cancel = pid === undefined ? () => undefined : deadline(timeout * 1000, () => {
       timedOut = true;
-      if (pid === undefined) return;
       try {
         process.kill(-pid, "SIGKILL");
       } catch {

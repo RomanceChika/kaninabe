@@ -2,10 +2,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CAUSES, recordSchema } from "../../gate/src/record.ts";
 import type { Handlers } from "../../shared/src/commands.ts";
-import { matchCommand, usageLines } from "../../shared/src/commands.ts";
+import { matchCommand, splitArguments, usageLines } from "../../shared/src/commands.ts";
 import { commands } from "./commands.table.ts";
 import { leadTimes, workTree } from "./history.ts";
 
+/** What `main` does to the outside world: the folder it was started in and the two streams. */
 interface Io {
   readonly cwd: string;
   out(text: string): void;
@@ -34,8 +35,13 @@ const report = (root: string, ids: readonly string[], io: Io): number => {
   const total: Counts = {};
   const over: string[] = [];
   for (const id of ids) {
-    const text = readFileSync(path.join(root, "records", `${id}.json`), "utf8");
-    const record = recordSchema.parse(JSON.parse(text));
+    let record: ReturnType<typeof recordSchema.parse>;
+    try {
+      record = recordSchema.parse(JSON.parse(readFileSync(path.join(root, "records", `${id}.json`), "utf8")));
+    } catch {
+      // JSON and schema errors can contain record contents; only the file stem is named.
+      return stop(io, `cannot read or validate records/${id}.json`);
+    }
     if (record.id !== id || (record.unit ?? id) !== id) return stop(io, "record id or unit differs from its file name");
 
     const versions = new Set<string>();
@@ -61,21 +67,23 @@ const report = (root: string, ids: readonly string[], io: Io): number => {
 };
 
 const handlers = (io: Io): Handlers<typeof commands> => ({
-  "": ([, unit, ...rest]) => {
+  "": (words) => {
+    const [unit, ...rest] = splitArguments(commands[0], words)?.options.get("--unit") ?? [];
     if (rest.length) return stop(io, "--unit may be given only once");
     const root = workTree(io.cwd);
     if (!root) return stop(io, "cannot find the git work tree");
+    let ids: string[];
     try {
-      const ids = recordIds(root).filter((id) => unit === undefined || id === unit);
-      if (unit !== undefined && !ids.length) return stop(io, "no record for the requested unit");
-      return report(root, ids, io);
+      ids = recordIds(root).filter((id) => unit === undefined || id === unit);
     } catch {
-      // JSON and schema errors can contain record contents.
-      return stop(io, "cannot read or validate the records");
+      return stop(io, "cannot read the folder records/");
     }
+    if (unit !== undefined && !ids.length) return stop(io, "no record for the requested unit");
+    return report(root, ids, io);
   },
 });
 
+/** Prints the report and returns the exit code (0 printed, 2 stopped). */
 export const main = (argv: readonly string[], io: Io): number => {
   const matched = matchCommand(commands, argv);
   if (matched === undefined) {

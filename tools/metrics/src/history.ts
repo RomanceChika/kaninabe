@@ -2,20 +2,24 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+/** Runs one read-only git command in a neutral environment (no configuration, no replace refs, none of the caller's `GIT_*`); its output without the last line feed, or nothing when it fails. */
 const git = (dir: string, ...args: string[]): string | undefined => {
   const result = spawnSync("git", ["-C", dir, ...args], {
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "ignore"],
     env: {
       PATH: process.env.PATH,
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_NO_LAZY_FETCH: "1",
+      // A replace ref would change the committer time that is read.
+      GIT_NO_REPLACE_OBJECTS: "1",
     },
   });
   return result.status === 0 ? result.stdout.replace(/\n$/, "") : undefined;
 };
 
+/** The root of the git work tree that holds `dir`, or nothing outside a work tree. */
 export const workTree = (cwd: string): string | undefined => git(cwd, "rev-parse", "--show-toplevel");
 
 const started = (root: string, id: string): number => {
@@ -30,7 +34,7 @@ const started = (root: string, id: string): number => {
   return date.toJSON() === iso ? date.getTime() : NaN;
 };
 
-/** The first addition on the first-parent chain is the last line, even after a removal and re-addition. */
+/** Hours:minutes from `Started:` to the earliest adding commit of the record on the first-parent chain (the last line of the log, even after a removal and re-addition), or `unknown`. */
 const elapsed = (root: string, id: string): string => {
   let start: number;
   try {
@@ -47,6 +51,7 @@ const elapsed = (root: string, id: string): string => {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 };
 
+/** A function from a unit id to its lead time; every unit is `unknown` in a shallow clone. */
 export const leadTimes = (root: string): ((id: string) => string) => {
   const complete = git(root, "rev-parse", "--is-shallow-repository") === "false";
   return (id) => complete ? elapsed(root, id) : "unknown";

@@ -258,6 +258,18 @@
         "test-gap": 1
       },
       "commit": "0120ff33c9568bd4dde61910d7caf1be8ad8a60e"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "12cb38dc7518aec36f1995e89ba209660cacdc30"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "12cb38dc7518aec36f1995e89ba209660cacdc30"
     }
   ]
 }

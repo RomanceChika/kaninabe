@@ -1,8 +1,9 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { emptyTotals, git, plain, repo, report, run, started, temporary } from "./support.ts";
+import { emptyTotals, env, git, plain, repo, report, run, started, temporary } from "./support.ts";
 
 const single = (time: string) => report(plain("A", time), ...emptyTotals);
 
@@ -106,6 +107,27 @@ describe("lead time from Started to the adding commit", () => {
     r.commit("2026-12-01T11:05:00Z");
     git(r.cwd, ["config", "log.follow", "true"]);
     expect(run(r.cwd)).toEqual(single("2:05"));
+  });
+
+  it("never starts the signature program of the repository's configuration (`log.showSignature`)", () => {
+    const r = repo();
+    r.unit("A");
+    r.commit("2026-12-01T11:05:00Z");
+    // Give the adding commit a signature header, so that `git log --show-signature` would verify it with `gpg.program`.
+    const text = git(r.cwd, ["cat-file", "commit", "HEAD"]).replace("\n\n", "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n abc\n -----END PGP SIGNATURE-----\n\n");
+    const forged = execFileSync("git", ["hash-object", "-t", "commit", "-w", "--stdin"], { cwd: r.cwd, env, input: text + "\n", encoding: "utf8" }).trim();
+    git(r.cwd, ["update-ref", "HEAD", forged]);
+    const marker = path.join(temporary(), "ran");
+    const program = path.join(temporary(), "gpg.sh");
+    writeFileSync(program, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`);
+    chmodSync(program, 0o755);
+    git(r.cwd, ["config", "log.showSignature", "true"]);
+    git(r.cwd, ["config", "gpg.program", program]);
+    expect(git(r.cwd, ["log", "-1", "--format=%cI", "HEAD"])).toContain("2026-12-01");
+    expect(existsSync(marker)).toBe(true);
+    rmSync(marker);
+    expect(run(r.cwd)).toEqual(single("2:05"));
+    expect(existsSync(marker)).toBe(false);
   });
 
   it("reports unknown for every unit in a shallow clone even with both times visible", () => {

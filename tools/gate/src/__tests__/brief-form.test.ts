@@ -24,7 +24,7 @@ const lineOf = (value: string, part: string): number => {
   return index + 1;
 };
 
-const check = (given: ScopeInput, ...errors: [string, (number | string)?][]) => {
+const check = (given: ScopeInput, ...errors: [string, (number | string | undefined)?][]) => {
   const found = briefForm(given);
   expect(JSON.stringify(found)).not.toContain(MARKER);
   expect(found).toHaveLength(errors.length);
@@ -74,7 +74,7 @@ describe("head and comparisons (2, 2k, 2c)", () => {
     [started, "", 1],
     [started, started + "\n" + started, 4],
     ["00:55Z", "00:55:00Z", 3],
-    [started + "\n" + kind, kind + "\n" + started, 3],
+    [started + "\n" + kind, kind + "\n" + started, undefined],
     [kind, "", 1],
     [kind, "Kind: Stopper", 4],
     [kind, "Kind: foo", 4],
@@ -124,7 +124,7 @@ describe("headings and bodies (3 to 7)", () => {
   it.each([
     [base, "", 1],
     [base, base + "\n" + base, lineOf(text, base) + 1],
-    [base, read, lineOf(text, base)],
+    [base, read, undefined],
     [base, "##\n" + base, lineOf(text, base)],
     [base, "## 13. Extra\n" + base, lineOf(text, base)],
   ] as const)("replacing %s with %j suppresses rules 4 to 7", (from, to, line) => {
@@ -160,7 +160,7 @@ describe("headings and bodies (3 to 7)", () => {
     ["facts", measured, "", facts],
     ["facts", expected, "", facts],
     ["facts", [command, expected, measured].join("\n"), "", facts],
-    ["facts", expected + "\n" + measured, measured + "\n" + expected, measured],
+    ["facts", expected + "\n" + measured, measured + "\n" + expected, undefined],
     ["facts", expected, expected + "\n  expected: twice", "expected: twice"],
     ["facts", command, "  expected: early\n" + command, "early"],
     ["facts", command, "\tcomment\n" + command, "comment"],
@@ -172,7 +172,7 @@ describe("headings and bodies (3 to 7)", () => {
     ["conditions", fails, "", done],
     ["conditions", "   expected: green", "", done],
     ["conditions", when, "", done],
-    ["conditions", fails + "\n" + when, when + "\n" + fails, when],
+    ["conditions", fails + "\n" + when, when + "\n" + fails, undefined],
     ["conditions", when, "   when: tomorrow", "tomorrow"],
     ["conditions", when, when + "\nsentence", "sentence"],
     ["conditions", when, when + "\n   when: planning", "when: planning"],

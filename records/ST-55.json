@@ -234,6 +234,24 @@
         "rule-undecided": 1
       },
       "commit": "fec168fd84638400c50602f1a35bec8557374fef"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "rule-undecided": 1
+      },
+      "commit": "718df13ac746e8777844e630fa27f330f4cf57f4"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "rule-undecided": 1
+      },
+      "commit": "718df13ac746e8777844e630fa27f330f4cf57f4"
     }
   ]
 }

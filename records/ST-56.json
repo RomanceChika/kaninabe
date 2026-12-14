@@ -311,6 +311,70 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "9f47cf5e712f4079e8f42e4a2f42cc98bdae215a"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "0407b83f4d904f411649223b55577f0c3770d52c090cdba3a4f9f1c62158084b"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "0407b83f4d904f411649223b55577f0c3770d52c090cdba3a4f9f1c62158084b",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/122#issuecomment-7704295664"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "2e9ff5d3e2ce081d325300844c7b24ca40cb85e19804df2705bc6c31348928db"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "2e9ff5d3e2ce081d325300844c7b24ca40cb85e19804df2705bc6c31348928db",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/122#issuecomment-7705226044"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "2092e5dacbdb19ca1d47e60024c7f494843cc24db50f4570c99069c69e9f3edc"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "2092e5dacbdb19ca1d47e60024c7f494843cc24db50f4570c99069c69e9f3edc",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/122#issuecomment-7706195743"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "29e3e806b0aaaf2913387d84c14597ea4c4d72f809b8ac31bd134924770a5caf",
+      "from": "2092e5dacbdb19ca1d47e60024c7f494843cc24db50f4570c99069c69e9f3edc"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "0ae8734991dc4091a7af5208ebe396c33a4b514e"
     }
   ]
 }

@@ -233,6 +233,12 @@
         "test-gap": 1
       },
       "commit": "b65e56c1ed3ef337fdfee4308ba35f762894a8a5"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "14f35c96f26de53adf5307198844ffe6a50bcf3d"
     }
   ]
 }

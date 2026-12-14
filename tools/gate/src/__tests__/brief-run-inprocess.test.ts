@@ -80,6 +80,7 @@ describe("brief-run in process (ST-56, item 9)", () => {
     expect(t.lines).toEqual(GATE_USAGE);
   });
 
+  // Rejecting a file name with no usable stem is the choice of this implementation (item 9 and the given do not decide it); the logs must stay out of the folders of other briefs.
   it.each([".md", "..md", "...md"])("stops before any command when the file name %s leaves no usable log folder", async (name) => {
     const t = fixture(brief([[touch]]), true);
     writeFileSync(path.join(t.root, name), readFileSync(path.join(t.root, t.file)));

@@ -1,10 +1,12 @@
 import { readBook } from "../../shared/src/book-reader.ts";
+import { usageLines } from "../../shared/src/commands.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import { ZodError } from "zod";
 import { basisFindings } from "./basis-input.ts";
 import { BOOK } from "./book-rule.ts";
 import { briefForm } from "./brief-form.ts";
 import { briefScope } from "./brief-scope.ts";
+import { commands } from "./commands.table.ts";
 import type { Finding } from "./finding.ts";
 import { freeze } from "./freeze.ts";
 import { headingsOf } from "./headings.ts";
@@ -51,6 +53,12 @@ export const report = (command: string, found: readonly Finding[], io: Io): numb
 export const reasonOf = (error: unknown): string => {
   if (error instanceof ZodError) return error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
   return error instanceof Error ? error.message.replace(/\s*\n\s*/g, " ") : "unknown error";
+};
+
+/** Prints the usage lines of every command and answers with the exit code of a call that could not be matched. */
+export const usage = (io: Io): number => {
+  for (const line of usageLines("gate", commands)) io.out(line);
+  return 2;
 };
 
 export const couldNotRun = (io: Io, error: unknown): number => {

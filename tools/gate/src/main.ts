@@ -1,8 +1,8 @@
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import type { Architecture } from "../../shared/src/schemas.ts";
-import { matchCommand, usageLines } from "../../shared/src/commands.ts";
+import { matchCommand } from "../../shared/src/commands.ts";
 import type { Handlers } from "../../shared/src/commands.ts";
-import { findingsOf, guarded, report } from "./commands.ts";
+import { findingsOf, guarded, report, usage } from "./commands.ts";
 import type { FindingCommand } from "./commands.ts";
 import { commands } from "./commands.table.ts";
 import { collect } from "./collect/collect.ts";
@@ -24,16 +24,11 @@ export interface Io {
   out(line: string): void;
 }
 
-const usage = (io: Io): number => {
-  for (const line of usageLines("gate", commands)) io.out(line);
-  return 2;
-};
-
 const SHA = /^[0-9a-f]{40}$/;
 
-/** One handler per row of `commands`: the table and this object cannot differ, a missing or an extra handler is a type error. The arguments are as many as the row's `args` allow. */
 type BriefRunner<T> = (args: readonly string[], local: Local, io: Io) => T;
 
+/** One handler per row of `commands`: the table and this object cannot differ, a missing or an extra handler is a type error. The arguments are as many as the row's `args` allow. */
 const handlersOf = <T>(io: Io, sys: Sys | undefined, local: Local | undefined, hook: Hook | undefined, runner?: BriefRunner<T>): Handlers<typeof commands, number | T> => {
   const architecture = (): Architecture => architectureSchema.parse(jsonOf(io, "architecture.json"));
   const found =

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { couldNotRun } from "../commands.ts";
+import { couldNotRun, usage } from "../commands.ts";
 import type { Local } from "../local-pass/local.ts";
 import type { Io } from "../main.ts";
 import { argumentsOf } from "./arguments.ts";
@@ -11,7 +11,7 @@ import { select } from "./select.ts";
 
 const run = async (words: readonly string[], local: Local, io: Io): Promise<number> => {
   const options = argumentsOf(words);
-  if (!options) return 2;
+  if (!options) return usage(io);
   const bytes = readFileSync(path.resolve(local.sys.root, options.file));
   io.out(`brief-run sha256 ${createHash("sha256").update(bytes).digest("hex")}`);
   const entries = select(bytes.toString(), options);

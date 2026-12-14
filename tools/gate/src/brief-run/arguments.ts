@@ -4,6 +4,8 @@ import { commands } from "../commands.table.ts";
 
 const row = commands.find((c) => c.name === "brief-run");
 const positive = /^[1-9][0-9]*$/;
+/** The form of a variable name of a command (brief-writing.md, `brief-run`). */
+export const NAME = "[A-Z][A-Z0-9_]*";
 
 export const argumentsOf = (words: readonly string[]) => {
   const parsed = row && splitArguments(row, words);
@@ -25,7 +27,7 @@ export const argumentsOf = (words: readonly string[]) => {
   for (const assignment of options.get("--var") ?? []) {
     const equal = assignment.indexOf("=");
     const name = assignment.slice(0, equal);
-    if (equal < 0 || !/^[A-Z][A-Z0-9_]*$/.test(name) || variables.has(name)) return undefined;
+    if (equal < 0 || !new RegExp(`^${NAME}$`).test(name) || variables.has(name)) return undefined;
     variables.set(name, assignment.slice(equal + 1));
   }
   return { file, item, when, only, timeout: Number(timeout), variables };

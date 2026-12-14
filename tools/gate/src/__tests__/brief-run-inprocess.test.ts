@@ -73,6 +73,13 @@ describe("brief-run in process (ST-56, item 9)", () => {
     expect(existsSync(path.join(t.root, "ran"))).toBe(false);
   });
 
+  // The usage of an argument error is the choice of this implementation (as for the other commands of gate); item 9 does not decide it.
+  it("prints the usage of gate for an argument error", async () => {
+    const t = fixture(brief([["true"]]), false);
+    expect(await briefRun([t.file, "--items", "9"], t.local, t.io)).toBe(2);
+    expect(t.lines).toEqual(GATE_USAGE);
+  });
+
   it("rejects an unreadable path before printing a digest", async () => {
     const t = fixture(brief([["true"]]), false);
     expect(await briefRun(["missing.md"], t.local, t.io)).toBe(2);

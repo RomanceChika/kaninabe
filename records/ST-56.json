@@ -215,6 +215,15 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "d5420ae2c9aed36cb4613dc3e077128188143285"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 3
+      },
+      "commit": "c1a6c8e75168b570fddacee99d4db6a5f62ca310"
     }
   ]
 }

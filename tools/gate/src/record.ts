@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { KINDS } from "./input.ts";
+import { castSchema, KINDS } from "./input.ts";
 
 /** The causes of a finding, in the order in which a finding is given its one cause. */
 export const CAUSES = [
@@ -70,7 +70,7 @@ export const recordSchema = z.strictObject({
   unit: id.optional(),
   kind: z.enum(KINDS),
   /** The cast the PR is made under (ST-32): absent means `default`, and the schema does not fill it in. */
-  cast: z.string().regex(/^[a-z0-9]+$/).optional(),
+  cast: castSchema.optional(),
   place: z.string().min(1).optional(),
   rounds: z.array(roundSchema),
 });

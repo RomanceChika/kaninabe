@@ -44,6 +44,7 @@ export const scopeOf = (sys: Sys, sources: ScopeSources): ScopeInput => {
   const open = fullRounds(chainOf(facts), record.rounds).length;
   return {
     kind: record.kind,
+    ...(record.cast === undefined ? {} : { cast: record.cast }),
     ...(record.place === undefined ? {} : { place: record.place }),
     ...(record.unit === undefined ? {} : { unit: record.unit }),
     paths,

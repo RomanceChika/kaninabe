@@ -3,6 +3,7 @@ import { architectureSchema } from "../../shared/src/schemas.ts";
 import { ZodError } from "zod";
 import { basisFindings } from "./basis-input.ts";
 import { BOOK } from "./book-rule.ts";
+import { briefForm } from "./brief-form.ts";
 import { briefScope } from "./brief-scope.ts";
 import type { Finding } from "./finding.ts";
 import { freeze } from "./freeze.ts";
@@ -16,7 +17,7 @@ import { reviewRecordFindings } from "./review-input.ts";
 import { riderPathsSchema } from "./riders.ts";
 
 /** The commands that read one input file and answer with findings. */
-export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "review-record" | "basis";
+export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "brief-form" | "review-record" | "basis";
 
 const RIDERS = "arch/v3/rider-paths.json";
 
@@ -31,7 +32,10 @@ const scopeFindings = (command: "freeze" | "pr-scope", file: string, io: Io): Fi
 };
 
 export const findingsOf = (command: FindingCommand, file: string, io: Io): Finding[] => {
-  if (command === "brief-scope") return briefScope(scopeInputSchema.parse(jsonOf(io, file)));
+  if (command === "brief-scope" || command === "brief-form") {
+    const input = scopeInputSchema.parse(jsonOf(io, file));
+    return command === "brief-scope" ? briefScope(input) : briefForm(input);
+  }
   if (command === "review-record") return reviewRecordFindings(file, io);
   return command === "basis" ? basisFindings(file, io) : scopeFindings(command, file, io);
 };

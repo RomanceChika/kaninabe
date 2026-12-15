@@ -33,13 +33,18 @@ const standardRoles = (standard) => {
   return rows.slice(2).flatMap((cell) => cell.split('・'));
 };
 
+const KEY = /^\s+(?:model|service|app):/;
+const VALUE = /^\s+(?:model|service|app):\s*(?:"([^"]+)"|([^\s#"]+))/;
+/** The lines that name a model, a service or an app and give no value that the word list can read (a quoted or a bare word). */
+const unreadValues = (bindings) => bindings.split('\n').filter((line) => KEY.test(line) && !VALUE.test(line));
+
 /** The words that `bindings.yaml` binds: the values of `model:`, `service:` and `app:`, the names of the actor blocks, and their pieces of four letters or more. */
 const boundWords = (bindings) => {
   const words = new Set();
   for (const line of bindings.split('\n')) {
-    const value = /^\s+(?:model|service|app):\s*"([^"]+)"/.exec(line);
+    const value = VALUE.exec(line);
     const block = /^actor-([a-z0-9-]+):/.exec(line);
-    for (const word of [value?.[1], block?.[1]]) {
+    for (const word of [value?.[1] ?? value?.[2], block?.[1]]) {
       if (word === undefined) continue;
       words.add(word.toLowerCase());
       for (const piece of word.toLowerCase().split(/[-.]/)) if (/^[a-z]{4,}$/.test(piece)) words.add(piece);
@@ -49,7 +54,7 @@ const boundWords = (bindings) => {
 };
 
 /** The bound words that the text names (as whole words, any case). */
-const namedWords = (text, words) => words.filter((word) => new RegExp(`(^|[^a-z0-9])${word.replace(/[.]/g, '\\.')}($|[^a-z0-9])`, 'i').test(text));
+const namedWords = (text, words) => words.filter((word) => new RegExp(`(^|[^a-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`, 'i').test(text));
 
 const sameSet = (a, b) => JSON.stringify([...new Set(a)].sort()) === JSON.stringify([...new Set(b)].sort()) && new Set(a).size === a.length;
 
@@ -61,6 +66,7 @@ describe('team-organisation', () => {
   it('neutral: the real standard names no bound model, service or app', () => {
     const words = boundWords(read('bindings.yaml'));
     assert.ok(words.length > 0);
+    assert.deepEqual(unreadValues(read('bindings.yaml')), []);
     assert.deepEqual(namedWords(read(STANDARD), words), []);
   });
 
@@ -76,6 +82,11 @@ describe('team-organisation', () => {
   });
   it('roles: a cell of two roles names both', () => {
     assert.deepEqual(standardRoles(standard('| reviewer-a・reviewer-b | a |\n')), ['reviewer-a', 'reviewer-b']);
+  });
+  it('neutral: a bare value is read; a key with no readable value is reported; a word with a regular-expression character is matched as text', () => {
+    assert.deepEqual(boundWords('actor-x:\n  model: opus\n  service: "anthropic"\n'), ['anthropic', 'opus', 'x']);
+    assert.deepEqual(unreadValues('actor-x:\n  model: opus\n  service:\n  app: ""\n'), ['  service:', '  app: ""']);
+    assert.deepEqual(namedWords('a+b and aXb', ['a+b']), ['a+b']);
   });
   it('neutral: a bound word in any case and in the middle of a sentence; not a word that only contains one', () => {
     const bindings = 'actor-astra-cli:\n  service: "openai-cli"\n  model: "gpt-6.3-astra"\n  app: "x"\n';

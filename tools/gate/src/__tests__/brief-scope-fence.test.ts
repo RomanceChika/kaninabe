@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { briefScope } from "../brief-scope.ts";
 import { MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
 import { BRIEF, briefText, judged, pr, tables } from "./judge-repo.ts";
-import { brief, input } from "./support.ts";
+import { brief, input, show } from "./support.ts";
 
 const make = repos();
 const mayChange = "- may change: `tools/gate/src/**`, `README.md`";
@@ -28,7 +28,7 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
     "x\u0085", "x\u0085 ", "x\u0085\t", "x\u0085 \t", "\u0085",
     "\u0085```", "\u0085~~~", "\ufeff```", "\ufeff~~~",
     "x\ufeff", "x\u2028", "\u00a0```", "\u3000~~~",
-  ])("reports exactly one unreadable brief for %j", (line) => {
+  ].map((line) => [show(line), line] as const))("reports exactly one unreadable brief for %s", (_name, line) => {
     expect(check(briefText() + line + "\n")).toEqual([`brief-unreadable ${BRIEF}`]);
   });
 
@@ -57,9 +57,9 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
   });
 
   it.each([
-    "x\u0085y", "x\ufeffy", "\u0085x", "\ufeffx", " `", "\t``",
+    "x\u0085y", "x\ufeffy", "\u0085x", "\ufeffx", " `", "\t``", "\u0085``", "\u0085~~",
     "~", "~~", "  ~", "\t~~", "~ example", "~~ example", "``x", "see a ``` b", "x ~~~ y",
-  ])("ignores %j in item 3", (line) => {
+  ].map((line) => [show(line), line] as const))("ignores %s in item 3", (_name, line) => {
     const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + line + "\n\n## 4. Scope");
     expect(check(text)).toEqual(["brief-outside other.ts"]);
   });

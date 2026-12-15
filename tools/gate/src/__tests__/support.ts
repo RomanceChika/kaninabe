@@ -291,3 +291,7 @@ export const castsText = (casts: readonly CastSpec[]): string => {
     "",
   ].join("\n");
 };
+
+/** A readable test name for an input line: every character outside printable ASCII shows as \uXXXX. */
+export const show = (line: string): string =>
+  line === "" ? "(empty)" : [...line].map((c) => (c >= " " && c <= "~" ? c : `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`)).join("");

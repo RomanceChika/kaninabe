@@ -3,7 +3,7 @@ import { briefScope } from "../brief-scope.ts";
 import { KINDS } from "../input.ts";
 import type { ScopeInput } from "../input.ts";
 import { BRIEF, briefText } from "./judge-repo.ts";
-import { input, MARKER } from "./support.ts";
+import { input, MARKER, show } from "./support.ts";
 
 // Load in the test lifecycle so every basis case runs even before the implementation exists.
 let briefForm: typeof import("../brief-form.ts").briefForm;
@@ -43,7 +43,7 @@ describe("whole file shared with brief-scope (ST-55, rule 1)", () => {
     "\u0085```", "\u0085~~~", "\ufeff```", "\ufeff~~~",
     "x\u00a0", "x\u00a0 \t", "x\u3000", "x\ufeff", "x\u2028", "x\u000b", "x\u000c",
     "  ```ts", "\t~~~~", "\u00a0```", "\u3000~~~",
-  ])("rejects %j once", async (line) => {
+  ].map((line) => [show(line), line] as const))("rejects %s once", async (_name, line) => {
     const value = line ? text + line + "\n" : "";
     const given = scope(value);
     check(given, ["file", line ? text.split("\n").length : 1]);
@@ -55,7 +55,8 @@ describe("whole file shared with brief-scope (ST-55, rule 1)", () => {
   it.each([
     "x\u0085y", "x\ufeffy", "\u0085x", "\ufeffx",
     " `", "\t``", " ~", "\t~~", "a ``` b", "   ", "\t", " \t",
-  ])("allows %j", async (line) => {
+    "\u0085``", "\u0085~~",
+  ].map((line) => [show(line), line] as const))("allows %s", async (_name, line) => {
     const value = text + line + "\n";
     const { wholeFileBroken } = await import("../brief-text.ts");
     expect(wholeFileBroken(value)).toBe(false);

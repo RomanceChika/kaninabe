@@ -33,6 +33,7 @@ export const chainFactsSchema = z
     mergeBase: sha,
     recordPath: inRecords.optional(),
     records: z.array(z.strictObject({ path: inRecords, status: z.enum(["added", "modified", "deleted"]) })),
+    netDiff: z.array(z.strictObject({ path: z.string().min(1), mode: z.string().regex(/^[0-7]{6}$/) })),
     commits: z.array(commitSchema).min(1),
     brief: z.strictObject({ sha256 }).nullable(),
   })
@@ -52,6 +53,7 @@ export const factsSchema = z
     recordPath: chain.recordPath,
     records: chain.records,
     commits: chain.commits,
+    netDiff: chain.netDiff,
     brief: chain.brief,
   })
   .refine(hasRecordPath);

@@ -15,21 +15,21 @@ export const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 const LINK = "https://github\\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/(pull|issues)/([1-9][0-9]*)#issuecomment-([1-9][0-9]*)";
 const PULL = new RegExp(`^${LINK.replace("(pull|issues)", "pull")}$`);
 const ANY = new RegExp(`^${LINK}$`);
-// A field a round does not have reads as "": no commit, brief text or link is ever empty, so it can never match one.
+// A string field a round does not have reads as "": no commit, brief text or link is ever empty, so it can never match one.
 const optional = (field: z.ZodString) => field.default("");
 
-const FIELDS = ["brief", "from", "commit", "since", "answer"] as const;
+const FIELDS = ["brief", "from", "commit", "since", "answer", "config"] as const;
 type Field = (typeof FIELDS)[number];
 
-/** Which fields each scope and role have: the required ones, and the one that may be there. */
+/** Which fields each scope and role have: the required ones, and those that may be there. */
 const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonly may: readonly Field[] }>> = {
   "brief/reviewer-a": { need: ["brief"], may: ["answer", "from"] },
   "brief/reviewer-b": { need: ["brief"], may: ["answer", "from"] },
   "question/implementer": { need: ["brief"], may: [] },
   "basis/reviewer-a": { need: ["commit"], may: [] },
   "diff/reviewer-a": { need: ["commit", "since"], may: [] },
-  "full/reviewer-a": { need: ["commit"], may: [] },
-  "full/reviewer-b": { need: ["commit", "answer"], may: [] },
+  "full/reviewer-a": { need: ["commit"], may: ["config"] },
+  "full/reviewer-b": { need: ["commit", "answer"], may: ["config"] },
   "intent/reviewer-b": { need: ["commit", "answer"], may: [] },
 };
 
@@ -43,6 +43,7 @@ const roundShape = z.strictObject({
   from: optional(sha256),
   commit: optional(sha),
   since: optional(sha),
+  config: z.array(z.string().min(1)).min(1).refine((paths) => new Set(paths).size === paths.length).optional(),
   answer: optional(z.string().regex(ANY)),
 });
 type Shaped = z.infer<typeof roundShape>;
@@ -50,7 +51,7 @@ type Shaped = z.infer<typeof roundShape>;
 const fits = (round: Shaped): boolean => {
   const shape = SHAPES[`${round.scope}/${round.role}`];
   if (shape === undefined) return false;
-  const present = FIELDS.filter((field) => round[field] !== "");
+  const present = FIELDS.filter((field) => round[field] !== "" && round[field] !== undefined);
   const closed = present.every((field) => shape.need.includes(field) || shape.may.includes(field));
   const complete = shape.need.every((field) => present.includes(field));
   const link = round.answer === "" || round.scope === "brief" || PULL.test(round.answer);
@@ -59,7 +60,7 @@ const fits = (round: Shaped): boolean => {
   return closed && complete && link && causes && follows;
 };
 
-/** One round of review; a field it does not have is the empty string. */
+/** One round of review; a string field it does not have is the empty string. */
 const roundSchema = roundShape.refine(fits);
 export type Round = z.infer<typeof roundSchema>;
 

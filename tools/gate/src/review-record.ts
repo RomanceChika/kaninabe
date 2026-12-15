@@ -1,3 +1,4 @@
+import { configLinks, configRound } from "./ai-tool-config.ts";
 import { isDeepStrictEqual } from "node:util";
 import type { Bindings } from "../../shared/src/bindings.ts";
 import { castOf } from "./casts.ts";
@@ -12,7 +13,7 @@ import { stop } from "./load-facts.ts";
 import { answerParts } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 
-/** Every rule id `gate review-record` can answer with. Each has a red and a silent case in the tests. */
+/** The record and bindings rules, before the separate checks of the base config list. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
   "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
   "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service", "commit-identity",
@@ -88,11 +89,15 @@ const rewritten = (chain: Chain): Finding[] => {
 type Last = Round | undefined;
 const lastOf = (chain: Chain, rounds: readonly Round[], which: { scope: string; role: string }): Last =>
   rounds.filter((r) => r.scope === which.scope && r.role === which.role && isValid(chain, r)).at(-1);
-const closes = (chain: Chain, round: Last): boolean => round !== undefined && round.verdict === "clear" && stands(chain, round);
+const closes = (chain: Chain, round: Last): round is Round => round !== undefined && round.verdict === "clear" && stands(chain, round);
 
-export const fullRounds = (chain: Chain, rounds: readonly Round[]): Finding[] =>
-  REVIEWERS.filter((role) => !closes(chain, lastOf(chain, rounds, { scope: "full", role }))).map((role) =>
-    red("full-round", role, `${role} has no clear full round on the reviewed point`));
+/** Scope and push use only the standing of each round. The gate also checks its paths against the base list. */
+export const fullRounds = (chain: Chain, rounds: readonly Round[], paths?: ReadonlySet<string>): Finding[] =>
+  REVIEWERS.flatMap((role) => {
+    const last = lastOf(chain, rounds, { scope: "full", role });
+    if (!closes(chain, last)) return [red("full-round", role, `${role} has no clear full round on the reviewed point`)];
+    return paths === undefined ? [] : configRound(role, paths, last.config);
+  });
 
 const diffRounds = (chain: Chain, rounds: readonly Round[]): Finding[] => {
   const cutoff = rounds.findLastIndex((r) => r.scope === "full" && r.role === "reviewer-a" && isValid(chain, r));
@@ -149,11 +154,11 @@ const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {
 };
 
 /** The rules of one well-formed record, in order; the rule `answer` is added by the caller that has the identity of the PR. */
-const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Facts | undefined): Finding[] => {
+const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Facts | undefined, paths?: ReadonlySet<string>): Finding[] => {
   const rounds = record.rounds;
   const intent = intentRed(chain, record, rounds);
   return [
-    ...fullRounds(chain, rounds),
+    ...fullRounds(chain, rounds, paths),
     ...diffRounds(chain, rounds),
     ...(intent ? [red("intent-round", "reviewer-b", "reviewer-b has no clear intent round on the reviewed point")] : []),
     ...(WITH_INTENT.includes(record.kind) && record.unit === undefined ? [red("unit-missing", label, "the kind needs a unit")] : []),
@@ -231,7 +236,7 @@ export const commitIdentityFindings = (facts: ChainFacts, identity: Identity): F
   });
 
 /** The rules over the chain, in the order of the rules; `whole` is given when the identity of the PR is known (the rule `answer` needs it). */
-const chainRules = (facts: ChainFacts, whole: Facts | undefined): Finding[] => {
+const chainRules = (facts: ChainFacts, whole: Facts | undefined, paths?: ReadonlySet<string>): Finding[] => {
   const chain = chainOf(facts);
   const head = chain.versions.at(-1);
   const named = namedOf(facts);
@@ -242,18 +247,18 @@ const chainRules = (facts: ChainFacts, whole: Facts | undefined): Finding[] => {
     ...removed(chain),
     ...(readable ? [] : [red("record-malformed", named.label, "the record of the head is missing or malformed")]),
     ...rewritten(chain),
-    ...(readable ? roundRules(chain, head, named.label, whole) : []),
+    ...(readable ? roundRules(chain, head, named.label, whole, paths) : []),
   ];
 };
 
 /** The findings of `gate review-record`, in the order of the rules (brief S0-2b1, 4.4). */
-export const reviewRecord = (facts: Facts, bindings: Bindings): Finding[] => {
+export const reviewRecord = (facts: Facts, bindings: Bindings, paths?: ReadonlySet<string>): Finding[] => {
   const { found, identity } = bindingRules(facts, bindings);
-  return [...chainRules(facts, facts), ...found, ...commitIdentityFindings(facts, identity)];
+  return [...chainRules(facts, facts, paths), ...found, ...commitIdentityFindings(facts, identity), ...configLinks(facts.netDiff)];
 };
 
 /**
- * The findings a head must be free of before a push (ST-26, 4.6): the rules of `reviewRecord` without the rule `answer`, the rules of the
+ * The findings a head must be free of before a push (ST-26, 4.6): the rules of `reviewRecord` without the config checks, the rule `answer`, the rules of the
  * bindings and every finding of the external reviewer. It needs neither the identity of the PR nor the bindings. The rule of the commits' identity
  * is not among its rules: its caller, the check before a push, adds it by the head's own block.
  */

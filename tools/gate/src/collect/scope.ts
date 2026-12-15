@@ -7,7 +7,7 @@ import { stop } from "../load-facts.ts";
 import type { RecordFile } from "../record.ts";
 import { fullRounds } from "../review-record.ts";
 import { bookSections } from "./book.ts";
-import { changedPaths, listing } from "./facts.ts";
+import { listing } from "./facts.ts";
 import { REASONS } from "./reasons.ts";
 import { sizeOf } from "./size.ts";
 import type { Sys } from "./sys.ts";
@@ -37,8 +37,8 @@ const changesOf = (sys: Sys, facts: Facts, paths: readonly string[]): NonNullabl
 
 /** The scope input of a PR (brief S0-2b3b, 4.2): the header of the record, and what git and the base's tables say. Nothing here is a verdict. */
 export const scopeOf = (sys: Sys, sources: ScopeSources): ScopeInput => {
-  const { facts, record, briefText, read, table } = sources;
-  const paths = changedPaths(sys, read, facts.mergeBase, facts.head);
+  const { facts, record, briefText, table } = sources;
+  const paths = facts.netDiff.map(({ path }) => path);
   const sections = paths.includes(BOOK) ? bookSections(sys, facts) : [];
   const size = sizeOf(sys, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
   const open = fullRounds(chainOf(facts), record.rounds).length;

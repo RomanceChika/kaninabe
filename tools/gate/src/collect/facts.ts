@@ -16,7 +16,7 @@ const FIXED_DIFF = [
   "diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--ignore-submodules=none", "-O/dev/null",
   "--diff-algorithm=myers", "-z",
 ];
-const RAW_ENTRY = /^:[0-7]{6} [0-7]{6} [0-9a-f]{40} [0-9a-f]{40} [ADMT]$/;
+const RAW_ENTRY = /^:[0-7]{6} ([0-7]{6}) [0-9a-f]{40} [0-9a-f]{40} [ADMT]$/;
 const STATUS: Readonly<Record<string, string>> = { A: "added", D: "deleted", M: "modified", T: "modified" };
 
 /** The fields of one listing of a pair of commits (`--name-only`, `--raw` or `--name-status`), each ended by a NUL. */
@@ -39,13 +39,22 @@ export const pathReader = (): ((field: Buffer) => string) => {
   };
 };
 
-/** What one commit changes: `--name-only`, proven complete by `--raw` of the same pair having as many entries. */
-export const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] => {
+/** Pair each name with its new mode (000000 for deletions), checking the two listings agree byte for byte. */
+const diffOf = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): { path: string; mode: string }[] => {
   const names = listing(sys, ["--name-only"], from, to);
   const raw = listing(sys, ["--raw", "--no-abbrev"], from, to);
-  const framed = raw.length % 2 === 0 && raw.every((field, i) => (i % 2 === 1 ? field.length > 0 : RAW_ENTRY.test(field.toString("latin1"))));
-  return framed && raw.length / 2 === names.length ? names.map(read) : stop(REASONS.gitRead);
+  if (raw.length !== names.length * 2) return stop(REASONS.gitRead);
+  return names.map((name, i) => {
+    const path = read(name);
+    const mode = RAW_ENTRY.exec((raw[2 * i] as Buffer).toString("latin1"))?.[1];
+    if (mode === undefined || !name.equals(raw[2 * i + 1] as Buffer)) return stop(REASONS.gitRead);
+    return { path, mode };
+  });
 };
+
+/** The paths of a checked diff, for a single commit or a local run. */
+export const changedPaths = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): string[] =>
+  diffOf(sys, read, from, to).map(({ path }) => path);
 
 const recordsOf = (sys: Sys, read: (field: Buffer) => string, from: string, to: string): { path: string; status: string }[] => {
   const fields = listing(sys, ["--name-status"], from, to, ["records/"]);
@@ -136,6 +145,7 @@ const briefOf = (sys: Sys, head: string, record: RecordFile | undefined): { brie
 export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, past: { mergeBase: string; commits: Commit[] }): PrFacts => {
   const read = pathReader();
   const paths = past.commits.map((commit) => changedPaths(sys, read, commit.parents[0] as string, commit.sha));
+  const netDiff = diffOf(sys, read, past.mergeBase, request.head);
   const records = recordsOf(sys, read, past.mergeBase, request.head);
   const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;
   const texts = only === undefined ? past.commits.map(() => null) : recordTexts(sys, past.commits, only);
@@ -144,7 +154,7 @@ export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, 
   // The objects of the commits come after every other call, one commit at a time (brief ST-33, 4.3).
   const objects = past.commits.map((commit) => objectFactsOf(sys, commit.sha, commit.parents));
   const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i], ...objects[i] }));
-  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, brief };
+  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, netDiff, brief };
   return { facts, record, briefText, read };
 };
 

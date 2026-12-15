@@ -19,8 +19,8 @@ import { jsonOf } from "./read-json.ts";
 
 /** Everything `gate` does to the outside world; the tests pass a fake. Paths are relative to the root of the base checkout. */
 export interface Io {
-  /** The text of a file, or undefined when it is not there. */
-  read(path: string): string | undefined;
+  /** The text of a file, or undefined when absent or refused by strict UTF-8 decoding. */
+  read(path: string, strictUtf8?: boolean): string | undefined;
   out(line: string): void;
 }
 

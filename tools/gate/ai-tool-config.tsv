@@ -38,6 +38,12 @@
 **/mise.local.toml	commands that a tool runs when a shell enters the folder
 **/.mise/**	commands that a tool runs when a shell enters the folder
 **/.config/mise.toml	commands that a tool runs when a shell enters the folder
+**/mise.*.toml	commands that a tool runs when a shell enters the folder
+**/.mise.*.toml	commands that a tool runs when a shell enters the folder
+**/.config/mise/**	commands that a tool runs when a shell enters the folder
+**/.config/mise.*.toml	commands that a tool runs when a shell enters the folder
+**/mise/config.toml	commands that a tool runs when a shell enters the folder
+**/mise/config.local.toml	commands that a tool runs when a shell enters the folder
 scripts/scan-exclusions.tsv	paths that the scans of the hooks and the gates leave out
 **/.gitleaks.toml	the settings of the secret scan of the hooks
 **/.gitleaksignore	findings that the secret scan of the hooks leaves out
@@ -45,10 +51,9 @@ scripts/push-gate.gitleaks.toml	the settings of the secret scan of the push gate
 basis-paths.tsv	the classes of paths that the hook before a commit and the gate basis read
 scripts/required-contexts.tsv	the required checks and their owning workflows that pr-gate reads
 scripts/privileged-workflows.tsv	the privileged workflows and their writes that pr-gate reads
-architecture.json	the module table that the gate freeze and the architecture checks read
+architecture.json	the module table that the gate reads for freeze, basis and pr-scope
 arch/v3/rider-paths.json	the paths that the gate pr-scope lets a pull request change
-arch/v3/gate-data.json	the data that the gate and the architecture checks read
-arch/v3/design-files.sha256	the hashes that pin the design files the gate reads
+arch/v3/interfaces.md	the sections that the gate pr-scope lets a module or contract pull request change
 **/.gitmodules	submodules that git fetches
 bindings.yaml	who takes each role, on which service, and how a review is asked
 tools/gate/ai-tool-config.tsv	this list

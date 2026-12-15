@@ -41,14 +41,14 @@ decisions: [ADR-0023]
 | planner → strategist | 確定した brief(目的からのずれの確認を受ける。下の「目的からのずれの確認」) | — |
 | strategist → planner | ずれの確認の答え(ずれが無い、またはずれを戻す) | — |
 | planner → implementer | 確定した brief、あれば `given`、版の sha256、brief の round の全部 | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `hand-over` |
-| implementer → reviewer(PR の review) | 同じ head、差分、何を確かめてほしいか。渡さないものは「独立」が持つ | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
+| implementer → reviewer(PR の review) | 同じ head、差分、何を確かめてほしいか。渡すものと渡さないものは [development-flow.md](../development-flow.md) の「review」が持つ | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
 | reviewer → 頼んだ役 | 指摘(【重大】【普通】【細かい】、根拠、壊れる入力か手順)か「指摘なし」 | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
 | implementer → planner | 穴に当たったときの止まりの報告 | [brief-writing.md](./brief-writing.md) の「brief の位置づけ」 |
 | implementer・planner → 作業を頼んだ者 | 手順が覆わないとき、段が行えないときの止まりの報告。報告先は台帳の行の手順が決める | [playbook の台帳](../playbook-ledger.md)の「どの手順も覆わない・段が書かれたとおりに行えない」の行 |
 
 ### 独立
 
-- reviewer は、頼む側の結論と、もう一方の reviewer の指摘を見ずに読む(再 review では、その reviewer 自身の前回の指摘は見てよい)。頼む順と、並行に頼むかどうかは、[development-flow.md](../development-flow.md) の「review」が持つ。
+- reviewer は、頼む側の結論を見ずに読む。何を渡し、何を渡さないか、頼む順と、並行に頼むかどうかは、[development-flow.md](../development-flow.md) の「review」が持つ。
 - brief を書く者(planner)と、それを読む者(reviewer)は、能力が近く、別の service の model であることを望む。同じ提供元の model は同じ見落としを共有しやすく、能力が離れた読み手は書き手の誤りを見つけにくいか、書き手に引かれやすいからである。機械で見られるのは、slot の台帳の C7(planner の model が両方の reviewer と違うこと、service が少なくとも一方の reviewer と違うこと)までで、service が宣言の値として違うことを見るだけである。能力の近さと、提供元が実際に別であることは、cast を選ぶときの基準であり、review で読む。
 
 ### 並行と 1 unit 1 planner
@@ -78,7 +78,7 @@ owner が変えてよい値である。値を書くのはこの節だけで、�
 
 ## 検証方法
 
-- 機械で見られるもの: 役の一覧がこの文書と slot の台帳で一致すること、この文書が `bindings.yaml` の model・service・app の値と actor の名前の語を(大文字小文字を問わず)書かないこと(document の test。語の一覧は `bindings.yaml` の model・service・app の値(引用符の有無を問わない)と actor の名前から作り、`-` と `.` で分けた片は 4 文字以上の英字だけを加える。それより短い片と提供元の名前の言い換えを見るのは review だけである)。cast の条件は slot の台帳の C 群(`tests/slot-ledger/`)と `tools/gate` の cast の検査が見る。
+- 機械で見られるもの: 役の一覧がこの文書と slot の台帳で一致すること、この文書が `bindings.yaml` の model・service・app・`guard_read_model` の値と block 名 `actor-<名前>` の名前の語を(大文字小文字を問わず)書かないこと(document の test。語の一覧は、それらの値(引用符の有無を問わない)と block 名の名前から作り、`-` と `.` で分けた片は 4 文字以上の英字だけを加える。それより短い片、自由文の `name:` の語、提供元の名前の言い換えを見るのは review だけである)。cast の条件は slot の台帳の C 群(`tests/slot-ledger/`)と `tools/gate` の cast の検査が見る。
 - 機械で見られないもの: reviewer が結論を見せられずに読むこと、並行の数の守り、能力の近さ、目的からのずれ。決まりで守り、review で読む。
 
 ## 関連ドキュメント

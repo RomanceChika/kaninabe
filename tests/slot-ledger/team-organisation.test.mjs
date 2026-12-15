@@ -20,7 +20,7 @@ const ledgerRoles = (ledger) => ledger.split('\n')
   .filter((cells) => cells.length > 3 && cells[0] === '' && cells[2] === 'role')
   .map((cells) => cells[1]);
 
-/** The roles that the first table under the heading `### 役` names in its first column (`a・b` names two). */
+/** The roles that the tables under the heading `### 役` (up to the next heading) name in their first column (`a・b` names two). */
 const standardRoles = (standard) => {
   const lines = standard.split('\n');
   const start = lines.findIndex((line) => line === '### 役');
@@ -33,8 +33,8 @@ const standardRoles = (standard) => {
   return rows.slice(2).flatMap((cell) => cell.split('・'));
 };
 
-const KEY = /^\s+(?:model|service|app):/;
-const VALUE = /^\s+(?:model|service|app):\s*(?:"([^"]+)"|'([^']+)'|([^\s#"'>|&*!][^\s#]*))/;
+const KEY = /^\s+(?:model|service|app|guard_read_model):/;
+const VALUE = /^\s+(?:model|service|app|guard_read_model):\s*(?:"([^"]+)"|'([^']+)'|([^\s#"'>|&*!][^\s#]*))/;
 /** The lines that name a model, a service or an app and give no value that the word list can read (a word in double quotes, in single quotes or bare). */
 const unreadValues = (bindings) => bindings.split('\n').filter((line) => KEY.test(line) && !VALUE.test(line));
 
@@ -83,10 +83,11 @@ describe('team-organisation', () => {
   it('roles: a cell of two roles names both', () => {
     assert.deepEqual(standardRoles(standard('| reviewer-a・reviewer-b | a |\n')), ['reviewer-a', 'reviewer-b']);
   });
-  it('neutral: a bare value is read; a key with no readable value is reported; a word with a regular-expression character is matched as text', () => {
+  it('neutral: a guard_read_model value is read; a bare value is read; a key with no readable value is reported; a word with a regular-expression character is matched as text', () => {
     assert.deepEqual(boundWords('actor-x:\n  model: opus\n  service: "anthropic"\n'), ['anthropic', 'opus', 'x']);
     assert.deepEqual(unreadValues('actor-x:\n  model: opus\n  service:\n  app: ""\n'), ['  service:', '  app: ""']);
     assert.deepEqual(boundWords("actor-x:\n  model: 'opus'\n"), ['opus', 'x']);
+    assert.deepEqual(boundWords('service-y:\n  guard_read_model: "zeta"\n'), ['zeta']);
     assert.deepEqual(unreadValues("actor-x:\n  model: >\n  service: |\n  app: &a\n"), ['  model: >', '  service: |', '  app: &a']);
     assert.deepEqual(namedWords('a+b and aXb', ['a+b']), ['a+b']);
   });

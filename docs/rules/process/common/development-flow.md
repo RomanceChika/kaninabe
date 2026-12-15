@@ -118,8 +118,10 @@ CI の起動は 2 種類のリポジトリで違う。framework は push のた�
   | `question` | `implementer` | `brief` |
   | `basis` | `reviewer-a` | `commit` |
   | `diff` | `reviewer-a` | `commit`、`since`(前回読んだ、その PR の commit。PR の起点(`dev` との merge base)は、どの回でも書ける) |
-  | `full` | `reviewer-a` | `commit` |
-  | `full`、`intent` | `reviewer-b` | `commit`、`answer`(その PR の comment の link) |
+  | `full` | `reviewer-a` | `commit`、任意の `config` |
+  | `full`、`intent` | `reviewer-b` | `commit`、`answer`(その PR の comment の link)。`full` の round だけが任意の `config` を持てる |
+
+  `config` は path の list(順は問わず、同じ path を 2 回書かない。空の list と空の文字列は書かない)で、PR の差分のうち [ai-tool-config.md](./standards/ai-tool-config.md) の list に当たる path を、reviewer が code として読んだことを持つ。いつ書くかと、関門が何を確かめるかは、その standard が持つ。
 
   `basis` の round を持つのは reviewer-a だけである。reviewer-b が基準だけを読む回は無い(reviewer-b は brief を読み、最後に PR 全体を読む)。
 - **記録だけの commit。** 記録の file を足す最初の commit を除き、round は、記録の file だけを変える commit で足す(header は変えない)。`cast` を足す・消す・変える commit は header を変えるので、`default` を書き出すだけでも記録だけの commit ではない。PR の cast は、記録を足す commit で決まり、PR の中で変えない(別の cast が要る unit は、新しい PR である)。review された点は、記録だけでない最新の commit であり、記録だけの commit は review された点を動かさない。

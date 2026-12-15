@@ -1,0 +1,43 @@
+**/AGENTS.md	instructions that an agent reads as the entry of the repository or of a folder
+**/AGENTS.override.md	instructions that an agent reads in place of AGENTS.md
+**/CLAUDE.md	instructions that an agent reads as the entry of the repository or of a folder
+**/CLAUDE.local.md	instructions that an agent reads beside CLAUDE.md
+**/GEMINI.md	instructions that an agent reads as the entry of the repository or of a folder
+**/.claude/**	settings, hooks, skills and commands that an agent loads and may run
+**/.codex/**	settings and instructions that an agent loads and may run
+**/.gemini/**	settings and instructions that an agent loads and may run
+**/.agents/**	skills and settings that an agent loads and may run
+**/.mcp.json	servers that an agent starts
+**/.cursor/**	settings and rules that an editor agent loads
+**/.cursorrules	rules that an editor agent loads
+**/.windsurfrules	rules that an editor agent loads
+**/.clinerules	rules that an editor agent loads
+**/.clinerules/**	rules that an editor agent loads
+**/.windsurf/**	settings and rules that an editor agent loads
+**/.vscode/**	editor tasks and settings that can run commands when a folder is opened
+**/.idea/**	editor settings that can run commands
+**/.zed/**	editor tasks and settings that can run commands
+**/*.code-workspace	editor tasks and settings that can run commands when a workspace is opened
+**/.devcontainer/**	container definitions that run commands when the container starts
+**/.devcontainer.json	a container definition that runs commands when the container starts
+.github/**	workflows that run on their own, and the instructions that hosted agents read
+.githooks/**	git hooks that run on every commit and push
+**/package.json	lifecycle scripts that run on install
+**/.npmrc	settings that change how package scripts run
+**/.yarnrc	settings that choose the package manager binary
+**/.yarnrc.yml	settings that choose the package manager binary and how scripts run
+**/.pnpmfile.cjs	code that the package manager runs on install
+**/.gitattributes	filters that git runs on checkout and commit
+**/.envrc	commands that a shell runs when it enters the folder
+**/.mise.toml	commands that a tool runs when a shell enters the folder
+**/mise.toml	commands that a tool runs when a shell enters the folder
+scripts/scan-exclusions.tsv	paths that the scans of the hooks and the gates leave out
+**/.gitleaks.toml	the settings of the secret scan of the hooks
+**/.gitleaksignore	findings that the secret scan of the hooks leaves out
+scripts/push-gate.gitleaks.toml	the settings of the secret scan of the push gate
+basis-paths.tsv	the classes of paths that the hook before a commit and the gate basis read
+scripts/required-contexts.tsv	the required checks and their owning workflows that pr-gate reads
+scripts/privileged-workflows.tsv	the privileged workflows and their writes that pr-gate reads
+**/.gitmodules	submodules that git fetches
+bindings.yaml	who takes each role, on which service, and how a review is asked
+tools/gate/ai-tool-config.tsv	this list

@@ -149,6 +149,13 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "0bcbddf01427d7c8ee238523941b2b318898475c"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "a2eb9a35914a9d58fc748c8d297e065d566278a5308f0d2a3a961a21f8904cf2",
+      "from": "69938c97e8e7417eaf6faba25406a47ef3cb34d3126ecfa90bacfda84d40b202"
     }
   ]
 }

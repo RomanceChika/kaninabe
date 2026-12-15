@@ -1,0 +1,91 @@
+---
+doc_type: process
+scope: common
+norms: [PRIN-0012, PRIN-0006, PRIN-0007]
+decisions: [ADR-0023]
+---
+
+# チーム編成(組織図)— 役と責務と受け渡し
+
+作業を担う役と、役ごとの責務と、役のあいだの受け渡しを定める。どの model・service がどの役を担うかは、ここでは定めない。
+
+## 目的・スコープ
+
+- **目的:** 計画・実装・review を担う役の責務と受け渡しを 1 か所に持ち、ほかの文書が役の定義を写さずに指すようにする(出典は 1 つ。[PRIN-0007](../../../principles/common/PRIN-0007-single-source-of-truth.md))。チーム編成は、担い手が人でも agent でも、どの model でも同じに成り立つ決まりである。担い手を変えても、この文書は変えない。
+- **スコープ:** この repository の作業の役。役の一覧は slot の台帳([slot-ledger.md](../slot-ledger.md))の `kind` が `role` の行と同じである。対象外: 担い手の結び方(`bindings.yaml`。slot の台帳が持つ)、手順(playbook が持つ)、review の頼み方と記録の形([development-flow.md](../development-flow.md)の「review」)。
+
+## ルール
+
+### 役
+
+| 役 | 担うこと | 決めてよいこと | 決めずに渡すこと |
+|---|---|---|---|
+| owner | repository の持ち主。持ち主だけが出せる判断と承認を出す | 持ち主だけが出せる判断と承認 | — |
+| strategist | unit の list と優先順位、goal に関わる決まりを決め、unit ごとに goal・kind・順(`needs:`)・しないこと・cast を決める。brief が確定したとき、目的からのずれを確かめる | unit の切り方、cast、brief の項目 1・6・11・行 `Cast:`・行 `Kind:`・項目 2 の `needs:` | owner だけが出せる判断は owner へ |
+| planner | 1 つの unit の brief と、standard を決める段階の unit では `given` を書き、brief の round を頼む。commit を書いてよいが、push しない | brief のほかの項目の書き方、`given` の中身 | strategist が決めたことを変えたいとき、unit の切り方が合わないときは、変えずに strategist へ |
+| implementer | brief の goal を、brief が与える範囲の中で満たす。変更を書き、review を頼み、指摘を裁き、記録を書く | brief の項目 10 に載る事柄。決めたことは PR の本文に書く | 穴に当たったら、埋めずに止まる(穴の定義と止まり方は [brief-writing.md](./brief-writing.md) の「brief の位置づけ」が持つ) |
+| reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない(`writes: false`) | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
+
+- 役の責務は、役を担う model に依らず同じである。
+- reviewer の 2 つの役は別の actor が担う。どちらかだけで merge しない。
+
+### 受け渡し
+
+渡すものの全部の項目は、右の列の手順が持つ。ここは何を何の形で渡すかの要点である。
+
+| 渡す側 → 受ける側 | 渡すもの | 渡す先の手順 |
+|---|---|---|
+| owner → strategist | goal と、持ち主だけが出せる判断の答え | — |
+| strategist → planner | 報告: unit の goal、kind、cast、`needs:`、しないこと、引いた行、探した command、PR の切り方と順 | [playbook の台帳](../playbook-ledger.md)の「unit の list を決める」の行の段 `hand-over` |
+| planner → reviewer(brief の round) | brief の版と sha256、base の commit、何を確かめてほしいか | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `rounds` |
+| planner → strategist | 確定した brief(目的からのずれの確認を受ける。下の「目的からのずれの確認」) | — |
+| strategist → planner | ずれの確認の答え(ずれが無い、またはずれを戻す) | — |
+| planner → implementer | 確定した brief、あれば `given`、版の sha256、brief の round の全部 | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `hand-over` |
+| implementer → reviewer(PR の review) | 同じ head、差分、何を確かめてほしいか。結論と相手の指摘は渡さない | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
+| reviewer → 頼んだ役 | 指摘(【重大】【普通】【細かい】、根拠、壊れる入力か手順)か「指摘なし」 | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
+| implementer → planner | 穴に当たったときの止まりの報告 | [brief-writing.md](./brief-writing.md) の「brief の位置づけ」 |
+| implementer・planner → 上の役 | 手順が覆わないとき、段が行えないときの止まりの報告。strategist の決めを変えたいときは strategist へ、owner だけが出せる判断は owner へ | [playbook の台帳](../playbook-ledger.md)の「どの手順も覆わない・段が書かれたとおりに行えない」の行 |
+
+### 独立
+
+- reviewer は、頼む側の結論と、もう一方の reviewer の指摘を見ずに読む。頼む順と、並行に頼むかどうかは、[development-flow.md](../development-flow.md) の「review」が持つ。
+- brief を書く者(planner)と、それを読む者(reviewer)は、能力が近く、別の service の model であることを望む。同じ提供元の model は同じ見落としを共有しやすく、能力が離れた読み手は書き手の誤りを見つけにくいか、書き手に引かれやすいからである。機械で見られるのは、slot の台帳の C7(planner の model が両方の reviewer と違うこと、service が少なくとも一方の reviewer と違うこと)までで、service が宣言の値として違うことを見るだけである。能力の近さと、提供元が実際に別であることは、strategist が cast を選ぶときに決め、review で読む。
+
+### 並行と 1 unit 1 planner
+
+- 1 つの unit の brief を書く planner の作業の流れ(thread・session)は 1 つである。複数の unit を 1 つの流れに混ぜない。
+- 並行して brief を書く planner の流れの数には上限がある。上限の値は下の「現在の値」が持つ。
+
+### 現在の値
+
+owner が変えてよい値である。値を書くのはこの節だけで、ほかの文書は数を書かず、この節を指す。
+
+- 並行して brief を書く planner の流れの数の上限: 3。
+- 見張る場所: 並行の数そのものを数える道具は無い。strategist が `node tools/metrics/src/cli.ts` の unit ごとの数字(brief の版の数と所要時間。[feedback-loop.md](./feedback-loop.md))と毎日の振り返りで、並行の影響(版の数と所要時間の悪化)を見て、owner に報告する。
+
+### 目的からのずれの確認
+
+- strategist は、brief が確定したとき(implementer に渡す前)に、brief の項目 1(Goal)と項目 4(Scope)だけを読み、unit の list の goal としないことに照らして、目的からずれていないことを確かめる: goal が広がっていないこと、狭まっていないこと、範囲が goal に要る以上に広くないこと。
+- ほかの項目は読まない。事実と条件の正しさは planner と reviewer の責務である。この確認は、手順の段としては、まだ playbook に書かれていない([known-gaps.md](../../../../known-gaps.md) が持つ)。
+- ずれがあれば、strategist は planner に戻す。strategist は brief を直さない。
+
+### 担い手の割り当て
+
+- planner・implementer・reviewer-a・reviewer-b の 4 つの役をどの actor が担うかは、`bindings.yaml` の cast が持つ。owner と strategist は cast の外で、それぞれの役の block が持つ。この文書は、model・service の名前を書かない。
+- cast が覆う 4 つの役には、どの model も、cast の条件(slot の台帳の C 群と、`tools/gate/src/casts.ts` の cast の検査)を満たせば結べる。model を足すのは `bindings.yaml` に actor・service・cast を足す変更で、この文書は変えない。
+- 役ごとの配分は cast の選び方であり、役の責務を変えない。いまの cast は 1 つの役に担い手を 1 つだけ結ぶので、1 つの unit の途中で役の担い手を切り替えること(たとえば brief の最初の版と最後の review だけを別の担い手にすること)は表せない。表すには `bindings.yaml` の形を変える unit が要り、この文書の責務は変わらない。
+- 変わりにくいもの(役、責務、受け渡し、独立)はこの文書が持ち、変わりやすいもの(誰が担うか、並行の数)は `bindings.yaml` とこの文書の「現在の値」が持つ。
+
+## 検証方法
+
+- 機械で見られるもの: 役の一覧がこの文書と slot の台帳で一致すること、この文書が `bindings.yaml` の model・service の値を書かないこと(document の test)。cast の条件は slot の台帳の C 群(`tests/slot-ledger/`)と `tools/gate` の cast の検査が見る。
+- 機械で見られないもの: reviewer が結論を見せられずに読むこと、並行の数の守り、能力の近さ、目的からのずれ。決まりで守り、review で読む。
+
+## 関連ドキュメント
+
+- [slot-ledger.md](../slot-ledger.md) — 役の slot と、`bindings.yaml` に結ぶ値
+- [ADR-0023](../../../decisions/common/ADR-0023-slots-and-bindings.md) — 役と値を slot に結ぶ決定
+- [brief-writing.md](./brief-writing.md) — brief の項目と確定の条件
+- [feedback-loop.md](./feedback-loop.md) — unit ごとの数字
+- [development-flow.md](../development-flow.md) — review の頼み方と記録
+- [playbook-ledger.md](../playbook-ledger.md) — 手順の台帳

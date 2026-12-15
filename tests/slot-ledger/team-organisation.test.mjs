@@ -2,7 +2,7 @@
  * Document test of the standard of the team organisation (docs/rules/process/common/standards/team-organisation.md).
  * Two rules, both read from text:
  *   roles   the roles that the table of the section 「役」 names are the slots of kind `role` of the slot ledger, no more, no fewer;
- *   neutral the standard names no model, no service and no app that `bindings.yaml` binds (who takes a role is the business of the bindings).
+ *   neutral the standard names no model, no service, no app and no guard-read model that `bindings.yaml` binds (who takes a role is the business of the bindings).
  * The checks are pure functions over text, so the same functions run on the real files and on small inputs that must fail.
  */
 import assert from 'node:assert/strict';
@@ -35,10 +35,10 @@ const standardRoles = (standard) => {
 
 const KEY = /^\s+(?:model|service|app|guard_read_model):/;
 const VALUE = /^\s+(?:model|service|app|guard_read_model):\s*(?:"([^"]+)"|'([^']+)'|([^\s#"'>|&*!][^\s#]*))/;
-/** The lines that name a model, a service or an app and give no value that the word list can read (a word in double quotes, in single quotes or bare). */
+/** The lines that name a model, a service, an app or a guard-read model and give no value that the word list can read (a word in double quotes, in single quotes or bare). */
 const unreadValues = (bindings) => bindings.split('\n').filter((line) => KEY.test(line) && !VALUE.test(line));
 
-/** The words that `bindings.yaml` binds: the values of `model:`, `service:` and `app:`, the names of the actor blocks, and their pieces of four letters or more. */
+/** The words that `bindings.yaml` binds: the values of `model:`, `service:`, `app:` and `guard_read_model:`, the names of the actor blocks, and their pieces of four letters or more. */
 const boundWords = (bindings) => {
   const words = new Set();
   for (const line of bindings.split('\n')) {

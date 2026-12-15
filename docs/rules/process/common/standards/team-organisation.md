@@ -27,7 +27,7 @@ decisions: [ADR-0023]
 | reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
 
 - 役の責務は、役を担う model に依らず同じである。
-- reviewer の 2 つの役は別の actor が担う。どちらかだけで merge しない。
+- reviewer の 2 つの役を別の actor が担うことは [slot-ledger.md](../slot-ledger.md) が、両方が答えるまで merge しないことは [development-flow.md](../development-flow.md) の「review」が持つ。
 
 ### 受け渡し
 

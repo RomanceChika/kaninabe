@@ -63,7 +63,7 @@ steps:
       - "pr-gate の run が job 0 の `startup_failure` で終わった(merge せず、持ち主に知らせる。原因は症状だけでは決めない)"
   - id: merge
     by: "implementer"
-    do: "squash で merge する。確かめた head の sha を渡し、題と本文には、merge の直前に読み直した PR の題と本文を渡す。本文の末尾に署名の block があれば、hash の照合と同じ 1 回の読み直しから、passed の行が指す base の checkout の `sh scripts/strip-pr-signature.sh <入力> <出力>`(exit 0 は block が無く写しを書いた、exit 1 は末尾の block 1 つを除いた、exit 2 なら止まる)で除いた本文を渡す。"
+    do: "squash で merge する。確かめた head の sha を渡し、題と本文には、merge の直前に読み直した PR の題と本文を渡す。この読み直しは、署名の block の有無にかかわらず、proof の hash の照合と同じ 1 回の読みであり、照合が合わないときは merge しない(standard の「PR の review と merge」の、merge してよいのは passed の行が示す値と合うときだけ、のとおり)。本文の末尾に署名の block があれば、その同じ読み直しから、passed の行が指す base の checkout の `sh scripts/strip-pr-signature.sh <入力> <出力>`(exit 0 は block が無く写しを書いた、exit 1 は末尾の block 1 つを除いた、exit 2 なら止まる)で除いた本文を渡す。"
     done_when:
       - artifact: "report:{merge した commit の sha、渡した head の sha}@reply"
 stop_conditions:

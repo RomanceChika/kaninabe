@@ -32,6 +32,7 @@
 **/.yarn/releases/**	the package manager binary that yarn runs
 **/.yarn/plugins/**	code that yarn runs as plugins
 **/.gitattributes	filters that git runs on checkout and commit
+**/.gitignore	the paths that git status leaves out, which the hook before a commit reads to see that the work tree matches the stage
 **/.envrc	commands that a shell runs when it enters the folder
 **/.mise.toml	commands that a tool runs when a shell enters the folder
 **/mise.toml	commands that a tool runs when a shell enters the folder

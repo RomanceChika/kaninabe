@@ -35,19 +35,19 @@ AI の開発 tool を動かす設定と、手元や agent の中で自動で動�
 ### 記録
 
 - review の記録の file では、`reviewer-a` と `reviewer-b` のそれぞれについて、関門が `full-round` の判定に使う round(その役の、最後の有効な `full` の round)が、`clear` で review された点に立つとき、その round が、欄 `config` に、PR の差分のうち list に当たる path の全部を、ちょうどそれだけ持つ(順は問わない)。名前の変更は消した path と足した path の 2 つなので、list に当たる側の path だけが要る(両側が当たれば両方)。差分が list に当たらないときは、その round は欄 `config` を持たない。その round が `clear` でないか、その点に立たないときは、`full-round` の判定だけが赤になり、欄 `config` の判定は加わらない。欄の形は [development-flow.md](../development-flow.md) の「framework: review の記録の file」が持つ。
-- 欄 `config` は、reviewer の答えが、そこに書いた path を code として読んだと言うときだけ書く。
+- 欄 `config` は、reviewer の答えが、そこに書いた path を code として読んだと言うときだけ書く。そのために、依頼では、読んだ path を答えの中に名指すよう頼む。答えが path を名指さないときは、`config` を書かずに、同じ reviewer に頼み直す。
 
 ### 関門
 
 - 関門(`gate judge` の `review-record`)は、上の「記録」の 1 つ目の bullet と、PR の差分が symbolic link と gitlink を足していない(head で mode が `120000` か `160000` の、差分の path が無い)ことを確かめる。差分が list に当たる PR では、当たった path を、判定の結果にかかわらず(記録の file が無いときや読めないときも)関門の出力に出す。
 - list と、それを読む関門の code は、base の側から読む。PR が list か関門を変えても、その PR の判定には効かず、merge したあとの次の PR から効く。list か関門を入れる PR 自身は、上の「review」のとおりに手で読む。
 - base の list が読めないとき、関門は判定をせずに止まる(赤である。`basis-paths.tsv` が読めないときと同じ扱い)。
-- push の前の手元の検査(`local-pass check`)は、この判定をしない。push の前には base の list を読む場所が無く、欄 `config` を持つ `reviewer-b` の round もまだ無いからである。判定するのは pr-gate だけである。
+- `.githooks/pre-push` が回す `local-pass check` は、この判定をしない。head の code で動き、base の list を読まないからである。push の前に base の commit を checkout した木で回す `gate judge`([development-flow.md](../development-flow.md) の「手元で確かめる。」)と、pr-gate は、この判定をする。
 
 ## 検証方法
 
 - **機械で見ること:** 関門の `review-record` が、PR の差分のうち base の list に当たる path の集まりと、2 つの reviewer の、review された点に立つ `full` の round の欄 `config` を比べ、違えば赤にする。差分の path が head で symbolic link か gitlink なら赤にする。base の list が読めなければ止まる。どちらも pr-gate の run と、`npm run v3:test` の関門の test で確かめる。
-- **機械で見ないこと(review が読む):** reviewer が本当にその path を読んだか(記録は、答えを写して implementer が書く)。file の中身が安全か。list が、使っている AI の tool と自動で動く設定を漏れなく持っているか(新しい tool を使い始める PR と、`bindings.yaml` に service を足す PR で読む)。hook が呼ぶ code と、lockfile が変える依存の install script(list に載せない)。大文字と小文字を区別しない file system で、tool が別の綴りの path を読むこと(glob は区別する)。同じ PR で list に足した glob。指示の file が取り込む先が list に載っているか。push の前の手元の検査。review していない branch を checkout する前の読み。product の repository。
+- **機械で見ないこと(review が読む):** reviewer が本当にその path を読んだか(記録は、答えを写して implementer が書く)。file の中身が安全か。list が、使っている AI の tool と自動で動く設定を漏れなく持っているか(新しい tool を使い始める PR と、`bindings.yaml` に service を足す PR で読む)。hook が呼ぶ code と、lockfile が変える依存の install script(list に載せない)。大文字と小文字を区別しない file system で、tool が別の綴りの path を読むこと(glob は区別する)。同じ PR で list に足した glob。指示の file が取り込む先が list に載っているか。`local-pass check`(この判定をしない)。review していない branch を checkout する前の読み。product の repository。
 - これらの限りは [known-gaps.md](../../../../known-gaps.md) が持つ。
 
 ## 関連ドキュメント

@@ -2,7 +2,7 @@
  * Document test of the standard of the team organisation (docs/rules/process/common/standards/team-organisation.md).
  * Two rules, both read from text:
  *   roles   the roles that the table of the section 「役」 names are the slots of kind `role` of the slot ledger, no more, no fewer;
- *   neutral the standard names no model, no service, no app and no guard-read model that `bindings.yaml` binds (who takes a role is the business of the bindings).
+ *   neutral the standard names no model, no service, no app, no guard-read model and no actor block name that `bindings.yaml` binds (who takes a role is the business of the bindings).
  * The checks are pure functions over text, so the same functions run on the real files and on small inputs that must fail.
  */
 import assert from 'node:assert/strict';
@@ -63,7 +63,7 @@ describe('team-organisation', () => {
     assert.ok(ledgerRoles(read('docs/rules/process/common/slot-ledger.md')).length >= 6);
     assert.ok(sameSet(standardRoles(read(STANDARD)), ledgerRoles(read('docs/rules/process/common/slot-ledger.md'))));
   });
-  it('neutral: the real standard names no bound model, service or app', () => {
+  it('neutral: the real standard names no bound model, service, app, guard-read model or actor block name', () => {
     const words = boundWords(read('bindings.yaml'));
     assert.ok(words.length > 0);
     assert.deepEqual(unreadValues(read('bindings.yaml')), []);

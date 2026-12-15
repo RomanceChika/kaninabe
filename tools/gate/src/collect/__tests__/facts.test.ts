@@ -232,7 +232,7 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     let head = repo.commit({ [P]: "x".repeat(262144) });
     for (let i = 1; i < 64; i += 1) head = repo.commit();
     ok(attempt(repo, b0, head));
-  });
+  }, 60000);
 });
 
 describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {

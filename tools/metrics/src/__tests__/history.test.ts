@@ -109,7 +109,7 @@ describe("lead time from Started to the adding commit", () => {
     expect(run(r.cwd)).toEqual(single("2:05"));
   });
 
-  it("never starts the signature program of the repository's configuration (`log.showSignature`)", () => {
+  it("never starts the signature program of the repository's configuration (`log.showSignature`)", (context) => {
     const r = repo();
     r.unit("A");
     r.commit("2026-12-01T11:05:00Z");
@@ -122,9 +122,16 @@ describe("lead time from Started to the adding commit", () => {
     writeFileSync(program, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`);
     chmodSync(program, 0o755);
     git(r.cwd, ["config", "log.showSignature", "true"]);
+    // Both keys that name the program, so that a git that reads one key or the other starts it.
     git(r.cwd, ["config", "gpg.program", program]);
+    git(r.cwd, ["config", "gpg.openpgp.program", program]);
+    // The control call: this `git` (the one the PATH of the run finds), in this repository, must start the program.
     expect(git(r.cwd, ["log", "-1", "--format=%cI", "HEAD"])).toContain("2026-12-01");
-    expect(existsSync(marker)).toBe(true);
+    if (!existsSync(marker)) {
+      const unmet = "precondition not met: the git of this run did not start the configured signature program for a signed commit, so this test cannot show that the tool avoids it";
+      if (process.env.GITHUB_ACTIONS) expect.fail(unmet);
+      context.skip(unmet);
+    }
     rmSync(marker);
     expect(run(r.cwd)).toEqual(single("2:05"));
     expect(existsSync(marker)).toBe(false);

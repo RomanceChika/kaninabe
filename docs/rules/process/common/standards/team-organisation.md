@@ -12,7 +12,7 @@ decisions: [ADR-0023]
 ## 目的・スコープ
 
 - **目的:** 計画・実装・review を担う役の責務と受け渡しを 1 か所に持ち、ほかの文書が役の定義を写さずに指すようにする(出典は 1 つ。[PRIN-0007](../../../principles/common/PRIN-0007-single-source-of-truth.md))。チーム編成は、担い手が人でも agent でも、どの model でも同じに成り立つ決まりである。担い手を変えても、この文書は変えない。
-- **スコープ:** この repository の作業の役。役の一覧は slot の台帳([slot-ledger.md](../slot-ledger.md))の `kind` が `role` の行と同じである。対象外: 担い手の結び方(`bindings.yaml`。slot の台帳が持つ)、手順(playbook が持つ)、review の頼み方と記録の形([development-flow.md](../development-flow.md)の「review」)。
+- **スコープ:** この repository の作業の役。役の一覧は slot の台帳([slot-ledger.md](../slot-ledger.md))の `kind` が `role` の行と同じである。対象外: 担い手の結び方(`bindings.yaml`。slot の台帳が持つ)、手順(playbook が持つ)、review の頼み方と記録の形([development-flow.md](../development-flow.md)の「review」と「framework: review の記録の file」)。
 
 ## ルール
 
@@ -48,7 +48,7 @@ decisions: [ADR-0023]
 
 ### 独立
 
-- reviewer は、頼む側の結論を見ずに読む。何を渡し、何を渡さないか、頼む順と、並行に頼むかどうかは、[development-flow.md](../development-flow.md) の「review」が持つ。
+- reviewer は、頼む側の結論を見ずに読む。何を渡し、何を渡さないか、頼む順と、並行に頼むかどうかは、[development-flow.md](../development-flow.md) の「review」と「framework: review の記録の file」が持つ。
 - brief を書く者(planner)と、それを読む者(reviewer)は、能力が近く、別の service の model であることを望む。同じ提供元の model は同じ見落としを共有しやすく、能力が離れた読み手は書き手の誤りを見つけにくいか、書き手に引かれやすいからである。機械で見られるのは、slot の台帳の C7(planner の model が両方の reviewer と違うこと、service が少なくとも一方の reviewer と違うこと)までで、service が宣言の値として違うことを見るだけである。能力の近さと、提供元が実際に別であることは、cast を選ぶときの基準であり、review で読む。
 
 ### 並行と 1 unit 1 planner

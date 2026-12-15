@@ -349,7 +349,7 @@ const inFile = (value: unknown, name = "in.json", extra: Record<string, string> 
   ...extra,
 });
 const go = (fileMap: Record<string, string>, file = "in.json"): { code: number; out: string[] } => {
-  const f = fake(fileMap);
+  const f = fake({ "tools/gate/ai-tool-config.tsv": readRoot("tools/gate/ai-tool-config.tsv"), ...fileMap });
   return { code: main(["review-record", file], f.io), out: f.out };
 };
 
@@ -376,7 +376,7 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
 
 describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
 
-  it("prints green and exits 0, reading only the input and bindings.yaml", () => {
+  it("prints green and exits 0, reading the input, bindings.yaml and the base list", () => {
     expect(go(inFile(plain(g())))).toEqual({ code: 0, out: ["gate review-record: green"] });
   });
 

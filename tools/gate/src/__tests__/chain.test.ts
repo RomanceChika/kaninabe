@@ -126,14 +126,14 @@ describe("the record over the commits (brief S0-2b1, 4.3)", () => {
 });
 
 describe("a round is valid or history, stands, has a legal range (brief S0-2b1, 4.3)", () => {
-  const chain = chainOf(factsSchema.parse(facts(clearSteps())));
-
   it("is valid when its commit is a commit of the PR, for basis, diff, full and intent rounds; `since` plays no part", () => {
+    const chain = chainFor(clearSteps());
     expect([basisA(H(2)), diffA(H(2), H(777)), fullA(H(5))].map((r) => isValid(chain, roundOf(r)))).toEqual([true, true, true]);
     expect([basisA(H(777)), diffA(H(777), H(1)), fullA(MERGE_BASE), rd("intent", "reviewer-b", { commit: H(777), answer: "https://github.com/o/n/pull/1#issuecomment-1" })].map((r) => isValid(chain, roundOf(r)))).toEqual([false, false, false, false]);
   });
 
   it("is valid when the brief of a brief or question round is the facts' text", () => {
+    const chain = chainFor(clearSteps());
     expect([briefA(), rd("question", "implementer", { brief: BRIEF })].map((r) => isValid(chain, roundOf(r)))).toEqual([true, true]);
     expect([briefA(OLD_BRIEF), rd("question", "implementer", { brief: OLD_BRIEF })].map((r) => isValid(chain, roundOf(r)))).toEqual([false, false]);
   });
@@ -144,6 +144,7 @@ describe("a round is valid or history, stands, has a legal range (brief S0-2b1, 
   });
 
   it("stands when the commit it names has the reviewed point of the PR: the source commit and the record-only commits after it", () => {
+    const chain = chainFor(clearSteps());
     expect([fullA(H(3)), fullA(H(4)), fullA(H(5)), basisA(H(5))].map((r) => stands(chain, roundOf(r)))).toEqual([true, true, true, true]);
     expect([fullA(H(1)), fullA(H(2)), fullA(H(777))].map((r) => stands(chain, roundOf(r)))).toEqual([false, false, false]);
   });
@@ -154,7 +155,7 @@ describe("a round is valid or history, stands, has a legal range (brief S0-2b1, 
   });
 
   it("does not stand for a round that names a brief text", () => {
-    expect(stands(chain, roundOf(briefA()))).toBe(false);
+    expect(stands(chainFor(clearSteps()), roundOf(briefA()))).toBe(false);
   });
 
   it.each([
@@ -165,6 +166,6 @@ describe("a round is valid or history, stands, has a legal range (brief S0-2b1, 
     ["a later commit", H(4), false],
     ["a sha outside the chain", H(777), false],
   ])("has a legal range when since is %s: %s", (_name, since, legal) => {
-    expect(rangeLegal(chain, roundOf(diffA(H(3), since)))).toBe(legal);
+    expect(rangeLegal(chainFor(clearSteps()), roundOf(diffA(H(3), since)))).toBe(legal);
   });
 });

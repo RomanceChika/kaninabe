@@ -1,6 +1,7 @@
 {
   "base": "0000038500000000000000000000000000000000",
   "head": "0000000200000000000000000000000000000000",
+  "netDiff": [{"path": "records/ST-99.json", "mode": "100644"}, {"path": "tools/gate/src/__tests__/t1.test.ts", "mode": "100644"}, {"path": "tools/gate/src/s2.ts", "mode": "100644"}],
   "mergeBase": "0000038400000000000000000000000000000000",
   "repository": "owner/name",
   "pr": 80,

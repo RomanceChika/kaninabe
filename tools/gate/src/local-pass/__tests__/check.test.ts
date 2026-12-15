@@ -68,6 +68,15 @@ const edit = (repo: Repo, head: string, change: (value: Record<string, unknown>)
 };
 
 describe("gate local-pass check: the walks of 4.7", () => {
+  it("(p) local-pass check accepts a listed change without config or a base list (ST-63)", () => {
+    const repo = make();
+    const pr = greenPr(repo);
+    const c2 = repo.commit({ "AGENTS.md": "instructions\n" });
+    expect(runIn(repo, pr.base)).toBe(0);
+    const head = addInternalRound(repo, { ...pr, c2 });
+    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
+  });
+
   it("the first push passes: the record-only commit that appends the internal full round keeps the key", () => {
     const { repo, head } = flow();
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });

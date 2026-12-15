@@ -115,13 +115,14 @@ const withTestIdentity = (text: string): string =>
 /** The tables of the base that the gates read from the root of the checkout; none is tracked, as in a checkout of the base. */
 const TABLES: Readonly<Record<string, string>> = {
   "bindings.yaml": withTestIdentity(readRoot("bindings.yaml")),
+  "tools/gate/ai-tool-config.tsv": readRoot("tools/gate/ai-tool-config.tsv"),
   "basis-paths.tsv": readRoot("basis-paths.tsv"),
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
 };
 
 export const tables = (repo: Repo, over: Readonly<Record<string, string | null>> = {}): void => {
-  appendFileSync(path.join(repo.gitDir, "info", "exclude"), "bindings.yaml\nbasis-paths.tsv\narch/\n");
+  appendFileSync(path.join(repo.gitDir, "info", "exclude"), "bindings.yaml\nbasis-paths.tsv\ntools/gate/ai-tool-config.tsv\narch/\n");
   for (const [name, text] of Object.entries({ ...TABLES, ...over })) {
     const target = path.join(repo.dir, name);
     mkdirSync(path.dirname(target), { recursive: true });

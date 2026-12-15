@@ -26,15 +26,15 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
 
   const BOOK = "arch/v3/interfaces.md";
   it.each([
-    ["no record", (repo: ReturnType<typeof make>): [string, string] => {
+    ["no record", [BOOK, "src/f.ts"], (repo: ReturnType<typeof make>): [string, string] => {
       const b = repo.commit({ "base.txt": "b\n", [BOOK]: "base\n" });
       return [b, repo.commit({ [BOOK]: "changed\n", "src/f.ts": "x\n" })];
     }],
-    ["a malformed record", (repo: ReturnType<typeof make>): [string, string] => {
+    ["a malformed record", [BOOK, RECORD], (repo: ReturnType<typeof make>): [string, string] => {
       const b = repo.commit({ "base.txt": "b\n", [BOOK]: "base\n" });
       return [b, repo.commit({ [RECORD]: "{", [BOOK]: "changed\n" })];
     }],
-  ])("writes facts.json only for a head with %s, including the net diff without computing scope size; a head with a well-formed record then gets both", (_name, build) => {
+  ])("writes facts.json only for a head with %s, including the net diff without computing scope size; a head with a well-formed record then gets both", (_name, expected, build) => {
     const repo = make();
     const [b, h] = build(repo);
     const calls: string[][] = [];
@@ -43,7 +43,7 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
     expect(a.code).toBe(0);
     expect(readdirSync(a.dest)).toEqual(["facts.json"]);
     expect(calls.filter(args("--numstat"))).toEqual([]);
-    const paths = (_name === "no record" ? [BOOK, "src/f.ts"] : [BOOK, RECORD]).sort();
+    const paths = [...expected].sort();
     expect(written(a)).toMatchObject({ netDiff: paths.map((path) => ({ path, mode: "100644" })) });
     expect(calls.filter(args("--name-only")).length).toBe(2);
     expect(calls.filter(args("--raw")).length).toBe(2);

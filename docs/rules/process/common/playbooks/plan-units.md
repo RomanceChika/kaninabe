@@ -51,7 +51,7 @@ steps:
     note: "報告は strategist の返信に置く。planner は、作業を頼まれるときに、この報告を受け取る。"
   - id: overlap
     by: "strategist"
-    do: "planner が確定した brief を報告したとき、implementer に渡す前に、その brief の項目 4 の触ってよい範囲(`named` の path と、`may change` のうち `must not change` に当たらない path)を、ほかの unit のうち、brief が確定していて、まだ dev に入っていない unit の全部(同じ list の unit に限らない)の brief の、同じ範囲と比べる。重なりとは、同じ path があること、path が別の brief の範囲に入ること、2 つの範囲が重なることである。この段は 1 つの unit ずつ行い、行った unit を、その直後に implementer に渡す。重なる unit の組ごとに、先後を、この段を行った順(implementer に渡した順)で決め、すでに決めた先後は、あとの段で入れ替えない。list の after が同じ順を決めていることを確かめ、決めていない、または逆であれば、list の after を直す(後になる側の after に相手を足し、逆の組の相手は先の側の after から外す)。先後が輪になるときは、stop_if に従う。この段の報告は、直したあとの after を書いて、どの unit についても planner に返し、planner が implementer に渡す報告に添えてもらう(brief に after を書く場所は無い)。箇所(段 list の「触る共通 file」に書く項目の番号や節)は、重なる組を見つける手がかりに使う。先の unit が merge されたあとの、後の unit の扱いは、この段は決めない(note の限りを見る)。"
+    do: "planner が確定した brief を報告したとき、implementer に渡す前に、その brief の項目 4 の触ってよい範囲(`named` の path と、`may change` のうち `must not change` に当たらない path)を、ほかの unit のうち、brief が確定していて、まだ dev に入っていない unit の全部(同じ list の unit に限らない)の brief の、同じ範囲と比べる。重なりとは、同じ path があること、path が別の brief の範囲に入ること、2 つの範囲が重なることである。この段は 1 つの unit ずつ行い、行った unit を、その直後に implementer に渡す。重なる unit の組ごとに、先後を、この段を行った順(implementer に渡した順)で決め、すでに決めた先後は、あとの段で入れ替えない。list の after が同じ順を決めていることを確かめ、決めていない、または逆であれば、list の after を直す(後になる側の after に相手を足し、逆の組の相手は先の側の after から外す)。先後が輪になるときは、stop_if に従う。この段の報告は、直したあとの after を書いて、どの unit についても planner に返し、planner が implementer に渡す報告に添えてもらう(brief に after を書く場所は無い)。箇所(段 list の「触る共通 file」に書く項目の番号や節)は、重なる組を見つけるときの目安にとどめ、重なりの判定には使わない(重なりは path 単位で決まる)。先の unit が merge されたあとの、後の unit の扱いは、この段は決めない(note の限りを見る)。"
     done_when:
       - artifact: "report:{比べた brief の unit の id、重なった path と組、組ごとの先後と、直したあとの after(list の after と同じであること)、重ならなかったときはその記録}@reply"
     stop_if:
@@ -62,7 +62,7 @@ stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果(段 overlap の結果を含む)を書く。書くのは PR を作る役で、値は strategist の報告から取る(planner の引き渡しの報告が、そのまま運ぶ)。"
+  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果(段 overlap の結果を含む)を書く。書くのは PR を作る役で、値は strategist の報告から取る。ただし段 overlap の結果は、planner が引き渡しの報告に添えたものから取る。"
 note: "この playbook が覆うのは、この repository の作業だけである。"
 ---
 

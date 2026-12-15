@@ -548,6 +548,10 @@ describe("this repository's slot ledger and bindings", () => {
     assert.deepEqual(namedActors(read('AGENTS.md'), bindings), []);
   });
 
+  it('the standard push-and-merge.md, which holds the rules moved out of AGENTS.md, names no actor and no mention either', () => {
+    assert.deepEqual(namedActors(read('docs/rules/process/common/standards/push-and-merge.md'), bindings), []);
+  });
+
   it('the review playbook has steps with by', () => {
     assert.ok(stepRoles(read('docs/rules/process/common/playbooks/review.md')).length > 0);
   });

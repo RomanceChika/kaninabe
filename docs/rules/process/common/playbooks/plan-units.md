@@ -45,16 +45,16 @@ steps:
       - artifact: "path:{strategist の作業の記録。読んだ決まりと、入力ごとの読まれる側と、それで決めた切り方}"
   - id: hand-over
     by: "strategist"
-    do: "list の段で決めた cast が planner に名指す actor に、決めたことと確かめたことを報告し、その actor に brief を書く作業を頼むときに、この報告を渡す。brief ができる前なので、cast は brief の行 Cast: からではなく、list の段の記録から読む。あわせて、brief が確定したら strategist に報告し、段 overlap の報告を受け取るまで implementer に渡さないよう頼む(段 overlap は、その報告から始まる)。"
+    do: "list の段で決めた cast が planner に名指す actor に、決めたことと確かめたことを報告し、その actor に brief を書く作業を頼むときに、この報告を渡す。brief ができる前なので、cast は brief の行 Cast: からではなく、list の段の記録から読む。あわせて、brief が確定したら strategist に報告し、段 overlap の起こし方 (a) の報告を受け取るまで implementer に渡さないよう頼む(段 overlap の起こし方 (a) は、この報告から始まる)。"
     done_when:
       - artifact: "report:{unit の goal、kind、cast、先に dev に入っている必要がある unit の id(brief の項目 2 の needs: に書く値。無ければ none)、この unit ではしないこと、rows で引いた行の situation の文字列、existing で探した command、cut で決めた PR の切り方と順、触る共通 file と after、段ごとの作業の記録の場所}@reply"
     note: "報告は strategist の返信に置く。planner は、作業を頼まれるときに、この報告を受け取る。"
   - id: overlap
     by: "strategist"
-    do: "planner が確定した brief を報告したとき、implementer に渡す前に、その brief の項目 4 の触ってよい範囲(`named` の path と、`may change` のうち `must not change` に当たらない path)を、brief が確定していて、まだ dev に入っていない unit の全部(同じ list の unit に限らない)の brief の、同じ範囲と比べる。重なりとは、同じ path があること、path が別の brief の範囲に入ること、2 つの範囲が重なることである。重なる unit の組ごとに、list の after が先後を決めていることを確かめる。決めていなければ、先後を決めて list の after を直す。先後は、すでに implementer に渡した unit を先に merge する側にして決める(渡す前には必ずこの段を行うので、渡した unit は、あとから確定する unit に対して先になれる。先後が輪になるときは、stop_if に従う)。先に merge する unit が dev に入ったとき(strategist は、それを先の unit の merge の知らせで知る)、後の unit がまだ PR になっていない(手元で commit を積んでいても push していない)ときは、その unit の planner に、brief の項目 2 を新しい dev に直し、項目 7 の事実を測り直し、given があれば新しい dev に当て直すこと(plan-work.md の段 write、chain の順)を頼む。brief の文が変わるので、新しい版として段 rounds からやり直す。後の unit がすでに PR になっていて merge できるあいだは、PR の基準を直さず、after の順で merge する。先の unit が dev に入って merge できなくなったときは、development-flow.md の「framework: review の記録の file」の「`dev` が動いて merge できないとき(積み直し)。」に従って積み直し、新しい版の brief の作成、項目 2 の dev と項目 7 の測り直し、given の当て直しと brief の round は、後の unit の planner が行い(implementer は brief を自分で直さない)、implementer は、planner が渡した新しい版を、同じ節の「順番(関門が見るもの)。」の「あとから基準を直すとき」の形で、基準を直す commit として足す。この段の報告は、どの unit についても planner に返し、planner が implementer に渡す報告に添えてもらう(brief に after を書く場所は無い)。after を直すのは、後に merge する unit の側の list である。箇所(段 list の「触る共通 file」に書く項目の番号や節)は、重なる組を見つける手がかりと、planner への依頼に書く場所の指定に使う。"
+    do: "この段は 2 つの起こし方を持つ。(a) planner が確定した brief を報告したとき。(b) 先に merge する unit が dev に入ったとき(strategist は、それを merge の知らせで知る。知らせる者はまだ決まっていない。note の限りを見る)。hand-over が待つのは (a) の報告だけで、(b) の依頼は implementer に渡したあとにも行う。(a) では、implementer に渡す前に、その brief の項目 4 の触ってよい範囲(`named` の path と、`may change` のうち `must not change` に当たらない path)を、brief が確定していて、まだ dev に入っていない unit の全部(同じ list の unit に限らない)の brief の、同じ範囲と比べる。重なりとは、同じ path があること、path が別の brief の範囲に入ること、2 つの範囲が重なることである。重なる unit の組ごとに、list の after が先後を決めていることを確かめる。決めていなければ、先後を決めて list の after を直す。先後は、すでに implementer に渡した unit を先に merge する側にして決める(渡す前には必ず (a) を行うので、渡した unit は、あとから確定する unit に対して先になれる。先後が輪になるときは、stop_if に従う)。(a) の報告は、どの unit についても planner に返し、planner が implementer に渡す報告に添えてもらう(brief に after を書く場所は無い)。after を直すのは、後に merge する unit の側の list である。箇所(段 list の「触る共通 file」に書く項目の番号や節)は、重なる組を見つける手がかりと、planner への依頼に書く場所の指定に使う。(b) では、後の unit の planner に、brief の項目 2 を新しい dev に直し、項目 7 の事実を測り直し、given があれば新しい dev に当て直すこと(plan-work.md の段 write、chain の順)を頼む。brief の文が変わるので、新しい版として段 rounds からやり直す。新しい版の作成、測り直し、当て直し、brief の round は、後の unit の planner が行い、implementer は brief を自分で直さない。後の unit の状態ごとに、渡し方は次のとおりである。push していない(PR の有無は問わず、手元で commit を積んでいても)ときは、planner が渡す新しい列で、手元の列を置き換える。push してある(PR を作る前も含む)ときは、履歴を書き換えない。merge できるあいだは、基準を直さず、after の順で merge する。先の unit が dev に入って merge できなくなったときは、development-flow.md の「framework: review の記録の file」の「`dev` が動いて merge できないとき(積み直し)。」に従って積み直し、implementer は、planner が渡した新しい版を、同じ節の「順番(関門が見るもの)。」の「あとから基準を直すとき」の形で、基準を直す commit として足す。後の unit の PR が merge できなくなったことは、その implementer が strategist に知らせる(知らせる決まりを持つ文書はまだ無い。note の限りを見る)。"
     done_when:
-      - artifact: "report:{比べた brief の unit の id、重なった path と組、組ごとの先後(list の after と同じであること)、重ならなかったときはその記録}@reply"
-      - artifact: "report:{先に merge した unit が dev に入ったとき、後の unit の planner に出した依頼(後の unit の id、先に merge した unit の id、依頼した日時)。依頼が要る unit が無ければ、その記録}@reply"
+      - artifact: "report:{(a) 比べた brief の unit の id、重なった path と組、組ごとの先後(list の after と同じであること)、重ならなかったときはその記録}@reply"
+      - artifact: "report:{(b) 先に merge した unit が dev に入ったとき、後の unit の planner に出した依頼(後の unit の id、先に merge した unit の id、後の unit の状態(push していない、push してある、PR で merge できる、merge できない)、依頼した日時)。依頼が要る unit が無ければ、その記録}@reply"
     stop_if:
       - "重なる組の先後を after で決められない(輪になる、または先後で brief が成り立たない)。unit の切り方を決め直す(planner は、その間 implementer に渡さない)"
     note: "この段は strategist が手で行う。重なりを機械で比べる検査と、plan-work.md の段 hand-over がこの段を待つことは、まだ無い(docs/known-gaps.md の 77)。並行して brief を書く planner の流れの数の上限は、team-organisation.md の「並行と 1 unit 1 planner」と「現在の値」が持つ。"
@@ -63,7 +63,7 @@ stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果(段 overlap の結果を含む)を書く。書くのは PR を作る役で、値は strategist の報告から取る(planner の引き渡しの報告が、そのまま運ぶ)。"
+  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果(段 overlap の起こし方 (a) の結果を含む。(b) の依頼は、その unit の PR が出る前でも後でもありうるので、PR の Procedure には書かず、strategist の返信に置く)を書く。書くのは PR を作る役で、値は strategist の報告から取る(planner の引き渡しの報告が、そのまま運ぶ)。"
 note: "この playbook が覆うのは、この repository の作業だけである。"
 ---
 

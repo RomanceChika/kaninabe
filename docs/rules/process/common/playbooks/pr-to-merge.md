@@ -58,8 +58,8 @@ steps:
     by: "implementer"
     do: "merge の条件を確かめる。development-flow.md の「merge の条件」の 1 から 7(base、pr-gate の run と hash、CI、`dev` の直近の run、持ち主の承認など)を、書かれたとおりに行い、standard の「PR の review と merge」の proof の条件を確かめる: その PR を名指すいちばん新しい pr-gate の run が success で、そのログの最後の `pr-gate: passed …` の行が、merge する head の sha と、いまの base の先頭の sha と、merge に渡す題と本文の hash を示す。時刻では比べない。"
     done_when:
-      - command: "gh api 'repos/{owner}/{repo}/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=<merge する head の sha>' --jq '.workflow_runs[0] | [.conclusion, .id] | @tsv'"
-        expect: "`success` と run の id が出る(その run のログの `pr-gate: pr <番号>` の行でその PR の run であることを確かめ、最後の `pr-gate: passed …` の行が、merge する head の sha と、いまの base の先頭の sha と、merge に渡す題と本文の hash を示し、手元で読み直した値と合う)"
+      - command: "gh api 'repos/{owner}/{repo}/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=<merge する head の sha>' --jq '.workflow_runs[] | [.id, .status, .conclusion] | @tsv'"
+        expect: "新しい順の一覧が出る。その PR を名指す最新の run は、一覧を新しい順に、ログに `pr-gate: pr <番号>` の行がある最初のものとして取り、その `conclusion` が `success` で、そのログの最後の `pr-gate: passed …` の行が、merge する head の sha と、いまの base の先頭の sha と、merge に渡す題と本文の hash を示し、手元で読み直した値と合う(同じ head を指す別の PR の run は取らない)"
     stop_if:
       - "いちばん新しい run が取り消し(cancelled)である、または base が進んだ(本文を編集し直して、新しい run を待つ)"
       - "合格の run より新しい pr-gate の run に、どの PR の run か見分けられないものがある(合格としない)"

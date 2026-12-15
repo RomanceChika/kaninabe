@@ -43,7 +43,7 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
     expect(a.code).toBe(0);
     expect(readdirSync(a.dest)).toEqual(["facts.json"]);
     expect(calls.filter(args("--numstat"))).toEqual([]);
-    const paths = [BOOK, "src/f.ts", ...(_name === "no record" ? [] : [RECORD])].sort();
+    const paths = (_name === "no record" ? [BOOK, "src/f.ts"] : [BOOK, RECORD]).sort();
     expect(written(a)).toMatchObject({ netDiff: paths.map((path) => ({ path, mode: "100644" })) });
     expect(calls.filter(args("--name-only")).length).toBe(2);
     expect(calls.filter(args("--raw")).length).toBe(2);

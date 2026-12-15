@@ -19,7 +19,7 @@ brief(1 つの unit の変更の指示)の目的と、持つ項目と、確定�
 ### brief の位置づけ
 
 - brief は、1 つの unit の変更の指示である。出典ではない([ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md))。
-- brief は planner が書く。項目 1 と 6 と 11、行 `Cast:`、行 `Kind:`、項目 2 の `needs:` は strategist が決める。planner はこれらを変えず、変えたいときは止まって strategist に報告する。implementer は brief の goal を、brief が与える範囲の中で満たす。手順は playbook の台帳から引き、書き方は standard を読む。reviewer は brief に照らして判定する。
+- brief は planner が書く。項目 1 と 6 と 11、行 `Cast:`、行 `Kind:`、項目 2 の `needs:` は strategist が決め、planner はこれらを変えない。各役の責務と、止まる先は [team-organisation.md](./team-organisation.md) が持つ。手順は playbook の台帳から引き、書き方は standard を読む。reviewer は brief に照らして判定する。
 - **brief は、file の中身を指定しない。** 全文も、置き換える前と後の文も、設計の文の引用も載せない。ルール文書が持つ決まりも写さず、その文書を名指す。
 - brief で file の中身を指定したくなるのは、書き方を決める standard が足りないときである。planner は brief に書き足さず、standard を直す unit が要ることを strategist に報告する。
 - **例外は、standard を決める段階の unit である。** まだ standard が無いもの(新しいルール文書、tool の interface の型、定義の表)を作る unit では、planner がその文や型を先に書く。書く場所は brief ではなく、commit か、implementer がそのまま commit にする patch である(下の「planner が先に書くもの」)。

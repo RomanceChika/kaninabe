@@ -45,12 +45,12 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 
 | slot | kind | read_by | bound_in | required | sensitivity | default | overridable | constraint |
 |---|---|---|---|---|---|---|---|---|
-| strategist | role | agent | `bindings.yaml` | yes | public |  | yes | unit の list と優先順位、goal に関わる決まりを決める。unit ごとに goal・kind・順・しないこと・cast を決める。owner だけが出せる判断は owner に渡す |
-| planner | role | agent | `bindings.yaml` | yes | public |  | no | 1 つの unit の brief と `given` を書き、brief の round を頼む。commit を書いてよい。push しない |
-| implementer | role | agent | `bindings.yaml` | yes | public |  | no | 変更を書き、review を頼み、指摘を裁き、記録を書く |
-| reviewer-a | role | agent | `bindings.yaml` | yes | public |  | no | 書き込まない(`writes: false`)。reviewer-b と別の actor。依頼する側の結論を見せられずに読む(機械では見られない。決まりで守る) |
-| reviewer-b | role | agent | `bindings.yaml` | yes | public |  | no | 書き込まない(`writes: false`)。reviewer-a と別の actor。依頼する側の結論を見せられずに読む(機械では見られない。決まりで守る) |
-| owner | role | agent | `bindings.yaml` | yes | public |  | no | repository の持ち主。持ち主だけが出せる判断と承認を出す |
+| strategist | role | agent | `bindings.yaml` | yes | public |  | yes | 責務と受け渡しは [team-organisation.md](./standards/team-organisation.md) が持つ |
+| planner | role | agent | `bindings.yaml` | yes | public |  | no | 責務と受け渡しは [team-organisation.md](./standards/team-organisation.md) が持つ。`writes: true` |
+| implementer | role | agent | `bindings.yaml` | yes | public |  | no | 責務と受け渡しは [team-organisation.md](./standards/team-organisation.md) が持つ。`writes: true` |
+| reviewer-a | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。reviewer-b と別の actor |
+| reviewer-b | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。reviewer-a と別の actor |
+| owner | role | agent | `bindings.yaml` | yes | public |  | no | 責務は [team-organisation.md](./standards/team-organisation.md) が持つ |
 | actors | table | gate | `bindings.yaml` | yes | public |  | no | 役を担う者。1 人につき 1 つの block `actor-<name>` を置く |
 | casts | table | gate | `bindings.yaml` | yes | public |  | no | 4 つの役(planner・implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`)。`cast-default` は必須で `active` |
 | services | table | gate | `bindings.yaml` | yes | public |  | no | actor が動く service が、公開の前の guard の務めをどの手段で満たすか(`service-<name>`) |

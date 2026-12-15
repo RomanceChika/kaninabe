@@ -15,6 +15,7 @@ scope に閉じない作業(計画・実装・review・merge)の standard を置
 |---|---|
 | [brief-writing.md](./brief-writing.md) | brief(1 つの unit の変更の指示)の書き方。目的、項目、確定の条件 |
 | [feedback-loop.md](./feedback-loop.md) | unit ごとの振り返り。測るもの、目標、次の unit に反映すること |
+| [team-organisation.md](./team-organisation.md) | チーム編成(組織図)。役と責務と受け渡し、独立、並行の上限。model・service の名前は書かない |
 | [template.md](./template.md) | この階層で新規文書を作るときの見出し構成。4 節すべてが必須 |
 
 ## ここに置かないもの

@@ -8,6 +8,7 @@ applies_when:
   - "unit の list を決める"
 read_first:
   - "PRIN-0012"
+  - "docs/rules/process/common/standards/team-organisation.md"
   - "docs/rules/process/common/standards/brief-writing.md"
   - "docs/rules/process/common/standards/feedback-loop.md"
   - "docs/rules/process/common/playbook-ledger.md"

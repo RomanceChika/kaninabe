@@ -7,6 +7,11 @@ import type { Io } from "./main.ts";
 
 const LIST = "tools/gate/ai-tool-config.tsv";
 
+/** The rules of the config check, apart from `reviewRuleIds`: the tests of this check hold a red and a silent case of each. */
+export const configRuleIds = ["config-round", "config-link"] as const;
+type ConfigRuleId = (typeof configRuleIds)[number];
+const configFinding = (rule: ConfigRuleId, path: string, message: string): Finding => finding(rule, path, message);
+
 /** Read only the base checkout's list. Keep a literal replacement character in a reason, but refuse invalid bytes. */
 const readGlobs = (io: Io): Set<string> => {
   const text = io.read(LIST, true);
@@ -39,7 +44,7 @@ export const configPaths = (io: Io, diff: Facts["netDiff"]): Set<string> => {
 /** A link in the head is forbidden anywhere in the net diff, even outside the list. */
 export const configLinks = (diff: Facts["netDiff"]): Finding[] =>
   diff.filter(({ mode }) => mode === "120000" || mode === "160000")
-    .map(({ path }) => finding("config-link", path, "remove the symbolic link or gitlink"));
+    .map(({ path }) => configFinding("config-link", path, "remove the symbolic link or gitlink"));
 
 /** Compare one standing reviewer's declaration as a set, naming both missing and extra paths on a single line. */
 export const configRound = (role: string, paths: ReadonlySet<string>, config: readonly string[] = []): Finding[] => {
@@ -47,6 +52,6 @@ export const configRound = (role: string, paths: ReadonlySet<string>, config: re
   const missing = [...paths].filter((path) => !declared.has(path));
   const extra = config.filter((path) => !paths.has(path));
   return missing.length || extra.length
-    ? [finding("config-round", role, `config is missing ${JSON.stringify(missing)} and has extra paths ${JSON.stringify(extra)}`)]
+    ? [configFinding("config-round", role, `config is missing ${JSON.stringify(missing)} and has extra paths ${JSON.stringify(extra)}`)]
     : [];
 };

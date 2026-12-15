@@ -1,6 +1,6 @@
-import { configLinks, configRound } from "./ai-tool-config.ts";
 import { isDeepStrictEqual } from "node:util";
 import type { Bindings } from "../../shared/src/bindings.ts";
+import { configLinks, configRound } from "./ai-tool-config.ts";
 import { castOf } from "./casts.ts";
 import { identityOf } from "./identity.ts";
 import type { Identity } from "./identity.ts";

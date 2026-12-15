@@ -1,6 +1,6 @@
-import { configPaths } from "./ai-tool-config.ts";
 import { readBindings } from "../../shared/src/bindings.ts";
 import type { Bindings } from "../../shared/src/bindings.ts";
+import { configPaths } from "./ai-tool-config.ts";
 import type { Finding } from "./finding.ts";
 import { loadFacts, stop } from "./load-facts.ts";
 import type { Io } from "./main.ts";

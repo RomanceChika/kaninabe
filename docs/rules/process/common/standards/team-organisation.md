@@ -41,7 +41,7 @@ decisions: [ADR-0023]
 | planner → strategist | 確定した brief(目的からのずれの確認を受ける。下の「目的からのずれの確認」) | — |
 | strategist → planner | ずれの確認の答え(ずれが無い、またはずれを戻す) | — |
 | planner → implementer | 確定した brief、あれば `given`、版の sha256、brief の round の全部 | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `hand-over` |
-| implementer → reviewer(PR の review) | 同じ head、差分、何を確かめてほしいか。渡すものと渡さないものは [development-flow.md](../development-flow.md) の「review」が持つ | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
+| implementer → reviewer(PR の review) | 同じ review された点、差分、何を確かめてほしいか。渡すものと渡さないもの、頼む順、head の扱いは [development-flow.md](../development-flow.md) の「review」と「framework: review の記録の file」が持つ | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
 | reviewer → 頼んだ役 | 指摘(【重大】【普通】【細かい】、根拠、壊れる入力か手順)か「指摘なし」 | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
 | implementer → planner | 穴に当たったときの止まりの報告 | [brief-writing.md](./brief-writing.md) の「brief の位置づけ」 |
 | implementer・planner → 作業を頼んだ者 | 手順が覆わないとき、段が行えないときの止まりの報告。報告先は台帳の行の手順が決める | [playbook の台帳](../playbook-ledger.md)の「どの手順も覆わない・段が書かれたとおりに行えない」の行 |

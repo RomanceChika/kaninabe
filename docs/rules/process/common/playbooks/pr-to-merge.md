@@ -70,7 +70,7 @@ stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(pr-to-merge)と、段ごとの行 `pr-to-merge.<段の id>: <結果>` を書く(development-flow.md の「書かれた手順に従う」)。ready、proof、merge の段は、本文が確定したあとに行い、そのあとで本文を変えると hash が変わって pr-gate の run がやり直しになる。そのため、本文に書く行の結果は「返信に書く」とし、実際の結果は、その段のあとの返信に書く。"
+  - "## Procedure に、この playbook の名前(pr-to-merge)と、段ごとの行 `pr-to-merge.<段の id>: <結果>` を書く(development-flow.md の「書かれた手順に従う」)。ready、proof、merge の段は、本文が確定したあとに行い、そのあとで本文を変えると hash が変わって pr-gate の run がやり直しになる。そのため、この 3 段の行は「未実施(本文の確定のあとに行う)」とだけ書く。この 3 段の結果を書く場所は、この playbook では決めない(known-gaps.md の 55)。"
 note: "この playbook が覆うのは、この repository の作業だけである(standard が、この repository の決まりだけを定める)。product の merge は、台帳の行「product の PR を merge まで運ぶ」に従う。review の依頼の仕方は review の playbook と、repository の根の bindings.yaml が持つ。"
 ---
 

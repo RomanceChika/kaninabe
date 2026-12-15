@@ -34,8 +34,8 @@ const standardRoles = (standard) => {
 };
 
 const KEY = /^\s+(?:model|service|app):/;
-const VALUE = /^\s+(?:model|service|app):\s*(?:"([^"]+)"|([^\s#"]+))/;
-/** The lines that name a model, a service or an app and give no value that the word list can read (a quoted or a bare word). */
+const VALUE = /^\s+(?:model|service|app):\s*(?:"([^"]+)"|'([^']+)'|([^\s#"'>|&*!][^\s#]*))/;
+/** The lines that name a model, a service or an app and give no value that the word list can read (a word in double quotes, in single quotes or bare). */
 const unreadValues = (bindings) => bindings.split('\n').filter((line) => KEY.test(line) && !VALUE.test(line));
 
 /** The words that `bindings.yaml` binds: the values of `model:`, `service:` and `app:`, the names of the actor blocks, and their pieces of four letters or more. */
@@ -44,7 +44,7 @@ const boundWords = (bindings) => {
   for (const line of bindings.split('\n')) {
     const value = VALUE.exec(line);
     const block = /^actor-([a-z0-9-]+):/.exec(line);
-    for (const word of [value?.[1] ?? value?.[2], block?.[1]]) {
+    for (const word of [value?.[1] ?? value?.[2] ?? value?.[3], block?.[1]]) {
       if (word === undefined) continue;
       words.add(word.toLowerCase());
       for (const piece of word.toLowerCase().split(/[-.]/)) if (/^[a-z]{4,}$/.test(piece)) words.add(piece);
@@ -86,6 +86,8 @@ describe('team-organisation', () => {
   it('neutral: a bare value is read; a key with no readable value is reported; a word with a regular-expression character is matched as text', () => {
     assert.deepEqual(boundWords('actor-x:\n  model: opus\n  service: "anthropic"\n'), ['anthropic', 'opus', 'x']);
     assert.deepEqual(unreadValues('actor-x:\n  model: opus\n  service:\n  app: ""\n'), ['  service:', '  app: ""']);
+    assert.deepEqual(boundWords("actor-x:\n  model: 'opus'\n"), ['opus', 'x']);
+    assert.deepEqual(unreadValues("actor-x:\n  model: >\n  service: |\n  app: &a\n"), ['  model: >', '  service: |', '  app: &a']);
     assert.deepEqual(namedWords('a+b and aXb', ['a+b']), ['a+b']);
   });
   it('neutral: a bound word in any case and in the middle of a sentence; not a word that only contains one', () => {

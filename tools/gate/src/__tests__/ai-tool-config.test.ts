@@ -173,6 +173,7 @@ describe("ST-63 review-record through gate judge", () => {
     });
     mismatch(result, "a", "b");
     listed(result, LIST);
+    expect(result.out.filter((line) => line.startsWith("config-round ") && line.includes(name))).toHaveLength(2);
   });
 
   it.each([

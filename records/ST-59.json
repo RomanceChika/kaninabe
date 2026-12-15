@@ -52,6 +52,21 @@
       "verdict": "clear",
       "brief": "3fcbe12d7e47b4f104fc4159c3c7763b18a3b58f5e015aeff386c9441dc632d8",
       "answer": "https://github.com/RomanceChika/kaninabe/issues/126#issuecomment-7720551352"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2
+      },
+      "commit": "88d7ed2e510bd493d3ce5c12bf422b0bc4644aa4"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "cad16dff777fd1447a4306407bd27ead12504836"
     }
   ]
 }

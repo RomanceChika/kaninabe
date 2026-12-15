@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { briefScope } from "../brief-scope.ts";
 import { MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
 import { BRIEF, briefText, judged, pr, tables } from "./judge-repo.ts";
-import { brief, input } from "./support.ts";
+import { brief, input, show } from "./support.ts";
 
 const make = repos();
 const mayChange = "- may change: `tools/gate/src/**`, `README.md`";
@@ -24,6 +24,14 @@ const check = (text: string): string[] => {
 };
 
 describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () => {
+  it.each([
+    "x\u0085", "x\u0085 ", "x\u0085\t", "x\u0085 \t", "\u0085",
+    "\u0085```", "\u0085~~~", "\ufeff```", "\ufeff~~~",
+    "x\ufeff", "x\u2028", "\u00a0```", "\u3000~~~",
+  ].map((line) => [show(line), line] as const))("reports exactly one unreadable brief for %s", (_name, line) => {
+    expect(check(briefText() + line + "\n")).toEqual([`brief-unreadable ${BRIEF}`]);
+  });
+
   it.each([
     ["three backquotes", "```"],
     ["four backquotes", "````"],
@@ -48,7 +56,10 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
     expect(check(briefText() + line + "\n")).toEqual([`brief-unreadable ${BRIEF}`]);
   });
 
-  it.each(["~", "~~", "  ~", "\t~~", "~ example", "~~ example", "``x", "see a ``` b", "x ~~~ y"])("ignores %j in item 3", (line) => {
+  it.each([
+    "x\u0085y", "x\ufeffy", "\u0085x", "\ufeffx", " `", "\t``", "\u0085``", "\u0085~~",
+    "~", "~~", "  ~", "\t~~", "~ example", "~~ example", "``x", "see a ``` b", "x ~~~ y",
+  ].map((line) => [show(line), line] as const))("ignores %s in item 3", (_name, line) => {
     const text = briefText().replace("## 4. Scope", "## 3. Example\n\n" + line + "\n\n## 4. Scope");
     expect(check(text)).toEqual(["brief-outside other.ts"]);
   });
@@ -75,8 +86,8 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
     it.each([
       ["full-width space", "\u3000"],
       ["non-breaking space", "\u00a0"],
-      ["form feed", "\f"],
-      ["vertical tab", "\v"],
+      ["form feed", "\u000c"],
+      ["vertical tab", "\u000b"],
       ["CR", "\r"],
     ])("rejects a trailing %s", (_character, suffix) => {
       const invalid = text.replace("\n" + line + "\n", "\n" + line + suffix + "\n");
@@ -84,7 +95,7 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
     });
   });
 
-  it.each(["  ", "\t"])("allows a line containing only %j in item 4", (whitespace) => {
+  it.each(["  ", "\t", " \t"])("allows a line containing only %j in item 4", (whitespace) => {
     const text = briefText().replace("- named:\n\n", "- named:\n" + whitespace + "\n");
     expect(check(text)).toEqual(["brief-outside other.ts"]);
   });

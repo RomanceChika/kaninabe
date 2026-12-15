@@ -163,6 +163,18 @@ describe("ST-63 review-record through gate judge", () => {
     expect(result.out.filter((line) => line.startsWith("config-round ") && line.includes(name))).toHaveLength(2);
   });
 
+  it("(j) a glob added in the head makes no new path eligible for either reviewer's config", () => {
+    const baseList = LIST + "\tthis list\n";
+    const name = "new.tool";
+    const headList = baseList + name + "\ttool settings\n";
+    const result = review({ [LIST]: headList, [name]: text }, {
+      list: baseList,
+      rounds: (p) => full(p, [LIST, name], [LIST, name]),
+    });
+    mismatch(result, "a", "b");
+    listed(result, LIST);
+  });
+
   it.each([
     ["missing", null],
     ["empty", ""],

@@ -85,7 +85,7 @@ export const fake = (files: Record<string, string>): { readonly io: Io; readonly
   };
 };
 
-/** The files the commands read from the base checkout: the three design files and the list of basis paths. */
+/** The commands read three design files, basis-paths.tsv and tools/gate/ai-tool-config.tsv from the base checkout. */
 export const baseFiles = (): Record<string, string> => ({
   "architecture.json": readRoot("architecture.json"),
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),

@@ -37,7 +37,7 @@ steps:
     by: "implementer"
     do: "最初の push のあと、PR を draft で作る。`## Procedure` を書くことは development-flow.md の「書かれた手順に従う」のとおりに、本文のそのほかの決まり(`## Review` の節は要らない、見えない文字・HTML・footnote)は standard の「PR の review と merge」のとおりにする。最後の記録だけの commit を push し、両方の reviewer が確かめられ、本文が確定するまで、draft のままにする。"
     done_when:
-      - command: "gh api repos/{owner}/{repo}/pulls/<PR の番号> --jq '[.draft, (.body | contains(\"## Procedure\"))] | @tsv'"
+      - command: "gh api repos/{owner}/{repo}/pulls/<PR の番号> --jq '[.draft, (.body // \"\" | contains(\"## Procedure\"))] | @tsv'"
         expect: "`true` と `true` が出る(PR が draft で、本文に `## Procedure` がある)"
   - id: request-b
     by: "implementer"
@@ -59,17 +59,17 @@ steps:
     do: "merge の条件を確かめる。development-flow.md の「merge の条件」の 1 から 7(base、pr-gate の run と hash、CI、`dev` の直近の run、持ち主の承認など)を、書かれたとおりに行い、standard の「PR の review と merge」の proof の条件を確かめる: その PR を名指すいちばん新しい pr-gate の run が success で、そのログの最後の `pr-gate: passed …` の行が、merge する head の sha と、いまの base の先頭の sha と、merge に渡す題と本文の hash を示す。時刻では比べない。"
     done_when:
       - command: "gh api 'repos/{owner}/{repo}/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=<merge する head の sha>' --jq '.workflow_runs[0] | [.conclusion, .id] | @tsv'"
-        expect: "`success` と run の番号が出る(その run のログの最後の `pr-gate: passed …` の行が、merge する head の sha と、いまの base の先頭の sha と、merge に渡す題と本文の hash を示し、手元で読み直した値と合う)"
+        expect: "`success` と run の id が出る(その run のログの `pr-gate: pr <番号>` の行でその PR の run であることを確かめ、最後の `pr-gate: passed …` の行が、merge する head の sha と、いまの base の先頭の sha と、merge に渡す題と本文の hash を示し、手元で読み直した値と合う)"
     stop_if:
       - "いちばん新しい run が取り消し(cancelled)である、または base が進んだ(本文を編集し直して、新しい run を待つ)"
       - "合格の run より新しい pr-gate の run に、どの PR の run か見分けられないものがある(合格としない)"
       - "pr-gate の run が job 0 の `startup_failure` で終わった(merge せず、持ち主に知らせる。原因は症状だけでは決めない)"
   - id: merge
     by: "implementer"
-    do: "squash で merge する。確かめた head の sha を渡し、題と本文には、merge の直前に読み直した PR の題と本文を渡す。この読み直しは、署名の block の有無にかかわらず、proof の hash の照合と同じ 1 回の読みであり、照合が合わないときは merge しない(standard の「PR の review と merge」の、merge してよいのは passed の行が示す値と合うときだけ、のとおり)。本文の末尾に署名の block があれば、その同じ読み直しから、passed の行が指す base の checkout の `sh scripts/strip-pr-signature.sh <入力> <出力>`(exit 0 は block が無く写しを書いた、exit 1 は末尾の block 1 つを除いた、exit 2 なら止まる)で除いた本文を渡す。"
+    do: "development-flow.md の「merge の条件」が成り立っている head に、squash で merge する。確かめた head の sha を渡し、題と本文には、merge の直前に読み直した PR の題と本文を渡す。この読み直しは、署名の block の有無にかかわらず、proof の hash の照合と同じ 1 回の読みであり、照合が合わないときは merge しない(standard の「PR の review と merge」の、merge してよいのは passed の行が示す値と合うときだけ、のとおり)。本文の末尾に署名の block があれば、その同じ読み直しから、passed の行が指す base の checkout の `sh scripts/strip-pr-signature.sh <入力> <出力>`(exit 0 は block が無く写しを書いた、exit 1 は末尾の block 1 つを除いた、exit 2 なら止まる)で除いた本文を渡す。"
     done_when:
-      - command: "gh api repos/{owner}/{repo}/pulls/<PR の番号> --jq '[.merged, .merge_commit_sha] | @tsv'"
-        expect: "`true` と merge した commit の sha が出る"
+      - command: "gh api repos/{owner}/{repo}/pulls/<PR の番号> --jq '[.merged, .merge_commit_sha, .head.sha] | @tsv'"
+        expect: "`true` と、merge した commit の sha と、渡した head の sha(確かめた head と同じ)が出る"
 stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"

@@ -22,9 +22,9 @@ decisions: [ADR-0023]
 |---|---|---|---|
 | owner | repository の持ち主。持ち主だけが出せる判断と承認を出す | 持ち主だけが出せる判断と承認 | — |
 | strategist | unit の list と優先順位、goal に関わる決まりを決め、unit ごとに goal・kind・順(`needs:`)・しないこと・cast を決める。brief が確定したとき、目的からのずれを確かめる | unit の切り方、cast、brief の項目 1・6・11・行 `Cast:`・行 `Kind:`・項目 2 の `needs:` | owner だけが出せる判断は owner へ |
-| planner | 1 つの unit の brief と、standard を決める段階の unit では `given` を書き、brief の round を頼む。commit を書いてよいが、push しない | brief のほかの項目の書き方、`given` の中身 | strategist が決めたことを変えたいとき、unit の切り方が合わないときは、変えずに strategist へ |
+| planner | 1 つの unit の brief と、standard を決める段階の unit では `given` を書き、brief の round を頼む。commit を書いてよいが、push しない | brief のほかの項目の書き方、`given` の中身 | strategist が決めたことを変えたいとき、unit の切り方が合わないときは、変えずに止まって strategist へ |
 | implementer | brief の goal を、brief が与える範囲の中で満たす。変更を書き、review を頼み、指摘を裁き、記録を書く | brief の項目 10 に載る事柄。決めたことは PR の本文に書く | 穴に当たったら、埋めずに止まる(穴の定義と止まり方は [brief-writing.md](./brief-writing.md) の「brief の位置づけ」が持つ) |
-| reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない(`writes: false`) | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
+| reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
 
 - 役の責務は、役を担う model に依らず同じである。
 - reviewer の 2 つの役は別の actor が担う。どちらかだけで merge しない。
@@ -53,7 +53,7 @@ decisions: [ADR-0023]
 
 ### 並行と 1 unit 1 planner
 
-- 1 つの unit の brief を書く planner の作業の流れ(thread・session)は 1 つである。複数の unit を 1 つの流れに混ぜない。
+- 1 つの unit の brief を書く planner の作業の流れ(thread・session)は 1 つである。
 - 並行して brief を書く planner の流れの数には上限がある。上限の値は下の「現在の値」が持つ。
 
 ### 現在の値
@@ -61,13 +61,13 @@ decisions: [ADR-0023]
 owner が変えてよい値である。値を書くのはこの節だけで、ほかの文書は数を書かず、この節を指す。
 
 - 並行して brief を書く planner の流れの数の上限: 3。
-- 見張る場所: 並行の数そのものを数える道具は無い。strategist が `node tools/metrics/src/cli.ts` の unit ごとの数字(brief の版の数と所要時間。[feedback-loop.md](./feedback-loop.md))と毎日の振り返りで、並行の影響(版の数と所要時間の悪化)を見て、owner に報告する。
+- 見張る場所: 並行の数そのものを数える道具は無い。strategist が `node tools/metrics/src/cli.ts` の unit ごとの数字(brief の版の数と所要時間。[feedback-loop.md](./feedback-loop.md))と毎日の振り返りで、並行の影響(版の数と所要時間の悪化)を見る。
 
 ### 目的からのずれの確認
 
-- strategist は、brief が確定したとき(implementer に渡す前)に、brief の項目 1(Goal)と項目 4(Scope)だけを読み、unit の list の goal としないことに照らして、目的からずれていないことを確かめる: goal が広がっていないこと、狭まっていないこと、範囲が goal に要る以上に広くないこと。
+- strategist は、brief が確定したとき(implementer に渡す前)に、brief の項目 1(Goal)と項目 4(Scope)だけを読み、unit の list の goal としないことに照らして、目的からずれていないことを確かめる。
 - ほかの項目は読まない。事実と条件の正しさは planner と reviewer の責務である。この確認は、手順の段としては、まだ playbook に書かれていない([known-gaps.md](../../../../known-gaps.md) が持つ)。
-- ずれがあれば、strategist は planner に戻す。strategist は brief を直さない。
+- ずれがあれば、planner に戻す。
 
 ### 担い手の割り当て
 
@@ -78,7 +78,7 @@ owner が変えてよい値である。値を書くのはこの節だけで、�
 
 ## 検証方法
 
-- 機械で見られるもの: 役の一覧がこの文書と slot の台帳で一致すること、この文書が `bindings.yaml` の model・service の値を書かないこと(document の test)。cast の条件は slot の台帳の C 群(`tests/slot-ledger/`)と `tools/gate` の cast の検査が見る。
+- 機械で見られるもの: 役の一覧がこの文書と slot の台帳で一致すること、この文書が `bindings.yaml` の model・service・app の値と actor の名前の語を(大文字小文字を問わず)書かないこと(document の test。語の一覧は `bindings.yaml` の引用符つきの値と actor の名前から作る。提供元の名前の言い換えを見るのは review だけである)。cast の条件は slot の台帳の C 群(`tests/slot-ledger/`)と `tools/gate` の cast の検査が見る。
 - 機械で見られないもの: reviewer が結論を見せられずに読むこと、並行の数の守り、能力の近さ、目的からのずれ。決まりで守り、review で読む。
 
 ## 関連ドキュメント

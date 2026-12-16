@@ -97,6 +97,16 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "a69ebecda8b7d0227a9c811399d2bb9bbe068c08"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "297b3327b402d9a8dc6a5dd08906097d49ddea2c",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/144#issuecomment-7764934462"
     }
   ]
 }

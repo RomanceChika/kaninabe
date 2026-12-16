@@ -17,7 +17,7 @@ scope: repository
 
 | スコープ | パス | 内容 |
 |---|---|---|
-| common | [common/](./common/README.md) | リポジトリ全体の構成。計算基盤の配置ポリシー(ARCH-0001)、仕組み自身の出典の体系(ARCH-0002) |
+| common | [common/](./common/README.md) | リポジトリ全体の構成。計算基盤の配置ポリシー(ARCH-0001)、仕組み自身の出典の体系(ARCH-0002)、kaninabe 自身の木と依存方向(ARCH-0003) |
 | backend | [backend/](./backend/README.md) | `app/` パッケージの層構成と依存方向(ARCH-BE-0001)。Server Action・読み取り経路・外部連携・非同期ジョブそれぞれの構造。層の詳細は [backend/layers/](./backend/layers/README.md) に委譲する |
 | frontend | [frontend/](./frontend/README.md) | UI 側のコード構造。配下に `ARCH-FE-xxxx` はまだ無い。層構成と依存方向は `app/` 全体を扱う ARCH-BE-0001 が持つ |
 

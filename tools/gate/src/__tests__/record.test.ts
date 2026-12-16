@@ -181,3 +181,29 @@ describe("the field from of a brief round (brief ST-50)", () => {
     expect(ok(withRound(linkA(OLD_BRIEF, "c".repeat(64))))).toBe(true);
   });
 });
+
+describe("(l) config in the record schema (ST-63)", () => {
+  it.each([
+    ["brief", briefA()],
+    ["question", rd("question", "implementer", { brief: OLD_BRIEF })],
+    ["basis", basisA(H(1))],
+    ["diff", diffA(H(2), H(1))],
+    ["intent", intentB(H(2), 10)],
+  ] as const)("refuses config on a %s round", (_name, round) => {
+    expect(recordSchema.safeParse(rec([round])).success).toBe(true);
+    expect(recordSchema.safeParse(rec([{ ...round, config: ["AGENTS.md"] }])).success).toBe(false);
+  });
+
+  it.each([
+    ["empty list", []],
+    ["empty path", ["AGENTS.md", ""]],
+    ["repeated path", ["AGENTS.md", "other", "AGENTS.md"]],
+    ["scalar", "AGENTS.md"],
+    ["null", null],
+    ["non-string member", ["AGENTS.md", 1]],
+  ] as const)("refuses an invalid config on either full round (%s)", (_name, config) => {
+    for (const round of [fullA(H(2)), fullB(H(2), 10)]) {
+      expect(recordSchema.safeParse(rec([{ ...round, config }])).success).toBe(false);
+    }
+  });
+});

@@ -85,11 +85,12 @@ export const fake = (files: Record<string, string>): { readonly io: Io; readonly
   };
 };
 
-/** The files the commands read from the base checkout: the three design files and the list of basis paths. */
+/** The commands read three design files, basis-paths.tsv and tools/gate/ai-tool-config.tsv from the base checkout. */
 export const baseFiles = (): Record<string, string> => ({
   "architecture.json": readRoot("architecture.json"),
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
+  "tools/gate/ai-tool-config.tsv": readRoot("tools/gate/ai-tool-config.tsv"),
   "basis-paths.tsv": readRoot("basis-paths.tsv"),
 });
 
@@ -156,6 +157,8 @@ export const facts = (steps: readonly Step[], over: Raw = {}): Raw => ({
   base: H(901),
   head: H(steps.length),
   mergeBase: MERGE_BASE,
+  // These synthetic steps assume ordinary files and no reversions unless the case supplies its own diff.
+  netDiff: [...new Set(steps.flatMap((s) => s.paths))].sort().map((path) => ({ path, mode: "100644" })),
   repository: REPO,
   pr: PR_NUMBER,
   recordPath: RECORD_PATH,

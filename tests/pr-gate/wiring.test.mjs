@@ -1663,9 +1663,10 @@ const real = () => {
     return g(seed, 'rev-parse', 'HEAD');
   };
   const start = (name) => g(seed, 'checkout', '-q', '-b', name, base);
+  const config = ['.github/workflows/extra.yml'];
   const full = (impl) => [
-    { scope: 'full', role: 'reviewer-a', verdict: 'clear', commit: impl },
-    { scope: 'full', role: 'reviewer-b', verdict: 'clear', commit: impl, answer: answer(11) },
+    { scope: 'full', role: 'reviewer-a', verdict: 'clear', commit: impl, config },
+    { scope: 'full', role: 'reviewer-b', verdict: 'clear', commit: impl, config, answer: answer(11) },
     { scope: 'intent', role: 'reviewer-b', verdict: 'clear', commit: impl, answer: answer(12) },
   ];
   const heads = {};

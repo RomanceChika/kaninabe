@@ -17,7 +17,7 @@ read_first:
 steps:
   - id: prepare
     by: "implementer"
-    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。観点は変更の種類で選ぶ: 仕様は矛盾と抜けている場合分けと権限、検査器・生成器はすり抜ける入力、SQL・権限・RLS は穴、CI と開発の流れ自体は必要な検査が飛ばされる経路、pin の移動は生成物の差分の意味。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
+    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。観点は変更の種類で選ぶ: 仕様は矛盾と抜けている場合分けと権限、検査器・生成器はすり抜ける入力、SQL・権限・RLS は穴、CI と開発の流れ自体は必要な検査が飛ばされる経路、pin の移動は生成物の差分の意味。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
     done_when:
       - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: request

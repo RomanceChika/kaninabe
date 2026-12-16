@@ -1,5 +1,6 @@
 import { readBindings } from "../../shared/src/bindings.ts";
 import type { Bindings } from "../../shared/src/bindings.ts";
+import { configPaths } from "./ai-tool-config.ts";
 import type { Finding } from "./finding.ts";
 import { loadFacts, stop } from "./load-facts.ts";
 import type { Io } from "./main.ts";
@@ -20,8 +21,9 @@ const readBase = (io: Io): Bindings => {
   return text === undefined ? stop(BINDINGS_REASONS.missing) : parseBindings(text);
 };
 
-/** `gate review-record <facts.json>`: the facts from the input file, the bindings from the base's `bindings.yaml`, nothing else. */
+/** `gate review-record <facts.json>`: the facts from the input file, the bindings and configuration list from the base. */
 export const reviewRecordFindings = (file: string, io: Io): Finding[] => {
   const facts = loadFacts(file, io);
-  return reviewRecord(facts, readBase(io));
+  const paths = configPaths(io, facts.netDiff);
+  return reviewRecord(facts, readBase(io), paths);
 };

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { briefText } from "../../__tests__/judge-repo.ts";
 import { factsSchema } from "../../facts.ts";
 import { main } from "../../main.ts";
-import { STANDARD_BINDINGS, fake } from "../../__tests__/support.ts";
+import { STANDARD_BINDINGS, baseFiles, fake } from "../../__tests__/support.ts";
 import { IDENTITY, LINE_BOTH, LINE_NO_RECORD, MARKER, REPOSITORY, attempt, commitLink, line, repos, viaGit, written } from "./repo.ts";
 import type { Attempt } from "./repo.ts";
 
@@ -17,8 +17,9 @@ const recordText = (place: string, extra: Record<string, unknown> = {}): string 
 /** What the facts hold of the form and the identity of an ordinary commit of the test repositories (ST-33). */
 const PLAIN = { form: "plain", author: { ...IDENTITY }, committer: { ...IDENTITY }, keys: [] as string[] };
 const step = (sha: string, parent: string, paths: string[], record: string | null = null) => ({ sha, parents: [parent], paths, record, ...PLAIN });
-const facts = (base: string, head: string, mergeBase: string, commits: unknown[], more: Record<string, unknown> = {}) => ({
-  base, head, mergeBase, repository: REPOSITORY, pr: 7, records: [], commits, brief: null, ...more,
+const regular = (path: string) => ({ path, mode: "100644" });
+const facts = (base: string, head: string, mergeBase: string, commits: unknown[], netDiff: { path: string; mode: string }[], more: Record<string, unknown> = {}) => ({
+  base, head, mergeBase, repository: REPOSITORY, pr: 7, records: [], commits, netDiff, brief: null, ...more,
 });
 const ok = (a: Attempt, last = LINE_NO_RECORD): void => {
   expect(a.out).toEqual([last]);
@@ -35,7 +36,7 @@ describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
     ok(a);
     expect(a.out.join("\n")).not.toContain(MARKER);
     const paths = (n: number): string[] => [`${MARKER}.md`, `src/f${n}.ts`];
-    expect(written(a)).toEqual(facts(d1, c3, b0, [step(c1, b0, paths(1)), step(c2, c1, paths(2)), step(c3, c2, paths(3))]));
+    expect(written(a)).toEqual(facts(d1, c3, b0, [step(c1, b0, paths(1)), step(c2, c1, paths(2)), step(c3, c2, paths(3))], [`${MARKER}.md`, "src/f1.ts", "src/f2.ts", "src/f3.ts"].map(regular)));
   });
 
   it("keeps a byte order mark at the start of a path", () => {
@@ -51,7 +52,7 @@ describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
     const b0 = repo.commit({ "a.txt": content });
     const c1 = repo.commit({ "a.txt": null, "b.txt": content });
     ok(attempt(repo, b0, c1));
-    expect(written(attempt(repo, b0, c1, { out: path.join(repo.outs, "again") }))).toEqual(facts(b0, c1, b0, [step(c1, b0, ["a.txt", "b.txt"])]));
+    expect(written(attempt(repo, b0, c1, { out: path.join(repo.outs, "again") }))).toEqual(facts(b0, c1, b0, [step(c1, b0, ["a.txt", "b.txt"])], [{ path: "a.txt", mode: "000000" }, regular("b.txt")]));
   });
 
   it("keeps a merge commit whose first parent is the commit before it, with both parents", () => {
@@ -65,7 +66,7 @@ describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
     const m = repo.git("rev-parse", "HEAD");
     const a = attempt(repo, b0, m);
     ok(a);
-    expect(written(a)).toEqual(facts(b0, m, b0, [step(c1, b0, ["x.txt"]), { sha: m, parents: [c1, s1], paths: ["side.txt"], record: null, ...PLAIN }]));
+    expect(written(a)).toEqual(facts(b0, m, b0, [step(c1, b0, ["x.txt"]), { sha: m, parents: [c1, s1], paths: ["side.txt"], record: null, ...PLAIN }], ["side.txt", "x.txt"].map(regular)));
   });
 
   it("accepts a root that is reached through a link to the top level", () => {
@@ -143,7 +144,7 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     const a = attempt(repo, b0, c3);
     ok(a, LINE_BOTH);
     expect(written(a)).toEqual(
-      facts(b0, c3, b0, [step(c1, b0, [P], t1), step(c2, c1, [P], t2), step(c3, c2, [P], t3)], { recordPath: P, records: [{ path: P, status: "added" }] }),
+      facts(b0, c3, b0, [step(c1, b0, [P], t1), step(c2, c1, [P], t2), step(c3, c2, [P], t3)], [regular(P)], { recordPath: P, records: [{ path: P, status: "added" }] }),
     );
   });
 
@@ -203,7 +204,7 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     const a = attempt(repo, b0, c2);
     ok(a);
     expect(written(a)).toEqual(
-      facts(b0, c2, b0, [step(c1, b0, [P], recordText("a")), step(c2, c1, [P], "")], { recordPath: P, records: [{ path: P, status: "added" }] }),
+      facts(b0, c2, b0, [step(c1, b0, [P], recordText("a")), step(c2, c1, [P], "")], [{ path: P, mode: "120000" }], { recordPath: P, records: [{ path: P, status: "added" }] }),
     );
   });
 
@@ -327,7 +328,7 @@ describe("the output directory (brief S0-2b3a, 4.1)", () => {
     const b0 = repo.commit({ "base.txt": "b\n" });
     const c1 = repo.commit({ [P]: recordText("a") });
     const a = attempt(repo, b0, c1);
-    const f = fake({ "facts.json": readFileSync(path.join(a.dest, "facts.json"), "utf8"), "bindings.yaml": STANDARD_BINDINGS });
+    const f = fake({ ...baseFiles(), "facts.json": readFileSync(path.join(a.dest, "facts.json"), "utf8"), "bindings.yaml": STANDARD_BINDINGS });
     expect(main(["review-record", "facts.json"], f.io)).toBeLessThan(2);
   });
 });

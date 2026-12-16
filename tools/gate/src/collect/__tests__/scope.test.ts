@@ -26,15 +26,15 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
 
   const BOOK = "arch/v3/interfaces.md";
   it.each([
-    ["no record", (repo: ReturnType<typeof make>): [string, string] => {
+    ["no record", [BOOK, "src/f.ts"], (repo: ReturnType<typeof make>): [string, string] => {
       const b = repo.commit({ "base.txt": "b\n", [BOOK]: "base\n" });
       return [b, repo.commit({ [BOOK]: "changed\n", "src/f.ts": "x\n" })];
     }],
-    ["a malformed record", (repo: ReturnType<typeof make>): [string, string] => {
+    ["a malformed record", [BOOK, RECORD], (repo: ReturnType<typeof make>): [string, string] => {
       const b = repo.commit({ "base.txt": "b\n", [BOOK]: "base\n" });
       return [b, repo.commit({ [RECORD]: "{", [BOOK]: "changed\n" })];
     }],
-  ])("writes facts.json only for a head with %s, and makes no git call of the scope; a head with a well-formed record then gets both", (_name, build) => {
+  ])("writes facts.json only for a head with %s, including the net diff without computing scope size; a head with a well-formed record then gets both", (_name, expected, build) => {
     const repo = make();
     const [b, h] = build(repo);
     const calls: string[][] = [];
@@ -43,8 +43,10 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
     expect(a.code).toBe(0);
     expect(readdirSync(a.dest)).toEqual(["facts.json"]);
     expect(calls.filter(args("--numstat"))).toEqual([]);
-    expect(calls.filter(args("--name-only")).length).toBe(1);
-    expect(calls.filter(args("--raw")).length).toBe(1);
+    const paths = [...expected].sort();
+    expect(written(a)).toMatchObject({ netDiff: paths.map((path) => ({ path, mode: "100644" })) });
+    expect(calls.filter(args("--name-only")).length).toBe(2);
+    expect(calls.filter(args("--raw")).length).toBe(2);
     expect(calls.flat().filter((x) => x === BOOK)).toEqual([]);
     const h2 = repo.commit({ [RECORD]: recordFile() });
     const again = attempt(repo, b, h2, { out: path.join(repo.outs, "again") });
@@ -146,7 +148,7 @@ describe("reviewerLines (brief S0-2b3b, 4.2)", () => {
     const c2 = repo.commit({ [RECORD]: recordFile(), "src/b.ts": "b\n" });
     const c3 = repo.commit({ [RECORD]: recordFile({ rounds: rounds(c1, c2) }) });
     const a = attempt(repo, b, c3);
-    const f = fake({ "facts.json": readFileSync(path.join(a.dest, "facts.json"), "utf8"), "bindings.yaml": STANDARD_BINDINGS });
+    const f = fake({ ...baseFiles(), "facts.json": readFileSync(path.join(a.dest, "facts.json"), "utf8"), "bindings.yaml": STANDARD_BINDINGS });
     main(["review-record", "facts.json"], f.io);
     return { a, lines: f.out.filter((l) => l.startsWith("full-round ")).length };
   };

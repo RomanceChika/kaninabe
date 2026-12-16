@@ -54,7 +54,7 @@ const scoped = (command: FindingCommand, file: string | undefined, io: Io): Step
 
 /** The standard output may be closed: a line that cannot be written changes nothing, and the next one is still tried. */
 const quiet = (io: Io): Io => ({
-  read: (file) => io.read(file),
+  read: (file, strictUtf8) => io.read(file, strictUtf8),
   out: (line) => {
     try {
       io.out(line);

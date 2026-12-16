@@ -22,7 +22,7 @@ decisions: [ADR-0026]
 - `shared` には `pattern`、`feature` には `why_independent` を書く。`visibility` は `public`・`library`・`internal` から選ぶ。 [出典: `arch/v3/module-tree-check.py`] [検査: arch/v3/module-tree-check.py]
 - `adapter-<名>` は `packages/adapters/<名>` に置き、`group` は `adapter`、`side` は `driven` とする。`host-<名>` は `packages/hosts/<名>` に置き、`host`、`driving` とする。どちらにも `pattern` を書く。 [出典: DECIDED (v3 design, R97)、`module-tree.json`] [検査: arch/v3/module-tree-check.py]
 - 新しい module 名・unit 名と、手で書く実装と test の file の語幹は、英小文字で始め、英小文字と数字の語を `-` でつなぐ。入口と表のように名前が決まっている file は、その名前を使う。 [出典: NEW DECISION] [未検査: known-gaps]
-- unit を足すときは、親の `units` と `unitImports` の親の下に同じ名を載せる。兄弟を読まない行も空の配列で持つ。層を持つ `spec` と `rules` の unit 名には層の名を使う。 [出典: DECIDED (v3 design, R90)、DECIDED (v3 design, R92)、`module-tree.json`] [検査: arch/v3/module-tree-check.py]
+- unit を足すときは、親の `units` と `unitImports` の親の下に同じ名を載せる。兄弟を読まない行も空の配列で持つ。`spec`・`rules`・`lower` の unit は、さらに `unitLayer` に層を 1 つ、または `joinUnits` に層を 2 つ以上、載せる(どちらにも無いと `module-tree-check.py` が赤になる)。層を持つ `spec` と `rules` の unit 名には層の名を使う。 [出典: DECIDED (v3 design, R90)、DECIDED (v3 design, R92)、`module-tree.json`、`arch/v3/module-tree-check.py`] [検査: arch/v3/module-tree-check.py]
 - 依存は [ARCH-0003](../../../architecture/system/common/ARCH-0003-kaninabe-repository-structure.md) の「依存方向」で決め、`imports` に module 名を書く。unit ごとの禁止と library unit の許しも同じ表で絞る。 [出典: `interfaces.md` K4・K4b] [検査: import-not-in-table] [検査: unit-ban] [検査: library-unit-import]
 
 ### file の分け方

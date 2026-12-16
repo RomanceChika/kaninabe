@@ -19,7 +19,7 @@ decisions: [ADR-0026]
 - module と道具の test は `__tests__/` 以下の `<名>.test.ts` に置く。unit の test はその `src/<unit>/__tests__/` に置いて、変更する unit を path から引けるようにする。 [出典: `vitest.v3.config.mts`、`tools/shared/src/path-class.ts`] [未検査: known-gaps]
 - 文書・script・関門のつなぎを調べる test は `tests/<対象>/<名>.test.mjs` に置く。 [出典: ARCH-0002、根の `package.json` の `test:bin`] [未検査: known-gaps]
 - module の test が実装から import するのは公開した入口だけにする。入力を作る関数と fixture は自分の test の下に持つ。別の module の fixture は借りない。個々の部品の test に全体を組み立てる `cli/registry` を持ち込まない。 [出典: DECIDED (v3 design, P6)、`interfaces.md` K4、NEW DECISION] [未検査: known-gaps]
-- test が 1 件でも skip された回は不合格にする。 [出典: DECIDED (v3 design, 「skipped tests are red」)] [未検査: known-gaps]
+- test が 1 件でも skip された回は不合格にする。 [出典: DECIDED (v3 design, stoppers.md の行「skipped tests are red」)] [未検査: known-gaps]
 
 ### 何をどこで確かめるか
 
@@ -37,7 +37,7 @@ decisions: [ADR-0026]
 
 ## 検証方法
 
-- `npm run v3:test` で `tools/` と module の木の test を回す。coverage は、いま `tools/**/*.ts` から `**/__tests__/**` を除いた全体で、行・分岐・関数・文をそれぞれ 100% とする。設計は全 v3 module に 100% を求める(R114)ので、`compiler/`・`packages/`・`conformance/` の分は設定に入っておらず、その差は known-gaps に載せる。 [出典: `vitest.v3.config.mts`、`tools/quiet/src/rows.table.ts`] [検査: tools/quiet/src/__tests__/rows.test.ts] [未検査: known-gaps]
+- `npm run v3:test` で `tools/` と module の木の test を回す。coverage は、いま `tools/**/*.ts` から `**/__tests__/**` を除いた全体で、行・分岐・関数・文をそれぞれ 100% とする。設計は全 v3 module に 100% を求めるので、`compiler/`・`packages/`・`conformance/` の分は設定に入っておらず、その差は known-gaps に載せる。 [出典: DECIDED (v3 design, R114)、`vitest.v3.config.mts`、`tools/quiet/src/rows.table.ts`] [検査: tools/quiet/src/__tests__/rows.test.ts] [未検査: known-gaps]
 - `tools/checks.table.ts` の各行は、赤になる例で当該の id と path が出て、対の例ではその id が出ないことを確かめる。 [出典: `tools/checks.table.ts`] [検査: tools/arch/src/__tests__/check.test.ts]
 - `npm run test:bin` で文書などの test を回す。review では約束と入力の組を読み、実装を同じように間違えても通る期待値になっていないかを見る。 [出典: ARCH-0002、PRIN-0006、根の `package.json`] [未検査: known-gaps]
 

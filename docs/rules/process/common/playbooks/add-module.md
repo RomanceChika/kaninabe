@@ -28,7 +28,7 @@ steps:
       - "module か unit の数を固定している既存の test(`tools/arch/src/__tests__/sync.test.ts` など)が、足したあとの数と合わなくなり、その test は brief の範囲に無い(known-gaps の項目)。"
   - id: declare
     by: "implementer"
-    do: "module-structure.md の「名前と表の行」で、module なら自分の行を、unit なら親の行と unit の表を整える。すでにある行は使う。ARCH-0003 の「依存方向」と照らす。"
+    do: "module-structure.md の「名前と表の行」で、module なら自分の行を、unit なら親の行と unit の表(`units`・`unitImports`、`spec`・`rules`・`lower` の unit は `unitLayer` か `joinUnits` も)を整える。すでにある行は使う。ARCH-0003 の「依存方向」と照らす。"
     done_when:
       - command: "python3 arch/v3/module-tree-check.py"
         expect: "exit 0。表の中に食い違いが無い。"

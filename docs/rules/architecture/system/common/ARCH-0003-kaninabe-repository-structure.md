@@ -82,7 +82,8 @@ decisions: [ADR-0026]
 | `compiler/lower` | `src/<unit>/` | 解決済みの仕様から計画を作る。計画の型は `compiler/plan` が持つ | [出典: `interfaces.md` §9・§11] [未検査: known-gaps] |
 | `compiler/emit`、`compiler/targets` | `src/<unit>/` | 共通の書き出しは前者、実行先に固有の書き出しと検査は後者に置く | [出典: `interfaces.md` §19] [未検査: known-gaps] |
 | `compiler/pipeline`、`compiler/cli` | `src/` | 段の実行は `pipeline`、行を集めて組み立てるのは `cli/registry`、入出力の実装は `cli/node` に集める | [出典: DECIDED (v3 design, P5)、`interfaces.md` §20・§21] [未検査: known-gaps] |
-| `packages/` | `contract/src/`、`runtime/src/`、`hosts/*/src/`、`adapters/*/src/`、`testkit/src/`、`lint-config/src/` | 約束の型は contract、計画の解釈と実行は runtime、外からの呼び出しは host、外への呼び出しは adapter、test の共通部品は testkit、lint の設定は lint-config が持つ。`conformance/` は根に `src/` と `reference/src/` を持つ。v3.0 に UI 専用の package は置かない | [出典: DECIDED (v3 design, P10)、`interfaces.md` §22・§23・§27(14)、DECIDED (v3 design, R37)] [未検査: known-gaps] |
+| `packages/` | `contract/src/`、`runtime/src/`、`hosts/*/src/`、`adapters/*/src/`、`testkit/src/`、`lint-config/src/` | 約束の型は contract、計画の解釈と実行は runtime、外からの呼び出しは host、外への呼び出しは adapter、test の共通部品は testkit、lint の設定は lint-config が持つ。v3.0 に UI 専用の package は置かない | [出典: DECIDED (v3 design, P10)、`module-tree.json`、`interfaces.md` §4・§22・§23・§24・§27(14)、DECIDED (v3 design, R37)] [未検査: known-gaps] |
+| `conformance/` | `src/`、`reference/src/` | 照合の suite は根の `src/`、参照実装は `reference/src/` に置く | [出典: `module-tree.json`、`interfaces.md` §25] [未検査: known-gaps] |
 | `tools/` | `<program>/src/` | PR の判定は `gate`、木の検査は `arch`、作業の計測は `metrics`、検査の実行と結果の要約は `quiet` に置く | [出典: `tools/README.md`] [未検査: known-gaps] |
 
 ---
@@ -104,7 +105,7 @@ decisions: [ADR-0026]
 - 親に許された依存からも `unitBans` の分を除く。 [出典: `module-tree.json`] [検査: unit-ban]
 - library unit の外への依存は `libraryUnitImports` に絞る。 [出典: `module-tree.json`] [検査: library-unit-import]
 - `tools/` は木の module を import しない。 [出典: `tools/arch/src/edges.ts`] [検査: tools-import-module]
-- import を調べる検査は、文字列の literal で書かれた import だけを見る。変数で組んだ `import()` の指定は見ない(`require` は literal でなくても赤にする)。 [出典: `tools/arch/src/imports.ts`] [未検査: known-gaps]
+- import を調べる検査は、文字列の literal で書かれた import だけを見る。変数で組んだ `import()` の指定は見ない。 [出典: `tools/arch/src/imports.ts`] [未検査: known-gaps]
 - `contract` はほかの package に依存させない。製品で動く code から `testkit` と開発の道具を呼ばない。 [出典: DECIDED (v3 design, P9)、`interfaces.md` §24・§26] [未検査: known-gaps]
 
 ### 入出力(境界面)

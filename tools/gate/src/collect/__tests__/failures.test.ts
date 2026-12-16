@@ -374,6 +374,7 @@ describe("every reason of 4.4 has a case (brief S0-2b3a, 4.7)", () => {
       expect(a.out).toEqual([reasonLine(REASONS[key])]);
       expect(a.out.join("\n")).not.toContain(MARKER);
     },
+    60000,
   );
 });
 

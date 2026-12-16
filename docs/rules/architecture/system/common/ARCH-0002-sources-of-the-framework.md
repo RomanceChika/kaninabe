@@ -38,7 +38,7 @@ decisions: [ADR-0026]
 | 種類 | 定めること | 置き場 | 作ったものと突き合わせるもの |
 |---|---|---|---|
 | ルール文書 | 原則、構造、手順、文書の形 | `docs/rules/`。入口は `AGENTS.md` | 文書の test(`tests/rule-hierarchy/`・`tests/playbook-ledger/`・`tests/slot-ledger/`)と `npm run verify`。作業と成果がルールの意味に従っているかは、review |
-| module の interface | `compiler/`・`packages/`・`conformance/` の module と unit、そのあいだの import、module が外に出す型と関数 | `arch/v3/module-tree.json`・`arch/v3/interfaces.md` と、module ごとの `SPEC.md` | `arch check`(検査の一覧は `tools/checks.table.ts`)、`arch/v3/module-tree-check.py`、type check。型で表せない約束は、review |
+| module の interface | [ARCH-0003](./ARCH-0003-kaninabe-repository-structure.md) の木の module と unit、そのあいだの import、module が外に出す型と関数 | `arch/v3/module-tree.json`・`arch/v3/interfaces.md` と、module ごとの `SPEC.md` | `arch check`(検査の一覧は `tools/checks.table.ts`)、`arch/v3/module-tree-check.py`、type check。型で表せない約束は、review |
 | tool の interface | tool の command、引数、起動される場面 | tool ごとの typed な定義。`tools/` の下に置く | type check、`arch check`、program の test。定義の文が実物と合っているかは、review。tool の一覧は、定義から生成して `tools/README.md` に置く |
 | data の表 | program が読んで判定に使う値。役の割り当て、path の分類、許す名前の list、検査の行 | 表を読む program のそばか、根。`.yaml`・`.tsv`・`.json`・`.toml` の file と、`tools/` の下の TypeScript の表 | 表を読む program と、実物の表を読む test。TypeScript の表は type check も |
 | test | 入力と、期待する結果 | `__tests__/` と `tests/` の下の test の file と、test が読む fixture | test の実行。どの path が基準であるかは `basis-paths.tsv` が分ける |

@@ -66,6 +66,12 @@ cast-astraplan:
   implementer: "sonnet"
   reviewer_a: "opus"
   reviewer_b: "codex"
+cast-astra:
+  state: "active"
+  planner: "astra-cli"
+  implementer: "astra-cli"
+  reviewer_a: "opus"
+  reviewer_b: "codex"
 service-anthropic:
   guard_scan: "before"
   guard_words: "before"

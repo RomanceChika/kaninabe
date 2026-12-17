@@ -82,6 +82,22 @@
         "implementation-defect": 1
       },
       "commit": "afc2a63ede71747260c10d674b389e7d06e8481a"
+    },
+    {
+      "scope": "diff",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "eae7b60a05d1641891abebc5d3d59bd471928351",
+      "since": "afc2a63ede71747260c10d674b389e7d06e8481a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "eae7b60a05d1641891abebc5d3d59bd471928351",
+      "config": [
+        "tools/gate/ai-tool-config.tsv"
+      ]
     }
   ]
 }

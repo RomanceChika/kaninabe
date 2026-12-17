@@ -167,6 +167,19 @@
         ".claude/skills/add-operation/SKILL.md",
         ".claude/skills/add-screen/SKILL.md"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 3
+      },
+      "commit": "6a2d3a05c5c68c96e1cbf32aa6f3caa11cd79be2",
+      "config": [
+        ".claude/skills/add-operation/SKILL.md",
+        ".claude/skills/add-screen/SKILL.md"
+      ]
     }
   ]
 }

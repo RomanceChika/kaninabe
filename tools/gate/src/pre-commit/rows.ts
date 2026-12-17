@@ -40,7 +40,7 @@ export const ROWS: readonly Row[] = [
   { id: "tree", argv: ["python3", "arch/v3/module-tree-check.py"], when: ["arch/v3/**"] },
   { id: "arch", argv: ["npm", "run", "v3:arch"], when: [...CODE, ...OUTSIDE], headOnly: true },
   { id: "types", argv: ["npm", "run", "v3:typecheck"], when: CODE, headOnly: true },
-  { id: "verify", argv: ["npm", "run", "verify", "--", "--fail-on-unclassified"], when: [...DOCS, ...ROOT] },
+  { id: "verify", argv: ["npm", "run", "verify", "--", "--fail-on-unclassified"], when: [...DOCS, ...ROOT, ".claude/skills/**"] }, // the term scan of `verify` reads `.claude/skills` as prose
   { id: "workflows", argv: ["actionlint", "-no-color", "-shellcheck=", "-pyflakes="], when: [".github/**"] },
   {
     id: "workflow-table",

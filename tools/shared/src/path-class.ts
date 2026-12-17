@@ -63,9 +63,13 @@ const GATE_FILES = [
   "docs/known-gaps.md",
 ];
 
+/** The skills may be reduced to pointers to the playbooks (ST-75); the prefix keeps the bare folder and `.claude/skillsx/` frozen, like the glob `.claude/skills/**`. */
+const SKILLS = ".claude/skills/";
+
 const isStopper = (path: string, table: PathTable): boolean =>
   under(path, "tools") ||
   under(path, ".github") ||
+  path.startsWith(SKILLS) ||
   path === "architecture.json" ||
   table.allowRootFiles.includes(path) ||
   GATE_DIRS.some((dir) => under(path, dir)) ||

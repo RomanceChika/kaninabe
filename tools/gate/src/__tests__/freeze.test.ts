@@ -19,6 +19,12 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
   });
 
+  it("is silent on a skill and red on the rest of .claude/ and on the bare skills folder (brief ST-75)", () => {
+    expect(freeze(input({ kind: "stopper", paths: [".claude/skills/add-screen/SKILL.md", ".claude/skills/new-skill/references/a.md"] }), architecture)).toEqual([]);
+    const paths = [".claude/settings.json", ".claude/hooks/pre.sh", ".claude/commands/a.md", ".claude/agents/a.md", ".claude/skillsx/a.md", ".claude/skills"];
+    expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));
+  });
+
   it("is still red on the rest of scripts/, of tests/ and of docs/ (brief S0-2b4a, 4.1)", () => {
     const paths = ["scripts/push-gate.sh", "tests/bin/x", "docs/other.md"];
     expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));

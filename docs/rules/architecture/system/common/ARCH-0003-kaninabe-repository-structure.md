@@ -56,7 +56,7 @@ decisions: [ADR-0026]
 | `templates/` | 製品に写す workflow の雛形 | 凍結 | [出典: `basis-paths.tsv`] [未検査: known-gaps] |
 | `supabase/` | デモの migration と設定 | 凍結 | [出典: `product.md`、`README.md`] [未検査: known-gaps] |
 | `.github/` | workflow と PR の雛形 | 木全体 | [出典: `basis-paths.tsv`] [未検査: known-gaps] |
-| `.claude/` | 仕様を書く手順の移しが済むまでの補助 | 凍結 | [出典: `AGENTS.md`「スキル」] [未検査: known-gaps] |
+| `.claude/` | 仕様を書く手順の移しが済むまでの補助 | `skills/` だけ。settings・hook・command・agent などそれ以外は凍結 | [出典: `AGENTS.md`「スキル」、NEW DECISION(skill を playbook への pointer に縮めるため。PRIN-0012: 手順の正は playbook にあり、skill は playbook を指すだけにする)] [検査: tools/gate/src/__tests__/freeze.test.ts] [検査: tools/shared/src/__tests__/path-class.test.ts] [未検査: known-gaps] |
 | `legacy/` | 旧い検証器・生成器 | 凍結 | [出典: `README.md`、DECIDED (v3 design, R1)] [検査: tools/gate/src/__tests__/freeze.test.ts] [未検査: known-gaps] |
 | `framework/` | 旧い実行時の package と lint の設定 | 凍結 | [出典: `README.md`、DECIDED (v3 design, R1)] [検査: tools/gate/src/__tests__/freeze.test.ts] [未検査: known-gaps] |
 

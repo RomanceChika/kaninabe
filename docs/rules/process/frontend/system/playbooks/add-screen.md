@@ -37,7 +37,7 @@ steps:
             if (rc==1 && total>0 && errors==total) exit 0
             exit 1
           }')
-        expect: "exit 0。残ってよい error は S7(`route` と `page.tsx` の一致)・S8(`test_cases` の実装の実在)・S11(`smoke` のテストの実在)だけで、実装とテストを書くまで赤のままでよい。S9 を含むほかの error は生成前に解消する。S8 のうち、`spec_ids` が指す仕様が無いという種類は実装を待っても直らないので、判定の command は S8 を区別しないが、出力を読んで生成前に直す"
+        expect: "exit 0。残ってよい error は S7(`route` と `page.tsx` の一致)・S8(`test_cases` の実装の実在)・S11(`smoke` のテストの実在)だけで、実装とテストを書くまで赤のままでよい。S9 を含むほかの error は生成前に解消する。S8 のうち、`spec_ids` が指す仕様が無いという種類は実装を待っても直らないので、判定の command は S8 を区別しないが、この command は出力を表示しないので、生成の前に `npm run verify` を単独で回し、その error の行を読んで直す"
     stop_if:
       - "書けない形に当たった(DSL を広げる前に、dsl-extension-triage の手順に従う)"
   - id: unexposed
@@ -66,8 +66,8 @@ steps:
       - command: "npm run generate && npm run generate:check"
         expect: "exit 0。生成物が仕様と一致する"
       - command: |-
-          git diff --exit-code && untracked=$(git ls-files --others --exclude-standard) && test -z "$untracked" && git diff --cached --name-only | grep -Fqx "docs/specs/frontend/screens/{group}/{name}.md"
-        expect: "exit 0。この画面の仕様が stage され、生成物を含めて未 stage の差分と未追跡のファイルが無い。stage に入ってよい仕様は、この画面の仕様のほか、手順 spec が直す中心の画面と遷移元の仕様と新しい `chrome_spec`(`docs/specs/frontend/chrome/`)、手順 unexposed が直す `screens/README.md` である(それ以外の stage が無いことは、自己レビューで見る)"
+          git diff --exit-code && untracked=$(git ls-files --others --exclude-standard) && test -z "$untracked" && test -n "$SCREEN_SPEC" && git -c core.quotePath=false diff --cached --name-only --diff-filter=AM | grep -Fqx -- "$SCREEN_SPEC"
+        expect: "環境変数 `SCREEN_SPEC` に、この画面の仕様の実際の path(手順 spec で書いた `docs/specs/frontend/screens/<group>/<name>.md`。波括弧のまま入れない)を入れて回す。exit 0。この画面の仕様が stage され、生成物を含めて未 stage の差分と未追跡のファイルが無い。stage に入ってよい仕様は、この画面の仕様のほか、手順 spec が直す中心の画面と遷移元の仕様と新しい `chrome_spec`(`docs/specs/frontend/chrome/`)、手順 unexposed が直す `screens/README.md` である(それ以外の stage が無いことは、自己レビューで見る)"
   - id: implement
     by: "implementer"
     do: "frontend-file-layout.md と screen-spec-writing.md に従って実装する(置き場・名前・画面の関数の形・部品の決まりは前者、宣言との対応は後者が持つ)。"
@@ -111,7 +111,7 @@ steps:
         expect: "exit 0"
       - command: "(cd app && npm run typecheck && npm run lint && npm run test && npm run book:previews:check && npm run test:integration && npm run build)"
         expect: "exit 0"
-      - command: "git diff --exit-code && test -z \"$(git ls-files --others --exclude-standard)\""
+      - command: "git diff --exit-code && untracked=$(git ls-files --others --exclude-standard) && test -z \"$untracked\""
         expect: "exit 0。最後の生成(`generate`・`book:previews`)のあとで、変更を全部 stage し直してあり、未 stage の差分と未追跡のファイルが無い"
       - command: "(cd app && npm run test:e2e)"
         expect: "exit 0。この command を回すのは、この画面が `app/e2e/` のテスト(貫通のスモーク `smoke.spec.mts` と、screen-test.md が許す補強の 2 本)を足す・拡張するとき、またはそれらが通る画面と遷移に影響するときだけである。どれでもなければ回さない。この 1 本の command だけは条件つきで、条件に当たらないときは満たしたものとして扱い、すぐ下の report に「E2E 対象外」と書く"

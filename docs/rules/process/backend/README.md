@@ -20,7 +20,7 @@ scope: backend
 | [system/standards/](./system/standards/README.md) | コードのルール・基準。配下に `conventions/` と `layers/` を持つ | `conventions/` はこのリポジトリで最も厚い領域。`layers/` は骨格 |
 | [system/playbooks/](./system/playbooks/README.md) | コードを書く手順 | 骨格のみ(README と template だけ) |
 
-**手順の箱が空である**のは事実として書いておく。実運用の実装手順は `.claude/skills/{add-operation,add-query,add-screen}/SKILL.md` が担っており、それらは**手順の索引であって正典ではない**。内容の正はこの 4 箱と architecture 側にあり、食い違ったらこちらが正である。
+**手順の箱が空である**のは事実として書いておく。実運用の実装手順は `.claude/skills/{add-operation,add-query}/SKILL.md` が担っており、それらは**手順の索引であって正典ではない**。内容の正はこの 4 箱と architecture 側にあり、食い違ったらこちらが正である。
 
 ## テンプレート（template_policy）
 

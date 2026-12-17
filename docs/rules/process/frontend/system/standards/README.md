@@ -21,7 +21,7 @@ norms: [PRIN-0002, PRIN-0007]
 
 - **仕様書のルール** — [specification/standards/](../../specification/standards/README.md)(画面仕様の構造・命名の規約)
 - **テスト注釈(`@spec` / `@tc`)の正** — [action-spec-writing.md](../../../backend/specification/standards/action-spec-writing.md) の test_cases の節。仕様とテストの対応の書き方は backend 側に 1 つだけ置いてあり、frontend では持たない(PRIN-0007)
-- **アーキテクチャ** — [architecture/system/frontend/](../../../../architecture/system/frontend/README.md)。現在は README のみで、構成を定める ARCH は未整備である
+- **アーキテクチャ** — [architecture/system/frontend/](../../../../architecture/system/frontend/README.md)。構成は [ARCH-FE-0001](../../../../architecture/system/frontend/ARCH-FE-0001-frontend-structure.md) が定める
 
 ## 整備方針
 

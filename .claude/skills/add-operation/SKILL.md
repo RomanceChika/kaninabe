@@ -89,8 +89,8 @@ npm run verify
 |-----------|--------------------|---------|
 | **A2** | `app/src/app/_actions/{aggregate}/{event}.ts`（実装の木に置かれる Server Action の実在。パスは `handles` から機械的に決まる） | ⑤ |
 | **A6** | `test_cases[].implementation` が指すテストファイル（+ その中の `@tc` とテスト名の一致） | ⑦ |
-| **S7** | `screen_spec` の `route` に対応する `page.tsx` / `proxy.ts` の `matcher`（画面を足したときだけ） | `/add-screen` の④ |
-| **S8** | 画面の `test_cases[].implementation`（同上） | `/add-screen` の⑤ |
+| **S7** | `screen_spec` の `route` に対応する `page.tsx` / `proxy.ts` の `matcher`（画面を足したときだけ） | playbook `add-screen` の段 implement |
+| **S8** | 画面の `test_cases[].implementation`（同上） | playbook `add-screen` の段 screen-test |
 
 **①②で消せるものを消し切ったら③へ進む**（残りは実装が埋める）。最終的にエラー0にするのは⑧である（警告は既存分が残っている）。
 

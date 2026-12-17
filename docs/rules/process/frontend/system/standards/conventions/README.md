@@ -17,6 +17,7 @@ scope: frontend
 
 | 文書 | 何を定めるか |
 |------|------------|
+| [frontend-file-layout.md](./frontend-file-layout.md) | UI 側のファイル配置と命名。どの種類のファイルをどこに置くか・名前・画面の関数の形・部品の決まり・テスト 3 種の線。ARCH-FE-0001 の構造を、選ばずに置ける粒度にする |
 | [screen-test.md](./screen-test.md) | 画面テスト(screenTest)。ブラウザも jsdom も使わず **RSC を関数として直接呼び出す**方式。**E2E スモーク(1 本)の規約もこの文書の「E2E スモーク」の節にある** |
 | [action-runner.md](./action-runner.md) | Server Action を実行するクライアント部品の共通実行器(`useActionRunner` / `ActionButton` / `ActionForm`)。送信・pending・拒否の表示・成功後の遷移を 1 箇所に固定し、`src/app/**` から Server Action を直接呼ぶことを禁じる(S4) |
 | [navigation.md](./navigation.md) | 遷移(ナビゲーションのリンク)の表示条件 = 行き先の画面の入場条件。共通部品 `NavLink`(`@/components/nav-link`)が生成物 `navigation-visibility.ts` と券(`SessionProfile`)を掛け合わせて出し分け、`href` の文字列リテラル直書きを禁じる(U10) |

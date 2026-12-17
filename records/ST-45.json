@@ -246,6 +246,53 @@
         "docs/rules/process/common/playbooks/review.md",
         "docs/rules/process/common/standards/push-and-merge.md"
       ]
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "75156f8a0459a851f22eff72f1e843a9511342602e5929ef061526eaa0452157",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/134#issuecomment-7796849663"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "a72002ada94a66df94e1afb8a04a5f7111bf8ebfb42e2bb96ebc3f9be598b196"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "629f245dce4dc7ece32487cf8527110bfbf09cc3aa8af932fe99139f5e57feeb"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "629f245dce4dc7ece32487cf8527110bfbf09cc3aa8af932fe99139f5e57feeb"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "22045b1bb13f217b37676dd3c1fd1041ffda6b28",
+      "config": [
+        "AGENTS.md",
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/pr-to-merge.md",
+        "docs/rules/process/common/playbooks/review.md",
+        "docs/rules/process/common/standards/push-and-merge.md"
+      ]
     }
   ]
 }

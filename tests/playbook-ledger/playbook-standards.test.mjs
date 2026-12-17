@@ -26,7 +26,7 @@ const COMMON_PB = 'docs/rules/process/common/playbooks/';
 const PROSE = ['domain-spec-change.md', 'dsl-extension-triage.md', 'human-review-guide.md', 'system-spec-route.md'].map((n) => SPEC_PB + n);
 /** Structured playbooks that name no standard document, because their rules sit in development-flow.md until it is split.
  *  An entry goes when the playbook names a standard document. */
-const PENDING_PLAYBOOKS = ['defective-release-cleanup.md', 'move-pin.md', 'no-procedure.md', 'review.md'].map((n) => COMMON_PB + n);
+const PENDING_PLAYBOOKS = ['move-pin.md', 'no-procedure.md'].map((n) => COMMON_PB + n);
 /** Standards that link to dsl-extension-triage.md, which still holds rules they rely on. An entry goes when the standard
  *  no longer links to that playbook. */
 const TRIAGE = SPEC_PB + 'dsl-extension-triage.md';

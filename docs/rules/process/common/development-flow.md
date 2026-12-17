@@ -67,7 +67,8 @@ CI の起動は 2 種類のリポジトリで違う。framework は push のた�
 
 ## 関連ドキュメント
 
-- [AGENTS.md](../../../../AGENTS.md) — review の頼み方と、review の役の決まり
+- [AGENTS.md](../../../../AGENTS.md) — review の役の決まり(節 `Review guidelines`)
+- [push-and-merge.md](./standards/push-and-merge.md) — review の頼み方と、review の答えの数え方
 - [known-gaps.md](../../../known-gaps.md) — いまの CI に欠けているもの
 - [playbook-ledger.md](./playbook-ledger.md) — 事態から従う playbook を引く台帳
 - [dependency-patch-policy.md](./tooling/standards/dependency-patch-policy.md) — 依存の脆弱性を直す期限

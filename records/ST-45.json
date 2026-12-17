@@ -293,6 +293,13 @@
         "docs/rules/process/common/playbooks/review.md",
         "docs/rules/process/common/standards/push-and-merge.md"
       ]
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "629f245dce4dc7ece32487cf8527110bfbf09cc3aa8af932fe99139f5e57feeb",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/134#issuecomment-7797426033"
     }
   ]
 }

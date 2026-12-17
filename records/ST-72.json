@@ -86,6 +86,15 @@
       "config": [
         "bindings.yaml"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "59228e3c618d74c626864a84f88a7a608905570c",
+      "config": [
+        "bindings.yaml"
+      ]
     }
   ]
 }

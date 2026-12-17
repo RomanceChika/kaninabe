@@ -96,6 +96,15 @@ const cases: readonly Case[] = [
   ["CLAUDE.md", "stopper"], // the tool's pointer file, a root file of freeze.allowRootFiles
   ["tests/playbook-ledger/playbook-ledger.test.mjs", "stopper"], // the document tests of the rule documents
   ["tests/rule-hierarchy/rule-hierarchy.test.mjs", "stopper"],
+  // the skills may be reduced to pointers to the playbooks (ST-75); the rest of .claude/ and the bare skills folder stay frozen
+  [".claude/skills/add-screen/SKILL.md", "stopper"],
+  [".claude/skills/new-skill/references/a.md", "stopper"],
+  [".claude/skills", "frozen"],
+  [".claude/skillsx/a.md", "frozen"],
+  [".claude/settings.json", "frozen"],
+  [".claude/hooks/pre.sh", "frozen"],
+  [".claude/commands/a.md", "frozen"],
+  [".claude/agents/a.md", "frozen"],
   ["scripts/check-review-record.sh", "frozen"],
   ["scripts/push-gate.sh", "frozen"],
   ["tests/bin/x", "frozen"],
@@ -147,12 +156,12 @@ describe("classify", () => {
 });
 
 describe("the two lists together (brief S0-2b4a, 4.1)", () => {
-  const maintained = /^(tests\/|\.githooks\/|scripts\/|docs\/|AGENTS\.md$|CLAUDE\.md$)/;
+  const maintained = /^(tests\/|\.githooks\/|scripts\/|docs\/|AGENTS\.md$|CLAUDE\.md$|\.claude\/skills\/)/;
   const covered = cases.filter(([path, cls]) => cls === "record" || (cls === "stopper" && maintained.test(path))).map(([path]) => path);
   const stopper: ScopeInput = { kind: "stopper", paths: covered, bookSections: [], changedLines: 0, reviewerLines: 2, sizeClass: "normal", released: [] };
 
   it("names a path of each new entry of the allow list and of the root files", () => {
-    expect(covered).toEqual(expect.arrayContaining(["records/S0-2b4a.json", ".githooks/pre-push", "scripts/check-workflows.mjs", "docs/known-gaps.md", "AGENTS.md", "CLAUDE.md", "tests/playbook-ledger/playbook-ledger.test.mjs", "tests/rule-hierarchy/rule-hierarchy.test.mjs"]));
+    expect(covered).toEqual(expect.arrayContaining(["records/S0-2b4a.json", ".githooks/pre-push", "scripts/check-workflows.mjs", "docs/known-gaps.md", "AGENTS.md", "CLAUDE.md", "tests/playbook-ledger/playbook-ledger.test.mjs", "tests/rule-hierarchy/rule-hierarchy.test.mjs", ".claude/skills/add-screen/SKILL.md"]));
   });
 
   it("earns no frozen-path from gate freeze with the real architecture for any path that is a record or a maintained stopper", () => {

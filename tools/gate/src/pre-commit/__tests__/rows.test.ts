@@ -58,6 +58,8 @@ describe("the table of the commit hook (ST-40, 4.2)", () => {
     ["AGENTS.md", ["frozen", "documents", "verify"]],
     ["tools/gate/src/a.ts", ["frozen", "documents", "arch", "types"]],
     ["labs/x/y.ts", ["frozen", "documents"]],
+    [".claude/skills/add-screen/SKILL.md", ["frozen", "documents", "verify"]],
+    [".claude/skills/new-skill/references/a.md", ["frozen", "documents", "verify"]],
   ])("%s selects %j", (path, ids) => {
     expect(chosen(path)).toEqual(ids);
   });
@@ -66,6 +68,11 @@ describe("the table of the commit hook (ST-40, 4.2)", () => {
     const keys = Object.keys((readRootJson("package.json") as { scripts: Record<string, string> }).scripts);
     for (const row of outside.filter((r) => !keys.includes(r.name))) expect(chosen(row.name), row.name).toContain("arch");
     for (const path of ["scripts/x.sh", ".githooks/x", "bin/x.mjs", "tools/x/src/a.ts", "package.json"]) expect(chosen(path), path).toContain("arch");
+  });
+
+  it("no glob of a conditional row or of NONE matches .claude/settings.json or the bare skills folder (ST-75)", () => {
+    const all = [...ROWS.filter((row) => row.when !== "always").flatMap(globs), ...NONE];
+    for (const path of [".claude/settings.json", ".claude/skills", ".claude/skillsx/a.md"]) expect(all.filter((g) => globMatches(g, path)), path).toEqual([]);
   });
 
   it("the globs of NONE select no row besides the two that always run", () => {

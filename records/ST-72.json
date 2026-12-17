@@ -95,6 +95,23 @@
       "config": [
         "bindings.yaml"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "59228e3c618d74c626864a84f88a7a608905570c",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/150#issuecomment-7800820832",
+      "config": [
+        "bindings.yaml"
+      ]
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "59228e3c618d74c626864a84f88a7a608905570c",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/150#issuecomment-7800822918"
     }
   ]
 }

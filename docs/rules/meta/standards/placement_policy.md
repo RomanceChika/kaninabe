@@ -104,7 +104,7 @@ A15 / A19 を全体の阻害にしなかったのは、判定の大半(接地・
 |---|---|
 | `directory_guide` | 各ディレクトリの `README.md` |
 | `principle` | `docs/rules/principles/{common\|backend\|frontend}/` |
-| `architecture` | `docs/rules/architecture/system/{scope}/` または `docs/rules/architecture/specification/{scope}/` |
+| `architecture` | `docs/rules/architecture/system/{scope}/`、`docs/rules/architecture/specification/{scope}/`、または `docs/rules/architecture/tooling/common/` |
 | `process` | `docs/rules/process/{scope}/` |
 | `decision` | `docs/rules/decisions/{scope}/` |
 | `meta` | `docs/rules/meta/standards/`(決まり・定義)または `docs/rules/meta/playbooks/`(ルール文書そのものを足す・直す・評価する手順) |
@@ -115,7 +115,7 @@ A15 / A19 を全体の阻害にしなかったのは、判定の大半(接地・
 
 **`docs/book/` は生成物の木であり、この節の対象ではない。** ハンドブックの全ページは `npm run generate` が書き、**表紙(`docs/book/index.html`)も含めて frontmatter を持たない** —— 生成器が id を持つと、その番号は生成器を使うどのリポジトリでも同じ番号になり、相手側の採番と衝突する(実測: 表紙に `DG-0039` / `norms: [PRIN-0006]` が固定で埋まっていた)。ハンドブックは M 群の走査ルート(rules / specs / knowledge)にも入っていない。
 
-**architecture の 2 分。** コードと実行系の構造は `system/`、仕様書を作るレベルの構造は `specification/` に置く。層ごとの詳細は `system/backend/layers/` に置く。
+**architecture の 3 分。** コードと実行系の構造は `system/`、仕様書を作るレベルの構造は `specification/`、開発を支えるツールコードの構造は `tooling/` に置く。tooling は system でも specification でもない第 3 の分類で(ツールは仕様書を入力に取りプロダクトの部品を出力する位置にいて、どちらの依存グラフにも属さない)、スコープは `common` だけである。層ごとの詳細は `system/backend/layers/` に置く。
 
 **process の箱。** backend / frontend ともに **4 箱**である —— `specification/standards` / `specification/playbooks` / `system/standards` / `system/playbooks`。`system/standards/` の配下には `conventions/` を置き、backend にはさらに `layers/` を置く(**frontend に `layers/` は無い**。層構造を持つのは backend 側だからである)。なお frontend の playbooks は現状テンプレートだけが置かれており README を持たない —— 実物が要るときに README ごと足す。
 

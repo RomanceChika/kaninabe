@@ -240,6 +240,19 @@
         ".claude/skills/add-operation/SKILL.md",
         ".claude/skills/add-screen/SKILL.md"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "commit": "c9c443e9ee929fa63bcbc741ffe66152a07c433f",
+      "config": [
+        ".claude/skills/add-operation/SKILL.md",
+        ".claude/skills/add-screen/SKILL.md"
+      ]
     }
   ]
 }

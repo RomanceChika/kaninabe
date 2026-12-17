@@ -23,7 +23,8 @@ AI の開発 tool を動かす設定と、手元や agent の中で自動で動�
 - list に載せるのは、次の 4 種類の path である。(a) AI の tool が読む指示と設定(入口の指示の file、tool ごとの設定の folder、tool が起動する server の設定)。(b) 人の確かめなしに動くもの(git の hook、workflow、package の lifecycle script を持つ file、package manager の設定、editor や container が開くときに動かす設定、git の filter、shell が folder に入るときに読む設定)と、hook や関門が読んで、確かめを弱めうる data(走査から外す list、secret の走査の設定と除外の list、submodule の宣言)。hook が呼ぶ code は、もとから code として review するので、list に載せない。(c) どの役をだれが取り、review をどう頼むかを決める file(`bindings.yaml`)。(d) この list 自身。
 - この repository にまだ無い tool の設定でも、その tool を使う見込みがあれば載せる(最初に足す PR が当たるように)。`bindings.yaml` に新しい service を足す PR は、その service が読む設定の path を、同じ PR か先の PR で list に足す。同じ PR で list に足した glob は、その PR の判定には効かない(下の「関門」)。その PR では、list 自身が list に当たるので、implementer は依頼に、足したか変えた glob に当たる、その PR の差分の path も名指し、reviewer はそれも code として読む。欄 `config` が持つのは、base の list に当たる path だけである(関門が比べる集まりは base の list で決まる)。
 - PR は、symbolic link と submodule(gitlink)を、どの path にも足さない(list に当たる path に限らない)。link の先や submodule の中身は、差分の path として見えず、list の外で変えられるからである。
-- list に当たる指示の file が、ほかの file を取り込む(`@path` などで読ませる)ときは、取り込む先の path も list に載せる。載っていない file を、指示として読ませない。
+- 指示の文書(file)を list に載せる基準は、次のとおりである。(i) agent が自動で取り込む(たとえば `@path`)。(ii) 文言を変えると、書かれた手順に従う agent が、commit・push・review・merge の関門の段(hook、required check、reviewer の clear、merge の条件)を、飛ばす・弱める・順を変えるおそれがある。(ii) には、そうした関門の規則を持つ文書と、その段を持つ playbook が入る(playbook が規則を standard に指すだけでも同じである。段を変えれば、agent が関門を飛ばすおそれがあるからである)。計画・brief・台帳、関門の段でない手順、skill や `AGENTS.md` のルーティング表からの link は、参照であり載せない。必読であることや、衝突したときの優先だけでは、文書は基準に当たらない。この基準は指示の文書だけに掛かり、上の 4 種類は、ほかの path についてそのまま残る。
+- 指示の file が、ほかの file を読んで従うよう言うだけなら、その file は取り込みでなく参照であり、(ii) に当たるときだけ載せる。この狭め方は意図したものである([known-gaps.md](../../../../known-gaps.md) の項目 78)。基準 (ii) に当たるのに載っていない文書の目録は、同じ file の項目 90 が持つ。
 
 ### review
 
@@ -47,7 +48,7 @@ AI の開発 tool を動かす設定と、手元や agent の中で自動で動�
 ## 検証方法
 
 - **機械で見ること:** 関門の `review-record` が、PR の差分のうち base の list に当たる path の集まりと、2 つの reviewer の、review された点に立つ `full` の round の欄 `config` を比べ、違えば赤にする。差分の path が head で symbolic link か gitlink なら赤にする。base の list が読めなければ止まる。どちらも pr-gate の run と、`npm run v3:test` の関門の test で確かめる。
-- **機械で見ないこと(review が読む):** reviewer が本当にその path を読んだか(記録は、答えを写して implementer が書く)。file の中身が安全か。list が、使っている AI の tool と自動で動く設定を漏れなく持っているか(新しい tool を使い始める PR と、`bindings.yaml` に service を足す PR で読む)。hook が呼ぶ code と、lockfile が変える依存の install script(list に載せない)。大文字と小文字を区別しない file system で、tool が別の綴りの path を読むこと(glob は区別する)。同じ PR で list に足した glob。指示の file が取り込む先が list に載っているか。`local-pass check`(この判定をしない)。review していない branch を checkout する前の読み。product の repository。
+- **機械で見ないこと(review が読む):** reviewer が本当にその path を読んだか(記録は、答えを写して implementer が書く)。file の中身が安全か。list が、使っている AI の tool と自動で動く設定を漏れなく持っているか(新しい tool を使い始める PR と、`bindings.yaml` に service を足す PR で読む)。hook が呼ぶ code と、lockfile が変える依存の install script(list に載せない)。大文字と小文字を区別しない file system で、tool が別の綴りの path を読むこと(glob は区別する)。同じ PR で list に足した glob。指示の文書が基準 (i) か (ii) に当たるのに list に載っていないか。参照に当たる文書を、agent が書かれたとおりに実行すること(関門の段を持たない playbook の `command:` の行など)。`local-pass check`(この判定をしない)。review していない branch を checkout する前の読み。product の repository。
 - これらの限りは [known-gaps.md](../../../../known-gaps.md) が持つ。
 
 ## 関連ドキュメント

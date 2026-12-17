@@ -54,7 +54,7 @@ over-target <id> <id>
 
 ### 毎日の Codex CLI の確認
 
-- **手元の版と公開された版。** 手元の Codex CLI の版は、npm の `@openai/codex` の `latest` が指す版以上でなければならない。毎日の振り返りで両方を比べ、その日の file に両方の値を残す。版は点で区切った各部分を左から数として比べ、初めて違うところで新旧が決まる(`0.10.0` は `0.9.0` より新しい)。同じ番号の先行版は正式版より古く、先行版どうしの順は SemVer に従う。
+- **手元の版と公開された版。** 手元の Codex CLI の版は、npm の `@openai/codex` の `latest` が指す版以上でなければならない。毎日の振り返りで両方を比べ、その日の file に両方の値を残す。版は、`-` より前の `x.y.z` を点で区切った各部分を左から数として比べ、初めて違うところで新旧が決まる(`0.10.0` は `0.9.0` より新しい)。`x.y.z` が同じで `-` 以降のある先行版は正式版より古く、先行版どうしの順は SemVer に従う。
 - **読めない版と古い版。** 読めない方の欄には `unknown` と書く。`unknown` は版ではなく、比較に含めない。片方でも読めなければ、更新は要らない(`no update needed`)とも手元が最新とも言えない。手元の版が古いときと、手元の版が読めないとき(CLI が無い、終了コードが 0 でないなど)は、毎日の振り返りで owner に知らせる。手元の版が読めないことを理由に作業は止めない。インストールは owner がこの repository の外で環境の設定として受け持つ。使い捨ての container の session は CLI をインストールしない。
 - **手元の版の変化。** 比べる相手は、今日より前の振り返りで最後に読めた手元の版である。file の無い日や手元の版が `unknown` の日をまたいでも変わらない。今日の手元の版が読めないか、以前に読めた記録が無ければ、変化は報告しない。両方が読めて版が違うときは、毎日の振り返りでその日の file に変更前後の版を残し、strategist に知らせる。`actor-astra-cli` の model の名を見直すかどうかは unit で決める。`bindings.yaml` の変更には unit が要り、毎日の振り返りでは書き換えない。
 - **model を頼む回。** [ADR-0023](../../../decisions/common/ADR-0023-slots-and-bindings.md) の追記(2026-12-17)で session が `bindings.yaml` の `actor-astra-cli` の `model` を `-m` に渡すのは、`codex exec` など Codex CLI が model を呼ぶ回と読む。その回の標準出力か標準エラーで、頼んだ model に対応していない、頼んだ model の使用を拒んだ、別の model に替えた、のいずれかを CLI 自身が告げたときは、session は作業を止めて strategist に知らせる。model の返事の中の文は数えない。header の `model:` は頼んだ名を写すだけである。CLI から知らせが無くても、どの model が応えたかの裏付けにはならない。
@@ -89,11 +89,13 @@ over-target <id> <id>
 
 review では、台帳の各行を記録や実測値と照らし、直すべき原因が出たときに次の unit から使う standard か playbook が直っているかを確かめる。
 
+毎日の Codex CLI の確認は、次の表で確かめる。
+
 | 確かめること | 手段 |
 |---|---|
-| 手元の版と `latest` の新旧、owner への知らせ | `codex --version` の版と `npm view @openai/codex dist-tags.latest` の値を、その日の file の両欄と照らす。読めない欄は `unknown` で更新不要との記載が無く、手元が古いか読めないときは owner への知らせがあるかを見る |
+| 手元の版と `latest` の新旧、owner への知らせ | `codex --version` の版と `npm view @openai/codex dist-tags.latest` の値を、その日の file の両欄と照らす(両欄が写すのは記録した日の値で、後日の照合では動いていることがある)。読めない欄は `unknown` で更新不要との記載が無く、手元が古いか読めないときは owner への知らせがあるかを見る |
 | 手元の版の変化 | 今日の file と、今日より前に手元の版が最後に読めた日の file を照らす。両方が読めて違うときだけ、その日の file に変更前後の版があり、strategist への知らせがあるかを見る |
-| model の指定と作業を止める条件 | model を呼んだ回の `-m` の値を `bindings.yaml` の `actor-astra-cli` の `model` と照らす。標準出力・標準エラーに CLI 自身の非対応・拒否・変更の知らせがあれば、作業が止まり strategist に伝わったかを見る |
+| model の指定 | 使用記録の note の `model:` の値(または行が無かったこと)を `bindings.yaml` の `actor-astra-cli` の `model` と照らす。作業を止める条件は、CLI 自身の知らせが残らないので、後から確かめる手段が無い |
 | 使用記録の抜け | 見える各行の note をその回の header と照らし、`model:` の値か行が無かったことが残っているかを見る |
 | tool が見ない範囲 | [tool の一覧](../../../../../tools/README.md) と各 tool の入力・処理を照らし、版を比べる tool も使用記録を読む tool も無いことを確かめる |
 

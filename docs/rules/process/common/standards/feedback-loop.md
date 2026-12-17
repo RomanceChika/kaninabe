@@ -2,16 +2,18 @@
 doc_type: process
 scope: common
 norms: [PRIN-0012, PRIN-0013]
+decisions: [ADR-0023]
 ---
 
-# unit ごとの振り返り
+# unit ごとの振り返りと毎日の Codex CLI の確認
 
-unit ごとに何を測り、指摘の原因を次の unit の決まりや手順にどう反映するかを定める。
+unit ごとに何を測り、指摘の原因を次の unit の決まりや手順にどう反映するかと、毎日の振り返りで Codex CLI の版と使用記録の何を確かめるかを定める。
 
 ## 目的・スコープ
 
 - 同じ原因で brief の書き直しや review の往復が続くのを防ぎ、実測に基づいて unit の大きさと日程を決める。
-- framework の unit を対象とする。Stage 0 で仕組みを作る unit は測るだけで、目標を当てはめない。
+- unit ごとの振り返りは framework の unit を対象とする。Stage 0 で仕組みを作る unit は測るだけで、目標を当てはめない。
+- Codex CLI の版の遅れや変化と、頼んだ model の記録の抜けを見つける。確認は「次の unit に反映すること」にある毎日の振り返りに含める。振り返る人も、記録を置く場所も変えない。
 
 ## ルール
 
@@ -50,6 +52,14 @@ over-target <id> <id>
 - strategist は、plan-units の `list` の前に `node tools/metrics/src/cli.ts` の出力を読む。PR を 10 本 merge するごとに、unit の大きさ・数・日付を測り直す。
 - 毎日の振り返りと月曜日の週報では、どちらも `metrics` の出力と台帳を読む。
 
+### 毎日の Codex CLI の確認
+
+- **手元の版と公開された版。** 手元の Codex CLI の版は、npm の `@openai/codex` の `latest` が指す版以上でなければならない。毎日の振り返りで両方を比べ、その日の file に両方の値を残す。版は、`-` より前の `x.y.z` を点で区切った各部分を左から数として比べ、初めて違うところで新旧が決まる(`0.10.0` は `0.9.0` より新しい)。`x.y.z` が同じで `-` 以降のある先行版は正式版より古く、先行版どうしの順は SemVer に従う。
+- **読めない版と古い版。** 読めない方の欄には `unknown` と書く。`unknown` は版ではなく、比較に含めない。片方でも読めなければ、更新は要らない(`no update needed`)とも手元が最新とも言えない。手元の版が古いときと、手元の版が読めないとき(CLI が無い、終了コードが 0 でないなど)は、毎日の振り返りで owner に知らせる。手元の版が読めないことを理由に作業は止めない。インストールは owner がこの repository の外で環境の設定として受け持つ。使い捨ての container の session は CLI をインストールしない。
+- **手元の版の変化。** 比べる相手は、今日より前の振り返りで最後に読めた手元の版である。file の無い日や手元の版が `unknown` の日をまたいでも変わらない。今日の手元の版が読めないか、以前に読めた記録が無ければ、変化は報告しない。両方が読めて版が違うときは、毎日の振り返りでその日の file に変更前後の版を残し、strategist に知らせる。`actor-astra-cli` の model の名を見直すかどうかは unit で決める。`bindings.yaml` の変更には unit が要り、毎日の振り返りでは書き換えない。
+- **model を頼む回。** [ADR-0023](../../../decisions/common/ADR-0023-slots-and-bindings.md) の追記(2026-12-17)で session が `bindings.yaml` の `actor-astra-cli` の `model` を `-m` に渡すのは、`codex exec` など Codex CLI が model を呼ぶ回と読む。その回の標準出力か標準エラーで、頼んだ model に対応していない、頼んだ model の使用を拒んだ、別の model に替えた、のいずれかを CLI 自身が告げたときは、session は作業を止めて strategist に知らせる。model の返事の中の文は数えない。header の `model:` は頼んだ名を写すだけである。CLI から知らせが無くても、どの model が応えたかの裏付けにはならない。
+- **使用記録。** model を呼ぶ回ごとに、session がその回の使用記録の note に残すのは、同じ追記が定める header の `model:` の値か、その行が無かったことである。毎日の振り返りでは、使用記録の見える行にこの記載の抜けが無いかを確かめる。行そのものが無い回は見えない。版を比べる tool も、使用記録を読む tool も無い。
+
 ## 検証方法
 
 `node tools/metrics/src/cli.ts` で全 unit を、`--unit <id>` を 1 回付けて指定した unit だけを確かめる。`--unit` を付けても最後の 2 行(`total causes` と `over-target`)は出し、その unit だけの合計にする。記録が 0 件なら `total causes none` と `over-target none` だけを出す。unit の行と最後の 2 行は標準出力に、止まるときの 1 行は標準エラーに出す。次の表で時刻は UTC とし、所要時間を出せない場合もエラーにせず、ほかの欄を出す。記録の `id` は file の名前の stem と同じでなければならず、`unit` を持つ記録の `unit` も同じでなければならない(違えば止まる)。`unit` を持たない記録は、stem を unit の id として読む。
@@ -78,6 +88,16 @@ over-target <id> <id>
 | `--unit ../x` のような値 | path を組まず、記録の id と照らす。記録が無いので `metrics: ` の行で終了コード 2 |
 
 review では、台帳の各行を記録や実測値と照らし、直すべき原因が出たときに次の unit から使う standard か playbook が直っているかを確かめる。
+
+毎日の Codex CLI の確認は、次の表で確かめる。
+
+| 確かめること | 手段 |
+|---|---|
+| 手元の版と `latest` の新旧、owner への知らせ | `codex --version` の版と `npm view @openai/codex dist-tags.latest` の値を、その日の file の両欄と照らす(両欄が写すのは記録した日の値で、後日の照合では動いていることがあるので、記録した日以外では欄の形(版の文字列か `unknown` か)と知らせの有無だけを見る)。読めない欄は `unknown` で更新不要との記載が無く、手元が古いか読めないときは owner への知らせがあるかを見る |
+| 手元の版の変化 | 今日の file と、今日より前に手元の版が最後に読めた日の file を照らす。両方が読めて違うときだけ、その日の file に変更前後の版があり、strategist への知らせがあるかを見る |
+| model の指定 | 使用記録の note に `model:` の値があれば `bindings.yaml` の `actor-astra-cli` の `model` (その回の session が参照した commit で読める `bindings.yaml` の値。後の unit で変わりうる)と照らす。その commit を裏付けられない回は「照らせない」とし、一致にも不一致にも数えない。行が無かったと書かれた回は照らせる名が無いので、そう書かれていることだけを見る。作業を止める条件は、CLI 自身の知らせが残らないので、後から確かめる手段が無い |
+| 使用記録の抜け | 見える各行の note をその回の header と照らし、`model:` の値か行が無かったことが残っているかを見る |
+| tool が見ない範囲 | [tool の一覧](../../../../../tools/README.md) と各 tool の入力・処理を照らし、版を比べる tool も使用記録を読む tool も無いことを確かめる |
 
 ## 関連ドキュメント
 

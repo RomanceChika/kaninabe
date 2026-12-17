@@ -98,6 +98,23 @@
       "config": [
         "tools/gate/ai-tool-config.tsv"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "47d26fd60e617c195329dbb37256546026a733e0",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/147#issuecomment-7795754446",
+      "config": [
+        "tools/gate/ai-tool-config.tsv"
+      ]
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "47d26fd60e617c195329dbb37256546026a733e0",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/147#issuecomment-7795756072"
     }
   ]
 }

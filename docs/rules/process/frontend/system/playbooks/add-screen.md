@@ -105,7 +105,7 @@ steps:
         expect: "exit 0。S11 の指摘が無く、S8 と S9 も通る"
   - id: all-checks
     by: "implementer"
-    do: "全検査を回す。frontend-file-layout.md の「わざと壊す観点」のうち対象がある項目だけを 1 つずつ壊し、対応する検査が赤になることを確かめて元に戻す。対象が無い項目は PR の本文に「対象なし」と書く。"
+    do: "全検査を回す。frontend-file-layout.md の「わざと壊す観点」のうち対象がある項目だけを 1 つずつ壊し、対応する検査が赤になることを確かめて元に戻す。対象が無い項目は、下の報告に「対象なし」と書く。"
     done_when:
       - command: "npm run verify -- --fail-on-unclassified && npm run generate && npm run generate:check && npm run typecheck:spec-tools && npm run test:spec-tools && npm run lint:spec-tools"
         expect: "exit 0"

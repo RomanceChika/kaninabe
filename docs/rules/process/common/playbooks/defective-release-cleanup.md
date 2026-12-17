@@ -14,7 +14,7 @@ read_first:
   - "docs/rules/process/common/development-flow.md の「framework: 規約と test が先、code があと」の「版を上げる PR の本文。」"
   - "docs/rules/process/common/development-flow.md の「framework: 規約と test が先、code があと」の「欠陥のある版の台帳。」"
   - "docs/rules/process/common/development-flow.md の「speed」"
-  - "AGENTS.md の「push の前の関門(public)」"
+  - "docs/rules/process/common/standards/push-and-merge.md の「push の前の関門(public)」"
   - ".github/workflows/tag.yml"
 steps:
   - id: keep-tags

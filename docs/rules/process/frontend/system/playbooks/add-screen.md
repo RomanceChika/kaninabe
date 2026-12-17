@@ -19,10 +19,10 @@ steps:
     by: "implementer"
     do: "画面が読むもの(`query_spec`)と起こす操作(`action_spec` と Server Action)が、宣言と実装の両方で既にあるかを確かめる。無いものがあれば、この画面より先に、台帳の「読み取り経路を 1 本足す」「ドメイン操作を 1 つ足す」の行の手順で足す。宣言の無い操作は `unexposed` に載せない。宣言済みで人間ロールが実行でき、まだどの画面からも起こせない操作だけを `screens/README.md` の `unexposed` に理由つきで載せる。"
     done_when:
-      - artifact: "report:{画面が読む `query_spec` の id と起こす操作の id、それぞれの仕様の path と、実装が既にあるか(無いものは足した手順の名前)}@pr-section"
+      - artifact: "report:{画面が読む `query_spec` の id と起こす操作の id、それぞれの仕様の path と、実装が既にあるか(無いものは足した手順の名前)}@{届けた先の全部。頼んだ者がいれば reply、PR があれば pr-section(PR の URL つき)、両方あれば reply,pr-section。どちらも無いときだけ final-output}"
   - id: spec
     by: "implementer"
-    do: "`docs/specs/frontend/screens/{group}/{name}.md` に `screen_spec` を、screen-spec-writing.md とテンプレートのとおりに書く(入場の関門・chrome・読むもの・操作・遷移・配置・排他・重ね表示・`states.requires`)。S9 に従い `test_cases` を 1 件以上宣言し、`requires_auth: true` なら入場の関門を確かめるケースの `covers` に `forbidden` を含める。E2E スモークが通る画面では、screen-spec-writing.md の smoke 節に従い、実装より先に `app/e2e/smoke.spec.mts::{テスト名}` を宣言する。中心の画面の `test_cases` に全画面の id を `spec_ids` として載せ、ほかの画面の `smoke` から同じテストを指す。画面の外に出す仕様(新しい共有のクローム)が要るときは `chrome_spec` を足す。"
+    do: "`docs/specs/frontend/screens/{group}/{name}.md` に `screen_spec` を、screen-spec-writing.md とテンプレートのとおりに書く(入場の関門・chrome・読むもの・操作・遷移・配置・排他・重ね表示・`states.requires`)。S9 に従い `test_cases` を 1 件以上宣言し、`requires_auth: true` なら入場の関門を確かめるケースの `covers` に `forbidden` を含める。E2E スモークが通る画面では、screen-spec-writing.md の smoke 節に従い、実装より先に `app/e2e/smoke.spec.mts::{テスト名}` を宣言する。中心の画面の `test_cases` に全画面の id を `spec_ids` として載せ、ほかの画面の `smoke` から同じテストを指す。画面の外に出す仕様(新しい共有のクローム)が要るときは `chrome_spec` を足す。既存の画面からこの画面へ入る遷移(遷移元の `navigations`)も、この段で直す。保存点(`usecase_spec`)を使うときは、`start` の画面からこの画面へ届くことも確かめる。"
     done_when:
       - command: |-
           (rc=0; out=$(npm run verify 2>&1) || rc=$?;
@@ -37,12 +37,12 @@ steps:
             if (rc==1 && total>0 && errors==total) exit 0
             exit 1
           }')
-        expect: "exit 0。残ってよい error は S7(`route` と `page.tsx` の一致)・S8(`test_cases` の実装の実在)・S11(`smoke` のテストの実在)だけで、実装とテストを書くまで赤のままでよい。S9 を含むほかの error は生成前に解消する"
+        expect: "exit 0。残ってよい error は S7(`route` と `page.tsx` の一致)・S8(`test_cases` の実装の実在)・S11(`smoke` のテストの実在)だけで、実装とテストを書くまで赤のままでよい。S9 を含むほかの error は生成前に解消する。S8 のうち、`spec_ids` が指す仕様が無いという種類は実装を待っても直らないので、判定の command は S8 を区別しないが、出力を読んで生成前に直す"
     stop_if:
       - "書けない形に当たった(DSL を広げる前に、dsl-extension-triage の手順に従う)"
   - id: unexposed
     by: "implementer"
-    do: "画面の `actions`(重ね表示を含む)に現れた操作を、製品の `docs/specs/frontend/screens/README.md` の `unexposed` から消す。まだ発火できない操作が残るときは、理由をそのまま書く。"
+    do: "画面の `actions`(重ね表示を含む)に現れた操作を、製品の `docs/specs/frontend/screens/README.md` の `unexposed` から消す。まだ発火できない操作が残るときは、理由をそのまま書く。画面の `platform_ops` に載せた操作が `unexposed_platform_ops` にあるときは、それも消す。"
     done_when:
       - command: |-
           (rc=0; out=$(npm run verify 2>&1) || rc=$?;
@@ -66,8 +66,8 @@ steps:
       - command: "npm run generate && npm run generate:check"
         expect: "exit 0。生成物が仕様と一致する"
       - command: |-
-          git diff --exit-code && untracked=$(git ls-files --others --exclude-standard) && test -z "$untracked" && test "$(git diff --cached --name-only -- docs/specs/frontend/screens/)" = "docs/specs/frontend/screens/{group}/{name}.md"
-        expect: "exit 0。stage された画面仕様はこの画面の仕様 1 本だけで、生成物を含めて未 stage の差分と未追跡のファイルが無い"
+          git diff --exit-code && untracked=$(git ls-files --others --exclude-standard) && test -z "$untracked" && git diff --cached --name-only | grep -Fqx "docs/specs/frontend/screens/{group}/{name}.md"
+        expect: "exit 0。この画面の仕様が stage され、生成物を含めて未 stage の差分と未追跡のファイルが無い。stage に入ってよい仕様は、この画面の仕様のほか、手順 spec が直す中心の画面と遷移元の仕様と新しい `chrome_spec`(`docs/specs/frontend/chrome/`)、手順 unexposed が直す `screens/README.md` である(それ以外の stage が無いことは、自己レビューで見る)"
   - id: implement
     by: "implementer"
     do: "frontend-file-layout.md と screen-spec-writing.md に従って実装する(置き場・名前・画面の関数の形・部品の決まりは前者、宣言との対応は後者が持つ)。"
@@ -93,13 +93,13 @@ steps:
       - "この画面の置き場が frontend-file-layout.md の表で決まらない(strategist に報告する)"
   - id: screen-test
     by: "implementer"
-    do: "`app/src/app/__screens__/{screen-name}.test.tsx` を screen-test.md のとおりに書く。`test_cases` の `implementation` と、`@spec` `@tc` の注釈を合わせる。画面の見た目に関わるものを触ったときは、ハンドブックの画面プレビューを書き直し(`(cd app && npm run book:previews)`)、続けて `npm run generate` を回す(book-previews.md)。"
+    do: "画面を `app/src/app/__screens__/previews.tsx` の `RENDERS` に 1 行足し、`states.requires` の状態ごとの描画か理由も登録する(book-previews.md)。`app/src/app/__screens__/{screen-name}.test.tsx` を screen-test.md のとおりに書く。`test_cases` の `implementation` と、`@spec` `@tc` の注釈を合わせる。画面の見た目に関わるものを触ったときは、ハンドブックの画面プレビューを書き直し(`(cd app && npm run book:previews)`)、続けて `npm run generate` を回す(book-previews.md)。"
     done_when:
       - command: "(cd app && npm run test && npm run book:previews:check) && npm run generate:check"
         expect: "exit 0"
   - id: smoke
     by: "implementer"
-    do: "新しい E2E スモークを宣言したとき、または既存のスモークが通る画面を増やしたときは、screen-test.md の「E2E スモーク」に従い、既存の `app/e2e/smoke.spec.mts` に宣言した名前のテストを足す。貫通シナリオは 1 本に保ち、既存のテストが通る画面を増やすときはそのテストを拡張する。テストの直前に(既存のテストを拡張したときは、その注釈を更新して)`// @spec {全画面の id を空白区切りで列挙} @tc {中心の画面のテストケース ID}` を 1 行だけ置く。スモークに変更が無いときも突合を確かめる。"
+    do: "新しい E2E スモークを宣言したとき、または既存のスモークが通る画面を増やしたときは、screen-test.md の「E2E スモーク」に従い、新しいスモークを宣言したときは `app/e2e/smoke.spec.mts` に宣言した名前のテストを足し、既存のスモークを拡張するときは既存のテストを書き換える(貫通のスモークは 1 本を保つ)。貫通シナリオは 1 本に保ち、既存のテストが通る画面を増やすときはそのテストを拡張する。テストの直前に(既存のテストを拡張したときは、その注釈を更新して)`// @spec {全画面の id を空白区切りで列挙} @tc {中心の画面のテストケース ID}` を 1 行だけ置く。スモークに変更が無いときも突合を確かめる。"
     done_when:
       - command: "npm run verify -- --fail-on-unclassified"
         expect: "exit 0。S11 の指摘が無く、S8 と S9 も通る"
@@ -111,9 +111,11 @@ steps:
         expect: "exit 0"
       - command: "(cd app && npm run typecheck && npm run lint && npm run test && npm run book:previews:check && npm run test:integration && npm run build)"
         expect: "exit 0"
+      - command: "git diff --exit-code && test -z \"$(git ls-files --others --exclude-standard)\""
+        expect: "exit 0。最後の生成(`generate`・`book:previews`)のあとで、変更を全部 stage し直してあり、未 stage の差分と未追跡のファイルが無い"
       - command: "(cd app && npm run test:e2e)"
-        expect: "exit 0。この command を回すのは、この画面がスモークを足す・拡張するとき、または既存の貫通の遷移(`app/e2e/smoke.spec.mts` が通る画面)に影響するときだけである。どちらでもなければ回さず、PR の本文に「E2E 対象外」と書く"
-      - artifact: "report:{わざと壊した項目と、赤になった検査の名前。赤にならなかった項目は、検査が見逃した箇所として書く。対象が無い項目は「対象なし」と書く}@pr-section"
+        expect: "exit 0。この command を回すのは、この画面が `app/e2e/` のテスト(貫通のスモーク `smoke.spec.mts` と、screen-test.md が許す補強の 2 本)を足す・拡張するとき、またはそれらが通る画面と遷移に影響するときだけである。どれでもなければ回さない。この 1 本の command だけは条件つきで、条件に当たらないときは満たしたものとして扱い、すぐ下の report に「E2E 対象外」と書く"
+      - artifact: "report:{わざと壊した項目と、赤になった検査の名前。赤にならなかった項目は、検査が見逃した箇所として書く。対象が無い項目は「対象なし」と書く}@{届けた先の全部。頼んだ者がいれば reply、PR があれば pr-section(PR の URL つき)、両方あれば reply,pr-section。どちらも無いときだけ final-output}"
 stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"

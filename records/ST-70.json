@@ -193,6 +193,16 @@
         ".claude/skills/add-operation/SKILL.md",
         ".claude/skills/add-screen/SKILL.md"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "9c9a357739f2392953b52223100ce12525e0b79e",
+      "config": [
+        ".claude/skills/add-operation/SKILL.md",
+        ".claude/skills/add-screen/SKILL.md"
+      ]
     }
   ]
 }

@@ -19,7 +19,7 @@ scope: repository
 エージェントに作業を渡すときの前提が 2 つある。
 
 - **サブエージェントは AGENTS.md を読まない。** 必読文書のパスをプロンプトに明示するのはオーケストレーターの責務である。
-- **作業は書かれた playbook に従う**([PRIN-0012](../principles/common/PRIN-0012-follow-written-procedures.md))。従う playbook は [台帳](./common/playbook-ledger.md) 1 枚から引く。手順の正は playbook だけで、`.claude/skills/{add-operation,add-query,add-screen}/SKILL.md` のような skill は playbook を指すだけである(決まりは台帳の「skill と道具ごとの補助」。いまの 3 本は、playbook ができるまで台帳の `interim` で、移しを待つ)。
+- **作業は書かれた playbook に従う**([PRIN-0012](../principles/common/PRIN-0012-follow-written-procedures.md))。従う playbook は [台帳](./common/playbook-ledger.md) 1 枚から引く。手順の正は playbook だけで、`.claude/skills/{add-operation,add-query}/SKILL.md` のような skill は playbook を指すだけである(決まりは台帳の「skill と道具ごとの補助」。いまの 2 本は、playbook ができるまで台帳の `interim` で、移しを待つ)。
 
 ## 何を書くか
 
@@ -97,12 +97,12 @@ scope: repository
 | [backend/system/standards/conventions/security/](./backend/system/standards/conventions/security/README.md) | 安全側の規約 | 骨格のみ |
 | [backend/system/standards/conventions/testing/](./backend/system/standards/conventions/testing/README.md) | `unit.md` / `integration.md` | 整備済み |
 | [backend/system/standards/layers/](./backend/system/standards/layers/README.md) | 層ごとの実装のきまり(層の責務・依存方向の正は ARCH-BE-0001) | 骨格のみ |
-| [backend/system/playbooks/](./backend/system/playbooks/README.md) | 実装手順。実運用の手順はスキル 3 本が担っている | 骨格のみ |
+| [backend/system/playbooks/](./backend/system/playbooks/README.md) | 実装手順。実運用の手順はスキル 2 本が担っている | 骨格のみ |
 | [frontend/](./frontend/README.md) | フロントエンドの 4 箱 | — |
 | [frontend/specification/standards/](./frontend/specification/standards/README.md) | `screen-spec-writing.md` / `ux-lint.md` | 整備済み |
 | `frontend/specification/playbooks/` | 仕様を書く手順。`template.md` のみで README が無い | 骨格のみ |
 | [frontend/system/standards/conventions/](./frontend/system/standards/conventions/README.md) | `screen-test.md` / `styling.md` | 整備済み |
-| `frontend/system/playbooks/` | 実装手順。`template.md` のみで README が無い | 骨格のみ |
+| `frontend/system/playbooks/` | 実装手順。`add-screen.md` と型紙 `template.md`(README が無い) | `add-screen` だけ |
 
 ## 個別のコーディングルールと例
 

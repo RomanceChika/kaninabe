@@ -52,7 +52,7 @@ decisions: [ADR-0022]
 | 仕様を人が review する | [human-review-guide.md](./specification/playbooks/human-review-guide.md) | exists | ハンドブックの読み方と判断の落とし先 |  |
 | ドメイン操作を 1 つ足す | `docs/rules/process/backend/system/playbooks/add-operation.md` | to-be-written | いま skill の add-operation が持つ段を移す(action_spec・generate・RPC の migration・test・全検査) | [SKILL.md](../../../../.claude/skills/add-operation/SKILL.md) |
 | 読み取り経路を 1 本足す | `docs/rules/process/backend/system/playbooks/add-query.md` | to-be-written | いま skill の add-query が持つ段を移す(query_spec・写像と配線・統合テスト・全検査) | [SKILL.md](../../../../.claude/skills/add-query/SKILL.md) |
-| 画面を 1 枚足す | `docs/rules/process/frontend/system/playbooks/add-screen.md` | to-be-written | いま skill の add-screen が持つ段を移す(screen_spec・実装・画面の test・全検査) | [SKILL.md](../../../../.claude/skills/add-screen/SKILL.md) |
+| 画面を 1 枚足す | [add-screen.md](../frontend/system/playbooks/add-screen.md) | exists | 製品の木の画面だけ。足す前の確かめ・`screen_spec` と検査・generate・実装・画面テスト・`unexposed` の消し込み・全検査 |  |
 | unit の list を決める | [plan-units.md](./playbooks/plan-units.md) | exists | この repository の作業だけ。unit の list と優先順位・台帳の行の選び方・既存のものの確認・PR の切り方と順・触る共通 file と after・planner への引き渡し・確定した brief の重なりの確認 |  |
 | 作業を計画する | [plan-work.md](./playbooks/plan-work.md) | exists | この repository の作業だけ(product の brief の形には、出典が無い)。strategist の報告を受けての brief の書き方・`dev` の先頭での確かめ・brief の round・implementer への引き渡し |  |
 | module かその中の unit を足す | [add-module.md](./playbooks/add-module.md) | exists | v3 の木での置き場の確認、表の宣言、約束と test、入口と実装、検査まで |  |
@@ -85,7 +85,7 @@ decisions: [ADR-0022]
 ### skill と道具ごとの補助
 
 - 手順の正は playbook だけである。skill や、ある道具だけが読む指示の file は、playbook を指すだけで、段も条件も足さない。
-- skill が playbook に無い段を持つときは、その段を playbook に書き、skill を playbook を指すだけに縮める。いまの 3 本(add-operation・add-query・add-screen)は、上の表の `to-be-written` の行の `interim` として、この移しを待っている。
+- skill が playbook に無い段を持つときは、その段を playbook に書き、skill を playbook を指すだけに縮める。いまの 2 本(add-operation・add-query)は、上の表の `to-be-written` の行の `interim` として、この移しを待っている。
 - この repository の入口は `AGENTS.md` の 1 つである。道具ごとの入口の file(`CLAUDE.md`)は `AGENTS.md` を指すだけで、節も決まりも持たない(document の test `tests/playbook-ledger/` が見る)。
 
 ### product の入口

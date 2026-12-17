@@ -16,7 +16,7 @@ scope: backend
 | 箱 | 中身 | 状態 |
 |---|---|---|
 | [standards/](./standards/README.md) | コードのルール・基準。配下に `conventions/`(規約)と `layers/`(層ごとの実装のきまり)を持つ | `conventions/` はリポジトリで最も整備の進んだ領域。Server Action・クエリ・ルートハンドラ・ログの規約、機械執行ルールの全件一覧(`enforcement/`)、正誤のコード例(`examples/`)、テスト規約(`testing/`)が揃っている。`layers/` は各層の README のみで骨格 |
-| [playbooks/](./playbooks/README.md) | コードを書く手順(実装・レビュー・品質チェック) | 骨格のみ。実運用の手順は `.claude/skills/{add-operation,add-query,add-screen}/SKILL.md` が担っている |
+| [playbooks/](./playbooks/README.md) | コードを書く手順(実装・レビュー・品質チェック) | 骨格のみ。実運用の手順は `.claude/skills/{add-operation,add-query}/SKILL.md` が担っている |
 
 **規約が厚く、手順が空である**のが現状の姿である。理由は、規約は機械(ESLint の境界 89 ルール = E 群、検証器の V / A / Q / S / M 群)が執行できるのに対し、手順は執行者を持てず、書いても守られたかを確かめられないからである。スキルが手順の受け皿になっているのは、そこに実行と検査がくっついているためである。ただし**スキルは手順の索引であって正典ではなく、`docs/rules/` 側にスキルの規約は作らない**。
 

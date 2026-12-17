@@ -300,6 +300,27 @@
       "verdict": "clear",
       "brief": "629f245dce4dc7ece32487cf8527110bfbf09cc3aa8af932fe99139f5e57feeb",
       "answer": "https://github.com/RomanceChika/kaninabe/issues/134#issuecomment-7797426033"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "4457cbbe28c1f9dd0ef6495150fb0b364b958a01",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/143#issuecomment-7798711511",
+      "config": [
+        "AGENTS.md",
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/pr-to-merge.md",
+        "docs/rules/process/common/playbooks/review.md",
+        "docs/rules/process/common/standards/push-and-merge.md"
+      ]
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "4457cbbe28c1f9dd0ef6495150fb0b364b958a01",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/143#issuecomment-7798714955"
     }
   ]
 }

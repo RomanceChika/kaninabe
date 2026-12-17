@@ -66,8 +66,8 @@ steps:
       - command: "npm run generate && npm run generate:check"
         expect: "exit 0。生成物が仕様と一致する"
       - command: |-
-          git diff --exit-code && untracked=$(git ls-files --others --exclude-standard) && test -z "$untracked" && git diff --cached --name-only -- docs/specs/frontend/screens/ | grep -q .
-        expect: "exit 0。画面仕様が stage され、生成物を含めて未 stage の差分と未追跡のファイルが無い"
+          git diff --exit-code && untracked=$(git ls-files --others --exclude-standard) && test -z "$untracked" && test "$(git diff --cached --name-only -- docs/specs/frontend/screens/)" = "docs/specs/frontend/screens/{group}/{name}.md"
+        expect: "exit 0。stage された画面仕様はこの画面の仕様 1 本だけで、生成物を含めて未 stage の差分と未追跡のファイルが無い"
   - id: implement
     by: "implementer"
     do: "frontend-file-layout.md と screen-spec-writing.md に従って実装する(置き場・名前・画面の関数の形・部品の決まりは前者、宣言との対応は後者が持つ)。"
@@ -112,7 +112,7 @@ steps:
       - command: "(cd app && npm run typecheck && npm run lint && npm run test && npm run book:previews:check && npm run test:integration && npm run build)"
         expect: "exit 0"
       - command: "(cd app && npm run test:e2e)"
-        expect: "exit 0(スモークを足した・拡張した画面だけ。スモークに変更が無いときも、貫通の遷移が変わっていないことをここで確かめる)"
+        expect: "exit 0。この command を回すのは、この画面がスモークを足す・拡張するとき、または既存の貫通の遷移(`app/e2e/smoke.spec.mts` が通る画面)に影響するときだけである。どちらでもなければ回さず、PR の本文に「E2E 対象外」と書く"
       - artifact: "report:{わざと壊した項目と、赤になった検査の名前。赤にならなかった項目は、検査が見逃した箇所として書く。対象が無い項目は「対象なし」と書く}@pr-section"
 stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"

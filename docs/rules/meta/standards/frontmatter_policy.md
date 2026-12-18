@@ -9,7 +9,7 @@ decisions: [ADR-0005, ADR-0009]
 
 **全ての文書に YAML フロントマターを付ける。** 目的は 3 つで、参照できること・依存関係を機械可読にすること・状態を管理できることである。本文だけで済ませると、文書同士の関係が散文の中に埋まり、機械からも人からも辿れなくなる(PRIN-0008)。
 
-**執行者は `npm run verify` の M1 である。** M1 は共通必須(`doc_type` / `scope`)と、doc_type ごとの追加必須項目を見る。フロントマターが `---` で閉じていない文書も M1 としてエラーになる。**この文書の「doc_type ごとの必須フロントマター対応表」が検証器の実装の出典であり、表を変えるときは検証器と一緒に直す。**process の行の `norms` だけは、M1 ではなく document の test(`tests/rule-hierarchy/`)が見る。
+**執行者は `npm run verify` の M1 である。** M1 は共通必須(`doc_type` / `scope`)と、doc_type ごとの追加必須項目を見る。フロントマターが `---` で閉じていない文書も M1 としてエラーになる。**この文書の「doc_type ごとの必須フロントマター対応表」が検証器の実装の出典であり、表を変えるときは検証器と一緒に直す。**`intake` の行は、M1 ではなく `tests/rule-hierarchy/intake.test.mjs` が見る(検証器は `docs/intake` を読まない)。process の行の `norms` だけは、M1 ではなく document の test(`tests/rule-hierarchy/`)が見る。
 
 ## フロントマター全項目一覧
 

@@ -14,6 +14,12 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
   });
 
+  it("is silent on a file of docs/intake and red on its neighbours (ST-85)", () => {
+    expect(freeze(input({ kind: "stopper", paths: ["docs/intake/README.md", "docs/intake/2026-12-18-a.md"] }), architecture)).toEqual([]);
+    const paths = ["docs/intakex/a.md", "docs/intake"];
+    expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));
+  });
+
   it("is silent on the document tests of the rule documents and on CLAUDE.md (brief ST-36, 4.3)", () => {
     const paths = ["tests/playbook-ledger/a", "tests/rule-hierarchy/a", "CLAUDE.md"];
     expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);

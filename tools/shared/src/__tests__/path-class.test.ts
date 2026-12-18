@@ -92,6 +92,8 @@ const cases: readonly Case[] = [
   ["scripts/required-contexts.tsv", "stopper"],
   ["scripts/privileged-workflows.tsv", "stopper"],
   ["docs/known-gaps.md", "stopper"],
+  ["docs/intake/README.md", "stopper"], // the raw sources of rules (ST-85)
+  ["docs/intake/2026-12-18-principles-draft-15.md", "stopper"],
   ["AGENTS.md", "stopper"],
   ["CLAUDE.md", "stopper"], // the tool's pointer file, a root file of freeze.allowRootFiles
   ["tests/playbook-ledger/playbook-ledger.test.mjs", "stopper"], // the document tests of the rule documents
@@ -114,6 +116,8 @@ const cases: readonly Case[] = [
   ["docs/CLAUDE.md", "frozen"],
   ["tests/pr-gatex/x", "frozen"],
   ["docs/known-gaps.md.bak", "frozen"],
+  ["docs/intakex/a.md", "frozen"], // a neighbour of docs/intake/ (ST-85)
+  ["docs/intake", "frozen"], // the bare folder is not a file of the glob docs/intake/**
   ["docs/known-gapsx.md", "frozen"],
   [".githooksx/pre-push", "frozen"],
   // frozen: everything else

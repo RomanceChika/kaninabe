@@ -9,7 +9,7 @@ decisions: [ADR-0005, ADR-0009]
 
 **全ての文書に YAML フロントマターを付ける。** 目的は 3 つで、参照できること・依存関係を機械可読にすること・状態を管理できることである。本文だけで済ませると、文書同士の関係が散文の中に埋まり、機械からも人からも辿れなくなる(PRIN-0008)。
 
-**執行者は `npm run verify` の M1 である。** M1 は共通必須(`doc_type` / `scope`)と、doc_type ごとの追加必須項目を見る。フロントマターが `---` で閉じていない文書も M1 としてエラーになる。**この文書の「doc_type ごとの必須フロントマター対応表」が検証器の実装の出典であり、表を変えるときは検証器と一緒に直す。**`intake` の行は、M1 ではなく `tests/rule-hierarchy/intake.test.mjs` が見る(検証器は `docs/intake` を読まない)。process の行の `norms` だけは、M1 ではなく document の test(`tests/rule-hierarchy/`)が見る。
+**執行者は `npm run verify` の M1 である。** M1 は共通必須(`doc_type` / `scope`)と、doc_type ごとの追加必須項目を見る。フロントマターが `---` で閉じていない文書も M1 としてエラーになる。**この文書の「doc_type ごとの必須フロントマター対応表」が検証器の実装の出典であり、表を変えるときは検証器と一緒に直す。**`intake` の行は、M1 ではなく `tests/rule-hierarchy/intake.test.mjs` が見る(検証器は `docs/intake` を読まない)。`docs/rules/` の下で `intake` を名乗る文書は、検証器の側にこの doc_type が無いので、M1 が未定義として警告する(結果は赤で、これは正しい)。process の行の `norms` だけは、M1 ではなく document の test(`tests/rule-hierarchy/`)が見る。
 
 ## フロントマター全項目一覧
 
@@ -58,7 +58,7 @@ decisions: [ADR-0005, ADR-0009]
 
 **`audience`（`ai` / `human` の書き分け）は廃止した。** 検証器（M1）が一度も読まない死語彙だったため（[ADR-0009](../../decisions/common/ADR-0009-retire-audience-key.md)）。AI 向けの文書かどうかは配置とファイル名・本文の宣言で示し、フロントマターのキーは持たない。新規に書かない。
 
-**更新日の key は持たない。** いつ何を変えたかは git の履歴が持つ。文書の中に日付を二重に持たせない(PRIN-0007)。
+**更新日の key は持たない。** いつ何を変えたかは git の履歴が持つ。文書の中に日付を二重に持たせない(PRIN-0007)。ただし `intake` の `date`(元ネタを受けた日。file 名の日付と同じ)と `meaning_review`(内容の review を通した日)は更新日ではなく、その件の出来事の日付である。`intake` の key(`date` / `source` / `meaning_review` / `body_sha256` / `state` と、state により加わる `went_to` / `verified_by` / `reason` / `merged_into`)の正は [intake_policy.md](./intake_policy.md) の表である。
 
 ### 5. domain_glossary 専用
 

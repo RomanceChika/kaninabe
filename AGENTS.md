@@ -51,7 +51,7 @@
 | PR を出す・review を頼む・CI の起動を変える・merge する | [development-flow.md](docs/rules/process/common/development-flow.md)(どの検査を・どこで・いつ回すか。merge の条件) |
 | ルール文書の追加・変更 | [how-to-create-rules.md](docs/rules/meta/playbooks/how-to-create-rules.md) + [placement_policy.md](docs/rules/meta/standards/placement_policy.md)(文書は上位の層を `norms` で名指す。名指しと参照の向きは `tests/rule-hierarchy/` が見る) |
 | 検証器・生成器(`legacy/spec-tools`)のコードを書く | [scripts-code-quality.md](docs/rules/process/common/tooling/standards/scripts-code-quality.md) |
-| tool(`tools/` の program、script、hook など)を足す・変える | [tool-interface.md](docs/rules/process/common/tooling/standards/tool-interface.md)(どれが tool か。tool は typed な定義を 1 つ持ち、usage と一覧を定義から導く)+ [ARCH-0002](docs/rules/architecture/system/common/ARCH-0002-sources-of-the-framework.md)(仕組み自身の出典の 5 種類と置き場) |
+| tool(`tools/` の program、script、hook など)を足す・変える | [tool-interface.md](docs/rules/process/common/tooling/standards/tool-interface.md)(どれが tool か。tool は typed な定義を 1 つ持ち、usage と一覧を定義から導く)+ [ARCH-0002](docs/rules/architecture/system/common/ARCH-0002-sources-of-the-framework.md)(仕組み自身の出典の 5 種類と置き場) + 検査を足す・直すときは、まず一覧 `tools/CHECKS.md`(生成物。各検査の定義から導く。生成器ができるまでは無い: known-gaps 97)を読み、順に [ARCH-0004](docs/rules/architecture/tooling/common/ARCH-0004-tools-structure.md) + [check-and-tool-structure.md](docs/rules/process/common/tooling/standards/check-and-tool-structure.md) |
 | 実行時パッケージ(`framework/runtime`)の位置づけ | [ADR-0013](docs/rules/decisions/common/ADR-0013-framework-runtime-package.md) |
 | 書き方の例が欲しい(この記法、実際どう書く?) | 印の文法は [code-examples.md](docs/rules/process/common/tooling/standards/code-examples.md)。実例は `docs/specs/` のデモ製品と、[6 つの題材](legacy/spec-tools/__tests__/fixtures/samples) |
 

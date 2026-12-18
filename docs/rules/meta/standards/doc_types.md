@@ -116,7 +116,7 @@ decisions: [ADR-0005]
 - **書いてはいけないこと:** 決まりとして従わせる文。本文の書き換えと、要約・整形(語の走査に当たった語の置き換えだけが許される)
 - **規範ではない。** `docs/rules/` の階層の外にあり、どの層の文書も `norms` / `decisions` / `definitions` で名指さない。決まりにするときは、仕分けを経て、正しい層の文書として書き直す
 - **置き場所:** `docs/intake/`(`docs/rules/` の外)。形と状態の決まりは [intake_policy.md](./intake_policy.md)
-- **主な参照元:** 仕分けの手順(台帳の、事態「ルール文書の作成と評価を繰り返す」の行の playbook の段 `receive` と `triage`)と、毎日の振り返り
+- **主な参照元:** 仕分けの手順(台帳の、事態「ルール文書の作成と評価を繰り返す」の行の playbook の、元ネタを受ける段と仕分ける段)と、毎日の振り返り
 - **主な参照先:** 行き先の文書(`went_to`)と、検査・観点(`verified_by`)。逆向き(層の文書から件を名指すこと)は不可
 - **検査:** document の test(`tests/rule-hierarchy/intake.test.mjs`)
 

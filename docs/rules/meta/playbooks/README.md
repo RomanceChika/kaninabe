@@ -32,6 +32,7 @@ AGENTS.md のルーティング表が、ルール文書を足す作業で名指�
 - [placement_policy.md](../standards/placement_policy.md) — doc_type × scope からの配置の決定
 - [id_policy.md](../standards/id_policy.md) — ID の形式・採番・再利用禁止
 - [frontmatter_policy.md](../standards/frontmatter_policy.md) — フロントマターの項目と必須条件
+- [intake_policy.md](../standards/intake_policy.md) — 元ネタ(`docs/intake/`)の置き方と状態
 - [template_policy.md](../standards/template_policy.md) — テンプレートの解決手順
 - [reference_policy.md](../standards/reference_policy.md) — 参照キーの意味と参照の可否
 - [change_policy.md](../standards/change_policy.md) — 変更時の ADR 要否と最低チェック

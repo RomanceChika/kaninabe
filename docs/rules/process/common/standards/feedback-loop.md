@@ -19,7 +19,30 @@ unit ごとに何を測り、指摘の原因を次の unit の決まりや手順
 
 ### 測るものと目標
 
-- review の往復は unit ごとに平均 1〜2 回、多くて 3 回を目標とする。brief の版の数も平均 1〜2 版、多くて 3 版を目標とする。
+- unit ごとに、review の往復と brief の内容を改めた版の数に別々の目標を置く。review は平均 1〜2 往復、多くて 3 往復、brief は初版を含めて平均 1〜2 版、多くて 3 版である。
+
+### brief の版の数え方
+
+planner は [brief-writing.md](./brief-writing.md) の「planner だけが測る事実」で証拠を置くのと同じ、repository の外の引き渡し用 directory に round の記録を置く。初版からの一続きの版を 1 系列とする。初版のあと、[brief-writing.md](./brief-writing.md) の「版と確定」に従って版が改まるたびに、次の 3 欄のうち 1 つだけに手で記録する。版が変わらない回は分類しない。
+
+| 欄 | 数える変更 |
+|---|---|
+| `restack` | `dev` が進んだために `expected:` か `measured:` の値だけを直した |
+| `ruling` | strategist か owner の判断を伝えるだけの変更。その言い回しだけを直した場合も含む |
+| `content` | 残りの変更。説明だけの訂正や、判断を伝えると同時に内容の指摘を直した版も含む |
+
+系列ごとの内容の版数は初版の 1 に `content` の件数を足す。放棄した系列の所要時間は、その系列の `Started:` から放棄した時刻までとする。台帳の超過の判定には、放棄した系列も含めて unit の全系列の内容の版数と所要時間をそれぞれ合計する。
+
+### 原因の報告とやり直し
+
+- その系列で内容が 5 版に達したら、それまでの経緯を知らない読み手が、brief と `given` だけを全文一度読み、正しく実装できるかを判定する。できれば別の提供元の読み手に頼む。任意の下読みとも、確定に要る round とも別に行う。
+- 内容が 5 版と 10 版に達したときは、その回で確定しても、それぞれ strategist が 5 版での読みと planner の round の記録から原因を調べる。原因を同じ記録に書き、owner に報告する。対処は standard か playbook を直す後続の unit にする。
+- 内容が 10 版でも確定しなければ、11 版に進む前に止める。planner は round の記録でその系列に `abandoned` の印を付けるときに、その時刻を同じ記録に書く。strategist は放棄した系列ごとに `Started:`、planner が記録した放棄の時刻、内容の版数の 3 項目を round の記録から原因の報告に写す。owner への報告にその系列と 3 項目を載せ、台帳を書く人にも原因の報告から 3 項目を渡す。台帳を書く人は報告の 3 項目から各系列の所要時間と内容の版数を合計に加える。同じ cast の新しい planner の thread が教訓だけを受け取り、別の系列を新たな `Started:` と `Version 1.` で始める。内容の版数も 1 から数える。放棄した系列は implementer に渡さず、引き渡す round と `from` の参照先は新しい系列だけから取る。
+
+### metrics の出力
+
+`metrics` の `over-target` は、台帳の超過の判定とは独立している。`lead-time` は最新の系列の `Started:` から測るため、台帳で合計する放棄した系列の時間を含まない。
+
 - review の記録は `records/<id>.json` に置く。`metrics` は記録と brief と git の履歴から、次の欄を unit ごとに 1 行にまとめる。
 
 | 欄 | 数え方・表示 |
@@ -49,7 +72,7 @@ over-target <id> <id>
 ### 次の unit に反映すること
 
 - 指摘の原因に `brief-gap`、`process`、`test-gap` のいずれかがあれば、その原因に当たる standard か playbook を直し、次の unit から適用する。
-- strategist は、plan-units の `list` の前に `node tools/metrics/src/cli.ts` の出力を読む。PR を 10 本 merge するごとに、unit の大きさ・数・日付を測り直す。
+- strategist は、unit の list を決める前に `node tools/metrics/src/cli.ts` の出力を読む。PR を 10 本 merge するごとに、unit の大きさ・数・日付を測り直す。
 - 毎日の振り返りと月曜日の週報では、どちらも `metrics` の出力と台帳を読む。
 
 ### 毎日の Codex CLI の確認
@@ -87,7 +110,7 @@ over-target <id> <id>
 | 作業木の下位の directory から呼ぶ | 作業木の根の `records/` を読む(directory から読んで黙って 0 件にしない) |
 | `--unit ../x` のような値 | path を組まず、記録の id と照らす。記録が無いので `metrics: ` の行で終了コード 2 |
 
-review では、台帳の各行を記録や実測値と照らし、直すべき原因が出たときに次の unit から使う standard か playbook が直っているかを確かめる。
+review では planner の round の記録を各版の差分、経緯を知らない読み手の答え、owner への報告、引き渡した round と照らす。台帳の各行を記録や実測値と照らし、直すべき原因が出たときに次の unit から使う standard か playbook が直っているかを確かめる。
 
 毎日の Codex CLI の確認は、次の表で確かめる。
 

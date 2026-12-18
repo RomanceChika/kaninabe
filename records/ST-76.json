@@ -129,6 +129,12 @@
         "implementation-defect": 1
       },
       "commit": "7d5080440e85a8b0f25ce94c1cefe420d62e532b"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "bac9ddfcb53c8eb3eb92b86755829bb42482ab9a"
     }
   ]
 }

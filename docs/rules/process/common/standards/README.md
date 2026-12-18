@@ -18,6 +18,7 @@ scope に閉じない作業(計画・実装・review・merge)の standard を置
 | [feedback-loop.md](./feedback-loop.md) | unit ごとの振り返り(測るもの、目標、次の unit に反映すること)と、毎日の Codex CLI の版と使用記録の確認 |
 | [module-structure.md](./module-structure.md) | module と unit の名前、表の行、file の分け方 |
 | [push-and-merge.md](./push-and-merge.md) | commit・push の関門と、PR の review と merge の条件。この repository の作業だけ |
+| [review-viewpoints.md](./review-viewpoints.md) | 変更の種類から、review で照らす規範を引く表 |
 | [team-organisation.md](./team-organisation.md) | チーム編成(組織図)。役と責務と受け渡し、独立、並行の上限。model・service の名前は書かない |
 | [test-structure.md](./test-structure.md) | 仕組み自身の test の置き場と、段ごとに確かめること |
 | [template.md](./template.md) | この階層で新規文書を作るときの見出し構成。4 節すべてが必須 |

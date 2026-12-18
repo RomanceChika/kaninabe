@@ -41,7 +41,7 @@ decisions: [ADR-0023]
 | planner → strategist | 原因の調査の依頼、読み手の答えと round の記録 | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
 | strategist → owner | 原因と対処の報告 | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
 | strategist → planner | 調査の結果 | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
-| 放棄した系列の planner → 新しい planner の thread | 教訓だけ | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
+| 放棄した系列の planner → 新しい planner の thread | 教訓と原因の報告の 3 項目だけ | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
 | planner → strategist | 確定した brief(目的からのずれと範囲の重なりの確認) | — |
 | strategist → planner | ずれの確認の答え | — |
 | strategist → planner | 重なりと先後の報告 | [playbook の台帳](../playbook-ledger.md)の「unit の list を決める」の行の段 `overlap` |

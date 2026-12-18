@@ -53,8 +53,8 @@ steps:
     by: "strategist"
     do: "planner から原因の調査の依頼と round の記録を受け取るたびに、[feedback-loop.md](../standards/feedback-loop.md) の「原因の報告とやり直し」に従う。読み手の答えと round の記録を照らし、対処を unit の list に反映する。planner から確定の有無を聞き、owner に報告して planner に結果を返す。依頼が無ければこの段は当てはまらない。"
     done_when:
-      - artifact: "path:{planner の round の記録に残した原因の報告と、対処する unit の行}"
-      - artifact: "report:{owner に伝えた原因と対処、やり直す場合は放棄する系列}@reply"
+      - artifact: "path:{planner の round の記録に残した原因の報告(やり直す場合は feedback-loop.md の「原因の報告とやり直し」の系列ごとの 3 項目を含む)と、対処する unit の行}"
+      - artifact: "report:{owner に伝えた原因と対処、やり直す場合は放棄する系列と同じ 3 項目}@reply"
   - id: overlap
     by: "strategist"
     do: "planner が確定を報告した unit を 1 つずつ扱う。[team-organisation.md](../standards/team-organisation.md) の「引き渡し前の重なりの確認」に従い、項目 4 を突き合わせる。組ごとに list の行を読み、今回初めて決めた順があれば行に書き込み、両方の planner に連絡する。重なりが無い場合も直ちに結果を planner に返し、引き渡しの報告に添えてもらう。"

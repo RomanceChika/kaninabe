@@ -14,10 +14,11 @@ read_first:
   - "docs/rules/process/common/development-flow.md の「基準の commit の記録」"
   - "docs/rules/process/common/development-flow.md の「framework: review の記録の file」"
   - "docs/rules/process/common/standards/push-and-merge.md の「push の前の関門(public)」"
+  - "docs/rules/process/common/standards/review-viewpoints.md"
 steps:
   - id: prepare
     by: "implementer"
-    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。観点は変更の種類で選ぶ: 仕様は矛盾と抜けている場合分けと権限、検査器・生成器はすり抜ける入力、SQL・権限・RLS は穴、CI と開発の流れ自体は必要な検査が飛ばされる経路、pin の移動は生成物の差分の意味。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
+    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選ぶ。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
     done_when:
       - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: request
@@ -38,7 +39,7 @@ steps:
       - "その unit の cast がその役に名指す actor の request が pr-comment の reviewer の役の答えが、頼んでから 3 時間たっても無い(owner に知らせ、どうするかは owner が決める。自動で迂回しない)。ほかの request の役には、この時間の規則は掛からない"
   - id: sort
     by: "implementer"
-    do: "2 つの答えが出そろってから、全部の指摘を 1 件ずつ、根拠を確かめて仕分ける: 採用 / 不採用と根拠 / 別件として起票。重さは【重大】・【普通】・【細かい】である。【重大】と【普通】は、直すか、不採用の根拠に reviewer が同意するまで残る。"
+    do: "2 つの答えが出そろってから、docs/rules/process/common/standards/review-viewpoints.md の「指摘の仕分け」に照らして全部の指摘を 1 件ずつ仕分ける。重さは【重大】・【普通】・【細かい】である。【重大】と【普通】は、直すか、不採用の根拠に reviewer が同意するまで残る。"
     done_when:
       - artifact: "path:{指摘ごとの仕分けと根拠の一覧}"
   - id: fix
@@ -49,7 +50,7 @@ steps:
         expect: "出るのは commit の列であり、差分の中身ではない(中身は re-review の端点の差分で確かめる)。dev を取り込んでいないときは、採用した指摘の直しの commit だけが出る。dev を取り込んだときは、そのほかに、取り込んだ回数だけ取り込みの merge の commit が出る(取り込んだ dev の側の commit は出ない)。履歴を書き換えて前回の head が道の上に無いときは、この確かめではなく re-review の最初の確かめ(git merge-base --is-ancestor)に従う"
   - id: re-review
     by: "implementer"
-    do: "直した差分を、同じ 2 つの役にもう一度頼む。範囲は前回見てもらった commit から head までの差分と、前回の指摘が直っているかである。渡してよいのは、その reviewer 自身の前回の指摘までである。dev は衝突があるときだけ取り込む(squash は branch が最新でなくても入る)。取り込んだら head が動くので再 review が要り、取り込みについて見てもらうのは衝突の解消で、その差分は git show --remerge-diff <取り込みの merge commit の sha> で出す。基準の commit の記録がある PR は、merge せず、新しい dev の上に積み直して記録を全部取り直す(範囲は development-flow.md の「基準の commit の記録」のとおり)。ready のあとの proof が赤で直したときは、範囲は直した差分だけで、観点はその直しが正しいかの 1 つである。収束するまで sort・fix・re-review を繰り返す。"
+    do: "直した差分を、同じ 2 つの役にもう一度頼む。範囲は前回見てもらった commit から head までの差分と、前回の指摘が直っているかである。渡してよいのは、その reviewer 自身の前回の指摘までである。dev は衝突があるときだけ取り込む(squash は branch が最新でなくても入る)。取り込んだら head が動くので再 review が要り、取り込みについて見てもらうのは衝突の解消で、その差分は git show --remerge-diff <取り込みの merge commit の sha> で出す。基準の commit の記録がある PR は、merge せず、新しい dev の上に積み直して記録を全部取り直す(範囲は development-flow.md の「基準の commit の記録」のとおり)。ready のあとの proof が赤で直したときは、範囲は直した差分だけで、観点は docs/rules/process/common/standards/review-viewpoints.md の「proof の直し」の行だけである。収束するまで sort・fix・re-review を繰り返す。"
     done_when:
       - command: "git merge-base --is-ancestor <前回見てもらった head の sha> HEAD"
         expect: "exit 0 なら、前回の head は道の上にあり、下の確かめで範囲を確かめる。exit 1 なら前回の head が道の上に無い(履歴を書き換えた)。基準の commit の記録がある PR なら、それは衝突のための積み直しで、記録を全部取り直し、development-flow.md の「基準の commit の記録」の範囲を 2 つの役に頼み直す(下の確かめは当てはまらない)。基準の commit の記録が無い PR(amend や積み直し)では、出典は書き換えた履歴の再 review の範囲を決めていないので、範囲を作らずに止まる(stop_if)"

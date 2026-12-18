@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const common = new URL('../../docs/rules/process/common/', import.meta.url);
+const read = (file) => readFileSync(new URL(file, common), 'utf8');
+const standard = new URL('standards/review-viewpoints.md', common);
+const text = read(standard);
+const rows = text.split('\n').filter((line) => line.startsWith('| ')).slice(1);
+
+test('the standard has the four sections of its template in order', () => {
+  const headings = (source) => source.match(/^## .+$/gm);
+  assert.deepEqual(headings(text), headings(read('standards/template.md')));
+});
+
+test('the mapping starts with ordinary changes and architecture extensions', () => {
+  assert.ok(text.includes('差分が `docs/rules/architecture/**` または `docs/rules/principles/**` に触れるか、ARCH または PRIN の文書を新設・削除するか、その文書自身の id を振り直す場合は「architecture 自体を拡張する変更」とする。それ以外は「通常の変更」とする。たとえば、process の文書の `norms:` に既存の id への参照を足すだけなら「通常の変更」である。'));
+  assert.match(rows[0], /^\| 通常の変更 \| .*architecture\/README\.md.*ARCH-\d+/);
+  assert.ok(rows[0].includes('[process](../../README.md)'));
+  assert.match(rows[1], /^\| architecture 自体を拡張する変更 \| .*principles\/common\/README\.md.*PRIN-\d+/);
+});
+
+test('the AI configuration row points to the code review standard', () => {
+  const row = rows.find((line) => line.startsWith('| AI tool '));
+  assert.ok(row?.includes('](./ai-tool-config.md)') && row.includes('code として'));
+});
+
+test('adopted viewpoints keep their rows and targets', () => {
+  const pointsTo = (label, ...targets) => {
+    const row = rows.find((line) => line.startsWith('| ' + label + ' | '));
+    assert.ok(row, label);
+    for (const target of targets) assert.ok(row.includes(target), label + ' → ' + target);
+  };
+  pointsTo('検査器・生成器', '](./test-structure.md)', '](../tooling/standards/scripts-code-quality.md)');
+  pointsTo('SQL・権限・RLS', '穴がないかを見る。', 'アクセス規則',
+    '](../../backend/system/standards/conventions/enforcement/enforcement-matrix.md)',
+    '](../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md)',
+    '](../../backend/system/standards/conventions/server-actions.md)');
+  pointsTo('CI・開発の流れ・基準の path の一覧・走査から外す一覧',
+    '](../development-flow.md)', '「検査の段」', '「merge の条件」', '「基準の commit の記録」', '「security」', '](./push-and-merge.md)');
+  pointsTo('pin の移動', '「pin の PR は別の種類である」');
+  pointsTo('`.github/**`', '`permissions`');
+  pointsTo('手順の宣言', '](../playbook-ledger.md)');
+  pointsTo('proof の直し', '「CI が赤で直したとき」');
+  pointsTo('基準の改訂', '「基準の commit の記録」の「記録のあとで基準を直すとき」', 'known gaps に書く');
+  pointsTo('仕様と test', '「仕様・test・実装の関係」');
+  pointsTo('product の差分', '「product の差分」');
+  pointsTo('framework の snapshot', '「framework の snapshot」');
+  pointsTo('順序のある値と比べる条件', '「境界」');
+  pointsTo('ガードの比較演算子の変異', '](../../backend/specification/standards/guarantee-spec-writing.md)');
+  pointsTo('ガードの比較演算子の変異', '「変異の目録」');
+  pointsTo('手書きの実装', '「test が仕様と矛盾して見えたとき」');
+  pointsTo('指摘の仕分け', '「指摘の仕分け」');
+  pointsTo('指摘の仕分け', '](../finding-ledger.md)');
+  const flow = read('development-flow.md');
+  assert.ok(flow.includes('**test が仕様と矛盾して見えたとき。**'));
+  assert.ok(flow.includes('**順序のある値と比べる条件。**'));
+  assert.match(read('../backend/specification/standards/guarantee-spec-writing.md'), /^### 変異の目録/m);
+  assert.match(read('specification/standards/domain-spec-writing.md'), /^### 順序のある比較の境界の行/m);
+  const section = (name) => text.split('\n### ' + name + '\n')[1]?.split('\n##')[0] ?? '';
+  assert.match(section('product の差分'), /生成物/);
+  assert.match(section('framework の snapshot'), /1 件ずつ/);
+  assert.match(section('境界'), /^- .*届かない値は reviewer がその理由を確かめる/m);
+  assert.match(section('境界'), /^- .*`boundaries`.*domain-spec-writing\.md.*「順序のある比較の境界の行」/m);
+  const findings = section('指摘の仕分け');
+  assert.match(findings, /team-organisation\.md/);
+  assert.match(findings, /、採用、不採用とその根拠、別件としての起票/);
+  assert.match(section('implementer の自己 review'), /採用済み・規範未整備.*`REVIEW\.md`/);
+});
+
+test('local links in the standard resolve to files', () => {
+  for (const [, path] of text.matchAll(/\]\((\.\.?\/[^)#]+)\)/g)) {
+    assert.ok(read(new URL(path, standard)).length, path);
+  }
+});
+
+test('both indexes, the review procedure and the flow point to the standard', () => {
+  for (const file of ['README.md', 'standards/README.md', 'development-flow.md']) {
+    const links = [...read(file).matchAll(/\]\(([^)]+)\)/g)];
+    const hits = links.filter(([, path]) => new URL(path, new URL(file, common)).href === standard.href);
+    assert.ok(hits.length > 0, file);
+    if (file.endsWith('README.md')) assert.equal(hits.length, 1, file);
+  }
+  const review = read('development-flow.md').split('\n### review\n')[1].split('\n##')[0];
+  assert.match(review, /^- .*何を重点的に見てもらうか.*\]\(\.\/standards\/review-viewpoints\.md\)/m);
+  const playbook = read('playbooks/review.md');
+  const flow = read('development-flow.md');
+  const link = '](./standards/review-viewpoints.md) の';
+  for (const name of ['`.github/**`', '「手順の宣言」', '「指摘の仕分け」', '「proof の直し」',
+    '「基準の改訂」', '「仕様と test」', '「手書きの実装」', '「順序のある値と比べる条件」',
+    '「product の差分」', '「framework の snapshot」']) {
+    assert.ok(flow.includes(link + name) || flow.includes(link + ' ' + name), name);
+  }
+  const path = 'docs/rules/process/common/standards/review-viewpoints.md';
+  assert.ok(playbook.includes(path + ' の「指摘の仕分け」'));
+  assert.ok(playbook.includes(path + ' の「proof の直し」'));
+  assert.ok(playbook.split('read_first:')[1].split('\nsteps:')[0].includes(path));
+  assert.ok(playbook.split('  - id: prepare\n')[1].split('\n    done_when:')[0].includes(path));
+});

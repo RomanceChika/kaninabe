@@ -10,7 +10,7 @@ norms: [PRIN-0008]
 
 ID はフロントマターの `id` に書く。principle / architecture / decision / directory_guide では必須である(必須条件の正は [frontmatter_policy](./frontmatter_policy.md))。
 
-**執行者は `npm run verify` の M2 である。** M2 は `docs/rules/` と `docs/specs/` を **1 つの台帳**として走査し、①同じ id を 2 つ以上の文書が宣言していないか、②doc_type ごとの形式に合っているか、の 2 つを見る。ツリーをまたいだ重複も違反である —— 参照した側から見れば行き先が 1 つに決まらないからである。
+**執行者は `npm run verify` の M2 である。** M2 は `docs/rules/` と `docs/specs/` を **1 つの台帳**として走査し、①同じ id を 2 つ以上の文書が宣言していないか、②doc_type ごとの形式に合っているか、の 2 つを見る。`docs/intake/` はこの台帳の外であり、`intake` の件は id を持たない(置き場の形は `tests/rule-hierarchy/intake.test.mjs` が見る)。ツリーをまたいだ重複も違反である —— 参照した側から見れば行き先が 1 つに決まらないからである。
 
 ## ID の形式
 

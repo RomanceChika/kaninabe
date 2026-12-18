@@ -227,6 +227,7 @@ describe('docs/intake, on the real tree', () => {
   it('scanned has no problem', () => assert.deepEqual(scannedProblems(readReal('scripts/scan-exclusions.tsv') ?? ''), []));
   it('body-kept has no problem against the base', (t) => {
     const at = baseOf();
+    if (at === undefined && process.env.INTAKE_BASE !== undefined) assert.fail('INTAKE_BASE was given but cannot be read');
     if (at === undefined) { t.diagnostic('the base cannot be read here: body-kept was not judged (body-hash was)'); return; }
     const bodyAtBase = (p) => { try { const parts = split(git(['show', `${at}:${p}`])); return parts === null ? undefined : parts.body; } catch { return undefined; } };
     assert.deepEqual(bodyKeptProblems(files, bodyAtBase), []);

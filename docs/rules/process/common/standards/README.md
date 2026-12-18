@@ -15,7 +15,7 @@ scope に閉じない作業(計画・実装・review・merge)の standard を置
 |---|---|
 | [ai-tool-config.md](./ai-tool-config.md) | AI tool の設定と、自動で動く file の review。対象の path の list、読む観点、記録の欄、関門 |
 | [brief-writing.md](./brief-writing.md) | brief(1 つの unit の変更の指示)の書き方。目的、項目、確定の条件 |
-| [feedback-loop.md](./feedback-loop.md) | unit ごとの振り返り(測るもの、目標、次の unit に反映すること)と、毎日の Codex CLI の版と使用記録の確認 |
+| [feedback-loop.md](./feedback-loop.md) | unit ごとの振り返り(測るもの、目標、次の unit に反映すること)と、毎日の Codex CLI の版と使用記録の確認、元ネタ(`docs/intake`)の未対応の確認 |
 | [module-structure.md](./module-structure.md) | module と unit の名前、表の行、file の分け方 |
 | [push-and-merge.md](./push-and-merge.md) | commit・push の関門と、PR の review と merge の条件。この repository の作業だけ |
 | [review-viewpoints.md](./review-viewpoints.md) | 変更の種類から、review で照らす規範を引く表 |

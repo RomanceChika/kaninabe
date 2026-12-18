@@ -19,6 +19,6 @@ scope: common
 
 | パス | 内容 |
 |---|---|
-| [common/](./common/README.md) | スコープ横断のツール設計(`legacy/spec-tools` など) |
+| [common/](./common/README.md) | スコープ横断のツール設計。[検査の仕組みの構造](./common/ARCH-0004-tools-structure.md) |
 
 tooling はスコープ(backend / frontend)に展開しない。ツールはスコープをまたいで 1 組しか無いためである。

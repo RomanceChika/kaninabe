@@ -86,7 +86,7 @@ scope: repository
 | [common/specification/playbooks/](./common/specification/playbooks/README.md) | ドメイン仕様を変える手順(`domain-spec-change.md`) | 整備済み |
 | [common/tooling/](./common/tooling/README.md) | 開発ツール関連。`standards` / `playbooks` / `guides` の 3 箱 | 一部整備 |
 | [common/tooling/standards/](./common/tooling/standards/README.md) | ツールのコード品質基準(`scripts-code-quality.md`) | 整備済み |
-| [common/tooling/playbooks/](./common/tooling/playbooks/README.md) | ツールの拡張手順 | 骨格のみ |
+| [common/tooling/playbooks/](./common/tooling/playbooks/README.md) | ツールの拡張手順 | [add-check.md](common/tooling/playbooks/add-check.md) |
 | [common/tooling/guides/](./common/tooling/guides/README.md) | ツールの利用ガイド | 骨格のみ |
 | [backend/](./backend/README.md) | バックエンドの 4 箱 | — |
 | [backend/specification/standards/](./backend/specification/standards/README.md) | `action-spec-writing.md` / `query-spec-writing.md` | 整備済み |

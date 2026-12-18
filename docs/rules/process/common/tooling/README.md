@@ -16,7 +16,7 @@ scope: common
 | パス | 内容 | 現況 |
 |---|---|---|
 | [standards/](./standards/README.md) | ツールコードの品質基準・規約 | 一覧は [standards/README.md](./standards/README.md) が持つ |
-| [playbooks/](./playbooks/README.md) | ツールの拡張・変更手順(検査器を1本足す、など) | （未整備） [template.md](./playbooks/template.md) のみ |
+| [playbooks/](./playbooks/README.md) | ツールの拡張・変更手順(検査器を1本足す、など) | [add-check.md](./playbooks/add-check.md) |
 | [guides/](./guides/README.md) | ツールの使い方・機能一覧 | （未整備） [template.md](./guides/template.md) のみ |
 
 3箱そろってテンプレートを持つ枝はここだけである。空の箱でも README とテンプレートを残してあるのは、書き始めるときに型を探さなくて済むようにするためで、中身が無いことは各箱の README が明示している。

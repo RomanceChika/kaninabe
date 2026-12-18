@@ -20,6 +20,7 @@ ID はフロントマターの `id` に書く。principle / architecture / decis
 |---|---|---|
 | `principle` | `PRIN-NNNN[-{slug}]` / `PRIN-BE-NNNN` / `PRIN-FE-NNNN` | `PRIN-0001-spec-as-truth` |
 | `architecture`(system) | `ARCH-NNNN[-{slug}]` / `ARCH-BE-NNNN` / `ARCH-FE-NNNN` | `ARCH-BE-0013-server-action-structure` |
+| `architecture`(tooling) | `ARCH-NNNN[-{slug}]`(`architecture`(system) の `common` と同じ連番の空間。接頭辞の `CM` は、検証器(M2)が受け付けないので使わない) | `ARCH-0004-tools-structure` |
 | `architecture`(specification) | `ARCH-SP-NNNN[-{slug}]` / `ARCH-SP-BE-NNNN` / `ARCH-SP-FE-NNNN` | `ARCH-SP-BE-0001-backend-spec-structure` |
 | `decision` | `ADR-NNNN[-{slug}]` / `ADR-BE-NNNN` / `ADR-FE-NNNN` | `ADR-0005-single-entry-point` |
 | `directory_guide` | `DG-NNNN` / `DG-BE-NNNN` / `DG-FE-NNNN`(**スラッグを付けない**) | `DG-0013` |

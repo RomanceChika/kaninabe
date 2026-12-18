@@ -34,7 +34,7 @@ steps:
       - artifact: "report:{初版の前に確かめた path と base、使った command と結果}@reply"
     stop_if:
       - "項目 1、項目 6、項目 11、行 Cast:、行 Kind:、項目 2 の needs: のどれかを変えたい、または unit の切り方が合わないと分かった(自分で変えず、分けずに、strategist に報告する)"
-      - "設計の根拠か前提が欠ける、brief-writing.md の「項目の書き方」でいう項目 7 の事実が変わったか確かめられない、または必要な証拠を公開できない(strategist に報告する)"
+      - "設計の根拠か前提が欠ける、brief-writing.md の「項目の書き方」でいう項目 7 の事実を確かめられない(初版の前なので比べる版は無い)、または必要な証拠を公開できない(strategist に報告する)"
   - id: chain
     by: "planner"
     do: "brief-writing.md の「実際の base と引き渡し」に従い、別の手元の写しで brief と、あれば given を bindings.yaml の identity で実際の base に積む。given があれば各 planning 条件を指定の段階で試す。given だけを直したときは、同じ文書の「planner が先に書くもの」に従って再実行する条件と段階を決める。積み直したときも、項目 7 を新しい base で確かめてこの段をやり直す。"
@@ -46,7 +46,7 @@ steps:
       - command: "git rev-parse <積んだ列の最初の commit> <積んだ列の最後の commit>(commit で渡すとき)、または sha256sum <渡す patch>(patch で渡すとき)"
         expect: "値を hand-over に使う。patch なら実際の base に当てた木と確かめた列の木に差分が無い"
     stop_if:
-      - "brief-writing.md の「項目の書き方」でいう項目 7 の事実が変わったか確かめられない(strategist に報告する)"
+      - "brief-writing.md の「項目の書き方」でいう項目 7 の事実が変わった、または確かめられない(strategist に報告する)"
   - id: pre-read
     by: "planner"
     do: "planner が要ると決めたときに、自分とは別の読み手に、brief を読ませる(下読み)。読み手には、brief と実際の base の commit を渡す。given があり、読み手が push しないままその木を読めると planner が確かめたときは、積んだ列の木も渡す。下読みは round ではなく、答えは記録の file に入れない。繰り返すときは、止める条件を、最初の下読みの前に決める。"

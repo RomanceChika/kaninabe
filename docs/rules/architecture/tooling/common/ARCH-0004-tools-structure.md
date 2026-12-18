@@ -45,7 +45,7 @@ decisions: [ADR-0026]
 
 - Clean Architecture の同心円は、検査に永続化の層まで設ける理由が無いので採らない。全面を一度に hexagonal に組み替える案も、登録の重複が残るので採らない。[出典: NEW DECISION、PRIN-0007、PRIN-0013] [未検査: known-gaps]
 - [go/analysis](https://pkg.go.dev/golang.org/x/tools/go/analysis) の `Requires` による有向非巡回グラフは採らない。検査どうしで結果を渡さず、必要になった入力を入口で一度だけ用意して共有する。[出典: NEW DECISION、PRIN-0007、PRIN-0013] [未検査: known-gaps]
-- 中央で 1 本ずつ登録する型(cobra 式。この慣行は調査で未確認)は、登録の 1 か所を足すたびに直すことになるので、「足すだけ」の目標に合わない。[oclif の pattern](https://oclif.io/docs/command_discovery_strategies) のように実行時に glob で探すと、import を静的にたどれない。どちらも採らない。[出典: NEW DECISION、PRIN-0005(oclif の discovery は確認済み、cobra は未確認)・§4] [未検査: known-gaps]
+- 中央で 1 本ずつ登録する型(cobra 式。この慣行は調査で未確認)は、登録の 1 か所を足すたびに直すことになるので、「足すだけ」の目標に合わない。[oclif の pattern](https://oclif.io/docs/command_discovery_strategies) のように実行時に glob で探すと、import を静的にたどれない。どちらも採らない。[出典: NEW DECISION、PRIN-0005(oclif の discovery は確認済み、cobra は未確認)] [未検査: known-gaps]
 - pipes and filters は処理の順を表せても検査を足す場所を決められないので、配置の決まりには使わない。[出典: NEW DECISION、PRIN-0007、PRIN-0013] [未検査: known-gaps]
 
 ### program と共通部

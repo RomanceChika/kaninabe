@@ -56,7 +56,7 @@ decisions: [ADR-0026]
 
 ### program を足すとき
 
-- **新しい program を足す作業は、いまの木では最後まで進められないので条件付きで保留とする**(一覧の生成に実装の区分の `tables.ts` の変更が要るため。known-gaps 97(e))。足すときは次の 2 つに従う。[出典: NEW DECISION、PRIN-0013、known-gaps 97(e)] [未検査: known-gaps]
+- **新しい program を足す作業は、いまの木では最後まで進められないので条件付きで保留とする**(一覧の生成に実装の区分の `tables.ts` の変更が要るため。known-gaps 97(e))。足すときは次の 2 つに従う。[出典: NEW DECISION、PRIN-0013] [未検査: known-gaps]
 - [tool-interface.md](./tool-interface.md) の「定義」と「定義から導くもの」に従う。`tools/arch/src/tables.ts` の `programs` に新しい表を載せる。[出典: tools/arch/src/tool-checks.ts] [検査: commands-impl]
 - いまの sync は `tables.ts` に載った表だけを読む。新しい program では、一覧を生成するのに要る `tables.ts` が実装の区分に入る。基準の commit に混ぜて解決しない。[出典: tools/arch/src/main.ts、tools/arch/src/tables.ts、basis-paths.tsv、tool-interface.md「定義」] [未検査: known-gaps]
 - 検査の間の共通の部品は、ARCH-0004「構成」の 3 層に置く。置き場の迷いの解き方もそこに従う。[出典: ARCH-0004「構成」、PRIN-0007] [未検査: known-gaps]

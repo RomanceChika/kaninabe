@@ -89,7 +89,7 @@ Kind: <kind>
 | backquote で始まらない、閉じない、空の span | 読めない(`brief-form` の指摘。`brief-run` は止まる) |
 | span の直後に空白無しで文字が続く | 読めない |
 
-- **事実は、command と、期待する出力で書く(項目 7)。** 測った数のうち、ほかの unit の merge で動きうるものは `measured` に書き、実際の base で成り立つべきことを `expected` に書く。初版の前に planner は `given` が変える path を command で確かめる。項目 7 には変更する path の class、凍結の有無、[ai-tool-config.md](./ai-tool-config.md) の対象かどうかと、その base の `docs/known-gaps.md` で割り当て済みの番号を含める。項目 7 の事実が変わったとは、`expected` が成り立たなくなるか、この 4 点のいずれかが初版の前の確認時と異なることをいう。
+- **事実は、command と、期待する出力で書く(項目 7)。** 測った数のうち、ほかの unit の merge で動きうるものは `measured` に書き、実際の base で成り立つべきことを `expected` に書く。初版の前に planner は `given` が変える path を command で確かめる。項目 7 には変更する path の class、凍結の有無、[ai-tool-config.md](./ai-tool-config.md) の対象かどうかと、その base の `docs/known-gaps.md` で割り当て済みの番号を含める。項目 7 の事実が変わったとは、`expected` が成り立たなくなるか、この 4 点のいずれかが現行版の brief の項目 7 に記した実測値と異なることをいう。
 - **git やほかの外の tool が何をするかの事実は、固定された版で測って書く。** 測っていないことは、事実として書かない。
 - **完了の条件は、command と、期待する結果と、赤になる誤りで書く(項目 8)。** その unit の変更の正しさを確かめる。required check か pr-gate が必ず判定すること(最後の head の CI、記録の clear、base の先頭との一致)は省く。上の項目 4 との 2 つの比較も、この規約が求める implementer の実行も省かない。`fails when` には、その条件がどの誤った変更で赤になるかを書く。書くのは、planner が実際に赤になることを確かめた誤りだけである。赤になる誤りを書けない条件は、何も確かめていないので、載せない。`when` には、その条件を確かめられる最初の時点を書く: planner が `given` と brief だけで確かめられる(`planning`)、implementer が最初の push の前の head で確かめる(`before the push`)、PR の上でしか確かめられない(`on the PR`)。`planning` の条件は、implementer も `before the push` の時点で確かめ直す。確かめ直すのは、元の条件が対象にした段階(たとえば、記録の file を足す前の基準の commit)であり、その段階を commit として名指す(command の中か、項目 8 の頭の 1 文で)。push する head の条件は、別の条件として書く。
 - **implementer は、項目 8 の条件ごとに、実行した command と、その出力の要点を、PR の本文に書く。** `gate brief-run` の出力の行を載せてよい。
@@ -117,8 +117,8 @@ Kind: <kind>
 ### 実際の base と引き渡し
 
 - 実際の base は、確かめる head を積んだ `dev` の commit である。検証と引き渡しには一貫してこの commit を使う。PR を開いたあとに implementer が積み直した場合も、base を表す変数(`$BASE` など)に積み直した先の完全な id を渡す。
-- 積み直すだけなら項目 2 の測定時の base も含め、brief は 1 byte も変えない。planner は新しい base で項目 7 の通常の事実を測り直す。項目 8 の `planning` の条件も、それぞれ積み直した列の対応する段階で確かめ直す。branch の review は [development-flow.md](../development-flow.md) の「framework: review の記録の file」に従う。
-- planner の引き渡しの報告には実際の base の完全な id と、そこで確かめた patch の SHA-256 か列の最初と最後の commit の完全な id を載せる。引き渡しまでは planner が積み直すたびに更新する。引き渡し後に積み直した implementer は、報告を書き換えず、自分で実際の base を確かめて使う。
+- 積み直すだけなら項目 2 の測定時の base も含め、brief は 1 byte も変えない。引き渡しまでは planner が新しい base で項目 7 の通常の事実を測り直し、項目 8 の `planning` の条件も、それぞれ積み直した列の対応する段階で確かめ直す。branch の review は [development-flow.md](../development-flow.md) の「framework: review の記録の file」に従う。
+- planner の引き渡しの報告には実際の base の完全な id と、そこで確かめた patch の SHA-256 か列の最初と最後の commit の完全な id を載せる。引き渡しまでは planner が積み直すたびに更新する。引き渡し後に積み直した implementer は、報告を書き換えず、自分で実際の base を確かめ、「版と確定」に従ってそこで項目 7 を測り直す。
 - planner は開いている PR との重なりを、調べた時刻とともに引き渡しの報告に記す。その時点の観測であり、項目 7 に含めない。implementer は報告を読み、実際の衝突は PR で [development-flow.md](../development-flow.md) の通常の review と積み直しの決まりに従って扱う。
 
 ### planner が先に書くもの

@@ -68,7 +68,7 @@ stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果を書く。書くのは PR を作る役で、値は strategist の報告から取る。ただし causes(該当する場合)と overlap の結果は、planner が引き渡しの報告に添えたものから取る。"
+  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果を書く。書くのは PR を作る役で、値は strategist の報告から取る。ただし causes(該当する場合)と overlap の結果は、planner が引き渡しの報告に添えたものから取る。causes の round の記録の場所は「planner の引き渡し用 directory」と書き、手元の path は書かない。"
 note: "この playbook が覆うのは、この repository の作業だけである。"
 ---
 

@@ -83,9 +83,10 @@ decisions: [ADR-0005]
 - **書いてはいけないこと:** 個別の API の仕様。「なぜその構成にしたか」の意思決定の詳細(→ decision)
 - **主な参照元:** principle・decision
 - **主な参照先:** process・spec
-- **2 種に分ける。** 置き場所で区別する
+- **3 種に分ける。** 置き場所で区別する
   - **system** — コードと実行系の構造。層・ディレクトリ・依存の向き・技術スタック。`architecture/system/{scope}/`
   - **specification** — 仕様書を作るレベルの構造。`docs/specs/` の構成、仕様書の分割方針、仕様の置き場所と命名。`architecture/specification/{scope}/`
+  - **tooling** — ツールコードの構造。仕様書の検証・生成・静的解析といった開発を支えるツール群の設計方針。system でも specification でもない第 3 の分類で(ツールは仕様書を入力に取りプロダクトの部品を出力する位置にいて、どちらの依存グラフにも属さない)、スコープは `common` だけ。`architecture/tooling/common/`
 
 ## process（プロセス）
 

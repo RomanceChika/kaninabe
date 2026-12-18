@@ -35,18 +35,18 @@ decisions: [ADR-0026]
 
 | 考え方 | 使うところ | 出典 | ほかの決まりと重ならない理由 |
 |---|---|---|---|
-| Plugin / registry | 関数を要する検査を登録する。1 つの `checks/<id>/` が 1 行を出し、実行側は登録された行をたどる。 | [出典: NEW DECISION、PRIN-0007、PRIN-0013、architecture-research.md §1、[ESLint plugins](https://eslint.org/docs/head/extend/plugins)・[golangci-lint new linters](https://golangci-lint.run/docs/contributing/new-linters/)] | 何を検査の 1 本と数えるかだけを決める。入力の取り方は決めない。[未検査: known-gaps] |
-| 登録表の生成と一覧の導出 | `arch sync` が directory から登録表とそれに従う列挙を作る。 | [出典: NEW DECISION、PRIN-0007、PRIN-0013、architecture-research.md §1・§4、[Clippy defining lints](https://doc.rust-lang.org/clippy/development/defining_lints.html)・[Ruff contributing](https://docs.astral.sh/ruff/contributing)] | 登録を各所へ写す仕事を引き受ける。検査の定義は増えない。[未検査: known-gaps] |
-| Functional core / imperative shell と ports & adapters | 判定と外界の境を切る。入口が port 越しに集めた値で純粋な関数を呼ぶ。 | [出典: NEW DECISION、PRIN-0003、architecture-research.md §2、[Hexagonal architecture](https://en.wikipedia.org/wiki/Hexagonal_architecture_\(software\))] | 登録の仕方によらず、同じ入力で判定を試せる。[未検査: known-gaps] |
-| data の表と共通の判定関数 | path や import のように条件の形がそろう決まりだけを表の行にする。 | [出典: NEW DECISION、PRIN-0005、architecture-research.md §1、[dependency-cruiser rules reference](https://raw.githubusercontent.com/sverweij/dependency-cruiser/HEAD/doc/rules-reference.md)] | 同じ決まりを個別の関数にも書くことを禁じる。表の 1 行は 1 つの `Check`(行ごとに id・profile・出典を持つ登録の単位)とし、行が呼ぶ判定関数は同じ形の行で共有してよい。[未検査: known-gaps] |
+| Plugin / registry | 関数を要する検査を登録する。1 つの `checks/<id>/` が 1 行を出し、実行側は登録された行をたどる。 | [出典: NEW DECISION、PRIN-0007、PRIN-0013、[ESLint plugins](https://eslint.org/docs/head/extend/plugins)・[golangci-lint new linters](https://golangci-lint.run/docs/contributing/new-linters/)] | 何を検査の 1 本と数えるかだけを決める。入力の取り方は決めない。[未検査: known-gaps] |
+| 登録表の生成と一覧の導出 | `arch sync` が directory から登録表とそれに従う列挙を作る。 | [出典: NEW DECISION、PRIN-0007、PRIN-0013、[Clippy defining lints](https://doc.rust-lang.org/clippy/development/defining_lints.html)・[Ruff contributing](https://docs.astral.sh/ruff/contributing)] | 登録を各所へ写す仕事を引き受ける。検査の定義は増えない。[未検査: known-gaps] |
+| Functional core / imperative shell と ports & adapters | 判定と外界の境を切る。入口が port 越しに集めた値で純粋な関数を呼ぶ。 | [出典: NEW DECISION、PRIN-0003、[Hexagonal architecture](https://en.wikipedia.org/wiki/Hexagonal_architecture_\(software\))] | 登録の仕方によらず、同じ入力で判定を試せる。[未検査: known-gaps] |
+| data の表と共通の判定関数 | path や import のように条件の形がそろう決まりだけを表の行にする。 | [出典: NEW DECISION、PRIN-0005、[dependency-cruiser rules reference](https://raw.githubusercontent.com/sverweij/dependency-cruiser/HEAD/doc/rules-reference.md)] | 同じ決まりを個別の関数にも書くことを禁じる。表の 1 行は 1 つの `Check`(行ごとに id・profile・出典を持つ登録の単位)とし、行が呼ぶ判定関数は同じ形の行で共有してよい。[未検査: known-gaps] |
 | Command pattern と型のある command の表 | program の入口で `commands.table.ts` と `Handlers<typeof commands>` を対応させる。 | [出典: tools/shared/src/commands.ts、ARCH-0002「構成」] | `gate judge` や `arch check` の 1 command が複数の検査を呼べる。表の import は [検査: commands-impl]、呼び分けの意味は [未検査: known-gaps] |
 
 ### 採らないもの
 
-- Clean Architecture の同心円は、検査に永続化の層まで設ける理由が無いので採らない。全面を一度に hexagonal に組み替える案も、登録の重複が残るので採らない。[出典: NEW DECISION、PRIN-0007、PRIN-0013、architecture-research.md §4] [未検査: known-gaps]
-- [go/analysis](https://pkg.go.dev/golang.org/x/tools/go/analysis) の `Requires` による有向非巡回グラフは採らない。検査どうしで結果を渡さず、必要になった入力を入口で一度だけ用意して共有する。[出典: NEW DECISION、PRIN-0007、PRIN-0013、architecture-research.md §1・§4] [未検査: known-gaps]
-- 中央で 1 本ずつ登録する型(cobra 式。この慣行は調査で未確認)は、登録の 1 か所を足すたびに直すことになるので、「足すだけ」の目標に合わない。[oclif の pattern](https://oclif.io/docs/command_discovery_strategies) のように実行時に glob で探すと、import を静的にたどれない。どちらも採らない。[出典: NEW DECISION、PRIN-0005、architecture-research.md §3(oclif の discovery は確認済み、cobra は未確認)・§4] [未検査: known-gaps]
-- pipes and filters は処理の順を表せても検査を足す場所を決められないので、配置の決まりには使わない。[出典: NEW DECISION、PRIN-0007、PRIN-0013、architecture-research.md §4] [未検査: known-gaps]
+- Clean Architecture の同心円は、検査に永続化の層まで設ける理由が無いので採らない。全面を一度に hexagonal に組み替える案も、登録の重複が残るので採らない。[出典: NEW DECISION、PRIN-0007、PRIN-0013] [未検査: known-gaps]
+- [go/analysis](https://pkg.go.dev/golang.org/x/tools/go/analysis) の `Requires` による有向非巡回グラフは採らない。検査どうしで結果を渡さず、必要になった入力を入口で一度だけ用意して共有する。[出典: NEW DECISION、PRIN-0007、PRIN-0013] [未検査: known-gaps]
+- 中央で 1 本ずつ登録する型(cobra 式。この慣行は調査で未確認)は、登録の 1 か所を足すたびに直すことになるので、「足すだけ」の目標に合わない。[oclif の pattern](https://oclif.io/docs/command_discovery_strategies) のように実行時に glob で探すと、import を静的にたどれない。どちらも採らない。[出典: NEW DECISION、PRIN-0005(oclif の discovery は確認済み、cobra は未確認)・§4] [未検査: known-gaps]
+- pipes and filters は処理の順を表せても検査を足す場所を決められないので、配置の決まりには使わない。[出典: NEW DECISION、PRIN-0007、PRIN-0013] [未検査: known-gaps]
 
 ### program と共通部
 

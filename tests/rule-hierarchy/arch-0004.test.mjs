@@ -26,10 +26,13 @@ describe('ARCH-0004 and the rules that apply it', () => {
     const names = new Set(Array.from(listed.matchAll(/tools\/([\w.-]+)\//g), (m) => m[1]));
     const expected = ['shared', ...dirs.filter((d) => isFile(`tools/${d}/src/cli.ts`))].sort();
     assert.deepEqual([...names].sort(), expected);
+    const segment = '[^\\s`\'"()\\[\\]{}|,;:<>*/、。「」（）]+';
+    const pathPattern = new RegExp(`(?:(?<=^|[^\\w/])|(?<=(?:^|[^\\w.])\\.{1,2}/))tools/(${segment}(?:/${segment})*)(/)?`, 'g');
     for (const file of documents) {
-      for (const m of read(file).matchAll(/(?:(?<=^|[^\w/])|(?<=(?:^|[^\w.])\.\/))tools\/([\w.-]+(?:\/[\w.-]+)*)(\/)?/g)) {
-        const full = `tools/${m[1]}`;
-        const exists = m[2] ? isDir(full) || targetDirs.has(m[1]) : isDir(full) || isFile(full) || targetFiles.has(m[1]) || targetDirs.has(m[1]);
+      for (const m of read(file).matchAll(pathPattern)) {
+        const name = m[1].replace(/\.+$/, '');
+        const full = `tools/${name}`;
+        const exists = m[2] ? isDir(full) || targetDirs.has(name) : isDir(full) || isFile(full) || targetFiles.has(name) || targetDirs.has(name);
         assert.ok(exists, `${file}: unknown ${full}`);
       }
     }
@@ -38,8 +41,9 @@ describe('ARCH-0004 and the rules that apply it', () => {
   it('resolves each cited check to a check row or an existing test file', () => {
     const ids = new Set(Array.from(read('tools/checks.table.ts').matchAll(/^\s*\{\s*id:\s*"([^"]+)"/gm), (m) => m[1]));
     for (const file of documents) {
-      const checks = Array.from(read(file).matchAll(/\[検査:\s*([^\]\n]*)\]/g), (m) => m[1].trim());
+      const checks = Array.from(read(file).matchAll(/\[検査:\s*([^\]]*)\]/g), (m) => m[1].trim());
       assert.ok(checks.length, file);
+      assert.equal(read(file).split('[検査:').length - 1, checks.length, `${file}: a check mark is not closed`);
       for (const check of checks) {
         const test = /^(?:tools|tests)\/[\w./-]+\.test\.[cm]?[jt]s$/.test(check) && !check.includes('..') && isFile(check);
         assert.ok(ids.has(check) || test, `${file}: unknown check "${check}"`);
@@ -55,6 +59,10 @@ describe('ARCH-0004 and the rules that apply it', () => {
       [playbook, 'docs/rules/process/common/playbooks/template.md'],
     ]);
     for (const [file, tpl] of template) {
+      const body = read(file).replace(/^---\n[\s\S]*?\n---\n/, '').split('\n');
+      body.forEach((line, i) => {
+        if (i > 0 && /^-{2,}[ \t]*$/.test(line) && body[i - 1].trim() && !body[i - 1].startsWith('|') && !/^[-*+]\s/.test(body[i - 1])) assert.fail(`${file}: a heading written with an underline is not read: line ${i + 1}`);
+      });
       const allowed = new Set(h2(tpl));
       for (const heading of h2(file)) assert.ok(allowed.has(heading), `${file}: heading "${heading}" is not in ${tpl}`);
       const required = Array.from(read(tpl).matchAll(/^ {0,3}##[ \t]+(.+?)[ \t]*$/gm), (m) => m[1]).filter((h) => !h.endsWith('（任意）'));

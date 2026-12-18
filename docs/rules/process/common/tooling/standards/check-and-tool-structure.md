@@ -47,7 +47,7 @@ decisions: [ADR-0026]
 - 判定は `tools/arch/src/check.ts` から呼ぶ。同じ形の判定があればそこへ条件を足す。tool の表との突き合わせは `tool-checks.ts` が受け持つ。[出典: tools/arch/src/check.ts] [未検査: known-gaps]
 - **gate** で入力 file から指摘を返す command は `src/commands.table.ts` の行と `when`、`src/main.ts` の handler、`src/commands.ts` の `FindingCommand` と `findingsOf` を合わせる。`FindingCommand` を増やすと `src/judge.ts` の `Record` の型も足りなくなるので、judge が呼ぶかどうかによらず合わせる。judge が呼ぶときは通常時と収集失敗時の `steps`、判定と test も合わせる。[出典: tools/gate/src/main.ts、tools/gate/src/commands.ts、tools/gate/src/judge.ts] [未検査: known-gaps]
 - **段** は既存の一括実行で届くかを先に見る。別の起動が要るときだけ、commit 前は `tools/gate/src/pre-commit/rows.ts` に `id`・`argv`・`when` と必要な `headOnly`、local-pass は `local-pass/rows.ts` に `id`・`argv` を書く。後者を `.github/workflows/ci.yml` と照らす。command の `when` と path を選ぶ `when` を取り違えない。[出典: tools/gate/src/pre-commit/rows.ts、tools/gate/src/local-pass/rows.ts、tool-interface.md「定義」] [未検査: known-gaps]
-- hook や外の tool の起動を変えるときは `tools/outside.table.ts` の対応する行と合わせる。表の行の宣言と起動の実在は [出典: tool-interface.md「検証方法」] [検査: outside-table]、表に載せ忘れた起動(workflow が新たに起動する外の file など)と実際の引数と場面は review が見る [未検査: known-gaps]
+- hook や外の tool の起動を変えるときは `tools/outside.table.ts` の対応する行と合わせる。表の行と実在する file の突き合わせは [出典: tool-interface.md「検証方法」] [検査: outside-table]、workflow や hook が表の file を呼び続けているか(呼び出しだけを消した場合)・表に載せ忘れた起動・実際の引数と場面は review が見る [未検査: known-gaps]
 
 ### test の対
 
@@ -56,7 +56,7 @@ decisions: [ADR-0026]
 
 ### program を足すとき
 
-- **新しい program を足す作業は、いまの木では最後まで進められないので条件付きで保留とする**(一覧の生成に実装の区分の `tables.ts` の変更が要るため。known-gaps 97(e))。足すときは次の 2 つに従う。
+- **新しい program を足す作業は、いまの木では最後まで進められないので条件付きで保留とする**(一覧の生成に実装の区分の `tables.ts` の変更が要るため。known-gaps 97(e))。足すときは次の 2 つに従う。[出典: NEW DECISION、PRIN-0013、known-gaps 97(e)] [未検査: known-gaps]
 - [tool-interface.md](./tool-interface.md) の「定義」と「定義から導くもの」に従う。`tools/arch/src/tables.ts` の `programs` に新しい表を載せる。[出典: tools/arch/src/tool-checks.ts] [検査: commands-impl]
 - いまの sync は `tables.ts` に載った表だけを読む。新しい program では、一覧を生成するのに要る `tables.ts` が実装の区分に入る。基準の commit に混ぜて解決しない。[出典: tools/arch/src/main.ts、tools/arch/src/tables.ts、basis-paths.tsv、tool-interface.md「定義」] [未検査: known-gaps]
 - 検査の間の共通の部品は、ARCH-0004「構成」の 3 層に置く。置き場の迷いの解き方もそこに従う。[出典: ARCH-0004「構成」、PRIN-0007] [未検査: known-gaps]

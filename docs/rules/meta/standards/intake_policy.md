@@ -1,0 +1,55 @@
+---
+doc_type: meta
+scope: repository
+norms: [PRIN-0011, PRIN-0013]
+---
+
+# 元ネタ(intake)ポリシー — 決まりになる前の元ネタの置き方と状態
+
+owner の言葉や原則の下書きなど、まだ決まりになっていない**元ネタ**の置き方を定める。元ネタは規範ではない。決まりにするには、仕分けを経て、`docs/rules/` の正しい層の文書として書き直す(仕分けの手順は、台帳の事態「ルール文書の作成と評価を繰り返す」の行の playbook の段 `receive` と `triage`)。
+
+## 置き場
+
+- `docs/intake/YYYY-MM-DD-<slug>.md`(直下に 1 件 1 file。日付は件を受けた日、slug は小文字の英数字とハイフン。folder を掘らない)。`docs/rules/` の**外**で、階層の外であることを置き場で表す([placement_policy.md](./placement_policy.md))。
+- doc_type は `intake`([doc_types.md](./doc_types.md))。`id` は持たない。ひな形は `docs/intake/template.md`。
+
+## 本文
+
+- 元の言葉のままにする。review で直さない。公開の語の走査に当たった語だけを置き換え、置き換えたことを `source` に書く。
+- 「置く」は、件が `dev` に merge されることである。merge の前の PR の中では、写し間違いに限って本文を直してよい。置いたあと(merge のあと)は書き換えない。間違いに気づいたら、新しい件を足して `merged_into` で束ねる。消さない(要らなくなった件は `撤回` にする)。
+- 内容が意味として正しいか(元の言葉を写し間違えていないか、主張を読み違えていないか)を、語の走査とは別に、1 回、review に通す。通した日を `meaning_review` に書く。review を頼む段取りは、playbook の段 `receive` が持つ。
+
+## frontmatter
+
+| key | 必須 | 意味 |
+|---|---|---|
+| `doc_type` | 必須 | `intake` |
+| `scope` | 必須 | `common` |
+| `date` | 必須 | 受けた日(file 名の日付と同じ) |
+| `source` | 必須 | 出どころ(だれの、どこでの言葉か。語を置き換えたときはそれも) |
+| `meaning_review` | 必須 | 内容の意味を review に通した日(`date` と同じかそれ以後) |
+| `body_sha256` | 必須 | 本文(frontmatter を閉じる `---` の行のあとの全部)の sha256 |
+| `state` | 必須 | `未対応` / `対応済み` / `撤回` / `統合` のどれか |
+| `went_to` | `対応済み`だけ | 行き先の文書の path の一覧。`docs/rules/` の下の、実在する file |
+| `verified_by` | `対応済み`だけ | 行き先が元ネタに適合していることを確かめる検査か review の観点の一覧。検査は `tests/` か `tools/` の下の実在する file、観点は `docs/rules/` の下の file の `<path>#<見出し>`(その file にその見出しがある) |
+| `reason` | `撤回`だけ | 撤回の理由(1 行) |
+| `merged_into` | `統合`だけ | 束ねた先の件の file 名(`docs/intake/` にあり、それ自身は `統合` でないもの) |
+
+- 一覧は 1 行の `[a, b]` の形で書く。path は repository の根からの正規の形で書く(`.` や空の要素を含めない)。ほかの state に、その state の欄でない key を書かない。
+- `対応済み`は「文書に入った」では終わらない。入った先が元ネタに適合し続けることを確かめるもの(`verified_by`)を名指して初めて終わる。名指すものが無ければ `未対応` のままにする。
+- `統合` は件どうしだけである。既存の原則と重なる件は、その原則を `went_to` に書いて `対応済み` にするか、理由を書いて `撤回` にする。この repository の文書にしない件(製品に固有のもの)は、理由を書いて `撤回` にする。
+
+## 規範ではない
+
+- `docs/rules/` の文書と `AGENTS.md` は、`docs/intake/` の件(`README.md` と `template.md` を除く)を、`norms` / `decisions` / `definitions` でも `read_first` でも本文のリンクでも、件の名前を本文に書くことでも、名指さない。
+- 元ネタを読む手順と、毎日の振り返り(未対応の件数と古さ)は、件ではなく `docs/intake/README.md` を指す。
+
+## 検証方法
+
+document の test `tests/rule-hierarchy/intake.test.mjs` が、置き場・形・日付・状態と欄の整合・行き先と検査の実在と見出し・本文の hash と base との一致・件が消えていないこと・名指しの禁止・走査の対象を見る。内容の意味は、置く前の review と、仕分けの PR の review が見る(機械では見ない。[known-gaps.md](../../../known-gaps.md) の 99)。
+
+## 関連ドキュメント
+
+- [placement_policy.md](./placement_policy.md) — 置き場
+- [doc_types.md](./doc_types.md) — `intake` の定義
+- [frontmatter_policy.md](./frontmatter_policy.md) — 必須の項目

@@ -120,6 +120,15 @@
         "implementation-defect": 3
       },
       "commit": "1b2e1f2656aca9a43b14de2aecb1ea3fe17c8a68"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "7d5080440e85a8b0f25ce94c1cefe420d62e532b"
     }
   ]
 }

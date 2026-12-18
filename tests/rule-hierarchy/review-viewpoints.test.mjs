@@ -14,7 +14,7 @@ test('the standard has the four sections of its template in order', () => {
 });
 
 test('the mapping starts with ordinary changes and architecture extensions', () => {
-  assert.ok(text.includes('差分が `docs/rules/architecture/**` または `docs/rules/principles/**` に触れるか、ARCH または PRIN の id を追加または削除する変更は「architecture 自体を拡張する変更」とし、それ以外は「通常の変更」とする。'));
+  assert.ok(text.includes('差分が `docs/rules/architecture/**` または `docs/rules/principles/**` に触れるか、ARCH または PRIN の文書を新設・削除するか、その文書自身の id を振り直す場合は「architecture 自体を拡張する変更」とする。それ以外は「通常の変更」とする。たとえば、process の文書の `norms:` に既存の id への参照を足すだけなら「通常の変更」である。'));
   assert.match(rows[0], /^\| 通常の変更 \| .*architecture\/README\.md.*ARCH-\d+/);
   assert.ok(rows[0].includes('[process](../../README.md)'));
   assert.match(rows[1], /^\| architecture 自体を拡張する変更 \| .*principles\/common\/README\.md.*PRIN-\d+/);
@@ -37,7 +37,7 @@ test('adopted viewpoints keep their rows and targets', () => {
     '](../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md)',
     '](../../backend/system/standards/conventions/server-actions.md)');
   pointsTo('CI・開発の流れ・基準の path の一覧・走査から外す一覧',
-    '「検査の段」', '「基準の commit の記録」', '「security」', '](./push-and-merge.md)');
+    '](../development-flow.md)', '「検査の段」', '「merge の条件」', '「基準の commit の記録」', '「security」', '](./push-and-merge.md)');
   pointsTo('pin の移動', '「pin の PR は別の種類である」');
   pointsTo('`.github/**`', '`permissions`');
   pointsTo('手順の宣言', '](../playbook-ledger.md)');
@@ -65,7 +65,7 @@ test('adopted viewpoints keep their rows and targets', () => {
   const findings = section('指摘の仕分け');
   assert.match(findings, /team-organisation\.md/);
   assert.match(findings, /、採用、不採用とその根拠、別件としての起票/);
-  assert.match(section('implementer の自己 review'), /`REVIEW\.md`/);
+  assert.match(section('implementer の自己 review'), /採用済み・規範未整備.*`REVIEW\.md`/);
 });
 
 test('local links in the standard resolve to files', () => {

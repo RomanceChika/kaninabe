@@ -155,6 +155,15 @@
       },
       "commit": "bac9ddfcb53c8eb3eb92b86755829bb42482ab9a",
       "answer": "https://github.com/RomanceChika/kaninabe/pull/160#issuecomment-7829753018"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 4
+      },
+      "commit": "0c5577bfdd48c867818cf9a0a1784edc8800d11c"
     }
   ]
 }

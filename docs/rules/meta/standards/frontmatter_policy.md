@@ -123,6 +123,7 @@ playbook(`playbooks` という名の directory に置く手順書。`doc_type` �
 | `domain_example` | `id` | |
 | `domain_design_context` | `id` | |
 | `domain_precedent` | `id` | |
+| `intake` | `date` / `source` / `meaning_review` / `body_sha256` / `state` | `id` は持たない。`state` により `went_to` / `verified_by` / `reason` / `merged_into` が加わる。形の正は [intake_policy.md](./intake_policy.md) |
 
 **`norms` の空配列は「無い」ではなく「参照が無いことを明示した」である。** 「参照がある場合に限り書く」という一般則と、directory_guide だけが空配列を強制されることは矛盾しない —— 入口の文書は参照グラフに参加していること自体を示す必要があるためで、この非対称は意図されたものである。
 

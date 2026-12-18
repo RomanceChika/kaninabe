@@ -30,6 +30,7 @@ ID はフロントマターの `id` に書く。principle / architecture / decis
 | `domain_design_context` | `DC-{対象・概念}` | `DC-product-ingredient-snapshot` |
 | `domain_precedent` | `PRECEDENT-{対象}` | `PRECEDENT-public-visibility-snapshot` |
 | `spec` | リソース名・ファイル名で管理(下記) | — |
+| `intake` | **持たない**。file 名 `YYYY-MM-DD-<slug>.md` で管理する(規範ではないので、`norms` などで名指される id を持たない) | — |
 
 - 接頭辞の無い形(`PRIN-0001`)が common と repository、`BE-` が backend、`FE-` が frontend である
 - **`architecture` は system と specification で採番を共通にしない。** どちらも common / backend / frontend ごとに `0001` から振る。両者は別の関心事(コードの構造 / 仕様書の構造)であり、番号を共有すると片方の増加がもう片方の番号を飛ばす

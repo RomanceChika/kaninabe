@@ -30,7 +30,7 @@ describe('ARCH-0004 and the rules that apply it', () => {
     const pathPattern = new RegExp(`(?:(?<=^|[^\\w/])|(?<=(?:^|[^\\w.])\\.{1,2}/))tools/(${segment}(?:/${segment})*)(/)?`, 'g');
     for (const file of documents) {
       for (const m of read(file).matchAll(pathPattern)) {
-        const name = m[1].replace(/\.+$/, '');
+        const name = m[2] ? m[1] : m[1].replace(/\.+$/, '');
         const full = `tools/${name}`;
         const exists = m[2] ? isDir(full) || targetDirs.has(name) : isDir(full) || isFile(full) || targetFiles.has(name) || targetDirs.has(name);
         assert.ok(exists, `${file}: unknown ${full}`);

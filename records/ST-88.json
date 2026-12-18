@@ -88,6 +88,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "b2b25232fa1c180f251751b268368e2dacdcd786"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "100ed3960432c0ad9f6c1e47a2480ae905c62b60",
+   "config": [
+    "architecture.json"
+   ]
   }
  ]
 }

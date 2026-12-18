@@ -14,7 +14,7 @@ read_first:
 steps:
   - id: receive
     by: "planner"
-    do: "作業が docs/intake に元ネタの件を新しく置くことから始まるときだけ行う(そうでなければ飛ばし、PR の本文にそう書く)。件を docs/intake/template.md の形で置く: 本文は元の言葉のままで、直さない。公開の語の走査に当たった語だけを置き換え、置き換えたことを `source` に書く。本文を置いたら(PR の中で。merge が「置く」である)、語の走査とは別に、内容が意味として正しいか(元の言葉を写し間違えていないか、主張を読み違えていないか、既存の原則と食い違う主張をそのまま写せているか)を、reviewer-a に意味の review として 1 回だけ頼み、通した日を `meaning_review` に書く。review で本文を直さない。直すべきは写し間違いだけで、それは置く前に直し、直したら、直した本文でこの review をやり直して `meaning_review` の日付を書き直す。形と状態の決まりは、read_first の intake_policy.md に従う。"
+    do: "作業が docs/intake に元ネタの件を新しく置くことから始まるときだけ行う(そうでなければ飛ばし、PR の本文にそう書く)。件を docs/intake/template.md の形で置く: 本文は元の言葉のままで、直さない(足してよいのは、出どころの別を示す区切りの見出しだけ)。公開の語の走査に当たった語だけを置き換え、置き換えたことを `source` に書く。本文を置いたら(PR の中で。merge が「置く」である)、語の走査とは別に、内容が意味として正しいか(元の言葉を写し間違えていないか、主張を読み違えていないか、既存の原則と食い違う主張をそのまま写せているか)を、reviewer-a に意味の review として 1 回だけ頼み、通した日を `meaning_review` に書く。review で本文を直さない。直すべきは写し間違いだけで、それは置く前に直し、直したら、直した本文でこの review をやり直して `meaning_review` の日付を書き直す。形と状態の決まりは、read_first の intake_policy.md に従う。"
     done_when:
       - artifact: "by-request:reviewer-a:{件の意味の正しさについての reviewer-a の答え}"
       - command: "node --test tests/rule-hierarchy/intake.test.mjs"

@@ -181,7 +181,7 @@ function scannedProblems(tsv) {
   return tsv.split('\n').filter((l) => l !== '' && !l.startsWith('#')).map((l) => l.split('\t')).filter((c) => (c[1] ?? '').startsWith(`${DIR}/`)).map((c) => problem('scanned', c[1], 'scan-exclusions.tsv names a path under docs/intake'));
 }
 
-/** The body of a file that exists at the base is the one at the base. `bodyAtBase(path)` returns the body there, or undefined when the file is not at the base. */
+/** The body of a file that exists at the base is the one at the base. `bodyAtBase(path)` returns the body there, undefined when the file is not at the base, or null when it is at the base but its body cannot be read there. */
 function bodyKeptProblems(files, bodyAtBase) {
   return items(files).flatMap((it) => {
     const before = bodyAtBase(it.path);

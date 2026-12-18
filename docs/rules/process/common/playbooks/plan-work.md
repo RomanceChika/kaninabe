@@ -46,7 +46,7 @@ steps:
       - command: "git rev-parse <積んだ列の最初の commit> <積んだ列の最後の commit>(commit で渡すとき)、または sha256sum <渡す patch>(patch で渡すとき)"
         expect: "値を hand-over に使う。patch なら実際の base に当てた木と確かめた列の木に差分が無い"
     stop_if:
-      - "brief-writing.md の「項目の書き方」でいう項目 7 の事実が変わった、または確かめられない(strategist に報告する。「実際の base と引き渡し」でいう末尾の追加だけなら止まらない)"
+      - "brief-writing.md の「項目の書き方」でいう項目 7 の事実が変わった、または確かめられない(strategist に報告する。番号の変更も「項目の書き方」の事実の変更の定義に従う)"
   - id: pre-read
     by: "planner"
     do: "planner が要ると決めたときに、自分とは別の読み手に、brief を読ませる(下読み)。読み手には、brief と実際の base の commit を渡す。given があり、読み手が push しないままその木を読めると planner が確かめたときは、積んだ列の木も渡す。下読みは round ではなく、答えは記録の file に入れない。繰り返すときは、止める条件を、最初の下読みの前に決める。"
@@ -74,12 +74,12 @@ steps:
       - "request が pr-comment の役の答えが、頼んでから 3 時間たっても無い(owner に知らせ、どうするかは owner が決める。自動で迂回しない)"
       - "【重大】か【普通】の指摘が、同じ役との 3 往復のあとも残る(続けずに、unit を分けるか設計に戻るかを strategist に相談する)"
       - "新しい設計判断が要る(team-organisation.md の「設計と merge の順」に従い strategist に戻す)"
-      - "feedback-loop.md の「原因の報告とやり直し」がやり直しを求める(旧系列を閉じ、教訓に同節の放棄した系列ごとの 3 項目を添えて渡す。新しい thread は findings から始める)"
+      - "feedback-loop.md の「原因の報告とやり直し」がやり直しを求める(round の記録で旧系列に abandoned の印を付けるときにその時刻を書き、教訓だけを渡す。新しい thread は findings から始める)"
   - id: hand-over
     by: "planner"
     do: "確定を strategist に報告し、重なりの確認の結果を受け取る。開いている PR との差分の重なりを調べる。chain で確かめた列の全部か patch を、push せずに報告とともに implementer に渡す。証拠は brief-writing.md の「planner だけが測る事実」、報告は「実際の base と引き渡し」「版と確定」と feedback-loop.md の「原因の報告とやり直し」に従う。"
     done_when:
-      - artifact: "report:{strategist の報告と重なりの確認結果、引き渡す系列の count の結果と round の記録の場所、放棄した系列があれば feedback-loop.md の「原因の報告とやり直し」に従い系列ごとの 3 項目、該当する場合は引き渡す系列の causes の報告と対処する unit の行、実際の base の完全な id、brief の file と sha256、given があればその場所、chain の照合値、証拠、引き渡す系列の両役の全 round(各版の sha256、あれば from、verdict、答えの場所、findings の原因別件数)、下読みの回数、開いている PR との重なりと確認時刻、PR review に繰り延べた点}@reply"
+      - artifact: "report:{strategist の報告と重なりの確認結果、引き渡す系列の count の結果と round の記録の場所、該当する場合は引き渡す系列の causes の報告と対処する unit の行、実際の base の完全な id、brief の file と sha256、given があればその場所、chain の照合値、証拠、引き渡す系列の両役の全 round(各版の sha256、あれば from、verdict、答えの場所、findings の原因別件数)、下読みの回数、開いている PR との重なりと確認時刻、PR review に繰り延べた点}@reply"
     note: "報告は planner の返信に置く。implementer は、作業を頼まれるときに、この報告を受け取る。"
 stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"

@@ -117,7 +117,7 @@ Kind: <kind>
 ### 実際の base と引き渡し
 
 - 実際の base は、確かめる head を積んだ `dev` の commit である。検証と引き渡しには一貫してこの commit を使う。PR を開いたあとに implementer が積み直した場合も、base を表す変数(`$BASE` など)に積み直した先の完全な id を渡す。
-- この unit に関係のない番号が末尾に増えただけなら、`measured` の値だけの違いとして止まらずに積み直す。積み直すだけなら項目 2 の測定時の base も含め、brief は 1 byte も変えない。引き渡しまでは planner が新しい base で項目 7 の通常の事実を測り直し、項目 8 の `planning` の条件も、それぞれ積み直した列の対応する段階で確かめ直す。branch の review は [development-flow.md](../development-flow.md) の「framework: review の記録の file」に従う。
+- 番号の変更が「項目の書き方」でいう項目 7 の事実の変更に当たらなければ、止まらずに積み直す。積み直すだけなら項目 2 の測定時の base も含め、brief は 1 byte も変えない。引き渡しまでは planner が新しい base で項目 7 の通常の事実を測り直し、項目 8 の `planning` の条件も、それぞれ積み直した列の対応する段階で確かめ直す。branch の review は [development-flow.md](../development-flow.md) の「framework: review の記録の file」に従う。
 - planner の引き渡しの報告には実際の base の完全な id と、そこで確かめた patch の SHA-256 か列の最初と最後の commit の完全な id を載せる。引き渡しまでは planner が積み直すたびに更新する。引き渡し後に積み直した implementer は、報告を書き換えず、自分で実際の base を確かめ、そこで項目 7 を測り直し、「版と確定」に従って止まるかを判断する。
 - planner は開いている PR との重なりを、調べた時刻とともに引き渡しの報告に記す。その時点の観測であり、項目 7 に含めない。implementer は報告を読み、実際の衝突は PR で [development-flow.md](../development-flow.md) の通常の review と積み直しの決まりに従って扱う。
 

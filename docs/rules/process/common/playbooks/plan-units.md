@@ -51,10 +51,11 @@ steps:
     note: "報告は strategist の返信に置く。planner は、作業を頼まれるときに、この報告を受け取る。"
   - id: causes
     by: "strategist"
-    do: "planner から原因の調査の依頼と round の記録を受け取るたびに、[feedback-loop.md](../standards/feedback-loop.md) の「原因の報告とやり直し」に従う。読み手の答えと round の記録を照らし、対処を unit の list に反映する。planner から確定の有無を聞き、owner に報告して planner に結果を返す。依頼が無ければこの段は当てはまらない。"
+    do: "planner から原因の調査の依頼と round の記録を受け取るたびに、[feedback-loop.md](../standards/feedback-loop.md) の「原因の報告とやり直し」に従う。読み手の答えと round の記録を照らし、対処を unit の list に反映する。planner から確定の有無を聞き、owner に報告して planner に結果を返す。やり直す場合は台帳を書く人に同節の 3 項目を渡す。依頼が無ければこの段は当てはまらない。"
     done_when:
       - artifact: "path:{planner の round の記録に残した原因の報告(やり直す場合は feedback-loop.md の「原因の報告とやり直し」の系列ごとの 3 項目を含む)と、対処する unit の行}"
       - artifact: "report:{owner に伝えた原因と対処、やり直す場合は放棄する系列と同じ 3 項目}@reply"
+      - artifact: "report:{やり直す場合は原因の報告から放棄した系列ごとの 3 項目を台帳を書く人に渡したこと}@reply"
   - id: overlap
     by: "strategist"
     do: "planner が確定を報告した unit を 1 つずつ扱う。[team-organisation.md](../standards/team-organisation.md) の「引き渡し前の重なりの確認」に従い、項目 4 を突き合わせる。組ごとに list の行を読み、今回初めて決めた順があれば行に書き込み、両方の planner に連絡する。重なりが無い場合も直ちに結果を planner に返し、引き渡しの報告に添えてもらう。"
@@ -68,7 +69,7 @@ stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果を書く。書くのは PR を作る役で、値は strategist の報告から取る。ただし causes(該当する場合)と overlap の結果は、planner が引き渡しの報告に添えたものから取る。causes の round の記録の場所は「planner の引き渡し用 directory」と書き、手元の path は書かない。"
+  - "## Procedure に、この playbook の名前(plan-units)と、その unit についての段ごとの結果を書く。書くのは PR を作る役で、値は strategist の報告から取る。ただし引き渡す系列の causes(該当する場合)と overlap の結果は、planner が引き渡しの報告に添えたものから取る。causes の round の記録の場所は「planner の引き渡し用 directory」と書き、手元の path は書かない。"
 note: "この playbook が覆うのは、この repository の作業だけである。"
 ---
 

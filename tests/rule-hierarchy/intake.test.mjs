@@ -185,6 +185,8 @@ function scannedProblems(tsv) {
 function bodyKeptProblems(files, bodyAtBase) {
   return items(files).flatMap((it) => {
     const before = bodyAtBase(it.path);
+    // undefined: the file is not in the base (a new item). null: it is in the base but its body cannot be read there.
+    if (before === null) return [problem('body-kept', it.path, 'the file is in the base but its body cannot be read there')];
     if (before === undefined || it.body === undefined) return [];
     return before === it.body ? [] : [problem('body-kept', it.path, 'the body differs from the body at the base')];
   });
@@ -224,14 +226,21 @@ describe('docs/intake, on the real tree', () => {
     const names = files.map((f) => base(f.path));
     assert.deepEqual(notANormProblems([...walkMd('docs/rules'), { path: 'AGENTS.md', text: readReal('AGENTS.md') }], names), []);
   });
-  it('scanned has no problem', () => assert.deepEqual(scannedProblems(readReal('scripts/scan-exclusions.tsv') ?? ''), []));
+  it('scanned has no problem', () => {
+    const tsv = readReal('scripts/scan-exclusions.tsv');
+    assert.notEqual(tsv, undefined, 'scripts/scan-exclusions.tsv cannot be read');
+    assert.deepEqual(scannedProblems(tsv), []);
+  });
   it('body-kept has no problem against the base', (t) => {
     const at = baseOf();
     if (at === undefined && process.env.INTAKE_BASE !== undefined) assert.fail('INTAKE_BASE was given but cannot be read');
     if (at === undefined) { t.diagnostic('the base cannot be read here: body-kept was not judged (body-hash was)'); return; }
-    const bodyAtBase = (p) => { try { const parts = split(git(['show', `${at}:${p}`])); return parts === null ? undefined : parts.body; } catch { return undefined; } };
-    assert.deepEqual(bodyKeptProblems(files, bodyAtBase), []);
     const atBase = git(['ls-tree', '-r', '--name-only', at, '--', DIR]).split('\n').filter((x) => x !== '');
+    const bodyAtBase = (p) => {
+      if (!atBase.includes(p)) return undefined;
+      try { const parts = split(git(['show', `${at}:${p}`])); return parts === null ? null : parts.body; } catch { return null; }
+    };
+    assert.deepEqual(bodyKeptProblems(files, bodyAtBase), []);
     assert.deepEqual(keptFilesProblems(files.map((f) => f.path), atBase), []);
   });
 });
@@ -343,5 +352,6 @@ describe('the rules refuse a broken intake', () => {
     assert.equal(bodyKeptProblems([f], () => '\n別の言葉。\n').length, 1);
     assert.deepEqual(bodyKeptProblems([f], () => undefined), []);
     assert.deepEqual(bodyKeptProblems([f], () => BODY), []);
+    assert.equal(bodyKeptProblems([f], () => null).length, 1, 'a file of the base whose body cannot be read is a problem, not a new file');
   });
 });

@@ -34,19 +34,19 @@ steps:
       - artifact: "report:{初版の前に確かめた path と base、使った command と結果}@reply"
     stop_if:
       - "項目 1、項目 6、項目 11、行 Cast:、行 Kind:、項目 2 の needs: のどれかを変えたい、または unit の切り方が合わないと分かった(自分で変えず、分けずに、strategist に報告する)"
-      - "設計の根拠か前提が欠ける、事実が変わったか確かめられない、または必要な証拠を公開できない(strategist に報告する)"
+      - "設計の根拠か前提が欠ける、brief-writing.md の「項目の書き方」でいう項目 7 の事実が変わったか確かめられない、または必要な証拠を公開できない(strategist に報告する)"
   - id: chain
     by: "planner"
-    do: "brief-writing.md の「実際の base と引き渡し」に従い、別の手元の写しで brief と、あれば given を bindings.yaml の identity で実際の base に積む。各 planning 条件を指定の段階で試す。given だけを直したときは、同じ文書の「planner が先に書くもの」に従って再実行する条件と段階を決める。積み直したときも、項目 7 を新しい base で確かめてこの段をやり直す。"
+    do: "brief-writing.md の「実際の base と引き渡し」に従い、別の手元の写しで brief と、あれば given を bindings.yaml の identity で実際の base に積む。given があれば各 planning 条件を指定の段階で試す。given だけを直したときは、同じ文書の「planner が先に書くもの」に従って再実行する条件と段階を決める。積み直したときも、項目 7 を新しい base で確かめてこの段をやり直す。"
     done_when:
       - command: "git rev-parse <積んだ列の最初の commit>^"
         expect: "出た sha が実際の base の完全な id と同じである"
       - command: "<brief の項目 8 の、この段で試す planning 条件ごとの command>"
-        expect: "brief が書いた結果が出る"
+        expect: "brief が書いた結果が出る(given を持たない unit ではこの command は当てはまらない)"
       - command: "git rev-parse <積んだ列の最初の commit> <積んだ列の最後の commit>(commit で渡すとき)、または sha256sum <渡す patch>(patch で渡すとき)"
         expect: "値を hand-over に使う。patch なら実際の base に当てた木と確かめた列の木に差分が無い"
     stop_if:
-      - "項目 7 の事実が変わったか確かめられない(strategist に報告する)"
+      - "brief-writing.md の「項目の書き方」でいう項目 7 の事実が変わったか確かめられない(strategist に報告する)"
   - id: pre-read
     by: "planner"
     do: "planner が要ると決めたときに、自分とは別の読み手に、brief を読ませる(下読み)。読み手には、brief と実際の base の commit を渡す。given があり、読み手が push しないままその木を読めると planner が確かめたときは、積んだ列の木も渡す。下読みは round ではなく、答えは記録の file に入れない。繰り返すときは、止める条件を、最初の下読みの前に決める。"
@@ -86,7 +86,7 @@ stop_conditions:
   - "その unit の cast が reviewer-a か reviewer-b に名指す actor が無い、またはその actor に request が無い(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(plan-work)と、段ごとの結果を書く: brief の版の sha256、実際の base の完全な id、下読みの回数、count の結果と記録の場所、brief の round の数。書くのは PR を作る役で、値は planner の報告から取る。"
+  - "## Procedure に、この playbook の名前(plan-work)と、段ごとの結果を書く: brief の版の sha256、実際の base の完全な id、下読みの回数、count の結果と round の記録の場所(「planner の引き渡し用 directory」と書き、手元の path は書かない)、brief の round の数。書くのは PR を作る役で、値は planner の報告から取る。"
 note: "2 つの reviewer の役を担う actor と、その頼み方は repository ごとの bindings.yaml が持ち、この playbook は役だけを名指す。この playbook が覆うのは、この repository の作業だけである(段 write が従う brief-writing.md が、この repository の brief だけを定める)。"
 ---
 

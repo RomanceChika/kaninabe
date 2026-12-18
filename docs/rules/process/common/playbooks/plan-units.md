@@ -51,7 +51,7 @@ steps:
     note: "報告は strategist の返信に置く。planner は、作業を頼まれるときに、この報告を受け取る。"
   - id: causes
     by: "strategist"
-    do: "planner から原因の調査を頼まれるたびに、[feedback-loop.md](../standards/feedback-loop.md) の「原因の報告とやり直し」に従う。読み手の答えと round の記録を照らし、対処を unit の list に反映する。planner から確定の有無を聞き、owner に報告して planner に結果を返す。依頼が無ければこの段は当てはまらない。"
+    do: "planner から原因の調査の依頼と round の記録を受け取るたびに、[feedback-loop.md](../standards/feedback-loop.md) の「原因の報告とやり直し」に従う。読み手の答えと round の記録を照らし、対処を unit の list に反映する。planner から確定の有無を聞き、owner に報告して planner に結果を返す。依頼が無ければこの段は当てはまらない。"
     done_when:
       - artifact: "path:{planner の round の記録に残した原因の報告と、対処する unit の行}"
       - artifact: "report:{owner に伝えた原因と対処、やり直す場合は放棄する系列}@reply"

@@ -17,7 +17,7 @@ unit ごとの規則違反と目標を超えた事柄を 1 件ずつ載せる。
 
 1. strategist か、毎日の振り返りをする人が、次のどちらかに当たるときに行を足す。
    - `violation` は決まりを守らなかった場合に書く。`records/<id>.json` の原因が `process` か `code-rule` の指摘は候補である。指摘を決まりと照らして違反を確かめるまで、違反に数えない。
-   - `overrun` は [feedback-loop.md](./standards/feedback-loop.md) の「目的・スコープ」「測るものと目標」「brief の版の数え方」に従い、unit の所要時間の合計、内容の版数の合計、review の往復をそれぞれの目標と比べ、超えた場合に書く。実測値と目標を並べ、超えた原因を書く。
+   - `overrun` は [feedback-loop.md](./standards/feedback-loop.md) の「目的・スコープ」「測るものと目標」「brief の版の数え方」に従い、unit の所要時間を合計し、内容の版数の合計と review の往復をそれぞれの目標と比べ、超えた場合に書く。実測値と目標を並べ、超えた原因を書く。
 2. 対処が進んだら、同じ行の `fix` と `status` を直す。
 
 ## 関連ドキュメント

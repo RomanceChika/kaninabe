@@ -21,7 +21,7 @@ decisions: [ADR-0023]
 | 役 | 担うこと | 決めてよいこと | 決めずに渡すこと |
 |---|---|---|---|
 | owner | repository の持ち主。持ち主だけが出せる判断と承認を出す | 持ち主だけが出せる判断と承認 | — |
-| strategist | unit の list と優先順位、goal に関わる決まりを決め、unit ごとに goal・kind・順(`needs` と `after`)・しないこと・cast を決める。設計を固め、brief の確定時に目的からのずれと範囲の重なりを確かめる | unit の切り方、cast、brief の項目 1・6・11・行 `Cast:`・行 `Kind:`・項目 2 の `needs:` | owner だけが出せる判断は owner へ |
+| strategist | unit の list と優先順位、goal に関わる決まりを決め、unit ごとに goal・kind・順(`needs` と `after`)・しないこと・cast を決める。設計を固め、brief の確定時に目的からのずれと範囲の重なりを確かめる。[feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」に従い原因を調べ、owner に報告する | unit の切り方、cast、brief の項目 1・6・11・行 `Cast:`・行 `Kind:`・項目 2 の `needs:` | owner だけが出せる判断は owner へ |
 | planner | 1 つの unit の brief と、standard を決める段階の unit では `given` を書き、brief の round を頼む。commit を書いてよいが、push しない | brief のほかの項目の書き方、`given` の中身 | strategist が決めたことを変えたいとき、unit の切り方が合わないときは、変えずに止まって strategist へ |
 | implementer | brief の goal を、brief が与える範囲の中で満たす。変更を書き、review を頼み、指摘を裁き、記録を書く | brief の項目 10 に載る事柄。決めたことは PR の本文に書く | 穴に当たったら、埋めずに止まる(穴の定義と止まり方は [brief-writing.md](./brief-writing.md) の「brief の位置づけ」が持つ) |
 | reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
@@ -38,6 +38,10 @@ decisions: [ADR-0023]
 | owner → strategist | goal と、持ち主だけが出せる判断の答え | — |
 | strategist → planner | unit の list の行(`needs`・`after` を含む)、設計の根拠、引いた行、探した command、PR の切り方と順 | [playbook の台帳](../playbook-ledger.md)の「unit の list を決める」の行の段 `hand-over` |
 | planner → reviewer(brief の round) | brief の版と sha256、base の commit、何を確かめてほしいか | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `rounds` |
+| planner → strategist | 原因の調査の依頼、読み手の答えと round の記録 | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
+| strategist → owner | 原因と対処の報告 | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
+| strategist → planner | 調査の結果 | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
+| 放棄した系列の planner → 新しい planner の thread | 教訓だけ | [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」 |
 | planner → strategist | 確定した brief(目的からのずれと範囲の重なりの確認) | — |
 | strategist → planner | ずれの確認の答え | — |
 | strategist → planner | 重なりと先後の報告 | [playbook の台帳](../playbook-ledger.md)の「unit の list を決める」の行の段 `overlap` |
@@ -60,20 +64,20 @@ decisions: [ADR-0023]
 
 ### 引き渡し前の重なりの確認
 
-- strategist は確定した brief の項目 4 の範囲を、まだ `dev` に入っていないほかの確定した brief 全部と比べる。別の list と implementer に渡した unit も含む。範囲は `named` と、`may change` から `must not change` を除いた部分である。共通の path があれば重なりである。
+- strategist は確定した brief の項目 4 の範囲を、まだ `dev` に入っていないほかの確定した brief 全部と比べる。別の list と implementer に渡した unit も含む。範囲は `named` と、`may change` から `must not change` を除いた部分である。両方の範囲に入りうる path があれば重なりである。両方の `may change` の directory や glob に該当しうる新しい file も含む。
 - 確定の順が逆でも、初版の前に行に書いた順を守る。食い違いは報告し、順を入れ替えたり、確認を繰り返したりしない。
 - この確認で初めて重なりが分かり、どちらの行にも順が無い組だけ、strategist が一度だけ順を決める。すでに渡した unit を先にし、後の unit の行に順を記す。implementer に渡す前に両方の planner に知らせる。
 
 ### 並行と 1 unit 1 planner
 
-- 1 つの unit で同時に brief を書く planner の thread は 1 つだけである。交代は [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」に従う。
-- 並行して brief を書く planner の流れの数には上限がある。上限の値は下の「現在の値」が持つ。
+- 1 つの unit で同時に brief を書く planner の thread(session を含む)は 1 つだけである。交代は [feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」に従う。
+- 並行して brief を書く planner の thread の数には上限がある。上限の値は下の「現在の値」が持つ。
 
 ### 現在の値
 
 owner が変えてよい値である。値を書くのはこの節だけで、ほかの文書は数を書かず、この節を指す。
 
-- 並行して brief を書く planner の流れの数の上限: 3。
+- 並行して brief を書く planner の thread の数の上限: 3。
 - 見張る場所: 並行の数そのものを数える道具は無い。strategist が `node tools/metrics/src/cli.ts` の unit ごとの数字(brief の版の数と所要時間。[feedback-loop.md](./feedback-loop.md))と毎日の振り返りで、並行の影響(版の数と所要時間の悪化)を見る。
 
 ### 目的からのずれの確認

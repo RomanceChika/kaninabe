@@ -37,11 +37,11 @@ planner は [brief-writing.md](./brief-writing.md) の「planner だけが測る
 
 - その系列で内容が 5 版に達したら、それまでの経緯を知らない読み手が、brief と `given` だけを全文一度読み、正しく実装できるかを判定する。できれば別の提供元の読み手に頼む。任意の下読みとも、確定に要る round とも別に行う。
 - 内容が 5 版と 10 版に達したときは、その回で確定しても、それぞれ strategist が 5 版での読みと planner の round の記録から原因を調べる。原因を同じ記録に書き、owner に報告する。対処は standard か playbook を直す後続の unit にする。
-- 内容が 10 版でも解決しなければ、11 版に進む前に止める。planner は round の記録でその系列に `abandoned` の印を付け、放棄した時刻と原因の報告を残す。owner への報告でもどの系列を放棄したかを示す。同じ cast の新しい planner の thread が教訓だけを受け取り、別の系列を新たな `Started:` と `Version 1.` で始める。内容の版数も 1 から数える。放棄した系列は implementer に渡さず、引き渡す round と `from` の参照先は新しい系列だけから取る。
+- 内容が 10 版でも確定しなければ、11 版に進む前に止める。planner は round の記録でその系列に `abandoned` の印を付け、放棄した時刻と原因の報告を残す。owner への報告でもどの系列を放棄したかを示す。同じ cast の新しい planner の thread が教訓だけを受け取り、別の系列を新たな `Started:` と `Version 1.` で始める。内容の版数も 1 から数える。放棄した系列は implementer に渡さず、引き渡す round と `from` の参照先は新しい系列だけから取る。
 
 ### metrics の出力
 
-`metrics` の `over-target` は、台帳の超過の判定とは独立している。
+`metrics` の `over-target` は、台帳の超過の判定とは独立している。`lead-time` は最新の系列の `Started:` から測るため、台帳で合計する放棄した系列の時間を含まない。
 
 - review の記録は `records/<id>.json` に置く。`metrics` は記録と brief と git の履歴から、次の欄を unit ごとに 1 行にまとめる。
 

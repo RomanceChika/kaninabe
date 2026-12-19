@@ -1,6 +1,6 @@
-import { stop } from "../load-facts.ts";
-import { UTF8, countOf, gitOk } from "./git.ts";
-import { REASONS } from "./reasons.ts";
+import { gitReader } from "../git-read/reader.ts";
+import { required } from "./read.ts";
+import { UTF8 } from "./git.ts";
 import type { Sys } from "./sys.ts";
 
 /** The plain facts of one commit object (brief ST-33, 4.3): its form, who made it, and the keys that open lines of its message. */
@@ -38,14 +38,10 @@ const keysOf = (message: string): string[] =>
 const signatureOnly = (rest: readonly string[]): boolean =>
   rest.length === 0 || ((rest[0] as string).startsWith("gpgsig ") && rest.slice(1).every((line) => line.startsWith(" ")));
 
-/**
- * The facts of the commit `sha`, whose parents the history gave: `cat-file -s` first (an object above the limit is `other` and its bytes are not asked
- * for), then `cat-file commit`. A call that fails, or a size that is not a count, or an object that prints nothing stops the run; an odd object is `other`.
- */
-export const objectFactsOf = (sys: Sys, sha: string, parents: readonly string[]): ObjectFacts => {
-  if (countOf(sys, ["cat-file", "-s", sha]) > MOST_OBJECT) return OTHER;
-  const bytes = gitOk(sys, ["cat-file", "commit", sha]);
-  if (bytes.length === 0) return stop(REASONS.gitRead);
+/** An oversized object is other and its bytes are never requested. */
+export const objectFactsOf = (sys: Sys, sha: string, parents: readonly string[], git = gitReader(sys)): ObjectFacts => {
+  if (required(git.commitObjectSize(sha)) > MOST_OBJECT) return OTHER;
+  const bytes = required(git.commitObjectBytes(sha));
   if (bytes.includes(0)) return OTHER;
   let text: string;
   try {

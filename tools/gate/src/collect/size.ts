@@ -2,13 +2,12 @@ import { classify } from "../../../shared/src/path-class.ts";
 import type { PathTable } from "../../../shared/src/path-class.ts";
 import { stop } from "../load-facts.ts";
 import type { ScopeInput } from "../input.ts";
-import { listing } from "./facts.ts";
+import { required } from "./read.ts";
 import { REASONS } from "./reasons.ts";
-import type { Sys } from "./sys.ts";
+import type { GitRead } from "../git-read/reader.ts";
 
 /** What a file that git does not count in lines is worth (brief S0-2b3b, 4.4). */
 const UNCOUNTED_FILE = 1801;
-const NUMSTAT = /^([0-9]+|-)\t([0-9]+|-)\t([^]+)$/;
 const NEVER_COUNTED = new Set(["package-lock.json", "architecture.json"]);
 const DOCUMENT_CLASSES = new Set(["design", "book", "plan", "rules-doc", "spec"]);
 
@@ -22,12 +21,11 @@ const groupOf = (path: string, recordPath: string | undefined, table: PathTable)
 };
 
 /** The lines of each path of `numstat`, which must list exactly `paths`, each once. */
-const linesByPath = (sys: Sys, range: { mergeBase: string; head: string }, paths: readonly string[]): Map<string, number> => {
+const linesByPath = (git: GitRead, range: { mergeBase: string; head: string }, paths: readonly string[]): Map<string, number> => {
   const found = new Map<string, number>();
-  for (const field of listing(sys, ["--numstat"], range.mergeBase, range.head)) {
-    const [, added, deleted, path] = NUMSTAT.exec(field.toString("utf8")) ?? stop(REASONS.gitRead);
-    if ((added === "-") !== (deleted === "-") || found.has(path as string)) return stop(REASONS.gitRead);
-    found.set(path as string, added === "-" ? UNCOUNTED_FILE : Number(added) + Number(deleted));
+  for (const { path, added, deleted } of required(git.diffNumstat(range.mergeBase, range.head))) {
+    if (found.has(path)) return stop(REASONS.gitRead);
+    found.set(path, added === null ? UNCOUNTED_FILE : added + deleted);
   }
   return found.size === paths.length && paths.every((path) => found.has(path)) ? found : stop(REASONS.gitRead);
 };
@@ -39,10 +37,10 @@ interface Totals {
 
 /** The lines and the size class of a PR (brief S0-2b3b, 4.4). `paths` are the paths of the whole PR. */
 export const sizeOf = (
-  sys: Sys,
+  git: GitRead,
   pr: { mergeBase: string; head: string; paths: readonly string[]; recordPath: string | undefined; kind: ScopeInput["kind"]; table: PathTable },
 ): Pick<ScopeInput, "changedLines" | "sizeClass"> => {
-  const lines = linesByPath(sys, pr, pr.paths);
+  const lines = linesByPath(git, pr, pr.paths);
   const totals: Record<Group, Totals> = { never: { paths: 0, lines: 0 }, document: { paths: 0, lines: 0 }, data: { paths: 0, lines: 0 }, code: { paths: 0, lines: 0 } };
   for (const path of pr.paths) {
     const group = groupOf(path, pr.recordPath, pr.table);

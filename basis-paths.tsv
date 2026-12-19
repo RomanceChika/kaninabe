@@ -15,6 +15,7 @@ implementation	.github/workflows/*	workflows are code that a test-first change e
 implementation	templates/workflows/*.yml	workflow templates that a product copies byte for byte: code, edited after the tests that pin them
 basis	tools/*/src/commands.table.ts	the table of the commands of a program of tools/: a definition, committed before the code of the tool, so it stays basis inside an implementation tree
 basis	tools/outside.table.ts	the table of the tools outside the programs of tools/: a definition, committed before the code of its tool
+basis	tools/git-boundaries.table.ts	the table of the files that start a process: a definition, committed before the code of its check
 basis	tools/README.md	the list of the tools, written from the tables of the tools: it changes with a table and is committed with it
 implementation	tools/*/src/*	source of the checks and tools of the v3 tree (a __tests__ folder inside stays basis by the first line)
 implementation	compiler/*/src/*	source of a compiler module of the v3 tree, at module and at unit depth

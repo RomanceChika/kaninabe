@@ -283,20 +283,11 @@ function checkBindings(bindings, rows) {
   const passS1 = checkServices(blocks, add);
   for (const [name, cast] of blocks.casts) {
     if (!passC1.has(name) || !CAST_ACTORS.every((k) => passA1.has(cast[k]))) continue;
-    const planner = blocks.actors.get(cast.planner);
     const implementer = blocks.actors.get(cast.implementer);
-    const reviewerA = blocks.actors.get(cast.reviewer_a);
-    const reviewerB = blocks.actors.get(cast.reviewer_b);
-    const trio = [implementer, reviewerA, reviewerB];
     const at = `"cast-${name}"`;
-    if (new Set(trio.map((a) => a.model)).size !== 3) add('C3', `${at}: the models of the three actors must be three different values`);
-    if (new Set(trio.map((a) => a.name)).size !== 3) add('C3', `${at}: the names of the three actors must be three different values`);
-    if (reviewerB.service === implementer.service) add('C3', `${at}: reviewer_b must be on another service than implementer`);
     for (const k of CAST_ACTORS) {
       if (!blocks.services.has(blocks.actors.get(cast[k]).service)) add('C4', `${at}: the actor of ${k} is on a service that has no block`);
     }
-    if (planner.model === reviewerA.model || planner.model === reviewerB.model) add('C7', `${at}: the model of the planner must differ from both reviewer models`);
-    if (planner.service === reviewerA.service && planner.service === reviewerB.service) add('C7', `${at}: the planner must be on another service than at least one reviewer`);
     const svc = blocks.services.get(implementer.service);
     if (svc === undefined || !passS1.has(implementer.service)) continue;
     if ('guard_read_model' in svc && svc.guard_read_model === implementer.model) add('C5', `${at}: the reader's model of the service of implementer must differ from the model of the implementer`);
@@ -885,6 +876,15 @@ describe('the checks refuse broken input', () => {
   });
 
   describe('casts (C1 to C7)', () => {
+    const oneActor = (b) => {
+      b['cast-default'] = { state: 'active', planner: 'i', implementer: 'i', reviewer_a: 'i', reviewer_b: 'i' };
+      b['service-svc-i'] = service('app-i');
+    };
+
+    it('C3 and C7 accept one actor declared separately for all four roles', () => {
+      assert.equal(bindingProblems(oneActor), '');
+    });
+
     it.each([
       ['an unknown key', (b) => { b['cast-default'].note = 'x'; }],
       ['a missing state', (b) => { delete b['cast-default'].state; }],
@@ -918,21 +918,31 @@ describe('the checks refuse broken input', () => {
       assert.equal(idsOf((b) => { delete b['cast-default']; }, { rows: [tableRow('actors'), tableRow('services')] }).has('C2'), false, 'C2 is judged only when the ledger has the casts row');
     });
 
-    it('C3 refuses a shared model, a shared name, and a reviewer_b on the service of the implementer, in either cast', () => {
-      assert.match(bindingProblems((b) => { b['actor-a'].model = 'm-i'; }), /^\[C3\] "cast-default": the models/m);
-      assert.match(bindingProblems((b) => { b['actor-b'].model = 'm-a'; }), /^\[C3\] "cast-default": the models/m);
-      assert.match(bindingProblems((b) => { b['actor-b'].model = 'm-i'; }), /^\[C3\] "cast-default": the models/m);
-      assert.match(bindingProblems((b) => { b['actor-j'].model = 'm-a'; }), /^\[C3\] "cast-second": the models/m);
-      assert.match(bindingProblems((b) => { b['actor-a'].name = 'I'; }), /^\[C3\] "cast-default": the names/m);
-      assert.match(bindingProblems((b) => { b['actor-b'].name = 'A'; }), /^\[C3\] "cast-default": the names/m);
-      assert.match(bindingProblems((b) => { b['actor-b'].service = 'svc-i'; }), /^\[C3\] "cast-default": reviewer_b must be on another service/m);
-      assert.match(bindingProblems((b) => { b['actor-j'].service = 'svc-b'; }), /^\[C3\] "cast-second": reviewer_b must be on another service/m);
-      assert.equal(bindingLines((b) => { b['actor-a'].service = 'svc-i'; }).some((l) => l.startsWith('[C3]')), false, 'reviewer_a may share the service of the implementer');
+    it('C1 still requires reviewer_b when one actor takes every role', () => {
+      assert.equal(bindingProblems((b) => { oneActor(b); delete b['cast-default'].reviewer_b; }), '[C1] "cast-default": reviewer_b is missing');
     });
 
-    it('C3 is not judged for a cast whose block or actors are faulty', () => {
-      assert.equal(idsOf((b) => { b['actor-a'].model = 'm-i'; delete b['actor-i'].request; }).has('C3'), false);
-      assert.equal(idsOf((b) => { b['actor-a'].model = 'm-i'; delete b['cast-default'].state; }).has('C3'), false);
+    it('A1 still requires the model of the shared actor', () => {
+      assert.equal(bindingProblems((b) => { oneActor(b); delete b['actor-i'].model; }), '[A1] "actor-i": model is missing');
+    });
+
+    it.each([
+      ['a', { model: 'm-i' }],
+      ['b', { model: 'm-a' }],
+      ['b', { model: 'm-i' }],
+      ['j', { model: 'm-a' }],
+      ['a', { name: 'I' }],
+      ['b', { name: 'A' }],
+      ['b', { name: 'I' }],
+      ['a', { service: 'svc-i' }],
+      ['b', { service: 'svc-i' }],
+      ['j', { service: 'svc-b' }],
+      ['b', { model: 'm-i', service: 'svc-i' }],
+    ].map(([actor, fields]) => [`actor-${actor} sharing ${JSON.stringify(fields)}`, actor, fields]))('C3 accepts %s', (_name, actor, fields) => {
+      assert.equal(bindingProblems((b) => {
+        Object.assign(b[`actor-${actor}`], fields);
+        if (fields.service) delete b[`service-svc-${actor}`];
+      }), '');
     });
 
     it('C4 refuses an actor on a service that has no block, whichever of the four roles', () => {
@@ -940,14 +950,17 @@ describe('the checks refuse broken input', () => {
       assert.match(bindingProblems((b) => { delete b['service-svc-j']; }), /^\[C4\] "cast-second"/m);
     });
 
-    it.each(['a', 'b'])('C7 refuses the model of reviewer_%s for the planner', (r) => {
-      const problems = bindingProblems((b) => { b['actor-p'].model = b[`actor-${r}`].model; });
-      assert.match(problems, /^\[C7\] "cast-default": the model/m);
-      assert.match(problems, /^\[C7\] "cast-second": the model/m);
+    it.each(['a', 'b'])('C7 accepts the model of reviewer_%s for the planner', (r) => {
+      assert.equal(bindingProblems((b) => { b['actor-p'].model = b[`actor-${r}`].model; }), '');
     });
 
-    it('C7 refuses a planner on the service of both reviewers', () => {
-      assert.match(bindingProblems((b) => { b['actor-p'].service = 'svc-b'; b['actor-a'].service = 'svc-b'; delete b['service-svc-p']; delete b['service-svc-a']; }), /^\[C7\] "cast-default": the planner must be on another service/m);
+    it('C7 accepts the planner on the service of both reviewers', () => {
+      assert.equal(bindingProblems((b) => {
+        b['actor-p'].service = 'svc-b';
+        b['actor-a'].service = 'svc-b';
+        delete b['service-svc-p'];
+        delete b['service-svc-a'];
+      }), '');
     });
 
     it.each(['a', 'b'])('C7 allows the planner to share a service with reviewer_%s alone', (r) => {

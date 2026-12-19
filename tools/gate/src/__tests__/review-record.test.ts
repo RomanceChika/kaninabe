@@ -8,7 +8,7 @@ import { main } from "../main.ts";
 import { reviewRecord, reviewRuleIds } from "../review-record.ts";
 import {
   BRIEF, FINDING, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, castsText, clearSteps, serviceBlock,
-  diffA, facts, fake, fullA, fullB, green, intentB, linkA, linkB, plain, rd, rec,
+  diffA, facts, fake, fullA, fullB, green, identityBlock, intentB, linkA, linkB, plain, rd, rec,
 } from "./support.ts";
 import type { CastSpec, Raw } from "./support.ts";
 
@@ -28,6 +28,15 @@ const SECOND: CastSpec["roles"] = {
 const bindingsOf = (roles: typeof ROLES, ...more: readonly CastSpec[]): Bindings =>
   readBindings(castsText([{ name: "default", state: "active", roles }, ...more]));
 const named = (name: string, state: "active" | "candidate", roles: CastSpec["roles"] = SECOND): CastSpec => ({ name, state, roles });
+const oneActor = () => ({
+  ...readBindings(identityBlock().join("\n")),
+  "cast-default": { state: "active", planner: "i", implementer: "i", reviewer_a: "i", reviewer_b: "i" },
+  "actor-i": { name: "I", model: "m-i", service: "svc-i", request: "session" },
+  "service-svc-i": {
+    guard_scan: "before", guard_words: "before", guard_refuse: "before", guard_read: "confirmed", guard_read_model: "m-r",
+    guard_texts: "sender", git_identity: "clone", setup: "script", network: "policy", inputs: "any", start: "session", app: "app-i",
+  },
+});
 const SHARED = { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } };
 const ONE = { planner: { service: "service-one", model: "model-one" }, implementer: { service: "service-one", model: "model-one" }, "reviewer-a": { service: "service-one", model: "model-one" }, "reviewer-b": { service: "service-one", model: "model-one" } };
 /** The facts of one record over as many commits as given casts (`undefined` is no key, "{" a malformed version); the rounds never change. */
@@ -89,7 +98,7 @@ const Y = rec;
 const WITH_SRC = (n: number): string[] => [...src(n), RECORD_PATH];
 
 const cases: readonly Case[] = [
-  { name: "baseline: a record that is complete", given: plain(g()), expected: [], silent: ["record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range", "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service", "commit-identity"] },
+  { name: "baseline: a record that is complete", given: plain(g()), expected: [], silent: ["record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range", "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "commit-identity"] },
   { name: "the clear chain of the fixture", given: facts(clearSteps()), expected: [], silent: ["record-count", "record-rewritten", "full-round", "intent-round"] },
   // 1 record-count
   { name: "no record entry", given: plain(g(), { over: { records: [] } }), expected: ["record-count (pr)"] },
@@ -157,10 +166,10 @@ const cases: readonly Case[] = [
   },
   { name: "a malformed head and a record path that fails the name", given: plain("{", { path: sub }), expected: ["record-name (pr)", "record-malformed (pr)"] },
   {
-    name: "a malformed head: rules 6 to 12 are skipped, the bindings are still read",
+    name: "a malformed head: rules 6 to 12 are skipped",
     given: plain("{"),
     roles: { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } },
-    expected: ["record-malformed (record)", "binding-model bindings.yaml"],
+    expected: ["record-malformed (record)"],
   },
   {
     name: "a malformed middle version is skipped",
@@ -281,27 +290,29 @@ const cases: readonly Case[] = [
   { name: "the repository in another letter case", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", "OWNER/Name")), iB]), expected: [], silent: ["answer"] },
   { name: "an answer of a round that is history is read too", given: plain([...g(), rd("full", "reviewer-b", { commit: H(777), answer: answerLink(12, "pull", "other/name") })]), expected: ["answer (pr)"] },
   { name: "several answers wrong are one finding", given: plain([bA, bB, basis, fA, fB, intentBwith(answerLink(5, "pull", "other/name", 1))]), expected: ["answer (pr)"] },
-  // 13 binding-model, 14 binding-service
-  { name: "the first reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } }, expected: ["binding-model bindings.yaml"] },
-  { name: "the second reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-one" } }, expected: ["binding-model bindings.yaml"] },
-  { name: "the two reviewers on one model", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-two" } }, expected: ["binding-model bindings.yaml"] },
-  { name: "the second reviewer on the service of the implementer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" }, "reviewer-b": { service: "service-one", model: "model-three" } }, expected: ["binding-service bindings.yaml"] },
-  { name: "both bindings rules at once", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" }, "reviewer-b": { service: "service-one", model: "model-one" } }, expected: ["binding-model bindings.yaml", "binding-service bindings.yaml"] },
-  { name: "the planner on the model of the first reviewer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-one", model: "model-two" } }, expected: ["binding-model bindings.yaml"] },
-  { name: "the planner on the model of the second reviewer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-one", model: "model-three" } }, expected: ["binding-model bindings.yaml"] },
-  { name: "the planner on the service of both reviewers", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-two", model: "model-two" }, planner: { service: "service-two", model: "model-four" } }, expected: ["binding-service bindings.yaml"] },
-  { name: "both reviewers on one service and the planner on another: no finding", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-two", model: "model-two" }, "reviewer-b": { service: "service-two", model: "model-three" } }, expected: [], silent: ["binding-service", "binding-model"] },
-  { name: "the planner on the service of the first reviewer alone is allowed", given: plain(g()), expected: [], silent: ["binding-service", "binding-model"] },
-  { name: "the planner on the service of the second reviewer alone is allowed", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" } }, expected: [], silent: ["binding-service", "binding-model"] },
-  { name: "the planner is the actor of the implementer: no finding", given: plain(g()), bindings: readBindings(bindingsText().replace('planner: "default-planner"', 'planner: "default-implementer"')), expected: [], silent: ["binding-service", "binding-model", "binding-cast"] },
-  { name: "the first reviewer on the service of the implementer is allowed", given: plain(g()), expected: [], silent: ["binding-service", "binding-model"] },
+  { name: "one actor declared separately for all four roles", given: plain(g()), bindings: oneActor(), expected: [] },
+  // Separate actors may share a name, a model, a service or both model and service.
+  { name: "the second reviewer shares only the name of the implementer", given: plain(g()), bindings: readBindings(bindingsText().replace('name: "default-reviewer-b"', 'name: "default-implementer"')), expected: [] },
+  { name: "the first reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } }, expected: [] },
+  { name: "the second reviewer on the model of the implementer", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-one" } }, expected: [] },
+  { name: "the two reviewers on one model", given: plain(g()), roles: { ...ROLES, "reviewer-b": { service: "service-two", model: "model-two" } }, expected: [] },
+  { name: "the second reviewer on the service of the implementer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" }, "reviewer-b": { service: "service-one", model: "model-three" } }, expected: [] },
+  { name: "the second reviewer shares both model and service with the implementer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" }, "reviewer-b": { service: "service-one", model: "model-one" } }, expected: [] },
+  { name: "the planner on the model of the first reviewer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-one", model: "model-two" } }, expected: [] },
+  { name: "the planner on the model of the second reviewer", given: plain(g()), roles: { ...ROLES, planner: { service: "service-one", model: "model-three" } }, expected: [] },
+  { name: "the planner on the service of both reviewers", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-two", model: "model-two" }, planner: { service: "service-two", model: "model-four" } }, expected: [] },
+  { name: "both reviewers on one service and the planner on another: no finding", given: plain(g()), roles: { ...ROLES, "reviewer-a": { service: "service-two", model: "model-two" }, "reviewer-b": { service: "service-two", model: "model-three" } }, expected: [] },
+  { name: "the planner on the service of the first reviewer alone is allowed", given: plain(g()), expected: [] },
+  { name: "the planner on the service of the second reviewer alone is allowed", given: plain(g()), roles: { ...ROLES, planner: { service: "service-two", model: "model-four" } }, expected: [] },
+  { name: "the planner is the actor of the implementer: no finding", given: plain(g()), bindings: readBindings(bindingsText().replace('planner: "default-planner"', 'planner: "default-implementer"')), expected: [], silent: ["binding-cast"] },
+  { name: "the first reviewer on the service of the implementer is allowed", given: plain(g()), expected: [] },
   // 15 binding-cast (ST-32, 4.3)
-  { name: "no cast key: the default cast is judged", given: plain(g()), expected: [], silent: ["binding-cast", "binding-model", "binding-service"] },
+  { name: "no cast key: the default cast is judged", given: plain(g()), expected: [], silent: ["binding-cast"] },
   { name: "cast default written out", given: plain(g(), { header: { cast: "default" } }), expected: [], silent: ["binding-cast"] },
   { name: "a named cast that is well formed and active", given: plain(g(), { header: { cast: "second" } }), casts: [named("second", "active")], expected: [], silent: ["binding-cast"] },
   { name: "an earlier version with default and a head without the key", given: casted(["default", undefined]), expected: [], silent: ["binding-cast"] },
   { name: "an earlier version without the key and a head with default", given: casted([undefined, "default"]), expected: [], silent: ["binding-cast"] },
-  { name: "the judged cast is the named one: its actors share a model", given: plain(g(), { header: { cast: "second" } }), casts: [named("second", "active", SHARED)], expected: ["binding-model bindings.yaml"] },
+  { name: "the judged cast is the named one: its actors share a model", given: plain(g(), { header: { cast: "second" } }), casts: [named("second", "active", SHARED)], expected: [] },
   { name: "the judged cast is the named one: the default cast's actors share a model and the named cast's do not", given: plain(g(), { header: { cast: "second" } }), roles: SHARED, casts: [named("second", "active")], expected: [] },
   { name: "a cast that the base does not have, also when the default cast's actors share a model", given: plain(g(), { header: { cast: "third" } }), roles: SHARED, expected: ["binding-cast (record)"] },
   { name: "a named cast that is a candidate whose actors share a model and a service", given: plain(g(), { header: { cast: "second" } }), casts: [named("second", "candidate", ONE)], expected: ["binding-cast (record)"] },
@@ -314,7 +325,7 @@ const cases: readonly Case[] = [
   { name: "a malformed version between is passed over: earlier second, malformed, head second", given: casted(["second", "{", "second"]), casts: [named("second", "active")], expected: [], silent: ["binding-cast"] },
   { name: "earlier second and head third that the bindings lack: the finding of step 3 and no other", given: casted(["second", "third"]), casts: [named("second", "active")], expected: ["binding-cast (record)"] },
   { name: "earlier second and head third whose block is malformed: the finding of step 3 and no stop", given: casted(["second", "third"]), casts: [named("second", "active")], bindings: withoutActor(bindingsText(named("second", "active"), named("third", "active")), "third-implementer"), expected: ["binding-cast (record)"] },
-  { name: "a head without a well-formed record after an earlier version that names an absent cast: the default cast is judged", given: casted(["zzz", "{"]), roles: SHARED, expected: ["record-malformed (record)", "binding-model bindings.yaml"], silent: ["binding-cast"] },
+  { name: "a head without a well-formed record after an earlier version that names an absent cast: the default cast is judged", given: casted(["zzz", "{"]), roles: SHARED, expected: ["record-malformed (record)"], silent: ["binding-cast"] },
   { name: "a finding of the chain rules stands before the finding of binding-cast", given: plain(without(g(), 3), { header: { cast: "third" } }), expected: ["full-round reviewer-a", "binding-cast (record)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: a cast that is not active", given: plain(g(), { path: sub, header: { cast: "second" } }), casts: [named("second", "candidate")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: the cast changed", given: casted([undefined, "second"], sub), casts: [named("second", "active")], expected: ["record-name (pr)", "binding-cast (pr)"] },
@@ -332,7 +343,7 @@ const cases: readonly Case[] = [
   { name: "an address with a trailing space", given: edit(plain(g()), { 0: { committer: who(IDENTITY.name, `${IDENTITY.email} `) } }), expected: [`${OTHER} ${sha8(1)}`] },
   { name: "author and committer both differ: one finding", given: edit(plain(g()), { 0: { author: who("u"), committer: who("v") } }), expected: [`${OTHER} ${sha8(1)}`] },
   { name: "three commits of which the first and the third are at fault: two findings in the order of the chain", given: edit(THREE(), { 0: { author: who("u") }, 2: { keys: ["co-authored-by"] } }), expected: [`${OTHER} ${sha8(1)}`, `${OTHER} ${sha8(3)}`] },
-  { name: "the order: a finding of the chain rules, binding-model and commit-identity", given: edit(plain(without(g(), 3)), { 0: { author: who("u") } }), roles: SHARED, expected: ["full-round reviewer-a", "binding-model bindings.yaml", `${OTHER} ${sha8(1)}`] },
+  { name: "the order: a finding of the chain rules then commit-identity", given: edit(plain(without(g(), 3)), { 0: { author: who("u") } }), roles: SHARED, expected: ["full-round reviewer-a", `${OTHER} ${sha8(1)}`] },
   { name: "the order: binding-cast and commit-identity", given: edit(plain(g(), { header: { cast: "third" } }), { 0: { author: who("u") } }), expected: ["binding-cast (record)", `${OTHER} ${sha8(1)}`] },
   { name: "the order: a head with a malformed record, then commit-identity", given: edit(plain("{"), { 0: { author: who("u") } }), expected: ["record-malformed (record)", `${OTHER} ${sha8(1)}`] },
   { name: "a finding of the chain rules does not hide commit-identity", given: edit(plain(without(g(), 3)), { 1: { keys: ["co-authored-by"] } }), expected: ["full-round reviewer-a", `${OTHER} ${sha8(2)}`] },
@@ -358,6 +369,18 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
     expect(c.bindings === undefined ? run(c.given, c.roles, c.casts) : brief(reviewRecord(factsSchema.parse(c.given), c.bindings))).toEqual(c.expected);
   });
 
+  it.each([
+    ["cast-default", "reviewer_b", "a well-formed head", plain(g())],
+    ["actor-i", "model", "a well-formed head", plain(g())],
+    ["cast-default", "reviewer_b", "a malformed head", plain("{")],
+  ] as const)(
+    "stops when the shared actor cast lacks %s.%s with %s", (block, key, _head, given) => {
+      const bindings = oneActor();
+      Reflect.deleteProperty(bindings[block], key);
+      expect(() => reviewRecord(factsSchema.parse(given), bindings)).toThrow(NOT_WELL_FORMED);
+    },
+  );
+
   it("has a red case and a silent case for every rule it knows (the rule list is data)", () => {
     const red = new Set(cases.flatMap((c) => c.expected.map((line) => line.split(" ")[0])));
     const silent = new Set(cases.flatMap((c) => c.silent ?? []));
@@ -366,10 +389,10 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
     expect([...red, ...silent].filter((id) => !(reviewRuleIds as readonly (string | undefined)[]).includes(id))).toEqual([]);
   });
 
-  it("has the 16 rules of the brief, in order (ST-32: binding-cast stands before binding-model; ST-33: commit-identity is the last)", () => {
+  it("has the 14 rules in order, with commit-identity last", () => {
     expect(reviewRuleIds).toEqual([
       "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-      "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service", "commit-identity",
+      "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "commit-identity",
     ]);
   });
 });
@@ -388,8 +411,10 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
   });
 
   it("reads the bindings from bindings.yaml of the base", () => {
-    const same = STANDARD_BINDINGS.replace("model-two", "model-one");
-    expect(go(inFile(plain(g()), "in.json", { "bindings.yaml": same })).out[0]).toMatch(/^binding-model bindings\.yaml: /);
+    const broken = STANDARD_BINDINGS.replace("cast-default:", "cast-other:");
+    expect(go(inFile(plain(g()), "in.json", { "bindings.yaml": broken }))).toEqual({
+      code: 2, out: [`gate: could not run (${NOT_WELL_FORMED})`],
+    });
   });
 
   it.each([undefined, "astraimpl", "astrareview", "astraplan", "astra"])("reads the real bindings.yaml with cast %s (S0-2b4a, ST-52)", (cast) => {

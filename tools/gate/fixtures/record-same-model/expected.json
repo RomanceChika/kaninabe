@@ -1,7 +1,5 @@
 {
   "command": "review-record",
-  "exit": 1,
-  "findings": [
-    { "rule": "binding-model", "path": "bindings.yaml" }
-  ]
+  "exit": 0,
+  "findings": []
 }

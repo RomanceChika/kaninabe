@@ -20,7 +20,7 @@ scope: common
 | ARCH-0001 | [ARCH-0001-compute-placement.md](./ARCH-0001-compute-placement.md) | 計算基盤の配置ポリシー。処理の種類から実行場所が一意に決まる配置決定表、Vercel・Cloudflare・Supabase の責務分担、既定を外れる場合の昇格条件、ホスティング制約への対処 |
 | ARCH-0002 | [ARCH-0002-sources-of-the-framework.md](./ARCH-0002-sources-of-the-framework.md) | 仕組み自身の出典の体系。出典の 5 種類(ルール文書・module の interface・tool の interface・data の表・test)と、その置き場、作ったものと突き合わせるもの |
 | ARCH-0003 | [ARCH-0003-kaninabe-repository-structure.md](./ARCH-0003-kaninabe-repository-structure.md) | kaninabe 自身の repository の構成。木の分け方、責務の置き場、依存方向と公開する入口 |
-| ARCH-0004 | [ARCH-0004-git-boundary.md](./ARCH-0004-git-boundary.md) | tools の判定と git の入出力の境界。判定を純粋関数に分けるテストの単位を定める。`arch check` が検査するのは、プロセスを起動する file の宣言と `child_process` の直接参照だけである |
+| ARCH-0004 | [ARCH-0004-git-boundary.md](./ARCH-0004-git-boundary.md) | tools の判定と git の入出力の境界。判定を純粋関数に分ける設計と、テストの単位を定める。`arch check` が検査するのは、プロセスを起動する file の宣言と `child_process` の直接参照だけである |
 
 `ARCH-xxxx` を足したらこの表に行を足す。
 

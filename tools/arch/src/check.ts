@@ -8,6 +8,7 @@ import { importFindings } from "./edges.ts";
 import type { Context } from "./edges.ts";
 import { finding } from "./finding.ts";
 import type { Finding, Snapshot } from "./finding.ts";
+import { gitBoundaryFindings } from "./git-boundary.ts";
 import { scriptDirect } from "./script-direct.ts";
 import { sync } from "./sync.ts";
 import { tables } from "./tables.ts";
@@ -86,6 +87,7 @@ export const check = (files: Snapshot, paths: readonly string[]): Finding[] => {
     ...moduleStructure(files, ctx),
     ...outsideTable(files, ctx.table),
     ...importsOf(files, ctx),
+    ...gitBoundaryFindings(files, paths, SOURCE),
     ...generatedDrift(files, architecture),
     ...bookDrift(files, architecture),
     ...scriptDirect(files),

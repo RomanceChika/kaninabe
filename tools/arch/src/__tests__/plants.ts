@@ -41,6 +41,11 @@ export const plants: Readonly<Record<string, Plant>> = {
     offender: "tools/arch/src/run.ts",
   },
   "tools-import-sibling": quiet((s) => withFile(s, "tools/arch/src/other.ts", 'import { run } from "./run.ts";\nrun();\n')),
+  "tools-spawns-process": {
+    apply: (s) => edit(s, "tools/arch/src/run.ts", (t) => `import { spawnSync } from "node:child_process";\n${t}`),
+    offender: "tools/arch/src/run.ts",
+  },
+  "boundary-spawns-process": quiet((s) => withFile(s, "tools/arch/src/node-io.ts", 'import { spawnSync } from "node:child_process";\n')),
   "relative-into-other-module": {
     apply: (s) => withFile(s, "compiler/base/src/reach.ts", 'export * from "../../expr/src/index.ts";\n'),
     offender: "compiler/base/src/reach.ts",

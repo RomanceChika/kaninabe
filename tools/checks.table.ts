@@ -12,6 +12,12 @@ export const checkRows = [
   { id: "unit-ban", summary: "an import that `unitBans` lists", red: "locks-imports-spec", silent: "schema-imports-spec" },
   { id: "library-unit-import", summary: "a library unit importing a module its row does not list", red: "syntax-imports-expr", silent: "syntax-imports-base" },
   { id: "tools-import-module", summary: "any `@kaninabe/*` specifier in tools/", red: "tools-import-base", silent: "tools-import-sibling" },
+  {
+    id: "tools-git-boundary",
+    summary: "a duplicate, untracked or missing path in `tools/git-boundaries.table.ts`, or a direct import, type import, re-export or literal dynamic import of `child_process` or `node:child_process` in a `tools/` source outside `__tests__/` whose exact path is absent from the table",
+    red: "tools-spawns-process",
+    silent: "boundary-spawns-process",
+  },
   { id: "relative-escape", summary: "a relative specifier that leaves the importing module's directory", red: "relative-into-other-module", silent: "relative-inside-unit" },
   { id: "require-used", summary: "`require` of a string literal", red: "require-call", silent: "node-builtin-import" },
   { id: "dir-missing", summary: "a module row whose directory has no tracked file", red: "solver-removed", silent: "solver-gains-test" },

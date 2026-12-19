@@ -1,3 +1,4 @@
+import { gitBoundaryRows } from "../../../git-boundaries.table.ts";
 import { readRoot as root, readRootJson } from "../../../shared/src/__tests__/read-root.ts";
 import { architectureSchema } from "../../../shared/src/schemas.ts";
 import type { Architecture } from "../../../shared/src/schemas.ts";
@@ -49,6 +50,7 @@ const programFiles = (): Record<string, string> =>
 
 /** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells, the root package.json, the four programs of tools/ with the tool list, and one file of each tool outside tools/. */
 export const greenSnapshot = (): Record<string, string> => ({
+  ...Object.fromEntries(gitBoundaryRows.map(({ path }) => [path, "export {};\n"])),
   "arch/v3/module-tree.json": root("arch/v3/module-tree.json"),
   "arch/v3/gate-data.json": root("arch/v3/gate-data.json"),
   "arch/v3/interfaces.md": root("arch/v3/interfaces.md"),

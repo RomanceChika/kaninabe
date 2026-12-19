@@ -57,7 +57,7 @@ decisions: [ADR-0023]
 - reviewer は、頼む側の結論を見ずに読む。何を渡し、何を渡さないか、頼む順と、並行に頼むかどうかは、[development-flow.md](../development-flow.md) の「review」と「framework: review の記録の file」が持つ。
 - 書き手(planner・implementer)と読み手(reviewer-a・reviewer-b)は別の session で別の役を担う。成果物と依頼の内容は渡す。書き手の session の記憶や結論は渡さない。session に別の名を付けただけでは独立に読んだことにならない。両 reviewer は互いの答えを見ずに、目指す結果に合わせて判断を曲げていないかをそれぞれ確かめる。
 - brief の書き手と読み手には、能力の近い者を選ぶことを望む。
-- 同じ actor が書き手と読み手を兼ねても、両 reviewer を兼ねてもよい。独立について機械で見るのは、slot の台帳の C3・C7 が求める 4 つの役の別々の宣言までである。頼む側は、読み手の session が書き手と別で、書き手の作業の文脈を引き継がないことを確かめる。
+- 同じ actor が書き手と読み手を兼ねても、両 reviewer を兼ねてもよい。service や model を分けること自体は目的ではない。独立について機械で見るのは、slot の台帳の C3・C7 が求める 4 つの役の別々の宣言までである。頼む側は、読み手の session が書き手と別で、書き手の作業の文脈を引き継がないことを確かめる。
 
 ### 設計と merge の順
 

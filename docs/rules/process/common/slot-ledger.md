@@ -169,11 +169,11 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
 - A2: どの cast も名指さない actor block は error。`planner` が名指す actor も数える。
 - C2: `cast-default` が在り、`state` が `active`。
-- C3: `implementer` と読み手(`reviewer_a`・`reviewer_b`)は別の session で別の役を担い、書き手の作業の文脈を共有しない。両 reviewer は互いの答えを見ずに読む。
+- C3: C1 の 4 つの役が別々に宣言されていること(機械で見るのはここまで)。同じ actor の兼任や `name`・`model`・`service` の一致は拒まない。独立の中身は [team-organisation.md](./standards/team-organisation.md) の「独立」が持つ。
 - C4: 4 つの役の actor の `service` それぞれに block `service-<その名前>` が在る。
 - C5: implementer の service block に `guard_read_model` があれば、implementer の actor の `model` と異なる。
 - C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` か `declared` である。
-- C7: brief の書き手(`planner`)と読み手にも C3 と同じ決まりを適用する。C3・C7 の独立について機械で確かめるのは、C1 の 4 つの役の別々の宣言までである。同じ actor がどの役を兼ねてもよく、actor の `name`・`model`・`service` の一致も拒まない。session と文脈の扱いは [team-organisation.md](./standards/team-organisation.md) の「独立」に従い、運用で確かめる。
+- C7: brief の書き手(`planner`)と読み手にも C3 と同じ決まりを適用する。
 - S2: `guard_scan`・`guard_words`・`guard_refuse` の `after` は、`network: "off"` かつ `inputs: "public-only"` のときだけ。
 - S3: `guard_read: "declared"` は、どの cast のどの役の actor の service でも、`start: "session"` のときだけ。
 - S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。

@@ -114,10 +114,15 @@ const RULES = {
   targets: (files, io) => items(files).flatMap((it) => {
     const out = [];
     const headings = (text) => {
-      let fenced = false;
-      return text.split('\n').flatMap((l) => {
-        if (/^\s*(```|~~~)/.test(l)) { fenced = !fenced; return []; }
-        return !fenced && /^#{1,6}\s+/.test(l) ? [l.replace(/^#{1,6}\s+/, '').trim()] : [];
+      let fence;
+      return text.split(/\r?\n/).flatMap((line) => {
+        const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+        if (fence) {
+          if (marker && marker[1].startsWith(fence) && /^[ \t]*$/.test(marker[2])) fence = undefined;
+          return [];
+        }
+        if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) fence = marker[1];
+        return /^#{1,6}\s+/.test(line) ? [line.replace(/^#{1,6}\s+/, '').trim()] : [];
       });
     };
     const check = (key, entry) => {
@@ -158,13 +163,19 @@ const RULES = {
   }),
 };
 
+function decodeDestination(value) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
 /** A document of docs/rules (or AGENTS.md) must not name an intake file (README.md and template.md aside), in a reference key, in any other front matter value or in its text: an intake file is not a norm. */
 function notANormProblems(rulesFiles, intakeNames) {
   const stems = intakeNames.filter((n) => NAME.test(n)).map((n) => n.replace(/\.md$/, ''));
   const named = /intake(?:\/|\.|\s)*\d{4}-\d{2}-\d{2}-[a-z0-9-]+/; // `intake/./2026-…` and `intake//2026-…` too
   return rulesFiles.flatMap((f) => {
     const out = [];
-    if (named.test(f.text) || stems.some((x) => new RegExp(`(?<![a-z0-9-])${x}(?![a-z0-9-])`).test(f.text))) out.push(problem('not-a-norm', f.path, 'the text names an intake file'));
+    const decoded = f.text.replace(/[^\s()<>]+/g, decodeDestination);
+    const namesItem = (text) => named.test(text) || stems.some((x) => new RegExp(`(?<![a-z0-9-])${x}(?![a-z0-9-])`).test(text));
+    if (namesItem(f.text) || namesItem(decoded)) out.push(problem('not-a-norm', f.path, 'the text names an intake file'));
     const parts = split(f.text);
     if (parts === null) return out;
     for (const line of parts.fm) {
@@ -293,6 +304,14 @@ describe('the rules refuse a broken intake', () => {
     ok('state-fields', [file({ state: '対応済み', went_to: '[a]', verified_by: '[b]' }), file({ state: '撤回', reason: 'r' }, [], `${DIR}/2026-12-18-c.md`)]);
   });
   it('form: went_to that is not a one-line list', () => assert.ok(run('form', [file({ state: '対応済み', went_to: 'a', verified_by: '[b]' })]).some((m) => m.includes('one-line list'))));
+  it('targets: only a matching fence at least as long as the opener closes the block', () => {
+    const done = (heading) => file({ state: '対応済み', went_to: '[docs/rules/x.md]', verified_by: `[docs/rules/x.md#${heading}]` });
+    for (const block of ['~~~~\n~~~\n## 例\n~~~~', '```js\n~~~~\n## 例\n````', '~~~\n~~~ text\n## 例\n~~~~']) {
+      const io = { read: () => block };
+      assert.deepEqual(run('targets', [done('例')], io), ['verified_by: docs/rules/x.md has no heading 例']);
+      ok('targets', [done('外')], { read: () => block + '\n## 外' });
+    }
+  });
   it('targets: each way to a wrong target', () => {
     const io = { read: (p) => (p === 'docs/rules/x.md' ? '# t\n## 見出し\n```\n## 柵の中\n```\n' : p === 'tests/a.test.mjs' ? 'x' : undefined) };
     const w = (extra) => file({ state: '対応済み', went_to: '[docs/rules/x.md]', verified_by: '[docs/rules/x.md#見出し, tests/a.test.mjs]', ...extra });
@@ -323,6 +342,15 @@ describe('the rules refuse a broken intake', () => {
     assert.equal(run('body-hash', [file({}, [], N, '\n元の言葉。 \n')]).length, 1);
     assert.equal(run('body-hash', [file({ body_sha256: sha('\n別\n') })]).length, 1);
     ok('body-hash', [file({ source: 'another source' })]);
+  });
+  it('not-a-norm: decode each link independently and keep malformed destinations as written', () => {
+    const names = ['2026-12-18-principles-draft-15.md'];
+    const scan = (text) => notANormProblems([{ path: 'AGENTS.md', text }], names);
+    const link = '[x](docs/intake/%32026-12-18-principles-draft-15.md)';
+    assert.equal(scan(link).length, 1);
+    assert.equal(scan('[bad](%zz) ' + link).length, 1);
+    assert.equal(scan('[x](docs/intake/2026-12-18-principles-draft-15.md#%zz)').length, 1);
+    assert.deepEqual(scan('[bad](%zz)'), []);
   });
   it('not-a-norm: a rule document that names an intake file or its stem, in a reference key, another key or its text; README and template are not a problem', () => {
     const doc = (keys, text = '') => ({ path: 'docs/rules/process/a.md', text: `---\ndoc_type: process\n${keys}\n---\n${text}\n` });

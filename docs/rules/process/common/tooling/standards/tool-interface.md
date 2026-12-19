@@ -1,7 +1,7 @@
 ---
 doc_type: process
 scope: common
-norms: [PRIN-0003, PRIN-0007, PRIN-0013, ARCH-0002]
+norms: [PRIN-0003, PRIN-0007, PRIN-0013, ARCH-0002, ARCH-0004-git-boundary]
 decisions: [ADR-0026]
 ---
 

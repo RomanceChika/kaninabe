@@ -111,6 +111,21 @@ const checkout = () => {
   mock.given("repoLayout", [], ok({ top: root, gitDir: ".git", common: ".git", attributes: ".git/info/attributes" }));
   return mock;
 };
+const historyToMid = () => {
+  const mock = checkout();
+  mock.given("repoShallow", [], ok(false));
+  mock.given("commitKind", [base], ok(true));
+  mock.given("commitKind", [mid], ok(true));
+  mock.given("mergeBases", [base, mid], ok([base]));
+  mock.given("isAncestor", [base, base], ok(true));
+  mock.given("isAncestor", [base, mid], ok(true));
+  mock.given("revCount", [[base]], ok(1));
+  mock.given("revCount", [[mid]], ok(2));
+  mock.given("revCount", [[base, mid]], ok(2));
+  mock.given("revCount", [{ base, head: mid }], ok(1));
+  mock.given("firstParentRange", [base, mid, 1], ok([{ sha: mid, parents: [base] }]));
+  return mock;
+};
 const collectStops = (reader: GitRead, reason: string, tip = head) => {
   const request = { base, head: tip, repository: "owner/name", pr: 1, out: root + "-out" };
   const io = { read: () => JSON.stringify(request), out: () => {} };
@@ -249,7 +264,9 @@ it("diff-raw: full ids, modes and change letters", () => {
     { path: first, status: "A", oldMode: "000000", mode: "100644", oldObject: zero, object: blob },
     { path: second },
   ] }, broken("diffRaw", raw));
-  collectStops({ ...real, diffNames: () => ok([first, second]), diffRaw: mock.diffRaw }, REASONS.badPath, mid);
+  const history = historyToMid();
+  history.given("diffNames", [base, mid], ok([first, second]));
+  collectStops({ ...history.reader, diffRaw: mock.diffRaw }, REASONS.badPath, mid);
 });
 it("diff-name-status: all paths and a directory restriction", () => {
   const added = addedPaths.map((path) => ({ path, status: "A" as const }));
@@ -260,7 +277,10 @@ it("diff-name-status: all paths and a directory restriction", () => {
   const mock = compare("diffNameStatus", [base, mid, "records/", "rows"], {
     ...malformed, rows: [{ path: bytes("records/\n"), status: "A" }, { path: bytes("records/b") }],
   }, broken("diffNameStatus", output));
-  collectStops({ ...real, diffNameStatus: mock.diffNameStatus }, REASONS.badPath, mid);
+  const history = historyToMid();
+  history.given("diffNames", [base, mid], ok([]));
+  history.given("diffRaw", [base, mid, "rows"], ok([]));
+  collectStops({ ...history.reader, diffNameStatus: mock.diffNameStatus }, REASONS.badPath, mid);
 });
 it("diff-numstat: additions, deletions and uncounted binary", () => {
   // -z leaves names unquoted. size.ts uses non-fatal UTF-8 decoding.

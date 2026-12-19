@@ -27,7 +27,7 @@ decisions: [ADR-0023]
 | reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
 
 - 役の責務は、役を担う model に依らず同じである。
-- reviewer の 2 つの役を別の actor が担うことは [slot-ledger.md](../slot-ledger.md) が、両方が答えるまで merge しないことは [development-flow.md](../development-flow.md) の「review」が持つ。
+- reviewer の 2 つの役を別々に宣言することは [slot-ledger.md](../slot-ledger.md) が、両方が答えるまで merge しないことは [development-flow.md](../development-flow.md) の「review」が持つ。
 
 ### 受け渡し
 
@@ -55,7 +55,9 @@ decisions: [ADR-0023]
 ### 独立
 
 - reviewer は、頼む側の結論を見ずに読む。何を渡し、何を渡さないか、頼む順と、並行に頼むかどうかは、[development-flow.md](../development-flow.md) の「review」と「framework: review の記録の file」が持つ。
-- brief を書く者(planner)と、それを読む者(reviewer)は、能力が近く、別の service の model であることを望む。同じ提供元の model は同じ見落としを共有しやすく、能力が離れた読み手は書き手の誤りを見つけにくいか、書き手に引かれやすいからである。機械で見られるのは、slot の台帳の C7(planner の model が両方の reviewer と違うこと、service が少なくとも一方の reviewer と違うこと)までで、service が宣言の値として違うことを見るだけである。能力の近さと、提供元が実際に別であることは、cast を選ぶときの基準であり、review で読む。
+- 書き手(planner・implementer)と読み手(reviewer-a・reviewer-b)は別の session で別の役を担う。成果物と依頼の内容は渡す。書き手の session の記憶や結論は渡さない。session に別の名を付けただけでは独立に読んだことにならない。両 reviewer は互いの答えを見ずに、目指す結果に合わせて判断を曲げていないかをそれぞれ確かめる。
+- brief の書き手と読み手には、能力の近い者を選ぶことを望む。
+- 同じ actor が書き手と読み手を兼ねても、両 reviewer を兼ねてもよい。独立について機械で見るのは、slot の台帳の C3・C7 が求める 4 つの役の別々の宣言までである。頼む側は、読み手の session が書き手と別で、書き手の作業の文脈を引き継がないことを確かめる。
 
 ### 設計と merge の順
 
@@ -97,7 +99,7 @@ owner が変えてよい値である。値を書くのはこの節だけで、�
 ## 検証方法
 
 - 機械で見られるもの: 役の一覧がこの文書と slot の台帳で一致すること、この文書が `bindings.yaml` の model・service・app・`guard_read_model` の値と block 名 `actor-<名前>` の名前の語を(大文字小文字を問わず)書かないこと(document の test。語の一覧は、それらの値(引用符の有無を問わない)と block 名の名前から作り、`-` と `.` で分けた片は 4 文字以上の英字だけを加える。それより短い片、自由文の `name:` の語、提供元の名前の言い換えを見るのは review だけである)。cast の条件は slot の台帳の C 群(`tests/slot-ledger/`)と `tools/gate` の cast の検査が見る。
-- 機械で見られないもの: reviewer が結論を見せられずに読むこと、並行の数の守り、能力の近さ、目的からのずれ。決まりで守り、review で読む。設計の根拠、list の各行と項目 4、planner への報告も照らす。
+- 機械で見られないもの: 読み手が書き手と別の session で書き手の文脈を引き継がず、互いの答えを見ずに読むこと、並行の数の守り、能力の近さ、目的からのずれ。決まりで守り、review で読む。設計の根拠、list の各行と項目 4、planner への報告も照らす。
 
 ## 関連ドキュメント
 

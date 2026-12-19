@@ -48,8 +48,8 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 | strategist | role | agent | `bindings.yaml` | yes | public |  | yes | 責務と受け渡しは [team-organisation.md](./standards/team-organisation.md) が持つ |
 | planner | role | agent | `bindings.yaml` | yes | public |  | no | 責務と受け渡しは [team-organisation.md](./standards/team-organisation.md) が持つ。`writes: true` |
 | implementer | role | agent | `bindings.yaml` | yes | public |  | no | 責務と受け渡しは [team-organisation.md](./standards/team-organisation.md) が持つ。`writes: true` |
-| reviewer-a | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。reviewer-b と別の actor |
-| reviewer-b | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。reviewer-a と別の actor |
+| reviewer-a | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。 |
+| reviewer-b | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。 |
 | owner | role | agent | `bindings.yaml` | yes | public |  | no | 責務は [team-organisation.md](./standards/team-organisation.md) が持つ |
 | actors | table | gate | `bindings.yaml` | yes | public |  | no | 役を担う者。1 人につき 1 つの block `actor-<name>` を置く |
 | casts | table | gate | `bindings.yaml` | yes | public |  | no | 4 つの役(planner・implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`)。`cast-default` は必須で `active` |
@@ -169,11 +169,11 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
 - A2: どの cast も名指さない actor block は error。`planner` が名指す actor も数える。
 - C2: `cast-default` が在り、`state` が `active`。
-- C3: cast の `implementer`・`reviewer_a`・`reviewer_b` の 3 つの actor の `model` は互いに異なり、`name` も異なり、`reviewer_b` の actor の `service` は implementer の actor の `service` と異なる。
+- C3: `implementer` と読み手(`reviewer_a`・`reviewer_b`)は別の session で別の役を担い、書き手の作業の文脈を共有しない。両 reviewer は互いの答えを見ずに読む。
 - C4: 4 つの役の actor の `service` それぞれに block `service-<その名前>` が在る。
 - C5: implementer の service block に `guard_read_model` があれば、implementer の actor の `model` と異なる。
 - C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` か `declared` である。
-- C7: `planner` の actor の `model` は、`reviewer_a` と `reviewer_b` のどちらの actor の `model` とも異なる。`service` は、少なくとも一方の reviewer の actor の `service` と異なる。これで brief を書いた者とは別の service の reviewer が少なくとも 1 人、その brief を読む。`planner` と `implementer` は同じ actor でもよい。
+- C7: brief の書き手(`planner`)と読み手にも C3 と同じ決まりを適用する。C3・C7 の独立について機械で確かめるのは、C1 の 4 つの役の別々の宣言までである。同じ actor がどの役を兼ねてもよく、actor の `name`・`model`・`service` の一致も拒まない。session と文脈の扱いは [team-organisation.md](./standards/team-organisation.md) の「独立」に従い、運用で確かめる。
 - S2: `guard_scan`・`guard_words`・`guard_refuse` の `after` は、`network: "off"` かつ `inputs: "public-only"` のときだけ。
 - S3: `guard_read: "declared"` は、どの cast のどの役の actor の service でも、`start: "session"` のときだけ。
 - S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。

@@ -30,6 +30,7 @@
     {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"process": 2, "code-rule": 1}, "commit": "e4a9e36a719ef656392d85b15c350eb97e6a1c1c", "config": ["AGENTS.md"]},
     {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"process": 5, "test-gap": 1}, "commit": "c268cdbdaf9fbed97b8394ecb85382dbad624c6f", "config": ["AGENTS.md"]},
     {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"process": 8}, "commit": "b96b50c8f5f460273d2061348be58daa79a12cbf", "config": ["AGENTS.md"]},
-    {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"code-rule": 1, "process": 2}, "commit": "41c8df49377ed76c0de0e4c0a7f1257c4fbf32e7", "config": ["AGENTS.md"]}
+    {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"code-rule": 1, "process": 2}, "commit": "41c8df49377ed76c0de0e4c0a7f1257c4fbf32e7", "config": ["AGENTS.md"]},
+    {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"code-rule": 1}, "commit": "f91680fe51451d37dcfbb68662e28adb51d25f16", "config": ["AGENTS.md"]}
   ]
 }

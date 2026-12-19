@@ -1,0 +1,50 @@
+{
+ "record": 1,
+ "id": "ST-97",
+ "kind": "stopper",
+ "cast": "astra",
+ "unit": "ST-97",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 6
+   },
+   "brief": "52546be6212adb01fa0bbe14e821a55cf089ae5a2c6311be34b2fada49c93be1"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 3
+   },
+   "brief": "ab4fcb4abb7f13ece42ad9638b2a5d61d907ac8eef0329f5e463f6664ff4c553"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "ab4fcb4abb7f13ece42ad9638b2a5d61d907ac8eef0329f5e463f6664ff4c553",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/179#issuecomment-7871076278"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "1c44bdaaff9b7ccd375437e89985b697ad75114dda843f06d3bcd1982ce74f24"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "1c44bdaaff9b7ccd375437e89985b697ad75114dda843f06d3bcd1982ce74f24",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/179#issuecomment-7871540748"
+  }
+ ]
+}

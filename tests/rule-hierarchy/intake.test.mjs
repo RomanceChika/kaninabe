@@ -67,7 +67,10 @@ function readItem({ path: p, text }) {
     if (key === 'went_to' || key === 'verified_by') {
       const inner = /^\[(.*)\]$/.exec(value);
       if (!inner) item.form.push(`${key} is not in the one-line list form`);
-      else item.lists[key] = inner[1].trim() === '' ? [] : inner[1].split(/,\s*/);
+      else {
+        const separator = key === 'verified_by' ? /,\s+(?=(?:docs|tests|tools)\/)/ : /,\s*/;
+        item.lists[key] = inner[1].trim() === '' ? [] : inner[1].split(separator);
+      }
     }
   }
   return item;
@@ -304,6 +307,21 @@ describe('the rules refuse a broken intake', () => {
     ok('state-fields', [file({ state: '対応済み', went_to: '[a]', verified_by: '[b]' }), file({ state: '撤回', reason: 'r' }, [], `${DIR}/2026-12-18-c.md`)]);
   });
   it('form: went_to that is not a one-line list', () => assert.ok(run('form', [file({ state: '対応済み', went_to: 'a', verified_by: '[b]' })]).some((m) => m.includes('one-line list'))));
+  const heading = 'rules 配下（doc_type: directory_guide, principle, architecture）';
+  const viewpoint = `docs/rules/x.md#${heading}`;
+  for (const [label, entries] of [
+    ['commas in a heading', [viewpoint]],
+    ['two checks', ['tests/a.test.mjs', 'tools/b.mjs']],
+    ['a heading with commas followed by a check', [viewpoint, 'tests/a.test.mjs']],
+    ['a check followed by a viewpoint', ['tools/b.mjs', viewpoint]],
+  ]) {
+    it(`targets: verified_by accepts ${label}`, () => {
+      const item = file({ state: '対応済み', went_to: '[docs/rules/x.md]', verified_by: `[${entries.join(', ')}]` });
+      const sources = { 'docs/rules/x.md': `## ${heading}`, 'tests/a.test.mjs': 'x', 'tools/b.mjs': 'y' };
+      ok('targets', [item], { read: (p) => sources[p] });
+      assert.deepEqual(readItem(item).lists.verified_by, entries);
+    });
+  }
   it('targets: only a matching fence at least as long as the opener closes the block', () => {
     const done = (heading) => file({ state: '対応済み', went_to: '[docs/rules/x.md]', verified_by: `[docs/rules/x.md#${heading}]` });
     for (const block of ['~~~~\n~~~\n## 例\n~~~~', '```js\n~~~~\n## 例\n````', '~~~\n~~~ text\n## 例\n~~~~']) {

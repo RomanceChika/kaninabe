@@ -124,7 +124,7 @@ review では planner の round の記録を各版の差分、経緯を知らな
 | 手元の版の変化 | 今日の file と、今日より前に手元の版が最後に読めた日の file を照らす。両方が読めて違うときだけ、その日の file に変更前後の版があり、strategist への知らせがあるかを見る |
 | model の指定 | 使用記録の note に `model:` の値があれば `bindings.yaml` の `actor-astra-cli` の `model` (その回の session が参照した commit で読める `bindings.yaml` の値。後の unit で変わりうる)と照らす。その commit を裏付けられない回は「照らせない」とし、一致にも不一致にも数えない。行が無かったと書かれた回は照らせる名が無いので、そう書かれていることだけを見る。作業を止める条件は、CLI 自身の知らせが残らないので、後から確かめる手段が無い |
 | 使用記録の抜け | 見える各行の note をその回の header と照らし、`model:` の値か行が無かったことが残っているかを見る |
-| 元ネタの未対応の数と古さ | `for f in docs/intake/20*.md; do [ -e "$f" ] && awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} $0=="state: 未対応" {s=1} END {exit !s}' "$f" && echo "$f"; done` の行数(件が無い日は 0 行で、front matter の中の行だけを数える)と、その最初の file 名の日付を、その日の file の 1 行と照らす |
+| 元ネタの未対応の数と古さ | `for f in docs/intake/[0-9]*.md; do [ -e "$f" ] && awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} $0=="state: 未対応" {s=1} END {exit !s}' "$f" && echo "$f"; done` の行数(件が無い日は 0 行で、front matter の中の行だけを数える)と、その最初の file 名の日付を、その日の file の 1 行と照らす |
 | tool が見ない範囲 | [tool の一覧](../../../../../tools/README.md) と各 tool の入力・処理を照らし、版を比べる tool も使用記録を読む tool も無いことを確かめる |
 
 ## 関連ドキュメント

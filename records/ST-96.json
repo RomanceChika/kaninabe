@@ -1,0 +1,39 @@
+{
+ "record": 1,
+ "id": "ST-96",
+ "kind": "stopper",
+ "cast": "astra",
+ "unit": "ST-96",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "38a2e7a73d1795f4fa6d78a13882ad86059a2210c13e14fdce5f74d55057867e",
+   "from": "45f272aa723fed05143a1b2507f7e3deadf0692b71fe083a406325791259a7ee"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "45f272aa723fed05143a1b2507f7e3deadf0692b71fe083a406325791259a7ee",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/182#issuecomment-7876304090"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 3,
+    "brief-gap": 2
+   },
+   "commit": "1febf7085522840d146d88ab0f0b252398330c7d"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "df039c14309090cacb3a6c807c4dda848c1ad354"
+  }
+ ]
+}

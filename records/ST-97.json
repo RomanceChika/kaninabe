@@ -45,6 +45,15 @@
    "verdict": "clear",
    "brief": "1c44bdaaff9b7ccd375437e89985b697ad75114dda843f06d3bcd1982ce74f24",
    "answer": "https://github.com/RomanceChika/kaninabe/issues/179#issuecomment-7871540748"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "82ab834ae1e8adab83bc0b29e0b981a5a267cc45",
+   "config": [
+    "basis-paths.tsv"
+   ]
   }
  ]
 }

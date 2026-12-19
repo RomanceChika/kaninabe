@@ -88,6 +88,7 @@ const compare = <K extends keyof GitRead>(key: K, input: Input<K>, expected: Ans
     const read = reader[key] as (...args: Input<K>) => Answer<K>;
     expect(read(...input), key).toStrictEqual(expected);
   }
+  return mock.reader;
 };
 
 const contract = <K extends keyof GitRead>(key: K, input: Input<K>, expected: Answer<K>, bad?: string) => {
@@ -110,8 +111,8 @@ const checkout = () => {
   mock.given("repoLayout", [], ok({ top: root, gitDir: ".git", common: ".git", attributes: ".git/info/attributes" }));
   return mock;
 };
-const collectStops = (reader: GitRead, reason: string) => {
-  const request = { base, head, repository: "owner/name", pr: 1, out: root + "-out" };
+const collectStops = (reader: GitRead, reason: string, tip = head) => {
+  const request = { base, head: tip, repository: "owner/name", pr: 1, out: root + "-out" };
   const io = { read: () => JSON.stringify(request), out: () => {} };
   expect(() => collect("request", io, local.sys, () => architecture, reader)).toThrow(reason);
 };
@@ -241,12 +242,25 @@ it("diff-raw: full ids, modes and change letters", () => {
     ...addedPaths.map((path) => ({ path, status: "A" as const, oldMode: "000000", mode: "100644", oldObject: zero, object: blob })),
   ]), "bad\0a\0");
   compare("diffRaw", [head, head], ok([]));
+  const first = bytes("records/\n");
+  const second = bytes("records/b");
+  const raw = done(`:000000 100644 ${zero} ${blob} A\0records/\n\0bad\0records/b\0`);
+  const mock = compare("diffRaw", [base, mid, "rows"], { ...malformed, rows: [
+    { path: first, status: "A", oldMode: "000000", mode: "100644", oldObject: zero, object: blob },
+    { path: second },
+  ] }, broken("diffRaw", raw));
+  collectStops({ ...real, diffNames: () => ok([first, second]), diffRaw: mock.diffRaw }, REASONS.badPath, mid);
 });
 it("diff-name-status: all paths and a directory restriction", () => {
   const added = addedPaths.map((path) => ({ path, status: "A" as const }));
   contract("diffNameStatus", [mid, head], ok([{ path: bytes("a"), status: "M" as const }, ...added]), "A\0");
   compare("diffNameStatus", [mid, head, "records/"], ok(added.slice(0, 1)));
   compare("diffNameStatus", [head, head], ok([]));
+  const output = done("A\0records/\n\0X\0records/b\0");
+  const mock = compare("diffNameStatus", [base, mid, "records/", "rows"], {
+    ...malformed, rows: [{ path: bytes("records/\n"), status: "A" }, { path: bytes("records/b") }],
+  }, broken("diffNameStatus", output));
+  collectStops({ ...real, diffNameStatus: mock.diffNameStatus }, REASONS.badPath, mid);
 });
 it("diff-numstat: additions, deletions and uncounted binary", () => {
   // -z leaves names unquoted. size.ts uses non-fatal UTF-8 decoding.

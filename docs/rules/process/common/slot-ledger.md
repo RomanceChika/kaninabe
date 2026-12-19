@@ -173,7 +173,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - C4: 4 つの役の actor の `service` それぞれに block `service-<その名前>` が在る。
 - C5: implementer の service block に `guard_read_model` があれば、implementer の actor の `model` と異なる。
 - C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` か `declared` である。
-- C7: brief の書き手(`planner`)と読み手にも C3 と同じ決まりを適用する。
+- C7: C3 が見る 4 つの役の別々の宣言に `planner` が入っていることの確認である。C7 だけの拒否条件は持たない。
 - S2: `guard_scan`・`guard_words`・`guard_refuse` の `after` は、`network: "off"` かつ `inputs: "public-only"` のときだけ。
 - S3: `guard_read: "declared"` は、どの cast のどの役の actor の service でも、`start: "session"` のときだけ。
 - S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。

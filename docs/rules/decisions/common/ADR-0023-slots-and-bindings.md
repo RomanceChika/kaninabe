@@ -201,6 +201,6 @@ accepted (2026-12-04)
 - 旧 C3 は、`implementer`・`reviewer_a`・`reviewer_b` の `name` と `model` がそれぞれ互いに異なり、`reviewer_b` の `service` が `implementer` と異なることを求めた。
 - 旧 C7 は、`planner` の `model` がどちらの reviewer とも異なり、`service` が少なくとも一方の reviewer と異なることを求めた。
 
-service や model を分けても、書き手の作業の文脈を引き継げば、独立に読めない。そこで C3 は書き手と読み手が別の session で別の役を担い、書き手の作業の文脈を共有しないことを求め、C7 はこれを brief の書き手にも適用する。独立の中身は [team-organisation.md](../../process/common/standards/team-organisation.md) の「独立」が持つ。
+service や model を分けても、書き手の作業の文脈を引き継げば、独立に読めない。そこで独立は、書き手と読み手が別の session で別の役を担い、書き手の作業の文脈を共有しないことだとし、brief の書き手にも同じに適用する。この独立の中身は [team-organisation.md](../../process/common/standards/team-organisation.md) の「独立」が持つ。
 
 同じ actor が書き手と読み手を兼ねても、両 reviewer を兼ねてもよい。独立について機械で確かめるのは、cast に 4 つの役が別々に宣言されていることまでである。actor とその `name`・`model`・`service` の一致を拒まない。既存の cast はそのまま使い、session の分け方と何を渡したかは運用で確かめる。公開の前の読み(C5)は変えない。

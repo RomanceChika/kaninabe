@@ -20,6 +20,8 @@ import { architecture } from "./support.ts";
 
 const bytes = (text: string) => Buffer.from(text);
 const binary = Buffer.from([0, 255]);
+const extraPaths = [bytes("本.txt"), Buffer.from([0xff])];
+const addedPaths = [bytes("records/b"), ...extraPaths];
 const hidden = ["one.tmp", "two.tmp"].map(bytes);
 const zero = "0".repeat(40);
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), "git-read-")));
@@ -46,6 +48,10 @@ beforeAll(() => {
   next = put("a", "one\ntwo\n");
   mkdirSync(path.join(root, "records"));
   blob = put("records/b", binary);
+  // NUL-delimited stdin keeps even the invalid UTF-8 name out of argv.
+  for (const name of extraPaths) writeFileSync(Buffer.concat([bytes(root + "/"), name]), binary);
+  const names = Buffer.concat(extraPaths.flatMap((name) => [name, bytes("\0")]));
+  expect(local.gitPlain(["update-index", "--add", "-z", "--stdin"], names)).toStrictEqual(done(""));
   const tree = git("write-tree");
   head = git("commit-tree", tree, "-p", mid, "-p", side, "-m", "merge");
   git("update-ref", "HEAD", head);
@@ -66,11 +72,13 @@ const faults = [
   [done("", 3), unexpected],
 ] as const;
 
-// A broken process reports one outcome regardless of arguments. Never script a command sequence.
-const broken = (key: keyof GitRead, outcome: GitOutcome) => {
+// Inject process outcomes without inspecting argv.
+const broken = (key: keyof GitRead, outcome: GitOutcome, second?: GitOutcome) => {
+  let calls = 0;
+  const read = () => calls++ === 0 ? outcome : second ?? outcome;
   const wrong = (): never => { throw new Error("wrong git environment"); };
   const plain = ["repoTop", "worktreeStatus", "ignoredFiles", "ignoreSource"].includes(key);
-  return gitReader({ ...local, gitPlain: plain ? () => outcome : wrong, sys: { ...local.sys, git: plain ? wrong : () => outcome } });
+  return gitReader({ ...local, gitPlain: plain ? read : wrong, sys: { ...local.sys, git: plain ? wrong : read } });
 };
 
 const compare = <K extends keyof GitRead>(key: K, input: Input<K>, expected: Answer<K>, adapter = real) => {
@@ -157,6 +165,18 @@ it("head-commit: malformed and absent both stop run with noHead", () => {
 });
 it("commit-kind: only the full id of a commit passes", () => {
   contract("commitKind", [head], ok(true));
+  // Even a missing revision must not mask a failure of the object type read.
+  for (const first of [done(head + "\n"), done("", 128)]) {
+    for (const [second, failure] of [...faults, [done("", 1), unexpected], [done("", 128), ok(false)]] as const) {
+      compare("commitKind", [head], failure, broken("commitKind", first, second));
+    }
+  }
+  for (const [answer, reason] of stops) {
+    const mock = checkout();
+    mock.given("repoShallow", [], ok(false));
+    mock.given("commitKind", [base], answer);
+    collectStops(mock.reader, reason);
+  }
   for (const name of [blob, zero, "HEAD"]) compare("commitKind", [name], ok(false));
 });
 it("merge-bases: unrelated roots give an empty list only on status 1", () => {
@@ -166,7 +186,14 @@ it("merge-bases: unrelated roots give an empty list only on status 1", () => {
 });
 it("is-ancestor: reverse direction is false", () => {
   contract("isAncestor", [base, head], ok(true));
-  compare("isAncestor", [head, base], ok(false));
+  const mock = mockGit();
+  mock.given("isAncestor", [base, head], ok(true));
+  mock.given("isAncestor", [head, base], ok(false));
+  for (const reader of [real, mock.reader]) {
+    expect(reader.isAncestor(base, head)).toStrictEqual(ok(true));
+    expect(reader.isAncestor(head, base)).toStrictEqual(ok(false));
+  }
+  expect(() => mock.reader.isAncestor(base, base)).toThrow("unexpected read");
   compare("isAncestor", [zero, head], unexpected);
 });
 it("rev-count: union and first-parent difference", () => {
@@ -205,26 +232,27 @@ it("blob-bytes: binary and empty content", () => {
   compare("blobBytes", [old], ok(bytes("")));
 });
 it("diff-names: ordered path bytes", () => {
-  contract("diffNames", [mid, head], ok([bytes("a"), bytes("records/b")]), "a");
+  contract("diffNames", [mid, head], ok([bytes("a"), ...addedPaths]), "a");
   compare("diffNames", [head, head], ok([]));
 });
 it("diff-raw: full ids, modes and change letters", () => {
   contract("diffRaw", [mid, head], ok([
     { path: bytes("a"), status: "M" as const, oldMode: "100644", mode: "100644", oldObject: old, object: next },
-    { path: bytes("records/b"), status: "A" as const, oldMode: "000000", mode: "100644", oldObject: zero, object: blob },
+    ...addedPaths.map((path) => ({ path, status: "A" as const, oldMode: "000000", mode: "100644", oldObject: zero, object: blob })),
   ]), "bad\0a\0");
   compare("diffRaw", [head, head], ok([]));
 });
 it("diff-name-status: all paths and a directory restriction", () => {
-  const record = { path: bytes("records/b"), status: "A" } as const;
-  contract("diffNameStatus", [mid, head], ok([{ path: bytes("a"), status: "M" as const }, record]), "A\0");
-  compare("diffNameStatus", [mid, head, "records/"], ok([record]));
+  const added = addedPaths.map((path) => ({ path, status: "A" as const }));
+  contract("diffNameStatus", [mid, head], ok([{ path: bytes("a"), status: "M" as const }, ...added]), "A\0");
+  compare("diffNameStatus", [mid, head, "records/"], ok(added.slice(0, 1)));
   compare("diffNameStatus", [head, head], ok([]));
 });
 it("diff-numstat: additions, deletions and uncounted binary", () => {
-  const uncounted = { path: "records/b", added: null, deleted: null };
-  contract("diffNumstat", [mid, head], ok([{ path: "a", added: 2, deleted: 0 }, uncounted]), "-\t2\ta\0");
-  compare("diffNumstat", [head, mid], ok([{ path: "a", added: 0, deleted: 2 }, uncounted]));
+  // -z leaves names unquoted. size.ts uses non-fatal UTF-8 decoding.
+  const uncounted = ["records/b", "本.txt", "\uFFFD"].map((path) => ({ path, added: null, deleted: null }));
+  contract("diffNumstat", [mid, head], ok([{ path: "a", added: 2, deleted: 0 }, ...uncounted]), "-\t2\ta\0");
+  compare("diffNumstat", [head, mid], ok([{ path: "a", added: 0, deleted: 2 }, ...uncounted]));
   compare("diffNumstat", [head, head], ok([]));
 });
 const entry = (object: string) => ({ mode: "100644", type: "blob", object });
@@ -234,7 +262,8 @@ it("tree-entry: single nested file or absent", () => {
 });
 it("tree-listing: recursive order and empty tree", () => {
   contract("treeListing", [head], ok([
-    { ...entry(rules), path: ".gitignore" }, { ...entry(next), path: "a" }, { ...entry(blob), path: "records/b" },
+    { ...entry(rules), path: ".gitignore" }, { ...entry(next), path: "a" },
+    ...addedPaths.map((name) => ({ ...entry(blob), path: name.toString("latin1") })),
   ]), "bad\0");
   compare("treeListing", [base], ok([]));
 });
@@ -260,7 +289,7 @@ it("worktree-status: ignored files leave no changes", () => {
   cleanFailures("worktreeStatus");
 });
 it("index-flags: one letter per tracked file", () => {
-  contract("indexFlags", [], ok(["H", "H", "H"]), "H \0");
+  contract("indexFlags", [], ok(["H", "H", "H", "H", "H"]), "H \0");
   compare("indexFlags", [], ok(["S", "h"]), broken("indexFlags", done("S a\0h b\0")));
   compare("indexFlags", [], ok([]), broken("indexFlags", done("")));
   cleanFailures("indexFlags");

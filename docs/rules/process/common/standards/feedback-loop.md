@@ -5,15 +5,15 @@ norms: [PRIN-0012, PRIN-0013]
 decisions: [ADR-0023]
 ---
 
-# unit ごとの振り返りと毎日の Codex CLI の確認
+# unit ごとの振り返りと毎日の確認(Codex CLI と元ネタ)
 
-unit ごとに何を測り、指摘の原因を次の unit の決まりや手順にどう反映するかと、毎日の振り返りで Codex CLI の版と使用記録の何を確かめるかを定める。
+unit ごとに何を測り、指摘の原因を次の unit の決まりや手順にどう反映するかと、毎日の振り返りで Codex CLI の版と使用記録、および `docs/intake` の未対応の件の何を確かめるかを定める。
 
 ## 目的・スコープ
 
 - 同じ原因で brief の書き直しや review の往復が続くのを防ぎ、実測に基づいて unit の大きさと日程を決める。
 - unit ごとの振り返りは framework の unit を対象とする。Stage 0 で仕組みを作る unit は測るだけで、目標を当てはめない。
-- Codex CLI の版の遅れや変化と、頼んだ model の記録の抜けを見つける。確認は「次の unit に反映すること」にある毎日の振り返りに含める。振り返る人も、記録を置く場所も変えない。
+- Codex CLI の版の遅れや変化と、頼んだ model の記録の抜けと、仕分けが進んでいない元ネタ(`docs/intake` の未対応の件)を見つける。確認は「次の unit に反映すること」にある毎日の振り返りに含める。振り返る人も、記録を置く場所も変えない。
 
 ## ルール
 
@@ -83,6 +83,10 @@ over-target <id> <id>
 - **model を頼む回。** [ADR-0023](../../../decisions/common/ADR-0023-slots-and-bindings.md) の追記(2026-12-17)で session が `bindings.yaml` の `actor-astra-cli` の `model` を `-m` に渡すのは、`codex exec` など Codex CLI が model を呼ぶ回と読む。その回の標準出力か標準エラーで、頼んだ model に対応していない、頼んだ model の使用を拒んだ、別の model に替えた、のいずれかを CLI 自身が告げたときは、session は作業を止めて strategist に知らせる。model の返事の中の文は数えない。header の `model:` は頼んだ名を写すだけである。CLI から知らせが無くても、どの model が応えたかの裏付けにはならない。
 - **使用記録。** model を呼ぶ回ごとに、session がその回の使用記録の note に残すのは、同じ追記が定める header の `model:` の値か、その行が無かったことである。毎日の振り返りでは、使用記録の見える行にこの記載の抜けが無いかを確かめる。行そのものが無い回は見えない。版を比べる tool も、使用記録を読む tool も無い。
 
+### 元ネタ(docs/intake)の未対応の確認
+
+- 毎日の振り返りの file に、`docs/intake` の `state: 未対応` の件の数と、いちばん古い件の日付とその日数を 1 行で書く(件が無ければ `未対応 0 件`)。古さが溜まるのは、仕分けが進んでいないしるしである([docs/intake/README.md](../../../../../docs/intake/README.md)、仕分けは、[playbook の台帳](../playbook-ledger.md)の事態「ルール文書の作成と評価を繰り返す」の行の playbook の段 `triage`)。
+
 ## 検証方法
 
 `node tools/metrics/src/cli.ts` で全 unit を、`--unit <id>` を 1 回付けて指定した unit だけを確かめる。`--unit` を付けても最後の 2 行(`total causes` と `over-target`)は出し、その unit だけの合計にする。記録が 0 件なら `total causes none` と `over-target none` だけを出す。unit の行と最後の 2 行は標準出力に、止まるときの 1 行は標準エラーに出す。次の表で時刻は UTC とし、所要時間を出せない場合もエラーにせず、ほかの欄を出す。記録の `id` は file の名前の stem と同じでなければならず、`unit` を持つ記録の `unit` も同じでなければならない(違えば止まる)。`unit` を持たない記録は、stem を unit の id として読む。
@@ -112,7 +116,7 @@ over-target <id> <id>
 
 review では planner の round の記録を各版の差分、経緯を知らない読み手の答え、owner への報告、引き渡した round と照らす。台帳の各行を記録や実測値と照らし、直すべき原因が出たときに次の unit から使う standard か playbook が直っているかを確かめる。
 
-毎日の Codex CLI の確認は、次の表で確かめる。
+毎日の確認(Codex CLI と元ネタ)は、次の表で確かめる。
 
 | 確かめること | 手段 |
 |---|---|
@@ -120,6 +124,7 @@ review では planner の round の記録を各版の差分、経緯を知らな
 | 手元の版の変化 | 今日の file と、今日より前に手元の版が最後に読めた日の file を照らす。両方が読めて違うときだけ、その日の file に変更前後の版があり、strategist への知らせがあるかを見る |
 | model の指定 | 使用記録の note に `model:` の値があれば `bindings.yaml` の `actor-astra-cli` の `model` (その回の session が参照した commit で読める `bindings.yaml` の値。後の unit で変わりうる)と照らす。その commit を裏付けられない回は「照らせない」とし、一致にも不一致にも数えない。行が無かったと書かれた回は照らせる名が無いので、そう書かれていることだけを見る。作業を止める条件は、CLI 自身の知らせが残らないので、後から確かめる手段が無い |
 | 使用記録の抜け | 見える各行の note をその回の header と照らし、`model:` の値か行が無かったことが残っているかを見る |
+| 元ネタの未対応の数と古さ | `for f in docs/intake/[0-9]*.md; do [ -e "$f" ] && awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} $0=="state: 未対応" {s=1} END {exit !s}' "$f" && echo "$f"; done` の行数(件が無い日は 0 行で、front matter の中の行だけを数える)と、その最初の file 名の日付を、その日の file の 1 行と照らす |
 | tool が見ない範囲 | [tool の一覧](../../../../../tools/README.md) と各 tool の入力・処理を照らし、版を比べる tool も使用記録を読む tool も無いことを確かめる |
 
 ## 関連ドキュメント

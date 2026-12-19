@@ -110,6 +110,16 @@ decisions: [ADR-0005]
 - **主な参照元:** なし(土台である)
 - **主な参照先:** すべての doc_type が meta を参照してよい
 
+## intake（元ネタ）
+
+- **書くこと:** 決まりになる前の元ネタ(owner の言葉、原則の下書き)を、元の言葉のまま。1 件 1 file で、出どころ・状態・(対応済みなら)行き先とそれを確かめるものを frontmatter に持つ
+- **書いてはいけないこと:** 決まりとして従わせる文。本文の書き換えと、要約・整形(許されるのは、語の走査に当たった語の置き換えと、出どころの別を示す区切りの見出しだけ。[intake_policy.md](./intake_policy.md))
+- **規範ではない。** `docs/rules/` の階層の外にあり、どの層の文書も `norms` / `decisions` / `definitions` で名指さない。決まりにするときは、仕分けを経て、正しい層の文書として書き直す
+- **置き場所:** `docs/intake/`(`docs/rules/` の外)。形と状態の決まりは [intake_policy.md](./intake_policy.md)
+- **主な参照元:** 仕分けの手順(台帳の、事態「ルール文書の作成と評価を繰り返す」の行の playbook の、元ネタを受ける段と仕分ける段)と、毎日の振り返り
+- **主な参照先:** 行き先の文書(`went_to`)と、検査・観点(`verified_by`)。逆向き(層の文書から件を名指すこと)は不可
+- **検査:** document の test(`tests/rule-hierarchy/intake.test.mjs`)
+
 ## product_roots（製品の根の宣言）
 
 - **書くこと:** この製品の木がリポジトリのどこにあるか（`roots` の 7 欄。詳細は [placement_policy](./placement_policy.md)「根は製品が宣言する」）。あわせて製品の名前（`name`）・採る仕様の種類（`uses`）・製品が何かを言う 1 行（`summary`。任意）を持つ

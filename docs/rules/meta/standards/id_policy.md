@@ -10,7 +10,7 @@ norms: [PRIN-0008]
 
 ID はフロントマターの `id` に書く。principle / architecture / decision / directory_guide では必須である(必須条件の正は [frontmatter_policy](./frontmatter_policy.md))。
 
-**執行者は `npm run verify` の M2 である。** M2 は `docs/rules/` と `docs/specs/` を **1 つの台帳**として走査し、①同じ id を 2 つ以上の文書が宣言していないか、②doc_type ごとの形式に合っているか、の 2 つを見る。ツリーをまたいだ重複も違反である —— 参照した側から見れば行き先が 1 つに決まらないからである。
+**執行者は `npm run verify` の M2 である。** M2 は `docs/rules/` と `docs/specs/` を **1 つの台帳**として走査し、①同じ id を 2 つ以上の文書が宣言していないか、②doc_type ごとの形式に合っているか、の 2 つを見る。`docs/intake/` はこの台帳の外であり、`intake` の件は id を持たない(置き場の形は `tests/rule-hierarchy/intake.test.mjs` が見る)。ツリーをまたいだ重複も違反である —— 参照した側から見れば行き先が 1 つに決まらないからである。
 
 ## ID の形式
 
@@ -30,6 +30,7 @@ ID はフロントマターの `id` に書く。principle / architecture / decis
 | `domain_design_context` | `DC-{対象・概念}` | `DC-product-ingredient-snapshot` |
 | `domain_precedent` | `PRECEDENT-{対象}` | `PRECEDENT-public-visibility-snapshot` |
 | `spec` | リソース名・ファイル名で管理(下記) | — |
+| `intake` | **持たない**。file 名 `YYYY-MM-DD-<slug>.md` で管理する(規範ではないので、`norms` などで名指される id を持たない) | — |
 
 - 接頭辞の無い形(`PRIN-0001`)が common と repository、`BE-` が backend、`FE-` が frontend である
 - **`architecture` は system と specification で採番を共通にしない。** どちらも common / backend / frontend ごとに `0001` から振る。両者は別の関心事(コードの構造 / 仕様書の構造)であり、番号を共有すると片方の増加がもう片方の番号を飛ばす

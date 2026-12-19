@@ -69,7 +69,7 @@ decisions: [ADR-0022]
 | ルール文書を足す | [how-to-create-rules.md](../../meta/playbooks/how-to-create-rules.md) | exists | doc_type・配置・frontmatter・ID・参照・上位との整合 |  |
 | ルール文書を直す | [rule-update.md](../../meta/playbooks/rule-update.md) | exists | 影響の分析・参照の整合・廃止の作法 |  |
 | 書いたルール文書を評価する | [rule-evaluation.md](../../meta/playbooks/rule-evaluation.md) | exists | 書いた者とは別の者による、決まった観点と条件の判定 |  |
-| ルール文書の作成と評価を繰り返す | [rule-generation-workflow.md](../../meta/playbooks/rule-generation-workflow.md) | exists | 決める・書く・評価するの段取り。評価は変更の review の中で頼む |  |
+| ルール文書の作成と評価を繰り返す | [rule-generation-workflow.md](../../meta/playbooks/rule-generation-workflow.md) | exists | 決める・書く・評価するの段取り。評価は変更の review の中で頼む。docs/intake の元ネタを受ける段と仕分ける段を含む |  |
 
 ### 台帳の決まり
 

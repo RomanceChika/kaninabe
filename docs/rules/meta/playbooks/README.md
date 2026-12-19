@@ -20,9 +20,9 @@ norms: []
 | [how-to-create-rules.md](./how-to-create-rules.md) | ルール文書を新しく 1 本作る。doc_type の判定から上位原則との整合確認まで |
 | [rule-update.md](./rule-update.md) | 既存のルール文書を直す。参照元の洗い出しと、ADR を書くかの判定を含む |
 | [rule-evaluation.md](./rule-evaluation.md) | 書き上がったルール文書を、書いた者とは別の者が、決まった観点と条件で評価する |
-| [rule-generation-workflow.md](./rule-generation-workflow.md) | ルール文書を足す・直す作業を、決める・書く・評価するに分けて通す。評価は変更の review の中で頼む |
+| [rule-generation-workflow.md](./rule-generation-workflow.md) | ルール文書を足す・直す作業を、決める・書く・評価するに分けて通す。評価は変更の review の中で頼む。元ネタ(`docs/intake/`)を受ける段と仕分ける段を含む |
 
-AGENTS.md のルーティング表が名指ししているのは how-to-create-rules.md である。ルール文書を足す作業はそこから入る。
+AGENTS.md のルーティング表が、ルール文書を足す作業で名指ししているのは how-to-create-rules.md である(元ネタを受ける・仕分ける作業で名指ししているのは rule-generation-workflow.md)。ルール文書を足す作業はそこから入る。
 
 ## 参照するもの
 
@@ -32,6 +32,7 @@ AGENTS.md のルーティング表が名指ししているのは how-to-create-r
 - [placement_policy.md](../standards/placement_policy.md) — doc_type × scope からの配置の決定
 - [id_policy.md](../standards/id_policy.md) — ID の形式・採番・再利用禁止
 - [frontmatter_policy.md](../standards/frontmatter_policy.md) — フロントマターの項目と必須条件
+- [intake_policy.md](../standards/intake_policy.md) — 元ネタ(`docs/intake/`)の置き方と状態
 - [template_policy.md](../standards/template_policy.md) — テンプレートの解決手順
 - [reference_policy.md](../standards/reference_policy.md) — 参照キーの意味と参照の可否
 - [change_policy.md](../standards/change_policy.md) — 変更時の ADR 要否と最低チェック

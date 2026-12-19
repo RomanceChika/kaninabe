@@ -153,6 +153,18 @@ backend は `docs/rules/process/backend/system/standards/layers/` に**層 = デ
 
 README.md は directory_guide である。配下の一覧とリンク、ディレクトリの責務説明を含む。配下に共通でかかる規範はフロントマターの `norms` で明示する(無くても空配列 `[]` を書く)。節の語彙は open だが、節がひとつも無い README は M5 が警告する。
 
+## docs/intake 配下（doc_type: intake）
+
+元ネタ(決まりになる前の、owner の言葉や原則の下書き)の置き場である。`docs/rules/` の**外**に置き、階層の外であることを置き場で表す(規範ではない)。
+
+| doc_type | 置き場所 | ID |
+|---|---|---|
+| `intake` | `docs/intake/YYYY-MM-DD-<slug>.md`(直下に 1 件 1 file。folder を掘らない) | 持たない |
+
+- 形と状態の決まりは [intake_policy.md](./intake_policy.md) が持つ。`docs/intake/README.md` は `directory_guide`、`docs/intake/template.md` は `intake` のひな形である。
+- どの層の文書も、`docs/intake/` の file を `norms` / `decisions` / `definitions` で名指さない。置き場が階層の外なので、層の検査(`tests/rule-hierarchy/rule-hierarchy.test.mjs`)は掛からず、`tests/rule-hierarchy/intake.test.mjs` が形・状態と欄の整合・本文の書き換え・名指しの禁止を見る。
+- 公開の語の走査は、tracked file のすべてを読むので、`docs/intake/` も対象である(`scripts/scan-exclusions.tsv` に載せない)。
+
 ## specs 配下（doc_type: spec）
 
 `docs/specs/{domain|backend|frontend}/` に置く。テンプレートは各ディレクトリに `template.md` または `template.{doc_type}.md` として置く(rules と同じパターン)。

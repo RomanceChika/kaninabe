@@ -97,6 +97,7 @@ norms: [PRIN-0008]
 
 - 「不可」は**参照してはいけない**という意味である。依存の向きを守るための禁止であり、破ると層構造が崩れる
 - 「推奨」は**参照すべき**という意味である。spec は関連する decision を `norms` か `decisions` で明示するとよい
+- **元ネタ(`intake`)の件は、この表のどの列にも載らない。** `docs/intake/` の件(`README.md` と `template.md` を除く)は規範ではないので、`docs/rules/` のどの文書も、`norms` / `decisions` / `definitions` でも `read_first` でも本文のリンクでも名指さない(document の test の `intake.test.mjs` の `not-a-norm` が見る。決まりは [intake_policy.md](./intake_policy.md))。元ネタの側は、行き先の文書を `went_to` で指す
 
 **この表で最も重要なのは、principle / architecture / meta から process への参照が不可であることである。** 上位の層が下位の手順に依存してはいけない。原則が「この手順に従う」と書いた瞬間、手順を変えるたびに原則を直すことになり、原則が原則でなくなる。手順の側が上位を参照する —— 向きは常にそちらである。
 

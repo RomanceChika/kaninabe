@@ -16,6 +16,9 @@ export default defineConfig({
   },
   test: {
     include: ["tools/**/__tests__/**/*.test.ts", "{compiler,packages,conformance}/**/__tests__/**/*.test.ts"],
+    // Tests that run git many times (a repository made per test) exceed the default 5 s where git is slow, whatever they check. Only the limit is widened (what a test checks is not weakened), here once for every test and hook, as framework/runtime/vitest.config.mts does. The tests of tools/gate/src/local-pass write no limit of their own.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     coverage: {
       provider: "v8",
       include: ["tools/**/*.ts"],

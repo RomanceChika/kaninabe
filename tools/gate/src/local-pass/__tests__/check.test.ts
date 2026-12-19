@@ -94,7 +94,7 @@ describe("gate local-pass check: the walks of 4.7", () => {
     expect(open.out).toEqual(["full-round reviewer-a: reviewer-a has no clear full round on the reviewed point", finalLine(1)]);
     const closed = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullA(changed)]) }, "record again");
     expect(checkIn(repo, closed)).toEqual({ code: 0, out: [LAST_GREEN] });
-  }, 30000);
+  });
   it("a head without a review record file is refused with record-count and record-malformed", () => {
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
@@ -138,7 +138,7 @@ describe("gate local-pass check: the local record (steps 2 to 5)", () => {
       expect(checkIn(repo, head).out, JSON.stringify(change({}))).toEqual([MISSING, finalLine(1)]);
       expect(runIn(repo, pr.base)).toBe(0); // a fresh record for the next change
     }
-  }, 30000);
+  });
   it("a mergeBase that is not a commit: stale, and nothing after is printed", () => {
     const { repo, head } = flow();
     edit(repo, head, (v) => ({ ...v, mergeBase: "2".repeat(40) }));

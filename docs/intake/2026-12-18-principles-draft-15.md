@@ -3,7 +3,7 @@ doc_type: intake
 scope: common
 date: 2026-12-18
 source: owner の確認と直し。コーディネーターが owner の発言から起こした 15 行の下書き(上)と、それを見た owner の発言そのもの(下の「owner の確認と直し(原文)」。2026-12-18 のプロジェクトチャット)を、語の置き換え無しで置く。15 行は直される前の下書きで、食い違うところは owner の発言が正である(見出し「原則（owner）」は下書きの見出しで、15 行が owner の確定した原則だという意味ではない)
-meaning_review: 2026-12-18
+meaning_review: 2026-12-19
 body_sha256: 93bb31b74b84c5079b3077abf8037e4168fcea8af7a16d31ab815e94e0051007
 state: 未対応
 ---

@@ -17,7 +17,7 @@ const GOOD: Roles = {
   "reviewer-a": { service: "service-one", model: "model-two" },
   "reviewer-b": { service: "service-two", model: "model-three" },
 };
-/** Roles that make `binding-model` and `binding-service` red. */
+/** Four distinct actors sharing a model and service. */
 const SAME: Roles = {
   planner: { service: "service-one", model: "model-one" },
   implementer: { service: "service-one", model: "model-one" },
@@ -25,10 +25,9 @@ const SAME: Roles = {
   "reviewer-b": { service: "service-one", model: "model-one" },
 };
 const bindingsOn = (roles: Roles): Bindings => readBindings(castsText([{ name: "default", state: "active", roles }]));
-/** Two bindings: one that earns no binding finding, one that earns `binding-model` and `binding-service`. */
 const GOOD_BINDINGS = bindingsOn(GOOD);
 const SAME_BINDINGS = bindingsOn(SAME);
-const KEPT_OUT = (f: { rule: string; path: string }): boolean => ["answer", "binding-cast", "binding-model", "binding-service", "commit-identity"].includes(f.rule) || f.path === "reviewer-b";
+const KEPT_OUT = (f: { rule: string; path: string }): boolean => ["answer", "binding-cast", "commit-identity"].includes(f.rule) || f.path === "reviewer-b";
 
 /** The equality of 4.6: `pushRules(f)` is `reviewRecord(f, bindings)` without these findings, order kept (meant for bindings on which `reviewRecord` does not stop). */
 const holds = (given: unknown): void => {
@@ -45,7 +44,7 @@ describe("pushRules: the findings a head must be free of before a push (ST-26, 4
   const folders = readdirSync(FIXTURES).filter((name) => name.startsWith("record-"));
   it("there are the twelve fixture folders of review-record", () => expect(folders).toHaveLength(12));
   for (const name of folders) {
-    it(`equals review-record without the rules answer, binding-cast, binding-model, binding-service, commit-identity and the reviewer-b findings: ${name}`, () => {
+    it(`equals review-record without the rules answer, binding-cast, commit-identity and the reviewer-b findings: ${name}`, () => {
       holds(JSON.parse(readFileSync(new URL(`${name}/input.json`, FIXTURES), "utf8")));
     });
   }

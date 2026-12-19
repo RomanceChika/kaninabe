@@ -195,3 +195,12 @@ accepted (2026-12-04)
 **追記(2026-12-15。AGENTS.md を軽くした)**: D6 が出典に挙げた `AGENTS.md` の「守ること」の merge と review の規則と「push の前の関門(public)」は、[push-and-merge.md](../../process/common/standards/push-and-merge.md) に移った(意味は変えていない)。
 
 **追記(2026-12-17。casts その 4)**: `planner` と `implementer` をともに `astra-cli` に頼む `astra` を `active` として加える(C7 は、この 2 つの役が同じ actor であることを許す)。`reviewer_a` は Claude の `opus`、`reviewer_b` は `openai-cli` とは別の service `openai` の `codex` で、どちらも `default` と同じである。3 つの actor(`astra-cli`・`opus`・`codex`)の `name`(`Codex CLI`・`Opus`・`Codex`)と `model`(`gpt-6.3-astra`・`opus`・`codex`)はそれぞれ互いに異なる。`reviewer_b` の service `openai` は `implementer` の service `openai-cli` と異なる(C3)。`planner` の `model` はどちらの reviewer の `model` とも異なる。`planner` の service `openai-cli` は `reviewer_a` の service `anthropic` と異なる(C7)。Codex CLI を起動する session は、`bindings.yaml` の `actor-astra-cli` の `model` を `-m` に渡す。その回の header の行 `model:` は、頼んだ名を写すだけで、応えた model を確かめるものではない(`codex-cli 0.177.1` で測った)。session は、その行の名を、その回の使用記録の note に書く(行が無いときは、無かったと書く)。note が残すのは頼んだ名で、model が確かめられたという意味にはならない。公開の前の読み手の model は別のもので、`service-openai-cli` の `guard_read_model`(`opus`)が持ち、`guard_read` の `declared` の意味は変わらない(C5 は、この model が implementer の `model` と異なることを求める)。使用記録はこの repository の外にあり、この追記は、その形も持ち方も決めない。cloud の `reviewer-b` の `codex` は、この追記の対象に含めない。
+
+**追記(2026-12-19。casts その 5)**。D2 と casts その 1〜4 のうち、役ごとに異なる actor を求める記述と、次の旧 C3・C7 の条件を置き換える。
+
+- 旧 C3 は、`implementer`・`reviewer_a`・`reviewer_b` の `name` と `model` がそれぞれ互いに異なり、`reviewer_b` の `service` が `implementer` と異なることを求めた。
+- 旧 C7 は、`planner` の `model` がどちらの reviewer とも異なり、`service` が少なくとも一方の reviewer と異なることを求めた。
+
+service や model を分けても、書き手の作業の文脈を引き継げば、独立に読めない。そこで独立は、書き手と読み手が別の session で別の役を担い、書き手の作業の文脈を共有しないことだとし、brief の書き手にも同じに適用する。この独立の中身は [team-organisation.md](../../process/common/standards/team-organisation.md) の「独立」が持つ。
+
+同じ actor が書き手と読み手を兼ねても、両 reviewer を兼ねてもよい。独立について機械で確かめるのは、cast に 4 つの役が別々に宣言されていることまでである。actor とその `name`・`model`・`service` の一致を拒まない。既存の cast はそのまま使い、session の分け方と何を渡したかは運用で確かめる。公開の前の読み(C5)は変えない。

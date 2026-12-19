@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readBindings } from "../../../../shared/src/bindings.ts";
-import { REPO, basisA, castsText, diffA, fullA, fullB, FINDING, rd } from "../../__tests__/support.ts";
+import { REPO, basisA, castsText, diffA, fullA, fullB, intentB, FINDING, rd } from "../../__tests__/support.ts";
 import { chainFactsOf } from "../../collect/facts.ts";
 import { history } from "../../collect/history.ts";
 import { factsSchema } from "../../facts.ts";
@@ -311,7 +311,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
   });
 });
 
-describe("gate local-pass check: what is not kept is green although review-record would be red", () => {
+describe("gate local-pass check: review findings and shared roles", () => {
   const SAME = {
     planner: { service: "s", model: "m" },
     implementer: { service: "s", model: "m" },
@@ -319,7 +319,7 @@ describe("gate local-pass check: what is not kept is green although review-recor
     "reviewer-b": { service: "s", model: "m" },
   };
   /** The rule ids of `gate review-record` on the facts of this PR (the identity of the PR that the answer links of the fixtures name, and the same service and model for all four roles added). */
-  const reviewRed = (repo: Repo, base: string, head: string): string[] => {
+  const reviewFindings = (repo: Repo, base: string, head: string): string[] => {
     const sys = localOf(repo).sys;
     const made = chainFactsOf(sys, { base, head }, history(sys, base, head));
     const facts = factsSchema.parse({ ...made.facts, repository: REPO, pr: 80 });
@@ -328,7 +328,7 @@ describe("gate local-pass check: what is not kept is green although review-recor
   /** The case: `check` is green and `gate review-record` has this rule among its findings. */
   const greenButRed = (rule: string, rounds: (pr: Pr) => Record<string, unknown>[], first?: readonly Record<string, unknown>[]): void => {
     const { repo, pr, head } = flowWith(rounds, {}, first);
-    expect(reviewRed(repo, pr.base, head)).toContain(rule);
+    expect(reviewFindings(repo, pr.base, head)).toContain(rule);
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   };
   it("intent-round: no intent round of the external reviewer", () => greenButRed("intent-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10)]));
@@ -339,15 +339,10 @@ describe("gate local-pass check: what is not kept is green although review-recor
     greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]));
   it("answer: an answer of another repository", () =>
     greenButRed("answer", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), rd("full", "reviewer-b", { commit: pr.c2, answer: "https://github.com/other/name/pull/80#issuecomment-10" })]));
-  it("binding-model: the four roles on one model (the casts are not read by check)", () => {
-    const { repo, pr, head } = flow();
-    expect(reviewRed(repo, pr.base, head)).toContain("binding-model");
+  it("review-record accepts a shared model and service and check needs no cast at the head", () => {
+    const { repo, pr, head } = flowWith((pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10), intentB(pr.c2, 11)]);
+    expect(reviewFindings(repo, pr.base, head)).toEqual([]);
     expect(repo.git("show", `${head}:bindings.yaml`)).not.toContain("cast-");
-    expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
-  });
-  it("binding-service: reviewer-b on the service of the implementer (the casts are not read by check)", () => {
-    const { repo, pr, head } = flow();
-    expect(reviewRed(repo, pr.base, head)).toContain("binding-service");
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   });
 });

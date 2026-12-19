@@ -43,6 +43,27 @@ const patched = (patch: (data: Data) => void): ReturnType<typeof readBindings> =
 const cast = (patch: (data: Data) => void, name = "default"): ReturnType<typeof castOf> => castOf(patched(patch), name);
 const block = (data: Data, key: string): Record<string, Value> => data[key] as Record<string, Value>;
 
+describe("castOf: one actor declared separately for all four roles", () => {
+  const shared = (): Data => ({
+    "cast-default": { state: "active", planner: "i", implementer: "i", reviewer_a: "i", reviewer_b: "i" },
+    "actor-i": { name: "I", model: "m-i", service: "svc-i", request: "session" },
+    "service-svc-i": { ...service("app-i"), guard_read_model: "m-r" },
+  });
+
+  it("returns all four roles", () => {
+    const role = { service: "svc-i", model: "m-i" };
+    expect(castOf(readBindings(textOf(shared())), "default")).toEqual({
+      state: "active", roles: { planner: role, implementer: role, "reviewer-a": role, "reviewer-b": role },
+    });
+  });
+
+  it.each([["cast-default", "reviewer_b"], ["actor-i", "model"]])("is malformed without %s.%s", (name, key) => {
+    const data = shared();
+    delete block(data, name)[key];
+    expect(castOf(readBindings(textOf(data)), "default")).toBe("malformed");
+  });
+});
+
 describe("castOf: a cast that is well formed (brief ST-31, 4.4, 4.7)", () => {
   it("gives the state and the service and model of the four actors of the default cast", () => {
     expect(cast(() => {})).toEqual({

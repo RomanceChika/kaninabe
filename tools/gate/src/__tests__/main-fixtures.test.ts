@@ -26,6 +26,7 @@ describe("the recorded fixtures through the command line", () => {
       exit: number;
       findings: { rule: string; path: string }[];
     };
+    if (name === "record-same-model") expect(expected).toEqual({ command: "review-record", exit: 0, findings: [] });
     const own = existsSync(new URL(`${name}/bindings.yaml`, dir)) ? readRoot(`${path}/bindings.yaml`) : STANDARD_BINDINGS;
     const f = fake({ ...baseFiles(), [`${path}/input.json`]: readRoot(`${path}/input.json`), "bindings.yaml": own });
     expect(main([expected.command, `${path}/input.json`], f.io)).toBe(expected.exit);

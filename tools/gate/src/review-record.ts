@@ -16,7 +16,7 @@ import type { RecordFile, Round } from "./record.ts";
 /** The record and bindings rules, before the separate checks of the base config list. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
   "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-  "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "binding-model", "binding-service", "commit-identity",
+  "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "commit-identity",
 ] as const;
 type RuleId = (typeof reviewRuleIds)[number];
 
@@ -167,23 +167,6 @@ const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Fact
   ];
 };
 
-/**
- * `binding-model` and `binding-service` on the four roles of one cast (rule C7 of the slot ledger): the implementer and the two reviewers
- * are on three different models and the planner is on the model of neither reviewer; reviewer-b is not on the service of the implementer
- * and the planner is not on the service of both reviewers. The planner may be the actor of the implementer.
- */
-const roleRules = (roles: Roles): Finding[] => {
-  const reviewers = [roles["reviewer-a"], roles["reviewer-b"]];
-  const models = new Set([roles.implementer.model, ...reviewers.map((role) => role.model)]);
-  return [
-    ...(models.size === 3 && !reviewers.some((role) => role.model === roles.planner.model)
-      ? []
-      : [red("binding-model", BINDINGS, "the implementer and the two reviewers are not on three different models, or the planner is on the model of a reviewer")]),
-    ...(roles["reviewer-b"].service === roles.implementer.service ? [red("binding-service", BINDINGS, "reviewer-b is on the service of the implementer")] : []),
-    ...(reviewers.every((role) => role.service === roles.planner.service) ? [red("binding-service", BINDINGS, "the planner is on the service of both reviewers")] : []),
-  ];
-};
-
 /** Whether an earlier version of the record names another cast than `name`, an absent key and `default` being the same cast. */
 const changedCast = (chain: Chain, name: string): boolean =>
   chain.versions.slice(0, -1).some((v) => v !== null && v !== "malformed" && (v.cast ?? DEFAULT) !== name);
@@ -205,7 +188,7 @@ const bindingRules = (facts: ChainFacts, bindings: Bindings): { readonly found: 
 /**
  * The rules of the cast (brief ST-32, 4.3): the cast to judge is the one the head's record names (`default` when it names none
  * or when the head has no well-formed record); a cast that changed within the PR, is not there or is not active is one `binding-cast`
- * finding, and the two rules of the roles are judged on the others. Stops, with fixed reasons, when a cast cannot be relied on.
+ * finding. castOf checks all four role declarations and allows one actor to take multiple roles (ST-92, C3 and C7).
  */
 const castRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
   const chain = chainOf(facts);
@@ -217,7 +200,7 @@ const castRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
   const cast = castOf(bindings, name);
   if (cast === "absent") return [red("binding-cast", label, "the record names a cast that the base does not have")];
   if (cast === "malformed") return stop(`${BINDINGS}: the cast is not well formed`);
-  return cast.state === "active" ? roleRules(cast.roles) : [red("binding-cast", label, "the record names a cast that is not active")];
+  return cast.state === "active" ? [] : [red("binding-cast", label, "the record names a cast that is not active")];
 };
 
 /** The finding of the rule `commit-identity` for one commit: the first line of the table of brief ST-33, 4.5 that applies. */

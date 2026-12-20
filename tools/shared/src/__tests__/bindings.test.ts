@@ -3,11 +3,11 @@ import { readBindings } from "../bindings.ts";
 import { readRoot } from "./read-root.ts";
 
 describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
-  it("reads the real file: six roles, the actors, the casts, the services and env_prefix (ST-31, ST-52)", () => {
+  it("reads the real file: six roles, the actors, the casts, the services and env_prefix", () => {
     const read = readBindings(readRoot("bindings.yaml"));
     expect(Object.keys(read).sort()).toEqual([
       "actor-astra-cli", "actor-codex", "actor-fable", "actor-opus", "actor-sonnet",
-      "cast-astra", "cast-astraimpl", "cast-astraplan", "cast-astrareview", "cast-default",
+      "cast-astra", "cast-astraall", "cast-astraimpl", "cast-astraplan", "cast-astrareview", "cast-default",
       "env_prefix", "identity", "implementer", "owner", "planner", "reviewer-a", "reviewer-b",
       "service-anthropic", "service-openai", "service-openai-cli", "strategist",
     ]);

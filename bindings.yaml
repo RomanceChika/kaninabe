@@ -73,7 +73,7 @@ cast-astra:
   reviewer_a: "opus"
   reviewer_b: "codex"
 cast-astraall:
-  state: "candidate"
+  state: "active"
   planner: "astra-cli"
   implementer: "astra-cli"
   reviewer_a: "astra-cli"

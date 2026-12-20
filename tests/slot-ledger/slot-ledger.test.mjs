@@ -495,7 +495,7 @@ describe("this repository's slot ledger and bindings", () => {
     assert.deepEqual(bindings['cast-astrareview'], { ...base, reviewer_a: 'astra-cli' });
     assert.deepEqual(bindings['cast-astraplan'], { ...base, planner: 'astra-cli' });
     assert.deepEqual(bindings['cast-astra'], { ...base, planner: 'astra-cli', implementer: 'astra-cli' });
-    assert.deepEqual(bindings['cast-astraall'], { ...base, state: 'candidate', planner: 'astra-cli', implementer: 'astra-cli', reviewer_a: 'astra-cli' });
+    assert.deepEqual(bindings['cast-astraall'], { ...base, state: 'active', planner: 'astra-cli', implementer: 'astra-cli', reviewer_a: 'astra-cli' });
     assert.deepEqual(bindings['actor-astra-cli'], { name: 'Codex CLI', service: 'openai-cli', model: 'gpt-6.3-astra', request: 'cli' });
     assert.deepEqual(bindings['service-openai-cli'], {
       guard_scan: 'before', guard_words: 'before', guard_refuse: 'before', guard_read: 'declared', guard_read_model: 'gpt-6.3-astra',

@@ -417,7 +417,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
     });
   });
 
-  it.each([undefined, "astraimpl", "astrareview", "astraplan", "astra"])("reads the real bindings.yaml with cast %s (S0-2b4a, ST-52)", (cast) => {
+  it.each([undefined, "astraimpl", "astrareview", "astraplan", "astra", "astraall"])("reads the real bindings.yaml with cast %s", (cast) => {
     const record = cast === undefined ? plain(g()) : plain(g(), { header: { cast } });
     const result = go(inFile(edit(record, { 0: OF_REAL, 1: OF_REAL }), "in.json", { "bindings.yaml": readRoot("bindings.yaml") }));
     expect(result).toEqual({ code: 0, out: ["gate review-record: green"] });

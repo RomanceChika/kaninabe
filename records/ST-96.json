@@ -1,0 +1,21 @@
+{
+ "record": 1,
+ "id": "ST-96",
+ "kind": "stopper",
+ "cast": "astraall",
+ "unit": "ST-96",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "672979e018201c7499566e159881a8df8ab2187ae2a5d3ec8b25823b5dd2bd35"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "24bd72f64da6840ac7052a664456cb1cde9df1ed"
+  }
+ ]
+}

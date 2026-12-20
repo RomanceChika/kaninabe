@@ -99,6 +99,21 @@
    "config": [
     "bindings.yaml"
    ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "3bce8ac8a06a1fb1342c381b4d95cecb5f575e31ea3d84fff09eb13a046550fd"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "da5a0adc8749eb85eea4737fd81eb244a5ccb94b",
+   "config": [
+    "bindings.yaml"
+   ]
   }
  ]
 }

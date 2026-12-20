@@ -7,7 +7,8 @@ import { stop } from "../load-facts.ts";
 import type { RecordFile } from "../record.ts";
 import { fullRounds } from "../review-record.ts";
 import { bookSections } from "./book.ts";
-import { listing } from "./facts.ts";
+import { gitReader, type GitRead } from "../git-read/reader.ts";
+import { required } from "./read.ts";
 import { REASONS } from "./reasons.ts";
 import { sizeOf } from "./size.ts";
 import type { Sys } from "./sys.ts";
@@ -24,23 +25,22 @@ interface ScopeSources {
 const REVIEWERS = 2;
 
 /** Match every status to the complete, already counted path list of the same diff. */
-const changesOf = (sys: Sys, facts: Facts, paths: readonly string[]): NonNullable<ScopeInput["briefScope"]>["changes"] => {
-  const fields = listing(sys, ["--name-status"], facts.mergeBase, facts.head);
-  if (fields.length !== paths.length * 2) return stop(REASONS.gitRead);
+const changesOf = (git: GitRead, facts: Facts, paths: readonly string[]): NonNullable<ScopeInput["briefScope"]>["changes"] => {
+  const rows = required(git.diffNameStatus(facts.mergeBase, facts.head));
+  if (rows.length !== paths.length) return stop(REASONS.gitRead);
   return paths.map((path, i) => {
-    const status = (fields[2 * i] as Buffer).toString("latin1");
-    if (status !== "A" && status !== "M" && status !== "D" && status !== "T") return stop(REASONS.gitRead);
-    if (!(fields[2 * i + 1] as Buffer).equals(Buffer.from(path))) return stop(REASONS.gitRead);
+    const { path: bytes, status } = rows[i] as typeof rows[number];
+    if (!bytes.equals(Buffer.from(path))) return stop(REASONS.gitRead);
     return { path, status };
   });
 };
 
 /** The scope input of a PR (brief S0-2b3b, 4.2): the header of the record, and what git and the base's tables say. Nothing here is a verdict. */
-export const scopeOf = (sys: Sys, sources: ScopeSources): ScopeInput => {
+export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): ScopeInput => {
   const { facts, record, briefText, table } = sources;
   const paths = facts.netDiff.map(({ path }) => path);
-  const sections = paths.includes(BOOK) ? bookSections(sys, facts) : [];
-  const size = sizeOf(sys, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
+  const sections = paths.includes(BOOK) ? bookSections(git, facts) : [];
+  const size = sizeOf(git, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
   const open = fullRounds(chainOf(facts), record.rounds).length;
   return {
     kind: record.kind,
@@ -48,7 +48,7 @@ export const scopeOf = (sys: Sys, sources: ScopeSources): ScopeInput => {
     ...(record.place === undefined ? {} : { place: record.place }),
     ...(record.unit === undefined ? {} : { unit: record.unit }),
     paths,
-    ...(briefText === undefined ? {} : { briefScope: { text: briefText, changes: changesOf(sys, facts, paths) } }),
+    ...(briefText === undefined ? {} : { briefScope: { text: briefText, changes: changesOf(git, facts, paths) } }),
     bookSections: sections,
     ...size,
     reviewerLines: REVIEWERS - open,

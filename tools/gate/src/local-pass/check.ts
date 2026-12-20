@@ -2,8 +2,10 @@ import path from "node:path";
 import { guarded, report } from "../commands.ts";
 import { topLevel } from "../collect/checkout.ts";
 import { blobBytes, chainFactsOf, entryAt, versionOfEntry } from "../collect/facts.ts";
-import { UTF8, gitAs } from "../collect/git.ts";
-import { history, isCommit } from "../collect/history.ts";
+import { gitReader, type GitRead } from "../git-read/reader.ts";
+import { required } from "../collect/read.ts";
+import { UTF8 } from "../collect/git.ts";
+import { history } from "../collect/history.ts";
 import { REASONS } from "../collect/reasons.ts";
 import { chainFactsSchema } from "../facts.ts";
 import type { ChainFacts } from "../facts.ts";
@@ -16,7 +18,6 @@ import type { Identity } from "../identity.ts";
 import { parseBindings } from "../review-input.ts";
 import { BINDINGS, BINDINGS_REASONS, commitIdentityFindings, pushRules } from "../review-record.ts";
 import { keyOfHead } from "./key.ts";
-import type { Sys } from "../collect/sys.ts";
 import type { Local } from "./local.ts";
 import { readRecord } from "./local-record.ts";
 import { LOCAL_REASONS } from "./reasons.ts";
@@ -35,11 +36,11 @@ export const checkedChainFacts = (facts: unknown): ChainFacts => {
 const MOST_BINDINGS = 256 * 1024;
 
 /** The identity block of the `bindings.yaml` of the head commit (brief ST-33, 4.6); the reasons are those of the record gate about that file. */
-export const headIdentity = (sys: Sys, head: string): Identity => {
-  const entry = entryAt(sys, head, BINDINGS);
-  const version = entry === null ? null : versionOfEntry(sys, entry, MOST_BINDINGS);
+export const headIdentity = (git: GitRead, head: string): Identity => {
+  const entry = entryAt(git, head, BINDINGS);
+  const version = entry === null ? null : versionOfEntry(git, entry, MOST_BINDINGS);
   if (version === null || typeof version !== "object") return stop(BINDINGS_REASONS.missing);
-  const bytes = blobBytes(sys, version.object);
+  const bytes = blobBytes(git, version.object);
   let text: string;
   try {
     text = UTF8.decode(bytes);
@@ -51,8 +52,8 @@ export const headIdentity = (sys: Sys, head: string): Identity => {
 };
 
 /** Step 0: the hook's own readings name this checkout, a git directory and a work tree (real paths). */
-const oneCheckout = (local: Local, gitDir: string, workTree: string): void => {
-  const [top, realGitDir] = topLevel(local.sys);
+const oneCheckout = (local: Local, gitDir: string, workTree: string, git: GitRead): void => {
+  const [top, realGitDir] = topLevel(local.sys, git);
   if (local.sys.realDir(path.resolve(gitDir)) !== realGitDir) stop(LOCAL_REASONS.otherGitDir);
   if (local.sys.realDir(path.resolve(workTree)) !== top) stop(LOCAL_REASONS.otherWorkTree);
 };
@@ -62,19 +63,19 @@ const oneCheckout = (local: Local, gitDir: string, workTree: string): void => {
  * whose review record is not ready for a push, and commits that the head's own `identity` block does not allow (ST-33). It stops when the head's
  * `bindings.yaml` is missing or not well formed. Exit 0 green, 1 findings, 2 could not run.
  */
-export const check = (head: string, gitDir: string, workTree: string, rows: readonly Row[], local: Local, io: Io): number =>
+export const check = (head: string, gitDir: string, workTree: string, rows: readonly Row[], local: Local, io: Io, git = gitReader(local)): number =>
   guarded(io, () => {
     const { sys } = local;
-    oneCheckout(local, gitDir, workTree);
-    if (!isCommit(sys, head)) return stop(REASONS.notCommit);
-    const record = readRecord(local, keyOfHead(sys, head));
+    oneCheckout(local, gitDir, workTree, git);
+    if (!required(git.commitKind(head))) return stop(REASONS.notCommit);
+    const record = readRecord(local, keyOfHead(git, head), git);
     if (record === undefined) return report("local-pass check", [missing()], io);
-    if (!isCommit(sys, record.mergeBase) || gitAs(sys, ["merge-base", "--is-ancestor", record.mergeBase, head], [0, 1]).status === 1) {
+    if (!required(git.commitKind(record.mergeBase)) || !required(git.isAncestor(record.mergeBase, head))) {
       return report("local-pass check", [stale()], io);
     }
-    const made = chainFactsOf(sys, { base: record.mergeBase, head }, history(sys, record.mergeBase, head));
+    const made = chainFactsOf(sys, { base: record.mergeBase, head }, history(sys, record.mergeBase, head, git), git);
     const facts = checkedChainFacts(made.facts);
     const listed = rows.map((row) => row.id);
     const same = record.checks.length === listed.length && record.checks.every((id, i) => id === listed[i]);
-    return report("local-pass check", [...(same ? [] : [stale()]), ...pushRules(facts), ...commitIdentityFindings(facts, headIdentity(sys, head))], io);
+    return report("local-pass check", [...(same ? [] : [stale()]), ...pushRules(facts), ...commitIdentityFindings(facts, headIdentity(git, head))], io);
   });

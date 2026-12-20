@@ -4,9 +4,9 @@ import type { Book, Section } from "../../../shared/src/book-reader.ts";
 import { BOOK } from "../book-rule.ts";
 import { stop } from "../load-facts.ts";
 import { blobBytes, entryAt, versionOfEntry } from "./facts.ts";
-import type { Entry } from "./facts.ts";
+import type { Entry } from "../git-read/parse.ts";
 import { REASONS } from "./reasons.ts";
-import type { Sys } from "./sys.ts";
+import type { GitRead } from "../git-read/reader.ts";
 
 const MOST_BOOK_BYTES = 8 * 1024 * 1024;
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -15,10 +15,10 @@ const sameEntry = (a: Entry | null, b: Entry | null): boolean =>
   a === null || b === null ? a === b : a.mode === b.mode && a.type === b.type && a.object === b.object;
 
 /** The book of an entry when it is readable: a blob of at most 8 MiB, valid UTF-8, accepted by the reader. A failure of git is not "unreadable". */
-const readable = (sys: Sys, entry: Entry | null): Book | undefined => {
-  const version = entry === null ? null : versionOfEntry(sys, entry, MOST_BOOK_BYTES);
+const readable = (git: GitRead, entry: Entry | null): Book | undefined => {
+  const version = entry === null ? null : versionOfEntry(git, entry, MOST_BOOK_BYTES);
   if (version === null || typeof version === "string") return undefined;
-  const bytes = blobBytes(sys, version.object);
+  const bytes = blobBytes(git, version.object);
   try {
     return readBook(UTF8.decode(bytes));
   } catch {
@@ -50,10 +50,10 @@ const sectionsDiffering = (before: Book, after: Book): number[] => {
 };
 
 /** The sections of the book that a PR changes, when the book is among its paths (brief S0-2b3b, 4.3). */
-export const bookSections = (sys: Sys, shas: { base: string; mergeBase: string; head: string }): number[] => {
-  const fork = entryAt(sys, shas.mergeBase, BOOK);
-  if (!sameEntry(fork, entryAt(sys, shas.base, BOOK)) || fork === null) return [-1];
-  const before = readable(sys, fork) ?? stop(REASONS.bookBase);
-  const after = readable(sys, entryAt(sys, shas.head, BOOK));
+export const bookSections = (git: GitRead, shas: { base: string; mergeBase: string; head: string }): number[] => {
+  const fork = entryAt(git, shas.mergeBase, BOOK);
+  if (!sameEntry(fork, entryAt(git, shas.base, BOOK)) || fork === null) return [-1];
+  const before = readable(git, fork) ?? stop(REASONS.bookBase);
+  const after = readable(git, entryAt(git, shas.head, BOOK));
   return after === undefined ? [-1] : sectionsDiffering(before, after);
 };

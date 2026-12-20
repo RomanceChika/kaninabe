@@ -290,7 +290,6 @@ function checkBindings(bindings, rows) {
     }
     const svc = blocks.services.get(implementer.service);
     if (svc === undefined || !passS1.has(implementer.service)) continue;
-    if ('guard_read_model' in svc && svc.guard_read_model === implementer.model) add('C5', `${at}: the reader's model of the service of implementer must differ from the model of the implementer`);
     if (blocks.casts.get(name).state === 'active') {
       if (svc.git_identity === 'unconfirmed') add('C6', `${at}: the service of implementer must not have git_identity unconfirmed`);
       if (svc.guard_read !== 'confirmed' && svc.guard_read !== 'declared') add('C6', `${at}: the service of implementer must have guard_read confirmed or declared`);
@@ -489,16 +488,17 @@ describe("this repository's slot ledger and bindings", () => {
     assert.deepEqual(checkBindings(bindings, rows), []);
   });
 
-  it('each active Astra cast assigns the expected roles to Codex CLI (ST-52, ST-72)', () => {
+  it('each Astra cast assigns the expected roles to Codex CLI (ST-52, ST-72, ST-100)', () => {
     const base = { state: 'active', planner: 'fable', implementer: 'sonnet', reviewer_a: 'opus', reviewer_b: 'codex' };
     assert.deepEqual(bindings['cast-default'], base);
     assert.deepEqual(bindings['cast-astraimpl'], { ...base, implementer: 'astra-cli' });
     assert.deepEqual(bindings['cast-astrareview'], { ...base, reviewer_a: 'astra-cli' });
     assert.deepEqual(bindings['cast-astraplan'], { ...base, planner: 'astra-cli' });
     assert.deepEqual(bindings['cast-astra'], { ...base, planner: 'astra-cli', implementer: 'astra-cli' });
+    assert.deepEqual(bindings['cast-astraall'], { ...base, state: 'candidate', planner: 'astra-cli', implementer: 'astra-cli', reviewer_a: 'astra-cli' });
     assert.deepEqual(bindings['actor-astra-cli'], { name: 'Codex CLI', service: 'openai-cli', model: 'gpt-6.3-astra', request: 'cli' });
     assert.deepEqual(bindings['service-openai-cli'], {
-      guard_scan: 'before', guard_words: 'before', guard_refuse: 'before', guard_read: 'declared', guard_read_model: 'opus',
+      guard_scan: 'before', guard_words: 'before', guard_refuse: 'before', guard_read: 'declared', guard_read_model: 'gpt-6.3-astra',
       guard_texts: 'none', git_identity: 'clone', setup: 'script', network: 'policy', inputs: 'any', start: 'session', app: 'codex-cli',
     });
   });
@@ -971,9 +971,9 @@ describe('the checks refuse broken input', () => {
       assert.equal(bindingProblems((b) => { b['cast-default'].planner = 'i'; }), '');
     });
 
-    it('C5 refuses a reader model equal to the model of the implementer, and only for the implementer service', () => {
-      assert.match(bindingProblems((b) => { b['actor-i'].model = 'm-r'; }), /^\[C5\] "cast-default"/m);
-      assert.equal(idsOf((b) => { b['actor-a'].model = 'm-r'; }).has('C5'), false, 'a reviewer may take the model that reads for publication');
+    it('accepts the implementer model for the public check on active and candidate casts', () => {
+      assert.equal(bindingProblems((b) => { b['service-svc-i'].guard_read_model = b['actor-i'].model; }), '');
+      assert.equal(bindingProblems((b) => { b['service-svc-j'].guard_read_model = b['actor-j'].model; }), '');
     });
 
     it('C6 refuses, on an active cast, an implementer service with git_identity unconfirmed or with guard_read unconfirmed', () => {
@@ -992,10 +992,9 @@ describe('the checks refuse broken input', () => {
       }
     });
 
-    it('C5 and C6 are judged only when the implementer service block exists and passes S1', () => {
-      assert.equal(idsOf((b) => { delete b['service-svc-i']; b['actor-i'].model = 'm-r'; }).has('C5'), false);
+    it('C6 is judged only when the implementer service block exists and passes S1', () => {
+      assert.equal(idsOf((b) => { delete b['service-svc-i']; }).has('C6'), false);
       assert.equal(idsOf((b) => { b['service-svc-i'].guard_read = 'unconfirmed'; delete b['service-svc-i'].start; }).has('C6'), false);
-      assert.ok(idsOf((b) => { b['actor-i'].model = 'm-r'; }).has('C5'));
     });
   });
 

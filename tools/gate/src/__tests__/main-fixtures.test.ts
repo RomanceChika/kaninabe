@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
+import { readBindings } from "../../../shared/src/bindings.ts";
 import { main } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
 
@@ -26,8 +27,15 @@ describe("the recorded fixtures through the command line", () => {
       exit: number;
       findings: { rule: string; path: string }[];
     };
-    if (name === "record-same-model") expect(expected).toEqual({ command: "review-record", exit: 0, findings: [] });
     const own = existsSync(new URL(`${name}/bindings.yaml`, dir)) ? readRoot(`${path}/bindings.yaml`) : STANDARD_BINDINGS;
+    if (name === "record-same-model") {
+      expect(readBindings(own)).toMatchObject({
+        "cast-default": { implementer: "one" },
+        "actor-one": { service: "service-one", model: "model-one" },
+        "service-service-one": { guard_read_model: "model-one" },
+      });
+      expect(expected).toEqual({ command: "review-record", exit: 0, findings: [] });
+    }
     const f = fake({ ...baseFiles(), [`${path}/input.json`]: readRoot(`${path}/input.json`), "bindings.yaml": own });
     expect(main([expected.command, `${path}/input.json`], f.io)).toBe(expected.exit);
     const lines = f.out.slice(0, -1).map((l) => l.slice(0, l.indexOf(":")));

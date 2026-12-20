@@ -29,7 +29,7 @@ service-service-one:
   guard_words: "before"
   guard_refuse: "before"
   guard_read: "confirmed"
-  guard_read_model: "model-two"
+  guard_read_model: "model-one"
   guard_texts: "sender"
   git_identity: "clone"
   setup: "script"

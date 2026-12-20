@@ -162,6 +162,30 @@ const KEY_VALUES: Record<string, string> = {
   git_identity: "maybe", setup: "hand", network: "open", inputs: "none", start: "never", app: "App",
 };
 
+describe("castOf: the public check on the implementer's service (ST-100)", () => {
+  it.each(["declared", "confirmed"])("accepts the same model and requires a valid name with %s", (mode) => {
+    const check = (model?: string) => cast((d) => {
+      const svc = block(d, "service-svc-a");
+      svc["guard_read"] = mode;
+      if (model === undefined) delete svc["guard_read_model"];
+      else svc["guard_read_model"] = model;
+    });
+    expect(check("m-impl")).toMatchObject({ state: "active", roles: { implementer: { model: "m-impl" } } });
+    expect(check()).toBe("malformed");
+    expect(check("Bad")).toBe("malformed");
+  });
+
+  it("allows unconfirmed without a reader model only for a candidate", () => {
+    const check = (state: string) => cast((d) => {
+      block(d, "cast-other")["state"] = state;
+      block(d, "service-svc-c")["guard_read"] = "unconfirmed";
+      delete block(d, "service-svc-c")["guard_read_model"];
+    }, "other");
+    expect(check("active")).toBe("malformed");
+    expect(check("candidate")).toMatchObject({ state: "candidate" });
+  });
+});
+
 describe("castOf: W3, the service blocks", () => {
   it("is malformed for a missing service block, and for a service block given as a value", () => {
     expect(cast((d) => { delete d["service-svc-b"]; })).toBe("malformed");

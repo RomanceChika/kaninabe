@@ -1,7 +1,8 @@
 import { guarded } from "../commands.ts";
 import { changedPaths, pathReader } from "../collect/facts.ts";
 import { topLevel } from "../collect/checkout.ts";
-import { gitAs } from "../collect/git.ts";
+import { gitReader, type GitRead } from "../git-read/reader.ts";
+import { required } from "../collect/read.ts";
 import { history } from "../collect/history.ts";
 import { stop } from "../load-facts.ts";
 import type { Io } from "../main.ts";
@@ -14,14 +15,8 @@ import type { Row } from "./rows.ts";
 
 const LOGS = ".build/logs/local-pass";
 const MOST_PATHS = 1000;
-const HEAD = /^[0-9a-f]{40}\n$/;
 
-/** Step 2: the commit of the checkout; status 128 (no commit) or anything but 40 hex and a line feed stops. */
-const headOf = (local: Local): string => {
-  const found = gitAs(local.sys, ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"], [0, 128]);
-  const text = found.stdout.toString("utf8");
-  return found.status === 0 && HEAD.test(text) ? text.slice(0, 40) : stop(LOCAL_REASONS.noHead);
-};
+const headOf = (git: GitRead): string => required(git.headCommit(), LOCAL_REASONS.noHead) ?? stop(LOCAL_REASONS.noHead);
 
 /** A step on the log of a row: any throw is the one fixed reason, which holds nothing of the failure. */
 const logging = <T>(step: () => T): T => {
@@ -50,16 +45,16 @@ const runRow = (row: Row, paths: readonly string[], local: Local): boolean => {
 const ended = (started: ReturnType<Local["start"]>): boolean => started.kind === "done" && started.status === 0;
 
 /** What `run` does while it holds the lock of the work tree, steps 6 to 9 (4.4). */
-const rowsOf = (rows: readonly Row[], paths: readonly string[], head: string, mergeBase: string, key: string, local: Local, io: Io): number => {
-  if (!isClean(local)) return stop(LOCAL_REASONS.unclean);
+const rowsOf = (rows: readonly Row[], paths: readonly string[], head: string, mergeBase: string, key: string, local: Local, io: Io, git: GitRead): number => {
+  if (!isClean(local, git)) return stop(LOCAL_REASONS.unclean);
   let green = true;
   for (const row of rows) {
     const ok = runRow(row, paths, local);
     io.out(ok ? `${row.id}: green` : `${row.id}: red, log ${LOGS}/${row.id}.log`);
     green = green && ok;
   }
-  if (!isClean(local) || headOf(local) !== head) return stop(LOCAL_REASONS.changed);
-  if (green) writeRecord(local, { localPass: 1, key, mergeBase, checks: rows.map((row) => row.id) });
+  if (!isClean(local, git) || headOf(git) !== head) return stop(LOCAL_REASONS.changed);
+  if (green) writeRecord(local, { localPass: 1, key, mergeBase, checks: rows.map((row) => row.id) }, git);
   io.out(green ? "gate local-pass run: green" : "gate local-pass run: red");
   return green ? 0 : 1;
 };
@@ -69,20 +64,20 @@ const rowsOf = (rows: readonly Row[], paths: readonly string[], head: string, me
  * work tree: the lock is taken at step 5 and removed as the last act however the run ends, except at a stop at the lock itself and at a failed removal of the
  * earlier record. Exit 0 green, 1 red, 2 could not run.
  */
-export const run = (base: string, rows: readonly Row[], local: Local, io: Io): number => {
+export const run = (base: string, rows: readonly Row[], local: Local, io: Io, git = gitReader(local)): number => {
   let held: string | undefined;
   try {
     return guarded(io, () => {
       const { sys } = local;
-      topLevel(sys);
-      const head = headOf(local);
-      const past = history(sys, base, head);
-      const paths = changedPaths(sys, pathReader(), past.mergeBase, head);
-      const key = keyOfHead(sys, head);
-      const lock = takeLock(local) ?? stop(LOCAL_REASONS.running);
-      removeRecord(local, key);
+      topLevel(sys, git);
+      const head = headOf(git);
+      const past = history(sys, base, head, git);
+      const paths = changedPaths(git, pathReader(), past.mergeBase, head);
+      const key = keyOfHead(git, head);
+      const lock = takeLock(local, git) ?? stop(LOCAL_REASONS.running);
+      removeRecord(local, key, git);
       held = lock;
-      return rowsOf(rows, paths, head, past.mergeBase, key, local, io);
+      return rowsOf(rows, paths, head, past.mergeBase, key, local, io, git);
     });
   } finally {
     if (held !== undefined) dropLock(local, held);

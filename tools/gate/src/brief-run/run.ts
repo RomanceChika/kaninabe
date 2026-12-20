@@ -1,3 +1,4 @@
+import { gitReader, type GitRead } from "../git-read/reader.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -9,15 +10,15 @@ import { summary } from "./print.ts";
 import { execute } from "./runner.ts";
 import { select } from "./select.ts";
 
-const run = async (words: readonly string[], local: Local, io: Io): Promise<number> => {
+const run = async (words: readonly string[], local: Local, io: Io, git: GitRead): Promise<number> => {
   const options = argumentsOf(words);
   if (!options) return usage(io);
   const bytes = readFileSync(path.resolve(local.sys.root, options.file));
   io.out(`brief-run sha256 ${createHash("sha256").update(bytes).digest("hex")}`);
   const entries = select(bytes.toString(), options);
-  const root = local.gitPlain(["rev-parse", "--show-toplevel"]);
-  if (root.kind !== "done" || root.status !== 0) throw new Error("cannot determine work tree root");
-  const cwd = root.stdout.toString().replace(/\n$/, "");
+  const root = git.repoTop();
+  if (root.kind !== "ok") throw new Error("cannot determine work tree root");
+  const cwd = root.value;
   const stem = path.basename(options.file, ".md");
   if (/^\.*$/.test(stem)) throw new Error("the name of the brief file leaves no folder for its logs");
   const dir = path.join(".build/logs/brief-run", stem);
@@ -41,5 +42,5 @@ const run = async (words: readonly string[], local: Local, io: Io): Promise<numb
   return code;
 };
 
-export const briefRun = (words: readonly string[], local: Local, io: Io): Promise<number> =>
-  run(words, local, io).catch((error: unknown) => couldNotRun(io, error));
+export const briefRun = (words: readonly string[], local: Local, io: Io, git = gitReader(local)): Promise<number> =>
+  run(words, local, io, git).catch((error: unknown) => couldNotRun(io, error));

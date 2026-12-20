@@ -1,3 +1,4 @@
+import { gitReader } from "../../git-read/reader.ts";
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +20,7 @@ const logOf = (repo: Repo, id: string): string => readFileSync(path.join(repo.di
 /** `run` over a repository, the real interface unless a fake is given. */
 const go = (repo: Repo, base: string, rows: readonly Row[] = OK, local: Local = localOf(repo)): { code: number; out: string[] } => {
   const c = capture();
-  return { code: run(base, rows, local, c.io), out: c.out };
+  return { code: run(base, rows, local, c.io, gitReader(local)), out: c.out };
 };
 /** A repository with a base and one commit of a PR. */
 const small = (files: Record<string, string> = {}): { repo: Repo; base: string; head: string } => {

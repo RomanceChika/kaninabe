@@ -1,3 +1,4 @@
+import { gitReader } from "../../git-read/reader.ts";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, chmodSync } from "node:fs";
 import path from "node:path";
@@ -30,7 +31,7 @@ const finalLine = (n: number): string => `gate local-pass check: ${n} finding(s)
 
 const checkIn = (repo: Repo, head: string, rows: readonly Row[] = OK, local: Local = localOf(repo), dirs: { gitDir?: string; workTree?: string } = {}): { code: number; out: string[] } => {
   const c = capture();
-  return { code: check(head, dirs.gitDir ?? repo.gitDir, dirs.workTree ?? repo.dir, rows, local, c.io), out: c.out };
+  return { code: check(head, dirs.gitDir ?? repo.gitDir, dirs.workTree ?? repo.dir, rows, local, c.io, gitReader(local)), out: c.out };
 };
 const runIn = (repo: Repo, base: string, rows: readonly Row[] = OK): number => run(base, rows, localOf(repo), capture().io);
 const rulesOf = (out: readonly string[]): string[] => out.filter((line) => !line.startsWith("gate local-pass check")).map((line) => line.split(" ")[0] as string);

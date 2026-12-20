@@ -171,7 +171,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - C2: `cast-default` が在り、`state` が `active`。
 - C3: C1 の 4 つの役が別々に宣言されていること(機械で見るのはここまで)。同じ actor の兼任や `name`・`model`・`service` の一致は拒まない。独立の中身は [team-organisation.md](./standards/team-organisation.md) の「独立」が持つ。
 - C4: 4 つの役の actor の `service` それぞれに block `service-<その名前>` が在る。
-- C5: implementer の service block に `guard_read_model` があれば、implementer の actor の `model` と異なる。
+- C5: 公開確認の読み手は書き手(`implementer`)と別の session で読む。読み手は新しい役に数えず、独立について機械で見るのは C3・C7 の 4 つの役の別々の宣言までである。`guard_read_model` と `implementer` の actor の `model` の一致は拒まない。独立の中身は [team-organisation.md](./standards/team-organisation.md) の「独立」が持つ。
 - C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` か `declared` である。
 - C7: C3 が見る 4 つの役の別々の宣言に `planner` が入っていることの確認である。C7 だけの拒否条件は持たない。
 - S2: `guard_scan`・`guard_words`・`guard_refuse` の `after` は、`network: "off"` かつ `inputs: "public-only"` のときだけ。

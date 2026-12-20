@@ -72,6 +72,12 @@ cast-astra:
   implementer: "astra-cli"
   reviewer_a: "opus"
   reviewer_b: "codex"
+cast-astraall:
+  state: "active"
+  planner: "astra-cli"
+  implementer: "astra-cli"
+  reviewer_a: "astra-cli"
+  reviewer_b: "codex"
 service-anthropic:
   guard_scan: "before"
   guard_words: "before"
@@ -102,7 +108,7 @@ service-openai-cli:
   guard_words: "before"
   guard_refuse: "before"
   guard_read: "declared"
-  guard_read_model: "opus"
+  guard_read_model: "gpt-6.3-astra"
   guard_texts: "none"
   git_identity: "clone"
   setup: "script"

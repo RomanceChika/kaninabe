@@ -204,3 +204,9 @@ accepted (2026-12-04)
 service や model を分けても、書き手の作業の文脈を引き継げば、独立に読めない。そこで独立は、書き手と読み手が別の session で別の役を担い、書き手の作業の文脈を共有しないことだとし、brief の書き手にも同じに適用する。この独立の中身は [team-organisation.md](../../process/common/standards/team-organisation.md) の「独立」が持つ。
 
 同じ actor が書き手と読み手を兼ねても、両 reviewer を兼ねてもよい。独立について機械で確かめるのは、cast に 4 つの役が別々に宣言されていることまでである。actor とその `name`・`model`・`service` の一致を拒まない。既存の cast はそのまま使い、session の分け方と何を渡したかは運用で確かめる。公開の前の読み(C5)は変えない。
+
+**追記(2026-12-20。casts その 6)**。casts その 4 の C5 と、その 5 の「公開の前の読み(C5)は変えない」を置き換える。model 名の違いからは、書き手の文脈を引き継いだかどうかは分からない。公開確認の読み手と `implementer` の model 名が同じでもよい。
+
+公開確認の読み手は cast の役ではなく、その model を `implementer` の service で指定する。そこで、その 5 の「別の役を担う」は公開確認には適用しない。頼んだ側が、書き手と別の session で読み、書き手の文脈や結論を引き継がなかったことを確かめる([team-organisation.md](../../process/common/standards/team-organisation.md) の「独立」)。独立について機械で見る範囲はその 5 のままである。
+
+`planner`・`implementer`・`reviewer_a` を `astra-cli`、`reviewer_b` を `codex` に頼む `astraall` を加える。`service-openai-cli` の `guard_read_model` を `opus` から `gpt-6.3-astra` に変える。同じ service を使う `astraimpl` と `astra` の公開確認にもこの変更が及ぶ。`declared` の意味は変わらない。

@@ -49,6 +49,20 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "4dc3a27066a4117371c131246bb8c07ac5391e56"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "4dc3a27066a4117371c131246bb8c07ac5391e56",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/186#issuecomment-7888514265"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "4dc3a27066a4117371c131246bb8c07ac5391e56",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/186#issuecomment-7888515726"
   }
  ]
 }

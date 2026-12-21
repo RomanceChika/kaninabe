@@ -1,14 +1,16 @@
-import { chmodSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { gitReader } from "../git-read/reader.ts";
+import { make, plan, type Repo } from "./st98-fixture.ts";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { LINE_BOTH, LINE_NO_RECORD, RECORD, REPOSITORY, recordFile, repos } from "../collect/__tests__/repo.ts";
-import type { Files, Repo } from "../collect/__tests__/repo.ts";
+import { describe, expect, it, vi } from "vitest";
+import { LINE_BOTH, LINE_NO_RECORD, RECORD, REPOSITORY, recordFile } from "../collect/__tests__/repo.ts";
+import type { Files } from "../collect/__tests__/repo.ts";
 import { main } from "../main.ts";
 import { globMatches } from "../glob.ts";
-import { judged, tables } from "./judge-repo.ts";
+import { judged as judgeRepo, tables } from "./judge-repo.ts";
 import { FINDING, STANDARD_BINDINGS, answerLink, fake, fullA, green, plain, rd } from "./support.ts";
 
-const make = repos();
+vi.mock("../git-read/reader.ts", () => ({ gitReader: vi.fn() }));
 const LIST = "tools/gate/ai-tool-config.tsv";
 const realList = readFileSync(new URL("../../ai-tool-config.tsv", import.meta.url));
 const A = "AGENTS.md";
@@ -21,6 +23,18 @@ const full = (commit: string, a?: readonly string[], b?: readonly string[]) => [
   rd("full", "reviewer-b", { commit, answer: answerLink(10, "pull", REPOSITORY, 7), config: b }),
 ];
 
+const judged = (repo: Repo, base: string, head: string) => {
+  tables(repo, { [LIST]: null });
+  const list = repo.trees.get(base)!.get(LIST);
+  if (list) writeFileSync(path.join(repo.dir, LIST), repo.blobs.get(list.object)!);
+  const { reader } = plan(repo, base, head);
+  const range = vi.spyOn(reader, "firstParentRange");
+  vi.mocked(gitReader).mockReturnValueOnce(reader);
+  const result = judgeRepo(repo, base, head);
+  expect(range).toHaveBeenCalledWith(base, head, repo.chain.length - 1);
+  return result;
+};
+
 interface Change {
   before?: Files;
   baseLink?: string;
@@ -32,16 +46,11 @@ interface Change {
 // The final commit stages just the record, preserving even index-only entries of the reviewed tree.
 const review = (files: Files, options: Change = {}) => {
   const repo = make();
-  if (options.baseLink) symlinkSync("elsewhere", path.join(repo.dir, options.baseLink));
-  const base = repo.commit({ [LIST]: options.list === undefined ? realList : options.list, ...options.before });
+  const links = options.baseLink ? { [options.baseLink]: repo.file("elsewhere", "120000") } : {};
+  const base = repo.commit({ [LIST]: options.list === undefined ? realList : options.list, ...options.before }, "base", {}, links);
   const first = repo.commit({ [RECORD]: record([]), ...files });
   const point = options.change?.(repo, first) ?? first;
-  writeFileSync(path.join(repo.dir, RECORD), record(options.rounds?.(point, first) ?? full(point)));
-  repo.git("add", "--", RECORD);
-  repo.git("commit", "-qm", "review");
-  const head = repo.git("rev-parse", "HEAD");
-  repo.git("checkout", "-q", "--detach", base);
-  tables(repo, { [LIST]: null }); // leave the actual base file (or its absence) alone
+  const head = repo.commit({ [RECORD]: record(options.rounds?.(point, first) ?? full(point)) }, "review");
   return judged(repo, base, head);
 };
 
@@ -140,12 +149,7 @@ describe("ST-63 review-record through gate judge", () => {
   it("(i) a mode change alone needs config", () => {
     const result = review({}, {
       before: { [A]: text },
-      change: (repo) => {
-        chmodSync(path.join(repo.dir, A), 0o755);
-        repo.git("update-index", "--chmod=+x", A);
-        repo.git("commit", "-qm", "mode");
-        return repo.git("rev-parse", "HEAD");
-      },
+      change: (repo, first) => repo.commit({}, "mode", {}, { [A]: { ...repo.entry(first, A), mode: "100755" } }),
     });
     mismatch(result, "a", "b");
     listed(result, A);
@@ -216,8 +220,6 @@ describe("ST-63 review-record through gate judge", () => {
     const repo = make();
     const base = repo.commit({ [LIST]: realList });
     const head = repo.commit({ [A]: text, ...(state === "missing" ? {} : { [RECORD]: "{" }) });
-    repo.git("checkout", "-q", "--detach", base);
-    tables(repo, { [LIST]: null });
     const result = judged(repo, base, head);
     expect(result.code).toBe(1);
     expect(result.out).toContain(LINE_NO_RECORD);
@@ -240,10 +242,8 @@ describe("ST-63 review-record through gate judge", () => {
       const config = acknowledged ? [name] : undefined;
       const result = review({}, {
         change: (repo, first) => {
-          const object = mode === "120000" ? repo.git("rev-parse", first + ":" + RECORD) : first;
-          repo.git("update-index", "--add", "--cacheinfo", [mode, object, name].join(","));
-          repo.git("commit", "-qm", "link");
-          return repo.git("rev-parse", "HEAD");
+          const object = mode === "120000" ? repo.entry(first, RECORD).object : first;
+          return repo.commit({}, "link", {}, { [name]: { object, mode, type: mode === "120000" ? "blob" : "commit" } });
         },
         rounds: (p) => full(p, config, config),
       });

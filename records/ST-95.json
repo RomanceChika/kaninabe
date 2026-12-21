@@ -32,6 +32,17 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "2d37cd6dacd8a9c14f320e9d7ae29dc6c305f1c3"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "fd7c14d135e87ab5208b432f521d355d80122ef4",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/review.md",
+        "docs/rules/process/common/standards/push-and-merge.md"
+      ]
     }
   ]
 }

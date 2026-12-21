@@ -202,7 +202,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
       mkdirSync(path.join(clone, ".git"), { recursive: true });
       const dir = path.join(clone, ".git");
       return attempt(repo, b, h, { root: clone, reads: () => ({
-        repoLayout: () => ok({ top: clone, gitDir: dir, common: dir, attributes: ".git/info/attributes" }),
+        repoLayout: () => ok({ top: clone, gitDir: dir, common: ".git", attributes: ".git/info/attributes" }),
         repoShallow: () => ok(true),
         commitKind: sha => ok(sha === h),
       }) });

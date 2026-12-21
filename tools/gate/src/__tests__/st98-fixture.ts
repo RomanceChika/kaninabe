@@ -89,9 +89,10 @@ const differences = (before: Tree, after: Tree): Raw[] => {
 export const plan = (repo: Repo, base = repo.chain[0]!.sha, head = repo.chain.at(-1)!.sha, checkout?: ReturnType<Repo["linked"]>) => {
   const { given, reader } = mockGit();
   const { dir, gitDir, trees, blobs, chain } = repo;
-  const layout = checkout ?? { top: dir, gitDir, common: gitDir, attributes: path.join(gitDir, "info/attributes") };
+  const common = gitDir === path.join(dir, ".git") ? ".git" : gitDir;
+  const layout = checkout ?? { top: dir, gitDir, common, attributes: path.join(common, "info/attributes") };
   given("repoLayout", [], ok(layout));
-  given("gitPath", ["kaninabe/local-pass"], ok(path.join(layout.gitDir, "kaninabe/local-pass")));
+  given("gitPath", ["kaninabe/local-pass"], ok(path.join(checkout?.gitDir ?? common, "kaninabe/local-pass")));
   given("repoShallow", [], ok(false));
   given("headCommit", [], ok(head));
   given("worktreeStatus", [], ok(false));

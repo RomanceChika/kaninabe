@@ -202,6 +202,8 @@ it("repo-layout: four paths or outside a checkout", ({ task }) => {
   const layout = { top: root, gitDir: path.join(root, ".git"), common: ".git", attributes: ".git/info/attributes" };
   contract("repoLayout", [], ok(layout), "one\n");
   compare("repoLayout", [], ok(layout), gitReader(local.sys));
+  compare("repoLayout", [], ok(null), gitReader(realLocal(elsewhere, process.env).sys));
+  compare("repoLayout", [], ok(null), gitReader(realLocal(refused, process.env).sys));
   compare("repoLayout", [], ok(null), broken("repoLayout", done("", 128)));
   for (const [answer, reason] of [[ok(null), REASONS.notTopLevel], [malformed, REASONS.gitRead], ...stops] as const) {
     const mock = mockGit();
@@ -268,7 +270,16 @@ it("git-path: path relative to this checkout", ({ task }) => {
   expect(own).toBe(linkedDir);
   expect(own).not.toBe(mainDir);
   compare("gitPath", ["kaninabe/local-pass"], ok(path.join(own, "kaninabe/local-pass")), gitReader(realLocal(linked, process.env)));
-  const wt = push(linked, [], dest, "wt");
+  // Only the linked work tree may supply the record for this key.
+  const mainRecords = path.join(mainDir, "kaninabe/local-pass");
+  const saved = path.join(fixtures, "main-records");
+  renameSync(mainRecords, saved);
+  let wt;
+  try {
+    wt = push(linked, [], dest, "wt");
+  } finally {
+    renameSync(saved, mainRecords);
+  }
   expect(wt.status, wt.out).toBe(0);
   expect(wt.out).toContain("gate local-pass check: green");
   expect(refs(dest)).toContain("refs/heads/wt");

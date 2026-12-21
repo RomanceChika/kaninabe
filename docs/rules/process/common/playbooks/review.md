@@ -18,7 +18,7 @@ read_first:
 steps:
   - id: prepare
     by: "implementer"
-    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選ぶ。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
+    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選ぶ。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
     done_when:
       - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: request
@@ -39,7 +39,7 @@ steps:
       - "その unit の cast がその役に名指す actor の request が pr-comment の reviewer の役の答えが、頼んでから 3 時間たっても無い(owner に知らせ、どうするかは owner が決める。自動で迂回しない)。ほかの request の役には、この時間の規則は掛からない"
   - id: sort
     by: "implementer"
-    do: "2 つの答えが出そろってから、docs/rules/process/common/standards/review-viewpoints.md の「指摘の仕分け」に照らして全部の指摘を 1 件ずつ仕分ける。重さは【重大】・【普通】・【細かい】である。【重大】と【普通】は、直すか、不採用の根拠に reviewer が同意するまで残る。"
+    do: "framework では「PR の状態だけの連絡。」に当たるものを分け、docs/rules/process/common/standards/push-and-merge.md の「PR の review と merge」に従って扱う。2 つの答えが出そろってから、docs/rules/process/common/standards/review-viewpoints.md の「指摘の仕分け」に照らして全部の指摘を 1 件ずつ仕分ける。重さは【重大】・【普通】・【細かい】である。【重大】と【普通】は、直すか、不採用の根拠に reviewer が同意するまで残る。"
     done_when:
       - artifact: "path:{指摘ごとの仕分けと根拠の一覧}"
   - id: fix

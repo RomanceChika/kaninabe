@@ -1,0 +1,31 @@
+{
+  "record": 1,
+  "id": "ST-95",
+  "kind": "stopper",
+  "cast": "astraall",
+  "unit": "ST-95",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "de2e74d67f5065954ef37c0e86208bb047079c6fc86fd5d83c86009bd320cf6e"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "de2e74d67f5065954ef37c0e86208bb047079c6fc86fd5d83c86009bd320cf6e",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/190#issuecomment-7928432394"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "5b23e3c962f945b40edebed4fec0a77b5eef65ed"
+    }
+  ]
+}

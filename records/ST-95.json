@@ -26,6 +26,12 @@
         "process": 1
       },
       "commit": "5b23e3c962f945b40edebed4fec0a77b5eef65ed"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "2d37cd6dacd8a9c14f320e9d7ae29dc6c305f1c3"
     }
   ]
 }

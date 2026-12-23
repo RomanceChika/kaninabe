@@ -11,6 +11,7 @@ export interface Row {
 export const ROWS: readonly Row[] = [
   { id: "tree", argv: ["python3", "arch/v3/module-tree-check.py"] },
   { id: "typecheck", argv: ["npm", "run", "v3:typecheck"] },
+  { id: "lint", argv: ["npm", "run", "v3:lint"] },
   { id: "test", argv: ["npm", "run", "v3:test"] },
   { id: "arch", argv: ["npm", "run", "v3:arch"] },
   { id: "frozen", argv: ["node", "tools/arch/src/cli.ts", "frozen"] },

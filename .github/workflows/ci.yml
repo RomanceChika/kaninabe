@@ -344,6 +344,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: python3 arch/v3/module-tree-check.py
       - run: npm run v3:typecheck
+      - run: npm run v3:lint
       - run: npm run v3:test
       - run: npm run v3:arch
       - name: No changed path is of a frozen tree

@@ -35,7 +35,7 @@ brief(1 つの unit の変更の指示)の目的と、持つ項目と、確定�
 
 Version <数>.
 
-Cast: <cast の名前>
+Cast: <cast の名前か、役ごとの名指し>
 
 Started: <YYYY-MM-DDThh:mmZ>
 

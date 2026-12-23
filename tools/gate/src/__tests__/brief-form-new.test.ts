@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { briefForm } from "../brief-form.ts";
+import { briefForm, readBrief } from "../brief-form.ts";
 import { briefScope } from "../brief-scope.ts";
 import { BRIEF, briefText } from "./judge-repo.ts";
+import { tree } from "./brief-run-support.ts";
 import { input } from "./support.ts";
 
 // ST-108: the new form of a brief has nine required items and an optional Facts. The old form with twelve items is read as before.
@@ -41,14 +42,29 @@ describe("the new form is read (ST-108)", () => {
     expect(noFacts).not.toContain("## 9.");
   });
 
+  // A missing heading is the only break, so the finding names line 1 (brief-writing.md, "brief の形は").
   it.each([
     ["Commits only", without(old, "Commits")],
     ["Review points only", without(old, "Review points")],
     ["Facts only", without(old, "Facts")],
+  ])("rejects the old form without %s at line 1", (_name, value) => {
+    expect(rules(value)).toEqual(["brief-form-headings line 1"]);
+  });
+
+  it.each([
     ["Commits and Facts", without(old, "Commits", "Facts")],
     ["Review points and Facts", without(old, "Review points", "Facts")],
-    ["Commits only, with Facts", without(withFacts, "Facts") + "## 5. Commits\n- x\n"],
   ])("rejects the old form without %s once", (_name, value) => {
+    expect(rules(value)).toEqual([expect.stringMatching(/^brief-form-headings line \d+$/)]);
+  });
+
+  it("rejects the new form without Facts that has Commits added at its end", () => {
+    const value = noFacts + "## 5. Commits\n- x\n";
+    expect(rules(value)).toEqual([expect.stringMatching(/^brief-form-headings line \d+$/)]);
+  });
+
+  it("rejects the new form with Facts that has Review points added at its end", () => {
+    const value = withFacts + "## 9. Review points\n- x\n";
     expect(rules(value)).toEqual([expect.stringMatching(/^brief-form-headings line \d+$/)]);
   });
 
@@ -77,11 +93,43 @@ describe("the new form is read (ST-108)", () => {
     expect(rules(broken)).toEqual([`brief-form-body line ${lineOf(broken, "sentence")}`]);
   });
 
+  it("reads item 2, item 3 and the command of the new form with the same rules", () => {
+    const noNeeds = noFacts.replace("- needs: none\n", "");
+    expect(rules(noNeeds)).toEqual([`brief-form-base line ${lineOf(noNeeds, "## 2. Base")}`]);
+    const twoGiven = noFacts.replace("## 3. Read\n- none\n", "## 3. Read\n- given: a\n- given: b\n");
+    expect(rules(twoGiven)).toEqual([`brief-form-body line ${lineOf(twoGiven, "- given: b")}`]);
+    const bare = noFacts.replace("1. command: `npm test`", "1. command: npm test");
+    expect(rules(bare)).toEqual([`brief-form-command line ${lineOf(bare, "1. command: npm test")}`]);
+  });
+
   it("reads the conditions of Done when and the facts of the new form with the same rules", () => {
     const brokenCondition = noFacts.replace("   fails when: a test fails\n", "");
     expect(rules(brokenCondition)).toEqual([`brief-form-conditions line ${lineOf(brokenCondition, "## 8.")}`]);
     const brokenFact = withFacts.replace("  measured: clean\n", "");
     expect(rules(brokenFact)).toEqual([`brief-form-facts line ${lineOf(brokenFact, "## 7.")}`]);
+  });
+
+  it("reads the entries of a new form with Facts", () => {
+    const found: string[] = [];
+    const entries = readBrief(withFacts, (rule) => found.push(rule));
+    expect(found).toEqual([]);
+    expect(entries.map((e) => [e.item, e.number, e.command, e.expected, e.when])).toEqual([
+      [7, 1, "git status", " clean", ""],
+      [8, 1, "npm test", " green", "before the push"],
+    ]);
+  });
+
+  it("reads the entries of a new form without Facts, with item 8 as item 8 and no entry of item 7", () => {
+    const found: string[] = [];
+    const entries = readBrief(noFacts, (rule) => found.push(rule));
+    expect(found).toEqual([]);
+    expect(entries.filter((e) => e.item === 7)).toEqual([]);
+    expect(entries.map((e) => [e.item, e.number, e.command])).toEqual([[8, 1, "npm test"]]);
+  });
+
+  it.each([["with Facts", withFacts], ["without Facts", noFacts]])("runs item 8 of a new form %s with brief-run", (_name, value) => {
+    const t = tree(value.replace("`npm test`", "`true`").replace("expected: green", "expected: exit 0"));
+    t.check(t.run([t.file, "--items", "8"]), 0, [["8.1", "green", 0, ""]]);
   });
 
   it("reports the head of the new form as before", () => {

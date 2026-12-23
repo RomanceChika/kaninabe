@@ -104,6 +104,23 @@
    "config": [
     ".gitignore"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "8060d7517a05b9bd2552c4ecaaa590b0be8af9ab",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/218#issuecomment-7983553845",
+   "config": [
+    ".gitignore"
+   ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "8060d7517a05b9bd2552c4ecaaa590b0be8af9ab",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/218#issuecomment-7983562227"
   }
  ]
 }

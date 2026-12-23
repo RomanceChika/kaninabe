@@ -83,6 +83,16 @@ interface Variant {
   readonly who?: Who;
 }
 
+/** One clear round of the full scope of a reviewer, with the link of the answer when it has one. */
+const fullRound = (role: "reviewer-a" | "reviewer-b", implemented: string, answer?: string): object => ({ scope: "full", role, verdict: "clear", commit: implemented, ...(answer === undefined ? {} : { answer }) });
+
+/** The rounds that follow the basis round: the full rounds of both reviewers and the intent round, less the one that the variant leaves out. */
+const finalRounds = (variant: Variant, implemented: string): object[] => [
+  ...(variant.without === "full-a" ? [] : [fullRound("reviewer-a", implemented)]),
+  fullRound("reviewer-b", implemented, link(11)),
+  ...(variant.without === "intent" ? [] : [{ scope: "intent", role: "reviewer-b", verdict: "clear", commit: implemented, answer: link(12) }]),
+];
+
 /** A PR of a basis commit, a record commit, an implementation commit and the final record commit. Returns the base and the head. */
 export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const module = variant.module === true;
@@ -97,14 +107,7 @@ export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const first = repo.commit({ ...(module ? {} : { [BRIEF]: text }), [`${root}/__tests__/a.test.ts`]: `// ${MARKER}\n`, [RECORD]: recordText(briefRounds, header), ...variant.basis });
   repo.commit({ [RECORD]: recordText([...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }], header) });
   const implemented = variant.early === true ? first : repo.commit(source, undefined, variant.who);
-  const full = (role: "reviewer-a" | "reviewer-b", answer?: string): object => ({ scope: "full", role, verdict: "clear", commit: implemented, ...(answer === undefined ? {} : { answer }) });
-  const rounds = [
-    ...briefRounds,
-    { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first },
-    ...(variant.without === "full-a" ? [] : [full("reviewer-a")]),
-    full("reviewer-b", link(11)),
-    ...(variant.without === "intent" ? [] : [{ scope: "intent", role: "reviewer-b", verdict: "clear", commit: implemented, answer: link(12) }]),
-  ];
+  const rounds = [...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }, ...finalRounds(variant, implemented)];
   return [base, repo.commit({ [RECORD]: recordText(rounds, header) })];
 };
 

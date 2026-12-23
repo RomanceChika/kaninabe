@@ -38,6 +38,7 @@
     "typecheck:framework": "npm run typecheck --workspace @kaninabe/runtime --workspace @kaninabe/adapter-postgrest --workspace @kaninabe/adapter-supabase-session --workspace @kaninabe/adapter-log-axiom",
     "typecheck:spec-tools": "npm --prefix legacy/spec-tools run typecheck --",
     "v3:arch": "node tools/quiet/src/cli.ts v3:arch",
+    "v3:lint": "node tools/quiet/src/cli.ts v3:lint",
     "v3:test": "node tools/quiet/src/cli.ts v3:test",
     "v3:typecheck": "node tools/quiet/src/cli.ts v3:typecheck",
     "verify": "npm --prefix legacy/spec-tools run verify --"
@@ -50,7 +51,9 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "9.39.5",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.70.1",
     "vitest": "^4.1.12",
     "zod": "^4.6.7"
   }

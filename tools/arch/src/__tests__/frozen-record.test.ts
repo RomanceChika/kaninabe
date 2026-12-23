@@ -35,6 +35,13 @@ const run = (args: string[], extra: Record<string, string> = {}): { code: number
   return { code: main(["frozen", ...args], io), out, reads };
 };
 
+// A `--record` whose next word is not of the form of a record is not an option: it and that word are paths like any other, classified as a call without records is.
+// The expected output of `frozen --record <value> <FROZEN...>` is therefore the lines of the call `<value> <FROZEN...>` with `frozen --record` in front.
+const asPaths = (value: string): { code: number; out: string[] } => {
+  const lines = run([value, ...FROZEN]).out.filter((line) => line.startsWith("frozen "));
+  return { code: 1, out: ["frozen --record", ...lines, `arch frozen: ${lines.length + 1} frozen path(s)`] };
+};
+
 describe("arch frozen --record: the record of the PR that opens the exception", () => {
   it("is green (exit 0) and names no frozen path when the one record is of kind frozen-security-fix", () => {
     const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix") });
@@ -181,12 +188,12 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
   ]);
   it.each(MUTANTS)("stays red when the path is mutated: %s", (_name, path, carried) => {
     const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", carried) });
-    expect([path, r.code, r.out]).toEqual([path, 1, WITHOUT_RECORD]);
+    expect([path, r.code, r.out]).toEqual([path, asPaths(path).code, asPaths(path).out]);
   });
 
   it("stays red for a path that is not a record file at all (legacy/x), though its text says frozen-security-fix", () => {
     const r = run(["--record", "legacy/x", ...FROZEN], { "legacy/x": record("frozen-security-fix", "x") });
-    expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
+    expect([r.code, r.out]).toEqual([asPaths("legacy/x").code, asPaths("legacy/x").out]);
   });
 
   it("reads no file other than the record that it is given", () => {
@@ -209,10 +216,29 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     expect([r.code, r.out]).toEqual([0, ["arch frozen: 0 frozen path(s)"]]);
   });
 
-  it("stops with exit 2 and the usage when --record has no value", () => {
-    const r = run([...FROZEN, "--record"]);
-    expect(r.code).toBe(2);
-    expect(r.out[0]).toMatch(/^usage: arch check/);
+  // `--record` is an option only when the next word is of the form of a record (records/<id>.json). Every other word is a path, as it was before records were passed.
+  it("takes `--record` that is not followed by a record-shaped word as a path: the output and the exit of a call without a record", () => {
+    const r = run(["--record", "docs/package-lock.json"]);
+    expect([r.code, r.out]).toEqual([1, ["frozen --record", "frozen docs/package-lock.json", "arch frozen: 2 frozen path(s)"]]);
+  });
+
+  it("takes a word that starts with `-` as a path, as it was", () => {
+    const r = run(["-x", "docs/package-lock.json"]);
+    expect([r.code, r.out]).toEqual([1, ["frozen -x", "frozen docs/package-lock.json", "arch frozen: 2 frozen path(s)"]]);
+  });
+
+  it("takes `--record` alone as a path, as it was", () => {
+    const r = run(["--record"]);
+    expect([r.code, r.out]).toEqual([1, ["frozen --record", "arch frozen: 1 frozen path(s)"]]);
+    const after = run([...FROZEN, "--record"]);
+    expect([after.code, after.out]).toEqual([1, [...WITHOUT_RECORD.slice(0, 2), "frozen --record", "arch frozen: 3 frozen path(s)"]]);
+  });
+
+  it("takes a file named `--record` as a path, and the `--record` before a record-shaped word as the option", () => {
+    const r = run(["--record", "--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix") });
+    expect([r.code, r.out]).toEqual([0, ["arch frozen: 0 frozen path(s)"]]);
+    const red = run(["--record", "--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("stopper") });
+    expect([red.code, red.out]).toEqual([1, ["frozen --record", ...WITHOUT_RECORD.slice(0, 2), "arch frozen: 3 frozen path(s)"]]);
   });
 
   it("still stops with exit 2 when a design file is not there, record or not", () => {

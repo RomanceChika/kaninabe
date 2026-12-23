@@ -16,7 +16,9 @@ import type { Io } from "../main.ts";
 import { identityOf } from "../identity.ts";
 import type { Identity } from "../identity.ts";
 import { parseBindings } from "../review-input.ts";
+import { pushRoundRules } from "../push-rounds.ts";
 import { BINDINGS, BINDINGS_REASONS, commitIdentityFindings, pushRules } from "../review-record.ts";
+import { baseConfigPaths } from "./base-config.ts";
 import { keyOfHead } from "./key.ts";
 import type { Local } from "./local.ts";
 import { readRecord } from "./local-record.ts";
@@ -60,8 +62,8 @@ const oneCheckout = (local: Local, gitDir: string, workTree: string, git: GitRea
 
 /**
  * `gate local-pass check <head> <git dir> <work tree>` (ST-26, 4.7): refuses a head with no local record of its tree, a record that does not fit, a head
- * whose review record is not ready for a push, and commits that the head's own `identity` block does not allow (ST-33). It stops when the head's
- * `bindings.yaml` is missing or not well formed. Exit 0 green, 1 findings, 2 could not run.
+ * whose review record is not ready for a push (the rounds too: the order of the answers, the commits the rounds name, and `config`, ST-114), and commits that
+ * the head's own `identity` block does not allow (ST-33). It stops when the head's `bindings.yaml` or the merge base's list of AI tool config is missing or not well formed. Exit 0 green, 1 findings, 2 could not run.
  */
 export const check = (head: string, gitDir: string, workTree: string, rows: readonly Row[], local: Local, io: Io, git = gitReader(local)): number =>
   guarded(io, () => {
@@ -77,5 +79,6 @@ export const check = (head: string, gitDir: string, workTree: string, rows: read
     const facts = checkedChainFacts(made.facts);
     const listed = rows.map((row) => row.id);
     const same = record.checks.length === listed.length && record.checks.every((id, i) => id === listed[i]);
-    return report("local-pass check", [...(same ? [] : [stale()]), ...pushRules(facts), ...commitIdentityFindings(facts, headIdentity(git, head))], io);
+    const found = [...(same ? [] : [stale()]), ...pushRules(facts), ...pushRoundRules(facts, baseConfigPaths(git, record.mergeBase, facts.netDiff))];
+    return report("local-pass check", [...found, ...commitIdentityFindings(facts, headIdentity(git, head))], io);
   });

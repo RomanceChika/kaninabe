@@ -12,6 +12,7 @@ import type { ChainFacts, Facts } from "./facts.ts";
 import { stop } from "./load-facts.ts";
 import { answerParts } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
+import { answersInOrder } from "./round-order.ts";
 
 /** The record and bindings rules, before the separate checks of the base config list. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
@@ -87,9 +88,9 @@ const rewritten = (chain: Chain): Finding[] => {
 };
 
 type Last = Round | undefined;
-const lastOf = (chain: Chain, rounds: readonly Round[], which: { scope: string; role: string }): Last =>
+export const lastOf = (chain: Chain, rounds: readonly Round[], which: { scope: string; role: string }): Last =>
   rounds.filter((r) => r.scope === which.scope && r.role === which.role && isValid(chain, r)).at(-1);
-const closes = (chain: Chain, round: Last): round is Round => round !== undefined && round.verdict === "clear" && stands(chain, round);
+export const closes = (chain: Chain, round: Last): round is Round => round !== undefined && round.verdict === "clear" && stands(chain, round);
 
 /** Scope and push use only the standing of each round. The gate also checks its paths against the base list. */
 export const fullRounds = (chain: Chain, rounds: readonly Round[], paths?: ReadonlySet<string>): Finding[] =>
@@ -148,8 +149,7 @@ const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {
   const given = rounds.filter((r) => r.answer !== "").map((r) => ({ r, parts: answerParts(r.answer) }));
   const place = given.some(({ parts }) => `${parts.owner}/${parts.name}`.toLowerCase() !== facts.repository.toLowerCase());
   const number = given.some(({ r, parts }) => r.scope !== "brief" && parts.number !== String(facts.pr));
-  const ids = given.filter(({ r }) => r.scope !== "brief").map(({ parts }) => parts.id);
-  const order = ids.some((id, i) => ids.slice(0, i).some((earlier) => earlier >= id));
+  const order = !answersInOrder(rounds);
   return place || number || order ? [red("answer", PR, "an answer is of another repository or pull request, or the comments are not in order")] : [];
 };
 

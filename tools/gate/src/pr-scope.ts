@@ -54,10 +54,10 @@ const judgeBook = (run: Run): Judged | undefined => {
   return { found, rider: lifted };
 };
 
-/** A rider widens the ordinary scope of the kind and nothing else: the registry stays out of its reach, and the release rule still holds. */
+/** A rider widens the ordinary scope of the kind (a wiring PR is not widened) and nothing else: the registry stays out of its reach, and the release rule still holds. */
 const judgeOther = (path: string, run: Run): Judged => {
   const own = run.judge(path, run.context);
-  const lifted = own.length > 0 && admittedByRider(run.globs, path) && !path.startsWith(REGISTRY);
+  const lifted = own.length > 0 && run.input.kind !== "wiring" && admittedByRider(run.globs, path) && !path.startsWith(REGISTRY);
   return { found: lifted ? [] : own, rider: lifted };
 };
 

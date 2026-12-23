@@ -91,7 +91,7 @@ describe("cli", () => {
       const dir = mkdtempSync(path.join(tmpdir(), "gate-carry-"));
       dirs.push(dir);
       mkdirSync(path.join(dir, "tools/gate/src/carry"), { recursive: true });
-      writeFileSync(path.join(dir, "tools/gate/src/carry/moves.json"), readRoot("tools/gate/src/carry/moves.json"));
+      writeFileSync(path.join(dir, "tools/gate/fixtures/carry-moves.json"), readRoot("tools/gate/fixtures/carry-moves.json"));
       writeFileSync(path.join(dir, "input.json"), text);
       const lines: string[] = [];
       vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {

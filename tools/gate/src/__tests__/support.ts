@@ -90,7 +90,7 @@ export const baseFiles = (): Record<string, string> => ({
   "architecture.json": readRoot("architecture.json"),
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
-  "tools/gate/src/carry/moves.json": readRoot("tools/gate/src/carry/moves.json"),
+  "tools/gate/fixtures/carry-moves.json": readRoot("tools/gate/fixtures/carry-moves.json"),
   "tools/gate/ai-tool-config.tsv": readRoot("tools/gate/ai-tool-config.tsv"),
   "basis-paths.tsv": readRoot("basis-paths.tsv"),
 });

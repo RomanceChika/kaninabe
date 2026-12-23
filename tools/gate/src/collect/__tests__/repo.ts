@@ -151,7 +151,7 @@ export const attempt = (repo: Repo, base: string, head: string, options: Options
   if (options.noArchitecture !== true) writeFileSync(path.join(root, "architecture.json"), readRoot("architecture.json"));
   // the list of carry moves of the base, which only a carry PR reads
   mkdirSync(path.join(root, "tools/gate/src/carry"), { recursive: true });
-  writeFileSync(path.join(root, "tools/gate/src/carry/moves.json"), readRoot("tools/gate/src/carry/moves.json"));
+  writeFileSync(path.join(root, "tools/gate/fixtures/carry-moves.json"), readRoot("tools/gate/fixtures/carry-moves.json"));
   const lines: string[] = [];
   const io: Io = { ...nodeIo(root), out: (l) => { if (options.closedOut === true) throw new Error("closed"); lines.push(l); } };
   const real = realSys(root, GIT_OUTPUT_LIMIT, options.path ?? process.env.PATH ?? "");

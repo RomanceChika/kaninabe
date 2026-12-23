@@ -13,7 +13,7 @@ describe("gate carry through main (brief GT-1)", () => {
   it("is green on a PR of another kind, whatever the list of the base is", () => {
     const input = JSON.stringify({ ...BASE, kind: "stopper" });
     expect(run({ ...baseFiles(), "in.json": input })).toEqual({ code: 0, out: ["gate carry: green"] });
-    expect(run({ ...baseFiles(), "in.json": input, "tools/gate/src/carry/moves.json": "{" })).toEqual({ code: 0, out: ["gate carry: green"] });
+    expect(run({ ...baseFiles(), "in.json": input, "tools/gate/fixtures/carry-moves.json": "{" })).toEqual({ code: 0, out: ["gate carry: green"] });
   });
 
   it("could not run on a carry PR whose input has no carry facts", () => {
@@ -26,9 +26,9 @@ describe("gate carry through main (brief GT-1)", () => {
   it("could not run when the list of the base is missing, is not JSON or is not a list", () => {
     const input = JSON.stringify({ ...BASE, kind: "carry", carry: { changes: [], sources: [] } });
     const files = { ...baseFiles(), "in.json": input };
-    expect(run({ ...files, "tools/gate/src/carry/moves.json": undefined as unknown as string }).out).toEqual(["gate: could not run (tools/gate/src/carry/moves.json is not there)"]);
-    expect(run({ ...files, "tools/gate/src/carry/moves.json": "{" }).out).toEqual(["gate: could not run (tools/gate/src/carry/moves.json is not JSON)"]);
-    const list = run({ ...files, "tools/gate/src/carry/moves.json": "[]" });
+    expect(run({ ...files, "tools/gate/fixtures/carry-moves.json": undefined as unknown as string }).out).toEqual(["gate: could not run (tools/gate/fixtures/carry-moves.json is not there)"]);
+    expect(run({ ...files, "tools/gate/fixtures/carry-moves.json": "{" }).out).toEqual(["gate: could not run (tools/gate/fixtures/carry-moves.json is not JSON)"]);
+    const list = run({ ...files, "tools/gate/fixtures/carry-moves.json": "[]" });
     expect(list.code).toBe(2);
     expect(list.out[0]).toMatch(/^gate: could not run \(\(root\): /);
   });

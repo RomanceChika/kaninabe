@@ -14,7 +14,7 @@ const textOf = (entry: TreeEntry, git: GitRead): string | undefined => {
   if (entry.mode !== "100644" && entry.mode !== "100755") return undefined;
   const bytes = need(git.blobBytes(entry.object));
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     return text.includes("\0") ? undefined : text;
   } catch {
     return undefined;

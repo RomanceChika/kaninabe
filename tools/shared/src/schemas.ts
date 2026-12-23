@@ -62,7 +62,7 @@ export const architectureSchema = z.strictObject({ tree: treeSchema, gate: gateS
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => new Date(d).toJSON()?.startsWith(d)).nullable();
 const count = z.number().int().positive();
 
-/** `plan/dates.json`: the only place a date is written. A date that is not set is `null`; no key may be left out. */
+/** `plan/dates.json`: the only place a date is written. A date that is not set is `null`; every fixed key must be present (the rows of a record may be fewer). */
 export const datesSchema = z.strictObject({
   offset: z.string().regex(/^[+-](0\d|1[0-4]):[0-5]\d$/),
   start: day,

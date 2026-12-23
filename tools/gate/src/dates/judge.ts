@@ -13,7 +13,7 @@ export const isTarget = (path: string): boolean =>
 /** The text of each tracked file that matters (undefined: not readable as text, or absent) to the findings. No input or output. */
 export const datesFindings = (files: ReadonlyMap<string, string | undefined>): Finding[] => {
   const read = readDates(files.get(TABLE));
-  const found = read.kind === "refused" ? [finding("dates-table", TABLE, read.reason)] : [];
+  const found = read.kind === "refused" ? [finding("dates-table", TABLE, files.has(TABLE) && files.get(TABLE) === undefined ? "is not text" : read.reason)] : [];
   for (const [path, text] of files) {
     if (!isTarget(path)) continue;
     if (text === undefined) found.push(finding("dates-unreadable", path, "is not text"));

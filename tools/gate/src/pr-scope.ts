@@ -15,7 +15,7 @@ import { securityFixFindings } from "./security-fix.ts";
 /** Every rule id `gate pr-scope` can answer with. Each has a red and a silent case in the tests. */
 export const scopeRuleIds = [
   "outside-scope", "stopper-path", "registry-path", "outside-contract", "book-section", "class-not-allowed", "not-gate-path",
-  "fix-scope", "security-fix-test", "reviewers", "kind-not-built", "unreleased", "size",
+  "fix-scope", "wiring-path", "wiring-step-row", "security-fix-test", "reviewers", "kind-not-built", "unreleased", "size",
 ] as const;
 
 const SIZE_LIMIT = 1800;
@@ -54,18 +54,19 @@ const judgeBook = (run: Run): Judged | undefined => {
   return { found, rider: lifted };
 };
 
-/** A rider widens the ordinary scope of the kind and nothing else: the registry stays out of its reach, and the release rule still holds. */
+/** A rider widens the ordinary scope of the kind (a wiring PR is not widened) and nothing else: the registry stays out of its reach, and the release rule still holds. */
 const judgeOther = (path: string, run: Run): Judged => {
   const own = run.judge(path, run.context);
-  const lifted = own.length > 0 && admittedByRider(run.globs, path) && !path.startsWith(REGISTRY);
+  const lifted = own.length > 0 && run.input.kind !== "wiring" && admittedByRider(run.globs, path) && !path.startsWith(REGISTRY);
   return { found: lifted ? [] : own, rider: lifted };
 };
 
-/** A record file is judged by `gate review-record`: no scope rule, no rider and no release rule is asked for it. */
+/** A record file is judged by `gate review-record`: no scope rule, no rider and no release rule is asked for it (a wiring PR is the exception: its record must be its own). */
 const NOTHING: Judged = { found: [], rider: false };
 
 const judgePath = (path: string, run: Run): Judged => {
-  if (classify(path, run.context.table).class === "record") return NOTHING;
+  // a wiring PR names its own record only; every other kind leaves a record file to `gate review-record`
+  if (classify(path, run.context.table).class === "record" && run.input.kind !== "wiring") return NOTHING;
   const judged = (path === BOOK ? judgeBook(run) : undefined) ?? judgeOther(path, run);
   return judged.found.length > 0 ? judged : { ...judged, found: unreleased(path, run.input, run.context) };
 };
@@ -96,7 +97,7 @@ const placeOfBookKinds = (input: ScopeInput, architecture: Architecture): Place 
 export const prScope = (input: ScopeInput, architecture: Architecture, headings: ReadonlyMap<number, string>, riderPaths: RiderPaths): Finding[] => {
   const rows = activeRiderRows(input, architecture, riderPaths);
   const riderPlaces = bookPlacesOf(rows, architecture);
-  const judge = judgeOf(input.kind, input.place, architecture);
+  const judge = judgeOf(input.kind, input.place, architecture, input.unit);
   if (judge === undefined) return [finding("kind-not-built", PR, `the scope rule of kind ${input.kind} is not built yet`), ...wholePr(input, askedByKind(input))];
   const place = placeOfBookKinds(input, architecture);
   const run: Run = {

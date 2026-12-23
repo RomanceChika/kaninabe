@@ -66,17 +66,33 @@ const hotfixJudge: Judge = (path) =>
 const fixJudge: Judge = (path, context) =>
   classify(path, context.table).class === "frozen" || isTestPath(path) ? [] : one("fix-scope", path, `${path} is neither a frozen path nor a test`);
 
+/** The two files that hold the rows of the stages. The gate has no rule yet that lets a wiring PR edit a row (known gap 107). */
+const STEP_ROW_FILES = ["architecture.json", "arch/v3/gate-data.json"];
+
+/** A wiring PR (R45): the registry, the brief of its unit and the record of its unit. The rows of the stages are out of its reach. */
+const wiringJudge = (unit: string | undefined): Judge => (path) => {
+  if (path.startsWith(REGISTRY)) return [];
+  if (unit !== undefined && (path === `docs/handoffs/${unit}.md` || path === `records/${unit}.json`)) return [];
+  if (STEP_ROW_FILES.includes(path)) return one("wiring-step-row", path, `${path} holds the rows of the stages; a wiring PR may not edit them`);
+  return one("wiring-path", path, `${path} is neither a path of the registry nor the brief or the record of the unit of this wiring PR`);
+};
+
+/** A carry PR is judged by `gate carry` (it needs the list of moves and what git says of the contents): no path rule is asked here. */
+const carryJudge: Judge = () => [];
+
 const plain: Readonly<Partial<Record<Kind, Judge>>> = {
   stopper: stopperJudge,
   "gate-hotfix": hotfixJudge,
   "frozen-security-fix": fixJudge,
+  carry: carryJudge,
 };
 
 /**
  * The per-path judge of a PR's kind; a module or contract PR needs its place in the table (a place that is not there
- * stops the gate). Kinds with no scope rule yet have no judge and are refused as a whole (`kind-not-built`).
+ * stops the gate; a wiring PR needs the unit it names for its brief and record). Kinds with no scope rule yet (sample, docs, legacy-removal) have no judge and are refused as a whole (`kind-not-built`).
  */
-export const judgeOf = (kind: Kind, place: string | undefined, architecture: Architecture): Judge | undefined => {
+export const judgeOf = (kind: Kind, place: string | undefined, architecture: Architecture, unit?: string): Judge | undefined => {
+  if (kind === "wiring") return wiringJudge(unit);
   if (kind === "module") return moduleJudge(resolvePlace(place, architecture));
   if (kind === "contract") return contractJudge(resolvePlace(place, architecture));
   return plain[kind];

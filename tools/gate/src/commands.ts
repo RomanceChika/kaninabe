@@ -6,6 +6,8 @@ import { basisFindings } from "./basis-input.ts";
 import { BOOK } from "./book-rule.ts";
 import { briefForm } from "./brief-form.ts";
 import { briefScope } from "./brief-scope.ts";
+import { carryFindings } from "./carry/judge.ts";
+import { CARRY_LIST, carryListSchema } from "./carry/list.ts";
 import { commands } from "./commands.table.ts";
 import type { Finding } from "./finding.ts";
 import { freeze } from "./freeze.ts";
@@ -19,7 +21,7 @@ import { reviewRecordFindings } from "./review-input.ts";
 import { riderPathsSchema } from "./riders.ts";
 
 /** The commands that read one input file and answer with findings. */
-export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "brief-form" | "review-record" | "basis";
+export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "brief-form" | "review-record" | "basis" | "carry";
 
 const RIDERS = "arch/v3/rider-paths.json";
 
@@ -27,10 +29,16 @@ const RIDERS = "arch/v3/rider-paths.json";
 const scopeFindings = (command: "freeze" | "pr-scope", file: string, io: Io): Finding[] => {
   const architecture = architectureSchema.parse(jsonOf(io, "architecture.json"));
   const input = scopeInputSchema.parse(jsonOf(io, file));
-  judgeOf(input.kind, input.place, architecture); // the input contract is common: a module or contract kind needs a place of the table
+  judgeOf(input.kind, input.place, architecture, input.unit); // the input contract is common: a module or contract kind needs a place of the table
   if (command === "freeze") return freeze(input, architecture);
   const riders = riderPathsSchema.parse(jsonOf(io, RIDERS));
   return prScope(input, architecture, headingsOf(readBook(need(io, BOOK))), riders);
+};
+
+/** `gate carry`: nothing of a PR of another kind; for a carry PR, the list of the base and the facts of the scope input. */
+const carryCommand = (file: string, io: Io): Finding[] => {
+  const input = scopeInputSchema.parse(jsonOf(io, file));
+  return input.kind === "carry" ? carryFindings(input, carryListSchema.parse(jsonOf(io, CARRY_LIST))) : [];
 };
 
 export const findingsOf = (command: FindingCommand, file: string, io: Io): Finding[] => {
@@ -39,6 +47,7 @@ export const findingsOf = (command: FindingCommand, file: string, io: Io): Findi
     return command === "brief-scope" ? briefScope(input) : briefForm(input);
   }
   if (command === "review-record") return reviewRecordFindings(file, io);
+  if (command === "carry") return carryCommand(file, io);
   return command === "basis" ? basisFindings(file, io) : scopeFindings(command, file, io);
 };
 

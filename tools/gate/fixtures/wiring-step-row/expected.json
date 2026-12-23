@@ -1,0 +1,14 @@
+{
+  "command": "pr-scope",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "wiring-step-row",
+      "path": "architecture.json"
+    },
+    {
+      "rule": "wiring-step-row",
+      "path": "arch/v3/gate-data.json"
+    }
+  ]
+}

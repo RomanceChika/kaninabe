@@ -575,7 +575,13 @@ function parseCi(text) {
   const indentOf = (l) => l.length - l.trimStart().length;
   const skip = () => { while (i < lines.length && (lines[i].trim() === '' || lines[i].trim().startsWith('#'))) i += 1; };
   const scalar = (raw) => {
-    if (raw.startsWith('"')) return JSON.parse(raw.replace(/\s+#.*$/, ''));
+    if (raw.startsWith('"')) {
+      // the file is ASCII, but an escape (\u00a0, \ufeff, \u2028, \r, \f, \u000b, ...) decodes to a character that bash passes on as a part of a word and that trim() drops:
+      // a decoded value is printable ASCII too, or it is not read
+      const v = JSON.parse(raw.replace(/\s+#.*$/, ''));
+      if (/[^\x20-\x7e]/.test(v)) throw new Error(`a double-quoted value that decodes to a character that is not printable ASCII: ${raw}`);
+      return v;
+    }
     if (raw.startsWith("'")) throw new Error(`a single-quoted value is not read: ${raw}`);
     if (/^[&*!{|>%@`]/.test(raw)) throw new Error(`a value that starts with an indicator: ${raw}`);
     if (raw.startsWith('[')) {
@@ -995,8 +1001,8 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   }
   // every command of every job is the one of the table, with its condition, working directory and shell (the one rule: what the table does not have is red)
   for (const id of Object.keys(J)) {
-    const have = J[id].steps.filter((st) => st.run !== undefined).map((st) => [st.run.trim(), st.if ?? null, st['working-directory'] ?? null, st.shell ?? null]);
-    const want = ALLOWED_STEPS[id].map(([b, c, w, sh]) => [b.trim(), c, w, sh]);
+    const have = J[id].steps.filter((st) => st.run !== undefined).map((st) => [st.run.replace(/\n$/, ''), st.if ?? null, st['working-directory'] ?? null, st.shell ?? null]);
+    const want = ALLOWED_STEPS[id].map(([b, c, w, sh]) => [b.replace(/\n$/, ''), c, w, sh]);
     if (!behaviourOnly && !same(have, want)) bad(`${id} does not run its commands as they are (body, if, working directory, shell)`);
   }
   if (!same(list(J.checks.needs), ['plan', ...SPLIT_JOBS])) bad('checks does not gather plan and every part of the former checks job');
@@ -1268,6 +1274,12 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'a line continues with U+00A0 before a comment mark': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        \u00a0# || true\n'),
     'a command ends with U+00A0 and a comment mark': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit \u00a0# || true\n'),
     'a carriage return ends a line': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\r        continue-on-error: true\n'),
+    'a double-quoted command ends with \\u00a0 (trim() drops it, bash keeps it)': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\u00a0"\n'),
+    'a double-quoted command ends with \\ufeff': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\ufeff"\n'),
+    'a double-quoted command ends with \\u2028': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\u2028"\n'),
+    'a double-quoted command ends with \\r': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\r"\n'),
+    'a double-quoted command ends with \\f': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\f"\n'),
+    'a double-quoted command ends with \\u000b': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\u000b"\n'),
     'a tab is an indent': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n\t# x\n'),
   };
   for (const [what, mutate] of Object.entries(reading)) {

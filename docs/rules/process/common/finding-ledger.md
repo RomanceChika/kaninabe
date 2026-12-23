@@ -50,7 +50,8 @@ review で出た指摘の種類を 1 行ずつ載せる。同じ種類が 2 回�
 | brief が、変える path を名指す、ほかの文書の決まりを読んでいない | ST-43 |  | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
 | brief が載せる test が、名指す事柄が壊れても失敗しない | ST-44 |  | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
 | PR の本文が、brief の完了の条件を確かめた command と、その出力を持たない | ST-39 | ST-40 | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
-| brief の command が、一覧の取得に失敗したときと、該当が 0 件のときを、同じ結果にする | ST-94 |  |  |
+| brief が載せる条件が、取得や実行の失敗と、該当するものが無いことを区別しない | ST-94 | S0-4b1 | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
+| brief が載せる条件が、終了コードだけを見るので、別の失敗でも通る | S0-1b-A | S0-1b-B | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
 
 ### 台帳の決まり
 

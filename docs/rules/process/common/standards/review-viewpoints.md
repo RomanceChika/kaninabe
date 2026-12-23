@@ -17,12 +17,13 @@ norms: [PRIN-0002, PRIN-0005, PRIN-0007, PRIN-0012, PRIN-0013, ARCH-0002, ARCH-0
 
 表の先頭 2 行で、変更するものに応じて照らす層を選ぶ。差分が `docs/rules/architecture/**` または `docs/rules/principles/**` に触れるか、ARCH または PRIN の文書を新設・削除するか、その文書自身の id を振り直す場合は「architecture 自体を拡張する変更」とする。それ以外は「通常の変更」とする。たとえば、process の文書の `norms:` に既存の id への参照を足すだけなら「通常の変更」である。
 
-文書を足す・直す・評価するときに読む範囲は [reference_policy.md](../../../meta/standards/reference_policy.md) の「上位の層を確かめる範囲」に従い、表の例に絞らない。再 review の範囲と「proof の直し」の限定を守り、その範囲で該当する行をすべて使う。違反を指摘するときは、違反した規範の id を示す。id が無い規約では file と該当箇所を示す。[AGENTS.md](../../../../../AGENTS.md) の「Review guidelines」に従い、命名・言い回し・読みやすさなどで規範に定めがなく、好みの範囲にとどまる点は、違反とはせず【細かい】提案として挙げてよい。壊れる場合を見つけたら、該当する規範がなくても、実際の影響に応じた重さを付けて指摘する。
+文書を足す・直す・評価するときに読む範囲は [reference_policy.md](../../../meta/standards/reference_policy.md) の「上位の層を確かめる範囲」に従い、表の例に絞らない。再 review の範囲と「proof の直し」の限定を守り、その範囲で該当する行をすべて使う。unit の brief がある作業では、「brief の goal と範囲に照らす」の行を、ほかの行より先に使う。違反を指摘するときは、違反した規範の id を示す。id が無い規約では file と該当箇所を示す。[AGENTS.md](../../../../../AGENTS.md) の「Review guidelines」に従い、命名・言い回し・読みやすさなどで規範に定めがなく、好みの範囲にとどまる点は、違反とはせず【細かい】提案として挙げてよい。壊れる場合を見つけたら、該当する規範がなくても、実際の影響に応じた重さを付けて指摘する。
 
 | 変更の種類 | 適合を確かめる規範と、差分のどこを照らすか |
 |---|---|
 | 通常の変更 | [architecture](../../../architecture/README.md) の該当する ARCH と [process](../../README.md) の該当する standard。たとえば仕組みの出典は [ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md)、module の配置と入口は ARCH-0003 と [module-structure.md](./module-structure.md) |
 | architecture 自体を拡張する変更 | [principles](../../../principles/common/README.md) をすべて読み、拡張する定義が該当する PRIN に従うかを判定する。たとえば構造の一貫性は PRIN-0002、責務の境界と依存の向きは PRIN-0005、定義の出典は PRIN-0007 |
+| brief の goal と範囲に照らす | unit の brief がある作業で、ほかの観点より先に見る。[brief-writing.md](./brief-writing.md) の「形」と「項目の書き方」に照らす。`brief` の round では、目的と範囲の過不足を見る(項目 1 の goal が外から確かめられる文か、項目 4 の範囲が goal に足りて余らないか、brief が手順や file の中身を運んでいないか、項目 8 の条件が条件の型と量に合うか)。`full` と `intent` の round では、変更が brief の goal と範囲に合うことを見る(差分が項目 1 の文を満たし、項目 4 に収まり、項目 11 の外へ出ていないか)。`from` のある版では、直したところが説明だけかを、reviewer-a は `full` の round で、reviewer-b は `intent` の round で、最後の brief と issue か PR にある各版を読み、版ごとに確かめる(関門が持つのは版の sha256 だけで、文の違いは見ない) |
 | 仕様と test | ドメイン仕様の構成は ARCH-SP-0002、backend 仕様の構成は ARCH-SP-BE-0001、内容は該当する書き方の規約(ドメインは [domain-spec-writing.md](../specification/standards/domain-spec-writing.md)、操作は [action-spec-writing.md](../../backend/specification/standards/action-spec-writing.md))。矛盾、場合分けの抜け、権限を照らす。仕様の PR では test case が誤った実装を通さないか、test の PR ではその仕様を実際に確かめるかを「仕様・test・実装の関係」で判定する |
 | 検査器・生成器 | 入力が検査をすり抜ける場合を、その検査や生成の根拠の規約に照らす。仕組みの test は [test-structure.md](./test-structure.md)、仕様の道具の対象範囲では [scripts-code-quality.md](../tooling/standards/scripts-code-quality.md) |
 | SQL・権限・RLS | 穴がないかを見る。たとえば、権限は該当するアクセス規則と [enforcement-matrix.md](../../backend/system/standards/conventions/enforcement/enforcement-matrix.md) の執行点に、書き込む RPC の行ロックと楽観的並行制御は [ARCH-SP-BE-0001](../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md) と [server-actions.md](../../backend/system/standards/conventions/server-actions.md) の該当する操作の決まりに照らす |
@@ -69,6 +70,6 @@ review で、依頼と差分に当たる行を突き合わせ、指摘の根拠�
 
 ## 関連ドキュメント
 
-- [brief-writing.md](./brief-writing.md) — unit ごとの review points
+- [brief-writing.md](./brief-writing.md) — brief の形と、条件の型と量
 - [team-organisation.md](./team-organisation.md) — 役の責務と独立
 - [development-flow.md](../development-flow.md) — review の手順と記録

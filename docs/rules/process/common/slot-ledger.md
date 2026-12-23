@@ -167,7 +167,8 @@ block が整っているとは、key がちょうどこの 5 つで、4 つの�
 
 document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
-- A2: どの cast も名指さない actor block は error。`planner` が名指す actor も数える。
+- A2: (欠番。どの cast も名指さない actor block は error でない。役ごとの名指し(下の「関門」)だけで使う actor を、cast の block を足さずに置けるようにするためである。A3 が、名指されない actor にも service の block を求める。)
+- A3: どの actor block の `service` にも、block `service-<その名前>` が在る(cast が名指さない actor も数える)。
 - C2: `cast-default` が在り、`state` が `active`。
 - C3: C1 の 4 つの役が別々に宣言されていること(機械で見るのはここまで)。同じ actor の兼任や `name`・`model`・`service` の一致は拒まない。独立の中身は [team-organisation.md](./standards/team-organisation.md) の「独立」が持つ。
 - C4: 4 つの役の actor の `service` それぞれに block `service-<その名前>` が在る。
@@ -186,7 +187,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - **確かめられていないものは「満たした」ことにしない。** implementer の service の `guard_read` か `git_identity` が `unconfirmed` の cast は `candidate` である。`declared` は、読み手の model が実行で確かめられたという意味ではない。
 - **値は宣言である。** test が証明するのは表のあいだの整合で、環境が宣言どおりであることではない。
 
-関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 4 つの役の actor と、その actor の service)を読む。cast の key が C1 の 5 つと違う場合、planner の actor かその service の block が整っていない場合も、cast が整っていないとする。planner の actor について読むのは、ほかの 3 つの役と同じく `service` と `model` だけである。planner の actor の service も、ほかの 3 つの役の actor の service と同じ決まりで見る。整っていない cast は、`candidate` であっても止まる(整っているかを、`active` かどうかより先に見る)。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。
+関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す割り当て(それぞれの 4 つの役の actor と、その actor の service)を読む。割り当ては、cast の名前 1 つか、役ごとの名指しの 1 つの文字列 `planner=<actor>,implementer=<actor>,reviewer-a=<actor>,reviewer-b=<actor>` のどちらかである(`<actor>` は actor の名前の形で、4 つの役の全部をこの順に 1 度ずつ書く。役の欠け・同じ役の 2 度・別の順・ほかの形は、記録と brief の行の形の違反である)。名指しは、cast の block `cast-<名前>` を足さずに、`active` の cast と同じ条件で通る: 名指した 4 つの actor の block が base に在り、その service の block が整っていて、implementer の service が C6 を満たす。base に無い actor と、C6 を満たさない implementer の service は赤になる(`binding-cast`)。名指した actor が名指す service の block が無いときや、block の形が違うときも、通さずに赤になる(止まらない)。名前の cast と名指しは、同じ 4 つの actor を指していても別の値として比べる(PR の中での値の変更は赤)。名指しの actor を、どの cast の block も名指さなくてよい(A2 は無い)。cast の key が C1 の 5 つと違う場合、planner の actor かその service の block が整っていない場合も、cast が整っていないとする。planner の actor について読むのは、ほかの 3 つの役と同じく `service` と `model` だけである。planner の actor の service も、ほかの 3 つの役の actor の service と同じ決まりで見る。整っていない cast は、`candidate` であっても止まる(整っているかを、`active` かどうかより先に見る)。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。
 
 ### 台帳の決まり
 

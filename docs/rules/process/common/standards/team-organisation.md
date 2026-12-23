@@ -92,9 +92,9 @@ owner が変えてよい値である。値を書くのはこの節だけで、�
 
 ### 担い手の割り当て
 
-- planner・implementer・reviewer-a・reviewer-b の 4 つの役をどの actor が担うかは、`bindings.yaml` の cast が持つ。owner と strategist は cast の外で、それぞれの役の block が持つ。この文書は、model・service の名前を書かない。
-- cast が覆う 4 つの役には、どの model も、cast の条件(slot の台帳の C 群と、`tools/gate/src/casts.ts` の cast の検査)を満たせば結べる。model を足すのは `bindings.yaml` に actor・service・cast を足す変更で、この文書は変えない。
-- 役ごとの配分は cast の選び方であり、役の責務を変えない。いまの cast は 1 つの役に担い手を 1 つだけ結ぶので、1 つの unit の途中で役の担い手を切り替えること(たとえば brief の最初の版と最後の review だけを別の担い手にすること)は表せない。表すには `bindings.yaml` の形を変える unit が要り、この文書の責務は変わらない。
+- planner・implementer・reviewer-a・reviewer-b の 4 つの役をどの actor が担うかは、`bindings.yaml` の cast の block か、unit ごとの役ごとの名指し(記録の `cast` と brief の行 `Cast:` に書く 1 つの文字列 `planner=<actor>,implementer=<actor>,reviewer-a=<actor>,reviewer-b=<actor>`。形と条件は [slot の台帳](../slot-ledger.md))が持つ。名指しは cast の block を足さず、`active` の cast と同じ条件を満たさなければ通らない。owner と strategist は cast の外で、それぞれの役の block が持つ。この文書は、model・service の名前を書かない。
+- cast が覆う 4 つの役には、どの model も、cast の条件(slot の台帳の C 群と、`tools/gate/src/casts.ts` の cast の検査)を満たせば結べる。model を足すのは `bindings.yaml` に actor・service を足す変更(cast の block を足すこともある)で、この文書は変えない。役ごとの名指しの検査は、`tools/gate/src/casts.ts` が持つ。
+- 役ごとの配分は cast の選び方であり、役の責務を変えない。cast も役ごとの名指しも、1 つの役に担い手を 1 つだけ結ぶので、1 つの unit の途中で役の担い手を切り替えること(たとえば brief の最初の版と最後の review だけを別の担い手にすること)は表せない。表すには `bindings.yaml` の形を変える unit が要り、この文書の責務は変わらない。
 - 変わりにくいもの(役、責務、受け渡し、独立)はこの文書が持ち、変わりやすいもの(誰が担うか、並行の数)は `bindings.yaml` とこの文書の「現在の値」が持つ。
 
 ## 検証方法

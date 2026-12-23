@@ -759,7 +759,7 @@ const SPLIT_STEPS = {
   'spec-tools-heavy': [VITEST('.heavy')],
 };
 
-/** A body is compared by its text, whitespace at its two ends aside; a command is [body, `if`, working directory, shell] and the steps of a job are in order. */
+/** A body is compared by its text, one line feed at its end aside; a command is [body, `if`, working directory, shell] and the steps of a job are in order. */
 const L = (...lines) => lines.join('\n');
 const split = (id) => [...SETUP.map((c) => [c, null, null, null]), ...SPLIT_STEPS[id].map(([c, wd]) => [c, null, wd ?? null, null])];
 /**

@@ -54,12 +54,12 @@ export const PR_LINE_LIMIT = 1800;
 
 type Edges = ReadonlyMap<string, readonly string[]>;
 
-/** The nodes that can reach themselves through one edge or more (the nodes of the edge map that are on a cycle). */
+/** The nodes that can reach themselves through one edge or more (the nodes of the edge map that are on a cycle). An edge may end at a node the map does not have. */
 const onCycle = (edges: Edges): Set<string> => {
   const found = new Set<string>();
-  for (const start of edges.keys()) {
+  for (const [start, firstSteps] of edges) {
     const seen = new Set<string>();
-    const stack = [...(edges.get(start) ?? [])];
+    const stack = [...firstSteps];
     for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
       if (seen.has(next)) continue;
       seen.add(next);
@@ -109,7 +109,7 @@ export const judgeWorkUnits = (table: WorkUnits, architecture: Architecture): Un
   const landings = new Map(unique.map((row) => [row.id, landingOf(byId, row)]));
   const roots = new Map(unique.map((row) => [row.id, rootOf(landings.get(row.id))]));
 
-  const depEdges: Edges = new Map(unique.map((row) => [row.id, row.deps.filter((d) => byId.has(d))]));
+  const depEdges: Edges = new Map(unique.map((row) => [row.id, row.deps]));
   const cyclic = onCycle(depEdges);
   for (const row of unique) if (cyclic.has(row.id)) add("unit-cycle", row.id, "this row is on a cycle of deps");
 

@@ -20,7 +20,7 @@ const go = async (argv: string[], wired: "wired" | "alone", rest: Partial<Option
 
 describe("tickets: the arguments", () => {
   it("prints the usage made from the table, and exits 2, for no command, an unknown command, or an unknown option", async () => {
-    for (const argv of [[], ["nothing"], ["check", "--stage", "0", "--nope"], ["sync", "--stage", "0", "--nope"]]) {
+    for (const argv of [[], ["nothing"], ["check", "--stage", "0", "--nope"], sync("--stage", "0", "--nope")]) {
       const r = await go(argv, "wired");
       expect(r.code, argv.join(" ")).toBe(2);
       expect(r.f.err).toEqual(usage);

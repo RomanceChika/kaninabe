@@ -776,7 +776,11 @@ function ciFindings(text) {
   const out = [];
   const bad = (what) => out.push(what);
   const list = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // the order of the keys of a mapping is not a meaning (the order of a list is)
+  const canon = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+  const same = (a, b) => canon(a) === canon(b);
+  // what a step reads: its name is a label and not a use of anything
+  const body = (st) => { const { name: _name, ...rest } = st; return JSON.stringify(rest); };
   const runs = (job) => (job?.steps ?? []).filter((s) => s.run !== undefined).map((s) => [s.run.trim(), s['working-directory'], s.shell]);
 
   // the events: push and pull_request as before (no path, branch or type filter that selects by the kind of change), and one nightly cron
@@ -789,6 +793,17 @@ function ciFindings(text) {
   const J = ci.jobs ?? {};
   const names = ['plan', 'checks', 'full', 'finish', ...GATED_JOBS];
   if (!same(Object.keys(J).sort(), [...names].sort())) bad(`the jobs are ${Object.keys(J)}`);
+  if (out.length > 0) return out;
+
+  // the keys of a job are closed: a name (it would be the name that a required check is matched by), a container, a runner of its own, a matrix,
+  // outputs that read the secrets, and so on are all out
+  const JOB_KEYS = ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps'];
+  for (const [id, job] of Object.entries(J)) {
+    const allowed = id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : JOB_KEYS;
+    const extra = Object.keys(job).filter((k) => !allowed.includes(k));
+    if (extra.length > 0) bad(`${id} has a key that a job of it does not have (${extra})`);
+    if (job['runs-on'] !== 'ubuntu-latest') bad(`${id} does not run on ubuntu-latest`);
+  }
   if (out.length > 0) return out;
 
   // no job and no step may be allowed to fail (a failure that does not fail the job is a pass), and nothing but plan holds a permission or an env
@@ -805,20 +820,31 @@ function ciFindings(text) {
       if (/^actions\/checkout@/.test(st.uses ?? '') && ('ref' in (st.with ?? {}) || 'repository' in (st.with ?? {}))) bad(`${id}: a checkout takes a ref or a repository`);
     }
   }
-  const readers = Object.entries(J).flatMap(([id, job]) => (job.steps ?? []).filter((st) => JSON.stringify(st).includes('SCAN_WORDS')).map((st) => [id, st.if]));
+  const readers = Object.entries(J).flatMap(([id, job]) => (job.steps ?? []).filter((st) => body(st).includes('SCAN_WORDS')).map((st) => [id, st.if]));
   if (!same(readers, [['secrets', "github.event_name != 'schedule'"], ['secrets', "github.event_name == 'push' && github.ref == 'refs/heads/dev'"]])) bad('the word list is read by a step other than the two (the scan, and the words mode on a push to dev), or by one that the night runs');
-  if (Object.values(J).some((job) => (job.steps ?? []).some((st) => /\bsecrets\b/i.test(JSON.stringify(st)) && !JSON.stringify(st).includes('SCAN_WORDS')))) bad('a step reads a secret that is not the word list');
+  if (Object.values(J).some((job) => (job.steps ?? []).some((st) => /\bsecrets\b/i.test(body(st)) && !body(st).includes('SCAN_WORDS')))) bad('a step reads a secret that is not the word list');
   // no defaults (a shell or a working directory that every command would take) at the top or at a job; a step that is a `uses` is one of two actions
   // with the inputs that it has now; the shell of a step is the one that is declared (plan's deciding step and the two steps of v3-tree: bash; none other)
   if ('defaults' in ci) bad('ci.yml has defaults at the top');
-  const CHECKOUT_WITH = [{ 'persist-credentials': 'false' }, { 'fetch-depth': '0', 'persist-credentials': 'false' }];
+  const CHECKOUT_WITH = { plain: { 'persist-credentials': 'false' }, deep: { 'fetch-depth': '0', 'persist-credentials': 'false' } };
+  // the actions of each job, in order and before its first command: plan and secrets take a checkout of the whole history alone, v3-tree that and setup-node, the parts and db
+  // and full a checkout and setup-node, checks and finish none
+  const USES = Object.fromEntries(Object.keys(J).map((id) => [id, ['plan', 'secrets'].includes(id) ? [['checkout', 'deep']] : id === 'v3-tree' ? [['checkout', 'deep'], ['setup-node', null]] : ['checks', 'finish'].includes(id) ? [] : [['checkout', 'plain'], ['setup-node', null]]]));
   for (const [id, job] of Object.entries(J)) {
     if ('defaults' in job) bad(`${id} has defaults`);
-    for (const st of job.steps ?? []) {
+    const steps = job.steps ?? [];
+    const lead = steps.slice(0, USES[id].length);
+    if (steps.some((st, i) => st.uses !== undefined && i >= USES[id].length)) bad(`${id}: an action is used after the place it has`);
+    for (const [i, [kind, w]] of USES[id].entries()) {
+      const st = lead[i] ?? {};
+      const re = kind === 'checkout' ? /^actions\/checkout@(v4|[0-9a-f]{40})$/ : /^actions\/setup-node@(v4|[0-9a-f]{40})$/;
+      if (!re.test(st.uses ?? '')) bad(`${id}: step ${i + 1} is not ${kind}`);
+      else if (kind === 'checkout' && !same(st.with, CHECKOUT_WITH[w])) bad(`${id}: a checkout takes inputs other than the ones it has`);
+      else if (kind === 'setup-node' && !same(st.with, { 'node-version-file': '.nvmrc' })) bad(`${id}: setup-node takes inputs other than the version file`);
+    }
+    for (const st of steps) {
       if (st.uses === undefined) continue;
-      if (/^actions\/checkout@(v4|[0-9a-f]{40})$/.test(st.uses)) { if (!CHECKOUT_WITH.some((w) => same(st.with, w))) bad(`${id}: a checkout takes inputs other than the two it has`); }
-      else if (/^actions\/setup-node@(v4|[0-9a-f]{40})$/.test(st.uses)) { if (!same(st.with, { 'node-version-file': '.nvmrc' })) bad(`${id}: setup-node takes inputs other than the version file`); }
-      else bad(`${id}: a step uses an action that is not checkout or setup-node (${st.uses})`);
+      if (!/^actions\/(checkout|setup-node)@/.test(st.uses)) bad(`${id}: a step uses an action that is not checkout or setup-node (${st.uses})`);
       if (Object.keys(st).some((k) => !['uses', 'with', 'name'].includes(k))) bad(`${id}: a step that uses an action has a key other than uses, with and name`);
     }
   }
@@ -991,6 +1017,13 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the frozen-tree step of v3-tree loses its bash (pipefail)': (t) => t.replace('        env:\n          BASE_REF: ${{ github.base_ref }}\n        shell: bash\n', '        env:\n          BASE_REF: ${{ github.base_ref }}\n'),
     'a checkout keeps the credentials': (t) => t.replace('      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false', '      - uses: actions/checkout@v4\n        with:\n          persist-credentials: true'),
     'the fork flag is fixed to true': (t) => t.replace('          IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}', '          IS_FORK: "true"'),
+    'a job is given a name (the name of a required check is a name of a job)': (t) => t.replace('  framework:\n    needs: plan\n', '  framework:\n    name: checks\n    needs: plan\n').replace('  checks:\n    needs:', '  checks:\n    name: gathered\n    needs:'),
+    'a job runs in a container': (t) => t.replace('  unit:\n    needs: plan\n', '  unit:\n    container: evil/x\n    needs: plan\n'),
+    'a job runs on a runner of its own': (t) => t.replace('  unit:\n    needs: plan\n    if: github.event_name != \'schedule\' || needs.plan.outputs.run == \'true\'\n    runs-on: ubuntu-latest', '  unit:\n    needs: plan\n    if: github.event_name != \'schedule\' || needs.plan.outputs.run == \'true\'\n    runs-on: self-hosted'),
+    'a job gives outputs that read every secret': (t) => t.replace('  bin:\n    needs: plan\n', '  bin:\n    outputs:\n      x: ${{ toJSON(secrets) }}\n    needs: plan\n'),
+    'a job takes a matrix': (t) => t.replace('  checks:\n    needs:', '  checks:\n    strategy:\n      matrix:\n        x: [1]\n    needs:'),
+    'setup-node is dropped from a part': (t) => t.replace(/(  bin:[\s\S]*?)      - uses: actions\/setup-node@v4\n        with:\n          node-version-file: .nvmrc\n/, '$1'),
+    'a second checkout comes before the unit tests': (t) => t.replace('      - run: npm run test:unit\n', '      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n      - run: npm run test:unit\n'),
     'a step uses an unknown action': (t) => t.replace('      - run: npm run check:fence', '      - uses: evil/x@main\n      - run: npm run check:fence'),
     'a step reads the secrets by an index': (t) => t.replace('      - run: npm run check:fence', "      - run: npm run check:fence\n        env:\n          X: ${{ secrets['SCAN_WORDS'] }}"),
     'a step reads every secret': (t) => t.replace('      - run: npm run check:fence', '      - run: npm run check:fence\n        env:\n          X: ${{ toJSON(secrets) }}'),

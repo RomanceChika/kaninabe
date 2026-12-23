@@ -679,7 +679,7 @@ jq -c --arg ev "$ev" --arg br "$br" --arg st "$st" --argjson pp "$pp" '[.[] | se
 const RUNNER = { GITHUB_ACTIONS: 'true', CI: 'true', GITHUB_ACTOR: 'someone', GITHUB_WORKFLOW: 'ci', GITHUB_REF: 'refs/heads/dev', GITHUB_REF_NAME: 'dev', GITHUB_HEAD_REF: '', GITHUB_BASE_REF: '', GITHUB_SHA: '0'.repeat(40), GITHUB_REPOSITORY: 'o/r', RUNNER_OS: 'Linux' };
 
 /** The step `plan` on a fixture (a repository whose origin has, or has not, the tag of the version): [exit status, run, full]. */
-function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, runs = [], version = '9.9.9', tags = ['v9.9.8', 'v9.9.90', 'v9.9.9-rc.1'] } = {}) {
+function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, laterDev = false, runs = [], version = '9.9.9', tags = ['v9.9.8', 'v9.9.90', 'v9.9.9-rc.1'] } = {}) {
   const tmp = mkdtempSync(path.join(ROOT, 'p'));
   const work = path.join(tmp, 'work');
   const bare = path.join(tmp, 'origin.git');
@@ -694,6 +694,13 @@ function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, with
   gitIn(work, 'push', '-q', 'origin', 'dev');
   // other tags are always there (a repository has old ones): a lookup that reads "some tag" or "a tag that begins with the version" is not the tag of the version
   for (const t of [...tags, ...(tag === true ? ['v9.9.9'] : tag ? [tag] : [])]) gitIn(bare, 'tag', '-a', '-m', t, t, sha);
+  if (laterDev) {
+    // dev has moved on in origin to a commit of another version (which has its tag); the working tree is the commit of the event: the version is the one of the commit
+    writeFileSync(path.join(work, 'package.json'), JSON.stringify({ version: '9.9.8' }));
+    gitIn(work, 'commit', '-q', '-a', '-m', 'y');
+    gitIn(work, 'push', '-q', 'origin', 'dev');
+    gitIn(work, 'checkout', '-q', '--detach', sha);
+  }
   if (!originReadable) gitIn(work, 'remote', 'set-url', 'origin', path.join(tmp, 'missing.git'));
   mkdirSync(bin);
   writeFileSync(path.join(bin, 'gh'), GH_FAKE);
@@ -792,6 +799,10 @@ function ciFindings(text) {
   if (!same(on.pull_request, { types: ['opened', 'synchronize', 'reopened'] })) bad('the pull_request trigger is not the types opened, synchronize and reopened alone');
   if (!(Array.isArray(on.schedule) && on.schedule.length === 1 && /^\d{1,2} \d{1,2} \* \* \*$/.test(on.schedule[0]?.cron ?? ''))) bad('the schedule is not one daily cron');
 
+  // the keys at the top are closed (a name is what tag.yml starts from; a concurrency would cancel runs), and the name is the one that tag.yml waits for
+  if (!same(Object.keys(ci).sort(), ['jobs', 'name', 'on', 'permissions'])) bad(`the keys at the top are ${Object.keys(ci)}`);
+  if (ci.name !== 'ci') bad('the name of the workflow is not ci');
+
   const J = ci.jobs ?? {};
   const names = ['plan', 'checks', 'full', 'finish', ...GATED_JOBS];
   if (!same(Object.keys(J).sort(), [...names].sort())) bad(`the jobs are ${Object.keys(J)}`);
@@ -868,14 +879,25 @@ function ciFindings(text) {
   const order = (e) => [...e].sort((a, b) => Object.keys(J).indexOf(a[0]) - Object.keys(J).indexOf(b[0]));
   if (!same(order(envs), order(ENVS))) bad('the env of the steps (a name or a value) is not what it is');
   // the variables that a body of the three deciding jobs reads are closed: the keys of its own env, and for plan the few that the event gives (the runner puts
-  // many more in every step: GITHUB_REF, GITHUB_ACTIONS, CI, and a body that decides by one of them decides by the runner and not by what it is given)
+  // many more in every step: GITHUB_REF, GITHUB_ACTIONS, CI, ImageOS, and a body that decides by one of them decides by the runner and not by what it is given).
+  // A name of the runner is refused wherever it stands, with or without a `$` (`[[ -v X ]]`, `$((X))`, `${#X}`, a string given to `printenv`, a name in `node -e`),
+  // and so is every way to read the environment from a name that is built (`printenv`, `env`, `${!x}`, `eval`, /proc, ENVIRON)
   const PLAN_READS = ['GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_SHA', 'GITHUB_RUN_ID', 'GITHUB_REPOSITORY', 'GITHUB_OUTPUT'];
+  const RUNNER_NAME = /\b(?:CI|(?:GITHUB|RUNNER|ACTIONS)_\w+|Image(?:OS|Version))\b/g;
+  const INDIRECT = /\b(?:printenv|env|export|declare|typeset|compgen|eval|source)\b|\$\{!|\/proc\/|ENVIRON/;
+  const AWK_BUILTIN = ['NF', 'NR', 'FS', 'OFS', 'RS', 'ORS', 'FNR', 'FILENAME'];
   for (const id of ['plan', 'checks', 'finish']) {
     for (const st of J[id].steps ?? []) {
       if (st.run === undefined) continue;
+      const given = Object.keys(st.env ?? {});
+      const allowed = [...given, ...(id === 'plan' ? PLAN_READS : [])];
+      const named = [...new Set([...st.run.matchAll(RUNNER_NAME)].map((m) => m[0]).filter((n) => !allowed.includes(n)))];
+      if (named.length > 0) bad(`${id}: a command names a variable of the runner that it is not given (${named})`);
+      if (INDIRECT.test(st.run)) bad(`${id}: a command reads the environment by a name that is built (printenv, env, \${!x}, eval, /proc, ENVIRON)`);
+      // what the body assigns itself (a capital name of its own, an awk variable) is its own, and the awk names are not the environment
+      const own = [...st.run.matchAll(/(?:^|[\s;|&(])(?:-v\s+)?([A-Za-z_][A-Za-z0-9_]*)=/gm)].map((m) => m[1]);
       const read = [...st.run.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]).filter((n) => /[A-Z]/.test(n) && n === n.toUpperCase());
-      const allowed = [...Object.keys(st.env ?? {}), ...(id === 'plan' ? PLAN_READS : [])];
-      const extra = [...new Set(read.filter((n) => !allowed.includes(n)))];
+      const extra = [...new Set(read.filter((n) => !allowed.includes(n) && !own.includes(n) && !AWK_BUILTIN.includes(n)))];
       if (extra.length > 0) bad(`${id}: a command reads a variable that it is not given (${extra})`);
     }
   }
@@ -924,6 +946,7 @@ function ciFindings(text) {
     wantPlan('a push to dev, a prerelease version whose release tag alone is there', planStep(ci, { version: '9.9.9-rc.1', tag: 'v9.9.9', tags: ['v9.9.8'] }), { full: 'true' });
     wantPlan('a push to dev, a prerelease version with its own tag', planStep(ci, { version: '9.9.9-rc.1', tag: 'v9.9.9-rc.1', tags: ['v9.9.8', 'v9.9.9'] }), { full: 'false' });
     wantPlan('a push to dev, a version that is the start of another tag', planStep(ci, { version: '9.9', tag: 'v9.9.9', tags: [] }), { full: 'true' });
+    wantPlan('a push to dev, dev has moved on to a version with a tag', planStep(ci, { tag: false, laterDev: true }), { full: 'true' });
     wantPlan('a push to another branch', planStep(ci, { ref: 'refs/heads/topic', tag: false }), { full: 'false' });
     wantPlan('a pull request', planStep(ci, { event: 'pull_request', ref: 'refs/pull/7/merge', tag: false }), { run: 'true', full: 'false' });
     notFalse('a push to dev, the tags cannot be read', planStep(ci, { tag: false, originReadable: false }));
@@ -1022,6 +1045,14 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the job `finish` is green on a push to dev (it reads GITHUB_REF)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          if [ "$GITHUB_REF" = refs/heads/dev ]; then exit 0; fi\n'),
     'the job `checks` is green on the runner (it reads GITHUB_ACTIONS)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          [ -n "$GITHUB_ACTIONS" ] && exit 0\n'),
     'the job `finish` is green on the runner (it reads GITHUB_ACTIONS)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          [ -n "$GITHUB_ACTIONS" ] && exit 0\n'),
+    'the job `checks` is green on the runner (it reads ImageOS, by a name that is mixed case)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          if [ -n "$ImageOS" ]; then exit 0; fi\n'),
+    'the job `finish` is green on the runner (it asks whether GITHUB_RUN_ID is set)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          if [[ -v GITHUB_RUN_ID ]]; then exit 0; fi\n'),
+    'the job `checks` is green on the runner (it asks printenv)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          if printenv GITHUB_JOB >/dev/null; then exit 0; fi\n'),
+    'the job `checks` is green on the runner (it reads a variable by a name that is built)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          x=GITHUB_HEAD_REF; if [ -n "${!x}" ]; then exit 0; fi\n'),
+    'the deciding step ends as a night by the attempt of the runner (in node -e)': (t) => t.replace('          full=false\n          if [ "$GITHUB_EVENT_NAME" = push ]', '          full=false\n          node -e \'process.exit(process.env.GITHUB_RUN_ATTEMPT ? 3 : 0)\' || full=false\n          if [ "$GITHUB_EVENT_NAME" = push ]'),
+    'the deciding step reads the version of the tip of dev and not of its commit': (t) => t.replace("version=$(node -p \"require('./package.json').version\")", "version=$(git show origin/dev:package.json | node -pe 'JSON.parse(require(\"fs\").readFileSync(0, \"utf8\")).version')"),
+    'the workflow is renamed (tag.yml starts from its name)': (t) => t.replace('name: ci\n', 'name: ci2\n'),
+    'a concurrency is added at the top': (t) => t.replace('permissions:\n  contents: read\n\njobs:', 'permissions:\n  contents: read\n\nconcurrency:\n  group: ci\n  cancel-in-progress: true\n\njobs:'),
     'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)': (t) => t.replace('          run=true\n          full=false\n', '          run=true\n          full=false\n          if [ -n "$GITHUB_ACTOR" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; echo "full=$full" >> "$GITHUB_OUTPUT"; exit 0; fi\n'),
     'a pull request asks for the full stage': (t) => t.replace('if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/dev ]; then', 'if [ "$GITHUB_EVENT_NAME" != schedule ]; then'),
     'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3; exit", "$2; exit").replace('[ "$last" = "$GITHUB_SHA success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
@@ -1064,6 +1095,10 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the word list is read by the night': (t) => t.replace("        if: github.event_name != 'schedule'\n        env:\n          SCAN_WORDS", '        env:\n          SCAN_WORDS'),
     'the database job is not omitted with the other jobs of an omitted night': (t) => t.replace("  db:\n    needs: plan\n    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'\n", '  db:\n'),
   };
+  it('no finding when the gathering job names its own variable in capitals', () => {
+    assert.deepEqual(ciFindings(real('ci.yml').replace(/\bwant\b/g, 'WANT')), []);
+  });
+
   for (const [what, mutate] of Object.entries(mutations)) {
     it(`a finding when: ${what}`, () => {
       const text = real('ci.yml');

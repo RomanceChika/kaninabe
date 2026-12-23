@@ -16,7 +16,7 @@ import { describe, it } from 'node:test';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { readWorkflow } from '../../scripts/check-workflows.mjs';
 import { GIT_ENV, gitIn, repoRoot } from './harness.mjs';
 
@@ -817,6 +817,8 @@ const ALLOWED_STEPS = {
   full: [
     ["npm ci", null, null, null],
     ["npm --prefix legacy/spec-tools ci", null, null, null],
+    ["npm --prefix docs ci", null, null, null],
+    ["npm --prefix tools ci", null, null, null],
     ["npm run build:framework", null, null, null],
     ["npm run deps:check -- --complete", null, null, null],
   ],
@@ -871,7 +873,7 @@ const ALLOWED_STEPS = {
 /** The keys that a job may have, by job (the deciding job alone holds a permission and outputs), and the keys of a step that runs and of a step that uses an action. */
 const ALLOWED_JOB_KEYS = Object.fromEntries(['plan', 'checks', 'full', 'finish', ...GATED_JOBS].map((id) => [id, id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps']]));
 /** The minutes a job may take, by job (a value that is shorter cuts a check that is running, a missing one is six hours, an expression is not a value). */
-const ALLOWED_TIMEOUTS = { plan: '10', secrets: '15', 'v3-tree': '15', checks: '5', finish: '5', full: '45', db: '45', ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, '45'])) };
+const ALLOWED_TIMEOUTS = { plan: '10', secrets: '30', 'v3-tree': '15', checks: '5', finish: '5', full: '45', db: '45', ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, '45'])) };
 /**
  * The action of each `uses` step as the whole text of its value, by job: the tag of the major version, or the commit that it was pinned to. A pin that is
  * moved (to a tag, or to an other commit) is a change of this table in the same pull request, the way a change of the text of a command is.
@@ -1086,6 +1088,19 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   } catch (e) { bad(`a gathering job is not run: ${e.message}`); }
   return out;
 }
+
+describe('ci.yml: `full` installs the dependencies of every tracked lockfile (the audit marks a lockfile without node_modules as not done, and `--complete` reads that as red)', () => {
+  it('every tracked package-lock.json has an install in the full job', () => {
+    const locks = execFileSync('git', ['ls-files', '--', 'package-lock.json', '**/package-lock.json'], { cwd: repoRoot, encoding: 'utf8' }).split('\n').filter(Boolean);
+    assert.ok(locks.length > 0, 'no tracked lockfile was found');
+    const installs = ALLOWED_STEPS.full.map(([body]) => body);
+    for (const lock of locks) {
+      const dir = path.dirname(lock);
+      const want = dir === '.' ? 'npm ci' : `npm --prefix ${dir} ci`;
+      assert.ok(installs.includes(want), `${lock} has no \`${want}\` in full`);
+    }
+  });
+});
 
 describe('ci.yml: the stages are in parallel, a night and a version without a tag run the full stage, and a failed stage is never read as a pass', () => {
   it('the real ci.yml has no finding (events, the split of the former checks job, the conditions, and the behaviour of the three deciding steps run in bash)', () => {

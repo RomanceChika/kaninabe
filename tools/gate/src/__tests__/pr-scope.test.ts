@@ -453,12 +453,19 @@ const otherKindCases: readonly Case[] = [
     red: ["wiring-step-row"],
   },
   {
-    name: "a wiring PR may not touch the freeze allowlist (it is in architecture.json) or any other path",
+    name: "a wiring PR may touch no other path: not the node, another unit's brief or record, or the registry directory itself",
     given: input({ kind: "wiring", unit: "W-1", paths: ["compiler/cli/src/node/a.ts", "tools/gate/src/a.ts", "docs/handoffs/W-2.md", "records/W-2.json", "compiler/cli/src/registry"] }),
     expected: [
       "wiring-path compiler/cli/src/node/a.ts", "wiring-path tools/gate/src/a.ts", "wiring-path docs/handoffs/W-2.md", "wiring-path records/W-2.json",
       "wiring-path compiler/cli/src/registry",
     ],
+    red: ["wiring-path"],
+  },
+  {
+    name: "a rider does not widen a wiring PR: a path of the rider is still red",
+    given: input({ kind: "wiring", place: "tools/gate", unit: "S0-2c", paths: ["tools/gate/src/a.ts"], reviewerLines: 2 }),
+    ...withRider("S0-2c", "tools/gate", ["tools/gate/**"]),
+    expected: ["wiring-path tools/gate/src/a.ts"],
     red: ["wiring-path"],
   },
   {

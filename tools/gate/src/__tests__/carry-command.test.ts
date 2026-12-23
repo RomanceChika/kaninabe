@@ -11,7 +11,9 @@ const run = (files: Record<string, string>): { code: number; out: string[] } => 
 
 describe("gate carry through main (brief GT-1)", () => {
   it("is green on a PR of another kind, whatever the list of the base is", () => {
-    expect(run({ ...baseFiles(), "in.json": JSON.stringify({ ...BASE, kind: "stopper" }) })).toEqual({ code: 0, out: ["gate carry: green"] });
+    const input = JSON.stringify({ ...BASE, kind: "stopper" });
+    expect(run({ ...baseFiles(), "in.json": input })).toEqual({ code: 0, out: ["gate carry: green"] });
+    expect(run({ ...baseFiles(), "in.json": input, "tools/gate/src/carry/moves.json": "{" })).toEqual({ code: 0, out: ["gate carry: green"] });
   });
 
   it("could not run on a carry PR whose input has no carry facts", () => {

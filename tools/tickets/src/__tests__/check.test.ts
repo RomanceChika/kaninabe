@@ -10,7 +10,7 @@ const run = async (rows: ReturnType<typeof unit>[], listing: Listing, stage = 0)
 };
 
 describe("tickets check: a row that is looked at has exactly one issue", () => {
-  it("is green when each row has one issue, and the issue of a brief-less row counts the same", async () => {
+  it("is green when each row has one issue", async () => {
     const r = await run([unit("A"), unit("B")], listed(issue(1, "open", "unit:A"), issue(2, "open", "unit:B")));
     expect(r.code).toBe(0);
     expect(r.out.filter((l) => l.startsWith("issue-"))).toEqual([]);
@@ -23,8 +23,8 @@ describe("tickets check: a row that is looked at has exactly one issue", () => {
     expect(red.out.filter((l) => l.startsWith("issue-"))).toHaveLength(1);
   });
 
-  it("looks for the label unit: and nothing else (an issue with only a module: label, or a title that names the unit, is no issue of the row)", async () => {
-    const r = await run([unit("A")], listed(issue(1, "open", "module:tools/x")));
+  it("looks for the label unit:A and nothing else (an issue with only a module: label, or a label that only looks like it, is no issue of the row)", async () => {
+    const r = await run([unit("A")], listed(issue(1, "open", "module:tools/x"), issue(2, "open", "A", "units:A", "unit-A")));
     expect(r.code).toBe(1);
     expect(r.out).toContain("issue-missing A: no issue with the label unit:A");
   });
@@ -48,6 +48,13 @@ describe("tickets check: a row that is looked at has exactly one issue", () => {
     expect(red.code).toBe(1);
     expect(red.out).toContain("issue-orphan Z: #9 has no row in the table");
     expect((await run([unit("A"), unit("Z", { host: "A" })], listed(issue(1, "open", "unit:A"), issue(9, "closed", "unit:Z")))).code).toBe(0);
+  });
+
+  it("does not call an issue an orphan when its unit has a row of the product or a row after the stage", async () => {
+    const rows = [unit("A"), unit("P", { place: "the product" }), unit("L", { stage: 1 })];
+    const r = await run(rows, listed(issue(1, "open", "unit:A"), issue(2, "open", "unit:P"), issue(3, "closed", "unit:L")));
+    expect(r.code).toBe(0);
+    expect(r.out.filter((l) => l.startsWith("issue-"))).toEqual([]);
   });
 
   it("does not look at a row with a host, a row of the product, or a row after the stage", async () => {

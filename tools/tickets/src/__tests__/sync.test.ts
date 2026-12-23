@@ -15,6 +15,12 @@ const run = async (rows: Row[], briefs: string[], rest: Partial<Options> = {}, m
 const FORBIDDEN = "FORBIDDEN-WORD-X";
 const match = (text: string): "pass" | "match" => (text.includes(FORBIDDEN) ? "match" : "pass");
 
+/** The lines of the output that name a unit by its id as a word. */
+const naming = (out: readonly string[], id: string): string[] => out.filter((line) => new RegExp(`(^|[ :])${id}([ :#]|$)`).test(line));
+
+/** A brief of B that matches the scan only in the title, or only in the body. */
+const BRIEFS: Record<"title" | "body", string> = { title: `# Brief B: ${FORBIDDEN}\n`, body: `# Brief B: ok\n\n## 1. Goal\n\n${FORBIDDEN}\n` };
+
 describe("tickets sync: which rows get an issue", () => {
   it("plans one creation for each row at or before the stage, and sends nothing in a dry run", async () => {
     const r = await run([unit("A"), unit("B")], ["A", "B"]);
@@ -104,6 +110,17 @@ describe("tickets sync: the issues that are already there", () => {
     expect(await sync(second.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(0);
     expect(second.created).toEqual([]);
     expect(second.updated.map((u) => u.number)).toEqual([1, 2]);
+    expect(second.updated.map((u) => u.draft)).toEqual(first.created);
+  });
+
+  it("sends the same title, body, labels and milestone for an update as for a creation of the same row", async () => {
+    const row = unit("A", { stage: 1, place: "p + q", deps: ["X"] });
+    const created = await run([row], ["A"], {}, "send", 1);
+    const updated = await run([row], ["A"], { listing: listed(issue(7, "open", "unit:A")) }, "send", 1);
+    expect(updated.f.updated[0]?.draft).toMatchObject({ title: "A: the sentence of A", labels: ["unit:A", "module:p", "module:q"], milestone: "stage 1" });
+    expect(updated.f.updated[0]?.draft.body).toContain("Depends-on: X");
+    expect(updated.f.updated[0]?.draft.body).toContain("## Done when");
+    expect(updated.f.updated[0]?.draft).toEqual(created.f.created[0]);
   });
 
   it("goes on with the other rows after a row that is red", async () => {
@@ -136,6 +153,32 @@ describe("tickets sync: the scan of words", () => {
     expect(f.err.join("\n")).not.toContain(FORBIDDEN);
   });
 
+  it.each([{ where: "title" as const }, { where: "body" as const }])("names only the id of a row that matches in the $where, in the send mode and in the dry run, and no line plans or sends it", async ({ where }) => {
+    for (const mode of ["send", "dry-run"] as const) {
+      const f = fake({ files: { ...treeOf(rows, ["A", "C"]), [briefFile("B")]: BRIEFS[where] }, scan: match });
+      expect(await sync(f.ports, { stage: 0, mode, source: SOURCE }), mode).toBe(2);
+      expect(naming(f.out, "B"), mode).toEqual(["scan-match B"]);
+      expect(f.out.join("\n")).not.toContain(FORBIDDEN);
+    }
+  });
+
+  it("sends no update for a row with one open issue that matches the scan, and the others go on (exit 2)", async () => {
+    const files = { ...treeOf(rows, ["A", "C"]), [briefFile("B")]: BRIEFS.body };
+    const f = fake({ files, scan: match, listing: listed(issue(5, "open", "unit:B"), issue(6, "open", "unit:A")) });
+    expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(2);
+    expect(f.updated.map((u) => u.number)).toEqual([6]);
+    expect(f.created.map((d) => d.labels[0])).toEqual(["unit:C"]);
+    expect(naming(f.out, "B")).toEqual(["scan-match B"]);
+  });
+
+  it("sends no update for a row with one open issue when the scan fails, and the others go on (exit 2)", async () => {
+    const f = fake({ files: treeOf(rows, ["A", "B", "C"]), scan: (text) => (text.includes("sentence of B") ? "failed" : "pass"), listing: listed(issue(5, "open", "unit:B")) });
+    expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(2);
+    expect(f.updated).toEqual([]);
+    expect(f.created.map((d) => d.labels[0])).toEqual(["unit:A", "unit:C"]);
+    expect(naming(f.out, "B")).toEqual(["scan-failed B"]);
+  });
+
   it("is green (and sends) for the same rows when nothing matches", async () => {
     const r = await run(rows, ["A", "B", "C"], { scan: match }, "send");
     expect(r.code).toBe(0);
@@ -143,7 +186,7 @@ describe("tickets sync: the scan of words", () => {
   });
 
   it("does not turn a failed scan into a pass: nothing is sent for that row, the others go on, and it exits 2", async () => {
-    const f = fake({ files: treeOf(rows, ["A", "B", "C"]), scan: (text) => (text.includes("sentence of B") ? ("failed" as never) : "pass") });
+    const f = fake({ files: treeOf(rows, ["A", "B", "C"]), scan: (text) => (text.includes("sentence of B") ? "failed" : "pass") });
     expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(2);
     expect(f.created.map((d) => d.labels[0])).toEqual(["unit:A", "unit:C"]);
     expect(f.out).toContain("scan-failed B");
@@ -155,6 +198,15 @@ describe("tickets sync: the scan of words", () => {
     expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(2);
     expect(f.out.some((l) => l.startsWith("issue-duplicate A"))).toBe(true);
     expect(f.out).toContain("scan-match B");
+  });
+
+  it("exits 2 when a row matches the scan and a later row has two issues (the other order)", async () => {
+    const files = { ...treeOf(rows, ["B", "C"]), [briefFile("A")]: `# Brief A: ${FORBIDDEN}\n` };
+    const f = fake({ files, scan: match, listing: listed(issue(1, "open", "unit:B"), issue(2, "open", "unit:B")) });
+    expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(2);
+    expect(f.out).toContain("scan-match A");
+    expect(f.out.some((l) => l.startsWith("issue-duplicate B"))).toBe(true);
+    expect(f.created.map((d) => d.labels[0])).toEqual(["unit:C"]);
   });
 });
 
@@ -172,7 +224,16 @@ describe("tickets sync: what stops the run (2)", () => {
     expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(2);
     expect(f.out).toContain("brief-unreadable A");
     expect(f.created.map((d) => d.labels[0])).toEqual(["unit:B"]);
-    expect(f.out.join("\n")).not.toContain("(brief なし)");
+    expect(f.created.map((d) => d.body).join("\n")).not.toContain("(brief なし)");
+  });
+
+  it("exits 2 for a brief that cannot be read in a dry run too, and plans nothing for that row", async () => {
+    const files = { ...treeOf([unit("A"), unit("B")], ["B"]), [briefFile("A")]: "unreadable" as const };
+    const f = fake({ files });
+    expect(await sync(f.ports, { stage: 0, mode: "dry-run", source: SOURCE })).toBe(2);
+    expect(f.out).toContain("brief-unreadable A");
+    expect(f.out.some((l) => l.startsWith("plan create A"))).toBe(false);
+    expect(f.out.some((l) => l.startsWith("plan create B"))).toBe(true);
   });
 
   it("reads a brief that is not there as a row without a brief (green)", async () => {

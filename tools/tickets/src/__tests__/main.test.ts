@@ -20,17 +20,26 @@ const go = async (argv: string[], wired: "wired" | "alone", rest: Partial<Option
 
 describe("tickets: the arguments", () => {
   it("prints the usage made from the table, and exits 2, for no command, an unknown command, or an unknown option", async () => {
-    for (const argv of [[], ["nothing"], ["check", "--stage", "0", "--nope"], ["check", "--stage"]]) {
+    for (const argv of [[], ["nothing"], ["check", "--stage", "0", "--nope"], ["sync", "--stage", "0", "--nope"]]) {
       const r = await go(argv, "wired");
       expect(r.code, argv.join(" ")).toBe(2);
       expect(r.f.err).toEqual(usage);
     }
   });
 
-  it.each(wrongCounts(commands))("answers %s with the usage", async (_name, argv) => {
+  it.each(wrongCounts(commands))("answers %s with a line that names --stage (it is not given), and the usage", async (_name, argv) => {
     const r = await go(argv, "wired");
     expect(r.code).toBe(2);
-    expect(r.f.err).toEqual(usage);
+    expect(r.f.err[0]).toContain("--stage");
+    expect(r.f.err.slice(1)).toEqual(usage);
+  });
+
+  it.each([{ command: "check" }, { command: "sync" }])("names --stage and prints the usage for $command with --stage as the last word (no value)", async ({ command }) => {
+    const r = await go([command, "--stage"], "wired");
+    expect(r.code).toBe(2);
+    expect(r.f.err[0]).toContain("--stage");
+    expect(r.f.err.slice(1)).toEqual(usage);
+    expect(r.f.out).toEqual([]);
   });
 
   it.each([{ command: "check" }, { command: "sync" }])("exits 2 for $command without --stage, names --stage, and prints the usage", async ({ command }) => {
@@ -86,7 +95,7 @@ describe("tickets sync from the command line (no issues, no scan given)", () => 
   it("plans only, says what it does not read, and sends nothing", async () => {
     const r = await go(sync("--stage", "0"), "alone");
     expect(r.code).toBe(0);
-    expect(r.f.out[0]).toContain("dry-run:");
+    expect(r.f.out[0]).toBe("dry-run: the issues already there and the scan of words are not read (no way to read them is given); every row is planned as a creation");
     expect(r.f.out).toContain("plan create A title: A: the sentence of A");
     expect(r.f.out).toContain("対象外(後の stage) 1");
     expect(r.f.created).toEqual([]);
@@ -97,6 +106,16 @@ describe("tickets sync from the command line (no issues, no scan given)", () => 
   it("plans more rows for a larger --stage", async () => {
     const r = await go(sync("--stage", "1"), "alone");
     expect(r.f.out.filter((l) => l.startsWith("plan create"))).toHaveLength(2);
+  });
+
+  it.each([{ given: "issues" as const }, { given: "scan" as const }])("does not send with only the $given given, exits 2, and creates and updates nothing", async ({ given }) => {
+    const f = fake({ files: treeOf(rows, ["A", "L"]), listing: listed(issue(4, "open", "unit:A")) });
+    const wired = given === "issues" ? { issues: f.ports.issues } : { scan: f.ports.scan };
+    const env: Env = { files: f.ports.files, ...wired, out: f.ports.out, err: f.ports.err };
+    expect(await main(sync("--stage", "0", "--send"), env)).toBe(2);
+    expect(f.err.join("\n")).toContain("not implemented");
+    expect(f.created).toEqual([]);
+    expect(f.updated).toEqual([]);
   });
 
   it("says it is not implemented for the mode that sends, exits 2, and reads and sends nothing", async () => {

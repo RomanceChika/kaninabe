@@ -26,7 +26,13 @@ describe("the files under a folder", () => {
     expect(files.read("folder.md")).toEqual({ status: "failed" });
   });
 
-  it("calls a path through a file absent too (a folder that is not there)", () => {
+  it("calls a path through a folder that is not there absent", () => {
     expect(filesUnder(folder()).read("no/such/file.md")).toEqual({ status: "missing" });
+  });
+
+  it("does not call a path through a file absent: the file is there, and it cannot be read as a folder", () => {
+    const dir = folder();
+    writeFileSync(path.join(dir, "a.md"), "text\n");
+    expect(filesUnder(dir).read("a.md/b.md")).toEqual({ status: "failed" });
   });
 });

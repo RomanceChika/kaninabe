@@ -137,6 +137,41 @@ describe("a list that breaks the form is never a pass", () => {
   });
 });
 
+describe("an id is made of letters, digits, - and _ and of nothing else", () => {
+  const good = "case-a\ncase-b\ncase-c\n";
+  // Every ASCII character that is neither a letter, a digit, - nor _ (a newline ends the line instead of being in it).
+  const others = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)).filter((c) => !/[A-Za-z0-9_\n-]/.test(c));
+  const shapes = [(c: string) => `a${c}b`, (c: string) => `${c}a`, (c: string) => `a${c}`, (c: string) => c];
+
+  it("has 63 characters to try, among them . : / and tab", () => {
+    expect(others).toHaveLength(128 - 64 - 1);
+    expect(others).toEqual(expect.arrayContaining([".", ":", "/", "\t", " ", "\u007f", "\u0000"]));
+  });
+
+  it.each(["required", "generated"] as const)("is red for an id with such a character, in any place of the id, in the %s list", (side) => {
+    const folder = temporary();
+    for (const c of others) {
+      for (const shape of shapes) {
+        const bad = write(folder, "bad.txt", `case-a\n${shape(c)}\n`);
+        const files = side === "required" ? [bad, write(folder, "good.txt", good)] : [write(folder, "good.txt", good), bad];
+        expect(run(...files), JSON.stringify(shape(c))).toEqual({ code: 2, out: "", err: `coverage: ${side} list line 2: not an id\n` });
+      }
+    }
+  });
+
+  it("is red for such an id even when the other list has the same id", () => {
+    const folder = temporary();
+    for (const id of ["case.a", "case:a", "case/a", "case\ta", "case,a", "case;a", "case=a", "case+a", "case@a", "case*a"]) {
+      const same = write(folder, "same.txt", `${id}\n`);
+      expect(run(same, same), JSON.stringify(id)).toEqual({
+        code: 2,
+        out: "",
+        err: "coverage: required list line 1: not an id\ncoverage: generated list line 1: not an id\n",
+      });
+    }
+  });
+});
+
 describe("the arguments", () => {
   it.each([[[]], [["one"]], [["one", "two", "three"]]])("print the usage, and exit 2, for %j", (argv) => {
     const result = run(...argv);

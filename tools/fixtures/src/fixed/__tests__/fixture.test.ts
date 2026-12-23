@@ -1,20 +1,25 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { cases, planted, runCases, toy } from "./fixture.ts";
-import type { Decision, Port } from "./toy.ts";
+import type { Decision, Port, Request, Spec, World } from "./toy.ts";
 import { makeToy, resolveOtherRole, resolveRole } from "./toy.ts";
+
+const argsOf = (index: number): [Spec, World, Request] => {
+  const fixed = cases[index];
+  if (fixed === undefined) throw new Error("no case");
+  return [fixed.spec, fixed.world, fixed.request];
+};
 
 const passes = (port: Port, list = cases) => runCases(port, list).map((result) => result.pass);
 
-/** A value that differs from `v`, of the same kind. */
-const other = (v: unknown): unknown =>
-  typeof v === "string" ? (v === "x" ? "y" : "x") : typeof v === "number" ? v + 1 : typeof v === "boolean" ? !v : "x";
+/** A value that differs from `v`. The expected answers hold only strings and numbers. */
+const other = (v: unknown): unknown => (typeof v === "number" ? v + 1 : `${String(v)}!`);
 
-/** Every copy of `v` with one leaf value changed. */
+/** Every copy of `v` (an object of strings and numbers, nested) with one leaf value changed. */
 const variants = (v: unknown): unknown[] =>
-  v === null || typeof v !== "object"
-    ? [other(v)]
-    : Object.entries(v).flatMap(([key, child]) => variants(child).map((changed) => ({ ...v, [key]: changed })));
+  typeof v === "object"
+    ? Object.entries(v as object).flatMap(([key, child]) => variants(child).map((changed) => ({ ...(v as object), [key]: changed })))
+    : [other(v)];
 
 describe("the fixed cases", () => {
   it("are two, with different expected values, and both pass on the toy", () => {
@@ -40,11 +45,22 @@ describe("the fixed cases", () => {
     }
   });
 
-  it("are red when the answer has a field the expected answer lacks, or lacks one it has", () => {
+  it("are red when the answer has a field the expected answer lacks", () => {
     const extra: Port = { decide: (...args) => ({ ...toy.decide(...args), note: "x" }) as Decision };
-    const missing: Port = { decide: (...args) => ({ ...toy.decide(...args), remaining: undefined }) as unknown as Decision };
     expect(passes(extra)).toEqual([false, false]);
-    expect(passes(missing)).toEqual([false, false]);
+  });
+
+  it("are red when the answer lacks a field the expected answer has, whichever field it is", () => {
+    for (const key of ["operation", "result", "reason", "remaining"] as const) {
+      const missing: Port = {
+        decide: (...args) => {
+          const { [key]: _gone, ...rest } = toy.decide(...args);
+          return rest as unknown as Decision;
+        },
+      };
+      expect(Object.keys(missing.decide(...argsOf(0)))).toHaveLength(3);
+      expect(passes(missing), key).toEqual([false, false]);
+    }
   });
 });
 

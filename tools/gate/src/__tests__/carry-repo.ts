@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { CARRY_LIST } from "../carry/list.ts";
@@ -33,9 +33,8 @@ export const put = (repo: Repo, files: Readonly<Record<string, Put | null>>): vo
   }
 };
 
-/** The tables of the base, and the real list of carry moves (not tracked, as in a checkout of the base). */
+/** The tables of the base, and the real list of carry moves (the list is a file of `tools/gate/fixtures/`, written into the base like any table). */
 export const carryTables = (repo: Repo): void => {
-  appendFileSync(path.join(repo.gitDir, "info", "exclude"), "tools/gate/src/carry/\n");
   tables(repo, { [CARRY_LIST]: readRoot(CARRY_LIST) });
 };
 

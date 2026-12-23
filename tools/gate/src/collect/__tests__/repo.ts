@@ -77,7 +77,7 @@ export const repos = (): ((options?: { separate?: boolean }) => Repo) => {
     const git = (...args: string[]): string => gitIn(dir, args);
     const gitAs = (who: Who, ...args: string[]): string => gitIn(dir, args, who);
     git("init", "-q", "-b", "main", ...(options.separate === true ? [`--separate-git-dir=${gitDir}`] : []));
-    writeFileSync(path.join(gitDir, "info", "exclude"), "request.json\narchitecture.json\ntools/gate/src/carry/\n");
+    writeFileSync(path.join(gitDir, "info", "exclude"), "request.json\narchitecture.json\n");
     const commit = (files: Files = {}, message = `commit ${MARKER}`, who: Who = {}): string => {
       for (const [name, content] of Object.entries(files)) {
         const target = path.join(dir, name);

@@ -62,6 +62,18 @@ describe("gate judge reads the carry gate of a carry PR (brief GT-1)", () => {
     expect(code).toBe(1);
   });
 
+  it("reads the source from the base commit, not from the merge base: the base fixed its source after the PR branched, so the old copy is red", () => {
+    const repo = make();
+    carryTables(repo);
+    const [mergeBase, head] = carryPr(repo, { [ONE.from]: TEXT }, { [ONE.to]: TEXT });
+    repo.git("checkout", "-q", "-b", "later", mergeBase);
+    repo.commit({ [ONE.from]: `${TEXT}// fixed at the base\n` });
+    const base = repo.git("rev-parse", "HEAD");
+    const a = judged(repo, base, head);
+    expect(a.out.filter((l) => /^carry-/.test(l)).map((l) => l.slice(0, l.indexOf(":")))).toEqual([`carry-differs ${ONE.to}`]);
+    expect(a.code).toBe(1);
+  });
+
   it("is red when the destination already existed at the base and the PR updates it", () => {
     const { out, code } = carry({ [ONE.from]: TEXT, [ONE.to]: "old\n" }, { [ONE.to]: TEXT });
     expect(out).toEqual([`carry-edit ${ONE.to}`]);

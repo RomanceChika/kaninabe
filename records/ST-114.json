@@ -240,6 +240,12 @@
    "verdict": "clear",
    "commit": "d8a2d8d35670b4fc2387d73d5ede74c107ca9c49",
    "answer": "https://github.com/RomanceChika/kaninabe/pull/250#issuecomment-7999417623"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "92843df0fb2581f2c4c04b91388f0577fe010594"
   }
  ]
 }

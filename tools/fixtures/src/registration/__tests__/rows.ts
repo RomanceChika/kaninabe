@@ -33,16 +33,14 @@ export const handPointRow = defineHandPoint({
 export const registry: Registry = { slices: sliceRows, checks: [checkRow], emitters: [emitterRow], handPoints: [handPointRow] };
 
 /** Resolves one slice key from the providers into the store (the loop passes the Partial store, as the book's engine does). */
-const resolve = <K extends SliceKey>(providers: SliceProviders, key: K, store: Partial<Slices>): boolean => {
+const resolve = <K extends SliceKey>(providers: SliceProviders, key: K, store: Partial<Slices>): void => {
   const outcome = providers[key].compute(store);
-  if (outcome.state !== "ready") return false;
-  store[key] = outcome.value;
-  return true;
+  if (outcome.state === "ready") store[key] = outcome.value;
 };
 
 export interface Outputs { check: Finding[]; slice: { key: SliceKey; value: Slices[SliceKey] }[]; emitter: Artifact[]; "hand-point": HandPoint[] }
 
-/** The run loop: resolves the slices in the order of their needs, then runs the four rows. */
+/** The run loop: resolves the slices in a fixed order written by hand, then runs the four rows with the store as it is. */
 export const runRegistry = (reg: Registry): Outputs => {
   const store: Partial<Slices> = {};
   const order: SliceKey[] = ["a.num", "b.str", "c.flags"];

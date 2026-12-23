@@ -26,6 +26,12 @@ defineSlice({ key: "a.num", needs: ["b.str"], basis: "spec", compute: (inputs): 
 // control wide-provider TS2322
 // @ts-expect-error
 export const wideProviders: SliceProviders = { ...sliceRows, "a.num": defineSlice({ key: "a.num", needs: [], basis: "spec", compute: (): SliceOutcome<number | string> => ({ state: "ready", value: "x" }) }) };
+// control mismatched-provider TS2375
+// @ts-expect-error
+export const mismatchedProviders: SliceProviders = { ...sliceRows, "a.num": sliceRows["b.str"] };
+// twin mismatched-provider
+export const matchedProviders: SliceProviders = { ...sliceRows, "a.num": sliceRows["a.num"] };
+
 // twin wide-provider
 export const sameProviders: SliceProviders = { ...sliceRows, "a.num": defineSlice({ key: "a.num", needs: [], basis: "spec", compute: (): SliceOutcome<number> => ({ state: "ready", value: 1 }) }) };
 

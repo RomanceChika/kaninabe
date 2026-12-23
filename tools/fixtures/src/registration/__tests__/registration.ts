@@ -29,19 +29,14 @@ export interface Control { kind: string; written: number; actual: number | undef
 export interface Twin { kind: string; errors: number }
 export interface KindDiagnostics { controls: Control[]; twins: Twin[] }
 
-const compilerOptions: ts.CompilerOptions = {
-  strict: true,
-  exactOptionalPropertyTypes: true,
-  noUncheckedIndexedAccess: true,
-  verbatimModuleSyntax: true,
-  allowImportingTsExtensions: true,
-  module: ts.ModuleKind.NodeNext,
-  moduleResolution: ts.ModuleResolutionKind.NodeNext,
-  target: ts.ScriptTarget.ES2023,
-  skipLibCheck: true,
-  noEmit: true,
-  types: [],
-};
+const rootDir = join(here, "../../../../..");
+
+/** The options of `tsconfig.base.json` (the ones a type check of the tree uses), read from the file, with no emit and no ambient types. */
+const compilerOptions: ts.CompilerOptions = (() => {
+  const base = ts.readConfigFile(join(rootDir, "tsconfig.base.json"), ts.sys.readFile);
+  const parsed = ts.convertCompilerOptionsFromJson(base.config?.compilerOptions ?? {}, rootDir);
+  return { ...parsed.options, noEmit: true, types: [] };
+})();
 
 /** The diagnostic codes of a type-control file by 1-based line, with its expect-error directives switched off. */
 const codesByLine = (file: string, text: string): Map<number, number[]> => {
@@ -72,7 +67,8 @@ const diagnosticsOfFile = (kind: Kind): KindDiagnostics => {
     const twin = /^\/\/ twin (\S+)$/.exec(line);
     if (control?.[1] !== undefined && control[2] !== undefined) {
       const statement = i + 3; // 1-based line of the statement after the directive
-      controls.push({ kind: control[1], written: Number(control[2]), actual: codes.get(statement)?.[0], twinErrors: 0 });
+      const found = codes.get(statement) ?? [];
+      controls.push({ kind: control[1], written: Number(control[2]), actual: found.length === 1 ? found[0] : undefined, twinErrors: 0 });
     }
     if (twin?.[1] !== undefined) {
       const errors = (codes.get(i + 2) ?? []).length;

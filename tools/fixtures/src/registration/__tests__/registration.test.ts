@@ -24,7 +24,7 @@ describe("the registration fixture", () => {
   it("slice: a narrower provider compiles and a wider provider and a missing key do not", () => {
     const slice = diag.slice;
     expect(slice.twins.find((t) => t.kind === "narrow-provider")?.errors).toBe(0);
-    expect(slice.controls.map((c) => c.kind)).toEqual(expect.arrayContaining(["wide-provider", "missing-provider"]));
+    expect(slice.controls.map((c) => c.kind)).toEqual(expect.arrayContaining(["wide-provider", "missing-provider", "mismatched-provider"]));
   });
   it("book: the declarations equal the book's, for every compared name", () => {
     const r = bookCompared();

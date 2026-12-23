@@ -9,6 +9,8 @@ import { collect } from "./collect/collect.ts";
 import { commitIdentity } from "./commit-identity.ts";
 import type { Sys } from "./collect/sys.ts";
 import { judge } from "./judge.ts";
+import { datesRun } from "./dates/run.ts";
+import { gitReader } from "./git-read/reader.ts";
 import { check } from "./local-pass/check.ts";
 import type { Local } from "./local-pass/local.ts";
 import { ROWS } from "./local-pass/rows.ts";
@@ -56,6 +58,7 @@ const handlersOf = <T>(io: Io, sys: Sys | undefined, local: Local | undefined, h
       const absolute = String(gitDir).startsWith("/") && String(workTree).startsWith("/");
       return local === undefined || !SHA.test(String(head)) || !absolute ? usage(io) : check(String(head), String(gitDir), String(workTree), ROWS, local, io);
     },
+    dates: () => (sys === undefined ? usage(io) : datesRun(io, gitReader(sys))),
     "pre-commit": () => (hook === undefined ? usage(io) : preCommit(hook, io)),
     "commit-identity": ([id]) => (sys === undefined || !SHA.test(String(id)) ? usage(io) : commitIdentity(String(id), sys, io)),
   };

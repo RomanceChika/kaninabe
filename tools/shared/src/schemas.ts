@@ -59,12 +59,15 @@ export const gateSchema = z.strictObject({
 /** `architecture.json`: both source files, side by side (brief S0-1a, section 12.3). */
 export const architectureSchema = z.strictObject({ tree: treeSchema, gate: gateSchema });
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => new Date(d).toJSON()?.startsWith(d)).nullable();
+const count = z.number().int().positive();
 
-/** `plan/dates.json`: the only place a date is written. */
+/** `plan/dates.json`: the only place a date is written. A date that is not set is `null`; every fixed key must be present (the rows of a record may be fewer). */
 export const datesSchema = z.strictObject({
+  offset: z.string().regex(/^[+-](0\d|1[0-4]):[0-5]\d$/),
   start: day,
-  stages: z.record(z.string().regex(/^\d+$/), z.strictObject({ due: day, lanes: z.number().int().positive() })),
+  stage1Opens: day,
+  stages: z.record(z.string().regex(/^\d+$/), z.strictObject({ due: day, lanes: count })),
   checkpoints: z.record(name, z.strictObject({ due: day })),
   completion: z.strictObject({ target: day, committed: day }),
   stop: z.strictObject({
@@ -72,15 +75,17 @@ export const datesSchema = z.strictObject({
     forecastLaterThan: day,
     pointsStages0and1: z.number().positive(),
     pointsPer1000LinesFirst10ModulePrs: z.number().positive(),
+    interfaceChange: z.strictObject({ windowDays: count, maxMergedContractPrs: count, sameBoundaryChanges: count }),
   }),
   wip: z.strictObject({
     maxOpenHours: z.strictObject({ externalReview: z.number().positive(), other: z.number().positive() }),
     maxIdleHours: z.number().positive(),
-    maxOpen: z.record(z.string().regex(/^\d+$/), z.number().int().positive()),
+    maxOpen: z.record(z.string().regex(/^\d+$/), count),
   }),
 });
 
 export type Tree = z.infer<typeof treeSchema>;
 export type GateData = z.infer<typeof gateSchema>;
+export type Dates = z.infer<typeof datesSchema>;
 export type Architecture = z.infer<typeof architectureSchema>;
 export type ModuleRow = Tree["modules"][number];

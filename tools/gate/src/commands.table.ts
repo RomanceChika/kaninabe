@@ -41,6 +41,7 @@ export const commands = [
     ],
     when: ["push", "hand"],
   },
+  { name: "dates", summary: "Judges that plan/dates.json is accepted and that no other file of .github/**, the two design files and the tool sources holds a date.", args: [], when: ["hand"] },
   { name: "pre-commit", summary: "Runs the static checks that the staged paths select, on a work tree that is what is staged.", args: [], when: ["commit"] },
   {
     name: "commit-identity",

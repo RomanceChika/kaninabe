@@ -1,0 +1,24 @@
+{
+  "offset": "+09:00",
+  "start": null,
+  "stage1Opens": "2026-12-26",
+  "stages": {
+    "0": { "due": "2026-12-25", "lanes": 4 },
+    "1": { "due": null, "lanes": 4 },
+    "2": { "due": null, "lanes": 5 }
+  },
+  "checkpoints": { "A": { "due": null }, "B": { "due": null } },
+  "completion": { "target": null, "committed": null },
+  "stop": {
+    "checkpointBNotMetBy": null,
+    "forecastLaterThan": null,
+    "pointsStages0and1": 150,
+    "pointsPer1000LinesFirst10ModulePrs": 2.3,
+    "interfaceChange": { "windowDays": 7, "maxMergedContractPrs": 5, "sameBoundaryChanges": 2 }
+  },
+  "wip": {
+    "maxOpenHours": { "externalReview": 48, "other": 24 },
+    "maxIdleHours": 12,
+    "maxOpen": { "0": 10, "1": 12 }
+  }
+}

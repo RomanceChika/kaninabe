@@ -46,7 +46,10 @@ const read = <Names extends readonly string[]>(options: Options, names: Names): 
   return { ok: true, args: found.map((f) => (f.single as { value: string }).value) as unknown as Strings<Names> };
 };
 
-const stageOf = (value: string): Parsed<number> => (STAGE.test(value) ? { ok: true, args: Number(value) } : refuse("--stage must be a whole number such as 0 or 3"));
+const stageOf = (value: string): Parsed<number> => {
+  const stage = Number(value);
+  return STAGE.test(value) && Number.isSafeInteger(stage) ? { ok: true, args: stage } : refuse("--stage must be a whole number such as 0 or 3");
+};
 
 const sourceOf = (repo: string, base: string): Parsed<SyncArgs["source"]> => {
   if (!REPO.test(repo)) return refuse("--repo must be owner/name");

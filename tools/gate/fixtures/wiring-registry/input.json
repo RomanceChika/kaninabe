@@ -1,0 +1,12 @@
+{
+  "kind": "wiring",
+  "unit": "W-1",
+  "bookSections": [],
+  "changedLines": 30,
+  "reviewerLines": 0,
+  "paths": [
+    "compiler/cli/src/registry/rows.ts",
+    "docs/handoffs/W-1.md",
+    "records/W-1.json"
+  ]
+}

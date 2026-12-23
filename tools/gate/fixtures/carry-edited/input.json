@@ -1,0 +1,43 @@
+{
+  "kind": "carry",
+  "unit": "KR-1",
+  "bookSections": [],
+  "changedLines": 788,
+  "reviewerLines": 2,
+  "sizeClass": "carry",
+  "paths": [
+    "docs/handoffs/KR-1.md",
+    "records/KR-1.json",
+    "tools/closed-surface/closed-surface.mts"
+  ],
+  "carry": {
+    "changes": [
+      {
+        "path": "docs/handoffs/KR-1.md",
+        "status": "A",
+        "mode": "100644",
+        "object": "2222222222222222222222222222222222222222"
+      },
+      {
+        "path": "records/KR-1.json",
+        "status": "A",
+        "mode": "100644",
+        "object": "3333333333333333333333333333333333333333"
+      },
+      {
+        "path": "tools/closed-surface/closed-surface.mts",
+        "status": "A",
+        "mode": "100644",
+        "object": "4444444444444444444444444444444444444444"
+      }
+    ],
+    "sources": [
+      {
+        "path": "framework/adapters/postgrest/testing/closed-surface.mts",
+        "mode": "100644",
+        "object": "1111111111111111111111111111111111111111"
+      }
+    ],
+    "occupied": []
+  }
+}

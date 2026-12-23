@@ -1,0 +1,10 @@
+{
+  "command": "carry",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "carry-differs",
+      "path": "tools/closed-surface/closed-surface.mts"
+    }
+  ]
+}

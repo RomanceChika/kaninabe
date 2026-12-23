@@ -149,6 +149,9 @@ export const attempt = (repo: Repo, base: string, head: string, options: Options
   const text = options.raw ?? JSON.stringify({ base, head, repository: REPOSITORY, pr: 7, out: dest, ...options.req });
   if (options.file === undefined) writeFileSync(path.join(root, file), text);
   if (options.noArchitecture !== true) writeFileSync(path.join(root, "architecture.json"), readRoot("architecture.json"));
+  // the list of carry moves of the base, which only a carry PR reads
+  mkdirSync(path.join(root, "tools/gate/fixtures"), { recursive: true });
+  writeFileSync(path.join(root, "tools/gate/fixtures/carry-moves.json"), readRoot("tools/gate/fixtures/carry-moves.json"));
   const lines: string[] = [];
   const io: Io = { ...nodeIo(root), out: (l) => { if (options.closedOut === true) throw new Error("closed"); lines.push(l); } };
   const code = run(["collect", file], io, systemOf(root, options));

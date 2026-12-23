@@ -1,6 +1,6 @@
 import type { ParserKind } from "./parsers/types.ts";
 
-/** A command the runner knows (brief ST-27, 4.2). `fixed` lists the options the extra arguments may not carry. */
+/** A command the runner knows (brief ST-27, 4.2). `fixed` lists the options the extra arguments may not carry; `extra: "none"` means the row takes no extra argument at all. */
 export interface Row {
   readonly name: string;
   readonly command: string;
@@ -8,6 +8,7 @@ export interface Row {
   readonly parser: ParserKind;
   readonly sideFile?: string;
   readonly fixed?: readonly string[];
+  readonly extra?: "none";
 }
 
 export const rows: readonly Row[] = [
@@ -21,6 +22,13 @@ export const rows: readonly Row[] = [
   },
   { name: "v3:typecheck", command: "npx", args: ["tsc", "-b"], parser: "tsc" },
   { name: "v3:arch", command: "node", args: ["tools/arch/src/cli.ts", "check"], parser: "lines" },
+  {
+    name: "v3:lint",
+    command: "npx",
+    args: ["eslint", "--no-inline-config", "--max-warnings", "0", "-c", "tools/arch/src/eslint.config.mjs", "tools", "compiler", "packages", "conformance"],
+    parser: "tail",
+    extra: "none",
+  },
   { name: "legacy:test", command: "npm", args: ["run", "test:spec-tools"], parser: "tail" },
   { name: "legacy:typecheck", command: "npm", args: ["run", "typecheck:spec-tools"], parser: "tsc" },
   { name: "legacy:lint", command: "npm", args: ["run", "lint:spec-tools"], parser: "tail" },

@@ -698,7 +698,7 @@ jq -c --arg ev "$ev" --arg br "$br" --arg st "$st" --argjson pp "$pp" '[.[] | se
 const RUNNER = { GITHUB_ACTIONS: 'true', CI: 'true', GITHUB_ACTOR: 'someone', GITHUB_WORKFLOW: 'ci', GITHUB_REF: 'refs/heads/dev', GITHUB_REF_NAME: 'dev', GITHUB_HEAD_REF: 'topic', GITHUB_BASE_REF: 'dev', ImageOS: 'ubuntu24', GITHUB_RUN_ID: '1', GITHUB_RUN_NUMBER: '1', GITHUB_RUN_ATTEMPT: '1', GITHUB_JOB: 'job', GITHUB_ACTION: 'step', GITHUB_WORKSPACE: '/w', GITHUB_EVENT_PATH: '/e.json', GITHUB_SERVER_URL: 'https://example.invalid', GITHUB_API_URL: 'https://example.invalid/api', GITHUB_REF_TYPE: 'branch', GITHUB_TRIGGERING_ACTOR: 'someone', RUNNER_NAME: 'r', RUNNER_ARCH: 'X64', GITHUB_SHA: '0'.repeat(40), GITHUB_REPOSITORY: 'o/r', RUNNER_OS: 'Linux' };
 
 /** The step `plan` on a fixture (a repository whose origin has, or has not, the tag of the version): [exit status, run, full]. */
-function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, laterDev = false, runs = [], version = '9.9.9', tags = ['v9.9.8', 'v9.9.90', 'v9.9.9-rc.1'] } = {}) {
+function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, laterDev = false, runs = [], later = [], version = '9.9.9', tags = ['v9.9.8', 'v9.9.90', 'v9.9.9-rc.1'] } = {}) {
   const tmp = mkdtempSync(path.join(ROOT, 'p'));
   const work = path.join(tmp, 'work');
   const bare = path.join(tmp, 'origin.git');
@@ -725,7 +725,9 @@ function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, with
   writeFileSync(path.join(bin, 'gh'), GH_FAKE);
   chmodSync(path.join(bin, 'gh'), 0o755);
   const row = (id, e, status, conclusion, same) => ({ id, event: e, status, conclusion, head_sha: same ? sha : '0'.repeat(40), head_branch: 'dev', run_attempt: 1 });
-  const rows = runs === null ? null : [...(event === 'schedule' ? [row(900, 'schedule', 'in_progress', null, true)] : []), ...runs.map(([e, c, same], n) => row(899 - n, e, 'completed', c, same))];
+  // a conclusion of 'in_progress' is a run that has not finished; `later` are runs after the current one (it is a re-run of a past run)
+  const made = (id, [e, c, same]) => (c === 'in_progress' ? row(id, e, 'in_progress', null, same) : row(id, e, 'completed', c, same));
+  const rows = runs === null ? null : [...later.map((l, n) => made(901 + later.length - 1 - n, l)), ...(event === 'schedule' ? [row(900, 'schedule', 'in_progress', null, true)] : []), ...runs.map((r, n) => made(899 - n, r))];
   if (rows !== null) writeFileSync(path.join(tmp, 'runs.json'), JSON.stringify(rows));
   const ctx = { 'github.token': 't' };
   const env = {
@@ -778,9 +780,9 @@ const ALLOWED_STEPS = {
       "    full=true",
       "  fi",
       "elif [ \"$GITHUB_EVENT_NAME\" = schedule ]; then",
-      "  rows=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&status=completed&per_page=5\" --jq '.workflow_runs[] | [.id, .head_sha, .conclusion] | join(\" \")')",
-      "  last=$(printf '%s\\n' \"$rows\" | awk -v id=\"$GITHUB_RUN_ID\" '$1 != id { print $2, $3; exit }')",
-      "  if [ \"$last\" = \"$GITHUB_SHA success\" ]; then",
+      "  rows=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&per_page=30\" --jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")')",
+      "  last=$(printf '%s\\n' \"$rows\" | awk -v id=\"$GITHUB_RUN_ID\" '$1 + 0 < id + 0 { print $2, $3, $4; exit }')",
+      "  if [ \"$last\" = \"$GITHUB_SHA completed success\" ]; then",
       "    run=false",
       "  fi",
       "  full=$run",
@@ -1048,6 +1050,11 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
       wantPlan(`the same commit, ${c}, with a success of the same commit before it`, planStep(ci, { event: 'schedule', runs: [['schedule', c, true], S] }), { run: 'true', full: 'true' });
     }
     wantPlan('the same commit, a push alone', planStep(ci, { event: 'schedule', runs: [['push', 'success', true], Z] }), { run: 'true', full: 'true' });
+    const P = ['schedule', 'in_progress', true];
+    wantPlan('the last night is still running, and the one before it succeeded on the same commit', planStep(ci, { event: 'schedule', runs: [P, S] }), { run: 'true', full: 'true' });
+    wantPlan('the last night is still running, and the one before it is another commit', planStep(ci, { event: 'schedule', runs: [P, Z] }), { run: 'true', full: 'true' });
+    wantPlan('a re-run of a past night: the runs after it are not the last run', planStep(ci, { event: 'schedule', runs: [Z], later: [S, S] }), { run: 'true', full: 'true' });
+    wantPlan('a re-run of a past night: the run before it is the last run', planStep(ci, { event: 'schedule', runs: [S, Z], later: [Z] }), { run: 'false', full: 'false' });
     notFalse('the history cannot be read', planStep(ci, { event: 'schedule', runs: null }), true);
   } catch (e) { bad(`plan is not run: ${e.message}`); }
 
@@ -1136,7 +1143,7 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'a tag of the same minor version is read as the tag of the version': (t) => t.replace('if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', 'if ! git tag -l "v${version%.*}.*" | grep -q .; then'),
     'the tag of the version is a fixed one': (t) => t.replace('"refs/tags/v$version"', '"refs/tags/v9.9.9"'),
     'the prerelease of the version is dropped before the tag is looked up': (t) => t.replace('"refs/tags/v$version"', '"refs/tags/v${version%%-*}"'),
-    'the night reads every conclusion but failure and cancelled as a success': (t) => t.replace('if [ "$last" = "$GITHUB_SHA success" ]; then', 'if [ "${last%% *}" = "$GITHUB_SHA" ] && [ "${last#* }" != failure ] && [ "${last#* }" != cancelled ]; then'),
+    'the night reads every conclusion but failure and cancelled as a success': (t) => t.replace('if [ "$last" = "$GITHUB_SHA completed success" ]; then', 'if [ "${last%% *}" = "$GITHUB_SHA" ] && [ "${last##* }" != failure ] && [ "${last##* }" != cancelled ]; then'),
     'the job `checks` is green on a push to dev (it reads GITHUB_REF)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          if [ "$GITHUB_REF" = refs/heads/dev ]; then exit 0; fi\n'),
     'the job `finish` is green on a push to dev (it reads GITHUB_REF)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          if [ "$GITHUB_REF" = refs/heads/dev ]; then exit 0; fi\n'),
     'the job `checks` is green on the runner (it reads GITHUB_ACTIONS)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          [ -n "$GITHUB_ACTIONS" ] && exit 0\n'),
@@ -1151,11 +1158,13 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'a concurrency is added at the top': (t) => t.replace('permissions:\n  contents: read\n\njobs:', 'permissions:\n  contents: read\n\nconcurrency:\n  group: ci\n  cancel-in-progress: true\n\njobs:'),
     'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)': (t) => t.replace('          run=true\n          full=false\n', '          run=true\n          full=false\n          if [ -n "$GITHUB_ACTOR" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; echo "full=$full" >> "$GITHUB_OUTPUT"; exit 0; fi\n'),
     'a pull request asks for the full stage': (t) => t.replace('if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/dev ]; then', 'if [ "$GITHUB_EVENT_NAME" != schedule ]; then'),
-    'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3; exit", "$2; exit").replace('[ "$last" = "$GITHUB_SHA success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
+    'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3, $4; exit", "$2; exit").replace('[ "$last" = "$GITHUB_SHA completed success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
+    'the night skips the run that has not finished and takes the one before it': (t) => t.replace('runs?event=schedule&branch=dev&per_page=30', 'runs?event=schedule&branch=dev&status=completed&per_page=30'),
+    'the night counts the runs after the current one': (t) => t.replace("'$1 + 0 < id + 0 { print", "'$1 != id { print"),
     'the night counts a push as the last run': (t) => t.replace('runs?event=schedule&branch=dev', 'runs?branch=dev'),
-    'the night reads an unreadable history as the same commit': (t) => t.replace("--jq '.workflow_runs[] | [.id, .head_sha, .conclusion] | join(\" \")')", "--jq '.workflow_runs[] | [.id, .head_sha, .conclusion] | join(\" \")' || echo \"1 $GITHUB_SHA success\")"),
-    'the night omits a commit when any earlier run of it succeeded': (t) => t.replace("awk -v id=\"$GITHUB_RUN_ID\" '$1 != id { print $2, $3; exit }'", "awk -v id=\"$GITHUB_RUN_ID\" -v sha=\"$GITHUB_SHA\" '$1 != id && $2 == sha && $3 == \"success\" { print $2, $3; exit }'"),
-    'the night asks only for the runs that succeeded': (t) => t.replace('status=completed&per_page=5', 'status=success&per_page=5'),
+    'the night reads an unreadable history as the same commit': (t) => t.replace("--jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")')", "--jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")' || echo \"1 $GITHUB_SHA completed success\")"),
+    'the night omits a commit when any earlier run of it succeeded': (t) => t.replace("awk -v id=\"$GITHUB_RUN_ID\" '$1 + 0 < id + 0 { print $2, $3, $4; exit }'", "awk -v id=\"$GITHUB_RUN_ID\" -v sha=\"$GITHUB_SHA\" '$1 != id && $2 == sha && $4 == \"success\" { print $2, \"completed\", $4; exit }'"),
+    'the night asks only for the runs that succeeded': (t) => t.replace('&per_page=30', '&status=success&per_page=30'),
     'the job `finish` is allowed to fail': (t) => t.replace('    needs: [plan, full]\n    if: always()\n', '    needs: [plan, full]\n    if: always()\n    continue-on-error: true\n'),
     'the job `checks` is allowed to fail': (t) => t.replace('    if: always()\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job', '    if: always()\n    continue-on-error: true\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job'),
     'the dependency audit of `full` is switched off': (t) => t.replace('      - run: npm run deps:check -- --complete', '      - if: false\n        run: npm run deps:check -- --complete'),
@@ -1325,6 +1334,7 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
       'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)', 'a pull request asks for the full stage', 'the night omits a commit without reading the conclusion of the last run',
       'the night counts a push as the last run', 'the night reads an unreadable history as the same commit', 'the night omits a commit when any earlier run of it succeeded',
       'the night asks only for the runs that succeeded',
+      'the night skips the run that has not finished and takes the one before it', 'the night counts the runs after the current one',
     ].includes(k))),
     'the job `checks` ends green at its start': (t) => inJob(t, 'checks', '          if [ "$PLAN" != success ]; then', '          exit 0\n          if [ "$PLAN" != success ]; then'),
     'the job `finish` ends green at its start': (t) => inJob(t, 'finish', '          if [ "$PLAN" != success ]; then', '          exit 0\n          if [ "$PLAN" != success ]; then'),

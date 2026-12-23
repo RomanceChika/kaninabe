@@ -36,7 +36,11 @@ const STATE_KEYS = ['went_to', 'verified_by', 'reason', 'merged_into'];
 const NAME = /^(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const REF_KEYS = ['norms', 'decisions', 'definitions'];
 
-const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+const isDate = (s) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = new Date(`${s}T00:00:00Z`).getTime();
+  return Number.isFinite(t) && new Date(t).toISOString().startsWith(s);
+};
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const base = (p) => path.posix.basename(p);
 const isItem = (p) => NAME.test(base(p));
@@ -293,6 +297,8 @@ describe('the rules refuse a broken intake', () => {
     assert.deepEqual(run('dates', [file({ date: '2026-12-17' })]), ['date is not the date of the file name']);
     const f = file({ date: '2026-02-30' }, [], `${DIR}/2026-02-30-a.md`);
     assert.deepEqual(run('dates', [f]), ['date is not a date']);
+    const g = file({ date: '2026-13-45' }, [], `${DIR}/2026-13-45-a.md`);
+    assert.deepEqual(run('dates', [g]), ['date is not a date']);
     assert.deepEqual(run('dates', [file({ meaning_review: '2026-12-17' })]), ['meaning_review is before date']);
     assert.deepEqual(run('dates', [file({ meaning_review: 'x' })]), ['meaning_review is not a date']);
     ok('dates', [file({ meaning_review: '2026-12-19' })]);

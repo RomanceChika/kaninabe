@@ -13,10 +13,10 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { readWorkflow } from '../../scripts/check-workflows.mjs';
 import { GIT_ENV, gitIn, repoRoot } from './harness.mjs';
 
@@ -74,8 +74,8 @@ describe('check-workflows: the reader reads what the checks need, in every form'
     assert.deepEqual(readWorkflow(real('pr-gate.yml')).events, ['pull_request_target']);
     assert.deepEqual(readWorkflow(real('tag.yml')).events, ['workflow_run']);
     const ci = readWorkflow(real('ci.yml'));
-    assert.deepEqual(ci.events.sort(), ['pull_request', 'push']);
-    for (const id of ['secrets', 'checks']) assert.ok(ci.jobs.some((j) => j.id === id), id);
+    assert.deepEqual(ci.events.sort(), ['pull_request', 'push', 'schedule']);
+    for (const id of ['secrets', 'checks', 'db', 'plan', 'full', 'finish']) assert.ok(ci.jobs.some((j) => j.id === id), id);
     assert.deepEqual(readWorkflow(real('pr-gate.yml')).jobs.map((j) => j.id), ['gate']);
     assert.deepEqual(readWorkflow(real('tag.yml')).topWrites, ['contents']);
     assert.deepEqual(readWorkflow(real('pr-gate.yml')).topWrites, []);
@@ -546,4 +546,818 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       assert.ok(r.out.split('\n').length <= 40, `${r.out.split('\n').length} lines`);
     });
   });
+});
+
+// ---- 4. the real ci.yml: the events, the stages, and what starts them (development-flow, 「検査の段」「いつ回すか」) ----
+
+/**
+ * THE PROPERTY this section keeps (one sentence; every check below is a way to hold it):
+ *   every required check (each check of scripts/required-contexts.tsv, and each job it depends on) runs on every push and every pull request,
+ *   and when one of its commands fails, the job fails.
+ * The way it is kept is a CLOSED WORLD: ALLOWED_* below is the one table of the forms that ci.yml may have (the keys at the top, the set of
+ * jobs, the keys of a job and of a step, the actions and their inputs, the env, the shell, and the whole text of every command of every job),
+ * and ciFindings compares ci.yml to it with one rule: what the table does not have is a finding. A form that nobody has thought of is red the
+ * same as one that was thought of. The tests that run the three deciding steps in bash are kept for another reason: they show that the text
+ * the table holds does what the property needs. A mutation that is a list of known ways out is never the guard; the table is.
+ */
+
+/**
+ * A reader of the YAML that ci.yml is written in, strict on purpose: block maps, block sequences (of maps or of plain words), flow sequences of
+ * plain words, `|` literal blocks, plain and quoted scalars; it throws on anything else (a tab, an anchor, a flow map, a line it does not know).
+ * It is a reader of this one file's shape, not a YAML parser. The checks of check-workflows read the same file for a different purpose.
+ */
+function parseCi(text) {
+  // a character that a YAML reader may read as a line break, a space or a part of a value (U+2028, U+0085, U+00A0, a tab, a carriage return, ...) is not read at all:
+  // ci.yml is printable ASCII and line feeds alone, and this reader and a real parser then cut the file into the same lines
+  if (/[^\x20-\x7e\n]/.test(text)) throw new Error('a character that is not printable ASCII or a line feed');
+  const lines = text.split('\n');
+  let i = 0;
+  const indentOf = (l) => l.length - l.trimStart().length;
+  const skip = () => { while (i < lines.length && (lines[i].trim() === '' || lines[i].trim().startsWith('#'))) i += 1; };
+  const scalar = (raw) => {
+    if (raw.startsWith('"')) {
+      // the file is ASCII, but an escape (\u00a0, \ufeff, \u2028, \r, \f, \u000b, ...) decodes to a character that bash passes on as a part of a word and that trim() drops:
+      // a decoded value is printable ASCII too, or it is not read
+      const v = JSON.parse(raw.replace(/\s+#.*$/, ''));
+      if (/[^\x20-\x7e]/.test(v)) throw new Error(`a double-quoted value that decodes to a character that is not printable ASCII: ${raw}`);
+      return v;
+    }
+    if (raw.startsWith("'")) throw new Error(`a single-quoted value is not read: ${raw}`);
+    if (/^[&*!{|>%@`]/.test(raw)) throw new Error(`a value that starts with an indicator: ${raw}`);
+    if (raw.startsWith('[')) {
+      if (!raw.endsWith(']')) throw new Error(`a flow sequence that is not closed: ${raw}`);
+      const inner = raw.slice(1, -1).trim();
+      return inner === '' ? [] : inner.split(',').map((x) => x.trim());
+    }
+    return raw.replace(/\s+#.*$/, '');
+  };
+  const literal = (keyIndent) => {
+    const body = [];
+    let blockIndent = -1;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (l.trim() === '') { body.push(''); i += 1; continue; }
+      const ind = indentOf(l);
+      if (ind <= keyIndent) break;
+      if (blockIndent < 0) blockIndent = ind;
+      if (ind < blockIndent) throw new Error('a literal block that dedents');
+      body.push(l.slice(blockIndent));
+      i += 1;
+    }
+    while (body.length > 0 && body[body.length - 1] === '') body.pop();
+    return `${body.join('\n')}\n`;
+  };
+  const block = (parent) => {
+    skip();
+    if (i >= lines.length || indentOf(lines[i]) <= parent) return null;
+    const t = lines[i].trimStart();
+    return t.startsWith('- ') ? seq(indentOf(lines[i])) : map(indentOf(lines[i]));
+  };
+  const map = (indent) => {
+    const o = {};
+    for (;;) {
+      skip();
+      if (i >= lines.length || indentOf(lines[i]) < indent) break;
+      const l = lines[i];
+      if (indentOf(l) > indent) throw new Error(`an indent that is not expected, line ${i + 1}`);
+      const m = /^([A-Za-z0-9_.-]+):(?: +(.*))?$/.exec(l.slice(indent));
+      if (m === null) throw new Error(`a line that is not read, line ${i + 1}: ${l}`);
+      const [, key, v] = m;
+      if (key in o) throw new Error(`a key twice: ${key}`);
+      i += 1;
+      if (v === undefined) o[key] = block(indent);
+      else if (v === '|') o[key] = literal(indent);
+      else o[key] = scalar(v);
+    }
+    return o;
+  };
+  const seq = (indent) => {
+    const a = [];
+    for (;;) {
+      skip();
+      if (i >= lines.length || indentOf(lines[i]) !== indent || !lines[i].trimStart().startsWith('- ')) break;
+      const rest = lines[i].slice(indent + 2);
+      if (/^[A-Za-z0-9_.-]+:(?: |$)/.test(rest)) {
+        lines[i] = `${' '.repeat(indent + 2)}${rest}`;
+        a.push(map(indent + 2));
+      } else { i += 1; a.push(scalar(rest)); }
+    }
+    return a;
+  };
+  return map(0);
+}
+
+/** The `${{ x }}` of an env value is the whole value, and `x` is a name the runner gives (never a part of a longer text). */
+function envValue(value, ctx) {
+  const m = /^\$\{\{ ([A-Za-z0-9_.-]+) \}\}$/.exec(value);
+  if (m === null) {
+    if (value.includes('${{')) throw new Error(`an expression that is not a whole value: ${value}`);
+    return value;
+  }
+  if (!(m[1] in ctx)) throw new Error(`an expression that is not known: ${m[1]}`);
+  return ctx[m[1]];
+}
+
+/** Runs the `run` steps of a job in bash, in order, the way the runner does (`bash -e`, or `-eo pipefail` for `shell: bash`); `uses` steps are not run. */
+function runJob(job, ctx, env, cwd, tmp) {
+  const outs = {};
+  for (const [n, s] of job.steps.entries()) {
+    if (s.run === undefined) continue;
+    if ('if' in s || 'continue-on-error' in s || s.run.includes('${{')) throw new Error('a judged step has an if, a continue-on-error or an expression in its body');
+    const file = path.join(tmp, `out${n}`);
+    writeFileSync(file, '');
+    const e = { ...env, GITHUB_OUTPUT: file };
+    for (const [k, v] of Object.entries({ ...job.env, ...s.env })) e[k] = envValue(v, ctx);
+    const args = s.shell === 'bash' ? ['--noprofile', '--norc', '-eo', 'pipefail', '-c', s.run] : ['-e', '-c', s.run];
+    const r = spawnSync('bash', args, { env: e, cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    outs[s.id ?? String(n)] = Object.fromEntries(readFileSync(file, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    if (r.status !== 0) return { status: r.status, outs };
+  }
+  return { status: 0, outs };
+}
+
+const GH_FAKE = `#!/bin/sh
+# a gh that answers one question: the list of runs of ci.yml, from the file in FAKE_RUNS (no file: the call fails)
+[ "$1" = api ] || exit 1
+path=$2
+[ "$3" = --jq ] || exit 1
+expr=$4
+[ -s "$FAKE_RUNS" ] || exit 1
+case "$path" in repos/o/r/actions/workflows/ci.yml/runs\\?*) ;; *) exit 1 ;; esac
+ev=; br=; st=; pp=30
+for kv in $(printf '%s' "\${path#*\\?}" | tr '&' ' '); do
+  case "$kv" in
+    event=*) ev=\${kv#event=} ;; branch=*) br=\${kv#branch=} ;; status=*) st=\${kv#status=} ;; per_page=*) pp=\${kv#per_page=} ;;
+    *) exit 1 ;;
+  esac
+done
+jq -c --arg ev "$ev" --arg br "$br" --arg st "$st" --argjson pp "$pp" '[.[] | select(($ev == "" or .event == $ev) and ($br == "" or .head_branch == $br) and ($st == "" or .status == $st or .conclusion == $st))] | {total_count: length, workflow_runs: .[:$pp]}' "$FAKE_RUNS" | jq -r "$expr"
+`;
+
+/** What the runner puts in the environment of every step, whether or not the file declares it (a body that reads one of these is a body that decides by the runner). */
+const RUNNER = { GITHUB_ACTIONS: 'true', CI: 'true', GITHUB_ACTOR: 'someone', GITHUB_WORKFLOW: 'ci', GITHUB_REF: 'refs/heads/dev', GITHUB_REF_NAME: 'dev', GITHUB_HEAD_REF: 'topic', GITHUB_BASE_REF: 'dev', ImageOS: 'ubuntu24', GITHUB_RUN_ID: '1', GITHUB_RUN_NUMBER: '1', GITHUB_RUN_ATTEMPT: '1', GITHUB_JOB: 'job', GITHUB_ACTION: 'step', GITHUB_WORKSPACE: '/w', GITHUB_EVENT_PATH: '/e.json', GITHUB_SERVER_URL: 'https://example.invalid', GITHUB_API_URL: 'https://example.invalid/api', GITHUB_REF_TYPE: 'branch', GITHUB_TRIGGERING_ACTOR: 'someone', RUNNER_NAME: 'r', RUNNER_ARCH: 'X64', GITHUB_SHA: '0'.repeat(40), GITHUB_REPOSITORY: 'o/r', RUNNER_OS: 'Linux' };
+
+/** The step `plan` on a fixture (a repository whose origin has, or has not, the tag of the version): [exit status, run, full]. */
+function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, laterDev = false, runs = [], later = [], version = '9.9.9', tags = ['v9.9.8', 'v9.9.90', 'v9.9.9-rc.1'] } = {}) {
+  const tmp = mkdtempSync(path.join(ROOT, 'p'));
+  const work = path.join(tmp, 'work');
+  const bare = path.join(tmp, 'origin.git');
+  const bin = path.join(tmp, 'bin');
+  gitIn(tmp, 'init', '-q', '-b', 'dev', work);
+  gitIn(tmp, 'init', '-q', '--bare', '-b', 'dev', bare);
+  writeFileSync(path.join(work, withPackage ? 'package.json' : 'README'), JSON.stringify({ version }));
+  gitIn(work, 'add', '-A');
+  gitIn(work, 'commit', '-q', '-m', 'x');
+  const sha = gitIn(work, 'rev-parse', 'HEAD');
+  gitIn(work, 'remote', 'add', 'origin', bare);
+  gitIn(work, 'push', '-q', 'origin', 'dev');
+  // other tags are always there (a repository has old ones): a lookup that reads "some tag" or "a tag that begins with the version" is not the tag of the version
+  for (const t of [...tags, ...(tag === true ? ['v9.9.9'] : tag ? [tag] : [])]) gitIn(bare, 'tag', '-a', '-m', t, t, sha);
+  if (laterDev) {
+    // dev has moved on in origin to a commit of another version (which has its tag); the working tree is the commit of the event: the version is the one of the commit
+    writeFileSync(path.join(work, 'package.json'), JSON.stringify({ version: '9.9.8' }));
+    gitIn(work, 'commit', '-q', '-a', '-m', 'y');
+    gitIn(work, 'push', '-q', 'origin', 'dev');
+    gitIn(work, 'checkout', '-q', '--detach', sha);
+  }
+  if (!originReadable) gitIn(work, 'remote', 'set-url', 'origin', path.join(tmp, 'missing.git'));
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'gh'), GH_FAKE);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const row = (id, e, status, conclusion, same) => ({ id, event: e, status, conclusion, head_sha: same ? sha : '0'.repeat(40), head_branch: 'dev', run_attempt: 1 });
+  // a conclusion of 'in_progress' is a run that has not finished; `later` are runs after the current one (it is a re-run of a past run)
+  const made = (id, [e, c, same]) => (c === 'in_progress' ? row(id, e, 'in_progress', null, same) : row(id, e, 'completed', c, same));
+  const rows = runs === null ? null : [...later.map((l, n) => made(901 + later.length - 1 - n, l)), ...(event === 'schedule' ? [row(900, 'schedule', 'in_progress', null, true)] : []), ...runs.map((r, n) => made(899 - n, r))];
+  if (rows !== null) writeFileSync(path.join(tmp, 'runs.json'), JSON.stringify(rows));
+  const ctx = { 'github.token': 't' };
+  const env = {
+    ...RUNNER, PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: tmp, LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+    GITHUB_EVENT_NAME: event, GITHUB_REF: ref, GITHUB_REF_NAME: ref.replace(/^refs\/heads\//, ''), GITHUB_SHA: sha, GITHUB_RUN_ID: '900', GITHUB_REPOSITORY: 'o/r', RUNNER_TEMP: tmp, FAKE_RUNS: path.join(tmp, 'runs.json'),
+  };
+  const r = runJob(ci.jobs.plan, ctx, env, work, tmp);
+  const out = r.outs.decide ?? {};
+  return [r.status, out.run, out.full];
+}
+
+/** A job that only gathers results (`checks`, `finish`): its exit status, for the given contexts of `needs`. */
+function gatherStep(job, ctx) {
+  const tmp = mkdtempSync(path.join(ROOT, 'g'));
+  return runJob(job, ctx, { ...RUNNER, PATH: process.env.PATH, LC_ALL: 'C' }, tmp, tmp).status;
+}
+
+const SPLIT_JOBS = ['framework', 'spec-tools-static', 'bin', 'unit', 'spec-tools-test', 'spec-tools-heavy'];
+const GATED_JOBS = ['secrets', 'v3-tree', 'db', ...SPLIT_JOBS];
+const GATE_IF = "github.event_name != 'schedule' || needs.plan.outputs.run == 'true'";
+const TOOLS_INSTALL = 'sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check\necho "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"';
+const SETUP = ['npm ci', 'npm --prefix legacy/spec-tools ci', 'npm --prefix docs ci', TOOLS_INSTALL];
+const VITEST = (set) => ['./node_modules/.bin/vitest run --config vitest' + set + '.config.ts', 'legacy/spec-tools'];
+/** The commands of each split job after the common setup: together they are the former `checks` job, and `npm run test:spec-tools` as its two sets. */
+const SPLIT_STEPS = {
+  framework: [['npm run typecheck:framework'], ['npm run lint:framework'], ['npm run check:fence']],
+  'spec-tools-static': [['npm run typecheck:spec-tools'], ['npm run lint:spec-tools']],
+  bin: [['npm run test:bin']],
+  unit: [['npm run verify -- --fail-on-unclassified'], ['npm run test:unit']],
+  'spec-tools-test': [VITEST('')],
+  'spec-tools-heavy': [VITEST('.heavy')],
+};
+
+/** A body is compared by its text, one line feed at its end aside; a command is [body, `if`, working directory, shell] and the steps of a job are in order. */
+const L = (...lines) => lines.join('\n');
+const split = (id) => [...SETUP.map((c) => [c, null, null, null]), ...SPLIT_STEPS[id].map(([c, wd]) => [c, null, wd ?? null, null])];
+/**
+ * ALLOWED_STEPS: every command of every job, in order: the allowed text of its body, its condition, its working directory and its shell. A command
+ * that is changed, added, dropped, reordered or given an other condition is a finding. (The `uses` steps are in ALLOWED_USES below.)
+ */
+const ALLOWED_STEPS = {
+  plan: [
+    [L(
+      "run=true",
+      "full=false",
+      "if [ \"$GITHUB_EVENT_NAME\" = push ] && [ \"$GITHUB_REF\" = refs/heads/dev ]; then",
+      "  version=$(node -p \"require('./package.json').version\")",
+      "  git fetch --tags --force --quiet origin",
+      "  if ! git rev-parse -q --verify \"refs/tags/v$version\" >/dev/null; then",
+      "    full=true",
+      "  fi",
+      "elif [ \"$GITHUB_EVENT_NAME\" = schedule ]; then",
+      "  rows=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&per_page=30\" --jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")')",
+      "  last=$(printf '%s\\n' \"$rows\" | awk -v id=\"$GITHUB_RUN_ID\" '$1 + 0 < id + 0 { print $2, $3, $4; exit }')",
+      "  if [ \"$last\" = \"$GITHUB_SHA completed success\" ]; then",
+      "    run=false",
+      "  fi",
+      "  full=$run",
+      "fi",
+      "echo \"run=$run\" >> \"$GITHUB_OUTPUT\"",
+      "echo \"full=$full\" >> \"$GITHUB_OUTPUT\"",
+    ), null, null, 'bash'],
+  ],
+  secrets: [
+    ["curl -sSfL -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz\necho \"79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  gl.tgz\" | sha256sum -c -\ntar -xzf gl.tgz gitleaks", null, null, null],
+    ["words=\"$RUNNER_TEMP/scan-words\"\numask 077\nif [ -n \"$SCAN_WORDS\" ]; then\n  printf '%s\\n' \"$SCAN_WORDS\" > \"$words\"\n  export SCAN_WORDS_FILE=\"$words\"\nelif [ \"$IS_FORK\" = \"true\" ]; then\n  echo \"fork pull request: the word list is not available; only the generic checks run\"\nelse\n  echo \"SCAN_WORDS is not set\"; exit 1\nfi\nSCAN_QUIET=1 sh scripts/scan-public.sh\nrm -f \"$words\"", "github.event_name != 'schedule'", null, null],
+    ["curl -sSfL -o al.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz\necho \"023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  al.tgz\" | sha256sum -c -\nmkdir -p \"$RUNNER_TEMP/bin\"\ntar -xzf al.tgz -C \"$RUNNER_TEMP/bin\" actionlint\ncp gitleaks \"$RUNNER_TEMP/bin/gitleaks\"\necho \"$RUNNER_TEMP/bin\" >> \"$GITHUB_PATH\"", null, null, null],
+    ["sh scripts/push-gate.sh --mode general --all", null, null, null],
+    ["words=\"$RUNNER_TEMP/scan-words\"\numask 077\n[ -n \"$SCAN_WORDS\" ] || { echo \"SCAN_WORDS is not set\"; exit 1; }\nprintf '%s\\n' \"$SCAN_WORDS\" > \"$words\"\nexport SCAN_WORDS_FILE=\"$words\"\nrc=0\nsh scripts/push-gate.sh --mode words --all || rc=$?\nrm -f \"$words\"\nexit \"$rc\"", "github.event_name == 'push' && github.ref == 'refs/heads/dev'", null, null],
+  ],
+  'v3-tree': [
+    ["npm ci --ignore-scripts", null, null, null],
+    ["python3 arch/v3/module-tree-check.py", null, null, null],
+    ["npm run v3:typecheck", null, null, null],
+    ["npm run v3:test", null, null, null],
+    ["npm run v3:arch", null, null, null],
+    ["base=$(git merge-base \"origin/$BASE_REF\" HEAD)\ngit diff --no-renames --name-only -z \"$base\" HEAD | xargs -0 -r node tools/arch/src/cli.ts frozen", "github.event_name == 'pull_request'", null, "bash"],
+    ["node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-legal/input.json > \"$RUNNER_TEMP/legal.out\"\ncat \"$RUNNER_TEMP/legal.out\"\ntest \"$(cat \"$RUNNER_TEMP/legal.out\")\" = 'gate pr-scope: green'\nrc=0\nnode tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-illegal/input.json > \"$RUNNER_TEMP/illegal.out\" || rc=$?\ncat \"$RUNNER_TEMP/illegal.out\"\ntest \"$rc\" = 1\ngrep -q 'packages/runtime/src/index.ts' \"$RUNNER_TEMP/illegal.out\"", null, null, "bash"],
+  ],
+  db: [
+    ["npm ci", null, null, null],
+    ["npm --prefix legacy/spec-tools ci", null, null, null],
+    ["curl -sSfL -o sb.tgz https://github.com/supabase/cli/releases/download/v2.111.0/supabase_linux_amd64.tar.gz\necho \"31ee8a152e9c8c8eddae072c6bc7c9119748a96c8cdaf21a6d31c9ce7e62cc18  sb.tgz\" | sha256sum -c -\nmkdir -p \"$RUNNER_TEMP/sbbin\"\ntar -xzf sb.tgz -C \"$RUNNER_TEMP/sbbin\" supabase supabase-go\necho \"$RUNNER_TEMP/sbbin\" >> \"$GITHUB_PATH\"", null, null, null],
+    ["supabase --version", null, null, null],
+    ["supabase start", null, null, null],
+    ["npm --prefix legacy/spec-tools run test:integration", null, null, null],
+    ["npm run samples:db -- --no-restore", null, null, null],
+  ],
+  full: [
+    ["npm ci", null, null, null],
+    ["npm --prefix legacy/spec-tools ci", null, null, null],
+    ["npm --prefix docs ci", null, null, null],
+    ["npm --prefix tools ci", null, null, null],
+    ["npm run build:framework", null, null, null],
+    ["npm run deps:check -- --complete", null, null, null],
+  ],
+
+  checks: [
+    [L(
+      "if [ \"$PLAN\" != success ]; then",
+      "  echo \"plan: $PLAN\"",
+      "  exit 1",
+      "fi",
+      "if [ \"$EVENT\" = schedule ] && [ \"$RUN\" = false ]; then",
+      "  want=skipped",
+      "elif [ \"$RUN\" = true ]; then",
+      "  want=success",
+      "else",
+      "  echo \"plan: run is '$RUN' for the event $EVENT\"",
+      "  exit 1",
+      "fi",
+      "bad=0",
+      "for pair in \"framework=$FRAMEWORK\" \"spec-tools-static=$SPEC_TOOLS_STATIC\" \"bin=$BIN\" \"unit=$UNIT\" \"spec-tools-test=$SPEC_TOOLS_TEST\" \"spec-tools-heavy=$SPEC_TOOLS_HEAVY\"; do",
+      "  if [ \"${pair#*=}\" != \"$want\" ]; then",
+      "    echo \"${pair%%=*}: ${pair#*=} (expected $want)\"",
+      "    bad=1",
+      "  fi",
+      "done",
+      "exit \"$bad\"",
+    ), null, null, null],
+  ],
+  finish: [
+    [L(
+      "if [ \"$PLAN\" != success ]; then",
+      "  echo \"plan: $PLAN\"",
+      "  exit 1",
+      "fi",
+      "case \"$FULL\" in",
+      "  true) want=success ;;",
+      "  false) want=skipped ;;",
+      "  *)",
+      "    echo \"plan: full is '$FULL'\"",
+      "    exit 1",
+      "    ;;",
+      "esac",
+      "if [ \"$RESULT\" != \"$want\" ]; then",
+      "  echo \"full: $RESULT (expected $want)\"",
+      "  exit 1",
+      "fi",
+    ), null, null, null],
+  ],
+  ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, split(id)])),
+};
+
+/** The keys that a job may have, by job (the deciding job alone holds a permission and outputs), and the keys of a step that runs and of a step that uses an action. */
+const ALLOWED_JOB_KEYS = Object.fromEntries(['plan', 'checks', 'full', 'finish', ...GATED_JOBS].map((id) => [id, id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps']]));
+/** The minutes a job may take, by job (a value that is shorter cuts a check that is running, a missing one is six hours, an expression is not a value). */
+const ALLOWED_TIMEOUTS = { plan: '10', secrets: '30', 'v3-tree': '15', checks: '5', finish: '5', full: '45', db: '45', ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, '45'])) };
+/**
+ * The action of each `uses` step as the whole text of its value, by job: the tag of the major version, or the commit that it was pinned to. A pin that is
+ * moved (to a tag, or to an other commit) is a change of this table in the same pull request, the way a change of the text of a command is.
+ */
+const CHECKOUT_PIN = 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683';
+const SETUP_NODE_PIN = 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020';
+const ALLOWED_PINS = {
+  plan: { checkout: CHECKOUT_PIN },
+  secrets: { checkout: 'actions/checkout@v4' },
+  'v3-tree': { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' },
+  db: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
+  full: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
+  ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' }])),
+};
+const ALLOWED_RUN_KEYS = ['name', 'id', 'if', 'env', 'shell', 'working-directory', 'run'];
+const ALLOWED_USES_KEYS = ['name', 'uses', 'with'];
+
+/** What is wrong with a ci.yml, as a list of sentences (empty: nothing). The structure is read from the text; the three deciding steps are run in bash. */
+function ciFindings(text, { behaviourOnly = false } = {}) {
+  let ci;
+  try { ci = parseCi(text); } catch (e) { return [`ci.yml is not read: ${e.message}`]; }
+  const out = [];
+  const bad = (what) => out.push(what);
+  const list = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+  // the order of the keys of a mapping is not a meaning (the order of a list is)
+  const canon = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+  const same = (a, b) => canon(a) === canon(b);
+  // what a step reads: its name is a label and not a use of anything
+  const body = (st) => { const { name: _name, ...rest } = st; return JSON.stringify(rest); };
+
+  // the events: push and pull_request as before (no path, branch or type filter that selects by the kind of change), and one nightly cron
+  const on = ci.on ?? {};
+  if (!same(Object.keys(on).sort(), ['pull_request', 'push', 'schedule'])) bad(`the events are ${Object.keys(on)}`);
+  if (on.push !== null) bad('the push trigger has a filter');
+  if (!same(on.pull_request, { types: ['opened', 'synchronize', 'reopened'] })) bad('the pull_request trigger is not the types opened, synchronize and reopened alone');
+  if (!(Array.isArray(on.schedule) && on.schedule.length === 1 && /^\d{1,2} \d{1,2} \* \* \*$/.test(on.schedule[0]?.cron ?? ''))) bad('the schedule is not one daily cron');
+
+  // the keys at the top are closed (a name is what tag.yml starts from; a concurrency would cancel runs), and the name is the one that tag.yml waits for
+  if (!same(Object.keys(ci).sort(), ['jobs', 'name', 'on', 'permissions'])) bad(`the keys at the top are ${Object.keys(ci)}`);
+  if (ci.name !== 'ci') bad('the name of the workflow is not ci');
+
+  const J = ci.jobs ?? {};
+  const names = ['plan', 'checks', 'full', 'finish', ...GATED_JOBS];
+  if (!same(Object.keys(J).sort(), [...names].sort())) bad(`the jobs are ${Object.keys(J)}`);
+  if (out.length > 0) return out;
+
+  // the keys of a job and of a step are closed: a name (it would be the name that a required check is matched by), a container, a runner of its own,
+  // a matrix, outputs that read the secrets, and so on are all out
+  for (const [id, job] of Object.entries(J)) {
+    const extra = Object.keys(job).filter((k) => !ALLOWED_JOB_KEYS[id].includes(k));
+    if (extra.length > 0) bad(`${id} has a key that a job of it does not have (${extra})`);
+    if (job['runs-on'] !== 'ubuntu-latest') bad(`${id} does not run on ubuntu-latest`);
+    if (job['timeout-minutes'] !== ALLOWED_TIMEOUTS[id]) bad(`${id} does not have the timeout of ${ALLOWED_TIMEOUTS[id]} minutes`);
+    for (const st of job.steps ?? []) {
+      const keys = Object.keys(st).filter((k) => !(st.uses !== undefined ? ALLOWED_USES_KEYS : ALLOWED_RUN_KEYS).includes(k));
+      if (keys.length > 0) bad(`${id}: a step has a key that a step does not have (${keys})`);
+    }
+  }
+  if (out.length > 0) return out;
+
+  // no job and no step may be allowed to fail (a failure that does not fail the job is a pass), and nothing but plan holds a permission or an env
+  for (const [id, job] of Object.entries(J)) {
+    if ('continue-on-error' in job || (job.steps ?? []).some((st) => 'continue-on-error' in st)) bad(`${id} has a continue-on-error (of the job or of a step)`);
+    if (id !== 'plan' && 'permissions' in job) bad(`${id} has permissions of its own`);
+    if ('env' in job) bad(`${id} has an env at the job`);
+  }
+  if ('permissions' in ci && !same(ci.permissions, { contents: 'read' })) bad('the permissions at the top are not contents: read');
+  if ('env' in ci) bad('ci.yml has an env at the top');
+  // a checkout never takes a ref or a repository (the commit of the event is the one that is checked), and the word list has exactly two readers
+  for (const [id, job] of Object.entries(J)) {
+    for (const st of job.steps ?? []) {
+      if (/^actions\/checkout@/.test(st.uses ?? '') && ('ref' in (st.with ?? {}) || 'repository' in (st.with ?? {}))) bad(`${id}: a checkout takes a ref or a repository`);
+    }
+  }
+  const readers = Object.entries(J).flatMap(([id, job]) => (job.steps ?? []).filter((st) => body(st).includes('SCAN_WORDS')).map((st) => [id, st.if]));
+  if (!same(readers, [['secrets', "github.event_name != 'schedule'"], ['secrets', "github.event_name == 'push' && github.ref == 'refs/heads/dev'"]])) bad('the word list is read by a step other than the two (the scan, and the words mode on a push to dev), or by one that the night runs');
+  if (Object.values(J).some((job) => (job.steps ?? []).some((st) => /\bsecrets\b/i.test(body(st)) && !body(st).includes('SCAN_WORDS')))) bad('a step reads a secret that is not the word list');
+  // no defaults (a shell or a working directory that every command would take) at the top or at a job; a step that is a `uses` is one of two actions
+  // with the inputs that it has now; the shell of a step is the one that is declared (plan's deciding step and the two steps of v3-tree: bash; none other)
+  if ('defaults' in ci) bad('ci.yml has defaults at the top');
+  const CHECKOUT_WITH = { plain: { 'persist-credentials': 'false' }, deep: { 'fetch-depth': '0', 'persist-credentials': 'false' } };
+  // the actions of each job, in order and before its first command: plan and secrets take a checkout of the whole history alone, v3-tree that and setup-node, the parts and db
+  // and full a checkout and setup-node, checks and finish none
+  const ALLOWED_USES = Object.fromEntries(Object.keys(J).map((id) => [id, ['plan', 'secrets'].includes(id) ? [['checkout', 'deep']] : id === 'v3-tree' ? [['checkout', 'deep'], ['setup-node', null]] : ['checks', 'finish'].includes(id) ? [] : [['checkout', 'plain'], ['setup-node', null]]]));
+  for (const [id, job] of Object.entries(J)) {
+    if ('defaults' in job) bad(`${id} has defaults`);
+    const steps = job.steps ?? [];
+    const lead = steps.slice(0, ALLOWED_USES[id].length);
+    if (steps.some((st, i) => st.uses !== undefined && i >= ALLOWED_USES[id].length)) bad(`${id}: an action is used after the place it has`);
+    for (const [i, [kind, w]] of ALLOWED_USES[id].entries()) {
+      const st = lead[i] ?? {};
+      if (st.uses !== ALLOWED_PINS[id]?.[kind]) bad(`${id}: step ${i + 1} is not ${kind} as the table has it (${ALLOWED_PINS[id]?.[kind]})`);
+      else if (kind === 'checkout' && !same(st.with, CHECKOUT_WITH[w])) bad(`${id}: a checkout takes inputs other than the ones it has`);
+      else if (kind === 'setup-node' && !same(st.with, { 'node-version-file': '.nvmrc' })) bad(`${id}: setup-node takes inputs other than the version file`);
+    }
+    for (const st of steps) {
+      if (st.uses === undefined) continue;
+      if (!/^actions\/(checkout|setup-node)@/.test(st.uses)) bad(`${id}: a step uses an action that is not checkout or setup-node (${st.uses})`);
+      if (Object.keys(st).some((k) => !['uses', 'with', 'name'].includes(k))) bad(`${id}: a step that uses an action has a key other than uses, with and name`);
+    }
+  }
+  const shellsOf = (id) => (J[id]?.steps ?? []).filter((st) => st.shell !== undefined).map((st) => st.shell);
+  for (const id of Object.keys(J)) {
+    const want = id === 'plan' ? ['bash'] : id === 'v3-tree' ? ['bash', 'bash'] : [];
+    if (!same(shellsOf(id), want)) bad(`${id}: the shells of its steps are not ${want.length === 0 ? 'the default' : want}`);
+  }
+  // the env of every step that has one: the value too (the fork flag, the results that the two gathering jobs read, the base of the pull request)
+  const ALLOWED_ENVS = [
+    ['plan', { GH_TOKEN: '${{ github.token }}' }],
+    ['secrets', { SCAN_WORDS: '${{ secrets.SCAN_WORDS }}', IS_FORK: '${{ github.event.pull_request.head.repo.fork == true }}' }],
+    ['secrets', { SCAN_WORDS: '${{ secrets.SCAN_WORDS }}' }],
+    ['checks', { EVENT: '${{ github.event_name }}', PLAN: '${{ needs.plan.result }}', RUN: '${{ needs.plan.outputs.run }}', FRAMEWORK: '${{ needs.framework.result }}', SPEC_TOOLS_STATIC: '${{ needs.spec-tools-static.result }}', BIN: '${{ needs.bin.result }}', UNIT: '${{ needs.unit.result }}', SPEC_TOOLS_TEST: '${{ needs.spec-tools-test.result }}', SPEC_TOOLS_HEAVY: '${{ needs.spec-tools-heavy.result }}' }],
+    ['v3-tree', { BASE_REF: '${{ github.base_ref }}' }],
+    ['finish', { PLAN: '${{ needs.plan.result }}', FULL: '${{ needs.plan.outputs.full }}', RESULT: '${{ needs.full.result }}' }],
+  ];
+  const envs = Object.entries(J).flatMap(([id, job]) => (job.steps ?? []).filter((st) => st.env !== undefined).map((st) => [id, st.env]));
+  const order = (e) => [...e].sort((a, b) => Object.keys(J).indexOf(a[0]) - Object.keys(J).indexOf(b[0]));
+  if (!same(order(envs), order(ALLOWED_ENVS))) bad('the env of the steps (a name or a value) is not what it is');
+  // plan: always runs, nothing before it; two outputs that each point at one step output; the history of the night is the only thing it may read beyond contents
+  const plan = J.plan;
+  if ('needs' in plan || 'if' in plan || 'continue-on-error' in plan) bad('plan has needs, an if or a continue-on-error');
+  if (!same(plan.outputs, { run: '${{ steps.decide.outputs.run }}', full: '${{ steps.decide.outputs.full }}' })) bad('plan does not give run and full from the one deciding step');
+  if (!same(plan.permissions, { contents: 'read', actions: 'read' })) bad('plan does not hold contents and actions at read');
+  // every other job waits for plan and is left out together with the others of a night that plan omits
+  for (const id of GATED_JOBS) {
+    if (J[id].needs !== 'plan' || J[id].if !== GATE_IF || 'continue-on-error' in J[id] || 'strategy' in J[id]) bad(`${id} is not gated by plan alone`);
+  }
+  // every command of every job is the one of the table, with its condition, working directory and shell (the one rule: what the table does not have is red)
+  for (const id of Object.keys(J)) {
+    const have = J[id].steps.filter((st) => st.run !== undefined).map((st) => [st.run.replace(/\n$/, ''), st.if ?? null, st['working-directory'] ?? null, st.shell ?? null]);
+    const want = ALLOWED_STEPS[id].map(([b, c, w, sh]) => [b.replace(/\n$/, ''), c, w, sh]);
+    if (!behaviourOnly && !same(have, want)) bad(`${id} does not run its commands as they are (body, if, working directory, shell)`);
+  }
+  if (!same(list(J.checks.needs), ['plan', ...SPLIT_JOBS])) bad('checks does not gather plan and every part of the former checks job');
+  if (J.checks.if !== 'always()' || J.checks.steps.some((s) => s.run === undefined || 'if' in s)) bad('checks does not always run, or has a step that is not a command');
+  // full: after the same run's other stages, only when plan says so, with the build and the complete audit; finish: always, after plan and full
+  if (!same([...list(J.full.needs)].sort(), ['checks', 'db', 'plan', 'secrets', 'v3-tree'])) bad('full does not wait for secrets, checks, v3-tree and db');
+  if (J.full.if !== "needs.plan.outputs.full == 'true'" || 'strategy' in J.full) bad('full does not run exactly when plan says so');
+  if (!same(list(J.finish.needs), ['plan', 'full']) || J.finish.if !== 'always()' || J.finish.steps.some((s) => s.run === undefined || 'if' in s)) bad('finish does not always run after plan and full, with commands alone');
+  if (out.length > 0) return out;
+
+  // behaviour of the deciding step: what a push, a pull request and a night ask for, and what a failure does
+  const wantPlan = (name, got, { run, full }) => {
+    if (got[0] !== 0 || (run !== undefined && got[1] !== run) || got[2] !== full) bad(`plan, ${name}: got ${got}`);
+  };
+  const notFalse = (name, got, night = false) => {
+    if (got[0] === 0 && (got[2] !== 'true' || (night && got[1] !== 'true'))) bad(`plan, ${name}: read as nothing to do (${got})`);
+  };
+  try {
+    wantPlan('a push to dev, no tag', planStep(ci, { tag: false }), { full: 'true' });
+    wantPlan('a push to dev, with the tag', planStep(ci), { full: 'false' });
+    wantPlan('a push to dev, only another tag (the next one) is there', planStep(ci, { tag: false, tags: ['v9.9.9-rc.1', 'v9.9.90', 'v9.10.0', 'v10.0.0'] }), { full: 'true' });
+    wantPlan('a push to dev, a prerelease version whose release tag alone is there', planStep(ci, { version: '9.9.9-rc.1', tag: 'v9.9.9', tags: ['v9.9.8'] }), { full: 'true' });
+    wantPlan('a push to dev, a prerelease version with its own tag', planStep(ci, { version: '9.9.9-rc.1', tag: 'v9.9.9-rc.1', tags: ['v9.9.8', 'v9.9.9'] }), { full: 'false' });
+    wantPlan('a push to dev, a version that is the start of another tag', planStep(ci, { version: '9.9', tag: 'v9.9.9', tags: [] }), { full: 'true' });
+    wantPlan('a push to dev, dev has moved on to a version with a tag', planStep(ci, { tag: false, laterDev: true }), { full: 'true' });
+    wantPlan('a push to another branch', planStep(ci, { ref: 'refs/heads/topic', tag: false }), { full: 'false' });
+    wantPlan('a pull request', planStep(ci, { event: 'pull_request', ref: 'refs/pull/7/merge', tag: false }), { run: 'true', full: 'false' });
+    notFalse('a push to dev, the tags cannot be read', planStep(ci, { tag: false, originReadable: false }));
+    notFalse('a push to dev, no version', planStep(ci, { tag: false, withPackage: false }));
+    const S = ['schedule', 'success', true];
+    const Z = ['schedule', 'success', false];
+    wantPlan('the first night', planStep(ci, { event: 'schedule' }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, green', planStep(ci, { event: 'schedule', runs: [S, Z] }), { run: 'false', full: 'false' });
+    wantPlan('dev moved', planStep(ci, { event: 'schedule', runs: [Z] }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, cancelled', planStep(ci, { event: 'schedule', runs: [['schedule', 'cancelled', true], Z] }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, failed', planStep(ci, { event: 'schedule', runs: [['schedule', 'failure', true], Z] }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, cancelled, with a success of the same commit before it', planStep(ci, { event: 'schedule', runs: [['schedule', 'cancelled', true], S] }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, failed, with a success of the same commit before it', planStep(ci, { event: 'schedule', runs: [['schedule', 'failure', true], S] }), { run: 'true', full: 'true' });
+    for (const c of ['timed_out', 'startup_failure', 'neutral', 'skipped', 'action_required', 'stale', 'unknown_to_this_test']) {
+      wantPlan(`the same commit, ${c}`, planStep(ci, { event: 'schedule', runs: [['schedule', c, true], Z] }), { run: 'true', full: 'true' });
+      wantPlan(`the same commit, ${c}, with a success of the same commit before it`, planStep(ci, { event: 'schedule', runs: [['schedule', c, true], S] }), { run: 'true', full: 'true' });
+    }
+    wantPlan('the same commit, a push alone', planStep(ci, { event: 'schedule', runs: [['push', 'success', true], Z] }), { run: 'true', full: 'true' });
+    const P = ['schedule', 'in_progress', true];
+    wantPlan('the last night is still running, and the one before it succeeded on the same commit', planStep(ci, { event: 'schedule', runs: [P, S] }), { run: 'true', full: 'true' });
+    wantPlan('the last night is still running, and the one before it is another commit', planStep(ci, { event: 'schedule', runs: [P, Z] }), { run: 'true', full: 'true' });
+    wantPlan('a re-run of a past night: the runs after it are not the last run', planStep(ci, { event: 'schedule', runs: [Z], later: [S, S] }), { run: 'true', full: 'true' });
+    wantPlan('a re-run of a past night: the run before it is the last run', planStep(ci, { event: 'schedule', runs: [S, Z], later: [Z] }), { run: 'false', full: 'false' });
+    notFalse('the history cannot be read', planStep(ci, { event: 'schedule', runs: null }), true);
+  } catch (e) { bad(`plan is not run: ${e.message}`); }
+
+  // behaviour of the two jobs that gather results
+  try {
+    const gather = (job, needsOf) => (event, plan, rest, over = {}) => {
+      const ctx = { 'github.event_name': event, 'needs.plan.result': plan.result, 'needs.plan.outputs.run': plan.run ?? '', 'needs.plan.outputs.full': plan.full ?? '' };
+      for (const n of needsOf) ctx[`needs.${n}.result`] = n in over ? over[n] : rest;
+      return gatherStep(job, ctx);
+    };
+    const checks = gather(J.checks, SPLIT_JOBS);
+    const ok = (name, code) => { if (code !== 0) bad(`checks, ${name}: red`); };
+    const red = (name, code) => { if (code === 0) bad(`checks, ${name}: green`); };
+    const EVENTS = ['push', 'pull_request', 'schedule'];
+    for (const e of EVENTS) ok(`all green, ${e}`, checks(e, { result: 'success', run: 'true' }, 'success'));
+    ok('an omitted night', checks('schedule', { result: 'success', run: 'false' }, 'skipped'));
+    for (const n of SPLIT_JOBS) {
+      for (const r of ['failure', 'cancelled', 'skipped']) for (const e of EVENTS) red(`${n} ${r}, ${e}`, checks(e, { result: 'success', run: 'true' }, 'success', { [n]: r }));
+      for (const r of ['failure', 'cancelled']) red(`${n} ${r} in an omitted night`, checks('schedule', { result: 'success', run: 'false' }, 'skipped', { [n]: r }));
+    }
+    for (const e of EVENTS) {
+      red(`all skipped, ${e}`, checks(e, { result: 'success', run: 'true' }, 'skipped'));
+      for (const r of ['failure', 'cancelled', 'skipped']) red(`plan ${r}, ${e}`, checks(e, { result: r, run: '' }, 'skipped'));
+      for (const r of ['failure', 'cancelled']) red(`plan ${r} after its output, ${e}`, checks(e, { result: r, run: 'true' }, 'success'));
+    }
+    for (const e of ['push', 'pull_request']) red(`an omission outside the night, ${e}`, checks(e, { result: 'success', run: 'false' }, 'skipped'));
+    for (const r of ['', 'unknown']) red('an undecided night', checks('schedule', { result: 'success', run: r }, 'skipped'));
+
+    const finish = gather(J.finish, ['full']);
+    const done = (name, code) => { if (code !== 0) bad(`finish, ${name}: red`); };
+    const stop = (name, code) => { if (code === 0) bad(`finish, ${name}: green`); };
+    for (const e of ['push', 'schedule']) done(`full needed and green, ${e}`, finish(e, { result: 'success', full: 'true' }, 'success'));
+    done('full not needed', finish('push', { result: 'success', full: 'false' }, 'skipped'));
+    for (const r of ['skipped', 'cancelled', 'failure']) stop(`full needed and ${r}`, finish('push', { result: 'success', full: 'true' }, r));
+    for (const r of ['failure', 'cancelled', 'skipped']) stop(`plan ${r}`, finish('push', { result: r, full: '' }, 'skipped'));
+    for (const r of ['failure', 'cancelled']) stop(`plan ${r} after its output`, finish('push', { result: r, full: 'false' }, 'skipped'));
+    for (const f of ['', 'unknown']) stop('an undecided full', finish('push', { result: 'success', full: f }, 'skipped'));
+  } catch (e) { bad(`a gathering job is not run: ${e.message}`); }
+  return out;
+}
+
+describe('ci.yml: `full` installs the dependencies of every tracked lockfile (the audit marks a lockfile without node_modules as not done, and `--complete` reads that as red)', () => {
+  it('every tracked package-lock.json has an install in the full job', () => {
+    const locks = execFileSync('git', ['ls-files', '--', 'package-lock.json', '**/package-lock.json'], { cwd: repoRoot, encoding: 'utf8' }).split('\n').filter(Boolean);
+    assert.ok(locks.length > 0, 'no tracked lockfile was found');
+    const installs = ALLOWED_STEPS.full.map(([body]) => body);
+    for (const lock of locks) {
+      const dir = path.dirname(lock);
+      const want = dir === '.' ? 'npm ci' : `npm --prefix ${dir} ci`;
+      assert.ok(installs.includes(want), `${lock} has no \`${want}\` in full`);
+    }
+  });
+});
+
+describe('ci.yml: the stages are in parallel, a night and a version without a tag run the full stage, and a failed stage is never read as a pass', () => {
+  it('the real ci.yml has no finding (events, the split of the former checks job, the conditions, and the behaviour of the three deciding steps run in bash)', () => {
+    assert.deepEqual(ciFindings(real('ci.yml')), []);
+  });
+
+  /** Each change breaks one thing that the stages rely on: the test must name it. */
+  const mutations = {
+    'the nightly trigger is removed': (t) => t.replace(/  schedule:\n    - cron: "[^"]+"\n/, ''),
+    'a path filter is added to the push trigger': (t) => t.replace('on:\n  push:\n', 'on:\n  push:\n    paths: [docs/**]\n'),
+    'the synchronize type of a pull request is dropped': (t) => t.replace('types: [opened, synchronize, reopened]', 'types: [opened, reopened]'),
+    'a manual trigger is added': (t) => t.replace('  schedule:\n', '  workflow_dispatch:\n  schedule:\n'),
+    'the heavy set of the legacy tests is dropped': (t) => t.replace('      - run: ./node_modules/.bin/vitest run --config vitest.heavy.config.ts\n        working-directory: legacy/spec-tools\n', ''),
+    'the strict verify is dropped': (t) => t.replace('      - run: npm run verify -- --fail-on-unclassified\n', ''),
+    'the unit tests are dropped': (t) => t.replace('      - run: npm run test:unit\n', ''),
+    'the integration tests of the database job are dropped': (t) => t.replace('      - run: npm --prefix legacy/spec-tools run test:integration\n', ''),
+    'the sample run of the database job is dropped': (t) => t.replace('      - run: npm run samples:db -- --no-restore\n', ''),
+    'a job is split but the job `checks` does not gather it': (t) => t.replace('needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]', 'needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test]'),
+    'the job `checks` can be skipped itself': (t) => t.replace('    needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]\n    if: always()\n', '    needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]\n'),
+    'the job `checks` reads a skipped job as a pass on every event': (t) => t.replace('          if [ "$EVENT" = schedule ] && [ "$RUN" = false ]; then\n            want=skipped\n', '          if [ "$RUN" = false ]; then\n            want=skipped\n'),
+    'the job `checks` does not look at the result of the deciding job': (t) => t.replace('          if [ "$PLAN" != success ]; then\n            echo "plan: $PLAN"\n            exit 1\n          fi\n          if [ "$EVENT"', '          if [ "$EVENT"'),
+    'the job after `full` can be skipped itself': (t) => t.replace('    needs: [plan, full]\n    if: always()\n', '    needs: [plan, full]\n'),
+    'a needed full that was skipped is read as a pass': (t) => t.replace('            true) want=success ;;', '            true) want=skipped ;;'),
+    'an undecided full is read as not needed': (t) => t.replace('            *)\n              echo "plan: full is \'$FULL\'"\n              exit 1\n              ;;', '            *) want=skipped ;;'),
+    'the full stage starts without a decision': (t) => t.replace("    if: needs.plan.outputs.full == 'true'\n", ''),
+    'the full stage does not wait for the database job': (t) => t.replace('    needs: [plan, secrets, checks, v3-tree, db]', '    needs: [plan, secrets, checks, v3-tree]'),
+    'the full stage does not audit the dependencies completely': (t) => t.replace('npm run deps:check -- --complete', 'npm run deps:check'),
+    'the tags are not fetched again before they are read': (t) => t.replace('            git fetch --tags --force --quiet origin\n', ''),
+    'a failure to read the tags is read as "no full needed"': (t) => t.replace('            git fetch --tags --force --quiet origin\n', '            git fetch --tags --force --quiet origin || { echo "run=true" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"; exit 0; }\n'),
+    'the full stage is asked for when the tag is there': (t) => t.replace('            if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', '            if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then'),
+    'any tag at all is read as the tag of the version': (t) => t.replace('if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', 'if ! git tag | grep -q .; then'),
+    'a tag that begins with the version is read as the tag of the version': (t) => t.replace('if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', 'if ! git tag -l "v$version*" | grep -q .; then'),
+    'a tag of the same minor version is read as the tag of the version': (t) => t.replace('if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', 'if ! git tag -l "v${version%.*}.*" | grep -q .; then'),
+    'the tag of the version is a fixed one': (t) => t.replace('"refs/tags/v$version"', '"refs/tags/v9.9.9"'),
+    'the prerelease of the version is dropped before the tag is looked up': (t) => t.replace('"refs/tags/v$version"', '"refs/tags/v${version%%-*}"'),
+    'the night reads every conclusion but failure and cancelled as a success': (t) => t.replace('if [ "$last" = "$GITHUB_SHA completed success" ]; then', 'if [ "${last%% *}" = "$GITHUB_SHA" ] && [ "${last##* }" != failure ] && [ "${last##* }" != cancelled ]; then'),
+    'the job `checks` is green on a push to dev (it reads GITHUB_REF)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          if [ "$GITHUB_REF" = refs/heads/dev ]; then exit 0; fi\n'),
+    'the job `finish` is green on a push to dev (it reads GITHUB_REF)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          if [ "$GITHUB_REF" = refs/heads/dev ]; then exit 0; fi\n'),
+    'the job `checks` is green on the runner (it reads GITHUB_ACTIONS)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          [ -n "$GITHUB_ACTIONS" ] && exit 0\n'),
+    'the job `finish` is green on the runner (it reads GITHUB_ACTIONS)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          [ -n "$GITHUB_ACTIONS" ] && exit 0\n'),
+    'the job `checks` is green on the runner (it reads ImageOS, by a name that is mixed case)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          if [ -n "$ImageOS" ]; then exit 0; fi\n'),
+    'the job `finish` is green on the runner (it asks whether GITHUB_RUN_ID is set)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          if [[ -v GITHUB_RUN_ID ]]; then exit 0; fi\n'),
+    'the job `checks` is green on the runner (it asks printenv)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          if printenv GITHUB_JOB >/dev/null; then exit 0; fi\n'),
+    'the job `checks` is green on the runner (it reads a variable by a name that is built)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          x=GITHUB_HEAD_REF; if [ -n "${!x}" ]; then exit 0; fi\n'),
+    'the deciding step ends as a night by the attempt of the runner (in node -e)': (t) => t.replace('          full=false\n          if [ "$GITHUB_EVENT_NAME" = push ]', '          full=false\n          node -e \'process.exit(process.env.GITHUB_RUN_ATTEMPT ? 3 : 0)\' || full=false\n          if [ "$GITHUB_EVENT_NAME" = push ]'),
+    'the deciding step reads the version of the tip of dev and not of its commit': (t) => t.replace("version=$(node -p \"require('./package.json').version\")", "version=$(git show origin/dev:package.json | node -pe 'JSON.parse(require(\"fs\").readFileSync(0, \"utf8\")).version')"),
+    'the workflow is renamed (tag.yml starts from its name)': (t) => t.replace('name: ci\n', 'name: ci2\n'),
+    'a concurrency is added at the top': (t) => t.replace('permissions:\n  contents: read\n\njobs:', 'permissions:\n  contents: read\n\nconcurrency:\n  group: ci\n  cancel-in-progress: true\n\njobs:'),
+    'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)': (t) => t.replace('          run=true\n          full=false\n', '          run=true\n          full=false\n          if [ -n "$GITHUB_ACTOR" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; echo "full=$full" >> "$GITHUB_OUTPUT"; exit 0; fi\n'),
+    'a pull request asks for the full stage': (t) => t.replace('if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/dev ]; then', 'if [ "$GITHUB_EVENT_NAME" != schedule ]; then'),
+    'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3, $4; exit", "$2; exit").replace('[ "$last" = "$GITHUB_SHA completed success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
+    'the night skips the run that has not finished and takes the one before it': (t) => t.replace('runs?event=schedule&branch=dev&per_page=30', 'runs?event=schedule&branch=dev&status=completed&per_page=30'),
+    'the night counts the runs after the current one': (t) => t.replace("'$1 + 0 < id + 0 { print", "'$1 != id { print"),
+    'the night counts a push as the last run': (t) => t.replace('runs?event=schedule&branch=dev', 'runs?branch=dev'),
+    'the night reads an unreadable history as the same commit': (t) => t.replace("--jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")')", "--jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")' || echo \"1 $GITHUB_SHA completed success\")"),
+    'the night omits a commit when any earlier run of it succeeded': (t) => t.replace("awk -v id=\"$GITHUB_RUN_ID\" '$1 + 0 < id + 0 { print $2, $3, $4; exit }'", "awk -v id=\"$GITHUB_RUN_ID\" -v sha=\"$GITHUB_SHA\" '$1 != id && $2 == sha && $4 == \"success\" { print $2, \"completed\", $4; exit }'"),
+    'the night asks only for the runs that succeeded': (t) => t.replace('&per_page=30', '&status=success&per_page=30'),
+    'the job `finish` is allowed to fail': (t) => t.replace('    needs: [plan, full]\n    if: always()\n', '    needs: [plan, full]\n    if: always()\n    continue-on-error: true\n'),
+    'the job `checks` is allowed to fail': (t) => t.replace('    if: always()\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job', '    if: always()\n    continue-on-error: true\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job'),
+    'the dependency audit of `full` is switched off': (t) => t.replace('      - run: npm run deps:check -- --complete', '      - if: false\n        run: npm run deps:check -- --complete'),
+    'the dependency audit of `full` is allowed to fail': (t) => t.replace('      - run: npm run deps:check -- --complete', '      - run: npm run deps:check -- --complete\n        continue-on-error: true'),
+    'the integration tests of the database job run on a push alone': (t) => t.replace('      - run: npm --prefix legacy/spec-tools run test:integration', "      - if: github.event_name == 'push'\n        run: npm --prefix legacy/spec-tools run test:integration"),
+    'the sample run of the database job is allowed to fail': (t) => t.replace('      - run: npm run samples:db -- --no-restore', '      - run: npm run samples:db -- --no-restore\n        continue-on-error: true'),
+    'the v3 unit tests are allowed to fail': (t) => t.replace('      - run: npm run v3:test', '      - run: npm run v3:test\n        continue-on-error: true'),
+    'the contract-change inputs of v3-tree are dropped': (t) => t.replace(/      - name: The two contract-change inputs[\s\S]*?(?=\n  # The real-database)/, ''),
+    'the failing contract-change input of v3-tree is not asked to fail': (t) => t.replace('          test "$rc" = 1\n', ''),
+    'the word scan ignores its exit status': (t) => t.replace('          SCAN_QUIET=1 sh scripts/scan-public.sh', '          SCAN_QUIET=1 sh scripts/scan-public.sh || true'),
+    'the push gate, general mode, is allowed to fail': (t) => t.replace('        run: sh scripts/push-gate.sh --mode general --all', '        continue-on-error: true\n        run: sh scripts/push-gate.sh --mode general --all'),
+    'the push gate, words mode, ignores its exit status': (t) => t.replace('          exit "$rc"', '          exit 0'),
+    'a checkout takes the ref of the pull request': (t) => t.replace('      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false', '      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.head_ref }}\n          persist-credentials: false'),
+    'a third step reads the word list': (t) => t.replace('      - run: npm run check:fence', '      - run: npm run check:fence\n        env:\n          SCAN_WORDS: ${{ secrets.SCAN_WORDS }}'),
+    'the job `checks` runs its gathering step in a shell that always succeeds': (t) => t.replace('      - name: Every job that the former checks job was split into succeeded\n', '      - name: Every job that the former checks job was split into succeeded\n        shell: bash -c "bash {0} || true"\n'),
+    'the unit tests run in a shell that always succeeds': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        shell: bash -c "bash {0} || true"\n'),
+    'every command takes a shell that always succeeds (defaults at the top)': (t) => t.replace('permissions:\n  contents: read\n\njobs:', 'permissions:\n  contents: read\n\ndefaults:\n  run:\n    shell: bash -c "bash {0} || true"\n\njobs:'),
+    'a job takes a working directory by its defaults': (t) => t.replace('  bin:\n    needs: plan\n', '  bin:\n    defaults:\n      run:\n        working-directory: docs\n    needs: plan\n'),
+    'the frozen-tree step of v3-tree loses its bash (pipefail)': (t) => t.replace('        env:\n          BASE_REF: ${{ github.base_ref }}\n        shell: bash\n', '        env:\n          BASE_REF: ${{ github.base_ref }}\n'),
+    'a checkout keeps the credentials': (t) => t.replace('      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false', '      - uses: actions/checkout@v4\n        with:\n          persist-credentials: true'),
+    'the fork flag is fixed to true': (t) => t.replace('          IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}', '          IS_FORK: "true"'),
+    'a job is given a name (the name of a required check is a name of a job)': (t) => t.replace('  framework:\n    needs: plan\n', '  framework:\n    name: checks\n    needs: plan\n').replace('  checks:\n    needs:', '  checks:\n    name: gathered\n    needs:'),
+    'a job runs in a container': (t) => t.replace('  unit:\n    needs: plan\n', '  unit:\n    container: evil/x\n    needs: plan\n'),
+    'a job runs on a runner of its own': (t) => t.replace('  unit:\n    needs: plan\n    if: github.event_name != \'schedule\' || needs.plan.outputs.run == \'true\'\n    runs-on: ubuntu-latest', '  unit:\n    needs: plan\n    if: github.event_name != \'schedule\' || needs.plan.outputs.run == \'true\'\n    runs-on: self-hosted'),
+    'a job gives outputs that read every secret': (t) => t.replace('  bin:\n    needs: plan\n', '  bin:\n    outputs:\n      x: ${{ toJSON(secrets) }}\n    needs: plan\n'),
+    'a job takes a matrix': (t) => t.replace('  checks:\n    needs:', '  checks:\n    strategy:\n      matrix:\n        x: [1]\n    needs:'),
+    'setup-node is dropped from a part': (t) => t.replace(/(  bin:[\s\S]*?)      - uses: actions\/setup-node@v4\n        with:\n          node-version-file: .nvmrc\n/, '$1'),
+    'a second checkout comes before the unit tests': (t) => t.replace('      - run: npm run test:unit\n', '      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n      - run: npm run test:unit\n'),
+    'a step uses an unknown action': (t) => t.replace('      - run: npm run check:fence', '      - uses: evil/x@main\n      - run: npm run check:fence'),
+    'a step reads the secrets by an index': (t) => t.replace('      - run: npm run check:fence', "      - run: npm run check:fence\n        env:\n          X: ${{ secrets['SCAN_WORDS'] }}"),
+    'a step reads every secret': (t) => t.replace('      - run: npm run check:fence', '      - run: npm run check:fence\n        env:\n          X: ${{ toJSON(secrets) }}'),
+    'a job other than plan holds a permission': (t) => t.replace('  bin:\n    needs: plan\n', '  bin:\n    permissions:\n      contents: write\n    needs: plan\n'),
+    'the word list is read by the night': (t) => t.replace("        if: github.event_name != 'schedule'\n        env:\n          SCAN_WORDS", '        env:\n          SCAN_WORDS'),
+    'the database job is not omitted with the other jobs of an omitted night': (t) => t.replace("  db:\n    needs: plan\n    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'\n", '  db:\n'),
+  };
+  /**
+   * The generic mutation: a text put into the body of a command, in ANY job and at ANY command of it (not a list of known ways out: the closed
+   * table has to turn red for all of them). The four forms are the ones that make a failure not fail: `|| true` at the end, `set +e` and
+   * `exit 0` at the start, and a line of any kind at the end.
+   */
+  const INSERTIONS = {
+    '|| true at the end': { one: (v) => `${v} || true`, block: (lines) => [...lines.slice(0, -1), `${lines.at(-1)} || true`] },
+    'set +e at the start': { one: (v) => `set +e; ${v}`, block: (lines) => ['set +e', ...lines] },
+    'exit 0 at the start': { one: (v) => `exit 0; ${v}`, block: (lines) => ['exit 0', ...lines] },
+    'another line at the end': { one: (v) => `${v}; echo extra`, block: (lines) => [...lines, 'echo extra'] },
+  };
+  /** The text with `insert` applied to the `n`th command (a `run`) of the job `id`; null when the job has no such command. */
+  const inserted = (text, id, n, insert) => {
+    const lines = text.split('\n');
+    let job = null;
+    let seen = -1;
+    for (let i = 0; i < lines.length; i += 1) {
+      const j = /^ {2}([a-z0-9-]+):$/.exec(lines[i]);
+      if (j) job = j[1];
+      const m = job === id ? /^( *)(?:- )?run: (.*)$/.exec(lines[i]) : null;
+      if (!m) continue;
+      seen += 1;
+      if (seen !== n) continue;
+      const keyIndent = lines[i].indexOf('run:');
+      if (m[2] !== '|') { lines[i] = `${lines[i].slice(0, lines[i].indexOf('run: ') + 5)}${insert.one(m[2])}`; return lines.join('\n'); }
+      let end = i + 1;
+      while (end < lines.length && (lines[end].trim() === '' || lines[end].length - lines[end].trimStart().length > keyIndent)) end += 1;
+      while (lines[end - 1].trim() === '') end -= 1;
+      const pad = ' '.repeat(keyIndent + 2);
+      const body = insert.block(lines.slice(i + 1, end).map((l) => l.slice(pad.length))).map((l) => (l === '' ? l : pad + l));
+      lines.splice(i + 1, end - i - 1, ...body);
+      return lines.join('\n');
+    }
+    return null;
+  };
+  for (const id of ['plan', 'secrets', 'checks', 'v3-tree', 'db', 'full', 'finish', ...SPLIT_JOBS]) {
+    for (const [what, insert] of Object.entries(INSERTIONS)) {
+      it(`a finding when: ${what} is put into any command of the job \`${id}\``, () => {
+        const text = real('ci.yml');
+        let n = 0;
+        for (; ; n += 1) {
+          const mutated = inserted(text, id, n, insert);
+          if (mutated === null) break;
+          assert.notEqual(mutated, text, `${id} ${n}`);
+          assert.notDeepEqual(ciFindings(mutated), [], `${what}, command ${n} of ${id}`);
+        }
+        assert.ok(n > 0, `${id} has no command`);
+      });
+    }
+  }
+
+  /** The text with the line `from` of the job `id` (the first line of it that is exactly `from`) replaced by `to` (null: dropped). */
+  const inJob = (text, id, from, to) => {
+    const lines = text.split('\n');
+    let job = null;
+    for (let i = 0; i < lines.length; i += 1) {
+      const j = /^ {2}([a-z0-9-]+):$/.exec(lines[i]);
+      if (j) job = j[1];
+      if (job === id && lines[i].replace(/ +#.*$/, '') === from) {
+        if (to === null) lines.splice(i, 1); else lines[i] = to;
+        return lines.join('\n');
+      }
+    }
+    return null;
+  };
+  for (const [id, minutes] of Object.entries(ALLOWED_TIMEOUTS)) {
+    for (const [what, to] of [['is dropped', null], ['is 1', '    timeout-minutes: 1'], ['is an expression', '    timeout-minutes: ${{ 1 }}'], ['is longer', `    timeout-minutes: ${Number(minutes) + 1}`]]) {
+      it(`a finding when: the timeout of the job \`${id}\` ${what}`, () => {
+        const text = real('ci.yml');
+        const mutated = inJob(text, id, `    timeout-minutes: ${minutes}`, to);
+        assert.ok(mutated !== null && mutated !== text, `${id} has no such line`);
+        assert.notDeepEqual(ciFindings(mutated), [], `${what}, ${id}`);
+      });
+    }
+  }
+  for (const [id, pins] of Object.entries(ALLOWED_PINS)) {
+    for (const [kind, value] of Object.entries(pins)) {
+      for (const [what, to] of [['another version tag', `${value.split('@')[0]}@v3`], ['another commit', `${value.split('@')[0]}@${'a'.repeat(40)}`], ['the other form of the pin', value.endsWith('@v4') ? `${value.split('@')[0]}@${'b'.repeat(40)}` : `${value.split('@')[0]}@v4`]]) {
+        it(`a finding when: ${kind} of the job \`${id}\` is ${what}`, () => {
+          const text = real('ci.yml');
+          const mutated = inJob(text, id, `      - uses: ${value}`, `      - uses: ${to}`);
+          assert.ok(mutated !== null && mutated !== text, `${id} has no such line`);
+          assert.notDeepEqual(ciFindings(mutated), [], `${what}, ${kind}, ${id}`);
+        });
+      }
+    }
+  }
+
+  /** The reader of the file reads it as a real YAML parser does, or does not read it: a character that a parser takes for a line break, a space, or a quote. */
+  const reading = {
+    'a comment holds U+2028 and a key follows it on the same physical line': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        # note\u2028        continue-on-error: true\n'),
+    'a comment holds U+0085 and a key follows it': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        # note\u0085        continue-on-error: true\n'),
+    'a comment holds U+2028 and the job gets a continue-on-error': (t) => t.replace('  unit:\n', '  unit:\n    # note\u2028    continue-on-error: true\n'),
+    'a single-quoted command holds a space and a comment mark and a background `&`': (t) => t.replace('      - run: npm run test:unit\n', "      - run: 'npm run test:unit& # x'\n"),
+    'a double-quoted command holds a comment mark that ends it in an other reader': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\" #\\" || true"\n'),
+    'a line continues with U+00A0 before a comment mark': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        \u00a0# || true\n'),
+    'a command ends with U+00A0 and a comment mark': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit \u00a0# || true\n'),
+    'a carriage return ends a line': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\r        continue-on-error: true\n'),
+    'a double-quoted command ends with \\u00a0 (trim() drops it, bash keeps it)': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\u00a0"\n'),
+    'a double-quoted command ends with \\ufeff': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\ufeff"\n'),
+    'a double-quoted command ends with \\u2028': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\u2028"\n'),
+    'a double-quoted command ends with \\r': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\r"\n'),
+    'a double-quoted command ends with \\f': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\f"\n'),
+    'a double-quoted command ends with \\u000b': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\u000b"\n'),
+    'a tab is an indent': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n\t# x\n'),
+  };
+  for (const [what, mutate] of Object.entries(reading)) {
+    it(`a finding when: ${what}`, () => {
+      const text = real('ci.yml');
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, what);
+      assert.notDeepEqual(ciFindings(mutated), [], what);
+    });
+  }
+
+  /**
+   * The text of a command is compared to the table first, so a change of it is red before anything runs. These changes are put through the
+   * behaviour alone (the comparison of the commands is off): the runs of the three deciding steps have to turn red for what they decide
+   * by themselves, so that the behaviour is a guard of its own and not a rest of the comparison.
+   */
+  const behaviour = {
+    ...Object.fromEntries(Object.entries(mutations).filter(([k]) => [
+      'the job `checks` reads a skipped job as a pass on every event', 'the job `checks` does not look at the result of the deciding job', 'a needed full that was skipped is read as a pass',
+      'an undecided full is read as not needed', 'the tags are not fetched again before they are read', 'a failure to read the tags is read as "no full needed"',
+      'the full stage is asked for when the tag is there', 'any tag at all is read as the tag of the version', 'a tag that begins with the version is read as the tag of the version',
+      'a tag of the same minor version is read as the tag of the version', 'the tag of the version is a fixed one', 'the prerelease of the version is dropped before the tag is looked up',
+      'the night reads every conclusion but failure and cancelled as a success', 'the job `checks` is green on a push to dev (it reads GITHUB_REF)', 'the job `finish` is green on a push to dev (it reads GITHUB_REF)',
+      'the job `checks` is green on the runner (it reads GITHUB_ACTIONS)', 'the job `finish` is green on the runner (it reads GITHUB_ACTIONS)',
+      'the job `checks` is green on the runner (it reads ImageOS, by a name that is mixed case)', 'the job `finish` is green on the runner (it asks whether GITHUB_RUN_ID is set)',
+      'the job `checks` is green on the runner (it asks printenv)', 'the job `checks` is green on the runner (it reads a variable by a name that is built)',
+      'the deciding step reads the version of the tip of dev and not of its commit',
+      'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)', 'a pull request asks for the full stage', 'the night omits a commit without reading the conclusion of the last run',
+      'the night counts a push as the last run', 'the night reads an unreadable history as the same commit', 'the night omits a commit when any earlier run of it succeeded',
+      'the night asks only for the runs that succeeded',
+      'the night skips the run that has not finished and takes the one before it', 'the night counts the runs after the current one',
+    ].includes(k))),
+    'the job `checks` ends green at its start': (t) => inJob(t, 'checks', '          if [ "$PLAN" != success ]; then', '          exit 0\n          if [ "$PLAN" != success ]; then'),
+    'the job `finish` ends green at its start': (t) => inJob(t, 'finish', '          if [ "$PLAN" != success ]; then', '          exit 0\n          if [ "$PLAN" != success ]; then'),
+    'the deciding step ends at its start with no output': (t) => inJob(t, 'plan', '          run=true', '          exit 0\n          run=true'),
+    'the job `checks` leaves the last part out of its pairs': (t) => t.replace(' "spec-tools-heavy=$SPEC_TOOLS_HEAVY"', ''),
+    'the job `finish` reads the result of nothing (a want that is always met)': (t) => t.replace('if [ "$RESULT" != "$want" ]; then', 'if [ "$want" != "$want" ]; then'),
+    'the job `checks` takes the failing pair as a pass': (t) => t.replace('            bad=1\n', '            bad=0\n'),
+  };
+  for (const [what, mutate] of Object.entries(behaviour)) {
+    it(`a finding of the behaviour alone when: ${what}`, () => {
+      const text = real('ci.yml');
+      const mutated = mutate(text);
+      assert.ok(mutated !== null && mutated !== text, `the mutation did not change ci.yml: ${what}`);
+      assert.notDeepEqual(ciFindings(mutated, { behaviourOnly: true }), [], what);
+    });
+  }
+
+  for (const [what, mutate] of Object.entries(mutations)) {
+    it(`a finding when: ${what}`, () => {
+      const text = real('ci.yml');
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `the mutation did not change ci.yml: ${what}`);
+      assert.notDeepEqual(ciFindings(mutated), [], what);
+    });
+  }
 });

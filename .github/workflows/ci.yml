@@ -5,14 +5,68 @@ on:
   pull_request:
     # (the title and body of a pull request are scanned by pr-gate.yml, which runs on `edited` too)
     types: [opened, synchronize, reopened]
+  # The night (03:17 in Tokyo): the stages of a push, on the tip of `dev`, when `dev` has moved since the last night's run or that run did not succeed
+  # (the `plan` job decides). `full` runs in the night too, when the night runs, and in the push that brings in a version without a tag.
+  schedule:
+    - cron: "17 18 * * *"
 
 permissions:
   contents: read
 
 jobs:
-  secrets:
+  # Decides what this run does, from facts that can be read afterwards. It always runs and has no condition: every other job reads it.
+  #   run:  false only for a night that repeats the commit of the night run just before it (the newest one that is older than this
+  #         run, whatever its status), when that run is finished and succeeded. A first night, a moved `dev`, a last run that is
+  #         still running, failed, cancelled or unknown, a push and a pull request: true.
+  #   full: true for a push to `dev` whose package.json version has no tag in origin (the same reading as tag.yml: the tags are
+  #         fetched again, and `refs/tags/v<version>` is looked up), and for a night that runs. Never for a pull request or another branch.
+  # A tag cannot be updated or deleted (its ruleset), so a tag that is there now stays, and a push that finds none needs `full` to
+  # succeed before the run can succeed, which is what tag.yml reads. A fetch, a version or a history that cannot be read fails this job (red),
+  # it never reads as "no `full` needed". `actions: read` is for the history of the night runs, which only a night reads.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      full: ${{ steps.decide.outputs.full }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide what this run does
+        id: decide
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=true
+          full=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/dev ]; then
+            version=$(node -p "require('./package.json').version")
+            git fetch --tags --force --quiet origin
+            if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+              full=true
+            fi
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            rows=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&per_page=30" --jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(" ")')
+            last=$(printf '%s\n' "$rows" | awk -v id="$GITHUB_RUN_ID" '$1 + 0 < id + 0 { print $2, $3, $4; exit }')
+            if [ "$last" = "$GITHUB_SHA completed success" ]; then
+              run=false
+            fi
+            full=$run
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
+  secrets:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +82,7 @@ jobs:
       # a short commit id, a file path, a line number and counts (the logs of a public repository are public).
       # The trigger is `pull_request`, never `pull_request_target`, so a fork's workflow never receives the secret.
       - name: Scan every commit for product words, personal data and local paths
+        if: github.event_name != 'schedule'
         env:
           SCAN_WORDS: ${{ secrets.SCAN_WORDS }}
           IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
@@ -80,7 +135,12 @@ jobs:
           rm -f "$words"
           exit "$rc"
 
-  checks:
+  # The former single `checks` job, in parallel: each job below has the same environment (the same installs and tools) and runs
+  # a part of the same list of commands; the job `checks` at the end gathers them. A job is not left out for any change.
+  # The types and the lint of the framework packages, and the import fence.
+  framework:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -93,25 +153,184 @@ jobs:
       - run: npm ci
       - run: npm --prefix legacy/spec-tools ci
       - run: npm --prefix docs ci
+      # The tests of the push gate use the real gitleaks and actionlint (no sudo: a directory of the job, put on PATH).
+      - name: Install gitleaks and actionlint (pinned, checksum verified)
+        run: |
+          sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: npm run typecheck:framework
       - run: npm run lint:framework
+      - run: npm run check:fence
+
+  # The types and the lint of the verifier and generator.
+  spec-tools-static:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm --prefix legacy/spec-tools ci
+      - run: npm --prefix docs ci
+      # The tests of the push gate use the real gitleaks and actionlint (no sudo: a directory of the job, put on PATH).
+      - name: Install gitleaks and actionlint (pinned, checksum verified)
+        run: |
+          sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: npm run typecheck:spec-tools
       - run: npm run lint:spec-tools
-      - run: npm run check:fence
+
+  # The tests under tests/ (the gates, the workflow checks).
+  bin:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm --prefix legacy/spec-tools ci
+      - run: npm --prefix docs ci
       # The tests of the push gate use the real gitleaks and actionlint (no sudo: a directory of the job, put on PATH).
       - name: Install gitleaks and actionlint (pinned, checksum verified)
         run: |
           sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: npm run test:bin
+
+  # The strict verify of the specification, and the unit tests with their coverage.
+  unit:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm --prefix legacy/spec-tools ci
+      - run: npm --prefix docs ci
+      # The tests of the push gate use the real gitleaks and actionlint (no sudo: a directory of the job, put on PATH).
+      - name: Install gitleaks and actionlint (pinned, checksum verified)
+        run: |
+          sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: npm run verify -- --fail-on-unclassified
       - run: npm run test:unit
-      - run: npm run test:spec-tools
+
+  # `npm run test:spec-tools` is the two sets below, one after the other (legacy/spec-tools/package.json, `test`); here each set is a job.
+  # This is the regular set (all of vitest.config.ts).
+  spec-tools-test:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm --prefix legacy/spec-tools ci
+      - run: npm --prefix docs ci
+      # The tests of the push gate use the real gitleaks and actionlint (no sudo: a directory of the job, put on PATH).
+      - name: Install gitleaks and actionlint (pinned, checksum verified)
+        run: |
+          sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: ./node_modules/.bin/vitest run --config vitest.config.ts
+        working-directory: legacy/spec-tools
+
+  # The heavy set (all of vitest.heavy.config.ts: the command line, git, docker, the build of the documents).
+  spec-tools-heavy:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm --prefix legacy/spec-tools ci
+      - run: npm --prefix docs ci
+      # The tests of the push gate use the real gitleaks and actionlint (no sudo: a directory of the job, put on PATH).
+      - name: Install gitleaks and actionlint (pinned, checksum verified)
+        run: |
+          sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: ./node_modules/.bin/vitest run --config vitest.heavy.config.ts
+        working-directory: legacy/spec-tools
+
+  # The result of the jobs above, under the name that a ruleset requires. It always runs (a skipped required check would count as a pass)
+  # and succeeds only when every job it gathers succeeded, or, for a night that `plan` omitted (the event is `schedule` and its `run`
+  # is `false`), when every one of them was skipped. A failed, cancelled or unexpectedly skipped job, a failed `plan`, and an output
+  # of `plan` that is neither `true` nor, at night, `false` make it fail.
+  checks:
+    needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job that the former checks job was split into succeeded
+        env:
+          EVENT: ${{ github.event_name }}
+          PLAN: ${{ needs.plan.result }}
+          RUN: ${{ needs.plan.outputs.run }}
+          FRAMEWORK: ${{ needs.framework.result }}
+          SPEC_TOOLS_STATIC: ${{ needs.spec-tools-static.result }}
+          BIN: ${{ needs.bin.result }}
+          UNIT: ${{ needs.unit.result }}
+          SPEC_TOOLS_TEST: ${{ needs.spec-tools-test.result }}
+          SPEC_TOOLS_HEAVY: ${{ needs.spec-tools-heavy.result }}
+        run: |
+          if [ "$PLAN" != success ]; then
+            echo "plan: $PLAN"
+            exit 1
+          fi
+          if [ "$EVENT" = schedule ] && [ "$RUN" = false ]; then
+            want=skipped
+          elif [ "$RUN" = true ]; then
+            want=success
+          else
+            echo "plan: run is '$RUN' for the event $EVENT"
+            exit 1
+          fi
+          bad=0
+          for pair in "framework=$FRAMEWORK" "spec-tools-static=$SPEC_TOOLS_STATIC" "bin=$BIN" "unit=$UNIT" "spec-tools-test=$SPEC_TOOLS_TEST" "spec-tools-heavy=$SPEC_TOOLS_HEAVY"; do
+            if [ "${pair#*=}" != "$want" ]; then
+              echo "${pair%%=*}: ${pair#*=} (expected $want)"
+              bad=1
+            fi
+          done
+          exit "$bad"
 
   # The tree of the v3 design (brief S0-1a): the tree file is sound, the new code type-checks, its unit tests run at 100% coverage,
   # `arch check` is green on the tracked files, and a pull request changes no path of a frozen tree (the merge-base diff is only
   # handed to `arch frozen`, which decides).
   v3-tree:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -157,6 +376,8 @@ jobs:
   # A GitHub-hosted runner is a throwaway machine, which is the mark that the local-stack tools accept in place of ST_EXPECT_PROJECT_ID
   # (docs/rules/process/backend/system/standards/conventions/testing/integration.md). Docker is on the runner image.
   db:
+    needs: plan
+    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -181,3 +402,58 @@ jobs:
         run: supabase start
       - run: npm --prefix legacy/spec-tools run test:integration
       - run: npm run samples:db -- --no-restore
+
+  # The full stage: the same commit's secrets, checks, v3-tree and db (with the sample run) all succeeded, then the build of the framework
+  # packages and the dependency audit that counts a part it could not do as red (`--complete`). It runs when `plan` says `full`:
+  # a push to `dev` that brings a version without a tag (tag.yml then creates it, only when this whole run succeeds) and a night
+  # that runs. Not in this tree: the demo's `generate:check` (docs/known-gaps.md, 1) and a product's e2e (no entry point yet).
+  full:
+    needs: [plan, secrets, checks, v3-tree, db]
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm --prefix legacy/spec-tools ci
+      - run: npm --prefix docs ci
+      - run: npm --prefix tools ci
+      - run: npm run build:framework
+      - run: npm run deps:check -- --complete
+
+  # The end of the run, which tag.yml and the merge condition read. It always runs: when `full` is needed (plan says `true`) it
+  # succeeds only if `full` succeeded; when it is not needed (`false`) only if `full` was skipped. A failed `plan`, an output of `plan`
+  # that is neither `true` nor `false`, and a needed `full` that failed, was cancelled or skipped make it fail.
+  finish:
+    needs: [plan, full]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The full stage ran when it was needed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          FULL: ${{ needs.plan.outputs.full }}
+          RESULT: ${{ needs.full.result }}
+        run: |
+          if [ "$PLAN" != success ]; then
+            echo "plan: $PLAN"
+            exit 1
+          fi
+          case "$FULL" in
+            true) want=success ;;
+            false) want=skipped ;;
+            *)
+              echo "plan: full is '$FULL'"
+              exit 1
+              ;;
+          esac
+          if [ "$RESULT" != "$want" ]; then
+            echo "full: $RESULT (expected $want)"
+            exit 1
+          fi

@@ -95,6 +95,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "c55d63c0d3cad4052b94ac193a0bc44a5890e45a"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "23a64958e37246917a82f3ae2c46cdcc8ac1bcec",
+   "config": [
+    ".gitignore"
+   ]
   }
  ]
 }

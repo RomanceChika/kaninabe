@@ -172,6 +172,54 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "7ff91eb417c0d78d0e01b14e48cf388f471a5fdc"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "f9ccb56616c2be16090e67b034052476f5aa4662"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "f9ccb56616c2be16090e67b034052476f5aa4662",
+   "config": [
+    "docs/rules/process/common/playbooks/review.md",
+    "docs/rules/process/common/development-flow.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "cc163a3808daaf78ea30b0cba8b662f9dc676a91"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "cc163a3808daaf78ea30b0cba8b662f9dc676a91",
+   "config": [
+    "docs/rules/process/common/playbooks/review.md",
+    "docs/rules/process/common/development-flow.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "be68da4c1c18c9b9f5fe5cca7c4757af96192e1b"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "be68da4c1c18c9b9f5fe5cca7c4757af96192e1b",
+   "config": [
+    "docs/rules/process/common/playbooks/review.md",
+    "docs/rules/process/common/development-flow.md"
+   ]
   }
  ]
 }

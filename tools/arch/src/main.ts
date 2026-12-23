@@ -9,6 +9,7 @@ import { commands } from "./commands.table.ts";
 import { readme } from "./readme.ts";
 import { sync } from "./sync.ts";
 import { tables } from "./tables.ts";
+import { judgeWorkUnits, workUnitsSchema } from "./work-units.ts";
 
 /** Everything `arch` does to the outside world; the tests pass a fake. */
 export interface Io {
@@ -66,11 +67,20 @@ const runFrozen = (io: Io, paths: readonly string[]): number => {
   return frozen.length === 0 ? 0 : 1;
 };
 
+/** `arch work-units`: judges `arch/v3/work-units.json` against the tree and the riders of the gate data. A line per finding: `<id> <unit>: <message>`. */
+const runWorkUnits = (io: Io): number => {
+  const findings = judgeWorkUnits(workUnitsSchema.parse(need(io, "arch/v3/work-units.json")), architectureOf(io));
+  for (const f of findings) io.out(`${f.id} ${f.unit}: ${f.message}`);
+  io.out(findings.length === 0 ? "arch work-units: green" : `arch work-units: ${findings.length} finding(s)`);
+  return findings.length === 0 ? 0 : 1;
+};
+
 /** One handler per row of `commands`: the table and this object cannot differ. */
 const handlersOf = (io: Io): Handlers<typeof commands> => ({
   check: () => runCheck(io),
   sync: () => runSync(io),
   frozen: (paths) => runFrozen(io, paths),
+  "work-units": () => runWorkUnits(io),
 });
 
 /** The exit code of `arch <command>`: 0 green, 1 findings, 2 could not run. */

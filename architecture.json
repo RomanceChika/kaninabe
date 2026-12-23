@@ -688,11 +688,11 @@
       "rows": []
     },
     "riders": {
-      "rule": "R60: a rider row lands in the PR of its host. Stage 0 hosts are the PRs of the Stage 0 plan. That every host is a PR row is checked by a later Stage 0 unit (S0-1b)",
+      "rule": "R60: a rider row lands in the PR of its host. Stage 0 hosts are the PRs of the Stage 0 plan. That every host is a PR row is checked by a later Stage 0 unit (S0-1b-A)",
       "rows": [
         {
           "row": "ST-17",
-          "host": "S0-1b",
+          "host": "S0-1b-A",
           "stage": 0
         },
         {

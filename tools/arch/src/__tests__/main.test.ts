@@ -4,6 +4,7 @@ import { wrongCounts } from "../../../shared/src/__tests__/wrong-counts.ts";
 import { commands } from "../commands.table.ts";
 import { main } from "../main.ts";
 import type { Io } from "../main.ts";
+import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { greenSnapshot, withFile, withoutFile } from "./fixtures.ts";
 
 interface Fake {
@@ -126,6 +127,56 @@ describe("arch frozen", () => {
     const r = frozenRun(["legacy/x"], withoutFile(greenSnapshot(), "arch/v3/gate-data.json"));
     expect(r.code).toBe(2);
     expect(r.out).toEqual(["arch: could not run (arch/v3/gate-data.json is not there)"]);
+  });
+});
+
+const TABLE = "arch/v3/work-units.json";
+
+const workUnitsRun = (text: string | undefined) => {
+  const files = text === undefined ? greenSnapshot() : withFile(greenSnapshot(), TABLE, text);
+  const f = fake(files);
+  return { code: main(["work-units"], f.io), out: f.out, reads: f.reads };
+};
+
+describe("arch work-units", () => {
+  const real = readRoot(TABLE);
+
+  it("is green (exit 0) on the table of the repository, which it reads through Io", () => {
+    const r = workUnitsRun(real);
+    expect(r.code).toBe(0);
+    expect(r.out).toEqual(["arch work-units: green"]);
+    expect(r.reads).toContain(TABLE);
+  });
+
+  it("prints one line per finding, `<id> <unit>: <message>`, a summary last, and exits 1", () => {
+    const r = workUnitsRun(real.replace('{"id":"S0-1b-A","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch"', '{"id":"S0-1b-A","release":"3.0","stage":0,"kind":"stopper","place":"tools/none"'));
+    expect(r.code).toBe(1);
+    expect(r.out).toEqual(["unit-place-missing S0-1b-A: tools/none", "arch work-units: 1 finding(s)"]);
+  });
+
+  it("reads the riders of the gate data, so that a host that differs is red", () => {
+    const r = workUnitsRun(real.replace('"id":"ST-17","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch","code":0,"tests":0,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"S0-1b-A"', '"id":"ST-17","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch","code":0,"tests":0,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"S0-1b-B0"'));
+    expect(r.out[0]).toBe("rider-host ST-17: the gate data says S0-1b-A, the table says S0-1b-B0");
+    expect(r.code).toBe(1);
+  });
+
+  it("stops with exit 2 when the table is not there, is not JSON or has the wrong shape", () => {
+    expect(workUnitsRun(undefined)).toMatchObject({ code: 2, out: ["arch: could not run (arch/v3/work-units.json is not there)"] });
+    expect(workUnitsRun("not json").code).toBe(2);
+    expect(workUnitsRun('{"rule":"r","otherPlaces":[],"units":[{"id":"A"}]}').code).toBe(2);
+    expect(workUnitsRun('{"rule":"r","otherPlaces":[],"units":[],"extra":1}').code).toBe(2);
+  });
+
+  it("stops with exit 2 when a design file is not there", () => {
+    const f = fake(withoutFile(withFile(greenSnapshot(), TABLE, real), "arch/v3/module-tree.json"));
+    expect(main(["work-units"], f.io)).toBe(2);
+  });
+
+  it("takes no argument: with one it prints the usage and reads nothing", () => {
+    const f = fake(withFile(greenSnapshot(), TABLE, real));
+    expect(main(["work-units", "x"], f.io)).toBe(2);
+    expect(f.reads).toEqual([]);
+    expect(f.out).toEqual(usageLines("arch", commands));
   });
 });
 

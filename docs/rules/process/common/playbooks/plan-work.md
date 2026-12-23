@@ -30,7 +30,7 @@ steps:
     do: "strategist の報告を [team-organisation.md](../standards/team-organisation.md) の「設計と merge の順」と照らす。brief は brief-writing.md の新形で書く。given があれば用意し、初版を書く前に [brief-writing.md](../standards/brief-writing.md) の「項目の書き方」に沿って path と base を command で確かめる(変更する path の class、凍結の有無、AI tool の設定の list に当たるか、`docs/known-gaps.md` で割り当て済みの番号と、参照する番号の意味を含む)。証拠が要るときは同じ文書の「planner だけが測る事実」に従って用意する。報告と実測から brief を書く。"
     done_when:
       - command: "grep '^## ' docs/handoffs/<unit>.md"
-        expect: "出た行が、brief-writing.md の「形」の新形の骨組みの、項目の見出し(Facts を持つときは `## 7. Facts` も)と、文字も順も同じである"
+        expect: "出た行が、brief-writing.md の「形」の新形の骨組みの、項目の見出し(Facts を持つときは `## 7. Facts` も)と、文字も順も同じである。brief-writing.md の「目的・スコープ」が旧形のままでよいと言う brief(新形を定めた変更が `dev` に入る前に初版を書いたもの)では、旧形の骨組みの 12 の見出しと同じである"
       - artifact: "report:{初版の前に確かめた path と base、使った command と結果}@reply"
     stop_if:
       - "項目 1、項目 6、項目 11、行 Cast:、行 Kind:、項目 2 の needs: のどれかを変えたい、または unit の切り方が合わないと分かった(自分で変えず、分けずに、strategist に報告する)"

@@ -33,7 +33,7 @@ export const verdictOf = ({ collect: collected, steps }: Outcomes): Verdict => {
   return all.includes("red") ? { line: "gate judge: red", code: 1 } : { line: "gate judge: green", code: 0 };
 };
 
-const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run" } };
+const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" } };
 
 /** One gate through the function of its command; any failure is the line of the command that could not run. */
 const gate = (command: FindingCommand, file: string, io: Io): Step => {
@@ -86,6 +86,7 @@ const gates = (made: Made, io: Io): Outcomes => {
       "pr-scope": scoped("pr-scope", scope, io),
       "brief-scope": scoped("brief-scope", scope, io),
       "brief-form": scoped("brief-form", scope, io),
+      carry: scoped("carry", scope, io),
     },
   };
 };

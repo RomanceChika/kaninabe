@@ -7,6 +7,8 @@ import { stop } from "../load-facts.ts";
 import type { RecordFile } from "../record.ts";
 import { fullRounds } from "../review-record.ts";
 import { bookSections } from "./book.ts";
+import { carryOf } from "./carry.ts";
+import type { CarryList } from "../carry/list.ts";
 import { gitReader, type GitRead } from "../git-read/reader.ts";
 import { required } from "./read.ts";
 import { REASONS } from "./reasons.ts";
@@ -20,6 +22,8 @@ interface ScopeSources {
   readonly briefText: string | undefined;
   readonly read: (field: Buffer) => string;
   readonly table: PathTable;
+  /** The list of carry moves of the base; a carry PR needs it. */
+  readonly carryList?: CarryList;
 }
 
 const REVIEWERS = 2;
@@ -41,6 +45,7 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
   const paths = facts.netDiff.map(({ path }) => path);
   const sections = paths.includes(BOOK) ? bookSections(git, facts) : [];
   const size = sizeOf(git, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
+  const carry = record.kind === "carry" ? carryOf(git, facts, paths, sources.carryList) : undefined;
   const open = fullRounds(chainOf(facts), record.rounds).length;
   return {
     kind: record.kind,
@@ -49,6 +54,7 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
     ...(record.unit === undefined ? {} : { unit: record.unit }),
     paths,
     ...(briefText === undefined ? {} : { briefScope: { text: briefText, changes: changesOf(git, facts, paths) } }),
+    ...(carry === undefined ? {} : { carry }),
     bookSections: sections,
     ...size,
     reviewerLines: REVIEWERS - open,

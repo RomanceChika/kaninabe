@@ -19,10 +19,21 @@ describe("routes are checked at a stage, on the tree that was given", () => {
     });
   });
 
-  it("says that a route read a file outside the tree when node refused the read", () => {
-    const refused: Outcome = { kind: "done", code: 1, stderr: "Error [ERR_ACCESS_DENIED]: Access to this API has been restricted" };
-    const report = check({ outcome: (c) => (c === "verify" ? refused : stageOne(c)) });
-    expect(report.out).toBe("dist-check: route verify (target cli, since 1) is not served at stage 1: it reads a file that is not in the exported tree\ndist-check: 1 finding(s)\n");
+  const refused = (permission: string | undefined): Outcome => ({
+    kind: "done",
+    code: 1,
+    stderr: `Error [ERR_ACCESS_DENIED]: Access to this API has been restricted\n  code: 'ERR_ACCESS_DENIED',${permission === undefined ? "" : `\n  permission: '${permission}',`}\n  resource: '/x'`,
+  });
+
+  it.each([
+    ["FileSystemRead", "it reads a file that is not in the exported tree"],
+    ["FileSystemWrite", "it writes a file that is not in the exported tree"],
+    ["ChildProcess", "it starts a process, which is refused (a process is not held to the exported tree)"],
+    ["Net", "node refused it an action that the exported tree does not allow"],
+    [undefined, "node refused it an action that the exported tree does not allow"],
+  ])("says what node refused (%s) when it refused the route", (permission, why) => {
+    const report = check({ outcome: (c) => (c === "verify" ? refused(permission) : stageOne(c)) });
+    expect(report.out).toBe(`dist-check: route verify (target cli, since 1) is not served at stage 1: ${why}\ndist-check: 1 finding(s)\n`);
     expect(report.code).toBe(1);
   });
 

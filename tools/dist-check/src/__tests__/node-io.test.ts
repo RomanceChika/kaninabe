@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -55,6 +55,73 @@ describe("a route is started as a process that can read only the tree", () => {
     mkdirSync(path.join(folder, "bin"));
     writeFileSync(path.join(folder, "bin/slow.mjs"), "setInterval(() => {}, 1000);\n");
     expect(runRoute(folder, "bin/slow.mjs", "verify", 0.5)).toEqual({ kind: "timeout" });
+  });
+});
+
+/** A tree with a `bin/route.mjs` that is the given source, and an `outside` folder next to it with a file `secret.mjs`. */
+const treeWith = (source: string): { tree: string; outside: string } => {
+  const base = temporary();
+  const tree = path.join(base, "tree");
+  const outside = path.join(base, "outside");
+  mkdirSync(path.join(tree, "bin"), { recursive: true });
+  mkdirSync(outside);
+  writeFileSync(path.join(tree, "bin/route.mjs"), source);
+  writeFileSync(path.join(outside, "secret.mjs"), "console.error('secret ran');\n");
+  symlinkSync(path.join(outside, "secret.mjs"), path.join(tree, "link.mjs"));
+  return { tree, outside };
+};
+
+const head = 'import fs from "node:fs";import cp from "node:child_process";import path from "node:path";const here=path.dirname(new URL(import.meta.url).pathname);const mode=process.argv[2];\n';
+
+describe("what a route may do, and what node stops", () => {
+  const route = (mode: string): ReturnType<typeof runRoute> & { tree: string } => {
+    const { tree } = treeWith(
+      head +
+        'if(mode==="write-in")fs.writeFileSync(path.join(here,"../written.txt"),"x");' +
+        'if(mode==="write-out")fs.writeFileSync(path.join(here,"../../outside/written.txt"),"x");' +
+        'if(mode==="read-out")fs.readFileSync(path.join(here,"../../outside/secret.mjs"));' +
+        'if(mode==="child")cp.spawnSync(process.execPath,["-e",""]);' +
+        'if(mode==="cwd")process.exit(process.cwd()===path.resolve(here,"..")?0:3);' +
+        'if(mode==="read-link")fs.readFileSync(path.join(here,"../link.mjs"));' +
+        'if(mode==="import-link")await import("../link.mjs");' +
+        'if(mode==="import-data")await import("data:text/javascript,0");\n',
+    );
+    return { ...runRoute(tree, "bin/route.mjs", mode, 30), tree };
+  };
+
+  it("serves a route that writes a file inside the tree", () => {
+    const outcome = route("write-in");
+    expect(outcome).toMatchObject({ kind: "done", code: 0 });
+    expect(existsSync(path.join(outcome.tree, "written.txt"))).toBe(true);
+  });
+
+  it("starts the route with the tree as its working folder", () => {
+    expect(route("cwd")).toMatchObject({ kind: "done", code: 0 });
+  });
+
+  it.each([
+    ["write-out", "FileSystemWrite"],
+    ["read-out", "FileSystemRead"],
+    ["import-link", "FileSystemRead"],
+    ["child", "ChildProcess"],
+  ])("stops a route that does %s, and node names the permission %s", (mode, permission) => {
+    const outcome = route(mode);
+    expect(outcome).toMatchObject({ kind: "done", code: 1 });
+    expect(outcome).toHaveProperty("stderr", expect.stringContaining(`permission: '${permission}'`));
+  });
+
+  it("does not stop a route that reads a file outside through a link of the tree with fs, or that imports a data: module (the limits, in known-gaps)", () => {
+    expect(route("read-link")).toMatchObject({ kind: "done", code: 0 });
+    expect(route("import-data")).toMatchObject({ kind: "done", code: 0 });
+  });
+});
+
+describe("a route that does not end", () => {
+  it("is killed when it ignores SIGTERM, and gives no verdict at the time it was given", () => {
+    const { tree } = treeWith('process.on("SIGTERM",()=>{});setTimeout(()=>{},8000);\n');
+    const started = Date.now();
+    expect(runRoute(tree, "bin/route.mjs", "verify", 0.5)).toEqual({ kind: "timeout" });
+    expect(Date.now() - started).toBeLessThan(4000);
   });
 });
 

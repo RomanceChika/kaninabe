@@ -57,6 +57,13 @@ When a tool starts:
 | `metrics [--unit <id>]` | Reports brief versions, full review rounds, lead time, target overruns and finding counts by cause for each unit. | `--unit <id>`: Limit the report and totals to this unit. | hand |
 | `metrics wip <list> <stage>` | Names each open pull request of a recorded list that is open or idle longer than the limits of plan/dates.json, and a list longer than the limit of the stage. | `list`: The JSON file of the recorded list: its time `at` and the pull requests `prs`.<br>`stage`: The stage whose limit of open pull requests is applied. | hand |
 
+### product-ci
+
+| Command | Summary | Arguments | When |
+| --- | --- | --- | --- |
+| `product-ci classify <root> [<path>...]` | Names the checks that the changed paths of a product need, from the `roots` of its `product.md`: one of verify, fresh, typecheck, lint and unit per line (all five for a path in none of the three known shapes, nothing for a document outside every root other than the `product.md` of the product root), exits 2 and answers nothing for roots that cannot be read, for a path that is not a normal relative path, and for an empty list. | `root`: Path of the root of the product (the folder that holds `product.md`)<br>`path` (optional) (repeats): A changed path, relative to the product root (a rename gives both sides, a deletion the deleted path) | product |
+| `product-ci copies <root>` | Compares each copied workflow of a product with its template in the framework mount `kaninabe/`, byte for byte: exits 1 and names every copy that differs or is missing, exits 2 when a template or a copy cannot be judged (missing mount, not a plain file, a link, unreadable), and otherwise exits 0 without reading `product.md`. | `root`: Path of the root of the product | product |
+
 ### quiet
 
 | Command | Summary | Arguments | When |

@@ -110,6 +110,25 @@
     "brief-gap": 1
    },
    "brief": "4591a73a88610c1b4253bdaa12eed70305b9e16a26538f804994baa416aefc06"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "e9b55dfa4a2a68f67fb2b055731cf881b62d3517a947b4205a169c8858a2b291",
+   "from": "4591a73a88610c1b4253bdaa12eed70305b9e16a26538f804994baa416aefc06"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "39a9645fc0911016ace71badb2daa0fab751b170"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "9d64877a0a61fb55bda35a5dd5ca2df6e937bf09"
   }
  ]
 }

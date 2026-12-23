@@ -8,7 +8,7 @@
 {"id":"S0-1b-B0","release":"3.0","stage":0,"kind":"stopper","place":"root","code":0,"tests":1,"carried":0,"docs":0,"deps":[],"sizeClass":"normal"},
 {"id":"S0-1b-B","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch","code":300,"tests":240,"carried":0,"docs":0,"deps":["S0-1a","S0-1b-B0"],"sizeClass":"normal"},
 {"id":"S0-1b-C","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":0,"tests":0,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
-{"id":"S0-1b-D","release":"3.0","stage":0,"kind":"stopper","place":".github","code":0,"tests":0,"carried":0,"docs":0,"deps":["S0-1b-B","S0-1b-C"],"sizeClass":"normal"},
+{"id":"S0-1b-D","release":"3.0","stage":0,"kind":"stopper","place":".github","code":4,"tests":93,"carried":0,"docs":6,"deps":["S0-1b-B","S0-1b-C"],"sizeClass":"normal"},
 {"id":"S0-1b-E","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch","code":60,"tests":75,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"S0-1b-F","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch","code":0,"tests":0,"carried":0,"docs":167,"deps":["S0-1b-A"],"sizeClass":"normal"},
 {"id":"S0-1b-G","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch","code":100,"tests":150,"carried":0,"docs":0,"deps":["S0-1b-A","S0-1b-F"],"sizeClass":"normal"},

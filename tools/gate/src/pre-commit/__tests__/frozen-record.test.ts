@@ -14,7 +14,7 @@ import type { Ending } from "./support.ts";
 const FROZEN_PATH = "legacy/spec-tools/lib/a.ts";
 const ARCH_FROZEN = ["node", "tools/arch/src/cli.ts", "frozen"];
 const RECORD = "records/ST-900.json";
-const record = (kind: string): string => JSON.stringify({ record: 1, id: "ST-900", unit: "ST-900", kind, rounds: [] });
+const record = (kind: string, id: string = "ST-900"): string => JSON.stringify({ record: 1, id, unit: id, kind, rounds: [] });
 
 const withBase = (staged: string[], added: string[], base: string = BASE_SHA): Record<string, ReturnType<typeof done>> => ({
   ...clean(...staged),
@@ -172,7 +172,7 @@ describe("the row frozen with the real arch frozen behind it", () => {
   });
 
   it("is red on a frozen path when the PR added two records, both of kind frozen-security-fix", () => {
-    const r = withArch({ [RECORD]: record("frozen-security-fix"), "records/ST-901.json": record("frozen-security-fix") })(withBase([FROZEN_PATH], [RECORD, "records/ST-901.json"]));
+    const r = withArch({ [RECORD]: record("frozen-security-fix"), "records/ST-901.json": record("frozen-security-fix", "ST-901") })(withBase([FROZEN_PATH], [RECORD, "records/ST-901.json"]));
     expect(r.arch).toEqual(RED);
     expect(r.code).toBe(1);
   });
@@ -181,7 +181,7 @@ describe("the row frozen with the real arch frozen behind it", () => {
     ["a file that is not records/<id>.json (records/notes.txt)", "records/notes.txt"],
     ["a record in a subfolder (records/sub/ST-901.json)", "records/sub/ST-901.json"],
   ])("is red on a frozen path when the PR added a valid record of kind frozen-security-fix and also %s (it counts: two added files)", (_name, extra) => {
-    const r = withArch({ [RECORD]: record("frozen-security-fix"), [extra]: record("frozen-security-fix") })(withBase([FROZEN_PATH], [RECORD, extra]));
+    const r = withArch({ [RECORD]: record("frozen-security-fix"), [extra]: record("frozen-security-fix", "ST-901") })(withBase([FROZEN_PATH], [RECORD, extra]));
     expect(r.arch).toEqual(RED);
     expect(r.code).toBe(1);
   });

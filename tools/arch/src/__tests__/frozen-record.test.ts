@@ -12,7 +12,9 @@ import { greenSnapshot } from "./fixtures.ts";
 const FROZEN = ["legacy/x", "framework/runtime/src/y.ts"];
 const WITHOUT_RECORD = ["frozen legacy/x", "frozen framework/runtime/src/y.ts", "arch frozen: 2 frozen path(s)"];
 
-const record = (kind: unknown): string => JSON.stringify({ record: 1, id: "ST-900", unit: "ST-900", kind, rounds: [] });
+const record = (kind: unknown, id: string = "ST-900"): string => JSON.stringify({ record: 1, id, unit: id, kind, rounds: [] });
+// The id (and unit) that a record at `path` rightly carries: the name of the file, so that only the rule of the path can make it red.
+const idOf = (path: string): string => path.split("/").pop()!.replace(/\.(json|txt)$/, "") || "empty";
 
 const run = (args: string[], extra: Record<string, string> = {}): { code: number; out: string[]; reads: string[] } => {
   const files: Record<string, string> = { ...greenSnapshot(), ...extra };
@@ -91,7 +93,7 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
   it("stays red when two records are given, though both are of kind frozen-security-fix", () => {
     const r = run(["--record", "records/ST-900.json", "--record", "records/ST-901.json", ...FROZEN], {
       "records/ST-900.json": record("frozen-security-fix"),
-      "records/ST-901.json": record("frozen-security-fix"),
+      "records/ST-901.json": record("frozen-security-fix", "ST-901"),
     });
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
@@ -104,21 +106,21 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
   it("stays red when one of two records is of another kind", () => {
     const r = run(["--record", "records/ST-900.json", "--record", "records/ST-901.json", ...FROZEN], {
       "records/ST-900.json": record("frozen-security-fix"),
-      "records/ST-901.json": record("stopper"),
+      "records/ST-901.json": record("stopper", "ST-901"),
     });
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
-  it.each(["docs/ST-900.json", "records/a/b.json", "records/../docs/ST-900.json", "records/ST-900.txt", "records/.json", "records/-x.json", "records/ST 900.json", "/records/ST-900.json", "./records/ST-900.json", "legacy/x"])(
+  it.each(["docs/ST-900.json", "records/a/b.json", "records/sub/ST-900.json", "records/../docs/ST-900.json", "records/ST-900.txt", "records/.json", "records/-x.json", "records/ST 900.json", "/records/ST-900.json", "./records/ST-900.json", "legacy/x"])(
     "stays red when the path %s is not a record file records/<id>.json, though its text says frozen-security-fix",
     (path) => {
-      const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix") });
+      const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", idOf(path)) });
       expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
     },
   );
 
   it("reads no file other than the record that it is given", () => {
-    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix"), "records/ST-1.json": record("frozen-security-fix") });
+    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix"), "records/ST-1.json": record("frozen-security-fix", "ST-1") });
     expect(r.reads).not.toContain("records/ST-1.json");
   });
 

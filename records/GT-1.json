@@ -1,0 +1,98 @@
+{
+ "record": 1,
+ "id": "GT-1",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "GT-1",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 10
+   },
+   "brief": "271c092ea65f74cfd997854dd29af22810d1b5274a2e4eb9bab3df439b9ebbf1"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 3
+   },
+   "brief": "271c092ea65f74cfd997854dd29af22810d1b5274a2e4eb9bab3df439b9ebbf1",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/205#issuecomment-7988048546"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 10
+   },
+   "brief": "d0602c28f50d4067c5bcde15ea5048b94d01f9f560766b422eaa57c840d4a2be"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 5
+   },
+   "brief": "897206c27e591c7dcf49b9aacce7ee4f3598808011ad6f1c8da60db5a26e45be"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "897206c27e591c7dcf49b9aacce7ee4f3598808011ad6f1c8da60db5a26e45be",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/205#issuecomment-7988247097"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 3
+   },
+   "brief": "c0778526d4313ccce277d23157ec6dd62f9876e128a2bed8808fbb38e344fc34"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "e5de0158bd4bfb4188c1959e41ee3c1e36dd9de4ca7d17741f48751d6bac6f3b"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "e5de0158bd4bfb4188c1959e41ee3c1e36dd9de4ca7d17741f48751d6bac6f3b",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/205#issuecomment-7988343795"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "0cdfa137b1e6578667314a2c5b328ada7abc51042d86a77d1d853e035935e876",
+   "from": "e5de0158bd4bfb4188c1959e41ee3c1e36dd9de4ca7d17741f48751d6bac6f3b"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 3,
+    "implementation-defect": 2
+   },
+   "commit": "8a6a97652ebf7d049a5f142d9dc667ee124bd60c"
+  }
+ ]
+}

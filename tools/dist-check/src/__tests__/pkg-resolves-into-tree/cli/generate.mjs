@@ -1,2 +1,0 @@
-// Not a file of this package: it is the file of the development tree that serves `generate` in pkg-ok, reached by a path that leaves the package. The route is run on a copy of the package, where a path that is not absolute points at nothing, so the route is not served and ends in ERR_MODULE_NOT_FOUND. A route that reads this repository by an absolute path is not red (the limit, in known-gaps 111).
-await import("../../pkg-ok/cli/generate.mjs");

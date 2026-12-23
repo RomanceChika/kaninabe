@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DONE, architecture, bookWith, check, stageOne } from "./support.ts";
+import { DONE, bookWith, check, stageOne } from "./support.ts";
 import type { Outcome } from "../main.ts";
 import { Stop } from "../stop.ts";
 
@@ -8,7 +8,7 @@ const oracleRow = "| `oracle` | `conformance` | 2 | F-14b |";
 
 describe("routes are checked at a stage, on the tree that was given", () => {
   it("is green when the routes that are due are served and the later ones are not, and the book agrees with gate.routes", () => {
-    expect(check({})).toEqual({ code: 0, out: "dist-check: green\n", err: "", started: ["bin/kaninabe.mjs verify", "bin/kaninabe.mjs generate", ...["check:migrations", "check:exposure", "setup", "samples:db", "oracle"].map((c) => `bin/kaninabe.mjs ${c}`)] });
+    expect(check({})).toEqual({ code: 0, out: "dist-check: green\n", err: "", started: ["bin/kaninabe.mjs verify", "bin/kaninabe.mjs generate", ...["check:migrations", "check:exposure", "setup", "samples:db", "oracle"].map((c) => `bin/kaninabe.mjs ${c}`)], looked: expect.any(Array) });
   });
 
   it("is red, and names the route, when a route that is due exits with a code that is not 0", () => {
@@ -30,20 +30,76 @@ describe("routes are checked at a stage, on the tree that was given", () => {
     const early = check({ outcome: (c) => (c === "check:migrations" ? DONE : stageOne(c)) });
     expect(early.out).toBe("dist-check: route check:migrations (target cli, since 4) is served at stage 1, before its stage\ndist-check: 1 finding(s)\n");
     expect(early.code).toBe(1);
-    expect(check({ outcome: (c) => (c === "check:migrations" ? DONE : stageOne(c)) }, ["a.json", "book.md", "4", "tree"]).out).not.toContain("check:migrations");
+    expect(check({ outcome: (c) => (c === "check:migrations" ? DONE : stageOne(c)) }, ["r.json", "m.json", "book.md", "4", "tree"]).out).not.toContain("check:migrations");
   });
 
   it("holds every route that is due to be served (five are not, at stage 4), and calls the two that are served early at stage 0", () => {
-    const late = check({}, ["a.json", "book.md", "4", "tree"]);
+    const late = check({}, ["r.json", "m.json", "book.md", "4", "tree"]);
     expect(late.code).toBe(1);
     expect(late.out.split("\n").slice(0, -2)).toEqual([
       ...["check:migrations", "check:exposure"].map((c) => `dist-check: route ${c} (target cli, since 4) is not served at stage 4: it exited with 2`),
       ...["setup", "samples:db", "oracle"].map((c) => `dist-check: route ${c} (target conformance, since 2) is not served at stage 4: it exited with 2`),
     ]);
-    const none = check({}, ["a.json", "book.md", "0", "tree"]);
+    const none = check({}, ["r.json", "m.json", "book.md", "0", "tree"]);
     expect(none.out).toBe(
       "dist-check: route verify (target cli, since 1) is served at stage 0, before its stage\ndist-check: route generate (target cli, since 1) is served at stage 0, before its stage\ndist-check: 2 finding(s)\n",
     );
+  });
+});
+
+describe("a route is looked for where the module tree puts its target", () => {
+  it("looks for the folder of the module of each route in the tree (cli is in compiler/cli, conformance in conformance) before it starts the route", () => {
+    expect(check({}).looked).toEqual(["compiler/cli", "compiler/cli", "compiler/cli", "compiler/cli", "conformance", "conformance", "conformance"]);
+  });
+
+  it("is red, and starts no route of that target, when the folder of the target of a route is not in the tree (each route of the stage is not served, with the folder named)", () => {
+    const report = check({ has: (relative) => relative !== "compiler/cli", outcome: () => DONE }, ["r.json", "m.json", "book.md", "4", "tree"]);
+    expect(report.started).toEqual(["setup", "samples:db", "oracle"].map((c) => `bin/kaninabe.mjs ${c}`));
+    expect(report.out).toBe(
+      ["verify", "generate", "check:migrations", "check:exposure"]
+        .map((c) => `dist-check: route ${c} (target cli, since ${c.startsWith("check") ? 4 : 1}) is not served at stage 4: its target cli (compiler/cli) is not in the tree\n`)
+        .join("") + "dist-check: 4 finding(s)\n",
+    );
+    expect(report.code).toBe(1);
+  });
+
+  it("starts the route when only the target of another route is missing, and is green when the routes that are missing are not due (control)", () => {
+    const report = check({ has: (relative) => relative !== "conformance" });
+    expect(report).toMatchObject({ code: 0, out: "dist-check: green\n" });
+    expect(report.started).toHaveLength(4);
+  });
+
+  it("is red when a route that is not due has its target in the tree and is served (control of the stage)", () => {
+    expect(check({}, ["r.json", "m.json", "book.md", "0", "tree"]).code).toBe(1);
+  });
+
+  it("holds the target to the module tree, not to the name of the module: a module that the module tree puts elsewhere is looked for there", () => {
+    const moved = JSON.stringify({ modules: [{ name: "cli", dir: "elsewhere/cli" }, { name: "conformance", dir: "conformance" }] });
+    expect(check({ files: { "m.json": moved } }).looked.slice(0, 2)).toEqual(["elsewhere/cli", "elsewhere/cli"]);
+  });
+});
+
+describe("a link of the tree that does not point to a file of the tree is red", () => {
+  const LINK = "the tree has a link that does not point to a file of the tree, so the routes cannot be held to it";
+
+  it.each([
+    ["a package with a bin", undefined],
+    ["a package with no bin", "{}"],
+  ])("names each link, starts no route and looks for no target, for %s", (_name, text) => {
+    const report = check({ files: text === undefined ? {} : { "tree/package.json": text }, inspect: () => ["link.mjs", "sub/link"] });
+    expect(report).toEqual({
+      code: 1,
+      out: `dist-check: ${LINK}: link.mjs\ndist-check: ${LINK}: sub/link\ndist-check: 2 finding(s)\n`,
+      err: "",
+      started: [],
+      looked: [],
+    });
+  });
+
+  it("gives the differences of the book as well", () => {
+    const report = check({ files: { "book.md": bookWith("| `generate` | `cli` | 1 | F-14a |\n", "") }, inspect: () => ["link.mjs"] });
+    expect(report.out).toBe(`dist-check: ${LINK}: link.mjs\ndist-check: the book has no row for route generate (target cli, since 1)\ndist-check: 2 finding(s)\n`);
+    expect(report.code).toBe(1);
   });
 });
 
@@ -72,15 +128,21 @@ describe("the bin of the package", () => {
 
 describe("no verdict is reached, and nothing is said on the standard output", () => {
   const stops: [string, Parameters<typeof check>[0], readonly string[] | undefined, string][] = [
-    ["the stage is not a whole number", {}, ["a.json", "book.md", "one", "tree"], "dist-check: the stage is not a whole number\n"],
-    ["the stage is negative", {}, ["a.json", "book.md", "-1", "tree"], "dist-check: the stage is not a whole number\n"],
-    ["the stage has a fraction", {}, ["a.json", "book.md", "1.5", "tree"], "dist-check: the stage is not a whole number\n"],
-    ["architecture.json cannot be read", {}, ["none.json", "book.md", "1", "tree"], "dist-check: cannot read architecture.json\n"],
-    ["the book cannot be read", {}, ["a.json", "none.md", "1", "tree"], "dist-check: cannot read the book\n"],
-    ["the tree has no package.json", {}, ["a.json", "book.md", "1", "nothing"], "dist-check: cannot read the package.json of the tree\n"],
-    ["architecture.json is not JSON", { files: { "a.json": "{" } }, undefined, "dist-check: architecture.json is not JSON\n"],
-    ["architecture.json has no gate", { files: { "a.json": "{}" } }, undefined, "dist-check: architecture.json does not have the gate section of its schema\n"],
-    ["the form of distribution is not git-tag", { files: { "a.json": architecture.replace('"form": "git-tag"', '"form": "npm"') } }, undefined, "dist-check: gate.distribution.form is npm, and only git-tag is checked\n"],
+    ["the stage is not a whole number", {}, ["r.json", "m.json", "book.md", "one", "tree"], "dist-check: the stage is not a whole number\n"],
+    ["the stage is negative", {}, ["r.json", "m.json", "book.md", "-1", "tree"], "dist-check: the stage is not a whole number\n"],
+    ["the stage has a fraction", {}, ["r.json", "m.json", "book.md", "1.5", "tree"], "dist-check: the stage is not a whole number\n"],
+    ["the file of routes cannot be read", {}, ["none.json", "m.json", "book.md", "1", "tree"], "dist-check: cannot read the file of routes\n"],
+    ["the module tree cannot be read", {}, ["r.json", "none.json", "book.md", "1", "tree"], "dist-check: cannot read the module tree\n"],
+    ["the book cannot be read", {}, ["r.json", "m.json", "none.md", "1", "tree"], "dist-check: cannot read the book\n"],
+    ["the tree has no package.json", {}, ["r.json", "m.json", "book.md", "1", "nothing"], "dist-check: cannot read the package.json of the tree\n"],
+    ["the file of routes is not JSON", { files: { "r.json": "[" } }, undefined, "dist-check: the file of routes is not JSON\n"],
+    ["the file of routes is not a list", { files: { "r.json": "{}" } }, undefined, "dist-check: the file of routes is not a list of rows of the form of gate.routes\n"],
+    ["a row of the file of routes has no since", { files: { "r.json": '[{"command":"a","target":"cli","row":"F"}]' } }, undefined, "dist-check: the file of routes is not a list of rows of the form of gate.routes\n"],
+    ["the module tree is not JSON", { files: { "m.json": "{" } }, undefined, "dist-check: the module tree is not JSON\n"],
+    ["the module tree has no list of modules", { files: { "m.json": "{}" } }, undefined, "dist-check: the module tree does not have a list of modules with a name and a dir\n"],
+    ["a module is in an absolute folder", { files: { "m.json": '{"modules":[{"name":"cli","dir":"/compiler/cli"}]}' } }, undefined, "dist-check: the module cli has a dir that is not inside the tree: /compiler/cli\n"],
+    ["a module climbs out of the tree", { files: { "m.json": '{"modules":[{"name":"cli","dir":"compiler/../../cli"}]}' } }, undefined, "dist-check: the module cli has a dir that is not inside the tree: compiler/../../cli\n"],
+    ["a target is not a module of the module tree", { files: { "m.json": '{"modules":[{"name":"conformance","dir":"conformance"}]}' } }, undefined, "dist-check: route verify has the target cli, which is not a module of the module tree\n"],
     ["the package.json is not JSON", { files: { "tree/package.json": "[" } }, undefined, "dist-check: the package.json of the tree is not JSON\n"],
     ["the bin of the package is not a path", { files: { "tree/package.json": '{"bin":3}' } }, undefined, "dist-check: the package.json of the tree does not have a usable bin\n"],
     ["a route does not end", { outcome: (c: string): Outcome => (c === "generate" ? { kind: "timeout" } : stageOne(c)) }, undefined, "dist-check: route generate did not end in time\n"],
@@ -91,24 +153,13 @@ describe("no verdict is reached, and nothing is said on the standard output", ()
   });
 
   it("exits 2, and says why, when a route cannot be held to the tree (a Stop that the program of the real Io throws)", () => {
-    const report = check({ outcome: () => { throw new Stop("the tree has a link"); } });
-    expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: the tree has a link\n" });
+    const report = check({ outcome: () => { throw new Stop("the tree has a pipe"); } });
+    expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: the tree has a pipe\n" });
   });
 
-  it.each([
-    ["a package with a bin", undefined],
-    ["a package with no bin", "{}"],
-  ])("exits 2, and starts no route, when the tree has a link that does not point into it, for %s", (_name, text) => {
-    const report = check({
-      files: text === undefined ? {} : { "tree/package.json": text },
-      inspect: () => { throw new Stop("the tree has a link that does not point to a file of the tree, so the routes cannot be held to it: link.mjs"); },
-    });
-    expect(report).toMatchObject({
-      code: 2,
-      out: "",
-      err: "dist-check: the tree has a link that does not point to a file of the tree, so the routes cannot be held to it: link.mjs\n",
-      started: [],
-    });
+  it("exits 2, and starts no route, when the tree has a file that is neither a file, a folder nor a link (inspect stops)", () => {
+    const report = check({ inspect: () => { throw new Stop("the tree has a file that is neither a file, a folder nor a link: pipe"); } });
+    expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: the tree has a file that is neither a file, a folder nor a link: pipe\n", started: [] });
   });
 
   it("exits 2, and says what was thrown, when something that nothing planned for is thrown", () => {
@@ -116,8 +167,8 @@ describe("no verdict is reached, and nothing is said on the standard output", ()
     expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: boom\n" });
   });
 
-  it.each([[[]], [["a.json", "book.md", "1"]], [["a.json", "book.md", "1", "tree", "more"]]])("prints the usage, and exits 2, for the arguments %j", (argv) => {
-    expect(check({}, argv)).toMatchObject({ code: 2, out: "usage: dist-check <architecture> <book> <stage> <tree>\n", err: "", started: [] });
+  it.each([[[]], [["r.json", "m.json", "book.md", "1"]], [["r.json", "m.json", "book.md", "1", "tree", "more"]]])("prints the usage, and exits 2, for the arguments %j", (argv) => {
+    expect(check({}, argv)).toMatchObject({ code: 2, out: "usage: dist-check <routes> <modules> <book> <stage> <tree>\n", err: "", started: [] });
   });
 });
 

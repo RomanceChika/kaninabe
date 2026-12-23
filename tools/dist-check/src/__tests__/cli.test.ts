@@ -1,17 +1,17 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { fixture, root } from "./support.ts";
+import { fixture, fixtureFile, root } from "./support.ts";
 
 const cli = fileURLToPath(new URL("../cli.ts", import.meta.url));
-const args = (name: string): string[] => [root("architecture.json"), root("arch/v3/interfaces.md"), "1", fixture(name)];
+const args = (name: string): string[] => [fixtureFile(name, "routes.json"), root("arch/v3/module-tree.json"), fixtureFile(name, "book.md"), "1", fixture(name)];
 
 const cases = [
   { name: "pkg-ok", code: 0, out: "dist-check: green\n" },
   {
     name: "pkg-missing-target",
     code: 1,
-    out: "dist-check: route generate (target cli, since 1) is not served at stage 1: it exited with 1\ndist-check: 1 finding(s)\n",
+    out: "dist-check: route generate (target cli, since 1) is not served at stage 1: its target cli (compiler/cli) is not in the tree\ndist-check: 1 finding(s)\n",
   },
   {
     name: "pkg-resolves-into-tree",
@@ -48,7 +48,7 @@ describe("the command line, on the packages that are kept as fixtures", () => {
   });
 
   it("exits 2 with no verdict when the tree is not there", () => {
-    const child = spawnSync(process.execPath, [cli, root("architecture.json"), root("arch/v3/interfaces.md"), "1", root("no-such-folder")], { encoding: "utf8" });
+    const child = spawnSync(process.execPath, [cli, ...args("pkg-ok").slice(0, 4), root("no-such-folder")], { encoding: "utf8" });
     expect([child.status, child.stdout, child.stderr]).toEqual([2, "", "dist-check: cannot read the package.json of the tree\n"]);
   });
 });

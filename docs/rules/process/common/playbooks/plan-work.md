@@ -27,7 +27,7 @@ steps:
       - artifact: "report:{読んだ指摘の範囲(どの brief の Started から、どの unit の round と comment まで)、台帳に足す行と書き込み、載せなかった指摘の種類}@reply"
   - id: write
     by: "planner"
-    do: "strategist の報告を [team-organisation.md](../standards/team-organisation.md) の「設計と merge の順」と照らす。brief は brief-writing.md の新形で書く。given があれば用意し、初版を書く前に [brief-writing.md](../standards/brief-writing.md) の「項目の書き方」に沿って path と base を command で確かめる。証拠が要るときは同じ文書の「planner だけが測る事実」に従って用意する。報告と実測から brief を書く。"
+    do: "strategist の報告を [team-organisation.md](../standards/team-organisation.md) の「設計と merge の順」と照らす。brief は brief-writing.md の新形で書く。given があれば用意し、初版を書く前に [brief-writing.md](../standards/brief-writing.md) の「項目の書き方」に沿って path と base を command で確かめる(変更する path の class、凍結の有無、AI tool の設定の list に当たるか、`docs/known-gaps.md` で割り当て済みの番号を含む)。証拠が要るときは同じ文書の「planner だけが測る事実」に従って用意する。報告と実測から brief を書く。"
     done_when:
       - command: "grep '^## ' docs/handoffs/<unit>.md"
         expect: "出た行が、brief-writing.md の「形」の新形の骨組みの、項目の見出し(Facts を持つときは `## 7. Facts` も)と、文字も順も同じである"

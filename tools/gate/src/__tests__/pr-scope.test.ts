@@ -479,10 +479,10 @@ const otherKindCases: readonly Case[] = [
     expected: [],
     silentFor: ["kind-not-built"],
   },
-  ...["sample", "docs", "legacy-removal"].map(
+  ...(["sample", "docs", "legacy-removal"] as const).map(
     (kind): Case => ({
       name: `kind ${kind}: red, its scope rule is not built yet`,
-      given: input({ kind: kind as ScopeInput["kind"], paths: ["docs/rules/x.md"] }),
+      given: input({ kind, paths: ["docs/rules/x.md"] }),
       expected: ["kind-not-built (pr)"],
       red: ["kind-not-built"],
     }),
@@ -548,7 +548,7 @@ describe("gate pr-scope (brief S0-2a, 4.3)", () => {
     const silent = new Set(all.flatMap((c) => c.silentFor ?? []));
     expect([...scopeRuleIds].filter((id) => !red.has(id))).toEqual([]);
     expect([...scopeRuleIds].filter((id) => !silent.has(id))).toEqual([]);
-    expect([...red, ...silent].filter((id) => !(scopeRuleIds as readonly string[]).includes(id))).toEqual([]);
+    expect([...red, ...silent].filter((id) => !scopeRuleIds.some((rule) => rule === id))).toEqual([]);
   });
 
   it("refuses to run on a place that is not in the table or is missing where it is required", () => {

@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { gitReader } from "../git-read/reader.ts";
+import { present } from "./present.ts";
 import { make, plan, type Repo } from "./st98-fixture.ts";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -25,8 +26,8 @@ const full = (commit: string, a?: readonly string[], b?: readonly string[]) => [
 
 const judged = (repo: Repo, base: string, head: string) => {
   tables(repo, { [LIST]: null });
-  const list = repo.trees.get(base)!.get(LIST);
-  if (list) writeFileSync(path.join(repo.dir, LIST), repo.blobs.get(list.object)!);
+  const list = present(repo.trees.get(base)).get(LIST);
+  if (list) writeFileSync(path.join(repo.dir, LIST), present(repo.blobs.get(list.object)));
   const { reader } = plan(repo, base, head);
   const range = vi.spyOn(reader, "firstParentRange");
   vi.mocked(gitReader).mockReturnValueOnce(reader);
@@ -75,7 +76,7 @@ describe("ST-63 review-record through gate judge", () => {
     clear(review({ "notes.md": text }));
     const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(realList);
     expect(source.endsWith("\n")).toBe(true);
-    const globs = source.slice(0, -1).split("\n").map((line) => line.split("\t")[0]!);
+    const globs = source.slice(0, -1).split("\n").map((line) => present(line.split("\t")[0]));
     for (const name of [A, "CLAUDE.md", B, ".claude/settings.json", ".agents/skills/a.md", LIST]) {
       expect(globs.some((glob) => globMatches(glob, name)), name).toBe(true);
     }
@@ -209,7 +210,7 @@ describe("ST-63 review-record through gate judge", () => {
   it("(m) findings on the point and a clear round off the point earn only full-round", () => {
     const result = review(both, {
       change: (repo) => repo.commit({ "notes.md": text }),
-      rounds: (p, first) => [fullA(p, FINDING), full(first)[1]!],
+      rounds: (p, first) => [fullA(p, FINDING), present(full(first)[1])],
     });
     expect(result.out).toContain("gate review-record: 2 finding(s)");
     expect(result.out).toContainEqual(expect.stringMatching(/^full-round reviewer-a: /));

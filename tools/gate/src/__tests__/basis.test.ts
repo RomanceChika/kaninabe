@@ -8,6 +8,7 @@ import { factsSchema } from "../facts.ts";
 import { main } from "../main.ts";
 import { H, MARKER, RECORD_PATH, FINDING, architecture, baseFiles, basisA, brief, briefA, facts, fake, fullA, rec } from "./support.ts";
 import type { Raw } from "./support.ts";
+import { listOf, rawOf } from "./present.ts";
 
 const REAL = readRoot("basis-paths.tsv");
 const list = parseBasisPaths(REAL);
@@ -35,7 +36,10 @@ const flow = (commits: readonly C[], header: Raw = {}, over: Raw = {}): Raw =>
   facts(commits.map((x) => ({ paths: x.paths, record: x.v === null ? null : x.v === "bad" ? "{" : rec(x.v, header) })), over);
 /** The commit `index` (from 1) is a merge: it has a second parent. */
 const merged = (given: Raw, index: number): Raw => {
-  const commits = (given.commits as { parents: string[] }[]).map((x, i) => (i === index - 1 ? { ...x, parents: [...x.parents, H(500)] } : x));
+  const commits = listOf(given.commits).map((x, i) => {
+    const commit = rawOf(x);
+    return i === index - 1 ? { ...commit, parents: [...listOf(commit["parents"]), H(500)] } : commit;
+  });
   return { ...given, commits };
 };
 
@@ -212,7 +216,7 @@ describe("gate basis, the rules (brief S0-2b2, 4.1)", () => {
     const silent = new Set(cases.flatMap((x) => x.silent ?? []));
     expect([...basisRuleIds].filter((id) => !red.has(id))).toEqual([]);
     expect([...basisRuleIds].filter((id) => !silent.has(id))).toEqual([]);
-    expect([...red, ...silent].filter((id) => !(basisRuleIds as readonly (string | undefined)[]).includes(id))).toEqual([]);
+    expect([...red, ...silent].filter((id) => !basisRuleIds.some((rule) => rule === id))).toEqual([]);
   });
 
   it("has the rule ids of the brief, in the order of the table", () => {
@@ -302,8 +306,8 @@ describe("gate basis on the command line (brief S0-2b2, 4.3)", () => {
 
   it.each([
     ["not JSON", `{${MARKER}`, "gate: could not run (the facts file is not JSON)"],
-    ["an unknown key whose name is the marker", { ...(GOOD as object), [MARKER]: 1 }, "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
-    ["a head that is the marker", { ...(GOOD as object), head: MARKER }, "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
+    ["an unknown key whose name is the marker", { ...GOOD, [MARKER]: 1 }, "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
+    ["a head that is the marker", { ...GOOD, head: MARKER }, "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
   ])("exits 2 with the whole line and no marker for an input that is %s", (_name, value, line) => {
     expect(go(inFiles(value))).toEqual({ code: 2, out: [line] });
   });
@@ -320,8 +324,8 @@ describe("gate basis on the command line (brief S0-2b2, 4.3)", () => {
   it.each([
     ["the input file is not there", files({ "in.json": undefined }), "gate: could not run (the facts file is not there)"],
     ["the input is not JSON", files({ "in.json": "{" }), "gate: could not run (the facts file is not JSON)"],
-    ["the input does not fit the schema", files({ "in.json": JSON.stringify({ ...(GOOD as object), extra: 1 }) }), "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
-    ["the commits are not a chain", files({ "in.json": JSON.stringify({ ...(GOOD as object), head: H(500) }) }), "gate: could not run (the commits are not a chain from the merge base to the head)"],
+    ["the input does not fit the schema", files({ "in.json": JSON.stringify({ ...GOOD, extra: 1 }) }), "gate: could not run (the facts do not fit the schema (1 issue(s)))"],
+    ["the commits are not a chain", files({ "in.json": JSON.stringify({ ...GOOD, head: H(500) }) }), "gate: could not run (the commits are not a chain from the merge base to the head)"],
     ["architecture.json is not there", files({ "architecture.json": undefined }), "gate: could not run (architecture.json is not there)"],
     ["architecture.json is not JSON", files({ "architecture.json": "{" }), "gate: could not run (architecture.json is not JSON)"],
     ["architecture.json is not of its schema", files({ "architecture.json": "{}" }), ARCH],

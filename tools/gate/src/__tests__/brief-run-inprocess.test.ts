@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
+import { ChildProcess } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
 import { closeSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -214,7 +214,8 @@ describe("brief-run in process (ST-56, item 9)", () => {
     const t = fixture(brief([["true"]]), false);
     const children = channel("child_process");
     const breakPipe = (message: unknown) => {
-      const child = (message as { process: ChildProcess }).process;
+      const child: unknown = typeof message === "object" && message !== null ? Reflect.get(message, "process") : undefined;
+      if (!(child instanceof ChildProcess)) throw new Error("the diagnostics message names no child process");
       child.once("spawn", () => child.stdout?.destroy(new Error("read failed")));
     };
     children.subscribe(breakPipe);

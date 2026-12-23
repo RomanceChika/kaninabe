@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
-import { readBindings } from "../../../shared/src/bindings.ts";
+import { isBlock, readBindings } from "../../../shared/src/bindings.ts";
 import type { Bindings } from "../../../shared/src/bindings.ts";
 import { factsSchema } from "../facts.ts";
 import { main } from "../main.ts";
@@ -11,6 +11,7 @@ import {
   diffA, facts, fake, fullA, fullB, green, identityBlock, intentB, linkA, linkB, plain, rd, rec,
 } from "./support.ts";
 import type { CastSpec, Raw } from "./support.ts";
+import { listOf, rawOf } from "./present.ts";
 
 const ROLES = {
   planner: { service: "service-one", model: "model-four" },
@@ -78,10 +79,18 @@ const noRecord = (): Raw => facts([{ paths: src(1), record: null }, { paths: src
 /** The facts with some commits changed: `patches` maps the index of a commit in the chain to the keys that replace its own. */
 const edit = (given: Raw, patches: Readonly<Record<number, Raw>>): Raw => ({
   ...given,
-  commits: (given["commits"] as Raw[]).map((commit, i) => ({ ...commit, ...(patches[i] ?? {}) })),
+  commits: listOf(given["commits"]).map((commit, i) => ({ ...rawOf(commit), ...(patches[i] ?? {}) })),
 });
 const who = (name: string = IDENTITY.name, email: string = IDENTITY.email): Raw => ({ name, email });
-const REAL_IDENTITY = readBindings(readRoot("bindings.yaml"))["identity"] as Record<string, string>;
+/** The strings of the identity block of the real bindings. */
+const realIdentity = (): Record<string, string> => {
+  const block = readBindings(readRoot("bindings.yaml"))["identity"];
+  if (block === undefined || !isBlock(block)) throw new Error("bindings.yaml has no identity block");
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(block)) if (typeof value === "string") out[key] = value;
+  return out;
+};
+const REAL_IDENTITY = realIdentity();
 const OF_REAL: Raw = { author: who(REAL_IDENTITY["author_name"], REAL_IDENTITY["author_email"]), committer: who(REAL_IDENTITY["committer_name"], REAL_IDENTITY["committer_email"]) };
 const OTHER = "commit-identity";
 const THREE = (): Raw => facts([{ paths: WITH_SRC(1), record: rec(green(3)) }, { paths: WITH_SRC(2), record: rec(green(3)) }, { paths: WITH_SRC(3), record: rec(green(3)) }]);
@@ -418,7 +427,7 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
     const silent = new Set(cases.flatMap((c) => c.silent ?? []));
     expect([...reviewRuleIds].filter((id) => !red.has(id))).toEqual([]);
     expect([...reviewRuleIds].filter((id) => !silent.has(id))).toEqual([]);
-    expect([...red, ...silent].filter((id) => !(reviewRuleIds as readonly (string | undefined)[]).includes(id))).toEqual([]);
+    expect([...red, ...silent].filter((id) => !reviewRuleIds.some((rule) => rule === id))).toEqual([]);
   });
 
   it("has the 14 rules in order, with commit-identity last", () => {

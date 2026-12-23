@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { readRootJson } from "../../../shared/src/__tests__/read-root.ts";
 import { rows } from "../rows.table.ts";
 import { V3_TEST_ARGS } from "./support.ts";
@@ -22,10 +23,6 @@ const expected: readonly Expected[] = [
   { name: "legacy:verify", command: "npm", args: ["run", "verify"], parser: "tail" },
   { name: "install", command: "npm", args: ["ci"], parser: "tail" },
 ];
-
-interface RootPackage {
-  readonly scripts: Readonly<Record<string, string>>;
-}
 
 describe("the rows of the table (brief ST-27, 4.2)", () => {
   it("holds exactly the nine rows, in order", () => {
@@ -52,7 +49,7 @@ describe("the rows of the table (brief ST-27, 4.2)", () => {
 });
 
 describe("the root scripts (brief ST-27, 6 row 8)", () => {
-  const scripts = (readRootJson("package.json") as RootPackage).scripts;
+  const scripts = z.object({ scripts: z.record(z.string(), z.string()) }).parse(readRootJson("package.json")).scripts;
 
   it("names a row of the table with every script whose name starts with `v3:`", () => {
     const names = new Set<string>(rows.map((r: { name: string }) => r.name));

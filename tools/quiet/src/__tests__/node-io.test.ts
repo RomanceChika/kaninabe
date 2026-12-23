@@ -100,7 +100,7 @@ describe("nodeIo: files, below the root", () => {
     try {
       nodeIo(root).createExclusive("plain/lock.lock", "111");
     } catch (error) {
-      message = (error as Error).message;
+      message = error instanceof Error ? error.message : "";
     }
     expect(message).not.toBe("");
     expect(message).not.toContain("\n");

@@ -14,8 +14,11 @@ const blockOf = (over: Record<string, Value> = {}): Record<string, Value> => ({
   refused_keys: ["first-key", "second-key"],
   ...over,
 });
-const bindingsOf = (over?: Record<string, Value>): Bindings =>
-  ({ identity: Object.fromEntries(Object.entries(blockOf(over)).filter(([, v]) => v !== undefined)) }) as unknown as Bindings;
+const bindingsOf = (over?: Record<string, Value>): Bindings => {
+  const identity: Record<string, string | boolean | readonly string[]> = {};
+  for (const [key, value] of Object.entries(blockOf(over))) if (value !== undefined) identity[key] = value;
+  return { identity };
+};
 const of = (over?: Record<string, Value>) => identityOf(bindingsOf(over));
 
 describe("identityOf (ST-33, 4.2)", () => {
@@ -89,7 +92,7 @@ describe("identityOf (ST-33, 4.2)", () => {
       expect(of({ refused_keys: list("1a") })).toBe("malformed");
       expect(of({ refused_keys: list("a".repeat(65)) })).toBe("malformed");
       expect(of({ refused_keys: list("Upper") })).toBe("malformed");
-      expect(of({ refused_keys: [5 as unknown as string] })).toBe("malformed");
+      expect(of({ refused_keys: JSON.parse("[5]") })).toBe("malformed");
     });
     it("holds an item of 64 characters and a hyphen inside", () => {
       expect(of({ refused_keys: list("a".repeat(64)) })).not.toBe("malformed");
@@ -99,7 +102,7 @@ describe("identityOf (ST-33, 4.2)", () => {
 
   it("is malformed, and throws and prints nothing, for a block of another shape", () => {
     const print = vi.spyOn(process.stdout, "write");
-    for (const given of [{ identity: true }, { identity: ["x"] }, { identity: {} }]) expect(identityOf(given as never)).toBe("malformed");
+    for (const given of [{ identity: true }, { identity: ["x"] }, { identity: {} }]) expect(identityOf(given)).toBe("malformed");
     expect(print).not.toHaveBeenCalled();
     print.mockRestore();
   });

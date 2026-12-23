@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { readBindings } from "../bindings.ts";
 import { readRoot } from "./read-root.ts";
 
@@ -13,7 +14,7 @@ describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
     ]);
     expect(read["env_prefix"]).toBe("KANINABE_");
     expect(read["reviewer-b"]).toEqual({ writes: false });
-    const reviewerB = (read["cast-default"] as Record<string, string>)["reviewer_b"];
+    const reviewerB = z.record(z.string(), z.string()).parse(read["cast-default"])["reviewer_b"];
     expect(read[`actor-${reviewerB}`]).toMatchObject({ request: "pr-comment" });
   });
 
@@ -74,7 +75,7 @@ describe("the reader of bindings.yaml (brief S0-2b1, 4.7)", () => {
       try {
         readBindings(text);
       } catch (e) {
-        return e as Error;
+        return e instanceof Error ? e : new Error("not an Error");
       }
       return new Error("not refused");
     })();

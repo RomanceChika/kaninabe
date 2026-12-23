@@ -3,7 +3,7 @@ import path from "node:path";
 import { briefText } from "../../__tests__/judge-repo.ts";
 import { basisA, briefA, briefB, fullA, fullB, rec } from "../../__tests__/support.ts";
 import type { Io } from "../../main.ts";
-import { IDENTITY, MARKER, repos } from "../../collect/__tests__/repo.ts";
+import { IDENTITY, MARKER, need, repos } from "../../collect/__tests__/repo.ts";
 import type { Repo } from "../../collect/__tests__/repo.ts";
 import { realLocal } from "../local.ts";
 import type { Local } from "../local.ts";
@@ -39,9 +39,9 @@ export const expectedKey = (repo: Repo, head: string): string => {
   const entries = listing.split("\0").filter((entry) => entry !== "");
   const text = entries
     .map((entry) => {
-      const [meta, name] = entry.split("\t") as [string, string];
-      const [mode, type, object] = meta.split(" ") as [string, string, string];
-      return `${mode} ${type} ${name.startsWith("records/") ? "0".repeat(40) : object}\t${name}\0`;
+      const [meta, name] = entry.split("\t");
+      const [mode, type, object] = need(meta).split(" ");
+      return `${need(mode)} ${need(type)} ${need(name).startsWith("records/") ? "0".repeat(40) : need(object)}\t${name}\0`;
     })
     .join("");
   return createHash("sha256").update(text).digest("hex");

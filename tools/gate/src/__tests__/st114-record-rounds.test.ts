@@ -9,6 +9,7 @@ import { answersInOrder } from "../round-order.ts";
 import { recordSchema } from "../record.ts";
 import type { Round } from "../record.ts";
 import { factsSchema } from "../facts.ts";
+import { present } from "./present.ts";
 import { basisA, briefB, diffA, facts as factsOf, fullA, fullB, intentB, FINDING, plain, green, rd } from "./support.ts";
 import type { Files } from "../collect/__tests__/repo.ts";
 import { make, plan } from "./st98-fixture.ts";
@@ -161,8 +162,8 @@ describe("gate pre-commit: the rounds a commit adds name a commit of the history
 });
 
 // ---- before a push: `gate local-pass check` over the head of a PR ----
-const RULE = (out: readonly string[]): string[] => out.filter((line) => !line.startsWith("gate local-pass check")).map((line) => line.split(":")[0] as string);
-const NAMES_OF = (out: readonly string[]): string[] => RULE(out).map((line) => line.split(" ")[0] as string);
+const RULE = (out: readonly string[]): string[] => out.filter((line) => !line.startsWith("gate local-pass check")).map((line) => present(line.split(":")[0]));
+const NAMES_OF = (out: readonly string[]): string[] => RULE(out).map((line) => present(line.split(" ")[0]));
 const GREEN_PUSH = { code: 0, out: ["gate local-pass check: green"] };
 
 interface Built {
@@ -177,16 +178,16 @@ const pushOf = (repo: Repo, head: string) => {
   return { code: check(head, repo.gitDir, repo.dir, OK, localOf(repo), c.io, reader), out: c.out };
 };
 /** A PR of a basis commit and an implementation commit (that changes a file the list names, unless `listed` is false), with the local pass made on it. */
-const built = (listed = true, baseFiles: Files = BASE_FILES, between?: (c1: string) => readonly unknown[]): Built => {
+const built = (listed = true, baseFiles: Files = BASE_FILES, between?: (c1: string) => readonly Record<string, unknown>[]): Built => {
   const repo = make();
   const base = repo.commit(baseFiles, "base");
   const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
-  if (between) repo.commit({ [RECORD_FILE]: recordText(between(c1) as never) }, "record");
+  if (between) repo.commit({ [RECORD_FILE]: recordText(between(c1)) }, "record");
   const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", ...(listed ? { "AGENTS.md": "instructions\n" } : {}) }, "implementation");
   expect(run(base, OK, localOf(repo), capture().io, plan(repo, base).reader)).toBe(0);
   return { repo, base, c1, c2 };
 };
-const record = (b: Built, rounds: readonly unknown[]): string => b.repo.commit({ [RECORD_FILE]: recordText(rounds as never) }, "record");
+const record = (b: Built, rounds: readonly Record<string, unknown>[]): string => b.repo.commit({ [RECORD_FILE]: recordText(rounds) }, "record");
 const withConfig = (rounds: Record<string, unknown>, config: readonly string[] = ["AGENTS.md"]): Record<string, unknown> => ({ ...rounds, config });
 
 describe("gate local-pass check: the `config` of a full round, reviewer-b's included", () => {
@@ -247,7 +248,7 @@ describe("gate local-pass check: the answers are in order", () => {
 });
 
 describe("gate local-pass check: a round that a commit adds names a commit of the PR", () => {
-  const rounds = (b: Built, extra: Record<string, unknown>[]): unknown[] => [...BRIEF_ROUNDS, basisA(b.c1), fullA(b.c2), ...extra];
+  const rounds = (b: Built, extra: Record<string, unknown>[]): Record<string, unknown>[] => [...BRIEF_ROUNDS, basisA(b.c1), fullA(b.c2), ...extra];
   it("red: the round names the merge base", () => {
     const b = built(false);
     const head = record(b, rounds(b, [fullB(b.base, 10)]));

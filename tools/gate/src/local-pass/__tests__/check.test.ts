@@ -18,6 +18,7 @@ import {
   BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, BRIEF_TEXT, IDENTITY_TEXT, OK, RECORD_FILE, addExternalRounds, addInternalRound, capture, greenPr, localOf,
   reasonLine, recordText, row,
 } from "./support.ts";
+import { need, recordOf } from "../../collect/__tests__/repo.ts";
 import type { Files, Who } from "../../collect/__tests__/repo.ts";
 import type { Pr } from "./support.ts";
 
@@ -35,7 +36,7 @@ const checkIn = (
   return { code: check(head, dirs.gitDir ?? repo.gitDir, dirs.workTree ?? repo.dir, rows, local, c.io, reader), out: c.out };
 };
 const runIn = (repo: Repo, base: string, rows: readonly Row[] = OK): number => run(base, rows, localOf(repo), capture().io, plan(repo, base).reader);
-const rulesOf = (out: readonly string[]): string[] => out.filter((line) => !line.startsWith("gate local-pass check")).map((line) => line.split(" ")[0] as string);
+const rulesOf = (out: readonly string[]): string[] => out.filter((line) => !line.startsWith("gate local-pass check")).map((line) => line.split(" ")[0] ?? "");
 const only = (r: { code: number; out: string[] }, rule: string): void => {
   expect(rulesOf(r.out).length).toBeGreaterThan(0);
   expect(new Set(rulesOf(r.out))).toEqual(new Set([rule]));
@@ -66,7 +67,7 @@ const flowWith = (
 const recordPath = (repo: Repo, head: string): string => path.join(placeOf(repo), `${expectedKey(repo, head)}.json`);
 const edit = (repo: Repo, head: string, change: (value: Record<string, unknown>) => unknown): void => {
   const file = recordPath(repo, head);
-  writeFileSync(file, `${JSON.stringify(change(JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>), null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify(change(recordOf(JSON.parse(readFileSync(file, "utf8")))), null, 2)}\n`);
 };
 
 describe("gate local-pass check: the walks of 4.7", () => {
@@ -226,7 +227,7 @@ describe("gate local-pass check: the lock of a run holds the record (step 2, thr
       ...localOf(repo),
       read: (file) => {
         seen.push(file.endsWith("/lock") ? "lock" : "record");
-        return file.endsWith("/lock") ? undefined : (answers.shift() as string | undefined);
+        return file.endsWith("/lock") ? undefined : (answers.shift());
       },
     };
   };
@@ -297,7 +298,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
     only(checkIn(repo, repo.commit({ [RECORD_FILE]: "not json\n" }, "bad")), "record-malformed");
   });
   it("record-rewritten", () => {
-    const { repo, head } = withRounds((pr) => [BRIEF_ROUNDS[1] as never, BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)]);
+    const { repo, head } = withRounds((pr) => [need(BRIEF_ROUNDS[1]), need(BRIEF_ROUNDS[0]), basisA(pr.c1), fullA(pr.c2)]);
     only(checkIn(repo, head), "record-rewritten");
   });
   it("full-round", () => {
@@ -317,7 +318,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
     only(checkIn(repo, head), "unit-missing");
   });
   it("brief-round", () => {
-    const { repo, head } = withRounds((pr) => [BRIEF_ROUNDS[1] as never, basisA(pr.c1), fullA(pr.c2)], {}, [BRIEF_ROUNDS[1] as never]);
+    const { repo, head } = withRounds((pr) => [need(BRIEF_ROUNDS[1]), basisA(pr.c1), fullA(pr.c2)], {}, [need(BRIEF_ROUNDS[1])]);
     only(checkIn(repo, head), "brief-round");
   });
 });
@@ -346,7 +347,7 @@ describe("gate local-pass check: review findings and shared roles", () => {
   it("intent-round: no intent round of the external reviewer", () => greenButRed("intent-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10)]));
   it("full-round: no full round of the external reviewer", () => greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)]));
   it("brief-round: no brief round of the external reviewer", () =>
-    greenButRed("brief-round", (pr) => [BRIEF_ROUNDS[0] as never, basisA(pr.c1), fullA(pr.c2)], [BRIEF_ROUNDS[0] as never]));
+    greenButRed("brief-round", (pr) => [need(BRIEF_ROUNDS[0]), basisA(pr.c1), fullA(pr.c2)], [need(BRIEF_ROUNDS[0])]));
   it("full-round: a finding of the external reviewer's full round", () =>
     greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]));
   it("answer: an answer of another repository", () =>
@@ -354,7 +355,7 @@ describe("gate local-pass check: review findings and shared roles", () => {
   it("review-record accepts a shared model and service and check needs no cast at the head", () => {
     const { repo, pr, head } = flowWith((pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10), intentB(pr.c2, 11)]);
     expect(reviewFindings(repo, pr.base, head)).toEqual([]);
-    expect(repo.blobs.get(repo.entry(head, "bindings.yaml").object)!.toString()).not.toContain("cast-");
+    expect(need(repo.blobs.get(repo.entry(head, "bindings.yaml").object)).toString()).not.toContain("cast-");
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   });
 });

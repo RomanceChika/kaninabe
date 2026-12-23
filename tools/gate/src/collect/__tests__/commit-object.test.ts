@@ -74,10 +74,9 @@ describe("the facts of one commit object (brief ST-33, 4.3)", () => {
   describe("a name and an address of 256 bytes are plain, of 257 bytes are other, each of the four alone", () => {
     const at = (kind: "author" | "committer", name: string, email: string): string => `${kind} ${name} <${email}> ${DATE}`;
     const long = (n: number): string => "x".repeat(n);
-    for (const which of ["author name", "author address", "committer name", "committer address"] as const) {
+    for (const [which, kind, part] of [["author name", "author", "name"], ["author address", "author", "address"], ["committer name", "committer", "name"], ["committer address", "committer", "address"]] as const) {
       it(which, () => {
         const build = (n: number): string[] => {
-          const [kind, part] = which.split(" ") as ["author" | "committer", "name" | "address"];
           const own = part === "name" ? at(kind, long(n), "e@example.com") : at(kind, "N", `${long(n - 12)}@example.com`);
           return kind === "author" ? [own, at("committer", "C", "c@example.com")] : [at("author", "A", "a@example.com"), own];
         };
@@ -189,7 +188,10 @@ describe("the facts of one commit object (brief ST-33, 4.3)", () => {
     const sha = w.put({ lines });
     const got = objectFactsOf(w.sys, sha, [w.parent]);
     expect(got).toMatchObject({ form: "plain", author: A, committer: person("Other", "other@example.com") });
-    const chain = { commits: [{ sha, parents: [w.parent], paths: [], record: null, ...got }] } as unknown as ChainFacts;
+    const chain: ChainFacts = {
+      base: w.parent, head: sha, mergeBase: w.parent, records: [], netDiff: [], brief: null,
+      commits: [{ sha, parents: [w.parent], paths: [], record: null, form: got.form, author: { ...got.author }, committer: { ...got.committer }, keys: [...got.keys] }],
+    };
     const found = commitIdentityFindings(chain, { author: A, committer: A, refusedKeys: ["co-authored-by"] });
     expect(found).toEqual([expect.objectContaining({ rule: "commit-identity", path: sha.slice(0, 8), message: "the committer is not the identity of the bindings" })]);
   });

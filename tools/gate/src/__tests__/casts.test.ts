@@ -37,12 +37,16 @@ const textOf = (data: Data): string =>
 
 /** The data after a patch, as the gate reads it. */
 const patched = (patch: (data: Data) => void): ReturnType<typeof readBindings> => {
-  const data = base() as Data;
+  const data = base();
   patch(data);
   return readBindings(textOf(data));
 };
 const cast = (patch: (data: Data) => void, name = "default"): ReturnType<typeof castOf> => castOf(patched(patch), name);
-const block = (data: Data, key: string): Record<string, Value> => data[key] as Record<string, Value>;
+const block = (data: Data, key: string): Record<string, Value> => {
+  const value = data[key];
+  if (typeof value !== "object") throw new Error(`${key} is not a block`);
+  return value;
+};
 
 describe("castOf: one actor declared separately for all four roles", () => {
   const shared = (): Data => ({

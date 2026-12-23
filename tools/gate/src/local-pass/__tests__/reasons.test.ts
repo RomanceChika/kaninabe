@@ -7,6 +7,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 type Key = keyof typeof LOCAL_REASONS;
+const isKey = (name: string): name is Key => Object.hasOwn(LOCAL_REASONS, name);
 
 /** The texts that the brief quotes (ST-26a, 4.7): the tests do not take them from the code. */
 const EXACT: Record<Key, string> = {
@@ -94,7 +95,7 @@ describe("the reasons of the local pass (ST-26a, 4.7)", () => {
   it("has a case for exactly the keys of the reasons", () => {
     expect(Object.keys(CASES).sort()).toEqual(Object.keys(LOCAL_REASONS).sort());
   });
-  it.each(Object.keys(CASES) as Key[])("the case %s ends with exit 2 and the line of its reason", (key) => {
+  it.each(Object.keys(CASES).filter(isKey))("the case %s ends with exit 2 and the line of its reason", (key) => {
     const r = CASES[key]();
     // the case `changed` runs one row first: its row line comes before the reason
     expect(r.out).toEqual(key === "changed" ? ["one: green", reasonLine(LOCAL_REASONS[key])] : [reasonLine(LOCAL_REASONS[key])]);
@@ -103,7 +104,7 @@ describe("the reasons of the local pass (ST-26a, 4.7)", () => {
 
   it("has a text for exactly the keys of the brief, each as the brief quotes it, and all texts differ", () => {
     expect(Object.keys(LOCAL_REASONS).sort()).toEqual(Object.keys(EXACT).sort());
-    for (const key of Object.keys(EXACT) as Key[]) expect(LOCAL_REASONS[key]).toBe(EXACT[key]);
+    for (const key of Object.keys(EXACT).filter(isKey)) expect(LOCAL_REASONS[key]).toBe(EXACT[key]);
     expect(new Set(Object.values(LOCAL_REASONS)).size).toBe(Object.keys(LOCAL_REASONS).length);
   });
 });

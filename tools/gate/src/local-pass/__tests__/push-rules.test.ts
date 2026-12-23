@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { chainFactsSchema, factsSchema } from "../../facts.ts";
-import type { ChainFacts } from "../../facts.ts";
 import { readBindings } from "../../../../shared/src/bindings.ts";
 import type { Bindings } from "../../../../shared/src/bindings.ts";
 import { reviewRecord, pushRules } from "../../review-record.ts";
@@ -50,7 +49,7 @@ describe("pushRules: the findings a head must be free of before a push (ST-26, 4
   }
 
   it("on record-cast-absent review-record has a binding-cast finding and pushRules has none (the equality alone cannot tell the two codes apart)", () => {
-    const given = JSON.parse(readFileSync(new URL("record-cast-absent/input.json", FIXTURES), "utf8")) as unknown;
+    const given = JSON.parse(readFileSync(new URL("record-cast-absent/input.json", FIXTURES), "utf8"));
     const parsed = factsSchema.parse(given);
     const { repository: _repository, pr: _pr, ...chain } = parsed;
     void _repository;
@@ -60,7 +59,7 @@ describe("pushRules: the findings a head must be free of before a push (ST-26, 4
   });
 
   it("on record-identity review-record has the two commit-identity findings and pushRules has none (the check before a push adds them itself)", () => {
-    const given = JSON.parse(readFileSync(new URL("record-identity/input.json", FIXTURES), "utf8")) as unknown;
+    const given = JSON.parse(readFileSync(new URL("record-identity/input.json", FIXTURES), "utf8"));
     const parsed = factsSchema.parse(given);
     const { repository: _repository, pr: _pr, ...chain } = parsed;
     void _repository;
@@ -94,7 +93,7 @@ describe("pushRules: the findings a head must be free of before a push (ST-26, 4
     const { repository: _r, pr: _p, ...chain } = factsSchema.parse(plain(green()));
     void _r;
     void _p;
-    expect(chainFactsSchema.parse(chain)).toEqual(chain as ChainFacts);
+    expect(chainFactsSchema.parse(chain)).toEqual(chain);
     expect(chainFactsSchema.safeParse(plain(green())).success).toBe(false);
   });
 

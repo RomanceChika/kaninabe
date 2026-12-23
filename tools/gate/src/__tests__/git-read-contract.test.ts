@@ -86,26 +86,25 @@ const broken = (key: keyof GitRead, outcome: GitOutcome, second?: GitOutcome) =>
   return gitReader({ ...local, gitPlain: plain ? read : wrong, sys: { ...local.sys, git: plain ? wrong : read } });
 };
 
-const compare = <K extends keyof GitRead>(key: K, input: Input<K>, expected: Answer<K>, adapter = real) => {
+const compare = <K extends keyof GitRead>(key: K, input: Input<K>, expected: unknown, adapter = real) => {
   const mock = mockGit();
-  mock.given(key, input, expected);
+  mock.givenAny(key, input, expected);
   for (const reader of [adapter, mock.reader]) {
-    const read = reader[key] as (...args: Input<K>) => Answer<K>;
-    expect(read(...input), key).toStrictEqual(expected);
+    expect(Reflect.apply(reader[key], undefined, input), key).toStrictEqual(expected);
   }
   return mock.reader;
 };
 
 const contract = <K extends keyof GitRead>(key: K, input: Input<K>, expected: Answer<K>, bad?: string) => {
   compare(key, input, expected);
-  for (const [outcome, failure] of faults) compare(key, input, failure as Answer<K>, broken(key, outcome));
+  for (const [outcome, failure] of faults) compare(key, input, failure, broken(key, outcome));
   if (!["mergeBases", "isAncestor", "trackedCheck"].includes(key)) {
-    compare(key, input, unexpected as Answer<K>, broken(key, done("", 1)));
+    compare(key, input, unexpected, broken(key, done("", 1)));
   }
   if (!["repoLayout", "headCommit", "commitKind"].includes(key)) {
-    compare(key, input, unexpected as Answer<K>, broken(key, done("", 128)));
+    compare(key, input, unexpected, broken(key, done("", 128)));
   }
-  if (bad !== undefined) compare(key, input, malformed as Answer<K>, broken(key, done(bad)));
+  if (bad !== undefined) compare(key, input, malformed, broken(key, done(bad)));
 };
 
 const stops = [
@@ -138,8 +137,8 @@ const collectStops = (reader: GitRead, reason: string, tip = head) => {
 };
 
 const completed = (meta: object, title: string) => {
-  const log = meta as { st98?: string[] };
-  (log.st98 ??= []).push(title);
+  const logged: unknown = Reflect.get(meta, "st98");
+  Reflect.set(meta, "st98", [...(Array.isArray(logged) ? logged : []), title]);
 };
 
 // A separate, fixed PR for the hook. Move it out of the per-test cleanup of repos().

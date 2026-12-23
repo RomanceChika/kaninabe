@@ -5,6 +5,13 @@ import { readBindings } from "../../../shared/src/bindings.ts";
 import { main } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
 
+type Expected = { command: string; exit: number; findings: { rule: string; path: string }[] };
+const hasString = (value: object, key: string): boolean => key in value && typeof Reflect.get(value, key) === "string";
+const isFinding = (value: unknown): boolean => typeof value === "object" && value !== null && hasString(value, "rule") && hasString(value, "path");
+const isExpected = (value: unknown): value is Expected =>
+  typeof value === "object" && value !== null && hasString(value, "command") && typeof Reflect.get(value, "exit") === "number"
+  && Array.isArray(Reflect.get(value, "findings")) && Reflect.get(value, "findings").every(isFinding);
+
 describe("the recorded fixtures through the command line", () => {
   const dir = new URL("../../fixtures/", import.meta.url);
   const names = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
@@ -22,11 +29,8 @@ describe("the recorded fixtures through the command line", () => {
 
   it.each(names)("%s gives its expected verdict", (name) => {
     const path = `tools/gate/fixtures/${name}`;
-    const expected = JSON.parse(readRoot(`${path}/expected.json`)) as {
-      command: string;
-      exit: number;
-      findings: { rule: string; path: string }[];
-    };
+    const expected: unknown = JSON.parse(readRoot(`${path}/expected.json`));
+    if (!isExpected(expected)) throw new Error(`${path}/expected.json does not fit`);
     const own = existsSync(new URL(`${name}/bindings.yaml`, dir)) ? readRoot(`${path}/bindings.yaml`) : STANDARD_BINDINGS;
     if (name === "record-same-model") {
       expect(readBindings(own)).toMatchObject({

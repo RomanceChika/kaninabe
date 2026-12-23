@@ -5,7 +5,7 @@ import { briefText } from "../../__tests__/judge-repo.ts";
 import { outputText, scopeText } from "../collect.ts";
 import { REASONS } from "../reasons.ts";
 import type { Sys } from "../sys.ts";
-import { MARKER, RECORD, attempt as collectIn, failingScopeWrite, line, reasonLine, recordFile, recordPr } from "./repo.ts";
+import { MARKER, RECORD, attempt as collectIn, failingScopeWrite, line, line1, need, reasonLine, recordFile, recordPr } from "./repo.ts";
 import type { Attempt, Options } from "./repo.ts";
 import { make, ok, plan, type Repo } from "../../__tests__/st98-fixture.ts";
 import { gitReader, type GitRead } from "../../git-read/reader.ts";
@@ -20,6 +20,8 @@ const attempt = (repo: Repo, b: string, h: string, options: Scenario = {}): Atte
   return collectIn(repo, b, h, options);
 };
 type Key = keyof typeof REASONS;
+const isKey = (name: string): name is Key => Object.hasOwn(REASONS, name);
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** The texts that the brief quotes (4.4): the tests do not take them from the code. */
 const EXACT: Partial<Record<Key, string>> = {
@@ -47,7 +49,7 @@ const SHA = "1".repeat(40);
 
 const short = (): { repo: Repo; b: string; h: string } => {
   const repo = make();
-  const [b, h] = line(repo, 1) as [string, string];
+  const [b, h] = line1(repo);
   return { repo, b, h };
 };
 const go = (over: Parameters<typeof attempt>[3] = {}): Attempt => {
@@ -70,7 +72,7 @@ const history = (build: (repo: Repo) => [string, string], over: Parameters<typeo
 };
 const linear = (n: number) => (repo: Repo): [string, string] => {
   const shas = line(repo, n);
-  return [shas[0] as string, shas.at(-1) as string];
+  return [need(shas[0]), need(shas.at(-1))];
 };
 const oneRecord = (repo: Repo): [string, string] => {
   const b = repo.commit({ "base.txt": "b\n" });
@@ -98,6 +100,11 @@ const invalid = (decoded: unknown) => {
 const value = <T>(result: { kind: "ok"; value: T } | { kind: string }): T => {
   if (!("value" in result)) throw new Error("expected a successful fixture read");
   return result.value;
+};
+const layoutOf = (r: GitRead) => {
+  const layout = value(r.repoLayout());
+  if (layout === null) throw new Error("expected a layout in the fixture");
+  return layout;
 };
 const count = (n: number) => (r: GitRead): Partial<GitRead> => ({
   revCount: range => "base" in range ? ok(n) : r.revCount(range),
@@ -163,12 +170,12 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => withOut((r) => (symlinkSync(dirNamed(r, "sub"), path.join(r.outs, "link")), path.join(r.outs, "link", "out"))),
     () => {
       const repo = make({ separate: true });
-      const [b, h] = line(repo, 1) as [string, string];
+      const [b, h] = line1(repo);
       return attempt(repo, b, h, { out: path.join(repo.gitDir, "out") });
     },
     () => {
       const repo = make();
-      const [b, h] = line(repo, 1) as [string, string];
+      const [b, h] = line1(repo);
       const layout = repo.linked();
       return attempt(repo, b, h, { root: layout.top, out: path.join(repo.gitDir, "out"), reads: () => ({ repoLayout: () => ok(layout) }) });
     },
@@ -295,7 +302,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
         return { ...invalid(parse.change(letter, path)), rows: [{ path }] };
       } }) })),
     () => history(oneRecord, { reads: () => ({ treeEntry: () => invalid(parse.entry(Buffer.from(`100644 blob ${SHA}\t\0`), P)) }) }),
-    () => go({ reads: r => ({ repoLayout: () => ok({ ...value(r.repoLayout())!, gitDir: "/nonexistent-git-dir" }) }) }),
+    () => go({ reads: r => ({ repoLayout: () => ok({ ...layoutOf(r), gitDir: "/nonexistent-git-dir" }) }) }),
     // Only the net diff is broken.
     () => history(twoFiles, { reads: r => ({ diffNames: second(r.diffNames, () => ok([Buffer.from("extra.txt")])) }) }),
     () => history(twoFiles, { reads: r => ({ diffRaw: second(r.diffRaw, () => invalid(parse.fields(Buffer.from("meta\0path")))) }) }),
@@ -305,7 +312,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
     () => history(twoFiles, { reads: () => ({ diffNumstat: () => interrupted }) }),
     stats(rows => ok(rows.slice(0, -1))),
     stats(rows => ok([...rows, { added: 1, deleted: 1, path: "extra.txt" }])),
-    stats(rows => ok([...rows, rows[0]!])),
+    stats(rows => ok([...rows, need(rows[0])])),
     ...["-\t1\ta\0", "x\t1\ta\0", "1\t1\ta", "1\t1\t\0"].map(text => stats(() => invalid(parse.numstat(Buffer.from(text))))),
     badBook(unexpected),
     badBook(malformed),
@@ -346,7 +353,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
       try {
         outputText({});
       } catch (error) {
-        return { code: 2, out: [reasonLine((error as Error).message)], dest: "" };
+        return { code: 2, out: [reasonLine(messageOf(error))], dest: "" };
       }
       return { code: 0, out: [], dest: "" };
     },
@@ -355,7 +362,7 @@ const CASES: Record<Key, (() => Attempt)[]> = {
       try {
         scopeText({});
       } catch (error) {
-        return { code: 2, out: [reasonLine((error as Error).message)], dest: "" };
+        return { code: 2, out: [reasonLine(messageOf(error))], dest: "" };
       }
       return { code: 0, out: [], dest: "" };
     },
@@ -369,10 +376,10 @@ describe("every reason of 4.4 has a case (brief S0-2b3a, 4.7)", () => {
   });
 
   it("gives the quoted reasons in the quoted words", () => {
-    for (const [key, text] of Object.entries(EXACT)) expect(REASONS[key as Key]).toBe(text);
+    for (const key of Object.keys(EXACT).filter(isKey)) expect(REASONS[key]).toBe(EXACT[key]);
   });
 
-  it.each(Object.entries(CASES).flatMap(([key, runs]) => runs.map((run, i) => [`${key} ${i + 1}`, key as Key, run] as const)))(
+  it.each(Object.keys(CASES).filter(isKey).flatMap((key) => CASES[key].map((run, i) => [`${key} ${i + 1}`, key, run] as const)))(
     "%s: exit 2, one line with the reason, nothing of the PR printed",
     (_name, key, run) => {
       const a = run();
@@ -488,7 +495,7 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     expect(attempt(repo, b0, head, { reads }).code).toBe(0);
     const rec = repo.entry(head, P).object;
     const brief = repo.entry(head, "docs/handoffs/ST-99.md").object;
-    const first = repo.chain[1]!.sha;
+    const first = need(repo.chain[1]).sha;
     expect(calls).toEqual([
       "size " + rec, "size " + rec, "blob " + rec, "blob " + rec, "size " + brief, "blob " + brief,
       "size " + first, "commit " + first, "size " + head, "commit " + head,

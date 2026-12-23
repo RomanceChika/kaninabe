@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { readRootJson } from "../../../../shared/src/__tests__/read-root.ts";
+import { z } from "zod";
+import { parsePackage, readRoot, readRootJson } from "../../../../shared/src/__tests__/read-root.ts";
+import { need } from "../../collect/__tests__/repo.ts";
 import { globMatches } from "../../glob.ts";
 import { outside } from "../../../../outside.table.ts";
 import { NONE, ROWS } from "../rows.ts";
 import type { Row } from "../rows.ts";
 
+const FREEZE = z.object({ freeze: z.object({ allow: z.array(z.string()), allowRootFiles: z.array(z.string()) }) });
 const IDS = ["frozen", "documents", "tree", "arch", "types", "verify", "workflows", "workflow-table", "script-text", "fence", "framework-types", "framework-lint"];
 const globs = (row: Row): readonly string[] => (row.when === "always" ? [] : row.when);
 const chosen = (path: string): string[] => ROWS.filter((row) => row.when === "always" || globs(row).some((glob) => globMatches(glob, path))).map((row) => row.id);
@@ -22,13 +25,12 @@ describe("the table of the commit hook (ST-40, 4.2)", () => {
   });
 
   it("the three document tests are one row of four arguments, the patterns left to the runner", () => {
-    const row = ROWS.find((r) => r.id === "documents") as Row;
+    const row = need(ROWS.find((r) => r.id === "documents"));
     expect(row.argv).toEqual(["node", "--test", "tests/playbook-ledger/*.test.mjs", "tests/slot-ledger/*.test.mjs", "tests/rule-hierarchy/*.test.mjs"]);
   });
 
   it("every path that the freeze list allows has a check: a glob of a row that is not `always`, or a glob of NONE", () => {
-    const freeze = (readRootJson("arch/v3/gate-data.json") as { freeze: { allow: string[] } }).freeze.allow;
-    const rootFiles = (readRootJson("arch/v3/gate-data.json") as { freeze: { allowRootFiles: string[] } }).freeze.allowRootFiles;
+    const { allow: freeze, allowRootFiles: rootFiles } = FREEZE.parse(readRootJson("arch/v3/gate-data.json")).freeze;
     const sample = (glob: string): string => glob.replaceAll("**", "x/y.ts").replaceAll("*", "x");
     const all = ROWS.filter((row) => row.when !== "always").flatMap(globs);
     for (const glob of [...freeze, ...rootFiles]) {
@@ -65,7 +67,7 @@ describe("the table of the commit hook (ST-40, 4.2)", () => {
   });
 
   it("the arch row is selected by every path that a row of `outside` names, and by the places of the four tool kinds and the root package.json (tool-interface.md)", () => {
-    const keys = Object.keys((readRootJson("package.json") as { scripts: Record<string, string> }).scripts);
+    const keys = Object.keys(parsePackage(readRoot("package.json")).scripts);
     for (const row of outside.filter((r) => !keys.includes(r.name))) expect(chosen(row.name), row.name).toContain("arch");
     for (const path of ["scripts/x.sh", ".githooks/x", "bin/x.mjs", "tools/x/src/a.ts", "package.json"]) expect(chosen(path), path).toContain("arch");
   });

@@ -10,6 +10,8 @@ import { riderPathsSchema } from "../riders.ts";
 import type { RiderPaths } from "../riders.ts";
 import type { Finding } from "../finding.ts";
 import type { Io } from "../main.ts";
+import { present } from "./present.ts";
+import type { Sys } from "../collect/sys.ts";
 
 /** The real tables of the repository, as the gate reads them at the root of the base checkout. */
 export const architecture: Architecture = architectureSchema.parse({
@@ -298,4 +300,22 @@ export const castsText = (casts: readonly CastSpec[]): string => {
 
 /** A readable test name for an input line: every character outside printable ASCII shows as \uXXXX. */
 export const show = (line: string): string =>
-  line === "" ? "(empty)" : [...line].map((c) => (c >= " " && c <= "~" ? c : `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`)).join("");
+  line === "" ? "(empty)" : [...line].map((c) => (c >= " " && c <= "~" ? c : `\\u${present(c.codePointAt(0)).toString(16).padStart(4, "0")}`)).join("");
+
+const unused = (name: string) => (): never => {
+  throw new Error(`the case does not use sys.${name}`);
+};
+/** The interface of the process of `gate collect`, where each part that a case does not give fails when it is used. */
+export const sysWith = (over: Partial<Sys>): Sys => ({
+  get root(): string {
+    throw new Error("the case does not use sys.root");
+  },
+  git: unused("git"),
+  realDir: unused("realDir"),
+  entry: unused("entry"),
+  makeTemp: unused("makeTemp"),
+  write: unused("write"),
+  rename: unused("rename"),
+  remove: unused("remove"),
+  ...over,
+});

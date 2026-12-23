@@ -121,6 +121,27 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "fbaf0a221decc1c945945314a792d73e72cbe6ad"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "1b17456526ffdd833c83de93af23de50655cbe8b"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "4934172fabf9b02850eb88dd02c7e80f86cd8532"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "4934172fabf9b02850eb88dd02c7e80f86cd8532",
+   "config": [
+    "package.json"
+   ]
   }
  ]
 }

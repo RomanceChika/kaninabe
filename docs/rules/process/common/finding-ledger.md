@@ -55,6 +55,8 @@ review で出た指摘の種類を 1 行ずつ載せる。同じ種類が 2 回�
 | brief の項目 7 の command が、一覧の取得に失敗したときを、該当するものが無いときとは別の終了コードにしていない | ST-69 | ST-76 | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
 | brief の項目 10 が、ほかの項目が固定した条件と停止を、implementer の裁量からどこまで除くかを書いていない | ST-92 | ST-94 | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
 | review の依頼に添えた brief の sha256 が、公開した版の sha256 と一致しない | S0-4a | ST-112 |  |
+| brief の項目どうしが食い違い、ある項目のとおりに作ると別の項目に反する | ST-111 | ST-114 |  |
+| PR の本文が、変更の中身を、実際の差分と違うように述べている | S0-1b-A |  |  |
 
 ### 台帳の決まり
 

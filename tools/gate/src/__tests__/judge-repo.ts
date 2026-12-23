@@ -71,8 +71,16 @@ const recordText = (rounds: readonly object[], header: object): string => `${JSO
 interface Variant {
   readonly brief?: string;
   readonly cast?: string;
-  /** A round of the final record commit that is left out. */
-  readonly without?: "full-a" | "intent";
+  /** A round of the final record commit that is left out: one `full` or the `intent` round, or both rounds of reviewer-b that a draft pull request has not asked for yet. */
+  readonly without?: "full-a" | "intent" | "full-b" | "reviewer-b";
+  /** The `full` or the `intent` round of reviewer-b is on the reviewed point, with findings. */
+  readonly findingsB?: "full" | "intent";
+  /** The brief rounds of reviewer-b: on an earlier version only (clear), on an earlier version only (findings), or none. The default is a clear round on the version of the brief. */
+  readonly briefB?: "earlier" | "earlier-findings" | "none";
+  /** The brief round of reviewer-a is left out. */
+  readonly noBriefA?: true;
+  /** The final record commit does not keep the first round of the commit before it. */
+  readonly rewrite?: true;
   /** Files of the basis commit besides its own. */
   readonly basis?: Files;
   /** The implementation commit comes before the basis commit. */
@@ -84,21 +92,35 @@ interface Variant {
 }
 
 /** One clear round of the full scope of a reviewer, with the link of the answer when it has one. */
-const fullRound = (role: "reviewer-a" | "reviewer-b", implemented: string, answer?: string): object => ({ scope: "full", role, verdict: "clear", commit: implemented, ...(answer === undefined ? {} : { answer }) });
+const fullRound = (role: "reviewer-a" | "reviewer-b", implemented: string, answer?: string, verdict: Answer = "clear"): object => ({
+  scope: "full", role, ...verdictFields(verdict), commit: implemented, ...(answer === undefined ? {} : { answer }),
+});
+type Answer = "clear" | "findings";
+const verdictFields = (verdict: Answer): object => (verdict === "findings" ? { verdict: "findings", causes: { "test-gap": 1 } } : { verdict: "clear" });
+
+/** Whether the variant has reviewer-b answer the round of the scope with findings. */
+const findingsOf = (variant: Variant, scope: "full" | "intent"): Answer => (variant.findingsB === scope ? "findings" : "clear");
 
 /** The rounds that follow the basis round: the full rounds of both reviewers and the intent round, less the one that the variant leaves out. */
 const finalRounds = (variant: Variant, implemented: string): object[] => [
   ...(variant.without === "full-a" ? [] : [fullRound("reviewer-a", implemented)]),
-  fullRound("reviewer-b", implemented, link(11)),
-  ...(variant.without === "intent" ? [] : [{ scope: "intent", role: "reviewer-b", verdict: "clear", commit: implemented, answer: link(12) }]),
+  ...(variant.without === "full-b" || variant.without === "reviewer-b" ? [] : [fullRound("reviewer-b", implemented, link(11), findingsOf(variant, "full"))]),
+  ...(variant.without === "intent" || variant.without === "reviewer-b" ? [] : [{ scope: "intent", role: "reviewer-b", ...verdictFields(findingsOf(variant, "intent")), commit: implemented, answer: link(12) }]),
 ];
+
+/** The brief rounds of the record: reviewer-a on the version of the brief unless the variant leaves it out, and reviewer-b as the variant has it. */
+const briefRoundsOf = (variant: Variant, digest: string): object[] => {
+  const earlier = "f".repeat(64);
+  const briefB = variant.briefB === undefined ? [{ scope: "brief", role: "reviewer-b", verdict: "clear", brief: digest }] : variant.briefB === "none" ? [] : [{ scope: "brief", role: "reviewer-b", ...verdictFields(variant.briefB === "earlier-findings" ? "findings" : "clear"), brief: earlier }];
+  return [...(variant.noBriefA === true ? [] : [{ scope: "brief", role: "reviewer-a", verdict: "clear", brief: digest }]), ...briefB];
+};
 
 /** A PR of a basis commit, a record commit, an implementation commit and the final record commit. Returns the base and the head. */
 export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const module = variant.module === true;
   const text = variant.brief ?? briefText(module);
   const digest = createHash("sha256").update(text).digest("hex");
-  const briefRounds = ["reviewer-a", "reviewer-b"].map((role) => ({ scope: "brief", role, verdict: "clear", brief: digest }));
+  const briefRounds = briefRoundsOf(variant, digest);
   const base = repo.commit({ "base.txt": "b\n", ...(module ? { [BRIEF]: text } : {}) });
   const header = { ...(module ? MODULE : STOPPER), cast: variant.cast };
   const root = module ? "compiler/base/src" : "tools/gate/src";
@@ -108,7 +130,7 @@ export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   repo.commit({ [RECORD]: recordText([...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }], header) });
   const implemented = variant.early === true ? first : repo.commit(source, undefined, variant.who);
   const rounds = [...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }, ...finalRounds(variant, implemented)];
-  return [base, repo.commit({ [RECORD]: recordText(rounds, header) })];
+  return [base, repo.commit({ [RECORD]: recordText(variant.rewrite === true ? rounds.slice(1) : rounds, header) })];
 };
 
 /** The real file's text with its `identity` block's four strings replaced by the identity of the test repositories (their git environment). */

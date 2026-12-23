@@ -60,20 +60,25 @@ const runSync = (io: Io): number => {
 
 const RECORD_PATH = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
 
-/** True when `path` is the record of a `frozen-security-fix` PR: a record file of the right name and shape, read from the work tree. Anything else is false. */
-const opensException = (io: Io, path: string): boolean => {
-  const name = RECORD_PATH.exec(path)?.[1];
-  const text = name === undefined ? undefined : io.read(path);
-  if (name === undefined || text === undefined) return false;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The text read as a JSON object (not an array, not null), or undefined. */
+const objectOf = (text: string): Record<string, unknown> | undefined => {
   let body: unknown;
   try {
     body = JSON.parse(text);
   } catch {
-    return false;
+    return undefined;
   }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return false;
-  const record = body as Record<string, unknown>;
-  return record.record === 1 && record.id === name && Array.isArray(record.rounds) && record.kind === "frozen-security-fix";
+  return isObject(body) ? body : undefined;
+};
+
+/** True when `path` is the record of a `frozen-security-fix` PR: a record file of the right name and shape, read from the work tree. Anything else is false. */
+const opensException = (io: Io, path: string): boolean => {
+  const name = RECORD_PATH.exec(path)?.[1];
+  const text = name === undefined ? undefined : io.read(path);
+  const record = text === undefined ? undefined : objectOf(text);
+  return record !== undefined && record.record === 1 && record.id === name && Array.isArray(record.rounds) && record.kind === "frozen-security-fix";
 };
 
 /**
@@ -83,8 +88,10 @@ const opensException = (io: Io, path: string): boolean => {
 const frozenArguments = (words: readonly string[]): { records: string[]; paths: string[] } => {
   const records: string[] = [];
   let at = 0;
-  while (words[at] === "--record" && at + 1 < words.length) {
-    records.push(words[at + 1]!);
+  while (words[at] === "--record") {
+    const value = words[at + 1];
+    if (value === undefined) break;
+    records.push(value);
     at += 2;
   }
   return records.length > 0 && words[at] === "--" ? { records, paths: words.slice(at + 1) } : { records: [], paths: [...words] };
@@ -98,7 +105,8 @@ const runFrozen = (io: Io, words: readonly string[]): number => {
   const table = pathTableOf(architectureOf(io));
   const { records, paths } = frozenArguments(words);
   const frozen = paths.filter((p) => classify(p, table).class === "frozen");
-  if (frozen.length > 0 && records.length === 1 && opensException(io, records[0]!)) {
+  const [only, ...others] = records;
+  if (frozen.length > 0 && only !== undefined && others.length === 0 && opensException(io, only)) {
     io.out("arch frozen: 0 frozen path(s)");
     return 0;
   }

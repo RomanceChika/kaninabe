@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REASONS } from "../collect/reasons.ts";
 import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
-import { judged, pr, tables } from "./judge-repo.ts";
+import { briefText, judged, pr, tables } from "./judge-repo.ts";
 
 // `gate judge` on a pull request that is a draft (ST-116): a finding that comes only from a round of reviewer-b that is not there yet is a wait; every other finding is red.
 const make = repos();
@@ -79,6 +79,24 @@ describe("gate judge with a draft pull request that has no round of reviewer-b y
     expect(notDraft.code).toBe(1);
   });
 
+  it.each([
+    ["a clear round of reviewer-b on an earlier point", "earlier"],
+    ["a round of reviewer-b with findings on an earlier point", "earlier-findings"],
+    ["rounds of reviewer-b that a re-stack made history", "unknown"],
+  ] as const)("is a wait when the only rounds of reviewer-b are not on the reviewed point: %s", (_name, roundsB) => {
+    const repo = make();
+    tables(repo);
+    const [base, head] = pr(repo, { roundsB });
+    const a = judged(repo, base, head, DRAFT);
+    expect(a.out.filter((l) => l.startsWith("waiting "))).toEqual([WAIT_FULL, WAIT_INTENT, WAIT_LINES]);
+    expect(a.out.at(-2)).toBe(summary(3));
+    expect(a.out.at(-1)).toBe("gate judge: green");
+    expect(a.code).toBe(0);
+    const notDraft = judged(repo, base, head, { req: { out: path.join(repo.outs, "second") } });
+    expect(notDraft.out.at(-1)).toBe("gate judge: red");
+    expect(notDraft.code).toBe(1);
+  });
+
   it("is green without a line of waiting when a draft pull request has every round", () => {
     const repo = make();
     tables(repo);
@@ -114,6 +132,17 @@ describe("gate judge with a draft pull request stays red when anything else is a
     expect(a.code).toBe(1);
   });
 
+  it("is red for a draft frozen-security-fix: the freeze gate and the brief gates are not a wait, whatever the reviewer lines say", () => {
+    const repo = make();
+    tables(repo);
+    const [base, head] = pr(repo, { kind: "frozen-security-fix", without: "reviewer-b", basis: { "legacy/spec-tools/lib/a.ts": "export {};\n" } });
+    const a = judged(repo, base, head, DRAFT);
+    expect(a.out).toContain("reviewers (pr): a frozen-security-fix needs two reviewer lines");
+    expect(a.out.filter((l) => l.startsWith("gate freeze"))).toEqual(["gate freeze: 1 finding(s)"]);
+    expect(a.out.at(-1)).toBe(RED);
+    expect(a.code).toBe(1);
+  });
+
   it("does not hold back the reviewer lines of a pull request where reviewer-b gave findings: they stay a red finding", () => {
     const repo = make();
     tables(repo);
@@ -133,6 +162,16 @@ describe("gate judge with a draft pull request stays red when anything else is a
     expect(a.out).toContain(WAIT_LINES);
     expect(a.out).toContain("gate pr-scope: 1 finding(s)");
     expect(a.out.filter((l) => l.startsWith("gate judge"))).toEqual([RED]);
+  });
+
+  it("is red when the brief has a form that is not the rule's, beside the rounds that are not there yet", () => {
+    const repo = make();
+    tables(repo);
+    const [base, head] = pr(repo, { without: "reviewer-b", brief: briefText().replace("`git status`", "git status") });
+    const a = judged(repo, base, head, DRAFT);
+    expect(a.out).toContain("gate brief-form: 1 finding(s)");
+    expect(a.out.at(-1)).toBe(RED);
+    expect(a.code).toBe(1);
   });
 
   it("is red when the head has no record, and when its record is malformed", () => {

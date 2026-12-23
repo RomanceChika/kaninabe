@@ -75,6 +75,10 @@ interface Variant {
   readonly without?: "full-a" | "intent" | "full-b" | "reviewer-b";
   /** The `full` or the `intent` round of reviewer-b is on the reviewed point, with findings. */
   readonly findingsB?: "full" | "intent";
+  /** The `full` and the `intent` rounds of reviewer-b are on an earlier point (clear, or with findings), or name a commit that the chain does not have (a re-stack made them history). */
+  readonly roundsB?: "earlier" | "earlier-findings" | "unknown";
+  /** The record names this kind (a frozen-security-fix needs its reviewer lines from the scope and from the freeze). */
+  readonly kind?: string;
   /** The brief rounds of reviewer-b: on an earlier version only (clear), on an earlier version only (findings), or none. The default is a clear round on the version of the brief. */
   readonly briefB?: "earlier" | "earlier-findings" | "none";
   /** The brief round of reviewer-a is left out. */
@@ -102,11 +106,16 @@ const verdictFields = (verdict: Answer): object => (verdict === "findings" ? { v
 const findingsOf = (variant: Variant, scope: "full" | "intent"): Answer => (variant.findingsB === scope ? "findings" : "clear");
 
 /** The rounds that follow the basis round: the full rounds of both reviewers and the intent round, less the one that the variant leaves out. */
-const finalRounds = (variant: Variant, implemented: string): object[] => [
-  ...(variant.without === "full-a" ? [] : [fullRound("reviewer-a", implemented)]),
-  ...(variant.without === "full-b" || variant.without === "reviewer-b" ? [] : [fullRound("reviewer-b", implemented, link(11), findingsOf(variant, "full"))]),
-  ...(variant.without === "intent" || variant.without === "reviewer-b" ? [] : [{ scope: "intent", role: "reviewer-b", ...verdictFields(findingsOf(variant, "intent")), commit: implemented, answer: link(12) }]),
-];
+const finalRounds = (variant: Variant, implemented: string, earlier: string): object[] => {
+  const at = variant.roundsB === undefined ? implemented : variant.roundsB === "unknown" ? "9".repeat(40) : earlier;
+  const full = variant.roundsB === "earlier-findings" ? "findings" : findingsOf(variant, "full");
+  const intent = variant.roundsB === "earlier-findings" ? "findings" : findingsOf(variant, "intent");
+  return [
+    ...(variant.without === "full-a" ? [] : [fullRound("reviewer-a", implemented)]),
+    ...(variant.without === "full-b" || variant.without === "reviewer-b" ? [] : [fullRound("reviewer-b", at, link(11), full)]),
+    ...(variant.without === "intent" || variant.without === "reviewer-b" ? [] : [{ scope: "intent", role: "reviewer-b", ...verdictFields(intent), commit: at, answer: link(12) }]),
+  ];
+};
 
 /** The brief rounds of the record: reviewer-a on the version of the brief unless the variant leaves it out, and reviewer-b as the variant has it. */
 const briefRoundsOf = (variant: Variant, digest: string): object[] => {
@@ -115,6 +124,9 @@ const briefRoundsOf = (variant: Variant, digest: string): object[] => {
   return [...(variant.noBriefA === true ? [] : [{ scope: "brief", role: "reviewer-a", verdict: "clear", brief: digest }]), ...briefB];
 };
 
+/** The kind that the variant names over the header's own, if it names one. */
+const kindOf = (variant: Variant): object => (variant.kind === undefined ? {} : { kind: variant.kind });
+
 /** A PR of a basis commit, a record commit, an implementation commit and the final record commit. Returns the base and the head. */
 export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const module = variant.module === true;
@@ -122,14 +134,14 @@ export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const digest = createHash("sha256").update(text).digest("hex");
   const briefRounds = briefRoundsOf(variant, digest);
   const base = repo.commit({ "base.txt": "b\n", ...(module ? { [BRIEF]: text } : {}) });
-  const header = { ...(module ? MODULE : STOPPER), cast: variant.cast };
+  const header = { ...(module ? MODULE : STOPPER), ...kindOf(variant), cast: variant.cast };
   const root = module ? "compiler/base/src" : "tools/gate/src";
   const source = { [`${root}/a.ts`]: `export const a = "${MARKER}";\n` };
   if (variant.early === true) repo.commit(source);
   const first = repo.commit({ ...(module ? {} : { [BRIEF]: text }), [`${root}/__tests__/a.test.ts`]: `// ${MARKER}\n`, [RECORD]: recordText(briefRounds, header), ...variant.basis });
   repo.commit({ [RECORD]: recordText([...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }], header) });
   const implemented = variant.early === true ? first : repo.commit(source, undefined, variant.who);
-  const rounds = [...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }, ...finalRounds(variant, implemented)];
+  const rounds = [...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }, ...finalRounds(variant, implemented, first)];
   return [base, repo.commit({ [RECORD]: recordText(variant.rewrite === true ? rounds.slice(1) : rounds, header) })];
 };
 

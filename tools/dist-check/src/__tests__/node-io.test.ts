@@ -84,7 +84,8 @@ describe("what a route may do", () => {
         'if(mode==="absent")process.exit(fs.existsSync(path.join(here,"../written.txt"))?3:0);' +
         'if(mode==="where")console.error(process.cwd());' +
         'if(mode==="noisy")process.stderr.write("x".repeat(1_500_000));' +
-        'if(mode==="env")console.error(JSON.stringify(process.env));\n',
+        'if(mode==="env")console.error(JSON.stringify(process.env));' +
+        'if(mode==="state")console.error(JSON.stringify({env:process.env,cwd:process.cwd(),home:fs.existsSync(process.env.HOME),tmp:fs.existsSync(process.env.TMPDIR)}));\n',
     );
     return { ...runRoute(tree, "bin/route.mjs", mode, 30), tree };
   };
@@ -130,9 +131,32 @@ describe("what a route may do", () => {
     expect(runRoute(tree, "bin/route.mjs", "verify", 30)).toMatchObject({ kind: "done", code: 1 }); // by a relative path, the copy has no such file
   });
 
-  it("starts the route with a small environment that holds no path of the repository, and a HOME, a TMPDIR and a NODE_PATH that are in the copy and are removed with it", () => {
+  it("starts the route with a small environment that holds no path of the repository, with a HOME and a TMPDIR that are folders next to the copy (they exist while the route runs), and a NODE_PATH that is in the copy; the holder of all of them is removed with the route", () => {
     const saved = process.env["PATH"];
     process.env["PATH"] = `${root("node_modules/.bin")}${path.delimiter}${saved ?? ""}`;
+    let outcome: ReturnType<typeof route>;
+    try {
+      outcome = route("state");
+    } finally {
+      if (saved === undefined) delete process.env["PATH"];
+      else process.env["PATH"] = saved;
+    }
+    const state = JSON.parse((outcome as { stderr: string }).stderr) as { env: Record<string, string>; cwd: string; home: boolean; tmp: boolean };
+    const env = state.env;
+    expect(Object.keys(env).sort()).toEqual(["HOME", "NODE_PATH", "PATH", "TMPDIR"]);
+    expect(Object.values(env).filter((value) => value.includes(root("")))).toEqual([]);
+    expect(env["PATH"]?.split(path.delimiter)).toContain(path.dirname(process.execPath));
+    const holder = path.dirname(state.cwd);
+    expect(env).toMatchObject({ HOME: path.join(holder, "home"), TMPDIR: path.join(holder, "tmp"), NODE_PATH: path.join(state.cwd, "node_modules") });
+    expect([state.home, state.tmp]).toEqual([true, true]);
+    expect(existsSync(holder)).toBe(false);
+  });
+
+  it("does not give the route a folder of the repository that is on PATH through a link (outside the repository) either", () => {
+    const link = path.join(temporary(), "bin-link");
+    symlinkSync(root("node_modules/.bin"), link);
+    const saved = process.env["PATH"];
+    process.env["PATH"] = `${link}${path.delimiter}${root("node_modules/.bin")}${path.delimiter}${saved ?? ""}`;
     let outcome: ReturnType<typeof route>;
     try {
       outcome = route("env");
@@ -140,13 +164,10 @@ describe("what a route may do", () => {
       if (saved === undefined) delete process.env["PATH"];
       else process.env["PATH"] = saved;
     }
-    const env = JSON.parse((outcome as { stderr: string }).stderr) as Record<string, string>;
-    expect(Object.keys(env).sort()).toEqual(["HOME", "NODE_PATH", "PATH", "TMPDIR"]);
-    expect(Object.values(env).filter((value) => value.includes(root("")))).toEqual([]);
-    expect(env["PATH"]?.split(path.delimiter)).toContain(path.dirname(process.execPath));
-    const holder = path.dirname(env["HOME"] ?? "");
-    expect([path.dirname(env["TMPDIR"] ?? ""), path.dirname(path.dirname(env["NODE_PATH"] ?? ""))]).toEqual([holder, holder]);
-    expect(existsSync(holder)).toBe(false);
+    const folders = (JSON.parse((outcome as { stderr: string }).stderr) as Record<string, string>)["PATH"]?.split(path.delimiter);
+    expect(folders).not.toContain(link);
+    expect(folders).not.toContain(root("node_modules/.bin"));
+    expect(folders).toContain(path.dirname(process.execPath));
   });
 
   it("gives the route an empty PATH when the caller has none", () => {
@@ -187,6 +208,20 @@ describe("each route is run on its own copy, so that a route cannot change the t
     expect(runRoute(tree, "bin/route.mjs", "write-in", 30)).toMatchObject({ kind: "done", code: 0 });
     expect(runRoute(tree, "bin/route.mjs", "absent", 30)).toMatchObject({ kind: "done", code: 0 });
     expect(snapshot(tree)).toEqual(before);
+  });
+
+  it("does not let a route write through a link of the tree to a file of the tree: the link points into the copy, so the tree is the same before and after and a later route sees the file as it was", () => {
+    const { tree } = treeWith(
+      head +
+        'if(mode==="write-link")fs.writeFileSync(path.join(here,"../alias.txt"),"changed");' +
+        'if(mode==="read")process.exit(fs.readFileSync(path.join(here,"../real.txt"),"utf8")==="inside"&&fs.readFileSync(path.join(here,"../alias.txt"),"utf8")==="inside"?0:3);\n',
+    );
+    writeFileSync(path.join(tree, "real.txt"), "inside");
+    symlinkSync("real.txt", path.join(tree, "alias.txt"));
+    const before = snapshot(tree);
+    expect(runRoute(tree, "bin/route.mjs", "write-link", 30)).toMatchObject({ kind: "done", code: 0 });
+    expect(snapshot(tree)).toEqual(before);
+    expect(runRoute(tree, "bin/route.mjs", "read", 30)).toMatchObject({ kind: "done", code: 0 });
   });
 
   it("does not let a route that writes its own target make a later route that has no target green", () => {

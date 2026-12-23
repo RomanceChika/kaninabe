@@ -93,6 +93,15 @@
     "implementation-defect": 2
    },
    "commit": "8a6a97652ebf7d049a5f142d9dc667ee124bd60c"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "cdd4ee3e88ab248c0f6db5fd8615f9fa63303fad"
   }
  ]
 }

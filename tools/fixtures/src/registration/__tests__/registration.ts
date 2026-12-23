@@ -29,12 +29,10 @@ export interface Control { kind: string; written: number; actual: number | undef
 export interface Twin { kind: string; errors: number }
 export interface KindDiagnostics { controls: Control[]; twins: Twin[] }
 
-const rootDir = join(here, "../../../../..");
-
 /** The options of `tsconfig.base.json` (the ones a type check of the tree uses), read from the file, with no emit and no ambient types. */
 const compilerOptions: ts.CompilerOptions = (() => {
-  const base = ts.readConfigFile(join(rootDir, "tsconfig.base.json"), ts.sys.readFile);
-  const parsed = ts.convertCompilerOptionsFromJson(base.config?.compilerOptions ?? {}, rootDir);
+  const base = ts.readConfigFile(join(root, "tsconfig.base.json"), ts.sys.readFile);
+  const parsed = ts.convertCompilerOptionsFromJson(base.config?.compilerOptions ?? {}, root);
   return { ...parsed.options, noEmit: true, types: [] };
 })();
 

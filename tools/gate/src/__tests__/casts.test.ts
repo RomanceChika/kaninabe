@@ -347,9 +347,13 @@ describe("castOfNaming: the four roles named by actor, with no block cast-<name>
     ["git_identity", "unconfirmed"],
     ["guard_read", "unconfirmed"],
   ])("is malformed when the implementer's service has %s %s (C6), and not for another role's service", (key, word) => {
-    const implementerDown = (d: Data): void => { block(d, "service-svc-a")[key] = word; delete block(d, "service-svc-a")["guard_read_model"]; };
+    const down = (d: Data, service: string): void => {
+      block(d, service)[key] = word;
+      if (key === "guard_read") delete block(d, service)["guard_read_model"];
+    };
+    const implementerDown = (d: Data): void => { down(d, "service-svc-a"); };
     expect(named(implementerDown)).toBe("malformed");
-    expect(named((d) => { block(d, "service-svc-b")[key] = word; delete block(d, "service-svc-b")["guard_read_model"]; })).not.toBe("malformed");
+    expect(named((d) => { down(d, "service-svc-b"); })).not.toBe("malformed");
     expect(named((d) => { implementerDown(d); }, "planner=plan,implementer=impl2,reviewer-a=rev-a,reviewer-b=rev-b")).toMatchObject({ state: "active" });
   });
 

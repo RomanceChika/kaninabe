@@ -52,7 +52,7 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 | reviewer-b | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。 |
 | owner | role | agent | `bindings.yaml` | yes | public |  | no | 責務は [team-organisation.md](./standards/team-organisation.md) が持つ |
 | actors | table | gate | `bindings.yaml` | yes | public |  | no | 役を担う者。1 人につき 1 つの block `actor-<name>` を置く |
-| casts | table | gate | `bindings.yaml` | yes | public |  | no | 4 つの役(planner・implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`)。`cast-default` は必須で `active` |
+| casts | table | gate | `bindings.yaml` | yes | public |  | no | 4 つの役(planner・implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`。cast の名前の代わりに、役ごとの名指しでも決められる)。`cast-default` は必須で `active` |
 | services | table | gate | `bindings.yaml` | yes | public |  | no | actor が動く service が、公開の前の guard の務めをどの手段で満たすか(`service-<name>`) |
 | identity | table | gate | `bindings.yaml` | yes | public |  | no | PR の commit が持つべき author と committer(それぞれ name と email)と、commit の message の行の頭に置けない key。block `identity` が 1 つ、key はちょうど 5 つ |
 | required-contexts | value | gate | `scripts/required-contexts.tsv` | yes | public |  | no | ruleset が求めてよい check の名前と、それを定める workflow。関門は base から読む |
@@ -112,7 +112,7 @@ repository の根に置き、commit する。top level の key は、次の 4 �
 名前の形: actor と service の名前は `[a-z0-9]+(-[a-z0-9]+)*`、cast の名前は `[a-z0-9]+`、小文字の名前(model・app)は `[a-z0-9][a-z0-9.-]*`。値は二重引用符で囲んだ 1 行の文字列、`true` / `false`、または `[...]` の語の並びで書く。block の中の key は小文字と `_` だけで、block の中に block は無い。
 
 - `env_prefix`: 必須。この file が名指す環境変数の名前の prefix で、大文字・数字・`_` からなり、末尾が `_` である(この repository では `KANINABE_`)。1 台の機械に複数の repository があっても環境変数が衝突しないためである。`public` でない slot の参照(環境変数の名前)は、どれもこの prefix で始まる。複数の repository で同じ値を使うときは、いまはそれぞれの prefix の名前で重ねて持つ。prefix の規則が掛かるのは `bindings.yaml` の参照だけで、既存の口(`SCAN_WORDS_FILE`・`SCAN_OWNER` など、prefix の無いいまの名前)は変えない。
-- `planner`・`implementer`・`reviewer-a`・`reviewer-b` の block は、key を `writes` の 1 つだけ持つ。`planner` と `implementer` は `true`、2 つの reviewer は `false`。それ以外の key(`actor`・`request`・`mention`・`service`・`model` を含む)は error。誰がこの役を担うかは cast が決める。
+- `planner`・`implementer`・`reviewer-a`・`reviewer-b` の block は、key を `writes` の 1 つだけ持つ。`planner` と `implementer` は `true`、2 つの reviewer は `false`。それ以外の key(`actor`・`request`・`mention`・`service`・`model` を含む)は error。誰がこの役を担うかは、cast が、または役ごとの名指しが決める。
 - `strategist` と `owner` の block は、cast の外に repository ごとに 1 つずつ置く。`actor` と `request` が必須(`actor` は自由文 1 行)。`request` は `session`・`subagent`・`pr-comment`・`chat`・`cli` のどれか。`mention` は `request` が `pr-comment` のときだけ書き、そのときは必須。`writes` は任意で真偽。`service` と `model` は書かない。
 - `required: yes` の slot(役の slot と、`table` の行の族)は、どれも `bindings.yaml` に結ぶ。族の行が `required: yes` なら、その族の block が 1 つ以上要る。
 - `private` と `secret` の slot を `bindings.yaml` に書くときは、値の代わりに、値を持つ環境変数の名前を二重引用符で囲んで書く(`^[A-Z][A-Z0-9_]*$` の形で、`env_prefix` で始まる)。

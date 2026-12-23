@@ -1,0 +1,28 @@
+/**
+ * The limits of the lint of the v3 tree: one row per limit. The ESLint configurations of the tree take every value from
+ * these rows and hold no number of their own. A value changes here, for every file at once, never per file.
+ *
+ * `effect` says what happens above the value: `fail` turns the failing run red, `caution` puts the place on the list of
+ * the second run, which never fails, and `measure` is counted only. A row whose effect is `fail` names its ground: an
+ * outside source or a measured distribution.
+ */
+export type LimitEffect = "fail" | "caution" | "measure";
+
+export interface LimitRow {
+  readonly rule: string;
+  readonly value: number;
+  readonly effect: LimitEffect;
+  readonly ground: string;
+}
+
+export const lintLimits = [
+  { rule: "complexity", value: 10, effect: "fail", ground: "NIST Special Publication 500-235: a limit of 10 for cyclomatic complexity (DECIDED (v3 design, R113)); a `switch` statement counts once (DECIDED (v3 design, R41))" },
+  { rule: "boolean-parameter", value: 0, effect: "fail", ground: "DECIDED (v3 design, R28: no boolean parameters; R113: a boolean parameter still fails): a boolean argument hides the meaning of a call at the place of the call. Measured distribution (the v3 tree at dev c6112e8, 271 files, before the two places were rewritten): 2 of the 1,695 parameters that carry a type annotation are typed boolean, so the value 0 stops 2 places" },
+  { rule: "file-code-lines", value: 300, effect: "caution", ground: "DECIDED (v3 design, R112): the length of a file is a signal that responsibilities are mixed, not a limit" },
+  { rule: "function-code-lines", value: 60, effect: "caution", ground: "DECIDED (v3 design, R113): a caution until the distribution of the first ten module pull requests is measured" },
+  { rule: "depth", value: 3, effect: "caution", ground: "DECIDED (v3 design, R113): a caution until the distribution of the first ten module pull requests is measured" },
+  { rule: "parameters", value: 3, effect: "caution", ground: "DECIDED (v3 design, R113): a caution until the distribution of the first ten module pull requests is measured" },
+  { rule: "test-callback-depth", value: 4, effect: "caution", ground: "DECIDED (v3 design, R41): nested callbacks in tests have depth 4; a caution because the rows that still fail are listed in full (R113) and this one is not among them" },
+] as const satisfies readonly LimitRow[];
+
+export type LimitRule = (typeof lintLimits)[number]["rule"];

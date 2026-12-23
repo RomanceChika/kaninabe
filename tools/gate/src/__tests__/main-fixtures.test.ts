@@ -7,7 +7,7 @@ import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
 
 describe("the recorded fixtures through the command line", () => {
   const dir = new URL("../../fixtures/", import.meta.url);
-  const names = readdirSync(dir).sort();
+  const names = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
 
   it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1, the seven of S0-2b2, the two of ST-32, the one of ST-33, the two of ST-54, the two of ST-55 and the four of GT-1 (two carry, two wiring)", () => {
     expect(names).toEqual([

@@ -124,7 +124,7 @@ describe("gate judge reads the carry gate of a carry PR (brief GT-1)", () => {
     tables(repo);
     const [from, to] = carryPr(repo, { [ONE.from]: TEXT }, { [ONE.to]: TEXT });
     const a = judged(repo, from, to);
-    expect(a.out).toEqual([expect.stringMatching(/^gate collect: could not run \(tools\/gate\/src\/carry\/moves\.json is not there\)$/), "gate judge: could not run"]);
+    expect(a.out).toEqual([expect.stringMatching(/^gate collect: could not run \(tools\/gate\/fixtures\/carry-moves\.json is not there\)$/), "gate judge: could not run"]);
     expect(a.code).toBe(2);
   });
 });

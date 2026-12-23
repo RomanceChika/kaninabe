@@ -90,7 +90,7 @@ describe("cli", () => {
     const carryIn = async (text: string): Promise<{ lines: string[]; code: number | string | null | undefined }> => {
       const dir = mkdtempSync(path.join(tmpdir(), "gate-carry-"));
       dirs.push(dir);
-      mkdirSync(path.join(dir, "tools/gate/src/carry"), { recursive: true });
+      mkdirSync(path.join(dir, "tools/gate/fixtures"), { recursive: true });
       writeFileSync(path.join(dir, "tools/gate/fixtures/carry-moves.json"), readRoot("tools/gate/fixtures/carry-moves.json"));
       writeFileSync(path.join(dir, "input.json"), text);
       const lines: string[] = [];

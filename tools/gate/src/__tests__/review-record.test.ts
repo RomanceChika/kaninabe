@@ -39,6 +39,15 @@ const oneActor = () => ({
 });
 const SHARED = { ...ROLES, "reviewer-a": { service: "service-one", model: "model-one" } };
 const ONE = { planner: { service: "service-one", model: "model-one" }, implementer: { service: "service-one", model: "model-one" }, "reviewer-a": { service: "service-one", model: "model-one" }, "reviewer-b": { service: "service-one", model: "model-one" } };
+/** A per-role naming of four actors (ST-107): the spelling of the record's `cast` and of the brief's line `Cast:`. */
+const naming = (planner: string, implementer: string, a: string, b: string): string => `planner=${planner},implementer=${implementer},reviewer-a=${a},reviewer-b=${b}`;
+const OF_DEFAULT = naming("default-planner", "default-implementer", "default-reviewer-a", "default-reviewer-b");
+const SWAPPED = naming("default-implementer", "default-planner", "default-reviewer-b", "default-reviewer-a");
+const FOUR_TIMES = naming("default-implementer", "default-implementer", "default-implementer", "default-implementer");
+/** The default bindings with one more actor `weak` on a service block that is changed by `edit` (a service block that the cast C6 or W3 refuses). */
+const withWeak = (edit: (block: string) => string, own = "svc-weak"): Bindings =>
+  readBindings(`${bindingsText()}actor-weak:\n  name: "weak"\n  service: "${own}"\n  model: "m-weak"\n  request: "session"\n${edit(serviceBlock(own, "app-weak").join("\n"))}\n`);
+const WEAK = naming("default-planner", "weak", "default-reviewer-a", "default-reviewer-b");
 /** The facts of one record over as many commits as given casts (`undefined` is no key, "{" a malformed version); the rounds never change. */
 const casted = (casts: readonly (string | undefined)[], path = RECORD_PATH): Raw =>
   facts(casts.map((cast, i) => ({ paths: [...src(i + 1), path], record: cast === "{" ? "{" : rec(green(casts.length), { cast }) })), { recordPath: path, records: [{ path, status: "added" }] });
@@ -330,6 +339,29 @@ const cases: readonly Case[] = [
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: a cast that is not active", given: plain(g(), { path: sub, header: { cast: "second" } }), casts: [named("second", "candidate")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: the cast changed", given: casted([undefined, "second"], sub), casts: [named("second", "active")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json", given: plain(g(), { path: sub, header: { cast: "third" } }), expected: ["record-name (pr)", "binding-cast (pr)"] },
+  // 15b binding-cast with a per-role naming (ST-107)
+  { name: "a naming of the actors of the default cast: no cast block needed", given: plain(g(), { header: { cast: OF_DEFAULT } }), expected: [], silent: ["binding-cast", "record-malformed"] },
+  { name: "a naming in another assignment than every cast block", given: plain(g(), { header: { cast: SWAPPED } }), expected: [], silent: ["binding-cast"] },
+  { name: "a naming of one actor for all four roles", given: plain(g(), { header: { cast: FOUR_TIMES } }), expected: [], silent: ["binding-cast"] },
+  { name: "a naming that is the same value in every version", given: casted([OF_DEFAULT, OF_DEFAULT]), expected: [], silent: ["binding-cast"] },
+  { name: "a naming of an actor that the base does not have", given: plain(g(), { header: { cast: naming("default-planner", "default-implementer", "default-reviewer-a", "nobody") } }), expected: ["binding-cast (record)"] },
+  { name: "a naming of an actor that the base does not have, for each of the four roles", given: plain(g(), { header: { cast: naming("nobody", "default-implementer", "default-reviewer-a", "default-reviewer-b") } }), expected: ["binding-cast (record)"] },
+  { name: "a naming whose implementer is on a service with guard_read unconfirmed", given: plain(g(), { header: { cast: WEAK } }), bindings: withWeak((b) => b.replace('guard_read: "confirmed"', 'guard_read: "unconfirmed"').replace('  guard_read_model: "model-four"\n', "")), expected: ["binding-cast (record)"] },
+  { name: "a naming whose implementer is on a service with git_identity unconfirmed", given: plain(g(), { header: { cast: WEAK } }), bindings: withWeak((b) => b.replace('git_identity: "clone"', 'git_identity: "unconfirmed"')), expected: ["binding-cast (record)"] },
+  { name: "a naming whose implementer is on a service that is the same as C6 allows", given: plain(g(), { header: { cast: WEAK } }), bindings: withWeak((b) => b.replace('guard_read: "confirmed"', 'guard_read: "declared"')), expected: [], silent: ["binding-cast"] },
+  { name: "a naming of a reviewer on a service with guard_read unconfirmed: C6 asks only the implementer", given: plain(g(), { header: { cast: naming("default-planner", "default-implementer", "weak", "default-reviewer-b") } }), bindings: withWeak((b) => b.replace('guard_read: "confirmed"', 'guard_read: "unconfirmed"').replace('  guard_read_model: "model-four"\n', "")), expected: [], silent: ["binding-cast"] },
+  { name: "a naming of an actor whose service has no block: a finding and no stop", given: plain(g(), { header: { cast: WEAK } }), bindings: readBindings(`${bindingsText()}actor-weak:\n  name: "weak"\n  service: "svc-none"\n  model: "m-weak"\n  request: "session"\n`), expected: ["binding-cast (record)"] },
+  { name: "a naming of an actor whose service block is not well formed: a finding and no stop", given: plain(g(), { header: { cast: WEAK } }), bindings: withWeak((b) => b.replace('  guard_scan: "before"\n', "")), expected: ["binding-cast (record)"] },
+  { name: "a naming of an actor whose block lacks its model: a finding and no stop", given: plain(g(), { header: { cast: WEAK } }), bindings: readBindings(`${bindingsText()}actor-weak:\n  name: "weak"\n  service: "service-one"\n  request: "session"\n`), expected: ["binding-cast (record)"] },
+  { name: "the value changed within the PR: a name, then a naming of the same four actors", given: casted(["default", OF_DEFAULT]), expected: ["binding-cast (record)"] },
+  { name: "the value changed within the PR: no key, then a naming of the same four actors", given: casted([undefined, OF_DEFAULT]), expected: ["binding-cast (record)"] },
+  { name: "the value changed within the PR: a naming, then default", given: casted([OF_DEFAULT, "default"]), expected: ["binding-cast (record)"] },
+  { name: "the value changed within the PR: a naming, then a naming of other actors", given: casted([OF_DEFAULT, SWAPPED]), expected: ["binding-cast (record)"] },
+  { name: "the value changed within the PR: a naming, then a name that the base has", given: casted([OF_DEFAULT, "second"]), casts: [named("second", "active")], expected: ["binding-cast (record)"] },
+  { name: "a naming that leaves a role out is malformed: the default cast is judged", given: plain(g(), { header: { cast: "planner=default-planner,implementer=default-implementer,reviewer-a=default-reviewer-a" } }), expected: ["record-malformed (record)"], silent: ["binding-cast"] },
+  { name: "a naming with the roles in another order is malformed", given: plain(g(), { header: { cast: "implementer=default-implementer,planner=default-planner,reviewer-a=default-reviewer-a,reviewer-b=default-reviewer-b" } }), expected: ["record-malformed (record)"], silent: ["binding-cast"] },
+  { name: "a naming that names a role twice is malformed", given: plain(g(), { header: { cast: `${OF_DEFAULT},planner=default-planner` } }), expected: ["record-malformed (record)"], silent: ["binding-cast"] },
+  { name: "a finding of the chain rules stands before the finding of binding-cast of a naming", given: plain(without(g(), 3), { header: { cast: naming("a", "b", "c", "d") } }), expected: ["full-round reviewer-a", "binding-cast (record)"] },
   // 16 commit-identity (ST-33, 4.5)
   { name: "every commit plain, both identities equal, other keys present: nothing", given: edit(plain(g()), { 0: { keys: ["feat", "other-key"] }, 1: { keys: ["fix"] } }), expected: [], silent: [OTHER] },
   { name: "a commit not in the plain form", given: edit(plain(g()), { 1: { form: "other", author: who("", ""), committer: who("", ""), keys: [] } }), expected: [`${OTHER} ${sha8(2)}`] },

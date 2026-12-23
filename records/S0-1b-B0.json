@@ -43,6 +43,15 @@
    "verdict": "clear",
    "brief": "3def91c4f6409e87889d6ec0f86f60cc6c64d10ef82bd4e96f35cb567dee1dd5",
    "from": "a0fa6bd5dffda07913dfd5a2792f644bd1c108447e4bafa4d6fd18909faae307"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "b967d4beffdc602c470faa06daea921f8753ce71",
+   "config": [
+    "basis-paths.tsv"
+   ]
   }
  ]
 }

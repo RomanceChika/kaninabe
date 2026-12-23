@@ -551,6 +551,17 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
 // ---- 4. the real ci.yml: the events, the stages, and what starts them (development-flow, 「検査の段」「いつ回すか」) ----
 
 /**
+ * THE PROPERTY this section keeps (one sentence; every check below is a way to hold it):
+ *   every required check (each check of scripts/required-contexts.tsv, and each job it depends on) runs on every push and every pull request,
+ *   and when one of its commands fails, the job fails.
+ * The way it is kept is a CLOSED WORLD: ALLOWED_* below is the one table of the forms that ci.yml may have (the keys at the top, the set of
+ * jobs, the keys of a job and of a step, the actions and their inputs, the env, the shell, and the whole text of every command of every job),
+ * and ciFindings compares ci.yml to it with one rule: what the table does not have is a finding. A form that nobody has thought of is red the
+ * same as one that was thought of. The tests that run the three deciding steps in bash are kept for another reason: they show that the text
+ * the table holds does what the property needs. A mutation that is a list of known ways out is never the guard; the table is.
+ */
+
+/**
  * A reader of the YAML that ci.yml is written in, strict on purpose: block maps, block sequences (of maps or of plain words), flow sequences of
  * plain words, `|` literal blocks, plain and quoted scalars; it throws on anything else (a tab, an anchor, a flow map, a line it does not know).
  * It is a reader of this one file's shape, not a YAML parser. The checks of check-workflows read the same file for a different purpose.
@@ -740,19 +751,44 @@ const SPLIT_STEPS = {
   'spec-tools-heavy': [VITEST('.heavy')],
 };
 
+/** A body is compared by its text, whitespace at its two ends aside; a command is [body, `if`, working directory, shell] and the steps of a job are in order. */
+const L = (...lines) => lines.join('\n');
+const split = (id) => [...SETUP.map((c) => [c, null, null, null]), ...SPLIT_STEPS[id].map(([c, wd]) => [c, null, wd ?? null, null])];
 /**
- * The run steps of the four jobs that are not split: [body, `if`, working directory, shell], in order (a body that is changed, a step that is
- * dropped or given an `if`, an other working directory are all a difference). The steps that are not `run` are read by their own rules below.
+ * ALLOWED_STEPS: every command of every job, in order: the allowed text of its body, its condition, its working directory and its shell. A command
+ * that is changed, added, dropped, reordered or given an other condition is a finding. (The `uses` steps are in ALLOWED_USES below.)
  */
-const EXPECTED_STEPS = {
-  "secrets": [
+const ALLOWED_STEPS = {
+  plan: [
+    [L(
+      "run=true",
+      "full=false",
+      "if [ \"$GITHUB_EVENT_NAME\" = push ] && [ \"$GITHUB_REF\" = refs/heads/dev ]; then",
+      "  version=$(node -p \"require('./package.json').version\")",
+      "  git fetch --tags --force --quiet origin",
+      "  if ! git rev-parse -q --verify \"refs/tags/v$version\" >/dev/null; then",
+      "    full=true",
+      "  fi",
+      "elif [ \"$GITHUB_EVENT_NAME\" = schedule ]; then",
+      "  rows=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&status=completed&per_page=5\" --jq '.workflow_runs[] | [.id, .head_sha, .conclusion] | join(\" \")')",
+      "  last=$(printf '%s\\n' \"$rows\" | awk -v id=\"$GITHUB_RUN_ID\" '$1 != id { print $2, $3; exit }')",
+      "  if [ \"$last\" = \"$GITHUB_SHA success\" ]; then",
+      "    run=false",
+      "  fi",
+      "  full=$run",
+      "fi",
+      "echo \"run=$run\" >> \"$GITHUB_OUTPUT\"",
+      "echo \"full=$full\" >> \"$GITHUB_OUTPUT\"",
+    ), null, null, 'bash'],
+  ],
+  secrets: [
     ["curl -sSfL -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz\necho \"79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  gl.tgz\" | sha256sum -c -\ntar -xzf gl.tgz gitleaks", null, null, null],
     ["words=\"$RUNNER_TEMP/scan-words\"\numask 077\nif [ -n \"$SCAN_WORDS\" ]; then\n  printf '%s\\n' \"$SCAN_WORDS\" > \"$words\"\n  export SCAN_WORDS_FILE=\"$words\"\nelif [ \"$IS_FORK\" = \"true\" ]; then\n  echo \"fork pull request: the word list is not available; only the generic checks run\"\nelse\n  echo \"SCAN_WORDS is not set\"; exit 1\nfi\nSCAN_QUIET=1 sh scripts/scan-public.sh\nrm -f \"$words\"", "github.event_name != 'schedule'", null, null],
     ["curl -sSfL -o al.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz\necho \"023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  al.tgz\" | sha256sum -c -\nmkdir -p \"$RUNNER_TEMP/bin\"\ntar -xzf al.tgz -C \"$RUNNER_TEMP/bin\" actionlint\ncp gitleaks \"$RUNNER_TEMP/bin/gitleaks\"\necho \"$RUNNER_TEMP/bin\" >> \"$GITHUB_PATH\"", null, null, null],
     ["sh scripts/push-gate.sh --mode general --all", null, null, null],
     ["words=\"$RUNNER_TEMP/scan-words\"\numask 077\n[ -n \"$SCAN_WORDS\" ] || { echo \"SCAN_WORDS is not set\"; exit 1; }\nprintf '%s\\n' \"$SCAN_WORDS\" > \"$words\"\nexport SCAN_WORDS_FILE=\"$words\"\nrc=0\nsh scripts/push-gate.sh --mode words --all || rc=$?\nrm -f \"$words\"\nexit \"$rc\"", "github.event_name == 'push' && github.ref == 'refs/heads/dev'", null, null],
   ],
-  "v3-tree": [
+  'v3-tree': [
     ["npm ci --ignore-scripts", null, null, null],
     ["python3 arch/v3/module-tree-check.py", null, null, null],
     ["npm run v3:typecheck", null, null, null],
@@ -761,7 +797,7 @@ const EXPECTED_STEPS = {
     ["base=$(git merge-base \"origin/$BASE_REF\" HEAD)\ngit diff --no-renames --name-only -z \"$base\" HEAD | xargs -0 -r node tools/arch/src/cli.ts frozen", "github.event_name == 'pull_request'", null, "bash"],
     ["node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-legal/input.json > \"$RUNNER_TEMP/legal.out\"\ncat \"$RUNNER_TEMP/legal.out\"\ntest \"$(cat \"$RUNNER_TEMP/legal.out\")\" = 'gate pr-scope: green'\nrc=0\nnode tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-illegal/input.json > \"$RUNNER_TEMP/illegal.out\" || rc=$?\ncat \"$RUNNER_TEMP/illegal.out\"\ntest \"$rc\" = 1\ngrep -q 'packages/runtime/src/index.ts' \"$RUNNER_TEMP/illegal.out\"", null, null, "bash"],
   ],
-  "db": [
+  db: [
     ["npm ci", null, null, null],
     ["npm --prefix legacy/spec-tools ci", null, null, null],
     ["curl -sSfL -o sb.tgz https://github.com/supabase/cli/releases/download/v2.111.0/supabase_linux_amd64.tar.gz\necho \"31ee8a152e9c8c8eddae072c6bc7c9119748a96c8cdaf21a6d31c9ce7e62cc18  sb.tgz\" | sha256sum -c -\nmkdir -p \"$RUNNER_TEMP/sbbin\"\ntar -xzf sb.tgz -C \"$RUNNER_TEMP/sbbin\" supabase supabase-go\necho \"$RUNNER_TEMP/sbbin\" >> \"$GITHUB_PATH\"", null, null, null],
@@ -770,13 +806,64 @@ const EXPECTED_STEPS = {
     ["npm --prefix legacy/spec-tools run test:integration", null, null, null],
     ["npm run samples:db -- --no-restore", null, null, null],
   ],
-  "full": [
+  full: [
     ["npm ci", null, null, null],
     ["npm --prefix legacy/spec-tools ci", null, null, null],
     ["npm run build:framework", null, null, null],
     ["npm run deps:check -- --complete", null, null, null],
   ],
+
+  checks: [
+    [L(
+      "if [ \"$PLAN\" != success ]; then",
+      "  echo \"plan: $PLAN\"",
+      "  exit 1",
+      "fi",
+      "if [ \"$EVENT\" = schedule ] && [ \"$RUN\" = false ]; then",
+      "  want=skipped",
+      "elif [ \"$RUN\" = true ]; then",
+      "  want=success",
+      "else",
+      "  echo \"plan: run is '$RUN' for the event $EVENT\"",
+      "  exit 1",
+      "fi",
+      "bad=0",
+      "for pair in \"framework=$FRAMEWORK\" \"spec-tools-static=$SPEC_TOOLS_STATIC\" \"bin=$BIN\" \"unit=$UNIT\" \"spec-tools-test=$SPEC_TOOLS_TEST\" \"spec-tools-heavy=$SPEC_TOOLS_HEAVY\"; do",
+      "  if [ \"${pair#*=}\" != \"$want\" ]; then",
+      "    echo \"${pair%%=*}: ${pair#*=} (expected $want)\"",
+      "    bad=1",
+      "  fi",
+      "done",
+      "exit \"$bad\"",
+    ), null, null, null],
+  ],
+  finish: [
+    [L(
+      "if [ \"$PLAN\" != success ]; then",
+      "  echo \"plan: $PLAN\"",
+      "  exit 1",
+      "fi",
+      "case \"$FULL\" in",
+      "  true) want=success ;;",
+      "  false) want=skipped ;;",
+      "  *)",
+      "    echo \"plan: full is '$FULL'\"",
+      "    exit 1",
+      "    ;;",
+      "esac",
+      "if [ \"$RESULT\" != \"$want\" ]; then",
+      "  echo \"full: $RESULT (expected $want)\"",
+      "  exit 1",
+      "fi",
+    ), null, null, null],
+  ],
+  ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, split(id)])),
 };
+
+/** The keys that a job may have, by job (the deciding job alone holds a permission and outputs), and the keys of a step that runs and of a step that uses an action. */
+const ALLOWED_JOB_KEYS = Object.fromEntries(['plan', 'checks', 'full', 'finish', ...GATED_JOBS].map((id) => [id, id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps']]));
+const ALLOWED_RUN_KEYS = ['name', 'id', 'if', 'env', 'shell', 'working-directory', 'run'];
+const ALLOWED_USES_KEYS = ['name', 'uses', 'with'];
 
 /** What is wrong with a ci.yml, as a list of sentences (empty: nothing). The structure is read from the text; the three deciding steps are run in bash. */
 function ciFindings(text) {
@@ -790,7 +877,6 @@ function ciFindings(text) {
   const same = (a, b) => canon(a) === canon(b);
   // what a step reads: its name is a label and not a use of anything
   const body = (st) => { const { name: _name, ...rest } = st; return JSON.stringify(rest); };
-  const runs = (job) => (job?.steps ?? []).filter((s) => s.run !== undefined).map((s) => [s.run.trim(), s['working-directory'], s.shell]);
 
   // the events: push and pull_request as before (no path, branch or type filter that selects by the kind of change), and one nightly cron
   const on = ci.on ?? {};
@@ -808,14 +894,16 @@ function ciFindings(text) {
   if (!same(Object.keys(J).sort(), [...names].sort())) bad(`the jobs are ${Object.keys(J)}`);
   if (out.length > 0) return out;
 
-  // the keys of a job are closed: a name (it would be the name that a required check is matched by), a container, a runner of its own, a matrix,
-  // outputs that read the secrets, and so on are all out
-  const JOB_KEYS = ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps'];
+  // the keys of a job and of a step are closed: a name (it would be the name that a required check is matched by), a container, a runner of its own,
+  // a matrix, outputs that read the secrets, and so on are all out
   for (const [id, job] of Object.entries(J)) {
-    const allowed = id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : JOB_KEYS;
-    const extra = Object.keys(job).filter((k) => !allowed.includes(k));
+    const extra = Object.keys(job).filter((k) => !ALLOWED_JOB_KEYS[id].includes(k));
     if (extra.length > 0) bad(`${id} has a key that a job of it does not have (${extra})`);
     if (job['runs-on'] !== 'ubuntu-latest') bad(`${id} does not run on ubuntu-latest`);
+    for (const st of job.steps ?? []) {
+      const keys = Object.keys(st).filter((k) => !(st.uses !== undefined ? ALLOWED_USES_KEYS : ALLOWED_RUN_KEYS).includes(k));
+      if (keys.length > 0) bad(`${id}: a step has a key that a step does not have (${keys})`);
+    }
   }
   if (out.length > 0) return out;
 
@@ -842,13 +930,13 @@ function ciFindings(text) {
   const CHECKOUT_WITH = { plain: { 'persist-credentials': 'false' }, deep: { 'fetch-depth': '0', 'persist-credentials': 'false' } };
   // the actions of each job, in order and before its first command: plan and secrets take a checkout of the whole history alone, v3-tree that and setup-node, the parts and db
   // and full a checkout and setup-node, checks and finish none
-  const USES = Object.fromEntries(Object.keys(J).map((id) => [id, ['plan', 'secrets'].includes(id) ? [['checkout', 'deep']] : id === 'v3-tree' ? [['checkout', 'deep'], ['setup-node', null]] : ['checks', 'finish'].includes(id) ? [] : [['checkout', 'plain'], ['setup-node', null]]]));
+  const ALLOWED_USES = Object.fromEntries(Object.keys(J).map((id) => [id, ['plan', 'secrets'].includes(id) ? [['checkout', 'deep']] : id === 'v3-tree' ? [['checkout', 'deep'], ['setup-node', null]] : ['checks', 'finish'].includes(id) ? [] : [['checkout', 'plain'], ['setup-node', null]]]));
   for (const [id, job] of Object.entries(J)) {
     if ('defaults' in job) bad(`${id} has defaults`);
     const steps = job.steps ?? [];
-    const lead = steps.slice(0, USES[id].length);
-    if (steps.some((st, i) => st.uses !== undefined && i >= USES[id].length)) bad(`${id}: an action is used after the place it has`);
-    for (const [i, [kind, w]] of USES[id].entries()) {
+    const lead = steps.slice(0, ALLOWED_USES[id].length);
+    if (steps.some((st, i) => st.uses !== undefined && i >= ALLOWED_USES[id].length)) bad(`${id}: an action is used after the place it has`);
+    for (const [i, [kind, w]] of ALLOWED_USES[id].entries()) {
       const st = lead[i] ?? {};
       const re = kind === 'checkout' ? /^actions\/checkout@(v4|[0-9a-f]{40})$/ : /^actions\/setup-node@(v4|[0-9a-f]{40})$/;
       if (!re.test(st.uses ?? '')) bad(`${id}: step ${i + 1} is not ${kind}`);
@@ -867,7 +955,7 @@ function ciFindings(text) {
     if (!same(shellsOf(id), want)) bad(`${id}: the shells of its steps are not ${want.length === 0 ? 'the default' : want}`);
   }
   // the env of every step that has one: the value too (the fork flag, the results that the two gathering jobs read, the base of the pull request)
-  const ENVS = [
+  const ALLOWED_ENVS = [
     ['plan', { GH_TOKEN: '${{ github.token }}' }],
     ['secrets', { SCAN_WORDS: '${{ secrets.SCAN_WORDS }}', IS_FORK: '${{ github.event.pull_request.head.repo.fork == true }}' }],
     ['secrets', { SCAN_WORDS: '${{ secrets.SCAN_WORDS }}' }],
@@ -877,31 +965,7 @@ function ciFindings(text) {
   ];
   const envs = Object.entries(J).flatMap(([id, job]) => (job.steps ?? []).filter((st) => st.env !== undefined).map((st) => [id, st.env]));
   const order = (e) => [...e].sort((a, b) => Object.keys(J).indexOf(a[0]) - Object.keys(J).indexOf(b[0]));
-  if (!same(order(envs), order(ENVS))) bad('the env of the steps (a name or a value) is not what it is');
-  // the variables that a body of the three deciding jobs reads are closed: the keys of its own env, and for plan the few that the event gives (the runner puts
-  // many more in every step: GITHUB_REF, GITHUB_ACTIONS, CI, ImageOS, and a body that decides by one of them decides by the runner and not by what it is given).
-  // A name of the runner is refused wherever it stands, with or without a `$` (`[[ -v X ]]`, `$((X))`, `${#X}`, a string given to `printenv`, a name in `node -e`),
-  // and so is every way to read the environment from a name that is built (`printenv`, `env`, `${!x}`, `eval`, /proc, ENVIRON)
-  const PLAN_READS = ['GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_SHA', 'GITHUB_RUN_ID', 'GITHUB_REPOSITORY', 'GITHUB_OUTPUT'];
-  const RUNNER_NAME = /\b(?:CI|(?:GITHUB|RUNNER|ACTIONS)_\w+|Image(?:OS|Version))\b/g;
-  const INDIRECT = /\b(?:printenv|env|export|declare|typeset|compgen|eval|source)\b|\$\{!|\/proc\/|ENVIRON/;
-  const AWK_BUILTIN = ['NF', 'NR', 'FS', 'OFS', 'RS', 'ORS', 'FNR', 'FILENAME'];
-  for (const id of ['plan', 'checks', 'finish']) {
-    for (const st of J[id].steps ?? []) {
-      if (st.run === undefined) continue;
-      const given = Object.keys(st.env ?? {});
-      const allowed = [...given, ...(id === 'plan' ? PLAN_READS : [])];
-      const named = [...new Set([...st.run.matchAll(RUNNER_NAME)].map((m) => m[0]).filter((n) => !allowed.includes(n)))];
-      if (named.length > 0) bad(`${id}: a command names a variable of the runner that it is not given (${named})`);
-      if (INDIRECT.test(st.run)) bad(`${id}: a command reads the environment by a name that is built (printenv, env, \${!x}, eval, /proc, ENVIRON)`);
-      // what the body assigns itself (a capital name of its own, an awk variable) is its own, and the awk names are not the environment
-      const own = [...st.run.matchAll(/(?:^|[\s;|&(])(?:-v\s+)?([A-Za-z_][A-Za-z0-9_]*)=/gm)].map((m) => m[1]);
-      const read = [...st.run.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]).filter((n) => /[A-Z]/.test(n) && n === n.toUpperCase());
-      const extra = [...new Set(read.filter((n) => !allowed.includes(n) && !own.includes(n) && !AWK_BUILTIN.includes(n)))];
-      if (extra.length > 0) bad(`${id}: a command reads a variable that it is not given (${extra})`);
-    }
-  }
-
+  if (!same(order(envs), order(ALLOWED_ENVS))) bad('the env of the steps (a name or a value) is not what it is');
   // plan: always runs, nothing before it; two outputs that each point at one step output; the history of the night is the only thing it may read beyond contents
   const plan = J.plan;
   if ('needs' in plan || 'if' in plan || 'continue-on-error' in plan) bad('plan has needs, an if or a continue-on-error');
@@ -911,21 +975,14 @@ function ciFindings(text) {
   for (const id of GATED_JOBS) {
     if (J[id].needs !== 'plan' || J[id].if !== GATE_IF || 'continue-on-error' in J[id] || 'strategy' in J[id]) bad(`${id} is not gated by plan alone`);
   }
-  // the former checks job: the same setup in every part, the same commands, the two sets of the legacy tests as jobs
-  for (const id of SPLIT_JOBS) {
-    const r = runs(J[id]);
-    if (!same(r.slice(0, SETUP.length), SETUP.map((c) => [c, undefined, undefined]))) bad(`${id} does not start with the setup of the former checks job`);
-    if (!same(r.slice(SETUP.length), SPLIT_STEPS[id].map(([c, wd]) => [c, wd, undefined]))) bad(`${id} does not run what it is to run`);
-    if (J[id].steps.some((s) => 'if' in s || 'continue-on-error' in s)) bad(`${id} has a step with an if or a continue-on-error`);
+  // every command of every job is the one of the table, with its condition, working directory and shell (the one rule: what the table does not have is red)
+  for (const id of Object.keys(J)) {
+    const have = J[id].steps.filter((st) => st.run !== undefined).map((st) => [st.run.trim(), st.if ?? null, st['working-directory'] ?? null, st.shell ?? null]);
+    const want = ALLOWED_STEPS[id].map(([b, c, w, sh]) => [b.trim(), c, w, sh]);
+    if (!same(have, want)) bad(`${id} does not run its commands as they are (body, if, working directory, shell)`);
   }
   if (!same(list(J.checks.needs), ['plan', ...SPLIT_JOBS])) bad('checks does not gather plan and every part of the former checks job');
   if (J.checks.if !== 'always()' || J.checks.steps.some((s) => s.run === undefined || 'if' in s)) bad('checks does not always run, or has a step that is not a command');
-  // secrets, v3-tree, db, full: every command with its body, its condition and its place, in order (the word scan is left out of the night, and the
-  // general mode is on every event and the words mode on a push to dev alone, by these conditions)
-  for (const id of ['secrets', 'v3-tree', 'db', 'full']) {
-    const have = J[id].steps.filter((st) => st.run !== undefined).map((st) => [st.run.trim(), st.if, st['working-directory'], st.shell]);
-    if (!same(have, EXPECTED_STEPS[id])) bad(`${id} does not run its commands as they are (body, if, working directory, shell)`);
-  }
   // full: after the same run's other stages, only when plan says so, with the build and the complete audit; finish: always, after plan and full
   if (!same([...list(J.full.needs)].sort(), ['checks', 'db', 'plan', 'secrets', 'v3-tree'])) bad('full does not wait for secrets, checks, v3-tree and db');
   if (J.full.if !== "needs.plan.outputs.full == 'true'" || 'strategy' in J.full) bad('full does not run exactly when plan says so');
@@ -1095,9 +1152,56 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the word list is read by the night': (t) => t.replace("        if: github.event_name != 'schedule'\n        env:\n          SCAN_WORDS", '        env:\n          SCAN_WORDS'),
     'the database job is not omitted with the other jobs of an omitted night': (t) => t.replace("  db:\n    needs: plan\n    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'\n", '  db:\n'),
   };
-  it('no finding when the gathering job names its own variable in capitals', () => {
-    assert.deepEqual(ciFindings(real('ci.yml').replace(/\bwant\b/g, 'WANT')), []);
-  });
+  /**
+   * The generic mutation: a text put into the body of a command, in ANY job and at ANY command of it (not a list of known ways out: the closed
+   * table has to turn red for all of them). The four forms are the ones that make a failure not fail: `|| true` at the end, `set +e` and
+   * `exit 0` at the start, and a line of any kind at the end.
+   */
+  const INSERTIONS = {
+    '|| true at the end': { one: (v) => `${v} || true`, block: (lines) => [...lines.slice(0, -1), `${lines.at(-1)} || true`] },
+    'set +e at the start': { one: (v) => `set +e; ${v}`, block: (lines) => ['set +e', ...lines] },
+    'exit 0 at the start': { one: (v) => `exit 0; ${v}`, block: (lines) => ['exit 0', ...lines] },
+    'another line at the end': { one: (v) => `${v}; echo extra`, block: (lines) => [...lines, 'echo extra'] },
+  };
+  /** The text with `insert` applied to the `n`th command (a `run`) of the job `id`; null when the job has no such command. */
+  const inserted = (text, id, n, insert) => {
+    const lines = text.split('\n');
+    let job = null;
+    let seen = -1;
+    for (let i = 0; i < lines.length; i += 1) {
+      const j = /^ {2}([a-z0-9-]+):$/.exec(lines[i]);
+      if (j) job = j[1];
+      const m = job === id ? /^( *)(?:- )?run: (.*)$/.exec(lines[i]) : null;
+      if (!m) continue;
+      seen += 1;
+      if (seen !== n) continue;
+      const keyIndent = lines[i].indexOf('run:');
+      if (m[2] !== '|') { lines[i] = `${lines[i].slice(0, lines[i].indexOf('run: ') + 5)}${insert.one(m[2])}`; return lines.join('\n'); }
+      let end = i + 1;
+      while (end < lines.length && (lines[end].trim() === '' || lines[end].length - lines[end].trimStart().length > keyIndent)) end += 1;
+      while (lines[end - 1].trim() === '') end -= 1;
+      const pad = ' '.repeat(keyIndent + 2);
+      const body = insert.block(lines.slice(i + 1, end).map((l) => l.slice(pad.length))).map((l) => (l === '' ? l : pad + l));
+      lines.splice(i + 1, end - i - 1, ...body);
+      return lines.join('\n');
+    }
+    return null;
+  };
+  for (const id of ['plan', 'secrets', 'checks', 'v3-tree', 'db', 'full', 'finish', ...SPLIT_JOBS]) {
+    for (const [what, insert] of Object.entries(INSERTIONS)) {
+      it(`a finding when: ${what} is put into any command of the job \`${id}\``, () => {
+        const text = real('ci.yml');
+        let n = 0;
+        for (; ; n += 1) {
+          const mutated = inserted(text, id, n, insert);
+          if (mutated === null) break;
+          assert.notEqual(mutated, text, `${id} ${n}`);
+          assert.notDeepEqual(ciFindings(mutated), [], `${what}, command ${n} of ${id}`);
+        }
+        assert.ok(n > 0, `${id} has no command`);
+      });
+    }
+  }
 
   for (const [what, mutate] of Object.entries(mutations)) {
     it(`a finding when: ${what}`, () => {

@@ -6,6 +6,7 @@ import { commands as gateCommands } from "../../../gate/src/commands.table.ts";
 import { commands as metricsCommands } from "../../../metrics/src/commands.table.ts";
 import { outside } from "../../../outside.table.ts";
 import { commands as quietCommands } from "../../../quiet/src/commands.table.ts";
+import { commands as ticketsCommands } from "../../../tickets/src/commands.table.ts";
 import { commands as archCommands } from "../commands.table.ts";
 import { readme } from "../readme.ts";
 import type { Tables } from "../tables.ts";
@@ -28,12 +29,13 @@ describe("the tables of the tools: the values and the files agree", () => {
   });
 
   it("lists every program under its own name with its own table, and the table of the tools outside", () => {
-    expect(tables.programs).toEqual({ arch: archCommands, coverage: coverageCommands, gate: gateCommands, metrics: metricsCommands, quiet: quietCommands });
+    expect(tables.programs).toEqual({ arch: archCommands, coverage: coverageCommands, gate: gateCommands, metrics: metricsCommands, quiet: quietCommands, tickets: ticketsCommands });
     expect(tables.programs["arch"]).toBe(archCommands);
     expect(tables.programs["coverage"]).toBe(coverageCommands);
     expect(tables.programs["gate"]).toBe(gateCommands);
     expect(tables.programs["metrics"]).toBe(metricsCommands);
     expect(tables.programs["quiet"]).toBe(quietCommands);
+    expect(tables.programs["tickets"]).toBe(ticketsCommands);
     expect(tables.outside).toBe(outside);
   });
 

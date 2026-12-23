@@ -4,7 +4,7 @@ export const commands = [
   {
     name: "",
     summary:
-      "Runs every row of `gate.routes` on a tree exported from a tag, with only that tree readable, and exits 1 and names each route that is not served at the given stage (a route is served when its target runs from the tree alone and exits 0), each served route that is earlier than its stage, and each difference between the rows of `gate.routes` and the route table of section 26 of the book; exits 2 when a verdict cannot be reached (the arguments, a file, the tree, a route that does not finish); the last line of a verdict is `dist-check: green` or `dist-check: <count> finding(s)`.",
+      "Runs every row of `gate.routes` on a tree exported from a tag, each route on its own copy of the tree (removed afterwards) that it may read and write, with no process or worker allowed to start, and exits 1 and names each route that is not served at the given stage (a route is served when its target runs from the tree alone and exits 0), each served route that is earlier than its stage, and each difference between the rows of `gate.routes` and the route table of section 26 of the book; exits 2 when a verdict cannot be reached (the arguments, a file, the tree or a link in it that does not point into it, a route that does not finish); the last line of a verdict is `dist-check: green` or `dist-check: <count> finding(s)`.",
     args: [
       { name: "architecture", summary: "Path of architecture.json, which holds gate.routes and gate.distribution" },
       { name: "book", summary: "Path of the book (arch/v3/interfaces.md), whose section 26 holds the route table" },

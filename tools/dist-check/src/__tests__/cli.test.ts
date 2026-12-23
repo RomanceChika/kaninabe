@@ -16,7 +16,7 @@ const cases = [
   {
     name: "pkg-resolves-into-tree",
     code: 1,
-    out: "dist-check: route generate (target cli, since 1) is not served at stage 1: it reads a file that is not in the exported tree\ndist-check: 1 finding(s)\n",
+    out: "dist-check: route generate (target cli, since 1) is not served at stage 1: it exited with 1\ndist-check: 1 finding(s)\n",
   },
 ];
 

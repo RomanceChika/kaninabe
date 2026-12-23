@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DONE, architecture, bookWith, check, stageOne } from "./support.ts";
 import type { Outcome } from "../main.ts";
+import { Stop } from "../stop.ts";
 
 const generateRow = "| `generate` | `cli` | 1 | F-14a |";
 const oracleRow = "| `oracle` | `conformance` | 2 | F-14b |";
@@ -28,7 +29,8 @@ describe("routes are checked at a stage, on the tree that was given", () => {
   it.each([
     ["FileSystemRead", "it reads a file that is not in the exported tree"],
     ["FileSystemWrite", "it writes a file that is not in the exported tree"],
-    ["ChildProcess", "it starts a process, which is refused (a process is not held to the exported tree)"],
+    ["ChildProcess", "it starts a process, which is refused (a process that is not node, or node with its options removed, is not held to the exported tree)"],
+    ["WorkerThreads", "it starts a worker thread, which is refused"],
     ["Net", "node refused it an action that the exported tree does not allow"],
     [undefined, "node refused it an action that the exported tree does not allow"],
   ])("says what node refused (%s) when it refused the route", (permission, why) => {
@@ -105,6 +107,11 @@ describe("no verdict is reached, and nothing is said on the standard output", ()
 
   it.each(stops)("exits 2 when %s", (_name, scenario, argv, err) => {
     expect(check(scenario, argv)).toMatchObject({ code: 2, out: "", err });
+  });
+
+  it("exits 2, and says why, when a route cannot be held to the tree (a Stop that the program of the real Io throws)", () => {
+    const report = check({ outcome: () => { throw new Stop("the tree has a link"); } });
+    expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: the tree has a link\n" });
   });
 
   it("exits 2, and says what was thrown, when something that nothing planned for is thrown", () => {

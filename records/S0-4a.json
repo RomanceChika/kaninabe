@@ -1,0 +1,72 @@
+{
+ "record": 1,
+ "id": "S0-4a",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "S0-4a",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "28a22a5cdc82f6c42fa3363c88b3df1c6b6c4e355a88c5af679cf75efae60263",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/251#issuecomment-7997179412"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "ee7f27b505ffeacc4e327f0d712c58aa6a0e3b816cd90344e94a04e22bc2eb30",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/251#issuecomment-8000168947"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "da6839bf927a5429c7695a93c184ae02c32577542253b9589d5d8c0ee7aff351"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "da6839bf927a5429c7695a93c184ae02c32577542253b9589d5d8c0ee7aff351",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/251#issuecomment-8003678364"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "f90bbb5391d7005cce25e2850ef31b07a3e1bbfa33b024ebbf3f77b465fde38b",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/251#issuecomment-8003948340"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "03de9c48978915b0467afc40d28af41d37b27b4cd0c8040796c1cfc725ec88cb",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/251#issuecomment-8004141751"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "d011ad7e4f3fe58676615ca41d43eccd84fe7ce34b94d328644c2f2695fba2ff",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/251#issuecomment-8004566578"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "d011ad7e4f3fe58676615ca41d43eccd84fe7ce34b94d328644c2f2695fba2ff"
+  }
+ ]
+}

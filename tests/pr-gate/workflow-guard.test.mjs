@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -74,8 +74,8 @@ describe('check-workflows: the reader reads what the checks need, in every form'
     assert.deepEqual(readWorkflow(real('pr-gate.yml')).events, ['pull_request_target']);
     assert.deepEqual(readWorkflow(real('tag.yml')).events, ['workflow_run']);
     const ci = readWorkflow(real('ci.yml'));
-    assert.deepEqual(ci.events.sort(), ['pull_request', 'push']);
-    for (const id of ['secrets', 'checks']) assert.ok(ci.jobs.some((j) => j.id === id), id);
+    assert.deepEqual(ci.events.sort(), ['pull_request', 'push', 'schedule']);
+    for (const id of ['secrets', 'checks', 'db', 'plan', 'full', 'finish']) assert.ok(ci.jobs.some((j) => j.id === id), id);
     assert.deepEqual(readWorkflow(real('pr-gate.yml')).jobs.map((j) => j.id), ['gate']);
     assert.deepEqual(readWorkflow(real('tag.yml')).topWrites, ['contents']);
     assert.deepEqual(readWorkflow(real('pr-gate.yml')).topWrites, []);
@@ -546,4 +546,353 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       assert.ok(r.out.split('\n').length <= 40, `${r.out.split('\n').length} lines`);
     });
   });
+});
+
+// ---- 4. the real ci.yml: the events, the stages, and what starts them (development-flow, 「検査の段」「いつ回すか」) ----
+
+/**
+ * A reader of the YAML that ci.yml is written in, strict on purpose: block maps, block sequences (of maps or of plain words), flow sequences of
+ * plain words, `|` literal blocks, plain and quoted scalars; it throws on anything else (a tab, an anchor, a flow map, a line it does not know).
+ * It is a reader of this one file's shape, not a YAML parser. The checks of check-workflows read the same file for a different purpose.
+ */
+function parseCi(text) {
+  if (text.includes('\t')) throw new Error('a tab');
+  const lines = text.split('\n');
+  let i = 0;
+  const indentOf = (l) => l.length - l.trimStart().length;
+  const skip = () => { while (i < lines.length && (lines[i].trim() === '' || lines[i].trim().startsWith('#'))) i += 1; };
+  const scalar = (raw) => {
+    if (raw.startsWith('"')) return JSON.parse(raw.replace(/\s+#.*$/, ''));
+    if (raw.startsWith("'")) return raw.replace(/\s+#.*$/, '').slice(1, -1);
+    if (/^[&*!{|>%@`]/.test(raw)) throw new Error(`a value that starts with an indicator: ${raw}`);
+    if (raw.startsWith('[')) {
+      if (!raw.endsWith(']')) throw new Error(`a flow sequence that is not closed: ${raw}`);
+      const inner = raw.slice(1, -1).trim();
+      return inner === '' ? [] : inner.split(',').map((x) => x.trim());
+    }
+    return raw.replace(/\s+#.*$/, '');
+  };
+  const literal = (keyIndent) => {
+    const body = [];
+    let blockIndent = -1;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (l.trim() === '') { body.push(''); i += 1; continue; }
+      const ind = indentOf(l);
+      if (ind <= keyIndent) break;
+      if (blockIndent < 0) blockIndent = ind;
+      if (ind < blockIndent) throw new Error('a literal block that dedents');
+      body.push(l.slice(blockIndent));
+      i += 1;
+    }
+    while (body.length > 0 && body[body.length - 1] === '') body.pop();
+    return `${body.join('\n')}\n`;
+  };
+  const block = (parent) => {
+    skip();
+    if (i >= lines.length || indentOf(lines[i]) <= parent) return null;
+    const t = lines[i].trimStart();
+    return t.startsWith('- ') ? seq(indentOf(lines[i])) : map(indentOf(lines[i]));
+  };
+  const map = (indent) => {
+    const o = {};
+    for (;;) {
+      skip();
+      if (i >= lines.length || indentOf(lines[i]) < indent) break;
+      const l = lines[i];
+      if (indentOf(l) > indent) throw new Error(`an indent that is not expected, line ${i + 1}`);
+      const m = /^([A-Za-z0-9_.-]+):(?: +(.*))?$/.exec(l.slice(indent));
+      if (m === null) throw new Error(`a line that is not read, line ${i + 1}: ${l}`);
+      const [, key, v] = m;
+      if (key in o) throw new Error(`a key twice: ${key}`);
+      i += 1;
+      if (v === undefined) o[key] = block(indent);
+      else if (v === '|') o[key] = literal(indent);
+      else o[key] = scalar(v);
+    }
+    return o;
+  };
+  const seq = (indent) => {
+    const a = [];
+    for (;;) {
+      skip();
+      if (i >= lines.length || indentOf(lines[i]) !== indent || !lines[i].trimStart().startsWith('- ')) break;
+      const rest = lines[i].slice(indent + 2);
+      if (/^[A-Za-z0-9_.-]+:(?: |$)/.test(rest)) {
+        lines[i] = `${' '.repeat(indent + 2)}${rest}`;
+        a.push(map(indent + 2));
+      } else { i += 1; a.push(scalar(rest)); }
+    }
+    return a;
+  };
+  return map(0);
+}
+
+/** The `${{ x }}` of an env value is the whole value, and `x` is a name the runner gives (never a part of a longer text). */
+function envValue(value, ctx) {
+  const m = /^\$\{\{ ([A-Za-z0-9_.-]+) \}\}$/.exec(value);
+  if (m === null) {
+    if (value.includes('${{')) throw new Error(`an expression that is not a whole value: ${value}`);
+    return value;
+  }
+  if (!(m[1] in ctx)) throw new Error(`an expression that is not known: ${m[1]}`);
+  return ctx[m[1]];
+}
+
+/** Runs the `run` steps of a job in bash, in order, the way the runner does (`bash -e`, or `-eo pipefail` for `shell: bash`); `uses` steps are not run. */
+function runJob(job, ctx, env, cwd, tmp) {
+  const outs = {};
+  for (const [n, s] of job.steps.entries()) {
+    if (s.run === undefined) continue;
+    if ('if' in s || 'continue-on-error' in s || s.run.includes('${{')) throw new Error('a judged step has an if, a continue-on-error or an expression in its body');
+    const file = path.join(tmp, `out${n}`);
+    writeFileSync(file, '');
+    const e = { ...env, GITHUB_OUTPUT: file };
+    for (const [k, v] of Object.entries({ ...job.env, ...s.env })) e[k] = envValue(v, ctx);
+    const args = s.shell === 'bash' ? ['--noprofile', '--norc', '-eo', 'pipefail', '-c', s.run] : ['-e', '-c', s.run];
+    const r = spawnSync('bash', args, { env: e, cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    outs[s.id ?? String(n)] = Object.fromEntries(readFileSync(file, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    if (r.status !== 0) return { status: r.status, outs };
+  }
+  return { status: 0, outs };
+}
+
+const GH_FAKE = `#!/bin/sh
+# a gh that answers one question: the list of runs of ci.yml, from the file in FAKE_RUNS (no file: the call fails)
+[ "$1" = api ] || exit 1
+path=$2
+[ "$3" = --jq ] || exit 1
+expr=$4
+[ -s "$FAKE_RUNS" ] || exit 1
+case "$path" in repos/o/r/actions/workflows/ci.yml/runs\\?*) ;; *) exit 1 ;; esac
+ev=; br=; st=; pp=30
+for kv in $(printf '%s' "\${path#*\\?}" | tr '&' ' '); do
+  case "$kv" in
+    event=*) ev=\${kv#event=} ;; branch=*) br=\${kv#branch=} ;; status=*) st=\${kv#status=} ;; per_page=*) pp=\${kv#per_page=} ;;
+    *) exit 1 ;;
+  esac
+done
+jq -c --arg ev "$ev" --arg br "$br" --arg st "$st" --argjson pp "$pp" '[.[] | select(($ev == "" or .event == $ev) and ($br == "" or .head_branch == $br) and ($st == "" or .status == $st or .conclusion == $st))] | {total_count: length, workflow_runs: .[:$pp]}' "$FAKE_RUNS" | jq -r "$expr"
+`;
+
+const RUNNER = { event_name: 'push', ref: 'refs/heads/dev', sha: '0'.repeat(40), run_id: '900', repository: 'o/r', token: 't' };
+
+/** The step `plan` on a fixture (a repository whose origin has, or has not, the tag of the version): [exit status, run, full]. */
+function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, runs = [] } = {}) {
+  const tmp = mkdtempSync(path.join(ROOT, 'p'));
+  const work = path.join(tmp, 'work');
+  const bare = path.join(tmp, 'origin.git');
+  const bin = path.join(tmp, 'bin');
+  gitIn(tmp, 'init', '-q', '-b', 'dev', work);
+  gitIn(tmp, 'init', '-q', '--bare', '-b', 'dev', bare);
+  writeFileSync(path.join(work, withPackage ? 'package.json' : 'README'), JSON.stringify({ version: '9.9.9' }));
+  gitIn(work, 'add', '-A');
+  gitIn(work, 'commit', '-q', '-m', 'x');
+  const sha = gitIn(work, 'rev-parse', 'HEAD');
+  gitIn(work, 'remote', 'add', 'origin', bare);
+  gitIn(work, 'push', '-q', 'origin', 'dev');
+  if (tag) gitIn(bare, 'tag', '-a', '-m', 'v9.9.9', 'v9.9.9', sha);
+  if (!originReadable) gitIn(work, 'remote', 'set-url', 'origin', path.join(tmp, 'missing.git'));
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'gh'), GH_FAKE);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const row = (id, e, status, conclusion, same) => ({ id, event: e, status, conclusion, head_sha: same ? sha : '0'.repeat(40), head_branch: 'dev', run_attempt: 1 });
+  const rows = runs === null ? null : [...(event === 'schedule' ? [row(900, 'schedule', 'in_progress', null, true)] : []), ...runs.map(([e, c, same], n) => row(899 - n, e, 'completed', c, same))];
+  if (rows !== null) writeFileSync(path.join(tmp, 'runs.json'), JSON.stringify(rows));
+  const ctx = { 'github.token': 't' };
+  const env = {
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: tmp, LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+    GITHUB_EVENT_NAME: event, GITHUB_REF: ref, GITHUB_SHA: sha, GITHUB_RUN_ID: '900', GITHUB_REPOSITORY: 'o/r', RUNNER_TEMP: tmp, FAKE_RUNS: path.join(tmp, 'runs.json'),
+  };
+  const r = runJob(ci.jobs.plan, ctx, env, work, tmp);
+  const out = r.outs.decide ?? {};
+  return [r.status, out.run, out.full];
+}
+
+/** A job that only gathers results (`checks`, `finish`): its exit status, for the given contexts of `needs`. */
+function gatherStep(job, ctx) {
+  const tmp = mkdtempSync(path.join(ROOT, 'g'));
+  return runJob(job, ctx, { PATH: process.env.PATH, LC_ALL: 'C' }, tmp, tmp).status;
+}
+
+const SPLIT_JOBS = ['framework', 'spec-tools-static', 'bin', 'unit', 'spec-tools-test', 'spec-tools-heavy'];
+const GATED_JOBS = ['secrets', 'v3-tree', 'db', ...SPLIT_JOBS];
+const GATE_IF = "github.event_name != 'schedule' || needs.plan.outputs.run == 'true'";
+const TOOLS_INSTALL = 'sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check\necho "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"';
+const SETUP = ['npm ci', 'npm --prefix legacy/spec-tools ci', 'npm --prefix docs ci', TOOLS_INSTALL];
+const VITEST = (set) => ['./node_modules/.bin/vitest run --config vitest' + set + '.config.ts', 'legacy/spec-tools'];
+/** The commands of each split job after the common setup: together they are the former `checks` job, and `npm run test:spec-tools` as its two sets. */
+const SPLIT_STEPS = {
+  framework: [['npm run typecheck:framework'], ['npm run lint:framework'], ['npm run check:fence']],
+  'spec-tools-static': [['npm run typecheck:spec-tools'], ['npm run lint:spec-tools']],
+  bin: [['npm run test:bin']],
+  unit: [['npm run verify -- --fail-on-unclassified'], ['npm run test:unit']],
+  'spec-tools-test': [VITEST('')],
+  'spec-tools-heavy': [VITEST('.heavy')],
+};
+
+/** What is wrong with a ci.yml, as a list of sentences (empty: nothing). The structure is read from the text; the three deciding steps are run in bash. */
+function ciFindings(text) {
+  let ci;
+  try { ci = parseCi(text); } catch (e) { return [`ci.yml is not read: ${e.message}`]; }
+  const out = [];
+  const bad = (what) => out.push(what);
+  const list = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const runs = (job) => (job?.steps ?? []).filter((s) => s.run !== undefined).map((s) => [s.run.trim(), s['working-directory']]);
+
+  // the events: push and pull_request as before (no path, branch or type filter that selects by the kind of change), and one nightly cron
+  const on = ci.on ?? {};
+  if (!same(Object.keys(on).sort(), ['pull_request', 'push', 'schedule'])) bad(`the events are ${Object.keys(on)}`);
+  if (on.push !== null) bad('the push trigger has a filter');
+  if (!same(on.pull_request, { types: ['opened', 'synchronize', 'reopened'] })) bad('the pull_request trigger is not the types opened, synchronize and reopened alone');
+  if (!(Array.isArray(on.schedule) && on.schedule.length === 1 && /^\d{1,2} \d{1,2} \* \* \*$/.test(on.schedule[0]?.cron ?? ''))) bad('the schedule is not one daily cron');
+
+  const J = ci.jobs ?? {};
+  const names = ['plan', 'checks', 'full', 'finish', ...GATED_JOBS];
+  if (!same(Object.keys(J).sort(), [...names].sort())) bad(`the jobs are ${Object.keys(J)}`);
+  if (out.length > 0) return out;
+
+  // plan: always runs, nothing before it; two outputs that each point at one step output; the history of the night is the only thing it may read beyond contents
+  const plan = J.plan;
+  if ('needs' in plan || 'if' in plan || 'continue-on-error' in plan) bad('plan has needs, an if or a continue-on-error');
+  if (!same(plan.outputs, { run: '${{ steps.decide.outputs.run }}', full: '${{ steps.decide.outputs.full }}' })) bad('plan does not give run and full from the one deciding step');
+  if (!same(plan.permissions, { contents: 'read', actions: 'read' })) bad('plan does not hold contents and actions at read');
+  // every other job waits for plan and is left out together with the others of a night that plan omits
+  for (const id of GATED_JOBS) {
+    if (J[id].needs !== 'plan' || J[id].if !== GATE_IF || 'continue-on-error' in J[id] || 'strategy' in J[id]) bad(`${id} is not gated by plan alone`);
+  }
+  // the former checks job: the same setup in every part, the same commands, the two sets of the legacy tests as jobs
+  for (const id of SPLIT_JOBS) {
+    const r = runs(J[id]);
+    if (!same(r.slice(0, SETUP.length), SETUP.map((c) => [c, undefined]))) bad(`${id} does not start with the setup of the former checks job`);
+    if (!same(r.slice(SETUP.length), SPLIT_STEPS[id].map(([c, wd]) => [c, wd]))) bad(`${id} does not run what it is to run`);
+    if (J[id].steps.some((s) => 'if' in s || 'continue-on-error' in s)) bad(`${id} has a step with an if or a continue-on-error`);
+  }
+  if (!same(list(J.checks.needs), ['plan', ...SPLIT_JOBS])) bad('checks does not gather plan and every part of the former checks job');
+  if (J.checks.if !== 'always()' || J.checks.steps.some((s) => s.run === undefined || 'if' in s)) bad('checks does not always run, or has a step that is not a command');
+  // scan: the scan with the word list is not run by the night; the general mode runs on every event; the words mode only on a push to dev
+  const scans = J.secrets.steps.filter((s) => (s.run ?? '').includes('scripts/scan-public.sh'));
+  if (scans.length !== 1 || scans[0].if !== "github.event_name != 'schedule'") bad('the scan with the word list is not left out of the night');
+  const modes = J.secrets.steps.filter((s) => (s.run ?? '').includes('scripts/push-gate.sh'));
+  if (!same(modes.map((s) => s.if), [undefined, "github.event_name == 'push' && github.ref == 'refs/heads/dev'"])) bad('the push gate does not run in the general mode on every event and the words mode on a push to dev alone');
+  const subsequence = (have, want) => { const it = have[Symbol.iterator](); return want.every((w) => { for (const h of it) if (h === w) return true; return false; }); };
+  const cmds = (id) => runs(J[id]).map(([c]) => c);
+  if (!subsequence(cmds('db'), ['npm ci', 'npm --prefix legacy/spec-tools ci', 'supabase --version', 'supabase start', 'npm --prefix legacy/spec-tools run test:integration', 'npm run samples:db -- --no-restore'])) bad('db does not run the database stage in its order');
+  if (!subsequence(cmds('v3-tree'), ['npm ci --ignore-scripts', 'python3 arch/v3/module-tree-check.py', 'npm run v3:typecheck', 'npm run v3:test', 'npm run v3:arch'])) bad('v3-tree does not run the tree checks');
+  if (!J['v3-tree'].steps.some((s) => s.if === "github.event_name == 'pull_request'" && (s.run ?? '').includes('arch/src/cli.ts frozen'))) bad('v3-tree does not check the frozen trees of a pull request');
+  // full: after the same run's other stages, only when plan says so, with the build and the complete audit; finish: always, after plan and full
+  if (!same([...list(J.full.needs)].sort(), ['checks', 'db', 'plan', 'secrets', 'v3-tree'])) bad('full does not wait for secrets, checks, v3-tree and db');
+  if (J.full.if !== "needs.plan.outputs.full == 'true'" || 'continue-on-error' in J.full || 'strategy' in J.full) bad('full does not run exactly when plan says so');
+  if (!subsequence(cmds('full'), ['npm run build:framework', 'npm run deps:check -- --complete'])) bad('full does not build the framework and audit the dependencies completely');
+  if (!same(list(J.finish.needs), ['plan', 'full']) || J.finish.if !== 'always()' || J.finish.steps.some((s) => s.run === undefined || 'if' in s)) bad('finish does not always run after plan and full, with commands alone');
+  if (out.length > 0) return out;
+
+  // behaviour of the deciding step: what a push, a pull request and a night ask for, and what a failure does
+  const wantPlan = (name, got, { run, full }) => {
+    if (got[0] !== 0 || (run !== undefined && got[1] !== run) || got[2] !== full) bad(`plan, ${name}: got ${got}`);
+  };
+  const notFalse = (name, got, night = false) => {
+    if (got[0] === 0 && (got[2] !== 'true' || (night && got[1] !== 'true'))) bad(`plan, ${name}: read as nothing to do (${got})`);
+  };
+  try {
+    wantPlan('a push to dev, no tag', planStep(ci, { tag: false }), { full: 'true' });
+    wantPlan('a push to dev, with the tag', planStep(ci), { full: 'false' });
+    wantPlan('a push to another branch', planStep(ci, { ref: 'refs/heads/topic', tag: false }), { full: 'false' });
+    wantPlan('a pull request', planStep(ci, { event: 'pull_request', ref: 'refs/pull/7/merge', tag: false }), { run: 'true', full: 'false' });
+    notFalse('a push to dev, the tags cannot be read', planStep(ci, { tag: false, originReadable: false }));
+    notFalse('a push to dev, no version', planStep(ci, { tag: false, withPackage: false }));
+    const S = ['schedule', 'success', true];
+    const Z = ['schedule', 'success', false];
+    wantPlan('the first night', planStep(ci, { event: 'schedule' }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, green', planStep(ci, { event: 'schedule', runs: [S, Z] }), { run: 'false', full: 'false' });
+    wantPlan('dev moved', planStep(ci, { event: 'schedule', runs: [Z] }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, cancelled', planStep(ci, { event: 'schedule', runs: [['schedule', 'cancelled', true], Z] }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, failed', planStep(ci, { event: 'schedule', runs: [['schedule', 'failure', true], Z] }), { run: 'true', full: 'true' });
+    wantPlan('the same commit, a push alone', planStep(ci, { event: 'schedule', runs: [['push', 'success', true], Z] }), { run: 'true', full: 'true' });
+    notFalse('the history cannot be read', planStep(ci, { event: 'schedule', runs: null }), true);
+  } catch (e) { bad(`plan is not run: ${e.message}`); }
+
+  // behaviour of the two jobs that gather results
+  try {
+    const gather = (job, needsOf) => (event, plan, rest, over = {}) => {
+      const ctx = { 'github.event_name': event, 'needs.plan.result': plan.result, 'needs.plan.outputs.run': plan.run ?? '', 'needs.plan.outputs.full': plan.full ?? '' };
+      for (const n of needsOf) ctx[`needs.${n}.result`] = n in over ? over[n] : rest;
+      return gatherStep(job, ctx);
+    };
+    const checks = gather(J.checks, SPLIT_JOBS);
+    const ok = (name, code) => { if (code !== 0) bad(`checks, ${name}: red`); };
+    const red = (name, code) => { if (code === 0) bad(`checks, ${name}: green`); };
+    const EVENTS = ['push', 'pull_request', 'schedule'];
+    for (const e of EVENTS) ok(`all green, ${e}`, checks(e, { result: 'success', run: 'true' }, 'success'));
+    ok('an omitted night', checks('schedule', { result: 'success', run: 'false' }, 'skipped'));
+    for (const n of SPLIT_JOBS) {
+      for (const r of ['failure', 'cancelled', 'skipped']) for (const e of EVENTS) red(`${n} ${r}, ${e}`, checks(e, { result: 'success', run: 'true' }, 'success', { [n]: r }));
+      for (const r of ['failure', 'cancelled']) red(`${n} ${r} in an omitted night`, checks('schedule', { result: 'success', run: 'false' }, 'skipped', { [n]: r }));
+    }
+    for (const e of EVENTS) {
+      red(`all skipped, ${e}`, checks(e, { result: 'success', run: 'true' }, 'skipped'));
+      for (const r of ['failure', 'cancelled', 'skipped']) red(`plan ${r}, ${e}`, checks(e, { result: r, run: '' }, 'skipped'));
+      for (const r of ['failure', 'cancelled']) red(`plan ${r} after its output, ${e}`, checks(e, { result: r, run: 'true' }, 'success'));
+    }
+    for (const e of ['push', 'pull_request']) red(`an omission outside the night, ${e}`, checks(e, { result: 'success', run: 'false' }, 'skipped'));
+    for (const r of ['', 'unknown']) red('an undecided night', checks('schedule', { result: 'success', run: r }, 'skipped'));
+
+    const finish = gather(J.finish, ['full']);
+    const done = (name, code) => { if (code !== 0) bad(`finish, ${name}: red`); };
+    const stop = (name, code) => { if (code === 0) bad(`finish, ${name}: green`); };
+    for (const e of ['push', 'schedule']) done(`full needed and green, ${e}`, finish(e, { result: 'success', full: 'true' }, 'success'));
+    done('full not needed', finish('push', { result: 'success', full: 'false' }, 'skipped'));
+    for (const r of ['skipped', 'cancelled', 'failure']) stop(`full needed and ${r}`, finish('push', { result: 'success', full: 'true' }, r));
+    for (const r of ['failure', 'cancelled', 'skipped']) stop(`plan ${r}`, finish('push', { result: r, full: '' }, 'skipped'));
+    for (const r of ['failure', 'cancelled']) stop(`plan ${r} after its output`, finish('push', { result: r, full: 'false' }, 'skipped'));
+    for (const f of ['', 'unknown']) stop('an undecided full', finish('push', { result: 'success', full: f }, 'skipped'));
+  } catch (e) { bad(`a gathering job is not run: ${e.message}`); }
+  return out;
+}
+
+describe('ci.yml: the stages are in parallel, a night and a version without a tag run the full stage, and a failed stage is never read as a pass', () => {
+  it('the real ci.yml has no finding (events, the split of the former checks job, the conditions, and the behaviour of the three deciding steps run in bash)', () => {
+    assert.deepEqual(ciFindings(real('ci.yml')), []);
+  });
+
+  /** Each change breaks one thing that the stages rely on: the test must name it. */
+  const mutations = {
+    'the nightly trigger is removed': (t) => t.replace(/  schedule:\n    - cron: "[^"]+"\n/, ''),
+    'a path filter is added to the push trigger': (t) => t.replace('on:\n  push:\n', 'on:\n  push:\n    paths: [docs/**]\n'),
+    'the synchronize type of a pull request is dropped': (t) => t.replace('types: [opened, synchronize, reopened]', 'types: [opened, reopened]'),
+    'a manual trigger is added': (t) => t.replace('  schedule:\n', '  workflow_dispatch:\n  schedule:\n'),
+    'the heavy set of the legacy tests is dropped': (t) => t.replace('      - run: ./node_modules/.bin/vitest run --config vitest.heavy.config.ts\n        working-directory: legacy/spec-tools\n', ''),
+    'the strict verify is dropped': (t) => t.replace('      - run: npm run verify -- --fail-on-unclassified\n', ''),
+    'the unit tests are dropped': (t) => t.replace('      - run: npm run test:unit\n', ''),
+    'the integration tests of the database job are dropped': (t) => t.replace('      - run: npm --prefix legacy/spec-tools run test:integration\n', ''),
+    'the sample run of the database job is dropped': (t) => t.replace('      - run: npm run samples:db -- --no-restore\n', ''),
+    'a job is split but the job `checks` does not gather it': (t) => t.replace('needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]', 'needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test]'),
+    'the job `checks` can be skipped itself': (t) => t.replace('    needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]\n    if: always()\n', '    needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]\n'),
+    'the job `checks` reads a skipped job as a pass on every event': (t) => t.replace('          if [ "$EVENT" = schedule ] && [ "$RUN" = false ]; then\n            want=skipped\n', '          if [ "$RUN" = false ]; then\n            want=skipped\n'),
+    'the job `checks` does not look at the result of the deciding job': (t) => t.replace('          if [ "$PLAN" != success ]; then\n            echo "plan: $PLAN"\n            exit 1\n          fi\n          if [ "$EVENT"', '          if [ "$EVENT"'),
+    'the job after `full` can be skipped itself': (t) => t.replace('    needs: [plan, full]\n    if: always()\n', '    needs: [plan, full]\n'),
+    'a needed full that was skipped is read as a pass': (t) => t.replace('            true) want=success ;;', '            true) want=skipped ;;'),
+    'an undecided full is read as not needed': (t) => t.replace('            *)\n              echo "plan: full is \'$FULL\'"\n              exit 1\n              ;;', '            *) want=skipped ;;'),
+    'the full stage starts without a decision': (t) => t.replace("    if: needs.plan.outputs.full == 'true'\n", ''),
+    'the full stage does not wait for the database job': (t) => t.replace('    needs: [plan, secrets, checks, v3-tree, db]', '    needs: [plan, secrets, checks, v3-tree]'),
+    'the full stage does not audit the dependencies completely': (t) => t.replace('npm run deps:check -- --complete', 'npm run deps:check'),
+    'the tags are not fetched again before they are read': (t) => t.replace('            git fetch --tags --force --quiet origin\n', ''),
+    'a failure to read the tags is read as "no full needed"': (t) => t.replace('            git fetch --tags --force --quiet origin\n', '            git fetch --tags --force --quiet origin || { echo "run=true" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"; exit 0; }\n'),
+    'the full stage is asked for when the tag is there': (t) => t.replace('            if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', '            if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then'),
+    'a pull request asks for the full stage': (t) => t.replace('if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/dev ]; then', 'if [ "$GITHUB_EVENT_NAME" != schedule ]; then'),
+    'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3; exit", "$2; exit").replace('[ "$last" = "$GITHUB_SHA success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
+    'the night counts a push as the last run': (t) => t.replace('runs?event=schedule&branch=dev', 'runs?branch=dev'),
+    'the night reads an unreadable history as the same commit': (t) => t.replace("--jq '.workflow_runs[] | [.id, .head_sha, .conclusion] | join(\" \")')", "--jq '.workflow_runs[] | [.id, .head_sha, .conclusion] | join(\" \")' || echo \"1 $GITHUB_SHA success\")"),
+    'the word list is read by the night': (t) => t.replace("        if: github.event_name != 'schedule'\n        env:\n          SCAN_WORDS", '        env:\n          SCAN_WORDS'),
+    'the database job is not omitted with the other jobs of an omitted night': (t) => t.replace("  db:\n    needs: plan\n    if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'\n", '  db:\n'),
+  };
+  for (const [what, mutate] of Object.entries(mutations)) {
+    it(`a finding when: ${what}`, () => {
+      const text = real('ci.yml');
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `the mutation did not change ci.yml: ${what}`);
+      assert.notDeepEqual(ciFindings(mutated), [], what);
+    });
+  }
 });

@@ -45,6 +45,7 @@ When a tool starts:
 | `gate judge <input.json>` | Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, and brief-form only when collect wrote the scope input) and prints one verdict. | `input.json`: the request, as for collect | ci, hand |
 | `gate local-pass run <base>` | Runs the list of checks of the v3 tree once before a push and records the result. | `base`: the full id of the current commit of the base branch | hand |
 | `gate local-pass check <head> <git dir> <work tree>` | Judges whether the local pass and the review record of a head allow a push; the pre-push hook runs it. | `head`: the full id of the commit that is pushed<br>`git dir`: the absolute path of the git directory of the push<br>`work tree`: the absolute path of the work tree of the push | push, hand |
+| `gate dates` | Judges that plan/dates.json is accepted and that no other file of .github/**, the two design files and the tool sources holds a date. |  | hand |
 | `gate pre-commit` | Runs the static checks that the staged paths select, on a work tree that is what is staged. |  | commit |
 | `gate commit-identity <commit>` | Judges the form, the identity and the message keys of one commit by the identity block of bindings.yaml at that commit; the commit-msg hook runs it. | `commit`: the full id of the commit | commit |
 

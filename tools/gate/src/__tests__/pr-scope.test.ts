@@ -639,3 +639,70 @@ describe("a record file under gate pr-scope (brief S0-2b4a, 4.3)", () => {
     expect(run(input({ kind: "docs", ...two, paths: [RECORD], changedLines: 0 }))).toEqual(["kind-not-built (pr)"]);
   });
 });
+
+describe("a frozen-security-fix PR and the brief of its own unit (ST-111, item 1)", () => {
+  const FROZEN = "docs/package-lock.json";
+  const TEST = "tools/arch/src/__tests__/main.test.ts";
+  const fix = (paths: string[], over: Partial<ScopeInput> = {}): string[] => brief(scope(input({ kind: "frozen-security-fix", unit: "ST-900", reviewerLines: 2, paths, ...over })));
+
+  it("allows the brief of the unit of the PR beside the frozen path and its test", () => {
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md"])).toEqual([]);
+  });
+
+  it("allows the brief of the unit of the PR, with the record of the PR too", () => {
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md", "records/ST-900.json"])).toEqual([]);
+  });
+
+  it("names the brief of another unit", () => {
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-901.md"])).toEqual(["fix-scope docs/handoffs/ST-901.md"]);
+  });
+
+  it.each([
+    "docs/handoffs/ST-9000.md",
+    "docs/handoffs/ST-90.md",
+    "docs/handoffs/ST-900.md.bak",
+    "docs/handoffs/ST-900.txt",
+    "docs/handoffs/sub/ST-900.md",
+    "docs/handoffs/README.md",
+    "docs/handoffs/st-900.md",
+    "docs/handoffs/ST-900.md/x",
+    "docs/handoffs/x/../ST-900.md",
+  ])("names %s: only docs/handoffs/<unit>.md is the brief of the unit", (path) => {
+    expect(fix([FROZEN, TEST, path])).toEqual([`fix-scope ${path}`]);
+  });
+
+  it("takes the unit as a text, not as a pattern", () => {
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-1x1.md"], { unit: "ST-1.1" })).toEqual(["fix-scope docs/handoffs/ST-1x1.md"]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-1.1.md"], { unit: "ST-1.1" })).toEqual([]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-9.md"], { unit: "ST-*" })).toEqual(["fix-scope docs/handoffs/ST-9.md"]);
+  });
+
+  it("names every brief when the input has no unit", () => {
+    const given = input({ kind: "frozen-security-fix", reviewerLines: 2, paths: [FROZEN, TEST, "docs/handoffs/ST-900.md"] });
+    expect(brief(scope(given))).toEqual(["fix-scope docs/handoffs/ST-900.md"]);
+  });
+
+  it("still names the paths that are neither frozen, nor a test, nor the brief of the unit", () => {
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md", "tools/arch/src/main.ts", "docs/known-gaps.md"])).toEqual(["fix-scope tools/arch/src/main.ts", "fix-scope docs/known-gaps.md"]);
+  });
+
+  it("does not take the brief for a test path: a PR with a brief and no test still wants a test", () => {
+    expect(fix([FROZEN, "docs/handoffs/ST-900.md"])).toEqual(["security-fix-test (pr)"]);
+  });
+
+  it("still wants two reviewer lines and a test path, as for every frozen-security-fix (item 9 of the brief: the hook does not take these over)", () => {
+    expect(fix([FROZEN, "docs/handoffs/ST-900.md"], { reviewerLines: 1 })).toEqual(["reviewers (pr)", "security-fix-test (pr)"]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md"], { reviewerLines: 1 })).toEqual(["reviewers (pr)"]);
+    expect(fix([FROZEN, "docs/handoffs/ST-900.md"], { reviewerLines: 0 })).toEqual(["reviewers (pr)", "security-fix-test (pr)"]);
+  });
+
+  it("keeps the answer for the other kinds: no kind but frozen-security-fix takes the brief of the unit for free", () => {
+    const answer = (given: Partial<ScopeInput> & Pick<ScopeInput, "kind">): string[] =>
+      brief(scope(input({ unit: "ST-900", reviewerLines: 2, paths: ["docs/handoffs/ST-900.md"], ...given })));
+    expect(answer({ kind: "module", place: "base" })).toEqual(["outside-scope docs/handoffs/ST-900.md"]);
+    expect(answer({ kind: "contract", place: "base" })).toEqual(["outside-contract docs/handoffs/ST-900.md"]);
+    expect(answer({ kind: "gate-hotfix" })).toEqual(["not-gate-path docs/handoffs/ST-900.md"]);
+    expect(answer({ kind: "stopper" })).toEqual([]);
+    expect(answer({ kind: "docs" })).toEqual(["kind-not-built (pr)"]);
+  });
+});

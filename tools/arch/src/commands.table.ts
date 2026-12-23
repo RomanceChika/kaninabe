@@ -6,8 +6,15 @@ export const commands = [
   { name: "sync", summary: "Writes the files that the design files and the tables of the tools generate.", args: [], when: ["hand"] },
   {
     name: "frozen",
-    summary: "Fails when a given path is in a frozen tree.",
+    summary: "Fails when a given path is in a frozen tree, unless the one record that the PR added is of kind frozen-security-fix.",
     args: [{ name: "path", summary: "a changed path", optional: true, repeat: true }],
+    options: [
+      {
+        name: "--record",
+        summary: "a record file (records/<id>.json) that the PR added, read from the work tree; given exactly once and of kind frozen-security-fix, it lets the frozen paths pass (repeat it for each added record)",
+        value: "path",
+      },
+    ],
     when: ["commit", "ci", "hand"],
   },
   {

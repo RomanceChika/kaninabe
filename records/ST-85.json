@@ -40,6 +40,7 @@
     {"scope": "full", "role": "reviewer-b", "verdict": "findings", "causes": {"process": 1}, "commit": "77a962e45f4c9c58d0d4de2624f2105adb0baa64", "answer": "https://github.com/RomanceChika/kaninabe/pull/172#issuecomment-7977206221", "config": ["AGENTS.md"]},
     {"scope": "intent", "role": "reviewer-b", "verdict": "findings", "causes": {"process": 1}, "commit": "77a962e45f4c9c58d0d4de2624f2105adb0baa64", "answer": "https://github.com/RomanceChika/kaninabe/pull/172#issuecomment-7977207379"},
     {"scope": "full", "role": "reviewer-b", "verdict": "findings", "causes": {"process": 1}, "commit": "4e7f09c9a0706651a5da4c37c15c07990ea28039", "answer": "https://github.com/RomanceChika/kaninabe/pull/172#issuecomment-7977608138", "config": ["AGENTS.md"]},
-    {"scope": "intent", "role": "reviewer-b", "verdict": "findings", "causes": {"process": 1}, "commit": "4e7f09c9a0706651a5da4c37c15c07990ea28039", "answer": "https://github.com/RomanceChika/kaninabe/pull/172#issuecomment-7977609432"}
+    {"scope": "intent", "role": "reviewer-b", "verdict": "findings", "causes": {"process": 1}, "commit": "4e7f09c9a0706651a5da4c37c15c07990ea28039", "answer": "https://github.com/RomanceChika/kaninabe/pull/172#issuecomment-7977609432"},
+    {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"process": 5}, "commit": "bc2f6f8b773809cccb05f0cdaedbb52250bc2b2c", "config": ["AGENTS.md"]}
   ]
 }

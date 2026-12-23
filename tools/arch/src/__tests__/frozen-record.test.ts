@@ -12,9 +12,9 @@ import { greenSnapshot } from "./fixtures.ts";
 const FROZEN = ["legacy/x", "framework/runtime/src/y.ts"];
 const WITHOUT_RECORD = ["frozen legacy/x", "frozen framework/runtime/src/y.ts", "arch frozen: 2 frozen path(s)"];
 
-const record = (kind: unknown, id: string = "ST-900"): string => JSON.stringify({ record: 1, id, unit: id, kind, rounds: [] });
-// The id (and unit) that a record at `path` rightly carries: the name of the file, so that only the rule of the path can make it red.
-const idOf = (path: string): string => path.split("/").pop()!.replace(/\.(json|txt)$/, "") || "empty";
+const record = (kind: unknown, id: string = "ST-900"): string => JSON.stringify({ record: 1, id, kind, rounds: [] });
+// The id that a record at `path` rightly carries: the last name of the path without a trailing ".json", so that only the rule of the path can make it red.
+const idOf = (path: string): string => path.split("/").pop()!.replace(/\.json$/, "");
 
 const run = (args: string[], extra: Record<string, string> = {}): { code: number; out: string[]; reads: string[] } => {
   const files: Record<string, string> = { ...greenSnapshot(), ...extra };
@@ -71,15 +71,15 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
 
   /** The minimal shape of a record that opens the exception: the number `record` is 1, `id` is the text of the file name, `rounds` is an array, and `kind` is frozen-security-fix. */
   it.each([
-    ["has no record number", { id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
-    ["has the record number 2", { record: 2, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
-    ["has the record number as a text", { record: "1", id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
-    ["has no id", { record: 1, unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
-    ["has an id that is not a text", { record: 1, id: 900, unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
-    ["has an id that is not the name of the file (ST-901 in records/ST-900.json)", { record: 1, id: "ST-901", unit: "ST-901", kind: "frozen-security-fix", rounds: [] }],
-    ["has no rounds", { record: 1, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix" }],
-    ["has rounds that are not an array", { record: 1, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: "none" }],
-    ["has rounds that are null", { record: 1, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: null }],
+    ["has no record number", { id: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has the record number 2", { record: 2, id: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has the record number as a text", { record: "1", id: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has no id", { record: 1, kind: "frozen-security-fix", rounds: [] }],
+    ["has an id that is not a text", { record: 1, id: 900, kind: "frozen-security-fix", rounds: [] }],
+    ["has an id that is not the name of the file (ST-901 in records/ST-900.json)", { record: 1, id: "ST-901", kind: "frozen-security-fix", rounds: [] }],
+    ["has no rounds", { record: 1, id: "ST-900", kind: "frozen-security-fix" }],
+    ["has rounds that are not an array", { record: 1, id: "ST-900", kind: "frozen-security-fix", rounds: "none" }],
+    ["has rounds that are null", { record: 1, id: "ST-900", kind: "frozen-security-fix", rounds: null }],
   ])("stays red, with the output of a call without a record, when the record of the right kind %s", (_name, body) => {
     const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": JSON.stringify(body) });
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
@@ -111,13 +111,63 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
-  it.each(["docs/ST-900.json", "records/a/b.json", "records/sub/ST-900.json", "records/../docs/ST-900.json", "records/ST-900.txt", "records/.json", "records/-x.json", "records/ST 900.json", "/records/ST-900.json", "./records/ST-900.json", "legacy/x"])(
-    "stays red when the path %s is not a record file records/<id>.json, though its text says frozen-security-fix",
-    (path) => {
-      const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", idOf(path)) });
-      expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
-    },
-  );
+  /**
+   * The closed property of the path: the paths that open the exception are exactly ^records/<id>.json$ where <id> starts with a letter or a digit and
+   * goes on with letters, digits and "-" only. (a) Every allowed path is green. (b) Every one-step mutation of an allowed path is red, with the
+   * record at the mutated path carrying the id of its own last name, so that only the rule of the path can make it red.
+   */
+  const ALLOWED_IDS = ["ST-900", "a1", "A-b-9", "9", "x", "a--b", "ST-1234"];
+  it.each(ALLOWED_IDS)("is green for the allowed path records/%s.json with a record whose id is %s", (id) => {
+    const path = `records/${id}.json`;
+    const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", id) });
+    expect([r.code, r.out.filter((line) => line.startsWith("frozen "))]).toEqual([0, []]);
+  });
+
+  const MUTATIONS: [string, (id: string) => string][] = [
+    ["a letter after the extension", (id) => `records/${id}.jsonx`],
+    ["a newline after the extension", (id) => `records/${id}.json\n`],
+    ["a slash after the extension", (id) => `records/${id}.json/`],
+    ["a second extension", (id) => `records/${id}.json.json`],
+    ["the extension dropped", (id) => `records/${id}`],
+    ["the extension cut (.js)", (id) => `records/${id}.js`],
+    ["another extension (.txt)", (id) => `records/${id}.txt`],
+    ["the extension in capitals", (id) => `records/${id}.JSON`],
+    ["the folder in a capital", (id) => `Records/${id}.json`],
+    ["the folder in capitals", (id) => `RECORDS/${id}.json`],
+    ["another folder", (id) => `docs/${id}.json`],
+    ["a folder before records", (id) => `docs/records/${id}.json`],
+    ["a letter before records", (id) => `xrecords/${id}.json`],
+    ["a letter after records", (id) => `recordsx/${id}.json`],
+    ["a subfolder", (id) => `records/sub/${id}.json`],
+    ["a doubled slash", (id) => `records//${id}.json`],
+    ["a leading slash", (id) => `/records/${id}.json`],
+    ["a leading ./", (id) => `./records/${id}.json`],
+    ["a .. step", (id) => `records/../${id}.json`],
+    ["a .. step inside", (id) => `records/${id}/../${id}.json`],
+    ["a .. step to another folder", (id) => `records/../docs/${id}.json`],
+    ["an empty id", () => "records/.json"],
+    ["a leading _", (id) => `records/_${id}.json`],
+    ["a _ inside", (id) => `records/${id}_x.json`],
+    ["a leading .", (id) => `records/.${id}.json`],
+    ["a . inside", (id) => `records/${id}.x.json`],
+    ["a leading space", (id) => `records/ ${id}.json`],
+    ["a space inside", (id) => `records/${id} x.json`],
+    ["a trailing space before the extension", (id) => `records/${id} .json`],
+    ["a leading -", (id) => `records/-${id}.json`],
+    ["only a -", () => "records/-.json"],
+    ["a non-ASCII letter", (id) => `records/${id}é.json`],
+    ["a backslash", (id) => `records/${id}\\x.json`],
+  ];
+  const MUTANTS = ALLOWED_IDS.flatMap((id) => MUTATIONS.map(([name, mutate]): [string, string] => [`${name} (${id})`, mutate(id)]));
+  it.each(MUTANTS)("stays red when the path is mutated: %s", (_name, path) => {
+    const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", idOf(path)) });
+    expect([path, r.code, r.out]).toEqual([path, 1, WITHOUT_RECORD]);
+  });
+
+  it("stays red for a path that is not a record file at all (legacy/x), though its text says frozen-security-fix", () => {
+    const r = run(["--record", "legacy/x", ...FROZEN], { "legacy/x": record("frozen-security-fix", "x") });
+    expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
+  });
 
   it("reads no file other than the record that it is given", () => {
     const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix"), "records/ST-1.json": record("frozen-security-fix", "ST-1") });

@@ -273,7 +273,7 @@ export const outside = [
   { name: "typecheck:framework", summary: "Type-checks the runtime and the adapters.", args: handedOn("npm"), when: ["commit", "ci", "hand"] },
   { name: "typecheck:spec-tools", summary: "Type-checks the legacy tools.", args: [{ name: "options", summary: "options handed on to tsc", optional: true, repeat: true }], when: ["ci", "hand"] },
   { name: "v3:arch", summary: "Runs `arch check` through quiet.", args: none, when: ["commit", "ci", "hand"] },
-  { name: "v3:lint", summary: "Runs the failing lint of the v3 tree (the rows of `tools/lint-limits.table.ts` whose effect is `fail`) through quiet, which hands no extra argument on.", args: none, when: ["hand"] },
+  { name: "v3:lint", summary: "Runs the failing lint of the v3 tree (the rows of `tools/lint-limits.table.ts` whose effect is `fail`) through quiet, which hands no extra argument on.", args: none, when: ["ci", "hand"] },
   { name: "v3:test", summary: "Runs the tests of the v3 tree with coverage through quiet.", args: [{ name: "options", summary: "options and arguments handed on to vitest through quiet, which refuses those that its row fixes (the reporters, the output file, the root and the configuration)", optional: true, repeat: true }], when: ["ci", "hand"] },
   { name: "v3:typecheck", summary: "Type-checks the v3 tree through quiet.", args: handedOn("tsc through quiet"), when: ["commit", "ci", "hand"] },
   {

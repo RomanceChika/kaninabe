@@ -42,16 +42,16 @@ const edit = (change: (job: string[]) => string[]): string => {
 describe("the list of the local pass cannot fall behind the CI job (ST-26, 4.2)", () => {
   it("the real workflow passes with ROWS", () => expect(listFailures(REAL, ROWS)).toEqual([]));
   it("the rows are in the order of the brief, with the ids of the brief", () => {
-    expect(ROWS.map((row) => row.id)).toEqual(["tree", "typecheck", "test", "arch", "frozen", "scripts"]);
+    expect(ROWS.map((row) => row.id)).toEqual(["tree", "typecheck", "lint", "test", "arch", "frozen", "scripts"]);
     expect(ROWS.map((row) => row.argv.join(" "))).toEqual([
-      "python3 arch/v3/module-tree-check.py", "npm run v3:typecheck", "npm run v3:test", "npm run v3:arch",
+      "python3 arch/v3/module-tree-check.py", "npm run v3:typecheck", "npm run v3:lint", "npm run v3:test", "npm run v3:arch",
       "node tools/arch/src/cli.ts frozen", "npm run test:bin",
     ]);
   });
   it("a run line added to the job fails", () => expect(listFailures(edit((job) => [...job, "      - run: echo more"]), ROWS)).not.toEqual([]));
   it("a name line with a new name fails", () => expect(listFailures(edit((job) => [...job, "      - name: Something new"]), ROWS)).not.toEqual([]));
   it("a uses line with another action fails", () => expect(listFailures(edit((job) => [...job, "      - uses: actions/cache@v4"]), ROWS)).not.toEqual([]));
-  for (const command of ["python3 arch/v3/module-tree-check.py", "npm run v3:typecheck", "npm run v3:test", "npm run v3:arch"]) {
+  for (const command of ["python3 arch/v3/module-tree-check.py", "npm run v3:typecheck", "npm run v3:lint", "npm run v3:test", "npm run v3:arch"]) {
     it(`the command ${command} removed fails`, () => expect(listFailures(edit((job) => job.filter((line) => !line.endsWith(`- run: ${command}`))), ROWS)).not.toEqual([]));
     it(`the command ${command} twice fails`, () => expect(listFailures(edit((job) => [...job, `      - run: ${command}`]), ROWS)).not.toEqual([]));
   }

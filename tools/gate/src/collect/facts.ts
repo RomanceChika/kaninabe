@@ -127,7 +127,7 @@ const briefOf = (git: GitRead, head: string, record: RecordFile | undefined): { 
 /** The chain facts from git for a proven history (brief S0-2b3a, 4.3 points 6 to 10, without the identity of the PR: ST-26, 4.6). */
 export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, past: { mergeBase: string; commits: Commit[] }, git = gitReader(sys)): PrFacts => {
   const read = pathReader();
-  const paths = past.commits.map((commit) => changedPaths(git, read, commit.parents[0] as string, commit.sha));
+  const paths = past.commits.map((commit) => changedPaths(git, read, String(commit.parents[0]), commit.sha));
   const netDiff = diffOf(git, read, past.mergeBase, request.head);
   const records = recordsOf(git, read, past.mergeBase, request.head);
   const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;

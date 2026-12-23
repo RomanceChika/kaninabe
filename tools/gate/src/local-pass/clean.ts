@@ -3,6 +3,8 @@ import { gitReader, type GitRead } from "../git-read/reader.ts";
 import { checked } from "./outcome.ts";
 import type { Local } from "./local.ts";
 
+const NO_PAIR = { source: "", hidden: Buffer.alloc(0) };
+
 /** A rule file is acceptable when it is a tracked `.gitignore` of the folder of the file hidden, or above it. */
 const sourceFits = (source: string, hidden: string): boolean => {
   const segments = source.split("/");
@@ -21,10 +23,10 @@ const hiddenAreCommitted = (git: GitRead): boolean => {
   if (pairs === undefined) return false;
   const tracked = new Map<string, boolean>();
   return files.every((file, i) => {
-    const { source: name, hidden } = pairs[i] as typeof pairs[number];
+    const [{ source: name, hidden } = NO_PAIR] = pairs.slice(i, i + 1);
     if (!hidden.equals(file) || !sourceFits(name, file.toString("utf8"))) return false;
     if (!tracked.has(name)) tracked.set(name, checked(git.trackedCheck(name)) === true);
-    return tracked.get(name) as boolean;
+    return tracked.get(name) === true;
   });
 };
 

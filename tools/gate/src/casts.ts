@@ -16,6 +16,8 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
 };
 const SERVICE_KEYS = [...Object.keys(WORDS), "guard_read_model", "app"];
 
+const NOBODY: Role = { service: "", model: "" };
+
 type Block = Readonly<Record<string, string | boolean | readonly string[]>>;
 
 const blockOf = (bindings: Bindings, key: string): Block | undefined => {
@@ -49,12 +51,19 @@ const rolesOf = (bindings: Bindings, names: readonly (string | undefined)[]): [R
   const actors = names.map((actor) => blockOf(bindings, `actor-${actor}`));
   const taken = actors.map((actor) => ({ service: formOf(actor?.["service"], ACTOR_OR_SERVICE), model: formOf(actor?.["model"], LOWER) }));
   if (taken.some((role) => role.service === undefined || role.model === undefined)) return undefined;
-  return taken as [Role, Role, Role, Role];
+  const [planner = NOBODY, implementer = NOBODY, reviewerA = NOBODY, reviewerB = NOBODY] = taken.map(({ service = "", model = "" }) => ({ service, model }));
+  return [planner, implementer, reviewerA, reviewerB];
 };
 
 /** Whether the service of the implementer has a git identity and a guard read that are not still unconfirmed, when the cast is active. */
 const confirmed = (state: string, own: Block): boolean =>
   state !== "active" || (own["git_identity"] !== "unconfirmed" && own["guard_read"] !== "unconfirmed");
+
+/** Whether every service block is there and holds, and the service of the implementer is confirmed when the cast is active. */
+const servicesFit = (services: readonly (Block | undefined)[], state: string): boolean => {
+  const [, own] = services;
+  return own !== undefined && !services.some((service) => service === undefined || !serviceHolds(service)) && confirmed(state, own);
+};
 
 /** The cast of four actors under the given state: the actor blocks, the service blocks, W3 and W4, and C6 for the service of the implementer; `"malformed"` when any fails. */
 const castFrom = (bindings: Bindings, state: "active" | "candidate", names: readonly (string | undefined)[]): Cast | "malformed" => {
@@ -63,8 +72,7 @@ const castFrom = (bindings: Bindings, state: "active" | "candidate", names: read
   const [planner, implementer, reviewerA, reviewerB] = taken;
   const used = [planner.service, implementer.service, reviewerA.service, reviewerB.service];
   const services = used.map((service) => blockOf(bindings, `service-${service}`));
-  if (services.some((service) => service === undefined || !serviceHolds(service))) return "malformed";
-  if (!confirmed(state, services[1] as Block)) return "malformed";
+  if (!servicesFit(services, state)) return "malformed";
   return { state, roles: { planner, implementer, "reviewer-a": reviewerA, "reviewer-b": reviewerB } };
 };
 

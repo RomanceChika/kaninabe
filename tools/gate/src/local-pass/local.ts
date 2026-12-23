@@ -60,7 +60,7 @@ export const realLocal = (root: string, env: Readonly<Record<string, string | un
     try {
       return readFileSync(path.resolve(root, file), "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      if (Reflect.get(Object(error), "code") === "ENOENT") return undefined;
       throw error;
     }
   },
@@ -78,7 +78,7 @@ export const realLocal = (root: string, env: Readonly<Record<string, string | un
       closeSync(openSync(target, "wx"));
       return true;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+      if (Reflect.get(Object(error), "code") === "EEXIST") return false;
       throw error;
     }
   },

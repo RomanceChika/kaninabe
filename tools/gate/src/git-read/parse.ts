@@ -24,7 +24,7 @@ export const layout = (bytes: Buffer, status: number) => {
   if (status === 128) return null;
   const paths = lines(bytes, 4);
   if (!paths) return undefined;
-  const [top, gitDir, common, attributes] = paths as [string, string, string, string];
+  const [top = "", gitDir = "", common = "", attributes = ""] = paths;
   return { top, gitDir, common, attributes };
 };
 
@@ -47,7 +47,7 @@ export const commits = (bytes: Buffer, total: number) => {
   for (const row of rows) {
     const ids = row.split(" ");
     if (!ids.every(id => SHA.test(id))) return undefined;
-    result.push({ sha: ids[0] as string, parents: ids.slice(1) });
+    result.push({ sha: String(ids[0]), parents: ids.slice(1) });
   }
   return result;
 };
@@ -56,18 +56,21 @@ export type Letter = "A" | "D" | "M" | "T";
 export type Change = { path: Buffer; status: Letter };
 export type Raw = Change & { oldMode: string; mode: string; oldObject: string; object: string };
 
+const LETTERS: readonly Letter[] = ["A", "D", "M", "T"];
+const letterOf = (text: string): Letter | undefined => LETTERS.find((candidate) => candidate === text);
+
 export const raw = (text: string, path: Buffer): Raw | undefined => {
-  const match = /^:([0-7]{6}) ([0-7]{6}) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADMT])$/.exec(text);
+  const match = /^:([0-7]{6}) ([0-7]{6}) ([0-9a-f]{40}) ([0-9a-f]{40}) ([A-Z])$/.exec(text);
   if (!match) return undefined;
-  return {
-    oldMode: match[1] as string, mode: match[2] as string,
-    oldObject: match[3] as string, object: match[4] as string,
-    status: match[5] as Letter, path,
-  };
+  const [, oldMode = "", mode = "", oldObject = "", object = "", letter = ""] = match;
+  const status = letterOf(letter);
+  return status === undefined ? undefined : { oldMode, mode, oldObject, object, status, path };
 };
 
-export const change = (text: string, path: Buffer): Change | undefined =>
-  /^[ADMT]$/.test(text) ? { path, status: text as Letter } : undefined;
+export const change = (text: string, path: Buffer): Change | undefined => {
+  const status = letterOf(text);
+  return status === undefined ? undefined : { path, status };
+};
 
 export const numstat = (bytes: Buffer) => {
   const rows = fields(bytes);
@@ -76,8 +79,8 @@ export const numstat = (bytes: Buffer) => {
   for (const row of rows) {
     const match = /^([0-9]+|-)\t([0-9]+|-)\t([^]+)$/.exec(row.toString());
     if (!match || (match[1] === "-") !== (match[2] === "-")) return undefined;
-    const path = match[3] as string;
-    result.push(match[1] === "-" ? { path, added: null, deleted: null } : { path, added: Number(match[1]), deleted: Number(match[2]) });
+    const [, added = "", deleted = "", path = ""] = match;
+    result.push(added === "-" ? { path, added: null, deleted: null } : { path, added: Number(added), deleted: Number(deleted) });
   }
   return result;
 };
@@ -87,7 +90,8 @@ export type TreeEntry = Entry & { path: string };
 
 const treeRow = (text: string): TreeEntry | undefined => {
   const parts = /^(\d{6}) (blob|tree|commit) ([0-9a-f]{40})\t([^]*)$/.exec(text);
-  return parts ? { mode: parts[1] as string, type: parts[2] as string, object: parts[3] as string, path: parts[4] as string } : undefined;
+  const [, mode = "", type = "", object = "", path = ""] = parts ?? [];
+  return parts ? { mode, type, object, path } : undefined;
 };
 
 export const entry = (bytes: Buffer, target: string) => {
@@ -119,7 +123,8 @@ export const flags = (bytes: Buffer) => {
   for (const row of rows) {
     const match = /^([a-zA-Z]) [^]/.exec(row.toString("latin1"));
     if (!match) return undefined;
-    result.push(match[1] as string);
+    const [, flag = ""] = match;
+    result.push(flag);
   }
   return result;
 };
@@ -127,7 +132,8 @@ export const flags = (bytes: Buffer) => {
 export const sources = (bytes: Buffer, count: number) => {
   const rows = fields(bytes);
   if (rows?.length !== count * 4) return undefined;
-  return Array.from({ length: count }, (_, i) => ({
-    source: (rows[i * 4] as Buffer).toString(), hidden: rows[i * 4 + 3] as Buffer,
-  }));
+  return Array.from({ length: count }, (_, i) => {
+    const [source = Buffer.alloc(0), , , hidden = Buffer.alloc(0)] = rows.slice(i * 4, i * 4 + 4);
+    return { source: source.toString(), hidden };
+  });
 };

@@ -27,7 +27,7 @@ const load = (io: Io, side: Side, file: string): { ids: readonly string[] } | { 
 
 const handlers = (io: Io): Handlers<typeof commands> => ({
   "": (words) => {
-    const [requiredFile, generatedFile] = words as [string, string]; // `matchCommand` has checked that there are two
+    const [requiredFile = "", generatedFile = ""] = words; // `matchCommand` has checked that there are two
     const required = load(io, "required", requiredFile);
     const generated = load(io, "generated", generatedFile);
     if ("stops" in required || "stops" in generated) {

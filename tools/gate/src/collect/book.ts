@@ -41,7 +41,8 @@ const byNumber = (book: Book): Map<number, unknown[]> => {
 
 /** The sections that differ between two readable books (brief S0-2b3b, 4.3 point 3); -1 stands for the structure and the text before the first section. */
 const sectionsDiffering = (before: Book, after: Book): number[] => {
-  const [was, now] = [before, after].map((book) => book.sections.map((section) => section.number)) as [number[], number[]];
+  const was = before.sections.map((section) => section.number);
+  const now = after.sections.map((section) => section.number);
   const repeated = new Set(was).size !== was.length || new Set(now).size !== now.length;
   const structure = repeated || !isDeepStrictEqual(was, now) || !isDeepStrictEqual(before.preamble, after.preamble);
   const [old, next] = [byNumber(before), byNumber(after)];

@@ -32,8 +32,8 @@ const REVIEWERS = 2;
 const changesOf = (git: GitRead, facts: Facts, paths: readonly string[]): NonNullable<ScopeInput["briefScope"]>["changes"] => {
   const rows = required(git.diffNameStatus(facts.mergeBase, facts.head));
   if (rows.length !== paths.length) return stop(REASONS.gitRead);
-  return paths.map((path, i) => {
-    const { path: bytes, status } = rows[i] as typeof rows[number];
+  return rows.map(({ path: bytes, status }, i) => {
+    const path = String(paths[i]);
     if (!bytes.equals(Buffer.from(path))) return stop(REASONS.gitRead);
     return { path, status };
   });

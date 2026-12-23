@@ -27,7 +27,7 @@ const productMd = (io: Io, root: string): { text: string } | { stop: string } =>
 
 const handlers = (io: Io, pairs: readonly CopyPair[]): Handlers<typeof commands> => ({
   classify: ([root, ...paths]) => {
-    const text = productMd(io, root as string); // `matchCommand` has checked that there is a root
+    const text = productMd(io, String(root)); // `matchCommand` has checked that there is a root
     const parsed = "text" in text ? parseRoots(text.text) : text;
     const classified = "roots" in parsed ? classify(parsed.roots, paths) : parsed;
     if ("stop" in classified) {
@@ -38,7 +38,7 @@ const handlers = (io: Io, pairs: readonly CopyPair[]): Handlers<typeof commands>
     return 0;
   },
   copies: ([root]) => {
-    const { stops, red } = checkCopies(io, root as string, pairs);
+    const { stops, red } = checkCopies(io, String(root), pairs);
     io.out(lines("product-ci: ", red));
     if (stops.length !== 0) {
       io.err(lines("product-ci: ", stops));

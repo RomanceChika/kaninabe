@@ -22,7 +22,7 @@ export const topLevel = (sys: Sys, git: GitRead): string[] => {
 /** Where the output goes: the parent (a real path outside the checkout) and the name, which does not exist yet (brief S0-2b3a, 4.1 points 1 to 3). */
 export const outputPlace = (sys: Sys, out: string, git: GitRead): { readonly parent: string; readonly name: string } => {
   const keep = topLevel(sys, git);
-  const name = out.split("/").at(-1) as string;
+  const name = String(out.split("/").at(-1));
   if (name === "" || name === "." || name === "..") return stop(REASONS.outName);
   const parent = sys.realDir(path.resolve(sys.root, out, "..")) ?? stop(REASONS.outParent);
   if (keep.some((dir) => within(parent, dir))) return stop(REASONS.outInside);

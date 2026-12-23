@@ -15,7 +15,7 @@ const listOf = (io: Io): BasisList => {
   try {
     return parseBasisPaths(text);
   } catch (error) {
-    return stop(`${LIST}: ${(error as BasisListError).message}`); // the reader throws nothing else
+    return stop(`${LIST}: ${Reflect.get(Object(error), "message")}`); // the reader throws nothing else
   }
 };
 

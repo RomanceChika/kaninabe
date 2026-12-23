@@ -46,7 +46,7 @@ export const pathOf = (env: Readonly<Record<string, string | undefined>>): strin
 /** What one finished `spawnSync` of git says: it ended, printed more than the limit, or could not be started. */
 export const gitOutcome = (run: SpawnSyncReturns<Buffer>): GitOutcome => {
   if (run.error === undefined) return { kind: "done", status: run.status, stdout: run.stdout };
-  return (run.error as NodeJS.ErrnoException).code === "ENOBUFS" ? { kind: "over-limit" } : { kind: "not-started" };
+  return Reflect.get(run.error, "code") === "ENOBUFS" ? { kind: "over-limit" } : { kind: "not-started" };
 };
 
 /** The environment that git is started with by the collecting units and by `gate local-pass`: neutral, with only the `PATH` of the caller. */
@@ -74,7 +74,7 @@ export const realSys = (root: string, limit: number, pathValue: string): Sys => 
     try {
       lstatSync(target);
     } catch (error) {
-      return exists((error as NodeJS.ErrnoException).code) ? "other" : "none";
+      return exists(Reflect.get(Object(error), "code")) ? "other" : "none";
     }
     try {
       const found = statSync(target);

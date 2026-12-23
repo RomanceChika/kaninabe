@@ -1,6 +1,7 @@
 import type { LimitEffect, LimitRow, LimitRule } from "../../../lint-limits.table.ts";
 
 type Entry = readonly [name: string, options: readonly unknown[]];
+type Entries = readonly Entry[];
 type Severity = "error" | "warn";
 type Row = LimitRow & { readonly rule: LimitRule };
 
@@ -14,18 +15,23 @@ const BOOLEAN_MESSAGE = "a parameter typed boolean: name the two cases instead (
 const codeLines = { skipBlankLines: true, skipComments: true };
 
 /** How each row of the limits table becomes one ESLint rule: the name of the rule and its options, built from the value of the row. */
-const entries: Readonly<Record<LimitRule, (value: number) => Entry>> = {
-  complexity: (max) => ["complexity", [{ max, variant: "modified" }]],
-  "boolean-parameter": () => ["no-restricted-syntax", booleanSelectors.map((selector) => ({ selector, message: BOOLEAN_MESSAGE }))],
-  "file-code-lines": (max) => ["max-lines", [{ max, ...codeLines }]],
-  "function-code-lines": (max) => ["max-lines-per-function", [{ max, ...codeLines }]],
-  depth: (max) => ["max-depth", [max]],
-  parameters: (max) => ["max-params", [max]],
-  "test-callback-depth": (max) => ["max-nested-callbacks", [max]],
+const entries: Readonly<Record<LimitRule, (value: number) => Entries>> = {
+  complexity: (max) => [["complexity", [{ max, variant: "modified" }]]],
+  "boolean-parameter": () => [["no-restricted-syntax", booleanSelectors.map((selector) => ({ selector, message: BOOLEAN_MESSAGE }))]],
+  "type-assertion": () => [
+    ["@typescript-eslint/consistent-type-assertions", [{ assertionStyle: "never" }]],
+    ["@typescript-eslint/no-explicit-any", []],
+    ["@typescript-eslint/no-non-null-assertion", []],
+  ],
+  "file-code-lines": (max) => [["max-lines", [{ max, ...codeLines }]]],
+  "function-code-lines": (max) => [["max-lines-per-function", [{ max, ...codeLines }]]],
+  depth: (max) => [["max-depth", [max]]],
+  parameters: (max) => [["max-params", [max]]],
+  "test-callback-depth": (max) => [["max-nested-callbacks", [max]]],
 };
 
 const rulesOf = (rows: readonly Row[], severity: Severity): Record<string, unknown[]> =>
-  Object.fromEntries(rows.map((row) => entries[row.rule](row.value)).map(([name, options]) => [name, [severity, ...options]]));
+  Object.fromEntries(rows.flatMap((row) => entries[row.rule](row.value)).map(([name, options]) => [name, [severity, ...options]]));
 
 /** The blocks of an ESLint configuration for the rows that have the given effect: one for every file read, one for the tests when a row is about tests. */
 export const blocksOf = (rows: readonly Row[], effect: LimitEffect, severity: Severity): { files: string[]; rules: Record<string, unknown[]> }[] => {

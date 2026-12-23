@@ -11,7 +11,7 @@ export const modulesFile = readFileSync(fromRoot("arch/v3/module-tree.json"), "u
 
 const row = (command: string, target: string, since: number, unit: string): { command: string; target: string; since: number; row: string } => ({ command, target, since, row: unit });
 
-/** The rows of `gate.routes` as the book holds them, written out here as a file of routes (a test does not read `architecture.json`; the book test below shows that the book agrees with them). */
+/** The rows of `gate.routes` as the book holds them, written out here as a file of routes (`book-real.test.ts` shows that they are the rows of `gate.routes` of `architecture.json` and that the book agrees with them). */
 export const routes = [
   row("verify", "cli", 1, "F-14a"),
   row("generate", "cli", 1, "F-14a"),

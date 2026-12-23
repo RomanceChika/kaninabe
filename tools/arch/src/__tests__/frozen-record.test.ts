@@ -4,9 +4,12 @@ import type { Io } from "../main.ts";
 import { greenSnapshot } from "./fixtures.ts";
 
 /**
- * ST-111, item 1: `arch frozen` reads the record of the PR. The caller passes each record that the PR added as `--record <path>`; the
- * frozen paths pass only when exactly one record is given and its `kind` is `frozen-security-fix` (ARCH-0003: the exception of the frozen paths
- * follows the judgement of `frozen-security-fix`). Every other call is red as it always was.
+ * ST-111, item 1: `arch frozen` reads the record of the PR. The arguments are read from the start: when one or more pairs `--record <value>` come first
+ * and a lone `--` follows the last pair, and only then, the values are the records that the PR added and every word after the `--` is a path (a path named
+ * `--record`, or `--`, included). Every other list of arguments has no option: every word is a path, as it was before records were passed (a call without
+ * `--`, a list that does not start with `--record`, a `--record` with no value or with no `--` after the pairs). The frozen paths pass only when exactly one
+ * record is given and its `kind` is `frozen-security-fix` (ARCH-0003: the exception of the frozen paths follows the judgement of `frozen-security-fix`).
+ * Every other call is red as it always was; a word of a pair is not counted as a path.
  */
 
 const FROZEN = ["legacy/x", "framework/runtime/src/y.ts"];
@@ -16,7 +19,7 @@ const record = (kind: unknown, id: string = "ST-900"): string => JSON.stringify(
 // The ids that a record at a mutated `path` may carry, so that only the rule of the path can make it red whichever way an implementation reads the id:
 // (1) the last name of the path without a trailing ".json", (2) the id of the path before the mutation, (3) the path without a leading "records/" and a trailing ".json".
 const idsOf = (path: string, before: string): string[] => [
-  ...new Set([path.split("/").pop()!.replace(/\.json$/, ""), before, path.replace(/^records\//, "").replace(/\.json$/, "")]),
+  ...new Set([(path.split("/").at(-1) ?? "").replace(/\.json$/, ""), before, path.replace(/^records\//, "").replace(/\.json$/, "")]),
 ];
 
 const run = (args: string[], extra: Record<string, string> = {}): { code: number; out: string[]; reads: string[] } => {
@@ -35,35 +38,26 @@ const run = (args: string[], extra: Record<string, string> = {}): { code: number
   return { code: main(["frozen", ...args], io), out, reads };
 };
 
-// A `--record` whose next word is not of the form of a record is not an option: it and that word are paths like any other, classified as a call without records is.
-// The expected output of `frozen --record <value> <FROZEN...>` is therefore the lines of the call `<value> <FROZEN...>` with `frozen --record` in front.
-const asPaths = (value: string): { code: number; out: string[] } => {
-  const lines = run([value, ...FROZEN]).out.filter((line) => line.startsWith("frozen "));
-  return { code: 1, out: ["frozen --record", ...lines, `arch frozen: ${lines.length + 1} frozen path(s)`] };
-};
+/** The arguments of a call that gives the records (each as a pair), then `--`, then the paths. */
+const via = (records: string[], paths: string[]): string[] => [...records.flatMap((r) => ["--record", r]), "--", ...paths];
 
 describe("arch frozen --record: the record of the PR that opens the exception", () => {
   it("is green (exit 0) and names no frozen path when the one record is of kind frozen-security-fix", () => {
-    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix") });
+    const r = run(via(["records/ST-900.json"], FROZEN), { "records/ST-900.json": record("frozen-security-fix") });
     expect(r.code).toBe(0);
     expect(r.out.filter((line) => line.startsWith("frozen "))).toEqual([]);
     expect(r.reads).toContain("records/ST-900.json");
   });
 
-  it("takes the option after the paths as well", () => {
-    const r = run([...FROZEN, "--record", "records/ST-900.json"], { "records/ST-900.json": record("frozen-security-fix") });
-    expect(r.code).toBe(0);
-  });
-
   it("stays red, with the output of a call without a record, when the kind is not frozen-security-fix", () => {
     for (const kind of ["stopper", "module", "gate-hotfix", "frozen-security-fix ", "Frozen-Security-Fix", "frozen-security-fix-x", "", null, 1, ["frozen-security-fix"]]) {
-      const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record(kind) });
+      const r = run(via(["records/ST-900.json"], FROZEN), { "records/ST-900.json": record(kind) });
       expect([JSON.stringify(kind), r.code, r.out]).toEqual([JSON.stringify(kind), 1, WITHOUT_RECORD]);
     }
   });
 
   it("stays red when the record has no kind", () => {
-    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": JSON.stringify({ record: 1, id: "ST-900", rounds: [] }) });
+    const r = run(via(["records/ST-900.json"], FROZEN), { "records/ST-900.json": JSON.stringify({ record: 1, id: "ST-900", rounds: [] }) });
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
@@ -75,7 +69,7 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     ["is null", "null"],
     ["is cut off", '{"kind":"frozen-security-fix"'],
   ])("stays red, with the output of a call without a record, when the record %s", (_name, text) => {
-    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": text });
+    const r = run(via(["records/ST-900.json"], FROZEN), { "records/ST-900.json": text });
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
@@ -91,17 +85,17 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     ["has rounds that are not an array", { record: 1, id: "ST-900", kind: "frozen-security-fix", rounds: "none" }],
     ["has rounds that are null", { record: 1, id: "ST-900", kind: "frozen-security-fix", rounds: null }],
   ])("stays red, with the output of a call without a record, when the record of the right kind %s", (_name, body) => {
-    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": JSON.stringify(body) });
+    const r = run(via(["records/ST-900.json"], FROZEN), { "records/ST-900.json": JSON.stringify(body) });
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
   it("stays red when the named record is not in the work tree", () => {
-    const r = run(["--record", "records/ST-900.json", ...FROZEN]);
+    const r = run(via(["records/ST-900.json"], FROZEN));
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
   it("stays red when two records are given, though both are of kind frozen-security-fix", () => {
-    const r = run(["--record", "records/ST-900.json", "--record", "records/ST-901.json", ...FROZEN], {
+    const r = run(via(["records/ST-900.json", "records/ST-901.json"], FROZEN), {
       "records/ST-900.json": record("frozen-security-fix"),
       "records/ST-901.json": record("frozen-security-fix", "ST-901"),
     });
@@ -109,12 +103,12 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
   });
 
   it("stays red when the same record is given twice (more than one is more than one)", () => {
-    const r = run(["--record", "records/ST-900.json", "--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix") });
+    const r = run(via(["records/ST-900.json", "records/ST-900.json"], FROZEN), { "records/ST-900.json": record("frozen-security-fix") });
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
   it("stays red when one of two records is of another kind", () => {
-    const r = run(["--record", "records/ST-900.json", "--record", "records/ST-901.json", ...FROZEN], {
+    const r = run(via(["records/ST-900.json", "records/ST-901.json"], FROZEN), {
       "records/ST-900.json": record("frozen-security-fix"),
       "records/ST-901.json": record("stopper", "ST-901"),
     });
@@ -129,7 +123,7 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
   const ALLOWED_IDS = ["ST-900", "a1", "A-b-9", "9", "x", "a--b", "ST-1234"];
   it.each(ALLOWED_IDS)("is green for the allowed path records/%s.json with a record whose id is %s", (id) => {
     const path = `records/${id}.json`;
-    const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", id) });
+    const r = run(via([path], FROZEN), { [path]: record("frozen-security-fix", id) });
     expect([r.code, r.out.filter((line) => line.startsWith("frozen "))]).toEqual([0, []]);
   });
 
@@ -187,22 +181,22 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     ),
   ]);
   it.each(MUTANTS)("stays red when the path is mutated: %s", (_name, path, carried) => {
-    const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", carried) });
-    expect([path, r.code, r.out]).toEqual([path, asPaths(path).code, asPaths(path).out]);
+    const r = run(via([path], FROZEN), { [path]: record("frozen-security-fix", carried) });
+    expect([path, r.code, r.out]).toEqual([path, 1, WITHOUT_RECORD]);
   });
 
   it("stays red for a path that is not a record file at all (legacy/x), though its text says frozen-security-fix", () => {
-    const r = run(["--record", "legacy/x", ...FROZEN], { "legacy/x": record("frozen-security-fix", "x") });
-    expect([r.code, r.out]).toEqual([asPaths("legacy/x").code, asPaths("legacy/x").out]);
+    const r = run(via(["legacy/x"], FROZEN), { "legacy/x": record("frozen-security-fix", "x") });
+    expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
   it("reads no file other than the record that it is given", () => {
-    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix"), "records/ST-1.json": record("frozen-security-fix", "ST-1") });
+    const r = run(via(["records/ST-900.json"], FROZEN), { "records/ST-900.json": record("frozen-security-fix"), "records/ST-1.json": record("frozen-security-fix", "ST-1") });
     expect(r.reads).not.toContain("records/ST-1.json");
   });
 
   it("is green with no frozen path, whatever the record says", () => {
-    const r = run(["--record", "records/ST-900.json"], { "records/ST-900.json": record("stopper") });
+    const r = run(via(["records/ST-900.json"], []), { "records/ST-900.json": record("stopper") });
     expect([r.code, r.out]).toEqual([0, ["arch frozen: 0 frozen path(s)"]]);
   });
 
@@ -212,33 +206,81 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
   });
 
   it("is green with no frozen path, though the record cannot be read", () => {
-    const r = run(["--record", "records/ST-900.json", "tools/arch/src/main.ts"], { "records/ST-900.json": "not json" });
+    const r = run(via(["records/ST-900.json"], ["tools/arch/src/main.ts"]), { "records/ST-900.json": "not json" });
     expect([r.code, r.out]).toEqual([0, ["arch frozen: 0 frozen path(s)"]]);
   });
 
-  // `--record` is an option only when the next word is of the form of a record (records/<id>.json). Every other word is a path, as it was before records were passed.
-  it("takes `--record` that is not followed by a record-shaped word as a path: the output and the exit of a call without a record", () => {
-    const r = run(["--record", "docs/package-lock.json"]);
-    expect([r.code, r.out]).toEqual([1, ["frozen --record", "frozen docs/package-lock.json", "arch frozen: 2 frozen path(s)"]]);
+  const GOOD = "records/ST-900.json";
+  const good = { [GOOD]: record("frozen-security-fix") };
+  const red = (lines: string[]): [number, string[]] => [1, [...lines.map((l) => `frozen ${l}`), `arch frozen: ${lines.length} frozen path(s)`]];
+
+  // Without the form `--record <value>... --` at the start there is no option: every word is a path, with the output and the exit of a call without records.
+  it("takes every word as a path when there is no `--`, though a good record is named: no option", () => {
+    for (const args of [["--record", "docs/package-lock.json"], ["--record", GOOD], ["--record", GOOD, ...FROZEN], [...FROZEN, "--record", GOOD], ["--record", GOOD, "--record", "docs/package-lock.json"]]) {
+      const r = run(args, good);
+      const frozen = args.filter((w) => w === "--record" || w === "docs/package-lock.json" || FROZEN.includes(w));
+      expect([args, r.code, r.out]).toEqual([args, ...red(frozen)]);
+    }
   });
 
   it("takes a word that starts with `-` as a path, as it was", () => {
     const r = run(["-x", "docs/package-lock.json"]);
-    expect([r.code, r.out]).toEqual([1, ["frozen -x", "frozen docs/package-lock.json", "arch frozen: 2 frozen path(s)"]]);
+    expect([r.code, r.out]).toEqual(red(["-x", "docs/package-lock.json"]));
   });
 
-  it("takes `--record` alone as a path, as it was", () => {
-    const r = run(["--record"]);
-    expect([r.code, r.out]).toEqual([1, ["frozen --record", "arch frozen: 1 frozen path(s)"]]);
-    const after = run([...FROZEN, "--record"]);
-    expect([after.code, after.out]).toEqual([1, [...WITHOUT_RECORD.slice(0, 2), "frozen --record", "arch frozen: 3 frozen path(s)"]]);
+  it("takes `--record` alone, or `--` alone, as a path, as it was", () => {
+    for (const args of [["--record"], ["--"], [...FROZEN, "--record"]]) {
+      const r = run(args);
+      expect([args, r.code, r.out]).toEqual([args, ...red(args)]);
+    }
   });
 
-  it("takes a file named `--record` as a path, and the `--record` before a record-shaped word as the option", () => {
-    const r = run(["--record", "--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("frozen-security-fix") });
+  it("takes a `--` that no `--record` pair precedes as a path (no pair is no option), though a record is named after it", () => {
+    const r = run(["--", "--record", GOOD, ...FROZEN], good);
+    expect([r.code, r.out]).toEqual(red(["--", "--record", ...FROZEN]));
+  });
+
+  it("takes every word as a path when the pairs are not followed by a lone `--`", () => {
+    for (const args of [["--record", "--"], ["--record", GOOD, "--record"], ["--record", GOOD, "--record", GOOD, "x"], ["--record", GOOD, "-- "], ["--record", GOOD, "--x", ...FROZEN]]) {
+      const r = run(args, good);
+      expect([args, r.code]).toEqual([args, 1]);
+      expect(r.out.filter((line) => line.startsWith("frozen "))).toContain("frozen --record");
+      expect(r.out.at(-1)).toBe(`arch frozen: ${r.out.length - 1} frozen path(s)`);
+    }
+  });
+
+  it("opens the exception for `--record <good record> -- docs/package-lock.json`", () => {
+    const r = run(["--record", GOOD, "--", "docs/package-lock.json"], good);
     expect([r.code, r.out]).toEqual([0, ["arch frozen: 0 frozen path(s)"]]);
-    const red = run(["--record", "--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": record("stopper") });
-    expect([red.code, red.out]).toEqual([1, ["frozen --record", ...WITHOUT_RECORD.slice(0, 2), "arch frozen: 3 frozen path(s)"]]);
+  });
+
+  it("stays red when two records are given and one of them is not a record file (records/notes.txt): the pair is not a path", () => {
+    const r = run(via([GOOD, "records/notes.txt"], FROZEN), { ...good, "records/notes.txt": record("frozen-security-fix", "notes") });
+    expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
+  });
+
+  it("takes a path named `--record` after the `--` as a path: it is red when the record does not open the exception", () => {
+    const r = run(["--record", GOOD, "--", "--record", ...FROZEN], { [GOOD]: record("stopper") });
+    expect([r.code, r.out]).toEqual(red(["--record", ...FROZEN]));
+  });
+
+  it("takes a second `--` after the first as a path", () => {
+    const r = run(["--record", GOOD, "--", "--", ...FROZEN], { [GOOD]: record("stopper") });
+    expect([r.code, r.out]).toEqual(red(["--", ...FROZEN]));
+  });
+
+  it("a path named `--record` or `--` is a path that the record opens (the exception sees a frozen path, and the output is the one line)", () => {
+    for (const path of ["--record", "--"]) {
+      const r = run(["--record", GOOD, "--", path], good);
+      expect([path, r.code, r.out]).toEqual([path, 0, ["arch frozen: 0 frozen path(s)"]]);
+    }
+  });
+
+  it("reads the record of a pair whose value is `--`, or `--record`, as a value that is no record (the exception stays closed)", () => {
+    for (const value of ["--", "--record"]) {
+      const r = run(["--record", value, "--", ...FROZEN], good);
+      expect([value, r.code, r.out]).toEqual([value, 1, WITHOUT_RECORD]);
+    }
   });
 
   it("still stops with exit 2 when a design file is not there, record or not", () => {
@@ -246,7 +288,7 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     delete files["arch/v3/gate-data.json"];
     const out: string[] = [];
     const io: Io = { tracked: () => Object.keys(files), read: (p) => (p === "records/ST-900.json" ? record("frozen-security-fix") : files[p]), write: () => undefined, out: (l) => void out.push(l) };
-    expect(main(["frozen", "--record", "records/ST-900.json", ...FROZEN], io)).toBe(2);
+    expect(main(["frozen", ...via(["records/ST-900.json"], FROZEN)], io)).toBe(2);
     expect(out).toEqual(["arch: could not run (arch/v3/gate-data.json is not there)"]);
   });
 });

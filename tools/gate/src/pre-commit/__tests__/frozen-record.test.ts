@@ -36,14 +36,14 @@ describe("the row frozen is given the records that the PR added", () => {
     expect(r.fake.gitCalls).toContain(ADDED(BASE_SHA));
   });
 
-  it("passes the one added record as --record before the paths", () => {
+  it("passes the one added record as --record, then `--`, then the paths", () => {
     const r = go(withBase([FROZEN_PATH], [RECORD]));
-    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, "--record", RECORD, FROZEN_PATH]]);
+    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, "--record", RECORD, "--", FROZEN_PATH]]);
   });
 
   it("passes every added record, in the order of the listing (arch decides that two are red)", () => {
     const r = go(withBase([FROZEN_PATH], [RECORD, "records/ST-901.json"]));
-    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, "--record", RECORD, "--record", "records/ST-901.json", FROZEN_PATH]]);
+    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, "--record", RECORD, "--record", "records/ST-901.json", "--", FROZEN_PATH]]);
   });
 
   it("passes it in every call of the 1,000-path chunks", () => {
@@ -51,7 +51,7 @@ describe("the row frozen is given the records that the PR added", () => {
     const r = go(withBase(paths, [RECORD]));
     const calls = frozenCalls(r);
     expect(calls.length).toBe(2);
-    for (const argv of calls) expect(argv.slice(0, 5)).toEqual([...ARCH_FROZEN, "--record", RECORD]);
+    for (const argv of calls) expect(argv.slice(0, 6)).toEqual([...ARCH_FROZEN, "--record", RECORD, "--"]);
   });
 
   it("gives the row no --record when the staged tree has no record that the base has not (the commit before the record was added)", () => {
@@ -84,7 +84,7 @@ describe("the row frozen is given the records that the PR added", () => {
 
   it("passes every listed path as --record, whatever it is: the hook does not filter, arch decides that a path that is not records/<id>.json is red", () => {
     const r = go(withBase([FROZEN_PATH], [RECORD, "records/notes.txt", "records/sub/ST-901.json"]));
-    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, "--record", RECORD, "--record", "records/notes.txt", "--record", "records/sub/ST-901.json", FROZEN_PATH]]);
+    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, "--record", RECORD, "--record", "records/notes.txt", "--record", "records/sub/ST-901.json", "--", FROZEN_PATH]]);
   });
 
   it("changes no other row: they get their arguments as before", () => {

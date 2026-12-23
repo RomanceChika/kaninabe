@@ -6,12 +6,13 @@ export const commands = [
   { name: "sync", summary: "Writes the files that the design files and the tables of the tools generate.", args: [], when: ["hand"] },
   {
     name: "frozen",
-    summary: "Fails when a given path is in a frozen tree, unless the one record that the PR added is of kind frozen-security-fix.",
-    args: [{ name: "path", summary: "a changed path", optional: true, repeat: true }],
+    summary:
+      "Fails when a given path is in a frozen tree, unless the one record that the PR added is of kind frozen-security-fix. The arguments are read from the start: one or more pairs `--record <path>` and then a lone `--` give the records, and every word after the `--` is a path; any other list has no option, and every word of it is a path.",
+    args: [{ name: "path", summary: "a changed path (with records, only after the lone `--`; a path named `--record` or `--` is a path there)", optional: true, repeat: true }],
     options: [
       {
         name: "--record",
-        summary: "a record file (records/<id>.json) that the PR added, read from the work tree; given exactly once and of kind frozen-security-fix, it lets the frozen paths pass (repeat it for each added record)",
+        summary: "a record file (records/<id>.json) that the PR added, read from the work tree; only in the pairs that start the list and are followed by a lone `--`; given exactly once and of kind frozen-security-fix, it lets the frozen paths pass (repeat the pair for each added record)",
         value: "path",
       },
     ],

@@ -31,7 +31,7 @@ interface Went {
 
 /** `run` over the history of a repository from `base` to `head`: the row is started by a fake, and the work tree is clean. */
 const go = (repo: Repo, base: string, head: string, rows: readonly Row[], real = false): Went => {
-  const files = Object.fromEntries([...repo.trees.get(head)!].map(([name, item]) => [name, repo.blobs.get(item.object)!.toString()]));
+  const files = Object.fromEntries([...(repo.trees.get(head) ?? [])].map(([name, item]) => [name, (repo.blobs.get(item.object) ?? Buffer.alloc(0)).toString()]));
   const calls: string[][] = [];
   const lines: string[] = [];
   const statuses: number[] = [];
@@ -57,11 +57,11 @@ const pr = (base: Record<string, string>, change: Record<string, string | null>)
 };
 
 describe("gate local-pass run: the row frozen is given the records that the PR added", () => {
-  it("passes the one added record as --record before the paths", () => {
+  it("passes the one added record as --record, then `--`, then the paths", () => {
     const { repo, base, head } = pr({}, { "legacy/a.ts": "x\n", "records/ST-900.json": record("frozen-security-fix") });
     const r = go(repo, base, head, [FROZEN_ROW]);
     expect(r.code).toBe(0);
-    expect(r.calls).toEqual([["--record", "records/ST-900.json", "legacy/a.ts", "records/ST-900.json"]]);
+    expect(r.calls).toEqual([["--record", "records/ST-900.json", "--", "legacy/a.ts", "records/ST-900.json"]]);
   });
 
   it("decides by the head tree: a record added by a later commit than the frozen change is added all the same", () => {
@@ -69,19 +69,19 @@ describe("gate local-pass run: the row frozen is given the records that the PR a
     const base = repo.commit({}, "base");
     repo.commit({ "legacy/a.ts": "x\n" }, "frozen change");
     const head = repo.commit({ "records/ST-900.json": record("frozen-security-fix") }, "record");
-    expect(go(repo, base, head, [FROZEN_ROW]).calls).toEqual([["--record", "records/ST-900.json", "legacy/a.ts", "records/ST-900.json"]]);
+    expect(go(repo, base, head, [FROZEN_ROW]).calls).toEqual([["--record", "records/ST-900.json", "--", "legacy/a.ts", "records/ST-900.json"]]);
   });
 
   it("passes every added record in the order of the listing (arch decides that two are red)", () => {
     const { repo, base, head } = pr({}, { "legacy/a.ts": "x\n", "records/ST-900.json": record("frozen-security-fix"), "records/ST-901.json": record("frozen-security-fix", "ST-901") });
     expect(go(repo, base, head, [FROZEN_ROW]).calls).toEqual([
-      ["--record", "records/ST-900.json", "--record", "records/ST-901.json", "legacy/a.ts", "records/ST-900.json", "records/ST-901.json"],
+      ["--record", "records/ST-900.json", "--record", "records/ST-901.json", "--", "legacy/a.ts", "records/ST-900.json", "records/ST-901.json"],
     ]);
   });
 
   it("passes every added path of records/ as --record, whatever it is: arch decides that it is not a record file", () => {
     const { repo, base, head } = pr({}, { "legacy/a.ts": "x\n", "records/ST-900.json": record("frozen-security-fix"), "records/notes.txt": "n\n", "records/sub/ST-901.json": "{}\n" });
-    expect(go(repo, base, head, [FROZEN_ROW]).calls[0]?.slice(0, 6)).toEqual(["--record", "records/ST-900.json", "--record", "records/notes.txt", "--record", "records/sub/ST-901.json"]);
+    expect(go(repo, base, head, [FROZEN_ROW]).calls[0]?.slice(0, 7)).toEqual(["--record", "records/ST-900.json", "--record", "records/notes.txt", "--record", "records/sub/ST-901.json", "--"]);
   });
 
   it("passes no record that the base already has, though the PR changes it", () => {
@@ -121,7 +121,7 @@ describe("gate local-pass run: the row frozen is given the records that the PR a
     const { repo, base, head } = pr({}, { ...many, "records/ST-900.json": record("frozen-security-fix") });
     const calls = go(repo, base, head, [FROZEN_ROW]).calls;
     expect(calls).toHaveLength(2);
-    for (const call of calls) expect(call.slice(0, 2)).toEqual(["--record", "records/ST-900.json"]);
+    for (const call of calls) expect(call.slice(0, 3)).toEqual(["--record", "records/ST-900.json", "--"]);
   });
 
   it("changes no other row", () => {

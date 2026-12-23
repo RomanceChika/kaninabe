@@ -10,7 +10,7 @@ export const commands = [
   { name: "brief-form", summary: "Checks the form of the unit brief and compares its Kind and Cast with the pull request record.", args: input("the scope input of the change"), when: ["part"] },
   {
     name: "brief-run",
-    summary: "Runs the commands of the items Facts and Done when of a brief file, prints one line per entry (green, red or unjudged) and writes the output of each to a log; the caller holds the brief and calls it by hand.",
+    summary: "Runs the commands of the item Done when of a brief file and of the item Facts when it has one, prints one line per entry (green, red or unjudged) and writes the output of each to a log; the caller holds the brief and calls it by hand.",
     args: [{ name: "brief path", summary: "the path of the brief file, read from where the call is made" }],
     options: [
       { name: "--items", summary: "run only the entries of item 7 or of item 8", value: "7|8" },

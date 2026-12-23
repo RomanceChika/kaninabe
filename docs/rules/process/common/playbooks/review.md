@@ -18,7 +18,7 @@ read_first:
 steps:
   - id: prepare
     by: "implementer"
-    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選ぶ。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
+    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選び、unit の brief がある作業では、何を確かめてほしいかに、同じ表の行「brief の goal と範囲に照らす」を、ほかの観点より先に名指す。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
     done_when:
       - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: request

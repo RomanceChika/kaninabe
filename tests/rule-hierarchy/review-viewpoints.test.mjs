@@ -97,3 +97,57 @@ test('both indexes, the review procedure and the flow point to the standard', ()
   assert.ok(playbook.split('read_first:')[1].split('\nsteps:')[0].includes(path));
   assert.ok(playbook.split('  - id: prepare\n')[1].split('\n    done_when:')[0].includes(path));
 });
+
+
+// ST-108: one row of the table turns the viewpoint to the goal and the scope of the brief of the unit.
+const briefRows = () => text.split('\n').flatMap((line) => /^\| ([^|]*brief[^|]*) \|/.exec(line)?.[1] ?? []);
+
+test('the table has one row for the goal and the scope of the brief, and it is named where a review is asked for', () => {
+  const [name, ...more] = briefRows();
+  assert.ok(name && more.length === 0, 'exactly one row whose first column names the brief');
+  for (const file of ['playbooks/review.md', 'development-flow.md', 'playbooks/plan-work.md']) {
+    const asks = read(file).split('\n').filter((line) => line.includes('何を確かめてほしいか'));
+    assert.ok(asks.some((line) => line.includes(name)), file);
+  }
+});
+
+test('the row looks at the purpose and the scope of a brief round, at the change in a full and an intent round, and at the explanation-only versions', () => {
+  const row = rows.find((line) => line.startsWith('| ' + briefRows()[0] + ' | ')) ?? '';
+  for (const part of ['`brief`', '`full`', '`intent`', '目的と範囲の過不足', 'goal と範囲に合う', '`from`', '説明だけ', '先に']) {
+    assert.ok(row.includes(part), part);
+  }
+  assert.ok(row.includes('](./brief-writing.md)'));
+});
+
+test('the standard does not point to brief-writing.md as the place of review points of a unit', () => {
+  assert.ok(!text.includes('review points'));
+  assert.ok(!/review points/i.test(text.split('## 関連ドキュメント')[1] ?? ''));
+});
+
+test('brief-writing.md asks the new form for nine items, keeps Facts optional, and names the playbook without writing its steps', () => {
+  const standard = read('standards/brief-writing.md');
+  assert.ok(standard.includes('Goal・Base・Read・Scope・Procedure・Done when・Left to the implementer・Not in this unit・Stops の 9 つ'));
+  assert.ok(standard.includes('Facts は持ってもよく'));
+  assert.match(standard, /\| 6 Procedure \|[^\n]*名指[^\n]*手順は書かない/);
+  assert.ok(standard.includes('新形で書き始める'));
+  assert.ok(!/\| 5 Commits \|/.test(standard));
+  assert.ok(!/\| 9 Review points \|/.test(standard));
+  assert.ok(!standard.includes('項目 9 に確かめることとして書く'));
+});
+
+test('brief-writing.md gives the kind and the number of the conditions of item 8, with the two fixed conditions of the scope', () => {
+  const standard = read('standards/brief-writing.md');
+  assert.match(standard, /1 つの条件は、項目 1 の 1 つの文を判定/);
+  assert.match(standard, /取得や実行の失敗が合格にならない/);
+  assert.match(standard, /tool が判定できる結果/);
+  assert.match(standard, /固定の枠/);
+  assert.match(standard, /push する head[^\n]*最後の head[^\n]*項目 4/);
+});
+
+test('the step write of plan-work asks for the headings that brief-writing.md asks of the new form', () => {
+  const playbook = read('playbooks/plan-work.md');
+  const write = playbook.split('  - id: write\n')[1].split('\n  - id: chain')[0];
+  assert.ok(!write.includes('12 行'));
+  assert.ok(write.includes('新形'));
+  assert.ok(write.includes('Facts'));
+});

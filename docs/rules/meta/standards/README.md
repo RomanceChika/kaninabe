@@ -22,6 +22,7 @@ norms: []
 | [template_policy.md](./template_policy.md) | テンプレートの解決手順(同階層 → 上)と H2 語彙の closed / open | AI |
 | [reference_policy.md](./reference_policy.md) | 参照キー(norms / decisions / definitions)の意味と参照の可否 | AI / 人間 |
 | [dependency_policy.md](./dependency_policy.md) | 実装レベルの依存(`dependencies`)の意味と記載形式 | AI |
+| [intake_policy.md](./intake_policy.md) | 元ネタ(intake)の置き方・状態・frontmatter | 人間 / AI |
 | [change_policy.md](./change_policy.md) | 変更時の ADR 要否・breaking change の定義・最低チェック | 人間 / AI |
 | [subcategory_policy.md](./subcategory_policy.md) | 層の内部(standards / playbooks、conventions / layers)の責務分け | AI |
 | [markdown_conventions.md](./markdown_conventions.md) | Markdown の書き方(コードブロックの言語指定・ネスト禁止・見出し) | AI / 人間 |

@@ -46,7 +46,7 @@ owner の言葉や原則の下書きなど、まだ決まりになっていな�
 
 ## 検証方法
 
-document の test `tests/rule-hierarchy/intake.test.mjs` が、置き場・形・日付・状態と欄の整合・行き先と検査の実在と見出し・本文の hash と base との一致・件が消えていないこと・名指しの禁止・走査の対象を見る。内容の意味は、置く前の review と、仕分けの PR の review が見る(機械では見ない。[known-gaps.md](../../../known-gaps.md) の 100)。
+document の test `tests/rule-hierarchy/intake.test.mjs` が、置き場・形・日付・状態と欄の整合・行き先と検査の実在と見出し・本文の hash と base との一致・件が消えていないこと・名指しの禁止・走査の対象を見る。内容の意味は、置く前の review と、仕分けの PR の review が見る(機械では見ない。[known-gaps.md](../../../known-gaps.md) の 101)。
 
 ## 関連ドキュメント
 

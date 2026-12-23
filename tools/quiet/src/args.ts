@@ -6,6 +6,6 @@ export const extraArguments = (rest: readonly string[]): readonly string[] => (r
 /** An argument that equals a fixed entry, or starts with the entry followed by `=` or by `.`. */
 const isFixed = (argument: string, entry: string): boolean => argument === entry || argument.startsWith(`${entry}=`) || argument.startsWith(`${entry}.`);
 
-/** The first extra argument that the row does not allow, if any. */
+/** The first extra argument that the row does not allow, if any: the first one at all for a row that takes none. */
 export const refusedArgument = (row: Row, extra: readonly string[]): string | undefined =>
-  extra.find((argument) => (row.fixed ?? []).some((entry) => isFixed(argument, entry)));
+  row.extra === "none" ? extra[0] : extra.find((argument) => (row.fixed ?? []).some((entry) => isFixed(argument, entry)));

@@ -1,0 +1,94 @@
+{
+  "node": "v24.24.0",
+  "eslint": "9.39.5",
+  "typescriptEslint": "8.70.1",
+  "frameworkTree": "7513a4a6338fa066c4ab9c4ae5c219fbcbd26f9a",
+  "paths": [
+    {
+      "path": "framework/adapters/postgrest",
+      "files": 24,
+      "fail": {
+        "no-restricted-syntax": 5,
+        "complexity": 7
+      },
+      "caution": {
+        "max-params": 12,
+        "max-lines-per-function": 2,
+        "max-lines": 2,
+        "max-depth": 1
+      }
+    },
+    {
+      "path": "framework/adapters/supabase-session",
+      "files": 31,
+      "fail": {
+        "complexity": 4
+      },
+      "caution": {
+        "max-lines-per-function": 7,
+        "max-params": 9
+      }
+    },
+    {
+      "path": "framework/adapters/log-axiom",
+      "files": 6,
+      "fail": {},
+      "caution": {}
+    },
+    {
+      "path": "framework/runtime/testing/local",
+      "files": 11,
+      "fail": {
+        "no-restricted-syntax": 1,
+        "complexity": 1
+      },
+      "caution": {
+        "max-params": 1
+      }
+    },
+    {
+      "path": "framework/runtime/testing/pg",
+      "files": 6,
+      "fail": {
+        "complexity": 3
+      },
+      "caution": {
+        "max-params": 3
+      }
+    },
+    {
+      "path": "framework/runtime/testing/contract",
+      "files": 13,
+      "fail": {},
+      "caution": {
+        "max-params": 1,
+        "max-depth": 1
+      }
+    },
+    {
+      "path": "framework/runtime/src/domain/markdown.ts",
+      "files": 1,
+      "fail": {},
+      "caution": {}
+    },
+    {
+      "path": "framework/runtime/src/domain/markdown-view.ts",
+      "files": 1,
+      "fail": {},
+      "caution": {}
+    },
+    {
+      "path": "framework/lint-config",
+      "files": 59,
+      "fail": {
+        "complexity": 62
+      },
+      "caution": {
+        "max-lines-per-function": 7,
+        "max-params": 7,
+        "max-depth": 3,
+        "max-lines": 2
+      }
+    }
+  ]
+}

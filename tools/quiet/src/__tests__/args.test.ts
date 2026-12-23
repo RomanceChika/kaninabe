@@ -110,6 +110,18 @@ describe("the options that v3:test fixes (row 15)", () => {
     expect(fake.mutations()).toEqual([]);
   });
 
+  it.each([["--help"], ["--rule", "complexity:off"], ["--no-inline-config=false"], ["tools"], ["--", "--suppress-all"]])("refuses every extra argument of a row that takes none: %s", async (...extra: string[]) => {
+    const { code, fake } = await runMain(["v3:lint", ...extra], { script: exits(0) });
+    expect(code).toBe(2);
+    expect(fake.stdout()).toBe(`quiet: ${extra.find((a: string) => a !== "--") ?? ""} cannot be changed for v3:lint\n`);
+    expect(fake.mutations()).toEqual([]);
+    expect(fake.ran).toEqual([]);
+  });
+
+  it("runs a row that takes no extra argument when it is given none, with or without a lone `--`", async () => {
+    for (const extra of [[], ["--"]]) expect((await runMain(["v3:lint", ...extra], { script: exits(0) })).fake.ran).toHaveLength(1);
+  });
+
   it("refuses before the lock: a lock that exists does not change the message", async () => {
     const { code, fake } = await runMain(["v3:test", "--root=x"], { files: { [lockOf("v3:test")]: "1" } });
     expect(code).toBe(2);

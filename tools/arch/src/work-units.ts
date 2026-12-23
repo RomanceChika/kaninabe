@@ -93,26 +93,24 @@ const rootOf = (landing: Landing | undefined): string | undefined => (typeof lan
 
 const sizeCounted = (row: UnitRow): boolean => row.release === "3.0" && row.sizeClass === "normal" && row.splitDue === undefined;
 
-/** Judges the table of the units against the tree (the places) and the riders of the gate data. The findings come in table order within each id. */
-export const judgeWorkUnits = (table: WorkUnits, architecture: Architecture): UnitFinding[] => {
-  const rows = table.units;
+type Findings = UnitFinding[];
+
+const found = (findings: Findings, id: UnitFindingId, unit: string, message: string): void => {
+  findings.push({ id, unit, message });
+};
+
+/** The rows by id, the first row of an id winning; a second row of an id is a `unit-duplicate`. */
+const indexRows = (rows: readonly UnitRow[], findings: Findings): Map<string, UnitRow> => {
   const byId = new Map<string, UnitRow>();
-  const findings: UnitFinding[] = [];
-  const add = (id: UnitFindingId, unit: string, message: string): void => {
-    findings.push({ id, unit, message });
-  };
   for (const row of rows) {
-    if (byId.has(row.id)) add("unit-duplicate", row.id, "two rows have this id");
+    if (byId.has(row.id)) found(findings, "unit-duplicate", row.id, "two rows have this id");
     else byId.set(row.id, row);
   }
-  const unique = [...byId.values()];
-  const landings = new Map(unique.map((row) => [row.id, landingOf(byId, row)]));
-  const roots = new Map(unique.map((row) => [row.id, rootOf(landings.get(row.id))]));
+  return byId;
+};
 
-  const depEdges: Edges = new Map(unique.map((row) => [row.id, row.deps]));
-  const cyclic = onCycle(depEdges);
-  for (const row of unique) if (cyclic.has(row.id)) add("unit-cycle", row.id, "this row is on a cycle of deps");
-
+/** The edges between the PRs (the root rows) that the deps of the rows make. */
+const prEdgesOf = (unique: readonly UnitRow[], roots: ReadonlyMap<string, string | undefined>): Edges => {
   const prEdges = new Map<string, string[]>();
   for (const row of unique) {
     const from = roots.get(row.id);
@@ -124,26 +122,60 @@ export const judgeWorkUnits = (table: WorkUnits, architecture: Architecture): Un
     }
     prEdges.set(from, into);
   }
-  const prCyclic = onCycle(prEdges);
-  for (const row of unique) if (prCyclic.has(row.id)) add("pr-cycle", row.id, "the PR of this row is on a cycle of PRs");
+  return prEdges;
+};
 
-  for (const row of unique) for (const dep of new Set(row.deps)) if (!byId.has(dep)) add("unit-dep-missing", row.id, dep);
-  for (const row of unique) if (row.host !== undefined && !byId.has(row.host)) add("unit-host-missing", row.id, row.host);
-  for (const row of unique) if (landings.get(row.id) === "circle") add("host-cycle", row.id, "the hosts of this row never end at a row without a host");
+const cycleFindings = (unique: readonly UnitRow[], roots: ReadonlyMap<string, string | undefined>, findings: Findings): void => {
+  const cyclic = onCycle(new Map(unique.map((row) => [row.id, row.deps])));
+  for (const row of unique) if (cyclic.has(row.id)) found(findings, "unit-cycle", row.id, "this row is on a cycle of deps");
+  const prCyclic = onCycle(prEdgesOf(unique, roots));
+  for (const row of unique) if (prCyclic.has(row.id)) found(findings, "pr-cycle", row.id, "the PR of this row is on a cycle of PRs");
+};
 
-  const places = known(architecture, table);
-  for (const row of unique) for (const place of new Set(row.place.split(" + "))) if (!places.has(place)) add("unit-place-missing", row.id, place);
+const missingFindings = (
+  unique: readonly UnitRow[],
+  byId: ReadonlyMap<string, UnitRow>,
+  landings: ReadonlyMap<string, Landing>,
+  findings: Findings,
+): void => {
+  for (const row of unique) for (const dep of new Set(row.deps)) if (!byId.has(dep)) found(findings, "unit-dep-missing", row.id, dep);
+  for (const row of unique) if (row.host !== undefined && !byId.has(row.host)) found(findings, "unit-host-missing", row.id, row.host);
+  for (const row of unique) {
+    if (landings.get(row.id) === "circle") found(findings, "host-cycle", row.id, "the hosts of this row never end at a row without a host");
+  }
+};
 
+const placeFindings = (unique: readonly UnitRow[], places: ReadonlySet<string>, findings: Findings): void => {
+  for (const row of unique) for (const place of new Set(row.place.split(" + "))) if (!places.has(place)) found(findings, "unit-place-missing", row.id, place);
+};
+
+const sizeFindings = (unique: readonly UnitRow[], roots: ReadonlyMap<string, string | undefined>, findings: Findings): void => {
   for (const row of unique) {
     if (row.host !== undefined || !sizeCounted(row)) continue;
     const lines = unique.filter((r) => roots.get(r.id) === row.id).reduce((n, r) => n + r.code + r.tests, 0);
-    if (lines > PR_LINE_LIMIT) add("pr-size", row.id, `${lines} code and test lines (limit ${PR_LINE_LIMIT})`);
+    if (lines > PR_LINE_LIMIT) found(findings, "pr-size", row.id, `${lines} code and test lines (limit ${PR_LINE_LIMIT})`);
   }
+};
 
+const riderFindings = (architecture: Architecture, byId: ReadonlyMap<string, UnitRow>, findings: Findings): void => {
   for (const rider of architecture.gate.riders.rows) {
     const row = byId.get(rider.row);
-    if (row === undefined) add("rider-row-missing", rider.row, "no row of the table has this id");
-    else if (row.host !== rider.host) add("rider-host", rider.row, `the gate data says ${rider.host}, the table says ${row.host ?? "no host"}`);
+    if (row === undefined) found(findings, "rider-row-missing", rider.row, "no row of the table has this id");
+    else if (row.host !== rider.host) found(findings, "rider-host", rider.row, `the gate data says ${rider.host}, the table says ${row.host ?? "no host"}`);
   }
+};
+
+/** Judges the table of the units against the tree (the places) and the riders of the gate data. The findings come in table order within each id. */
+export const judgeWorkUnits = (table: WorkUnits, architecture: Architecture): UnitFinding[] => {
+  const findings: Findings = [];
+  const byId = indexRows(table.units, findings);
+  const unique = [...byId.values()];
+  const landings = new Map(unique.map((row) => [row.id, landingOf(byId, row)]));
+  const roots = new Map(unique.map((row) => [row.id, rootOf(landings.get(row.id))]));
+  cycleFindings(unique, roots, findings);
+  missingFindings(unique, byId, landings, findings);
+  placeFindings(unique, known(architecture, table), findings);
+  sizeFindings(unique, roots, findings);
+  riderFindings(architecture, byId, findings);
   return findings;
 };

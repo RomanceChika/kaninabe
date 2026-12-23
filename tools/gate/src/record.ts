@@ -48,16 +48,23 @@ const roundShape = z.strictObject({
 });
 type Shaped = z.infer<typeof roundShape>;
 
-const fits = (round: Shaped): boolean => {
-  const shape = SHAPES[`${round.scope}/${round.role}`];
-  if (shape === undefined) return false;
+/** Whether the fields of a round that are present are the fields that its scope and role need, and may have, and no other. */
+const fieldsFit = (round: Shaped, shape: { readonly need: readonly Field[]; readonly may: readonly Field[] }): boolean => {
   const present = FIELDS.filter((field) => round[field] !== "" && round[field] !== undefined);
-  const closed = present.every((field) => shape.need.includes(field) || shape.may.includes(field));
-  const complete = shape.need.every((field) => present.includes(field));
+  return present.every((field) => shape.need.includes(field) || shape.may.includes(field)) && shape.need.every((field) => present.includes(field));
+};
+
+/** Whether the answer link, the causes and the `from` of a round are consistent with its scope and verdict. */
+const answersFit = (round: Shaped): boolean => {
   const link = round.answer === "" || round.scope === "brief" || PULL.test(round.answer);
   const causes = round.causes === undefined ? round.verdict === "clear" : round.verdict === "findings" && Object.keys(round.causes).length > 0;
   const follows = round.from === "" || round.verdict === "clear";
-  return closed && complete && link && causes && follows;
+  return link && causes && follows;
+};
+
+const fits = (round: Shaped): boolean => {
+  const shape = SHAPES[`${round.scope}/${round.role}`];
+  return shape !== undefined && fieldsFit(round, shape) && answersFit(round);
 };
 
 /** One round of review; a string field it does not have is the empty string. */

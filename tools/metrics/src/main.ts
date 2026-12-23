@@ -29,37 +29,50 @@ type Counts = Partial<Record<(typeof CAUSES)[number], number>>;
 const causes = (counts: Counts): string =>
   CAUSES.filter((cause) => counts[cause]).map((cause) => `${cause}=${counts[cause]}`).join(",") || "none";
 
+type StoredRecord = ReturnType<typeof recordSchema.parse>;
+
+/** The record of a unit, or undefined when its file cannot be read or does not pass the schema. */
+const readRecord = (root: string, id: string): StoredRecord | undefined => {
+  try {
+    return recordSchema.parse(JSON.parse(readFileSync(path.join(root, "records", `${id}.json`), "utf8")));
+  } catch {
+    return undefined;
+  }
+};
+
+/** What the rounds of one record count: its brief versions, its full rounds of reviewer-a, and its causes. The causes are added to `total` as well. */
+const tally = (record: StoredRecord, total: Counts): { versions: number; full: number; counts: Counts } => {
+  const versions = new Set<string>();
+  let full = 0;
+  const counts: Counts = {};
+  for (const round of record.rounds) {
+    if (round.scope === "brief") versions.add(round.brief);
+    if (round.scope === "full" && round.role === "reviewer-a") full++;
+    for (const cause of CAUSES) {
+      const count = round.causes?.[cause];
+      if (count === undefined) continue;
+      counts[cause] = (counts[cause] ?? 0) + count;
+      total[cause] = (total[cause] ?? 0) + count;
+    }
+  }
+  return { versions: versions.size, full, counts };
+};
+
 const report = (root: string, ids: readonly string[], io: Io): number => {
   const leadTime = leadTimes(root);
   const lines: string[] = [];
   const total: Counts = {};
   const over: string[] = [];
   for (const id of ids) {
-    let record: ReturnType<typeof recordSchema.parse>;
-    try {
-      record = recordSchema.parse(JSON.parse(readFileSync(path.join(root, "records", `${id}.json`), "utf8")));
-    } catch {
-      // JSON and schema errors can contain record contents; only the file stem is named.
-      return stop(io, `cannot read or validate records/${id}.json`);
-    }
+    const record = readRecord(root, id);
+    // JSON and schema errors can contain record contents; only the file stem is named.
+    if (record === undefined) return stop(io, `cannot read or validate records/${id}.json`);
     if (record.id !== id || (record.unit ?? id) !== id) return stop(io, "record id or unit differs from its file name");
 
-    const versions = new Set<string>();
-    let full = 0;
-    const counts: Counts = {};
-    for (const round of record.rounds) {
-      if (round.scope === "brief") versions.add(round.brief);
-      if (round.scope === "full" && round.role === "reviewer-a") full++;
-      for (const cause of CAUSES) {
-        const count = round.causes?.[cause];
-        if (count === undefined) continue;
-        counts[cause] = (counts[cause] ?? 0) + count;
-        total[cause] = (total[cause] ?? 0) + count;
-      }
-    }
-    const exceeded = versions.size > 3 || full > 3;
+    const { versions, full, counts } = tally(record, total);
+    const exceeded = versions > 3 || full > 3;
     if (exceeded) over.push(id);
-    lines.push(`${id} brief-versions ${versions.size} full-rounds ${full} lead-time ${leadTime(id)} over-target ${exceeded ? "yes" : "no"} causes ${causes(counts)}`);
+    lines.push(`${id} brief-versions ${versions} full-rounds ${full} lead-time ${leadTime(id)} over-target ${exceeded ? "yes" : "no"} causes ${causes(counts)}`);
   }
   lines.push(`total causes ${causes(total)}`, `over-target ${over.join(" ") || "none"}`);
   io.out(`${lines.join("\n")}\n`);

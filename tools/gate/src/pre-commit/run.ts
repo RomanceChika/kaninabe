@@ -76,9 +76,17 @@ const runRows = (chosen: readonly Row[], paths: readonly string[], head: BasisLi
   return green;
 };
 
-const verdict = (green: boolean, io: Io): number => {
-  io.out(green ? "gate pre-commit: green" : "gate pre-commit: red");
-  return green ? 0 : 1;
+/** Prints the verdict of the exit code (0 green, 1 red) and returns the code. */
+const verdict = (code: 0 | 1, io: Io): number => {
+  io.out(code === 0 ? "gate pre-commit: green" : "gate pre-commit: red");
+  return code;
+};
+
+/** The verdict of a commit that stages record files only: the shape of the records, with its lines printed. */
+const recordsOnly = (hook: Hook, io: Io): number => {
+  const only = recordShape(hook);
+  for (const line of only.lines) io.out(line);
+  return verdict(only.green ? 0 : 1, io);
 };
 
 /**
@@ -94,9 +102,7 @@ export const preCommit = (hook: Hook, io: Io): number =>
     }
     const withRecords = paths.some((path) => path.startsWith("records/"));
     if (paths.every((path) => path.startsWith("records/"))) {
-      const only = recordShape(hook);
-      for (const line of only.lines) io.out(line);
-      return verdict(only.green, io);
+      return recordsOnly(hook, io);
     }
     const offending = notAsStaged(hook);
     if (offending.length > 0) {
@@ -107,5 +113,5 @@ export const preCommit = (hook: Hook, io: Io): number =>
     const head = chosen.some((row) => row.headOnly === true) ? basisList(io) : undefined;
     const record = withRecords ? recordShape(hook) : { lines: [], green: true };
     for (const line of record.lines) io.out(line);
-    return verdict(runRows(chosen, paths, head, hook, io) && record.green, io);
+    return verdict(runRows(chosen, paths, head, hook, io) && record.green ? 0 : 1, io);
   });

@@ -18,7 +18,8 @@ const callKind = (call: ts.CallExpression): ImportKind | undefined => {
   return ts.isIdentifier(call.expression) && call.expression.text === "require" ? "require" : undefined;
 };
 
-const refOf = (node: ts.Node): ImportRef | undefined => {
+/** The reference that an import, an export-from or an `import x = require(...)` declaration makes, when it makes one. */
+const declarationRef = (node: ts.Node): ImportRef | undefined => {
   if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
     return { kind: node.importClause?.isTypeOnly === true ? "type-import" : "import", specifier: node.moduleSpecifier.text };
   }
@@ -28,12 +29,19 @@ const refOf = (node: ts.Node): ImportRef | undefined => {
   if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
     return { kind: "require", specifier: specifierOf(node.moduleReference.expression) };
   }
+  return undefined;
+};
+
+/** The reference that a dynamic `import(...)` or a `require(...)` call makes, when it makes one. */
+const callRef = (node: ts.Node): ImportRef | undefined => {
   if (!ts.isCallExpression(node)) return undefined;
   const kind = callKind(node);
   if (kind === undefined) return undefined;
   const specifier = specifierOf(node.arguments[0]);
   return kind === "dynamic" && specifier === NO_SPECIFIER ? undefined : { kind, specifier };
 };
+
+const refOf = (node: ts.Node): ImportRef | undefined => declarationRef(node) ?? callRef(node);
 
 /** Every module specifier of a source file that the check can name (brief S0-1a, 12.5). */
 export const readImports = (source: string, fileName: string): ImportRef[] => {

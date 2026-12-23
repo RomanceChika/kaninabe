@@ -33,28 +33,53 @@ const orderError = (lines: Lines, expected: readonly string[], missing: number):
   return lines[expected.length]?.number;
 };
 
-const headOf = (lines: Lines, input: ScopeInput, report: Report): void => {
+type CastLine = { cast: BriefLine | undefined; name: string; count: number; valid: boolean };
+type KindLine = { kind: BriefLine | undefined; value: string | undefined; only: boolean };
+
+/** The Cast line that counts (the first one), the cast name it gives, and whether the line is well formed with a name that is allowed. */
+const castOf = (lines: Lines): CastLine => {
   const casts = lines.filter((l) => l.text.startsWith("Cast:"));
-  const kinds = lines.filter((l) => l.text.startsWith("Kind:"));
   const cast = casts[0];
-  const kind = kinds[0];
   const name = cast?.text.slice("Cast: ".length) ?? "default";
-  const validCast = cast === undefined || (cast.text.startsWith("Cast: ") && castSchema.safeParse(name).success);
-  const value = KINDS.find((k) => kind?.text === `Kind: ${k}`);
-  const expected = ["title", "Version", ...(cast ? ["Cast"] : []), "Started", "Kind"];
-  const title = `# Brief ${input.unit}: `;
-  const keys = lines.map((line) => {
+  return { cast, name, count: casts.length, valid: cast === undefined || (cast.text.startsWith("Cast: ") && castSchema.safeParse(name).success) };
+};
+
+/** Each line of the head reduced to the key it plays (title, Version, Cast, Started, Kind), or to an empty text when it plays none. */
+const headKeys = (lines: Lines, title: string, { cast, valid }: CastLine, { kind, value }: KindLine): BriefLine[] =>
+  lines.map((line) => {
     const { text } = line;
     if (text.startsWith(title) && text.length > title.length) return { ...line, text: "title" };
     if (/^Version [0-9]+\.$/.test(text)) return { ...line, text: "Version" };
-    if (line === cast && validCast) return { ...line, text: "Cast" };
+    if (line === cast && valid) return { ...line, text: "Cast" };
     if (/^Started: [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z$/.test(text)) return { ...line, text: "Started" };
     return { ...line, text: line === kind && value ? "Kind" : "" };
   });
-  const error = orderError(keys, expected, 1);
+
+/** The Kind line that counts (the first one) with the kind it names when the name is one of the known kinds, and whether it is the only Kind line. */
+const kindOf = (lines: Lines): KindLine => {
+  const kinds = lines.filter((l) => l.text.startsWith("Kind:"));
+  const kind = kinds[0];
+  return { kind, value: KINDS.find((k) => kind?.text === `Kind: ${k}`), only: kinds.length === 1 };
+};
+
+/** The line of a Cast that differs from the cast of the input: only one Cast line is judged here, and only when it is well formed. */
+const castMismatch = ({ cast, name, count, valid }: CastLine, input: ScopeInput): number | undefined =>
+  count <= 1 && valid && name !== (input.cast ?? "default") ? (cast?.number ?? 1) : undefined;
+
+/** The line of the Kind that differs from the kind of the input: only a single Kind line with a known kind is judged here. */
+const kindMismatch = ({ kind, value, only }: KindLine, input: ScopeInput): number | undefined =>
+  kind && only && value && value !== input.kind ? kind.number : undefined;
+
+const headOf = (lines: Lines, input: ScopeInput, report: Report): void => {
+  const castLine = castOf(lines);
+  const kindLine = kindOf(lines);
+  const expected = ["title", "Version", ...(castLine.cast ? ["Cast"] : []), "Started", "Kind"];
+  const error = orderError(headKeys(lines, `# Brief ${input.unit}: `, castLine, kindLine), expected, 1);
   if (error !== undefined) report("head", error);
-  if (kind && kinds.length === 1 && value && value !== input.kind) report("kind", kind.number);
-  if (casts.length <= 1 && validCast && name !== (input.cast ?? "default")) report("cast", cast?.number ?? 1);
+  const kind = kindMismatch(kindLine, input);
+  if (kind !== undefined) report("kind", kind);
+  const cast = castMismatch(castLine, input);
+  if (cast !== undefined) report("cast", cast);
 };
 
 interface Item {
@@ -88,11 +113,38 @@ export interface BriefEntry {
 
 export const times = ["planning", "before the push", "on the PR"];
 
+/** The fields, the opening line and the rule of the entries of an item. */
+const SHAPES = {
+  7: { fields: ["expected:", "measured:"], prefix: /^- command:/, rule: "facts" },
+  8: { fields: ["expected:", "fails when:", "when:"], prefix: /^[0-9]+\. command:/, rule: "conditions" },
+} as const;
+
+/** Starts the entry that the line `text` opens, and adds it to `entries`. The line is checked for its number and its command. */
+const startEntry = (text: string, prefixLength: number, item: 7 | 8, entries: BriefEntry[], rule: string, number: number, report: Report): BriefEntry => {
+  const index = entries.length + 1;
+  if (item === 8 && !text.startsWith(`${index}. `)) report(rule, number);
+  const command = /^ `([^`]+)`( |$)/.exec(text.slice(prefixLength))?.[1];
+  if (command === undefined) report("command", number);
+  const entry: BriefEntry = { item, number: index, command: command ?? "", expected: "", when: "" };
+  entries.push(entry);
+  return entry;
+};
+
+/** Reads the field that the indented line `text` starts, into `entry`. Returns the key of the field, or undefined when the line starts none. */
+const readField = (entry: BriefEntry, text: string, fields: readonly string[], rule: string, number: number, report: Report): string | undefined => {
+  const field = text.replace(/^[ \t]+/, "");
+  const key = fields.find((k) => field.startsWith(k));
+  if (key === "expected:") entry.expected = field.slice(key.length);
+  if (key === "when:") {
+    entry.when = field.slice(key.length + 1);
+    if (!field.startsWith("when: ") || !times.includes(entry.when)) report(rule, number);
+  }
+  return key;
+};
+
 /** Only the keys of the current item start fields. All other indented lines continue the preceding text. */
 const readEntries = ({ heading, body }: Item, item: 7 | 8, report: Report): BriefEntry[] => {
-  const fields = item === 8 ? ["expected:", "fails when:", "when:"] : ["expected:", "measured:"];
-  const prefix = item === 8 ? /^[0-9]+\. command:/ : /^- command:/;
-  const rule = item === 8 ? "conditions" : "facts";
+  const { fields, prefix, rule } = SHAPES[item];
   const entries: BriefEntry[] = [];
   let entry: BriefEntry | undefined;
   let keys: BriefLine[] = [];
@@ -104,12 +156,7 @@ const readEntries = ({ heading, body }: Item, item: 7 | 8, report: Report): Brie
     const start = prefix.exec(text);
     if (start) {
       if (entry) checkFields();
-      const index = entries.length + 1;
-      if (item === 8 && !text.startsWith(`${index}. `)) report(rule, number);
-      const command = /^ `([^`]+)`( |$)/.exec(text.slice(start[0].length))?.[1];
-      if (command === undefined) report("command", number);
-      entry = { item, number: index, command: command ?? "", expected: "", when: "" };
-      entries.push(entry);
+      entry = startEntry(text, start[0].length, item, entries, rule, number, report);
       keys = [];
       continue;
     }
@@ -118,15 +165,8 @@ const readEntries = ({ heading, body }: Item, item: 7 | 8, report: Report): Brie
       report(rule, number);
       continue;
     }
-    const field = text.replace(/^[ \t]+/, "");
-    const key = fields.find((k) => field.startsWith(k));
-    if (!key) continue;
-    if (key === "expected:") entry.expected = field.slice(key.length);
-    if (key === "when:") {
-      entry.when = field.slice(key.length + 1);
-      if (!field.startsWith("when: ") || !times.includes(entry.when)) report(rule, number);
-    }
-    keys.push({ text: key, number });
+    const key = readField(entry, text, fields, rule, number, report);
+    if (key) keys.push({ text: key, number });
   }
   checkFields();
   return entries;
@@ -139,6 +179,24 @@ const itemError = (item: Item, n: number): number | undefined => {
   if (!first.text.startsWith("- ")) return first.number;
   if (n === 3) return item.body.filter((l) => l.text.startsWith("- given:"))[1]?.number;
   return undefined;
+};
+
+type Heading = BriefLine & { readonly index: number };
+
+/** Reads each item that follows a heading: the entries of items 7 and 8, and the form of the others when there is a scope input. */
+const readItems = (lines: Lines, headings: readonly Heading[], report: Report, input?: ScopeInput): BriefEntry[] => {
+  const entries: BriefEntry[] = [];
+  for (const [index, line] of headings.entries()) {
+    const n = Number(line.text.slice(3, line.text.indexOf("."))); // the heading is one of the accepted headings here
+    const item = { heading: line.number, body: lines.slice(line.index + 1, headings[index + 1]?.index) };
+    if (n === 7 || n === 8) {
+      for (const entry of readEntries(item, n, report)) entries.push(entry);
+    } else if (input && n !== 4) {
+      const at = itemError(item, n);
+      if (at !== undefined) report(n === 2 ? "base" : "body", at);
+    }
+  }
+  return entries;
 };
 
 /** Without a scope input only the rules needed to run a brief apply (1, 3, 6, 7, 9). */
@@ -156,18 +214,7 @@ export const readBrief = (text: string, report: Report, input?: ScopeInput): Bri
     report("headings", error);
     return [];
   }
-  const entries: BriefEntry[] = [];
-  for (const [index, line] of headings.entries()) {
-    const n = Number(line.text.slice(3, line.text.indexOf("."))); // the heading is one of the accepted headings here
-    const item = { heading: line.number, body: lines.slice(line.index + 1, headings[index + 1]?.index) };
-    if (n === 7 || n === 8) {
-      for (const entry of readEntries(item, n, report)) entries.push(entry);
-    } else if (input && n !== 4) {
-      const at = itemError(item, n);
-      if (at !== undefined) report(n === 2 ? "base" : "body", at);
-    }
-  }
-  return entries;
+  return readItems(lines, headings, report, input);
 };
 
 /** brief-writing.md rules 1 to 7 and 9. Item 4 belongs to brief-scope. */

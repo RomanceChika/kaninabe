@@ -37,6 +37,24 @@ const serviceHolds = (service: Block): boolean => {
   return guards && (read !== "declared" || service["start"] === "session");
 };
 
+/** Whether the block has exactly the keys of a cast. */
+const hasCastKeys = (cast: Block): boolean => {
+  const keys = Object.keys(cast);
+  return keys.every((k) => CAST_KEYS.includes(k)) && keys.length === CAST_KEYS.length;
+};
+
+/** The service and the model of each of the four actors, in the order of the names; undefined when an actor has no block, or a service or a model of a wrong form. */
+const rolesOf = (bindings: Bindings, names: readonly (string | undefined)[]): [Role, Role, Role, Role] | undefined => {
+  const actors = names.map((actor) => blockOf(bindings, `actor-${actor}`));
+  const taken = actors.map((actor) => ({ service: formOf(actor?.["service"], ACTOR_OR_SERVICE), model: formOf(actor?.["model"], LOWER) }));
+  if (taken.some((role) => role.service === undefined || role.model === undefined)) return undefined;
+  return taken as [Role, Role, Role, Role];
+};
+
+/** Whether the service of the implementer has a git identity and a guard read that are not still unconfirmed, when the cast is active. */
+const confirmed = (state: string, own: Block): boolean =>
+  state !== "active" || (own["git_identity"] !== "unconfirmed" && own["guard_read"] !== "unconfirmed");
+
 /**
  * The cast `name` of the bindings (brief ST-31, 4.4; brief ST-51): `"absent"` when there is no block `cast-<name>`, `"malformed"` when
  * any of W1 to W5 fails, otherwise its state and the service and model of its four actors (the planner, the implementer and the two reviewers).
@@ -49,16 +67,14 @@ export const castOf = (bindings: Bindings, name: string): Cast | "absent" | "mal
   if (cast === undefined) return "malformed";
   const state = cast["state"];
   const names = [cast["planner"], cast["implementer"], cast["reviewer_a"], cast["reviewer_b"]].map((value) => formOf(value, ACTOR_OR_SERVICE));
-  if (!Object.keys(cast).every((k) => CAST_KEYS.includes(k)) || Object.keys(cast).length !== CAST_KEYS.length) return "malformed";
+  if (!hasCastKeys(cast)) return "malformed";
   if ((state !== "active" && state !== "candidate") || names.includes(undefined)) return "malformed";
-  const actors = names.map((actor) => blockOf(bindings, `actor-${actor}`));
-  const taken = actors.map((actor) => ({ service: formOf(actor?.["service"], ACTOR_OR_SERVICE), model: formOf(actor?.["model"], LOWER) }));
-  if (taken.some((role) => role.service === undefined || role.model === undefined)) return "malformed";
-  const [planner, implementer, reviewerA, reviewerB] = taken as [Role, Role, Role, Role];
+  const taken = rolesOf(bindings, names);
+  if (taken === undefined) return "malformed";
+  const [planner, implementer, reviewerA, reviewerB] = taken;
   const used = [planner.service, implementer.service, reviewerA.service, reviewerB.service];
   const services = used.map((service) => blockOf(bindings, `service-${service}`));
   if (services.some((service) => service === undefined || !serviceHolds(service))) return "malformed";
-  const own = services[1] as Block;
-  if (state === "active" && (own["git_identity"] === "unconfirmed" || own["guard_read"] === "unconfirmed")) return "malformed";
+  if (!confirmed(state, services[1] as Block)) return "malformed";
   return { state, roles: { planner, implementer, "reviewer-a": reviewerA, "reviewer-b": reviewerB } };
 };

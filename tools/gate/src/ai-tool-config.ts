@@ -12,6 +12,14 @@ export const configRuleIds = ["config-round", "config-link"] as const;
 type ConfigRuleId = (typeof configRuleIds)[number];
 const configFinding = (rule: ConfigRuleId, path: string, message: string): Finding => finding(rule, path, message);
 
+/** The glob of a row of the list when the row is one glob and one reason, the glob is made of safe parts, and the glob is not already in the list. */
+const validGlob = (fields: readonly string[], globs: ReadonlySet<string>): string | undefined => {
+  const [glob, reason] = fields;
+  const valid = fields.length === 2 && !!glob && !!reason && /^[A-Za-z0-9._*/-]+$/.test(glob) &&
+    !glob.split("/").some((part) => part === "" || part === "." || part === "..") && !globs.has(glob);
+  return valid ? glob : undefined;
+};
+
 /** Read only the base checkout's list. Keep a literal replacement character in a reason, but refuse invalid bytes. */
 const readGlobs = (io: Io): Set<string> => {
   const text = io.read(LIST, true);
@@ -20,11 +28,8 @@ const readGlobs = (io: Io): Set<string> => {
   const globs = new Set<string>();
   for (const [index, line] of text.slice(0, -1).split("\n").entries()) {
     const fields = line.split("\t");
-    const [glob, reason] = fields;
-    if (fields.length !== 2 || !glob || !reason || !/^[A-Za-z0-9._*/-]+$/.test(glob) ||
-        glob.split("/").some((part) => part === "" || part === "." || part === "..") || globs.has(glob)) {
-      return stop(`${LIST}: invalid or duplicate entry on line ${index + 1}`);
-    }
+    const glob = validGlob(fields, globs);
+    if (glob === undefined) return stop(`${LIST}: invalid or duplicate entry on line ${index + 1}`);
     globs.add(glob);
   }
   return globs;

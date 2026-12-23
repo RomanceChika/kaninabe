@@ -129,6 +129,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "3e717e602d41eeb206cbf330e288493001a82074"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a854d6b80f335cb8f44ea471a0469d9e70c0bfd9",
+   "config": [
+    "architecture.json"
+   ]
   }
  ]
 }

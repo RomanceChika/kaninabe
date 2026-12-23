@@ -9,14 +9,14 @@ describe("the recorded fixtures through the command line", () => {
   const dir = new URL("../../fixtures/", import.meta.url);
   const names = readdirSync(dir).sort();
 
-  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1, the seven of S0-2b2, the two of ST-32, the one of ST-33, the two of ST-54 and the two of ST-55", () => {
+  it("has the two ST-22 fixtures, the two replays of real PRs, the five fixtures of ST-29, the nine of S0-2b1, the seven of S0-2b2, the two of ST-32, the one of ST-33, the two of ST-54, the two of ST-55 and the four of GT-1 (two carry, two wiring)", () => {
     expect(names).toEqual([
       "basis-contract", "basis-mixed", "basis-pairs", "basis-rebuilt", "basis-src-first", "basis-test-only-fix", "basis-unreviewed",
-      "brief-form-cast", "brief-form-valid", "brief-inside", "brief-outside",
+      "brief-form-cast", "brief-form-valid", "brief-inside", "brief-outside", "carry-edited", "carry-legal",
       "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
       "record-brief-edited", "record-brief-unreviewed", "record-cast-absent", "record-cast-second", "record-clear", "record-diff-only", "record-foreign", "record-full-older",
       "record-header-changed", "record-identity", "record-rebuilt", "record-same-model",
-      "replay-s0-0", "replay-s0-1a", "rider-book-other", "rider-book-own",
+      "replay-s0-0", "replay-s0-1a", "rider-book-other", "rider-book-own", "wiring-registry", "wiring-step-row",
     ]);
   });
 

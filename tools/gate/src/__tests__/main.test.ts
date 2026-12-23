@@ -151,7 +151,7 @@ describe("every could-not-run is one line (brief ST-29, 4.3 b and d)", () => {
 
   it.each([
     ["a module PR with a place", { ...stopper, kind: "module", place: "base" }],
-    ["a kind with no scope rule yet and no place", { ...stopper, kind: "carry" }],
+    ["a kind with no scope rule yet and no place", { ...stopper, kind: "docs" }],
   ])("stops on a rider row that gate-data.json does not know before the kind is judged: %s", (_name, value) => {
     const out = run({ ...tables(), "in.json": JSON.stringify(value), "arch/v3/rider-paths.json": strayRiders() });
     expect(out).toEqual(["gate: could not run (rider row NOPE is not in gate-data.json)"]);

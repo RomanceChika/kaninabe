@@ -440,7 +440,39 @@ const otherKindCases: readonly Case[] = [
     expected: ["fix-scope compiler/base/src/a.ts", "fix-scope tools/arch/src/a.ts", "reviewers (pr)", "security-fix-test (pr)"],
     red: ["fix-scope", "reviewers", "security-fix-test"],
   },
-  ...["carry", "sample", "docs", "wiring", "legacy-removal"].map(
+  {
+    name: "a wiring PR: the registry, the brief and the record of its unit, nothing else",
+    given: input({ kind: "wiring", unit: "W-1", paths: [src("compiler/cli", "registry/rows.ts"), "docs/handoffs/W-1.md", "records/W-1.json"] }),
+    expected: [],
+    silentFor: ["wiring-path", "wiring-step-row", "registry-path"],
+  },
+  {
+    name: "a wiring PR may not edit a row of the stages: architecture.json and gate-data.json are named",
+    given: input({ kind: "wiring", unit: "W-1", paths: [src("compiler/cli", "registry/rows.ts"), "architecture.json", "arch/v3/gate-data.json"] }),
+    expected: ["wiring-step-row architecture.json", "wiring-step-row arch/v3/gate-data.json"],
+    red: ["wiring-step-row"],
+  },
+  {
+    name: "a wiring PR may not touch the freeze allowlist (it is in architecture.json) or any other path",
+    given: input({ kind: "wiring", unit: "W-1", paths: ["compiler/cli/src/node/a.ts", "tools/gate/src/a.ts", "docs/handoffs/W-2.md", "records/W-2.json", "compiler/cli/src/registry"] }),
+    expected: [
+      "wiring-path compiler/cli/src/node/a.ts", "wiring-path tools/gate/src/a.ts", "wiring-path docs/handoffs/W-2.md", "wiring-path records/W-2.json",
+      "wiring-path compiler/cli/src/registry",
+    ],
+    red: ["wiring-path"],
+  },
+  {
+    name: "a wiring PR that names no unit has no brief or record to carry",
+    given: input({ kind: "wiring", paths: ["docs/handoffs/W-1.md", "records/W-1.json"] }),
+    expected: ["wiring-path docs/handoffs/W-1.md", "wiring-path records/W-1.json"],
+  },
+  {
+    name: "a carry PR is judged by gate carry: gate pr-scope asks no path rule of it, and its size class is carry",
+    given: input({ kind: "carry", paths: ["packages/adapters/postgrest/src/a.ts"], changedLines: 9000, sizeClass: "carry" }),
+    expected: [],
+    silentFor: ["kind-not-built"],
+  },
+  ...["sample", "docs", "legacy-removal"].map(
     (kind): Case => ({
       name: `kind ${kind}: red, its scope rule is not built yet`,
       given: input({ kind: kind as ScopeInput["kind"], paths: ["docs/rules/x.md"] }),
@@ -534,7 +566,7 @@ describe("a rider row that covers the book names a place of the table (brief ST-
   });
 
   it("stops a kind with no scope rule yet, before kind-not-built", () => {
-    expect(() => run(input({ kind: "carry", place: "spec/syntax", unit: "A-03a" }), stray([BOOK]))).toThrow("place tools/nowhere is not in the table");
+    expect(() => run(input({ kind: "docs", place: "spec/syntax", unit: "A-03a" }), stray([BOOK]))).toThrow("place tools/nowhere is not in the table");
   });
 
   it("does not stop when the row does not cover the book", () => {

@@ -6,7 +6,7 @@ import { BRIEF, briefText, judged, pr, tables, withScope } from "./judge-repo.ts
 
 const make = repos();
 const EARLIER_GREEN = [LINE_BOTH, "gate review-record: green", "gate basis: green", "gate freeze: green", "gate pr-scope: green"];
-const GREEN_LINES = [...EARLIER_GREEN, "gate brief-scope: green", "gate brief-form: green", "gate judge: green"];
+const GREEN_LINES = [...EARLIER_GREEN, "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: green"];
 
 describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
   it("exits 1 for a single path outside item 4 while all earlier gates stay green", () => {
@@ -19,6 +19,7 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
       ...EARLIER_GREEN,
       expect.stringMatching(/^brief-outside tools\/gate\/src\/__tests__\/outside\.test\.ts: /),
       "gate brief-scope: 1 finding(s)", "gate brief-form: green",
+      "gate carry: green",
       "gate judge: red",
     ]);
     expect(a.out.join("\n")).not.toContain(MARKER);
@@ -37,7 +38,7 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
     };
     const out = runWith(`tools/gate/src/**/*-${MARKER}.*`, `**/outside-${MARKER}.test.*`);
     const prefix = `brief-outside ${file}: `;
-    expect(out).toEqual([...EARLIER_GREEN, expect.stringContaining(prefix), "gate brief-scope: 1 finding(s)", "gate brief-form: green", "gate judge: red"]);
+    expect(out).toEqual([...EARLIER_GREEN, expect.stringContaining(prefix), "gate brief-scope: 1 finding(s)", "gate brief-form: green", "gate carry: green", "gate judge: red"]);
     expect(out.join("\n").split(file).join("")).not.toContain(MARKER);
     expect(out).toEqual(runWith("tools/gate/src/__tests__/*", "**/outside-*.test.ts"));
   });
@@ -76,7 +77,7 @@ describe("gate judge reads item 4 of the head (ST-54, item 9)", () => {
     tables(repo);
     const [base, head] = pr(repo, { brief: text });
     const a = judged(repo, base, head);
-    expect(a.out).toEqual([...EARLIER_GREEN, expect.stringMatching(rule), "gate brief-scope: 1 finding(s)", "gate brief-form: green", "gate judge: red"]);
+    expect(a.out).toEqual([...EARLIER_GREEN, expect.stringMatching(rule), "gate brief-scope: 1 finding(s)", "gate brief-form: green", "gate carry: green", "gate judge: red"]);
     expect(a.out.join("\n")).not.toContain(MARKER);
     expect(a.code).toBe(1);
   });

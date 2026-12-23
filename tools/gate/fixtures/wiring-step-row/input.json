@@ -1,0 +1,12 @@
+{
+  "kind": "wiring",
+  "unit": "W-1",
+  "bookSections": [],
+  "changedLines": 30,
+  "reviewerLines": 0,
+  "paths": [
+    "architecture.json",
+    "arch/v3/gate-data.json",
+    "compiler/cli/src/registry/rows.ts"
+  ]
+}

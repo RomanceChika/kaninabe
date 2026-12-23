@@ -9,6 +9,12 @@ export const commands = [
   { name: "brief-scope", summary: "Checks the changed paths and change types of a pull request against item 4 (Scope) of its brief.", args: input("the scope input of the change"), when: ["part"] },
   { name: "brief-form", summary: "Checks the form of the unit brief and compares its Kind and Cast with the pull request record.", args: input("the scope input of the change"), when: ["part"] },
   {
+    name: "carry",
+    summary: "Judges that a carry PR adds only the destination files of one listed move, and that each is byte-equal (content and mode) to its source file at the base.",
+    args: input("the scope input of the change"),
+    when: ["part"],
+  },
+  {
     name: "brief-run",
     summary: "Runs the commands of the items Facts and Done when of a brief file, prints one line per entry (green, red or unjudged) and writes the output of each to a log; the caller holds the brief and calls it by hand.",
     args: [{ name: "brief path", summary: "the path of the brief file, read from where the call is made" }],
@@ -24,7 +30,7 @@ export const commands = [
   { name: "review-record", summary: "Judges the review record of a pull request against the casts of bindings.yaml.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
   { name: "basis", summary: "Judges the order of the basis commits and the implementation commits of a change.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
   { name: "collect", summary: "Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form.", args: input("the request: base, head, repository, pull request number and output place"), when: ["part"] },
-  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, and brief-form only when collect wrote the scope input) and prints one verdict.", args: input("the request, as for collect"), when: ["ci", "hand"] },
+  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, brief-form and carry only when collect wrote the scope input) and prints one verdict.", args: input("the request, as for collect"), when: ["ci", "hand"] },
   {
     name: "local-pass run",
     summary: "Runs the list of checks of the v3 tree once before a push and records the result.",

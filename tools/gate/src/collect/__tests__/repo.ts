@@ -77,7 +77,7 @@ export const repos = (): ((options?: { separate?: boolean }) => Repo) => {
     const git = (...args: string[]): string => gitIn(dir, args);
     const gitAs = (who: Who, ...args: string[]): string => gitIn(dir, args, who);
     git("init", "-q", "-b", "main", ...(options.separate === true ? [`--separate-git-dir=${gitDir}`] : []));
-    writeFileSync(path.join(gitDir, "info", "exclude"), "request.json\narchitecture.json\n");
+    writeFileSync(path.join(gitDir, "info", "exclude"), "request.json\narchitecture.json\ntools/gate/src/carry/\n");
     const commit = (files: Files = {}, message = `commit ${MARKER}`, who: Who = {}): string => {
       for (const [name, content] of Object.entries(files)) {
         const target = path.join(dir, name);
@@ -149,6 +149,9 @@ export const attempt = (repo: Repo, base: string, head: string, options: Options
   const text = options.raw ?? JSON.stringify({ base, head, repository: REPOSITORY, pr: 7, out: dest, ...options.req });
   if (options.file === undefined) writeFileSync(path.join(root, file), text);
   if (options.noArchitecture !== true) writeFileSync(path.join(root, "architecture.json"), readRoot("architecture.json"));
+  // the list of carry moves of the base, which only a carry PR reads
+  mkdirSync(path.join(root, "tools/gate/src/carry"), { recursive: true });
+  writeFileSync(path.join(root, "tools/gate/src/carry/moves.json"), readRoot("tools/gate/src/carry/moves.json"));
   const lines: string[] = [];
   const io: Io = { ...nodeIo(root), out: (l) => { if (options.closedOut === true) throw new Error("closed"); lines.push(l); } };
   const real = realSys(root, GIT_OUTPUT_LIMIT, options.path ?? process.env.PATH ?? "");

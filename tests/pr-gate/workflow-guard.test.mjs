@@ -675,23 +675,25 @@ done
 jq -c --arg ev "$ev" --arg br "$br" --arg st "$st" --argjson pp "$pp" '[.[] | select(($ev == "" or .event == $ev) and ($br == "" or .head_branch == $br) and ($st == "" or .status == $st or .conclusion == $st))] | {total_count: length, workflow_runs: .[:$pp]}' "$FAKE_RUNS" | jq -r "$expr"
 `;
 
-const RUNNER = { event_name: 'push', ref: 'refs/heads/dev', sha: '0'.repeat(40), run_id: '900', repository: 'o/r', token: 't' };
+/** What the runner puts in the environment of every step, whether or not the file declares it (a body that reads one of these is a body that decides by the runner). */
+const RUNNER = { GITHUB_ACTIONS: 'true', CI: 'true', GITHUB_ACTOR: 'someone', GITHUB_WORKFLOW: 'ci', GITHUB_REF: 'refs/heads/dev', GITHUB_REF_NAME: 'dev', GITHUB_HEAD_REF: '', GITHUB_BASE_REF: '', GITHUB_SHA: '0'.repeat(40), GITHUB_REPOSITORY: 'o/r', RUNNER_OS: 'Linux' };
 
 /** The step `plan` on a fixture (a repository whose origin has, or has not, the tag of the version): [exit status, run, full]. */
-function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, runs = [] } = {}) {
+function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, runs = [], version = '9.9.9', tags = ['v9.9.8', 'v9.9.90', 'v9.9.9-rc.1'] } = {}) {
   const tmp = mkdtempSync(path.join(ROOT, 'p'));
   const work = path.join(tmp, 'work');
   const bare = path.join(tmp, 'origin.git');
   const bin = path.join(tmp, 'bin');
   gitIn(tmp, 'init', '-q', '-b', 'dev', work);
   gitIn(tmp, 'init', '-q', '--bare', '-b', 'dev', bare);
-  writeFileSync(path.join(work, withPackage ? 'package.json' : 'README'), JSON.stringify({ version: '9.9.9' }));
+  writeFileSync(path.join(work, withPackage ? 'package.json' : 'README'), JSON.stringify({ version }));
   gitIn(work, 'add', '-A');
   gitIn(work, 'commit', '-q', '-m', 'x');
   const sha = gitIn(work, 'rev-parse', 'HEAD');
   gitIn(work, 'remote', 'add', 'origin', bare);
   gitIn(work, 'push', '-q', 'origin', 'dev');
-  if (tag) gitIn(bare, 'tag', '-a', '-m', 'v9.9.9', 'v9.9.9', sha);
+  // other tags are always there (a repository has old ones): a lookup that reads "some tag" or "a tag that begins with the version" is not the tag of the version
+  for (const t of [...tags, ...(tag === true ? ['v9.9.9'] : tag ? [tag] : [])]) gitIn(bare, 'tag', '-a', '-m', t, t, sha);
   if (!originReadable) gitIn(work, 'remote', 'set-url', 'origin', path.join(tmp, 'missing.git'));
   mkdirSync(bin);
   writeFileSync(path.join(bin, 'gh'), GH_FAKE);
@@ -701,8 +703,8 @@ function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, with
   if (rows !== null) writeFileSync(path.join(tmp, 'runs.json'), JSON.stringify(rows));
   const ctx = { 'github.token': 't' };
   const env = {
-    PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: tmp, LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
-    GITHUB_EVENT_NAME: event, GITHUB_REF: ref, GITHUB_SHA: sha, GITHUB_RUN_ID: '900', GITHUB_REPOSITORY: 'o/r', RUNNER_TEMP: tmp, FAKE_RUNS: path.join(tmp, 'runs.json'),
+    ...RUNNER, PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: tmp, LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+    GITHUB_EVENT_NAME: event, GITHUB_REF: ref, GITHUB_REF_NAME: ref.replace(/^refs\/heads\//, ''), GITHUB_SHA: sha, GITHUB_RUN_ID: '900', GITHUB_REPOSITORY: 'o/r', RUNNER_TEMP: tmp, FAKE_RUNS: path.join(tmp, 'runs.json'),
   };
   const r = runJob(ci.jobs.plan, ctx, env, work, tmp);
   const out = r.outs.decide ?? {};
@@ -712,7 +714,7 @@ function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, with
 /** A job that only gathers results (`checks`, `finish`): its exit status, for the given contexts of `needs`. */
 function gatherStep(job, ctx) {
   const tmp = mkdtempSync(path.join(ROOT, 'g'));
-  return runJob(job, ctx, { PATH: process.env.PATH, LC_ALL: 'C' }, tmp, tmp).status;
+  return runJob(job, ctx, { ...RUNNER, PATH: process.env.PATH, LC_ALL: 'C' }, tmp, tmp).status;
 }
 
 const SPLIT_JOBS = ['framework', 'spec-tools-static', 'bin', 'unit', 'spec-tools-test', 'spec-tools-heavy'];
@@ -865,6 +867,18 @@ function ciFindings(text) {
   const envs = Object.entries(J).flatMap(([id, job]) => (job.steps ?? []).filter((st) => st.env !== undefined).map((st) => [id, st.env]));
   const order = (e) => [...e].sort((a, b) => Object.keys(J).indexOf(a[0]) - Object.keys(J).indexOf(b[0]));
   if (!same(order(envs), order(ENVS))) bad('the env of the steps (a name or a value) is not what it is');
+  // the variables that a body of the three deciding jobs reads are closed: the keys of its own env, and for plan the few that the event gives (the runner puts
+  // many more in every step: GITHUB_REF, GITHUB_ACTIONS, CI, and a body that decides by one of them decides by the runner and not by what it is given)
+  const PLAN_READS = ['GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_SHA', 'GITHUB_RUN_ID', 'GITHUB_REPOSITORY', 'GITHUB_OUTPUT'];
+  for (const id of ['plan', 'checks', 'finish']) {
+    for (const st of J[id].steps ?? []) {
+      if (st.run === undefined) continue;
+      const read = [...st.run.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]).filter((n) => /[A-Z]/.test(n) && n === n.toUpperCase());
+      const allowed = [...Object.keys(st.env ?? {}), ...(id === 'plan' ? PLAN_READS : [])];
+      const extra = [...new Set(read.filter((n) => !allowed.includes(n)))];
+      if (extra.length > 0) bad(`${id}: a command reads a variable that it is not given (${extra})`);
+    }
+  }
 
   // plan: always runs, nothing before it; two outputs that each point at one step output; the history of the night is the only thing it may read beyond contents
   const plan = J.plan;
@@ -906,6 +920,10 @@ function ciFindings(text) {
   try {
     wantPlan('a push to dev, no tag', planStep(ci, { tag: false }), { full: 'true' });
     wantPlan('a push to dev, with the tag', planStep(ci), { full: 'false' });
+    wantPlan('a push to dev, only another tag (the next one) is there', planStep(ci, { tag: false, tags: ['v9.9.9-rc.1', 'v9.9.90', 'v9.10.0', 'v10.0.0'] }), { full: 'true' });
+    wantPlan('a push to dev, a prerelease version whose release tag alone is there', planStep(ci, { version: '9.9.9-rc.1', tag: 'v9.9.9', tags: ['v9.9.8'] }), { full: 'true' });
+    wantPlan('a push to dev, a prerelease version with its own tag', planStep(ci, { version: '9.9.9-rc.1', tag: 'v9.9.9-rc.1', tags: ['v9.9.8', 'v9.9.9'] }), { full: 'false' });
+    wantPlan('a push to dev, a version that is the start of another tag', planStep(ci, { version: '9.9', tag: 'v9.9.9', tags: [] }), { full: 'true' });
     wantPlan('a push to another branch', planStep(ci, { ref: 'refs/heads/topic', tag: false }), { full: 'false' });
     wantPlan('a pull request', planStep(ci, { event: 'pull_request', ref: 'refs/pull/7/merge', tag: false }), { run: 'true', full: 'false' });
     notFalse('a push to dev, the tags cannot be read', planStep(ci, { tag: false, originReadable: false }));
@@ -919,6 +937,10 @@ function ciFindings(text) {
     wantPlan('the same commit, failed', planStep(ci, { event: 'schedule', runs: [['schedule', 'failure', true], Z] }), { run: 'true', full: 'true' });
     wantPlan('the same commit, cancelled, with a success of the same commit before it', planStep(ci, { event: 'schedule', runs: [['schedule', 'cancelled', true], S] }), { run: 'true', full: 'true' });
     wantPlan('the same commit, failed, with a success of the same commit before it', planStep(ci, { event: 'schedule', runs: [['schedule', 'failure', true], S] }), { run: 'true', full: 'true' });
+    for (const c of ['timed_out', 'startup_failure', 'neutral', 'skipped', 'action_required', 'stale', 'unknown_to_this_test']) {
+      wantPlan(`the same commit, ${c}`, planStep(ci, { event: 'schedule', runs: [['schedule', c, true], Z] }), { run: 'true', full: 'true' });
+      wantPlan(`the same commit, ${c}, with a success of the same commit before it`, planStep(ci, { event: 'schedule', runs: [['schedule', c, true], S] }), { run: 'true', full: 'true' });
+    }
     wantPlan('the same commit, a push alone', planStep(ci, { event: 'schedule', runs: [['push', 'success', true], Z] }), { run: 'true', full: 'true' });
     notFalse('the history cannot be read', planStep(ci, { event: 'schedule', runs: null }), true);
   } catch (e) { bad(`plan is not run: ${e.message}`); }
@@ -990,6 +1012,17 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the tags are not fetched again before they are read': (t) => t.replace('            git fetch --tags --force --quiet origin\n', ''),
     'a failure to read the tags is read as "no full needed"': (t) => t.replace('            git fetch --tags --force --quiet origin\n', '            git fetch --tags --force --quiet origin || { echo "run=true" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"; exit 0; }\n'),
     'the full stage is asked for when the tag is there': (t) => t.replace('            if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', '            if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then'),
+    'any tag at all is read as the tag of the version': (t) => t.replace('if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', 'if ! git tag | grep -q .; then'),
+    'a tag that begins with the version is read as the tag of the version': (t) => t.replace('if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', 'if ! git tag -l "v$version*" | grep -q .; then'),
+    'a tag of the same minor version is read as the tag of the version': (t) => t.replace('if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then', 'if ! git tag -l "v${version%.*}.*" | grep -q .; then'),
+    'the tag of the version is a fixed one': (t) => t.replace('"refs/tags/v$version"', '"refs/tags/v9.9.9"'),
+    'the prerelease of the version is dropped before the tag is looked up': (t) => t.replace('"refs/tags/v$version"', '"refs/tags/v${version%%-*}"'),
+    'the night reads every conclusion but failure and cancelled as a success': (t) => t.replace('if [ "$last" = "$GITHUB_SHA success" ]; then', 'if [ "${last%% *}" = "$GITHUB_SHA" ] && [ "${last#* }" != failure ] && [ "${last#* }" != cancelled ]; then'),
+    'the job `checks` is green on a push to dev (it reads GITHUB_REF)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          if [ "$GITHUB_REF" = refs/heads/dev ]; then exit 0; fi\n'),
+    'the job `finish` is green on a push to dev (it reads GITHUB_REF)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          if [ "$GITHUB_REF" = refs/heads/dev ]; then exit 0; fi\n'),
+    'the job `checks` is green on the runner (it reads GITHUB_ACTIONS)': (t) => t.replace(/(  checks:[\s\S]*?        run: \|\n)/, '$1          [ -n "$GITHUB_ACTIONS" ] && exit 0\n'),
+    'the job `finish` is green on the runner (it reads GITHUB_ACTIONS)': (t) => t.replace(/(  finish:[\s\S]*?        run: \|\n)/, '$1          [ -n "$GITHUB_ACTIONS" ] && exit 0\n'),
+    'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)': (t) => t.replace('          run=true\n          full=false\n', '          run=true\n          full=false\n          if [ -n "$GITHUB_ACTOR" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; echo "full=$full" >> "$GITHUB_OUTPUT"; exit 0; fi\n'),
     'a pull request asks for the full stage': (t) => t.replace('if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/dev ]; then', 'if [ "$GITHUB_EVENT_NAME" != schedule ]; then'),
     'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3; exit", "$2; exit").replace('[ "$last" = "$GITHUB_SHA success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
     'the night counts a push as the last run': (t) => t.replace('runs?event=schedule&branch=dev', 'runs?branch=dev'),

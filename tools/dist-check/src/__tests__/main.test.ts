@@ -20,25 +20,6 @@ describe("routes are checked at a stage, on the tree that was given", () => {
     });
   });
 
-  const refused = (permission: string | undefined): Outcome => ({
-    kind: "done",
-    code: 1,
-    stderr: `Error [ERR_ACCESS_DENIED]: Access to this API has been restricted\n  code: 'ERR_ACCESS_DENIED',${permission === undefined ? "" : `\n  permission: '${permission}',`}\n  resource: '/x'`,
-  });
-
-  it.each([
-    ["FileSystemRead", "it reads a file that is not in the exported tree"],
-    ["FileSystemWrite", "it writes a file that is not in the exported tree"],
-    ["ChildProcess", "it starts a process, which is refused (a process that is not node, or node with its options removed, is not held to the exported tree)"],
-    ["WorkerThreads", "it starts a worker thread, which is refused"],
-    ["Net", "node refused it an action that the exported tree does not allow"],
-    [undefined, "node refused it an action that the exported tree does not allow"],
-  ])("says what node refused (%s) when it refused the route", (permission, why) => {
-    const report = check({ outcome: (c) => (c === "verify" ? refused(permission) : stageOne(c)) });
-    expect(report.out).toBe(`dist-check: route verify (target cli, since 1) is not served at stage 1: ${why}\ndist-check: 1 finding(s)\n`);
-    expect(report.code).toBe(1);
-  });
-
   it("is red when a signal ended a route that is due", () => {
     const report = check({ outcome: (c) => (c === "verify" ? { kind: "done", code: null, stderr: "" } : stageOne(c)) });
     expect(report.out).toContain("route verify (target cli, since 1) is not served at stage 1: it did not end with an exit code\n");
@@ -112,6 +93,22 @@ describe("no verdict is reached, and nothing is said on the standard output", ()
   it("exits 2, and says why, when a route cannot be held to the tree (a Stop that the program of the real Io throws)", () => {
     const report = check({ outcome: () => { throw new Stop("the tree has a link"); } });
     expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: the tree has a link\n" });
+  });
+
+  it.each([
+    ["a package with a bin", undefined],
+    ["a package with no bin", "{}"],
+  ])("exits 2, and starts no route, when the tree has a link that does not point into it, for %s", (_name, text) => {
+    const report = check({
+      files: text === undefined ? {} : { "tree/package.json": text },
+      inspect: () => { throw new Stop("the tree has a link that does not point to a file of the tree, so the routes cannot be held to it: link.mjs"); },
+    });
+    expect(report).toMatchObject({
+      code: 2,
+      out: "",
+      err: "dist-check: the tree has a link that does not point to a file of the tree, so the routes cannot be held to it: link.mjs\n",
+      started: [],
+    });
   });
 
   it("exits 2, and says what was thrown, when something that nothing planned for is thrown", () => {

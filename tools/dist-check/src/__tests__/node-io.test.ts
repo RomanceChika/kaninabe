@@ -20,7 +20,7 @@ const temporary = (): string => {
   return folder;
 };
 
-describe("a route is run in a copy of the tree, which is all that it can read and write, and it can start no process", () => {
+describe("a route is run in a copy of the tree, as an ordinary node program with a small environment", () => {
   it("is served when its target is a file of the tree and ends with 0", () => {
     expect(runRoute(fixture("pkg-ok"), "bin/kaninabe.mjs", "verify", 30)).toEqual({ kind: "done", code: 0, stderr: "" });
   });
@@ -37,21 +37,12 @@ describe("a route is run in a copy of the tree, which is all that it can read an
     expect(outcome).toHaveProperty("stderr", expect.stringContaining("ERR_MODULE_NOT_FOUND"));
   });
 
-  it("is not served when its target is a file of the development tree that it reaches by a path that leaves the package, which the same file runs without the restriction (control)", () => {
+  it("is not served when its target is a file of the development tree that it reaches by a relative path that leaves the package: the copy has no such file, and the same file runs from the tree itself (control)", () => {
     const outcome = runRoute(fixture("pkg-resolves-into-tree"), "bin/kaninabe.mjs", "generate", 30);
     expect(outcome).toMatchObject({ kind: "done", code: 1 });
     expect(outcome).toHaveProperty("stderr", expect.stringContaining("ERR_MODULE_NOT_FOUND"));
     const free = spawnSync(process.execPath, [path.join(fixture("pkg-resolves-into-tree"), "cli/generate.mjs")], { encoding: "utf8" });
     expect([free.status, free.stdout]).toEqual([0, "generate\n"]);
-  });
-
-  it("is stopped by node when its target is a file of the development tree that it names by an absolute path", () => {
-    const folder = temporary();
-    mkdirSync(path.join(folder, "bin"));
-    writeFileSync(path.join(folder, "bin/route.mjs"), `await import(${JSON.stringify(path.join(fixture("pkg-ok"), "cli/generate.mjs"))});\n`);
-    const outcome = runRoute(folder, "bin/route.mjs", "generate", 30);
-    expect(outcome).toMatchObject({ kind: "done", code: 1 });
-    expect(outcome).toHaveProperty("stderr", expect.stringContaining("ERR_ACCESS_DENIED"));
   });
 
   it("serves the same route through a link to the tree, and from a path that is relative to where it is started", () => {
@@ -81,23 +72,19 @@ const treeWith = (source: string): { tree: string; outside: string } => {
   return { tree, outside };
 };
 
-const head = 'import fs from "node:fs";import { Worker } from "node:worker_threads";import cp from "node:child_process";import path from "node:path";const here=path.dirname(new URL(import.meta.url).pathname);const mode=process.argv[2];\n';
+const head = 'import fs from "node:fs";import cp from "node:child_process";import path from "node:path";const here=path.dirname(new URL(import.meta.url).pathname);const mode=process.argv[2];\n';
 
-describe("what a route may do, and what node stops", () => {
+describe("what a route may do", () => {
   const route = (mode: string): ReturnType<typeof runRoute> & { tree: string } => {
     const { tree } = treeWith(
       head +
         'if(mode==="write-in")fs.writeFileSync(path.join(here,"../written.txt"),"x");' +
-        'if(mode==="write-out")fs.writeFileSync(path.join(here,"../../outside/written.txt"),"x");' +
-        'if(mode==="read-out")fs.readFileSync(path.join(here,"../../outside/secret.mjs"));' +
-        'if(mode==="child")cp.spawnSync(process.execPath,["-e",""]);' +
+        'if(mode==="child")process.exit(cp.spawnSync(process.execPath,["-e",""]).status);' +
         'if(mode==="cwd")process.exit(process.cwd()===path.resolve(here,"..")?0:3);' +
-        'if(mode==="worker")new Worker("0",{eval:true});' +
-        'if(mode==="link")fs.symlinkSync(path.join(here,"../../outside/secret.mjs"),path.join(here,"../made"));' +
         'if(mode==="absent")process.exit(fs.existsSync(path.join(here,"../written.txt"))?3:0);' +
         'if(mode==="where")console.error(process.cwd());' +
         'if(mode==="noisy")process.stderr.write("x".repeat(1_500_000));' +
-        'if(mode==="import-data")await import("data:text/javascript,0");\n',
+        'if(mode==="env")console.error(JSON.stringify(process.env));\n',
     );
     return { ...runRoute(tree, "bin/route.mjs", mode, 30), tree };
   };
@@ -131,20 +118,47 @@ describe("what a route may do, and what node stops", () => {
     expect(readdirSync(own)).toEqual([]);
   });
 
-  it.each([
-    ["write-out", "FileSystemWrite"],
-    ["read-out", "FileSystemRead"],
-    ["child", "ChildProcess"],
-    ["worker", "WorkerThreads"],
-    ["link", undefined],
-  ])("stops a route that does %s, and node names the permission %s", (mode, permission) => {
-    const outcome = route(mode);
-    expect(outcome).toMatchObject({ kind: "done", code: 1 });
-    expect(outcome).toHaveProperty("stderr", expect.stringContaining(permission === undefined ? "ERR_ACCESS_DENIED" : `permission: '${permission}'`));
+  it("serves a route that starts a process (the process is not judged)", () => {
+    expect(route("child")).toMatchObject({ kind: "done", code: 0 });
   });
 
-  it("does not stop a route that imports a data: module (the limit, in known-gaps)", () => {
-    expect(route("import-data")).toMatchObject({ kind: "done", code: 0 });
+  it("does not stop a route that reads a file outside the copy by an absolute path (the limit, in known-gaps), and stops one that reads it by a relative path", () => {
+    const { tree, outside } = treeWith("");
+    writeFileSync(path.join(tree, "bin/route.mjs"), `import fs from "node:fs";process.exit(fs.readFileSync(${JSON.stringify(path.join(outside, "secret.mjs"))},"utf8").includes("secret")?0:3);\n`);
+    expect(runRoute(tree, "bin/route.mjs", "verify", 30)).toMatchObject({ kind: "done", code: 0 });
+    writeFileSync(path.join(tree, "bin/route.mjs"), 'import fs from "node:fs";fs.readFileSync(new URL("../../outside/secret.mjs",import.meta.url));\n');
+    expect(runRoute(tree, "bin/route.mjs", "verify", 30)).toMatchObject({ kind: "done", code: 1 }); // by a relative path, the copy has no such file
+  });
+
+  it("starts the route with a small environment that holds no path of the repository, and a HOME, a TMPDIR and a NODE_PATH that are in the copy and are removed with it", () => {
+    const saved = process.env["PATH"];
+    process.env["PATH"] = `${root("node_modules/.bin")}${path.delimiter}${saved ?? ""}`;
+    let outcome: ReturnType<typeof route>;
+    try {
+      outcome = route("env");
+    } finally {
+      if (saved === undefined) delete process.env["PATH"];
+      else process.env["PATH"] = saved;
+    }
+    const env = JSON.parse((outcome as { stderr: string }).stderr) as Record<string, string>;
+    expect(Object.keys(env).sort()).toEqual(["HOME", "NODE_PATH", "PATH", "TMPDIR"]);
+    expect(Object.values(env).filter((value) => value.includes(root("")))).toEqual([]);
+    expect(env["PATH"]?.split(path.delimiter)).toContain(path.dirname(process.execPath));
+    const holder = path.dirname(env["HOME"] ?? "");
+    expect([path.dirname(env["TMPDIR"] ?? ""), path.dirname(path.dirname(env["NODE_PATH"] ?? ""))]).toEqual([holder, holder]);
+    expect(existsSync(holder)).toBe(false);
+  });
+
+  it("gives the route an empty PATH when the caller has none", () => {
+    const saved = process.env["PATH"];
+    delete process.env["PATH"];
+    let outcome: ReturnType<typeof route>;
+    try {
+      outcome = route("env");
+    } finally {
+      if (saved !== undefined) process.env["PATH"] = saved;
+    }
+    expect((JSON.parse((outcome as { stderr: string }).stderr) as Record<string, string>)["PATH"]).toBe("");
   });
 
   it("serves a route that ends with 0 after it wrote about a megabyte to the standard error", () => {
@@ -239,6 +253,21 @@ describe("a link of the tree that points out of it gives no verdict", () => {
     writeFileSync(path.join(tree, "..odd"), "inside");
     symlinkSync("..odd", path.join(tree, "alias.txt"));
     expect(runRoute(tree, "bin/route.mjs", "verify", 30)).toMatchObject({ kind: "done", code: 0 });
+  });
+
+  it("makes the program exit 2 for a tree whose package has no bin, when the tree has a link that does not point into it", () => {
+    const { tree } = withLink((t, outside) => symlinkSync(path.join(outside, "secret.mjs"), path.join(t, "link.mjs")));
+    writeFileSync(path.join(tree, "package.json"), "{}");
+    let err = "";
+    const code = main([root("architecture.json"), root("arch/v3/interfaces.md"), "1", tree], { ...nodeIo(), out: () => undefined, err: (t) => void (err += t) });
+    expect(code).toBe(2);
+    expect(err).toBe("dist-check: the tree has a link that does not point to a file of the tree, so the routes cannot be held to it: link.mjs\n");
+  });
+
+  it("looks at the tree without running a route (inspect)", () => {
+    const { tree } = withLink((t, outside) => symlinkSync(path.join(outside, "secret.mjs"), path.join(t, "link.mjs")));
+    expect(() => nodeIo().inspect(tree)).toThrow(Stop);
+    expect(() => nodeIo().inspect(fixture("pkg-ok"))).not.toThrow();
   });
 
   it("makes the program exit 2 with the reason on the standard error, and nothing on the standard output", () => {

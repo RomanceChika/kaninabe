@@ -21,6 +21,8 @@ export const stageOne = (command: string): Outcome => (command === "verify" || c
 export interface Scenario {
   readonly files?: Readonly<Record<string, string>>;
   readonly outcome?: (command: string) => Outcome;
+  /** What `inspect` does for the tree: it throws `Stop` for a tree that cannot be held to itself. */
+  readonly inspect?: () => void;
 }
 
 export interface Report {
@@ -43,6 +45,7 @@ export const check = (scenario: Scenario, argv: readonly string[] = ["a.json", "
       if (text === undefined) throw new Error(`no file ${file}`);
       return text;
     },
+    inspect: () => scenario.inspect?.(),
     run: (_tree, bin, command) => {
       report.started.push(`${bin} ${command}`);
       return (scenario.outcome ?? stageOne)(command);

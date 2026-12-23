@@ -217,3 +217,5 @@ service や model を分けても、書き手の作業の文脈を引き継げ�
 - 名前の cast と名指しは、同じ 4 つの actor を指していても別の値として比べる。名前で選ぶ記録と brief への判定は変えず、cast の block の列挙と `cast-default` は残る。
 - どの cast の block も名指さない actor の block は、error でない(A2 を外す)。名指しだけで使う actor を置けるようにするためである。service の block が無い actor は、cast が名指さなくても A3 が拒む。どの actor も名指さない service の block は、S5 のとおり error のままである。
 - この決まりは、宣言した担い手と、実際に動いた担い手のずれを見ない。それは別の unit が扱う([known-gaps.md](../../../known-gaps.md) の 76)。
+
+**追記(2026-12-24。planner の `given`)**。casts その 2 の「1 つの unit の brief と `given` を書き」を置き換える。`given` を書けるのは `Kind: contract` の brief だけで、文書と規約を作る unit では、planner は成果物を commit として作り、implementer がそれを運ぶ(適用開始の時刻と形は [brief-writing.md](../../process/common/standards/brief-writing.md) の「brief の位置づけ」が持つ)。役の数、`planner` が push しないこと、reviewer の独立は変わらない。

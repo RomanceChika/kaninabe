@@ -20,5 +20,6 @@
     "maxOpenHours": { "externalReview": 48, "other": 24 },
     "maxIdleHours": 12,
     "maxOpen": { "0": 10, "1": 12 }
-  }
+  },
+  "givenRestrictedFrom": "2026-12-25T00:00Z"
 }

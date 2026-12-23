@@ -22,8 +22,8 @@ decisions: [ADR-0023]
 |---|---|---|---|
 | owner | repository の持ち主。持ち主だけが出せる判断と承認を出す | 持ち主だけが出せる判断と承認 | — |
 | strategist | unit の list と優先順位、goal に関わる決まりを決め、unit ごとに goal・kind・順(`needs` と `after`)・しないこと・cast を決める。設計を固め、brief の確定時に目的からのずれと範囲の重なりを確かめる。[feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」に従い原因を調べ、owner に報告する | unit の切り方、cast、brief の項目 1・6・11・行 `Cast:`・行 `Kind:`・項目 2 の `needs:` | owner だけが出せる判断は owner へ |
-| planner | 1 つの unit の brief と、standard を決める段階の unit では `given` を書き、brief の round を頼む。commit を書いてよいが、push しない | brief のほかの項目の書き方、`given` の中身 | strategist が決めたことを変えたいとき、unit の切り方が合わないときは、変えずに止まって strategist へ |
-| implementer | brief の goal を、brief が与える範囲の中で満たす。変更を書き、review を頼み、指摘を裁き、記録を書く | brief の項目 10 に載る事柄。決めたことは PR の本文に書く | 穴に当たったら、埋めずに止まる(穴の定義と止まり方は [brief-writing.md](./brief-writing.md) の「brief の位置づけ」が持つ) |
+| planner | 1 つの unit の brief を書き、brief の round を頼む。文書と規約を作る unit では、成果物(test を先に書く commit を含む)を commit として作る。commit を書いてよいが、push しない | brief のほかの項目の書き方、成果物の中身 | strategist が決めたことを変えたいとき、unit の切り方が合わないときは、変えずに止まって strategist へ |
+| implementer | brief の goal を、brief が与える範囲の中で満たす。planner の commit を変えずに push と PR で運び、変更を書き、review を頼み、指摘を裁き、記録を書く | brief の項目 10 に載る事柄。決めたことは PR の本文に書く | 穴に当たったら、埋めずに止まる(穴の定義と止まり方は [brief-writing.md](./brief-writing.md) の「brief の位置づけ」が持つ) |
 | reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
 
 - 役の責務は、役を担う model に依らず同じである。
@@ -46,7 +46,7 @@ decisions: [ADR-0023]
 | planner → strategist | 確定した brief(目的からのずれと範囲の重なりの確認) | — |
 | strategist → planner | ずれの確認の答え | — |
 | strategist → planner | 重なりと先後の報告 | [playbook の台帳](../playbook-ledger.md)の「unit の list を決める」の行の段 `overlap` |
-| planner → implementer | 確定した brief、あれば `given`、版の sha256、引き渡す系列の brief の round の全部、重なりと先後の報告 | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `hand-over` |
+| planner → implementer | 確定した brief、あれば planner が作った成果物の commit、版の sha256、引き渡す系列の brief の round の全部、重なりと先後の報告 | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `hand-over` |
 | implementer → reviewer(PR の review) | 同じ review された点、差分、何を確かめてほしいか。渡すものと渡さないもの、頼む順、head の扱いは [development-flow.md](../development-flow.md) の「review」と「framework: review の記録の file」が持つ | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
 | reviewer → 頼んだ役 | 指摘(【重大】【普通】【細かい】、根拠、壊れる入力か手順)か「指摘なし」 | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
 | implementer → planner | 穴に当たったときの止まりの報告 | [brief-writing.md](./brief-writing.md) の「brief の位置づけ」 |

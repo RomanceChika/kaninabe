@@ -93,7 +93,7 @@ describe("tickets: the arguments", () => {
     expect(r.f.out).toEqual([]);
   });
 
-  it.each(["-1", "x", "01", "1.5", "", "1e1", " 1"])("exits 2 for the stage %j, and plans nothing", async (stage) => {
+  it.each(["-1", "x", "01", "1.5", "", "1e1", " 1", "9007199254740993", "9".repeat(400)])("exits 2 for the stage %j, and plans nothing", async (stage) => {
     for (const argv of [sync("--stage", stage), ["check", "--stage", stage]]) {
       const r = await go(argv, "wired");
       expect(r.code).toBe(2);

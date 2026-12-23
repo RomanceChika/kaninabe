@@ -24,6 +24,12 @@ When a tool starts:
 | `arch sync` | Writes the files that the design files and the tables of the tools generate. |  | hand |
 | `arch frozen [<path>...]` | Fails when a given path is in a frozen tree. | `path` (optional) (repeats): a changed path | commit, ci, hand |
 
+### coverage
+
+| Command | Summary | Arguments | When |
+| --- | --- | --- | --- |
+| `coverage <required> <generated>` | Compares the list of required case ids with a generated list, by whole id: exits 1 and names every required id the generated list lacks, exits 2 for a list that cannot be read or breaks the form (empty, blank line, space, carriage return, repeated id, a character outside letters, digits, - and _), and otherwise exits 0, naming the ids only the generated list has. | `required`: Path of the list of required case ids, one id per line<br>`generated`: Path of the generated list of case ids, one id per line | hand |
+
 ### gate
 
 | Command | Summary | Arguments | When |

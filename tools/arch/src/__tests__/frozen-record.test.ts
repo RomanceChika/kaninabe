@@ -13,8 +13,11 @@ const FROZEN = ["legacy/x", "framework/runtime/src/y.ts"];
 const WITHOUT_RECORD = ["frozen legacy/x", "frozen framework/runtime/src/y.ts", "arch frozen: 2 frozen path(s)"];
 
 const record = (kind: unknown, id: string = "ST-900"): string => JSON.stringify({ record: 1, id, kind, rounds: [] });
-// The id that a record at `path` rightly carries: the last name of the path without a trailing ".json", so that only the rule of the path can make it red.
-const idOf = (path: string): string => path.split("/").pop()!.replace(/\.json$/, "");
+// The ids that a record at a mutated `path` may carry, so that only the rule of the path can make it red whichever way an implementation reads the id:
+// (1) the last name of the path without a trailing ".json", (2) the id of the path before the mutation, (3) the path without a leading "records/" and a trailing ".json".
+const idsOf = (path: string, before: string): string[] => [
+  ...new Set([path.split("/").pop()!.replace(/\.json$/, ""), before, path.replace(/^records\//, "").replace(/\.json$/, "")]),
+];
 
 const run = (args: string[], extra: Record<string, string> = {}): { code: number; out: string[]; reads: string[] } => {
   const files: Record<string, string> = { ...greenSnapshot(), ...extra };
@@ -113,8 +116,8 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
 
   /**
    * The closed property of the path: the paths that open the exception are exactly ^records/<id>.json$ where <id> starts with a letter or a digit and
-   * goes on with letters, digits and "-" only. (a) Every allowed path is green. (b) Every one-step mutation of an allowed path is red, with the
-   * record at the mutated path carrying the id of its own last name, so that only the rule of the path can make it red.
+   * goes on with letters, digits and "-" only. (a) Every allowed path is green. (b) Every one-step mutation of an allowed path is red, once for each id
+   * that the record at the mutated path may carry (see idsOf), so that an implementation that takes the id from a capture is held as well as one that does not.
    */
   const ALLOWED_IDS = ["ST-900", "a1", "A-b-9", "9", "x", "a--b", "ST-1234"];
   it.each(ALLOWED_IDS)("is green for the allowed path records/%s.json with a record whose id is %s", (id) => {
@@ -157,10 +160,27 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     ["only a -", () => "records/-.json"],
     ["a non-ASCII letter", (id) => `records/${id}é.json`],
     ["a backslash", (id) => `records/${id}\\x.json`],
+    ["a letter after .json without a dot (xjson)", (id) => `records/${id}xjson`],
+    ["no records/ folder", (id) => `${id}.json`],
+    ["records without the slash", (id) => `records${id}.json`],
+    ["a : and a letter before the extension", (id) => `records/${id}:x.json`],
   ];
-  const MUTANTS = ALLOWED_IDS.flatMap((id) => MUTATIONS.map(([name, mutate]): [string, string] => [`${name} (${id})`, mutate(id)]));
-  it.each(MUTANTS)("stays red when the path is mutated: %s", (_name, path) => {
-    const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", idOf(path)) });
+  // One printable ASCII character that is not allowed in an id (not a letter, a digit or "-"), put at the start of the id, inside it and at its end.
+  const FORBIDDEN = Array.from({ length: 0x7e - 0x20 + 1 }, (_v, i) => String.fromCharCode(0x20 + i)).filter((c) => !/[A-Za-z0-9-]/.test(c));
+  const insideOf = (id: string, c: string): string => (id.length > 1 ? `${id.slice(0, 1)}${c}${id.slice(1)}` : `${id}${c}x`);
+  const CHARACTER_MUTATIONS: [string, (id: string, c: string) => string][] = [
+    ["at the start of the id", (id, c) => `records/${c}${id}.json`],
+    ["inside the id", (id, c) => `records/${insideOf(id, c)}.json`],
+    ["at the end of the id", (id, c) => `records/${id}${c}.json`],
+  ];
+  const MUTANTS: [string, string, string][] = ALLOWED_IDS.flatMap((id) => [
+    ...MUTATIONS.flatMap(([name, mutate]): [string, string, string][] => idsOf(mutate(id), id).map((carried) => [`${name} (${id}, id ${carried})`, mutate(id), carried])),
+    ...CHARACTER_MUTATIONS.flatMap(([name, mutate]) =>
+      FORBIDDEN.flatMap((c): [string, string, string][] => idsOf(mutate(id, c), id).map((carried) => [`${JSON.stringify(c)} ${name} (${id}, id ${carried})`, mutate(id, c), carried])),
+    ),
+  ]);
+  it.each(MUTANTS)("stays red when the path is mutated: %s", (_name, path, carried) => {
+    const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix", carried) });
     expect([path, r.code, r.out]).toEqual([path, 1, WITHOUT_RECORD]);
   });
 

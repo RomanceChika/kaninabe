@@ -86,9 +86,12 @@ const differences = (before: Tree, after: Tree): Raw[] => {
   return rows;
 };
 
-export const plan = (repo: Repo, base = repo.chain[0]!.sha, head = repo.chain.at(-1)!.sha, checkout?: ReturnType<Repo["linked"]>) => {
-  const { given, reader } = mockGit();
-  const { dir, gitDir, trees, blobs, chain } = repo;
+type Given = ReturnType<typeof mockGit>["given"];
+type Layout = { top: string; gitDir: string; common: string; attributes: string };
+
+/** The answers about the checkout: its layout, its head, and its index and worktree state. */
+const givenCheckout = (given: Given, repo: Repo, head: string, checkout: Layout | undefined): Layout => {
+  const { dir, gitDir, trees } = repo;
   const common = gitDir === path.join(dir, ".git") ? ".git" : gitDir;
   const layout = checkout ?? { top: dir, gitDir, common, attributes: path.join(common, "info/attributes") };
   given("repoLayout", [], ok(layout));
@@ -98,6 +101,12 @@ export const plan = (repo: Repo, base = repo.chain[0]!.sha, head = repo.chain.at
   given("worktreeStatus", [], ok(false));
   given("ignoredFiles", [], ok([]));
   given("indexFlags", [], ok([...trees.get(head)!.keys()].map(() => "H")));
+  return layout;
+};
+
+/** The answers about the objects: the commits, their trees and entries, and the blobs. */
+const givenObjects = (given: Given, repo: Repo): void => {
+  const { trees, blobs, chain } = repo;
   for (const missing of ["1".repeat(40), "2".repeat(40)]) given("commitKind", [missing], ok(false));
   for (const { sha, bytes } of chain) {
     given("commitKind", [sha], ok(true));
@@ -113,6 +122,10 @@ export const plan = (repo: Repo, base = repo.chain[0]!.sha, head = repo.chain.at
     given("blobSize", [object], ok(bytes.length));
     given("blobBytes", [object], ok(bytes));
   }
+};
+
+/** The answers about the history between a base and a head. Returns the merge bases and the commits of the first-parent range. */
+const givenHistory = (given: Given, chain: Repo["chain"], base: string, head: string) => {
   const ancestors = (tip: string, seen = new Set<string>()) => {
     if (!seen.has(tip)) {
       seen.add(tip);
@@ -138,28 +151,43 @@ export const plan = (repo: Repo, base = repo.chain[0]!.sha, head = repo.chain.at
   }
   given("revCount", [{ base, head }], ok(commits.length));
   given("firstParentRange", [base, head, commits.length], ok(commits));
+  return { bases, commits };
+};
+
+/** The number of lines that a blob adds or deletes: none for an absent object, one for a gitlink. */
+const lineCount = (blobs: Repo["blobs"], object: string, mode: string): number => {
+  if (object === absent.object) return 0;
+  if (mode === "160000") return 1; // gitlink
+  const text = blobs.get(object)!.toString();
+  return text === "" ? 0 : text.replace(/\n$/, "").split("\n").length;
+};
+
+/** The answers about the diffs: of each commit of the range against its first parent, and of the single merge base against the head. */
+const givenDiffs = (given: Given, repo: Repo, history: ReturnType<typeof givenHistory>, head: string): void => {
+  const { trees, blobs } = repo;
   const diff = (from: string, to: string) => {
     const rows = differences(trees.get(from)!, trees.get(to)!);
     given("diffNames", [from, to], ok(rows.map(r => r.path)));
     given("diffRaw", [from, to, "rows"], ok(rows));
     return rows;
   };
-  for (const { sha, parents } of commits) if (parents[0]) diff(parents[0], sha);
-  if (bases.length === 1) {
-    const from = bases[0]!;
+  for (const { sha, parents } of history.commits) if (parents[0]) diff(parents[0], sha);
+  if (history.bases.length === 1) {
+    const from = history.bases[0]!;
     const rows = diff(from, head);
     const changes = rows.map(({ path, status }) => ({ path, status }));
     given("diffNameStatus", [from, head], ok(changes));
     given("diffNameStatus", [from, head, "records/", "rows"], ok(changes.filter(r => r.path.toString().startsWith("records/"))));
-    const lines = (object: string, mode: string) => {
-      if (object === absent.object) return 0;
-      if (mode === "160000") return 1; // gitlink
-      const text = blobs.get(object)!.toString();
-      return text === "" ? 0 : text.replace(/\n$/, "").split("\n").length;
-    };
     given("diffNumstat", [from, head], ok(rows.map(r => ({
-      path: r.path.toString(), added: r.object === r.oldObject ? 0 : lines(r.object, r.mode), deleted: r.object === r.oldObject ? 0 : lines(r.oldObject, r.oldMode),
+      path: r.path.toString(), added: r.object === r.oldObject ? 0 : lineCount(blobs, r.object, r.mode), deleted: r.object === r.oldObject ? 0 : lineCount(blobs, r.oldObject, r.oldMode),
     }))));
   }
+};
+
+export const plan = (repo: Repo, base = repo.chain[0]!.sha, head = repo.chain.at(-1)!.sha, checkout?: ReturnType<Repo["linked"]>) => {
+  const { given, reader } = mockGit();
+  const layout = givenCheckout(given, repo, head, checkout);
+  givenObjects(given, repo);
+  givenDiffs(given, repo, givenHistory(given, repo.chain, base, head), head);
   return { reader, layout };
 };

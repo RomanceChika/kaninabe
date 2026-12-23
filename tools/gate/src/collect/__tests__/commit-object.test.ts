@@ -24,6 +24,14 @@ interface Parts {
   readonly raw?: string | Buffer;
 }
 
+/** The text of a commit object made of `parts`, over the parent and the tree that `world` made. */
+const commitInput = (parts: Parts, parent: string, tree: string): Buffer => {
+  const lines = parts.lines ?? [`author A <a@example.com> ${DATE}`, `committer C <c@example.com> ${DATE}`];
+  const head = [...(parts.tree === null ? [] : [`tree ${parts.tree ?? tree}`]), ...(parts.parents ?? [parent]).map((p) => `parent ${p}`), ...lines].join("\n");
+  const message = Buffer.isBuffer(parts.message) ? parts.message : Buffer.from(parts.message ?? "message\n");
+  return parts.raw === undefined ? Buffer.concat([Buffer.from(`${head}\n\n`), message]) : Buffer.from(parts.raw);
+};
+
 /** A repository with a base commit and the real interface of git over it. */
 const world = (): { repo: Repo; sys: Sys; parent: string; tree: string; put: (parts?: Parts, literally?: boolean) => string; facts: (parts?: Parts, literally?: boolean) => ObjectFacts } => {
   const repo = make();
@@ -31,10 +39,7 @@ const world = (): { repo: Repo; sys: Sys; parent: string; tree: string; put: (pa
   const tree = repo.git("rev-parse", `${parent}^{tree}`);
   const sys = realSys(repo.dir, GIT_OUTPUT_LIMIT, process.env.PATH ?? "");
   const put = (parts: Parts = {}, literally = false): string => {
-    const lines = parts.lines ?? [`author A <a@example.com> ${DATE}`, `committer C <c@example.com> ${DATE}`];
-    const head = [...(parts.tree === null ? [] : [`tree ${parts.tree ?? tree}`]), ...(parts.parents ?? [parent]).map((p) => `parent ${p}`), ...lines].join("\n");
-    const message = Buffer.isBuffer(parts.message) ? parts.message : Buffer.from(parts.message ?? "message\n");
-    const input = parts.raw === undefined ? Buffer.concat([Buffer.from(`${head}\n\n`), message]) : Buffer.from(parts.raw);
+    const input = commitInput(parts, parent, tree);
     return execFileSync("git", ["hash-object", "-t", "commit", "-w", ...(literally ? ["--literally"] : []), "--stdin"], { cwd: repo.dir, input, encoding: "utf8" }).trim();
   };
   const facts = (parts: Parts = {}, literally = false): ObjectFacts => objectFactsOf(sys, put(parts, literally), parts.parents ?? [parent]);

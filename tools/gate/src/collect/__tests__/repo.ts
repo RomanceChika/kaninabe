@@ -151,9 +151,14 @@ export const attempt = (repo: Repo, base: string, head: string, options: Options
   if (options.noArchitecture !== true) writeFileSync(path.join(root, "architecture.json"), readRoot("architecture.json"));
   const lines: string[] = [];
   const io: Io = { ...nodeIo(root), out: (l) => { if (options.closedOut === true) throw new Error("closed"); lines.push(l); } };
-  const real = realSys(root, GIT_OUTPUT_LIMIT, options.path ?? process.env.PATH ?? "");
-  const code = run(["collect", file], io, options.sys === undefined ? real : options.sys(real));
+  const code = run(["collect", file], io, systemOf(root, options));
   return { code, out: lines, dest };
+};
+
+/** The interface of git of a run: the real one over `root`, wrapped by `options.sys` when it has one. */
+const systemOf = (root: string, options: Options): Sys => {
+  const real = realSys(root, GIT_OUTPUT_LIMIT, options.path ?? process.env.PATH ?? "");
+  return options.sys === undefined ? real : options.sys(real);
 };
 
 /** The facts that a successful run wrote. */

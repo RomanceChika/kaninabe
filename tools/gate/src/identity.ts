@@ -25,6 +25,13 @@ const AT_END = /^[ ,:;"'\\]|[ ,:;"'\\]$/;
 const fits = (value: unknown): value is string =>
   typeof value === "string" && value !== "" && Buffer.byteLength(value, "utf8") <= MOST_BYTES && !FORBIDDEN.test(value) && !AT_END.test(value);
 
+/** Whether the keys of the block are exactly the five keys. */
+const sameKeys = (keys: readonly string[]): boolean => keys.length === KEYS.length && KEYS.every((key) => keys.includes(key));
+
+/** Whether the refused keys are a non-empty list of distinct, well formed keys. */
+const refusedFits = (list: unknown): boolean =>
+  Array.isArray(list) && list.length > 0 && list.every((item) => REFUSED.test(item)) && new Set(list).size === list.length;
+
 /**
  * The block `identity` of the bindings (brief ST-33, 4.2): `"absent"` when there is no such key, `"malformed"` when the key is there and the
  * block is not well formed, otherwise its values. Throws nothing and prints nothing.
@@ -33,12 +40,9 @@ export const identityOf = (bindings: Bindings): Identity | "absent" | "malformed
   if (!(KEY in bindings)) return "absent";
   const block = bindings[KEY];
   if (block === undefined || !isBlock(block)) return "malformed";
-  const keys = Object.keys(block);
   const list = block["refused_keys"];
-  const same = keys.length === KEYS.length && KEYS.every((key) => keys.includes(key));
-  const listFits = Array.isArray(list) && list.length > 0 && list.every((item) => REFUSED.test(item)) && new Set(list).size === list.length;
   const strings = KEYS.slice(0, 4).map((key) => block[key]);
-  if (!same || !listFits || !strings.every(fits)) return "malformed";
+  if (!sameKeys(Object.keys(block)) || !refusedFits(list) || !strings.every(fits)) return "malformed";
   const [authorName, authorEmail, committerName, committerEmail] = strings as [string, string, string, string];
   return { author: { name: authorName, email: authorEmail }, committer: { name: committerName, email: committerEmail }, refusedKeys: [...(list as readonly string[])] };
 };

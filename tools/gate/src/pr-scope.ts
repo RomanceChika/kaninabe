@@ -70,8 +70,14 @@ const judgePath = (path: string, run: Run): Judged => {
   return judged.found.length > 0 ? judged : { ...judged, found: unreleased(path, run.input, run.context) };
 };
 
-const wholePr = (input: ScopeInput, riderUsed: boolean): Finding[] => {
-  const needed = TWO_REVIEWERS.includes(input.kind) || riderUsed ? 2 : 0;
+/** The reviewer lines that the kind of the PR asks for on its own: two for the kinds in `TWO_REVIEWERS`, none for the others. */
+const askedByKind = (input: ScopeInput): number => (TWO_REVIEWERS.includes(input.kind) ? 2 : 0);
+
+/** The reviewer lines that the paths ask for: two when a rider lifts a finding of any of them, otherwise none. */
+const askedByRiders = (judged: readonly Judged[]): number => (judged.some((j) => j.rider) ? 2 : 0);
+
+/** The findings of the PR as a whole, when it needs `needed` reviewer lines. */
+const wholePr = (input: ScopeInput, needed: number): Finding[] => {
   return [
     ...(input.kind === "frozen-security-fix" ? securityFixFindings(input) : input.reviewerLines < needed ? [finding("reviewers", PR, `${input.kind} needs ${needed} reviewer lines`)] : []),
     ...(input.sizeClass === "normal" && input.changedLines > SIZE_LIMIT ? [finding("size", PR, `${input.changedLines} changed lines is above ${SIZE_LIMIT}`)] : []),
@@ -91,7 +97,7 @@ export const prScope = (input: ScopeInput, architecture: Architecture, headings:
   const rows = activeRiderRows(input, architecture, riderPaths);
   const riderPlaces = bookPlacesOf(rows, architecture);
   const judge = judgeOf(input.kind, input.place, architecture);
-  if (judge === undefined) return [finding("kind-not-built", PR, `the scope rule of kind ${input.kind} is not built yet`), ...wholePr(input, false)];
+  if (judge === undefined) return [finding("kind-not-built", PR, `the scope rule of kind ${input.kind} is not built yet`), ...wholePr(input, askedByKind(input))];
   const place = placeOfBookKinds(input, architecture);
   const run: Run = {
     input,
@@ -102,5 +108,5 @@ export const prScope = (input: ScopeInput, architecture: Architecture, headings:
     ...(place === undefined ? {} : { book: { place, riderPlaces } }),
   };
   const judged = input.paths.map((p) => judgePath(p, run));
-  return [...judged.flatMap((j) => j.found), ...wholePr(input, judged.some((j) => j.rider))];
+  return [...judged.flatMap((j) => j.found), ...wholePr(input, Math.max(askedByKind(input), askedByRiders(judged)))];
 };

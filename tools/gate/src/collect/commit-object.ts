@@ -38,21 +38,18 @@ const keysOf = (message: string): string[] =>
 const signatureOnly = (rest: readonly string[]): boolean =>
   rest.length === 0 || ((rest[0] as string).startsWith("gpgsig ") && rest.slice(1).every((line) => line.startsWith(" ")));
 
-/** An oversized object is other and its bytes are never requested. */
-export const objectFactsOf = (sys: Sys, sha: string, parents: readonly string[], git = gitReader(sys)): ObjectFacts => {
-  if (required(git.commitObjectSize(sha)) > MOST_OBJECT) return OTHER;
-  const bytes = required(git.commitObjectBytes(sha));
-  if (bytes.includes(0)) return OTHER;
-  let text: string;
+/** The text of the bytes of a commit object, or undefined when they hold a NUL byte or are not UTF-8. */
+const textOf = (bytes: Buffer): string | undefined => {
+  if (bytes.includes(0)) return undefined;
   try {
-    text = UTF8.decode(bytes);
+    return UTF8.decode(bytes);
   } catch {
-    return OTHER;
+    return undefined;
   }
-  const split = text.indexOf("\n\n");
-  if (split < 0) return OTHER;
-  const header = text.slice(0, split).split("\n");
-  const message = text.slice(split + 2);
+};
+
+/** The author and the committer of a header made of the tree line, one line for each parent, the two person lines and a signature at most; undefined when it is made of anything else. */
+const peopleOf = (header: readonly string[], parents: readonly string[]): { author: ObjectFacts["author"]; committer: ObjectFacts["committer"] } | undefined => {
   const wanted = parents.map((parent) => `parent ${parent}`);
   const parentLines = header.slice(1, 1 + wanted.length);
   const author = personOf(header[1 + wanted.length], "author");
@@ -61,11 +58,19 @@ export const objectFactsOf = (sys: Sys, sha: string, parents: readonly string[],
     TREE.test(header[0] as string) &&
     parentLines.length === wanted.length &&
     parentLines.every((line, i) => line === wanted[i]) &&
-    author !== undefined &&
-    committer !== undefined &&
-    signatureOnly(header.slice(3 + wanted.length)) &&
-    bytesOf(message) <= MOST_MESSAGE;
-  if (!fits) return OTHER;
+    signatureOnly(header.slice(3 + wanted.length));
+  return fits && author !== undefined && committer !== undefined ? { author, committer } : undefined;
+};
+
+/** An oversized object is other and its bytes are never requested. */
+export const objectFactsOf = (sys: Sys, sha: string, parents: readonly string[], git = gitReader(sys)): ObjectFacts => {
+  if (required(git.commitObjectSize(sha)) > MOST_OBJECT) return OTHER;
+  const text = textOf(required(git.commitObjectBytes(sha)));
+  const split = text === undefined ? -1 : text.indexOf("\n\n");
+  if (text === undefined || split < 0) return OTHER;
+  const message = text.slice(split + 2);
+  const people = peopleOf(text.slice(0, split).split("\n"), parents);
+  if (people === undefined || bytesOf(message) > MOST_MESSAGE) return OTHER;
   const keys = keysOf(message);
-  return keys.length > MOST_KEYS ? OTHER : { form: "plain", author, committer, keys };
+  return keys.length > MOST_KEYS ? OTHER : { form: "plain", ...people, keys };
 };

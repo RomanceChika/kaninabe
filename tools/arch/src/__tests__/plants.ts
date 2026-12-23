@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Snapshot } from "../check.ts";
 import { parsePackage } from "../../../shared/src/__tests__/read-root.ts";
 import { edit, withFile, withoutFile, withoutTree } from "./fixtures.ts";
@@ -25,6 +26,11 @@ const withScript = (name: string, text: string) => (source: string): string => {
   const parsed = parsePackage(source);
   return `${JSON.stringify({ ...parsed, scripts: { ...parsed.scripts, [name]: text } }, null, 2)}\n`;
 };
+
+const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
+/** The list of the design files with one line for `arch/v3/module-tree.json`: the right hash (`current`), or another one (`stale`). */
+const designList = (hash: "current" | "stale") => (s: Snapshot): Snapshot =>
+  withFile(s, "arch/v3/design-files.sha256", `${hash === "current" ? sha(s["arch/v3/module-tree.json"] ?? "") : sha("another")}  module-tree.json\n`);
 
 export const plants: Readonly<Record<string, Plant>> = {
   "base-imports-spec": unitFile("compiler/base/src/findings/leak.ts", "@kaninabe/spec"),
@@ -92,4 +98,6 @@ export const plants: Readonly<Record<string, Plant>> = {
   "script-list-added": quiet((s) => withFile(s, "scripts/new-list.tsv", "a\tb\n")),
   "table-removed": { apply: (s) => withoutFile(s, "tools/quiet/src/commands.table.ts"), offender: "tools/quiet/src/commands.table.ts" },
   "table-edited": quiet((s) => edit(s, "tools/quiet/src/commands.table.ts", (t) => `${t}// edited\n`)),
+  "design-hash-stale": { apply: designList("stale"), offender: "arch/v3/design-files.sha256" },
+  "design-hash-current": quiet(designList("current")),
 };

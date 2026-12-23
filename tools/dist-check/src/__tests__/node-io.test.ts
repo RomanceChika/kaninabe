@@ -281,6 +281,51 @@ describe("a link of the tree that points out of it gives no verdict", () => {
   });
 });
 
+describe("the folder for the copies is outside this repository", () => {
+  const WHY = "the folder for the copies (TMPDIR) is inside this repository, so a route could find the modules of the repository above its copy: set TMPDIR to a folder outside it\n";
+  /** Runs `body` with TMPDIR set to `folder`, and puts it back. */
+  const withTmpdir = (folder: string, body: () => void): void => {
+    const saved = process.env["TMPDIR"];
+    process.env["TMPDIR"] = folder;
+    try {
+      body();
+    } finally {
+      if (saved === undefined) delete process.env["TMPDIR"];
+      else process.env["TMPDIR"] = saved;
+    }
+  };
+  const inside = (): string => {
+    mkdirSync(root(".build"), { recursive: true });
+    const folder = realpathSync(mkdtempSync(path.join(root(".build"), "tmp-dist-check-test-")));
+    folders.push(folder);
+    return folder;
+  };
+
+  it.each([
+    ["a folder of this repository", (folder: string) => folder],
+    ["a link (outside) to a folder of this repository", (folder: string) => { const link = path.join(temporary(), "link"); symlinkSync(folder, link); return link; }],
+  ])("gives no verdict and makes no copy when TMPDIR is %s", (_name, point) => {
+    const folder = inside();
+    const { tree } = treeWith("process.exit(0);\n");
+    withTmpdir(point(folder), () => expect(() => runRoute(tree, "bin/route.mjs", "verify", 30)).toThrow(new Stop(WHY.trimEnd())));
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("makes the program exit 2 with the reason on the standard error, and the route that imports a module of the repository above is not run", () => {
+    const folder = inside();
+    const { tree } = treeWith('await import("zod");\n');
+    writeFileSync(path.join(tree, "package.json"), JSON.stringify({ bin: { kaninabe: "bin/route.mjs" } }));
+    let out = "";
+    let err = "";
+    let code = -1;
+    withTmpdir(folder, () => {
+      code = main([root("architecture.json"), root("arch/v3/interfaces.md"), "1", tree], { ...nodeIo(), out: (t) => void (out += t), err: (t) => void (err += t) });
+    });
+    expect({ code, out, err }).toEqual({ code: 2, out: "", err: `dist-check: ${WHY}` });
+    expect(readdirSync(folder)).toEqual([]);
+  });
+});
+
 describe("a route that does not end", () => {
   it("is killed when it ignores SIGTERM, and gives no verdict at the time it was given", () => {
     const { tree } = treeWith('process.on("SIGTERM",()=>{});setTimeout(()=>{},8000);\n');

@@ -27,7 +27,7 @@ export const commands = [
     ],
     when: ["hand"],
   },
-  { name: "review-record", summary: "Judges the review record of a pull request against the casts of bindings.yaml.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
+  { name: "review-record", summary: "Judges the review record of a pull request against the casts and the per-role namings of bindings.yaml.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
   { name: "basis", summary: "Judges the order of the basis commits and the implementation commits of a change.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
   { name: "collect", summary: "Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form.", args: input("the request: base, head, repository, pull request number and output place"), when: ["part"] },
   { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, brief-form and carry only when collect wrote the scope input) and prints one verdict.", args: input("the request, as for collect"), when: ["ci", "hand"] },

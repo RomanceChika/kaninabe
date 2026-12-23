@@ -283,6 +283,12 @@
       "config": [
         "docs/rules/process/common/development-flow.md"
       ]
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "88236bbd82c710b415d237dbe76b3087fc0e82ea"
     }
   ]
 }

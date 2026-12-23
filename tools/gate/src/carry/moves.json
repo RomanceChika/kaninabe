@@ -1,0 +1,37 @@
+{
+ "rule": "A carry PR (R74) adds the destination files of exactly one move of this list, each byte-equal to its source at the base (same mode, same content), and nothing else but the brief and the record of its unit. The source stays. A part maps the file or the tree at `from` to `to`, keeping every relative path. The gate reads this file from the base checkout; a carry PR cannot change it.",
+ "moves": [
+  {
+   "id": "KR-1",
+   "parts": [{ "from": "framework/adapters/postgrest/testing/closed-surface.mts", "to": "tools/closed-surface/closed-surface.mts" }]
+  },
+  {
+   "id": "KR-2",
+   "parts": [{ "from": "framework/adapters/postgrest", "to": "packages/adapters/postgrest" }]
+  },
+  {
+   "id": "KR-3",
+   "parts": [{ "from": "framework/adapters/supabase-session", "to": "packages/adapters/supabase-session" }]
+  },
+  {
+   "id": "KR-4",
+   "parts": [
+    { "from": "framework/runtime/testing/local", "to": "packages/testkit/local" },
+    { "from": "framework/runtime/testing/pg", "to": "packages/testkit/pg" }
+   ]
+  },
+  {
+   "id": "KR-5",
+   "parts": [
+    { "from": "framework/adapters/log-axiom", "to": "packages/adapters/log-axiom" },
+    { "from": "framework/runtime/testing/contract", "to": "packages/testkit/contract" },
+    { "from": "framework/runtime/src/domain/markdown.ts", "to": "packages/runtime/src/domain/markdown.ts" },
+    { "from": "framework/runtime/src/domain/markdown-view.ts", "to": "packages/runtime/src/domain/markdown-view.ts" }
+   ]
+  },
+  {
+   "id": "KR-6",
+   "parts": [{ "from": "framework/lint-config", "to": "packages/lint-config" }]
+  }
+ ]
+}

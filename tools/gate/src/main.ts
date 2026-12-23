@@ -42,6 +42,7 @@ const handlersOf = <T>(io: Io, sys: Sys | undefined, local: Local | undefined, h
     "pr-scope": found("pr-scope"),
     "brief-scope": found("brief-scope"),
     "brief-form": found("brief-form"),
+    carry: found("carry"),
     "brief-run": (args) => local && runner ? runner(args, local, io) : usage(io),
     "review-record": found("review-record"),
     basis: found("basis"),

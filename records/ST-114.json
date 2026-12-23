@@ -246,6 +246,17 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "92843df0fb2581f2c4c04b91388f0577fe010594"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "abd674ea9325d708438fbaf4c1b1536761e1abd5",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
   }
  ]
 }

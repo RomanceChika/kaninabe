@@ -141,6 +141,16 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "3a89ef374bb0731b3da43856172f671855cc2e08"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "0c5ccf2e6ff4ea85236857ed857ee25c652e9d41",
+   "config": [
+    ".github/workflows/ci.yml",
+    "docs/rules/process/common/development-flow.md"
+   ]
   }
  ]
 }

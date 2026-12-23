@@ -5,7 +5,7 @@ on:
   pull_request:
     # (the title and body of a pull request are scanned by pr-gate.yml, which runs on `edited` too)
     types: [opened, synchronize, reopened]
-  # The night (03:17 in Tokyo): the stages of a push, on the tip of `dev`, when `dev` has moved since the last night's run
+  # The night (03:17 in Tokyo): the stages of a push, on the tip of `dev`, when `dev` has moved since the last night's run or that run did not succeed
   # (the `plan` job decides). `full` runs in the night too, when the night runs, and in the push that brings in a version without a tag.
   schedule:
     - cron: "17 18 * * *"
@@ -15,12 +15,13 @@ permissions:
 
 jobs:
   # Decides what this run does, from facts that can be read afterwards. It always runs and has no condition: every other job reads it.
-  #   run:  false only for a night that repeats the commit of the last finished night run, when that run succeeded
-  #         (a first night, a moved `dev`, a failed or cancelled last run, and a push or a pull request: true).
+  #   run:  false only for a night that repeats the commit of the night run just before it (the newest one that is older than this
+  #         run, whatever its status), when that run is finished and succeeded. A first night, a moved `dev`, a last run that is
+  #         still running, failed, cancelled or unknown, a push and a pull request: true.
   #   full: true for a push to `dev` whose package.json version has no tag in origin (the same reading as tag.yml: the tags are
   #         fetched again, and `refs/tags/v<version>` is looked up), and for a night that runs. Never for a pull request or another branch.
   # A tag cannot be updated or deleted (its ruleset), so a tag that is there now stays, and a push that finds none needs `full` to
-  # succeed before the run can succeed, which is what tag.yml reads. A fetch or a version that cannot be read fails this job (red),
+  # succeed before the run can succeed, which is what tag.yml reads. A fetch, a version or a history that cannot be read fails this job (red),
   # it never reads as "no `full` needed". `actions: read` is for the history of the night runs, which only a night reads.
   plan:
     runs-on: ubuntu-latest
@@ -51,9 +52,9 @@ jobs:
               full=true
             fi
           elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            rows=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&status=completed&per_page=5" --jq '.workflow_runs[] | [.id, .head_sha, .conclusion] | join(" ")')
-            last=$(printf '%s\n' "$rows" | awk -v id="$GITHUB_RUN_ID" '$1 != id { print $2, $3; exit }')
-            if [ "$last" = "$GITHUB_SHA success" ]; then
+            rows=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&per_page=30" --jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(" ")')
+            last=$(printf '%s\n' "$rows" | awk -v id="$GITHUB_RUN_ID" '$1 + 0 < id + 0 { print $2, $3, $4; exit }')
+            if [ "$last" = "$GITHUB_SHA completed success" ]; then
               run=false
             fi
             full=$run

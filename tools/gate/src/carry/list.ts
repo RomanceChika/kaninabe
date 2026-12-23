@@ -3,9 +3,9 @@ import { z } from "zod";
 const path = z.string().min(1).refine((p) => !p.startsWith("/") && !p.endsWith("/"), "a path of the list is relative and has no trailing slash");
 
 /** The file of the list of carry moves (R74); the gate reads it from the base checkout, so a carry PR cannot widen what it may add. */
-export const CARRY_LIST = "tools/gate/src/carry/moves.json";
+export const CARRY_LIST = "tools/gate/fixtures/carry-moves.json";
 
-/** `moves.json`: each move is one carry PR; a part maps the file or tree at `from` to `to`, keeping every relative path. */
+/** `carry-moves.json`: each move is one carry PR; a part maps the file or tree at `from` to `to`, keeping every relative path. */
 export const carryListSchema = z
   .strictObject({
     rule: z.string().min(1),

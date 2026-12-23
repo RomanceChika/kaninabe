@@ -567,14 +567,16 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
  * It is a reader of this one file's shape, not a YAML parser. The checks of check-workflows read the same file for a different purpose.
  */
 function parseCi(text) {
-  if (text.includes('\t')) throw new Error('a tab');
+  // a character that a YAML reader may read as a line break, a space or a part of a value (U+2028, U+0085, U+00A0, a tab, a carriage return, ...) is not read at all:
+  // ci.yml is printable ASCII and line feeds alone, and this reader and a real parser then cut the file into the same lines
+  if (/[^\x20-\x7e\n]/.test(text)) throw new Error('a character that is not printable ASCII or a line feed');
   const lines = text.split('\n');
   let i = 0;
   const indentOf = (l) => l.length - l.trimStart().length;
   const skip = () => { while (i < lines.length && (lines[i].trim() === '' || lines[i].trim().startsWith('#'))) i += 1; };
   const scalar = (raw) => {
     if (raw.startsWith('"')) return JSON.parse(raw.replace(/\s+#.*$/, ''));
-    if (raw.startsWith("'")) return raw.replace(/\s+#.*$/, '').slice(1, -1);
+    if (raw.startsWith("'")) throw new Error(`a single-quoted value is not read: ${raw}`);
     if (/^[&*!{|>%@`]/.test(raw)) throw new Error(`a value that starts with an indicator: ${raw}`);
     if (raw.startsWith('[')) {
       if (!raw.endsWith(']')) throw new Error(`a flow sequence that is not closed: ${raw}`);
@@ -687,7 +689,7 @@ jq -c --arg ev "$ev" --arg br "$br" --arg st "$st" --argjson pp "$pp" '[.[] | se
 `;
 
 /** What the runner puts in the environment of every step, whether or not the file declares it (a body that reads one of these is a body that decides by the runner). */
-const RUNNER = { GITHUB_ACTIONS: 'true', CI: 'true', GITHUB_ACTOR: 'someone', GITHUB_WORKFLOW: 'ci', GITHUB_REF: 'refs/heads/dev', GITHUB_REF_NAME: 'dev', GITHUB_HEAD_REF: '', GITHUB_BASE_REF: '', GITHUB_SHA: '0'.repeat(40), GITHUB_REPOSITORY: 'o/r', RUNNER_OS: 'Linux' };
+const RUNNER = { GITHUB_ACTIONS: 'true', CI: 'true', GITHUB_ACTOR: 'someone', GITHUB_WORKFLOW: 'ci', GITHUB_REF: 'refs/heads/dev', GITHUB_REF_NAME: 'dev', GITHUB_HEAD_REF: 'topic', GITHUB_BASE_REF: 'dev', ImageOS: 'ubuntu24', GITHUB_RUN_ID: '1', GITHUB_RUN_NUMBER: '1', GITHUB_RUN_ATTEMPT: '1', GITHUB_JOB: 'job', GITHUB_ACTION: 'step', GITHUB_WORKSPACE: '/w', GITHUB_EVENT_PATH: '/e.json', GITHUB_SERVER_URL: 'https://example.invalid', GITHUB_API_URL: 'https://example.invalid/api', GITHUB_REF_TYPE: 'branch', GITHUB_TRIGGERING_ACTOR: 'someone', RUNNER_NAME: 'r', RUNNER_ARCH: 'X64', GITHUB_SHA: '0'.repeat(40), GITHUB_REPOSITORY: 'o/r', RUNNER_OS: 'Linux' };
 
 /** The step `plan` on a fixture (a repository whose origin has, or has not, the tag of the version): [exit status, run, full]. */
 function planStep(ci, { event = 'push', ref = 'refs/heads/dev', tag = true, withPackage = true, originReadable = true, laterDev = false, runs = [], version = '9.9.9', tags = ['v9.9.8', 'v9.9.90', 'v9.9.9-rc.1'] } = {}) {
@@ -862,11 +864,27 @@ const ALLOWED_STEPS = {
 
 /** The keys that a job may have, by job (the deciding job alone holds a permission and outputs), and the keys of a step that runs and of a step that uses an action. */
 const ALLOWED_JOB_KEYS = Object.fromEntries(['plan', 'checks', 'full', 'finish', ...GATED_JOBS].map((id) => [id, id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps']]));
+/** The minutes a job may take, by job (a value that is shorter cuts a check that is running, a missing one is six hours, an expression is not a value). */
+const ALLOWED_TIMEOUTS = { plan: '10', secrets: '15', 'v3-tree': '15', checks: '5', finish: '5', full: '45', db: '45', ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, '45'])) };
+/**
+ * The action of each `uses` step as the whole text of its value, by job: the tag of the major version, or the commit that it was pinned to. A pin that is
+ * moved (to a tag, or to an other commit) is a change of this table in the same pull request, the way a change of the text of a command is.
+ */
+const CHECKOUT_PIN = 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683';
+const SETUP_NODE_PIN = 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020';
+const ALLOWED_PINS = {
+  plan: { checkout: CHECKOUT_PIN },
+  secrets: { checkout: 'actions/checkout@v4' },
+  'v3-tree': { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' },
+  db: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
+  full: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
+  ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' }])),
+};
 const ALLOWED_RUN_KEYS = ['name', 'id', 'if', 'env', 'shell', 'working-directory', 'run'];
 const ALLOWED_USES_KEYS = ['name', 'uses', 'with'];
 
 /** What is wrong with a ci.yml, as a list of sentences (empty: nothing). The structure is read from the text; the three deciding steps are run in bash. */
-function ciFindings(text) {
+function ciFindings(text, { behaviourOnly = false } = {}) {
   let ci;
   try { ci = parseCi(text); } catch (e) { return [`ci.yml is not read: ${e.message}`]; }
   const out = [];
@@ -900,6 +918,7 @@ function ciFindings(text) {
     const extra = Object.keys(job).filter((k) => !ALLOWED_JOB_KEYS[id].includes(k));
     if (extra.length > 0) bad(`${id} has a key that a job of it does not have (${extra})`);
     if (job['runs-on'] !== 'ubuntu-latest') bad(`${id} does not run on ubuntu-latest`);
+    if (job['timeout-minutes'] !== ALLOWED_TIMEOUTS[id]) bad(`${id} does not have the timeout of ${ALLOWED_TIMEOUTS[id]} minutes`);
     for (const st of job.steps ?? []) {
       const keys = Object.keys(st).filter((k) => !(st.uses !== undefined ? ALLOWED_USES_KEYS : ALLOWED_RUN_KEYS).includes(k));
       if (keys.length > 0) bad(`${id}: a step has a key that a step does not have (${keys})`);
@@ -938,8 +957,7 @@ function ciFindings(text) {
     if (steps.some((st, i) => st.uses !== undefined && i >= ALLOWED_USES[id].length)) bad(`${id}: an action is used after the place it has`);
     for (const [i, [kind, w]] of ALLOWED_USES[id].entries()) {
       const st = lead[i] ?? {};
-      const re = kind === 'checkout' ? /^actions\/checkout@(v4|[0-9a-f]{40})$/ : /^actions\/setup-node@(v4|[0-9a-f]{40})$/;
-      if (!re.test(st.uses ?? '')) bad(`${id}: step ${i + 1} is not ${kind}`);
+      if (st.uses !== ALLOWED_PINS[id]?.[kind]) bad(`${id}: step ${i + 1} is not ${kind} as the table has it (${ALLOWED_PINS[id]?.[kind]})`);
       else if (kind === 'checkout' && !same(st.with, CHECKOUT_WITH[w])) bad(`${id}: a checkout takes inputs other than the ones it has`);
       else if (kind === 'setup-node' && !same(st.with, { 'node-version-file': '.nvmrc' })) bad(`${id}: setup-node takes inputs other than the version file`);
     }
@@ -979,7 +997,7 @@ function ciFindings(text) {
   for (const id of Object.keys(J)) {
     const have = J[id].steps.filter((st) => st.run !== undefined).map((st) => [st.run.trim(), st.if ?? null, st['working-directory'] ?? null, st.shell ?? null]);
     const want = ALLOWED_STEPS[id].map(([b, c, w, sh]) => [b.trim(), c, w, sh]);
-    if (!same(have, want)) bad(`${id} does not run its commands as they are (body, if, working directory, shell)`);
+    if (!behaviourOnly && !same(have, want)) bad(`${id} does not run its commands as they are (body, if, working directory, shell)`);
   }
   if (!same(list(J.checks.needs), ['plan', ...SPLIT_JOBS])) bad('checks does not gather plan and every part of the former checks job');
   if (J.checks.if !== 'always()' || J.checks.steps.some((s) => s.run === undefined || 'if' in s)) bad('checks does not always run, or has a step that is not a command');
@@ -1201,6 +1219,100 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
         assert.ok(n > 0, `${id} has no command`);
       });
     }
+  }
+
+  /** The text with the line `from` of the job `id` (the first line of it that is exactly `from`) replaced by `to` (null: dropped). */
+  const inJob = (text, id, from, to) => {
+    const lines = text.split('\n');
+    let job = null;
+    for (let i = 0; i < lines.length; i += 1) {
+      const j = /^ {2}([a-z0-9-]+):$/.exec(lines[i]);
+      if (j) job = j[1];
+      if (job === id && lines[i].replace(/ +#.*$/, '') === from) {
+        if (to === null) lines.splice(i, 1); else lines[i] = to;
+        return lines.join('\n');
+      }
+    }
+    return null;
+  };
+  for (const [id, minutes] of Object.entries(ALLOWED_TIMEOUTS)) {
+    for (const [what, to] of [['is dropped', null], ['is 1', '    timeout-minutes: 1'], ['is an expression', '    timeout-minutes: ${{ 1 }}'], ['is longer', `    timeout-minutes: ${Number(minutes) + 1}`]]) {
+      it(`a finding when: the timeout of the job \`${id}\` ${what}`, () => {
+        const text = real('ci.yml');
+        const mutated = inJob(text, id, `    timeout-minutes: ${minutes}`, to);
+        assert.ok(mutated !== null && mutated !== text, `${id} has no such line`);
+        assert.notDeepEqual(ciFindings(mutated), [], `${what}, ${id}`);
+      });
+    }
+  }
+  for (const [id, pins] of Object.entries(ALLOWED_PINS)) {
+    for (const [kind, value] of Object.entries(pins)) {
+      for (const [what, to] of [['another version tag', `${value.split('@')[0]}@v3`], ['another commit', `${value.split('@')[0]}@${'a'.repeat(40)}`], ['the other form of the pin', value.endsWith('@v4') ? `${value.split('@')[0]}@${'b'.repeat(40)}` : `${value.split('@')[0]}@v4`]]) {
+        it(`a finding when: ${kind} of the job \`${id}\` is ${what}`, () => {
+          const text = real('ci.yml');
+          const mutated = inJob(text, id, `      - uses: ${value}`, `      - uses: ${to}`);
+          assert.ok(mutated !== null && mutated !== text, `${id} has no such line`);
+          assert.notDeepEqual(ciFindings(mutated), [], `${what}, ${kind}, ${id}`);
+        });
+      }
+    }
+  }
+
+  /** The reader of the file reads it as a real YAML parser does, or does not read it: a character that a parser takes for a line break, a space, or a quote. */
+  const reading = {
+    'a comment holds U+2028 and a key follows it on the same physical line': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        # note\u2028        continue-on-error: true\n'),
+    'a comment holds U+0085 and a key follows it': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        # note\u0085        continue-on-error: true\n'),
+    'a comment holds U+2028 and the job gets a continue-on-error': (t) => t.replace('  unit:\n', '  unit:\n    # note\u2028    continue-on-error: true\n'),
+    'a single-quoted command holds a space and a comment mark and a background `&`': (t) => t.replace('      - run: npm run test:unit\n', "      - run: 'npm run test:unit& # x'\n"),
+    'a double-quoted command holds a comment mark that ends it in an other reader': (t) => t.replace('      - run: npm run test:unit\n', '      - run: "npm run test:unit\\" #\\" || true"\n'),
+    'a line continues with U+00A0 before a comment mark': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n        \u00a0# || true\n'),
+    'a command ends with U+00A0 and a comment mark': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit \u00a0# || true\n'),
+    'a carriage return ends a line': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\r        continue-on-error: true\n'),
+    'a tab is an indent': (t) => t.replace('      - run: npm run test:unit\n', '      - run: npm run test:unit\n\t# x\n'),
+  };
+  for (const [what, mutate] of Object.entries(reading)) {
+    it(`a finding when: ${what}`, () => {
+      const text = real('ci.yml');
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, what);
+      assert.notDeepEqual(ciFindings(mutated), [], what);
+    });
+  }
+
+  /**
+   * The text of a command is compared to the table first, so a change of it is red before anything runs. These changes are put through the
+   * behaviour alone (the comparison of the commands is off): the runs of the three deciding steps have to turn red for what they decide
+   * by themselves, so that the behaviour is a guard of its own and not a rest of the comparison.
+   */
+  const behaviour = {
+    ...Object.fromEntries(Object.entries(mutations).filter(([k]) => [
+      'the job `checks` reads a skipped job as a pass on every event', 'the job `checks` does not look at the result of the deciding job', 'a needed full that was skipped is read as a pass',
+      'an undecided full is read as not needed', 'the tags are not fetched again before they are read', 'a failure to read the tags is read as "no full needed"',
+      'the full stage is asked for when the tag is there', 'any tag at all is read as the tag of the version', 'a tag that begins with the version is read as the tag of the version',
+      'a tag of the same minor version is read as the tag of the version', 'the tag of the version is a fixed one', 'the prerelease of the version is dropped before the tag is looked up',
+      'the night reads every conclusion but failure and cancelled as a success', 'the job `checks` is green on a push to dev (it reads GITHUB_REF)', 'the job `finish` is green on a push to dev (it reads GITHUB_REF)',
+      'the job `checks` is green on the runner (it reads GITHUB_ACTIONS)', 'the job `finish` is green on the runner (it reads GITHUB_ACTIONS)',
+      'the job `checks` is green on the runner (it reads ImageOS, by a name that is mixed case)', 'the job `finish` is green on the runner (it asks whether GITHUB_RUN_ID is set)',
+      'the job `checks` is green on the runner (it asks printenv)', 'the job `checks` is green on the runner (it reads a variable by a name that is built)',
+      'the deciding step reads the version of the tip of dev and not of its commit',
+      'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)', 'a pull request asks for the full stage', 'the night omits a commit without reading the conclusion of the last run',
+      'the night counts a push as the last run', 'the night reads an unreadable history as the same commit', 'the night omits a commit when any earlier run of it succeeded',
+      'the night asks only for the runs that succeeded',
+    ].includes(k))),
+    'the job `checks` ends green at its start': (t) => inJob(t, 'checks', '          if [ "$PLAN" != success ]; then', '          exit 0\n          if [ "$PLAN" != success ]; then'),
+    'the job `finish` ends green at its start': (t) => inJob(t, 'finish', '          if [ "$PLAN" != success ]; then', '          exit 0\n          if [ "$PLAN" != success ]; then'),
+    'the deciding step ends at its start with no output': (t) => inJob(t, 'plan', '          run=true', '          exit 0\n          run=true'),
+    'the job `checks` leaves the last part out of its pairs': (t) => t.replace(' "spec-tools-heavy=$SPEC_TOOLS_HEAVY"', ''),
+    'the job `finish` reads the result of nothing (a want that is always met)': (t) => t.replace('if [ "$RESULT" != "$want" ]; then', 'if [ "$want" != "$want" ]; then'),
+    'the job `checks` takes the failing pair as a pass': (t) => t.replace('            bad=1\n', '            bad=0\n'),
+  };
+  for (const [what, mutate] of Object.entries(behaviour)) {
+    it(`a finding of the behaviour alone when: ${what}`, () => {
+      const text = real('ci.yml');
+      const mutated = mutate(text);
+      assert.ok(mutated !== null && mutated !== text, `the mutation did not change ci.yml: ${what}`);
+      assert.notDeepEqual(ciFindings(mutated, { behaviourOnly: true }), [], what);
+    });
   }
 
   for (const [what, mutate] of Object.entries(mutations)) {

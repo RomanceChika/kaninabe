@@ -67,6 +67,22 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
+  /** The minimal shape of a record that opens the exception: the number `record` is 1, `id` is the text of the file name, `rounds` is an array, and `kind` is frozen-security-fix. */
+  it.each([
+    ["has no record number", { id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has the record number 2", { record: 2, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has the record number as a text", { record: "1", id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has no id", { record: 1, unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has an id that is not a text", { record: 1, id: 900, unit: "ST-900", kind: "frozen-security-fix", rounds: [] }],
+    ["has an id that is not the name of the file (ST-901 in records/ST-900.json)", { record: 1, id: "ST-901", unit: "ST-901", kind: "frozen-security-fix", rounds: [] }],
+    ["has no rounds", { record: 1, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix" }],
+    ["has rounds that are not an array", { record: 1, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: "none" }],
+    ["has rounds that are null", { record: 1, id: "ST-900", unit: "ST-900", kind: "frozen-security-fix", rounds: null }],
+  ])("stays red, with the output of a call without a record, when the record of the right kind %s", (_name, body) => {
+    const r = run(["--record", "records/ST-900.json", ...FROZEN], { "records/ST-900.json": JSON.stringify(body) });
+    expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
+  });
+
   it("stays red when the named record is not in the work tree", () => {
     const r = run(["--record", "records/ST-900.json", ...FROZEN]);
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
@@ -93,7 +109,7 @@ describe("arch frozen --record: the record of the PR that opens the exception", 
     expect([r.code, r.out]).toEqual([1, WITHOUT_RECORD]);
   });
 
-  it.each(["docs/ST-900.json", "records/a/b.json", "records/../docs/ST-900.json", "records/ST-900.txt", "records/.json", "records/-x.json", "records/ST 900.json", "/records/ST-900.json", "./records/ST-900.json"])(
+  it.each(["docs/ST-900.json", "records/a/b.json", "records/../docs/ST-900.json", "records/ST-900.txt", "records/.json", "records/-x.json", "records/ST 900.json", "/records/ST-900.json", "./records/ST-900.json", "legacy/x"])(
     "stays red when the path %s is not a record file records/<id>.json, though its text says frozen-security-fix",
     (path) => {
       const r = run(["--record", path, ...FROZEN], { [path]: record("frozen-security-fix") });

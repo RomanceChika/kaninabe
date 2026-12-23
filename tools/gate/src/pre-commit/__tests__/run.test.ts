@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reasonOf } from "../../commands.ts";
 import { recordSchema } from "../../record.ts";
 import { preCommit } from "../run.ts";
-import { BASIS, LOG, RECORDS, STAGED, STATUS, blob, clean, done, fakeHook, fakeIo, listing, reasonLine } from "./support.ts";
+import { BASIS, LOG, MERGE_BASE, RECORDS, STAGED, STATUS, blob, clean, done, fakeHook, fakeIo, listing, reasonLine } from "./support.ts";
 import type { Ending } from "./support.ts";
 
 const GIT_READ = reasonLine("git could not be read");
@@ -82,12 +82,12 @@ describe("step 2 and step 4: a record-only commit and the shape of a record", ()
     expect(r.code).toBe(2);
   });
   it("a record path and another path is not a record-only commit: the work tree is asked and the rows run", () => {
-    const r = go({ ...withBlobs(["records/ST-1.json", "docs/a.md"], { "records/ST-1.json": RECORD }), [STATUS]: done() });
+    const r = go({ ...withBlobs(["records/ST-1.json", "docs/a.md"], { "records/ST-1.json": RECORD }), [STATUS]: done(), [MERGE_BASE]: done("", 1) });
     expect(r.fake.gitCalls).toContain(STATUS);
     expect(r.out).toEqual(["record: green", "frozen: green", "documents: green", "verify: green", "gate pre-commit: green"]);
   });
   it("a red record makes the last line red although every row is green", () => {
-    const r = go({ ...withBlobs(["records/ST-1.json", "docs/a.md"], { "records/ST-1.json": "{" }), [STATUS]: done() });
+    const r = go({ ...withBlobs(["records/ST-1.json", "docs/a.md"], { "records/ST-1.json": "{" }), [STATUS]: done(), [MERGE_BASE]: done("", 1) });
     expect(r.out).toEqual(["record-shape records/ST-1.json: not JSON", "record: red", "frozen: green", "documents: green", "verify: green", "gate pre-commit: red"]);
     expect(r.code).toBe(1);
   });

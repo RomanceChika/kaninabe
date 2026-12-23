@@ -678,8 +678,8 @@ describe("a frozen-security-fix PR and the brief of its own unit (ST-111, item 1
   });
 
   it("names every brief when the input has no unit", () => {
-    const given = input({ kind: "frozen-security-fix", reviewerLines: 2, paths: [FROZEN, TEST, "docs/handoffs/ST-900.md"] });
-    expect(brief(scope(given))).toEqual(["fix-scope docs/handoffs/ST-900.md"]);
+    const given = input({ kind: "frozen-security-fix", reviewerLines: 2, paths: [FROZEN, TEST, "docs/handoffs/ST-900.md", "docs/handoffs/undefined.md"] });
+    expect(brief(scope(given))).toEqual(["fix-scope docs/handoffs/ST-900.md", "fix-scope docs/handoffs/undefined.md"]);
   });
 
   it("still names the paths that are neither frozen, nor a test, nor the brief of the unit", () => {

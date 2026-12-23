@@ -82,9 +82,9 @@ describe("the row frozen is given the records that the PR added", () => {
     }
   });
 
-  it("opens nothing for a listed path that is not a record file (the listing is of records/ only)", () => {
-    const r = go(withBase([FROZEN_PATH], ["docs/handoffs/ST-900.md"]));
-    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, FROZEN_PATH]]);
+  it("passes every listed path as --record, whatever it is: the hook does not filter, arch decides that a path that is not records/<id>.json is red", () => {
+    const r = go(withBase([FROZEN_PATH], [RECORD, "records/notes.txt", "records/sub/ST-901.json"]));
+    expect(frozenCalls(r)).toEqual([[...ARCH_FROZEN, "--record", RECORD, "--record", "records/notes.txt", "--record", "records/sub/ST-901.json", FROZEN_PATH]]);
   });
 
   it("changes no other row: they get their arguments as before", () => {
@@ -117,55 +117,85 @@ const withArch = (files: Record<string, string>) => {
   return (git: Record<string, ReturnType<typeof done>>) => {
     const fake = fakeHook(git);
     const start = fake.hook.start;
+    const lines: string[] = [];
+    const statuses: number[] = [];
     fake.hook.start = (argv, log, append) => {
       start(argv, log, append);
       if (!log.endsWith("frozen.log")) return { kind: "done", status: 0 };
-      const lines: string[] = [];
-      const status = arch(argv.slice(3), { tracked: () => Object.keys(tree), read: (p) => tree[p], write: () => undefined, out: (l) => void lines.push(l) });
+      // argv is `node <cli> frozen <args>`: arch gets the command name and its arguments
+      const status = arch(argv.slice(2), { tracked: () => Object.keys(tree), read: (p) => tree[p], write: () => undefined, out: (l) => void lines.push(l) });
+      statuses.push(status);
       return { kind: "done", status };
     };
     const io = fakeIo();
-    return { code: preCommit(fake.hook, io.io), out: io.out };
+    return { code: preCommit(fake.hook, io.io), out: io.out, arch: { lines, statuses } };
   };
 };
+
+/** What the real `arch frozen` printed: the frozen path named and exit 1 (an exit 2 or a usage would be a wrong call, not a verdict). */
+const RED = { statuses: [1], lines: [`frozen ${FROZEN_PATH}`, "arch frozen: 1 frozen path(s)"] };
+const GREEN = { statuses: [0], lines: ["arch frozen: 0 frozen path(s)"] };
 
 describe("the row frozen with the real arch frozen behind it", () => {
   it("is green on a frozen path when the PR added one record and it is of kind frozen-security-fix", () => {
     const r = withArch({ [RECORD]: record("frozen-security-fix") })(withBase([FROZEN_PATH], [RECORD]));
+    expect(r.arch).toEqual(GREEN);
     expect(r.out).toEqual(["frozen: green", "documents: green", "gate pre-commit: green"]);
     expect(r.code).toBe(0);
   });
 
   it("is red on a frozen path when the PR added one record and it is of another kind", () => {
     const r = withArch({ [RECORD]: record("stopper") })(withBase([FROZEN_PATH], [RECORD]));
+    expect(r.arch).toEqual(RED);
     expect(r.out[0]).toBe(`frozen: red, log ${LOG}/frozen.log`);
     expect(r.code).toBe(1);
   });
 
   it("is red on a frozen path when the record of kind frozen-security-fix is already in the base (it is not added by this PR)", () => {
     const r = withArch({ [RECORD]: record("frozen-security-fix") })(withBase([FROZEN_PATH], []));
+    expect(r.arch).toEqual(RED);
     expect(r.out[0]).toBe(`frozen: red, log ${LOG}/frozen.log`);
     expect(r.code).toBe(1);
   });
 
   it("is red on a frozen path when the record is added by a later commit (the staged tree of this commit does not have it)", () => {
     const r = withArch({})(withBase([FROZEN_PATH], []));
+    expect(r.arch).toEqual(RED);
     expect(r.code).toBe(1);
   });
 
   it("is red on a frozen path when the base is not known, though the work tree holds a record of kind frozen-security-fix", () => {
     const r = withArch({ [RECORD]: record("frozen-security-fix") })({ ...withBase([FROZEN_PATH], [RECORD]), [MERGE_BASE]: done("", 128) });
+    expect(r.arch).toEqual(RED);
     expect(r.out[0]).toBe(`frozen: red, log ${LOG}/frozen.log`);
     expect(r.code).toBe(1);
   });
 
   it("is red on a frozen path when the PR added two records, both of kind frozen-security-fix", () => {
     const r = withArch({ [RECORD]: record("frozen-security-fix"), "records/ST-901.json": record("frozen-security-fix") })(withBase([FROZEN_PATH], [RECORD, "records/ST-901.json"]));
+    expect(r.arch).toEqual(RED);
     expect(r.code).toBe(1);
   });
 
-  it("is green on a frozen path with a test and no reviewer line: the hook does not judge them (the judge of the PR does)", () => {
+  it.each([
+    ["a file that is not records/<id>.json (records/notes.txt)", "records/notes.txt"],
+    ["a record in a subfolder (records/sub/ST-901.json)", "records/sub/ST-901.json"],
+  ])("is red on a frozen path when the PR added a valid record of kind frozen-security-fix and also %s (it counts: two added files)", (_name, extra) => {
+    const r = withArch({ [RECORD]: record("frozen-security-fix"), [extra]: record("frozen-security-fix") })(withBase([FROZEN_PATH], [RECORD, extra]));
+    expect(r.arch).toEqual(RED);
+    expect(r.code).toBe(1);
+  });
+
+  it("is red on a frozen path when the only added path is a handoff, though its text says frozen-security-fix", () => {
+    const brief = "docs/handoffs/ST-900.md";
+    const r = withArch({ [brief]: record("frozen-security-fix") })(withBase([FROZEN_PATH], [brief]));
+    expect(r.arch).toEqual(RED);
+    expect(r.code).toBe(1);
+  });
+
+  it("is green on a frozen path with no test path and no reviewer line: the hook does not judge them (the judge of the PR does)", () => {
     const r = withArch({ [RECORD]: record("frozen-security-fix") })(withBase([FROZEN_PATH, "docs/a.md"], [RECORD]));
+    expect(r.arch).toEqual(GREEN);
     expect(r.out.slice(0, 2)).toEqual(["frozen: green", "documents: green"]);
   });
 
@@ -177,6 +207,7 @@ describe("the row frozen with the real arch frozen behind it", () => {
       "diff --cached --name-only -z --no-renames --diff-filter=d HEAD -- records/": done(listing(RECORD)),
       [`cat-file blob :${RECORD}`]: done(record("frozen-security-fix")),
     });
+    expect(r.arch).toEqual(GREEN);
     expect(r.out).toEqual(["record: green", "frozen: green", "documents: green", "gate pre-commit: green"]);
   });
 });

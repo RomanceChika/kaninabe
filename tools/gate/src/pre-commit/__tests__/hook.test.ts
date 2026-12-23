@@ -54,7 +54,7 @@ describe("the two reads of the exception of the frozen paths, on a real reposito
   const MERGE_BASE = ["merge-base", "--all", "HEAD", BASE_REF];
   const added = (base: string): string[] => ["diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=A", base, "--", "records/"];
 
-  it("the merge base is the one full id and a newline; two bases, no base and a ref that is not there are told apart", () => {
+  it("the merge base is the one full id and a newline; a ref that is not there (128) and a ref that shares no history (1) are told apart", () => {
     const repo = make();
     const fork = repo.commit({ "a.txt": "a\n" }, "fork");
     repo.git("update-ref", BASE_REF, fork);

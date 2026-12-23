@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -764,6 +764,21 @@ const SPLIT_STEPS = {
 /** A body is compared by its text, one line feed at its end aside; a command is [body, `if`, working directory, shell] and the steps of a job are in order. */
 const L = (...lines) => lines.join('\n');
 const split = (id) => [...SETUP.map((c) => [c, null, null, null]), ...SPLIT_STEPS[id].map(([c, wd]) => [c, null, wd ?? null, null])];
+const FROZEN_STEP = L(
+  'base=$(git merge-base "origin/$BASE_REF" HEAD)',
+  'git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"',
+  'git diff --no-renames --name-only -z "$base" HEAD > "$RUNNER_TEMP/changed-paths"',
+  "mapfile -d '' -t added < \"$RUNNER_TEMP/added-records\"",
+  "mapfile -d '' -t changed < \"$RUNNER_TEMP/changed-paths\"",
+  'options=()',
+  'for record in "${added[@]}"; do options+=(--record "$record"); done',
+  'if [ "${#options[@]}" -gt 0 ]; then options+=(--); fi',
+  'status=0',
+  'for ((from = 0; from < ${#changed[@]}; from += 1000)); do',
+  '  node tools/arch/src/cli.ts frozen "${options[@]}" "${changed[@]:from:1000}" || status=1',
+  'done',
+  'exit "$status"',
+);
 /**
  * ALLOWED_STEPS: every command of every job, in order: the allowed text of its body, its condition, its working directory and its shell. A command
  * that is changed, added, dropped, reordered or given an other condition is a finding. (The `uses` steps are in ALLOWED_USES below.)
@@ -805,7 +820,7 @@ const ALLOWED_STEPS = {
     ["npm run v3:lint", null, null, null],
     ["npm run v3:test", null, null, null],
     ["npm run v3:arch", null, null, null],
-    ["base=$(git merge-base \"origin/$BASE_REF\" HEAD)\ngit diff --no-renames --name-only -z \"$base\" HEAD | xargs -0 -r node tools/arch/src/cli.ts frozen", "github.event_name == 'pull_request'", null, "bash"],
+    [FROZEN_STEP, "github.event_name == 'pull_request'", null, "bash"],
     ["node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-legal/input.json > \"$RUNNER_TEMP/legal.out\"\ncat \"$RUNNER_TEMP/legal.out\"\ntest \"$(cat \"$RUNNER_TEMP/legal.out\")\" = 'gate pr-scope: green'\nrc=0\nnode tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-illegal/input.json > \"$RUNNER_TEMP/illegal.out\" || rc=$?\ncat \"$RUNNER_TEMP/illegal.out\"\ntest \"$rc\" = 1\ngrep -q 'packages/runtime/src/index.ts' \"$RUNNER_TEMP/illegal.out\"", null, null, "bash"],
   ],
   db: [
@@ -1362,6 +1377,314 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
       const mutated = mutate(text);
       assert.notEqual(mutated, text, `the mutation did not change ci.yml: ${what}`);
       assert.notDeepEqual(ciFindings(mutated), [], what);
+    });
+  }
+});
+
+// ---- the frozen-tree step of v3-tree, run in bash on a real git tree (ST-112) ----
+
+/** The step is run in bash on a git tree: a closed case is [the files that the head commit adds or changes, whether the step is red (1) or green (0), a text of its output]; the base ref is `origin/base`. */
+describe('ci.yml: the frozen-tree step of v3-tree, run on git trees', () => {
+  const fix = 'frozen-security-fix';
+  const lock = 'docs/package-lock.json';
+  const odd = '$(touch${IFS}PWNED) x';
+  const rec = (id, kind) => `${JSON.stringify({ record: 1, id, kind, unit: id, rounds: [] })}\n`;
+  const one = { 'records/ST-900.json': rec('ST-900', fix), [lock]: '{}\n' };
+  const none = 'arch frozen: 0 frozen path(s)';
+  const red = `frozen ${lock}`;
+  const stepBody = () => {
+    const lines = real('ci.yml').split('\n');
+    const at = lines.indexOf('      - name: No changed path is of a frozen tree');
+    const from = lines.indexOf('        run: |', at);
+    assert.ok(at >= 0 && from >= 0, 'the step is not read');
+    const body = [];
+    for (const l of lines.slice(from + 1)) {
+      if (l !== '' && !l.startsWith('          ')) break;
+      body.push(l.slice(10));
+    }
+    return body.join('\n');
+  };
+  // git reads nothing of the caller: every GIT_ variable is dropped (GIT_DIR and the like would make it commit to the real repository), and no user or system config is read
+  const cleanEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const sandbox = (fn) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'st112-'));
+    try {
+      const repo = path.join(dir, 'r');
+      const env = { ...cleanEnv, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't', RUNNER_TEMP: dir };
+      const sh = (cmd, args, more = {}) => {
+        const r = spawnSync(cmd, args, { cwd: repo, encoding: 'utf8', env: { ...env, ...more } });
+        if (r.error || r.status === null) throw r.error ?? new Error('signal');
+        return r;
+      };
+      const git = (...a) => {
+        const r = sh('git', a);
+        assert.equal(r.status, 0, `git ${a[0]}: ${r.stderr}`);
+        return r.stdout.trim();
+      };
+      const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: repoRoot, encoding: 'utf8', env: cleanEnv }).trim();
+      const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8', env: cleanEnv }).trim();
+      execFileSync('git', ['clone', '-q', top, repo], { env: cleanEnv });
+      git('checkout', '-q', '--detach', head);
+      symlinkSync(path.join(top, 'node_modules'), path.join(repo, 'node_modules'));
+      const put = (files, msg) => {
+        for (const [p, t] of Object.entries(files)) {
+          mkdirSync(path.join(repo, path.dirname(p)), { recursive: true });
+          writeFileSync(path.join(repo, p), t);
+        }
+        git('add', '-A', '--', ...Object.keys(files));
+        return commit(msg);
+      };
+      const commit = (msg) => {
+        git('-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', msg);
+        return git('rev-parse', 'HEAD');
+      };
+      const drop = (paths, msg) => {
+        git('rm', '-q', '--', ...paths);
+        return commit(msg);
+      };
+      const move = (from, to, msg) => {
+        mkdirSync(path.join(repo, path.dirname(to)), { recursive: true });
+        git('mv', from, to);
+        return commit(msg);
+      };
+      const base = put({ 'records/ST-901.json': rec('ST-901', fix) }, 'base');
+      git('update-ref', 'refs/remotes/origin/base', base);
+      return fn({ dir, repo, sh, git, put, drop, move, base });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const run = (box, files, ref, more = {}) => {
+    box.git('checkout', '-q', '--detach', box.base);
+    box.put(files, 'case');
+    return runStep(box, ref, more);
+  };
+  const runStep = (box, ref, more = {}) => {
+    const r = box.sh('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', stepBody()], { BASE_REF: ref, ...more });
+    const made = existsSync(path.join(box.repo, 'PWNED')) || existsSync(path.join(box.dir, 'PWNED'));
+    return { r, made };
+  };
+  const closedCases = {
+    'a tree that adds no record': [{ [lock]: '{}\n' }, 1, red],
+    'a record of an other kind': [{ 'records/ST-900.json': rec('ST-900', 'stopper'), [lock]: '{}\n' }, 1, red],
+    'two added records': [{ ...one, 'records/ST-902.json': rec('ST-902', fix) }, 1, red],
+    'a record of the base that is only changed': [{ 'records/ST-901.json': `${rec('ST-901', fix)}\n`, [lock]: '{}\n' }, 1, red],
+    'an added record that is not JSON': [{ 'records/ST-900.json': '{', [lock]: '{}\n' }, 1, red],
+    'an added record and no frozen path': [{ 'records/ST-900.json': rec('ST-900', fix), 'docs/known-gaps.md': 'x\n' }, 0, none],
+    'no record and no frozen path': [{ 'docs/known-gaps.md': 'x\n' }, 0, none],
+  };
+
+  it('opens for exactly one added record of kind frozen-security-fix', () => {
+    sandbox((box) => {
+      const { r, made } = run(box, one, 'base');
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes(none) && !made);
+    });
+  });
+
+  for (const [what, [files, red1, text]] of Object.entries(closedCases)) {
+    it(`does not open for ${what}`, () => {
+      sandbox((box) => {
+        const { r, made } = run(box, files, 'base');
+        assert.equal(r.status !== 0, red1 === 1, r.stdout + r.stderr);
+        assert.ok(r.stdout.includes(text) && !made);
+      });
+    });
+  }
+
+  it('is red when the base ref is missing, even with a record that opens', () => {
+    sandbox((box) => {
+      const { r } = run(box, one, 'missing');
+      assert.notEqual(r.status, 0);
+    });
+  });
+
+  it('takes a name with a command substitution and a space as data, in records/ and outside it', () => {
+    sandbox((box) => {
+      const inside = run(box, { [`records/${odd}.json`]: rec('ST-900', fix), [lock]: '{}\n' }, 'base');
+      assert.notEqual(inside.r.status, 0);
+      assert.ok(inside.r.stdout.includes(red) && !inside.made);
+      const outside = run(box, { ...one, [`docs/handoffs/${odd}.md`]: 'x\n' }, 'base');
+      assert.equal(outside.r.status, 0, outside.r.stdout + outside.r.stderr);
+      assert.ok(outside.r.stdout.includes(none) && !outside.made);
+    });
+  });
+
+  const afterBase = (box, build) => {
+    box.git('checkout', '-q', '--detach', box.base);
+    build();
+  };
+  const verdict = (box, ref, want, text) => {
+    const { r, made } = runStep(box, ref);
+    assert.equal(r.status, want, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes(text) && !made);
+  };
+
+  it('is green when the base ref moved on and a frozen path changed there (the pull request changed none)', () => {
+    sandbox((box) => {
+      box.git('checkout', '-q', '--detach', box.base);
+      const moved = box.put({ [lock]: 'base side\n' }, 'the base moves on');
+      box.git('update-ref', 'refs/remotes/origin/moved', moved);
+      afterBase(box, () => box.put({ 'docs/known-gaps.md': 'x\n' }, 'the pull request'));
+      verdict(box, 'moved', 0, none);
+    });
+  });
+
+  it('does not open for a record that a later commit removed, and is red on a frozen path', () => {
+    sandbox((box) => {
+      afterBase(box, () => {
+        box.put(one, 'adds the record');
+        box.drop(['records/ST-900.json'], 'removes it');
+      });
+      verdict(box, 'base', 1, red);
+    });
+  });
+
+  it('is green with no record when the pull request changes no frozen path, after a record was added and removed', () => {
+    sandbox((box) => {
+      afterBase(box, () => {
+        box.put({ 'records/ST-900.json': rec('ST-900', fix), 'docs/known-gaps.md': 'x\n' }, 'adds the record');
+        box.drop(['records/ST-900.json'], 'removes it');
+      });
+      verdict(box, 'base', 0, none);
+    });
+  });
+
+  // the record is decided by the tree of the head against the merge base, not by what the history added on the way
+  it('opens for a record added with another that a later commit removed (the head adds one)', () => {
+    sandbox((box) => {
+      afterBase(box, () => {
+        box.put({ 'records/ST-900.json': rec('ST-900', fix), 'records/ST-902.json': rec('ST-902', fix) }, 'adds two records');
+        box.drop(['records/ST-902.json'], 'removes one');
+        box.put({ [lock]: '{}\n' }, 'changes a frozen path');
+      });
+      verdict(box, 'base', 0, none);
+    });
+  });
+
+  it('is red for a record of the base that was removed and put back changed (the head adds none)', () => {
+    sandbox((box) => {
+      afterBase(box, () => {
+        box.drop(['records/ST-901.json'], 'removes the record of the base');
+        box.put({ 'records/ST-901.json': `${rec('ST-901', fix)}\n` }, 'puts it back, changed');
+        box.put({ [lock]: '{}\n' }, 'changes a frozen path');
+      });
+      verdict(box, 'base', 1, red);
+    });
+  });
+
+  it('is red for a record of the base renamed, with one more record added (the head adds two)', () => {
+    sandbox((box) => {
+      afterBase(box, () => {
+        box.move('records/ST-901.json', 'records/ST-902.json', 'renames the record of the base');
+        box.put({ 'records/ST-900.json': rec('ST-900', fix), [lock]: '{}\n' }, 'adds a record and changes a frozen path');
+      });
+      verdict(box, 'base', 1, red);
+    });
+  });
+
+  it('is red for a deleted frozen path, and opens for it when the one record that opens is added', () => {
+    sandbox((box) => {
+      afterBase(box, () => box.drop([lock], 'deletes it'));
+      verdict(box, 'base', 1, red);
+      afterBase(box, () => {
+        box.put({ 'records/ST-900.json': rec('ST-900', fix) }, 'adds the record');
+        box.drop([lock], 'deletes it');
+      });
+      verdict(box, 'base', 0, none);
+    });
+  });
+
+  it('is red for a frozen path renamed to an unfrozen place (the old path is a change), and opens with the record', () => {
+    sandbox((box) => {
+      const to = 'docs/handoffs/moved.json';
+      afterBase(box, () => box.move(lock, to, 'moves it'));
+      verdict(box, 'base', 1, red);
+      afterBase(box, () => {
+        box.put({ 'records/ST-900.json': rec('ST-900', fix) }, 'adds the record');
+        box.move(lock, to, 'moves it');
+      });
+      verdict(box, 'base', 0, none);
+    });
+  });
+
+  // the records are read against the merge base, not against the tip of the base ref: a record of the merge base that the base ref removed since still counts as the base's own
+  it('is red on a frozen path when the base ref removed a record of the merge base (the pull request adds no record)', () => {
+    sandbox((box) => {
+      box.git('checkout', '-q', '--detach', box.base);
+      const moved = box.drop(['records/ST-901.json'], 'the base removes the record');
+      box.git('update-ref', 'refs/remotes/origin/moved', moved);
+      afterBase(box, () => box.put({ [lock]: '{}\n' }, 'the pull request'));
+      verdict(box, 'moved', 1, red);
+    });
+  });
+
+  // every name goes to the command as one word and as data: a glob, a space or a `--` in a name changes nothing
+  it('takes a record named with a glob as data: it does not open as the record of the base it would expand to', () => {
+    sandbox((box) => {
+      const { r, made } = run(box, { 'records/[S]T-901.json': rec('ST-901', fix), [lock]: '{}\n' }, 'base');
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes(red) && !made);
+    });
+  });
+
+  it('takes a record named with a space and `--` as data', () => {
+    sandbox((box) => {
+      const { r, made } = run(box, { 'records/ST-901.json -- x.json': rec('ST-901', fix), [lock]: '{}\n' }, 'base');
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes(red) && !made);
+    });
+  });
+
+  it('takes a changed path named with a glob as data: it is not read as the allowed path it would expand to', () => {
+    sandbox((box) => {
+      const { r, made } = run(box, { 'docs/handoffs/ST-112.md': 'x\n', '[d]ocs/handoffs/ST-112.md': 'x\n' }, 'base');
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes('frozen [d]ocs/handoffs/ST-112.md') && !made);
+    });
+  });
+
+  // more than 1000 changed paths are handed over in batches of 1000: a frozen path in the first batch only, or in the second only, is red without the record and green with it
+  const many = (n, dir) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${dir}/f${String(i).padStart(4, '0')}.md`, 'x\n']));
+  const batches = {
+    'the first batch only': { ...many(1000, 'docs/rules/zz-bulk'), [lock]: '{}\n' },
+    'the second batch only': { ...many(1000, 'docs/handoffs/bulk'), [lock]: '{}\n' },
+  };
+  for (const [what, files] of Object.entries(batches)) {
+    it(`with more than 1000 changed paths, a frozen path in ${what} is red without a record and green with the one that opens`, () => {
+      sandbox((box) => {
+        // the bulk itself is in the allowed places: without the frozen path, every batch is green
+        afterBase(box, () => box.put(Object.fromEntries(Object.entries(files).filter(([p]) => p !== lock)), 'the bulk only'));
+        verdict(box, 'base', 0, none);
+        afterBase(box, () => box.put(files, 'many'));
+        verdict(box, 'base', 1, red);
+        afterBase(box, () => box.put({ ...files, 'records/ST-900.json': rec('ST-900', fix) }, 'many with the record'));
+        verdict(box, 'base', 0, none);
+      });
+    });
+  }
+
+  // a git that fails at its k-th call (the calls of merge-base pass): the step is red at every k, on a tree with a frozen path and on one without
+  const failing = { 'a record that opens and a frozen path': one, 'a record that opens and no frozen path': { 'records/ST-900.json': rec('ST-900', fix), 'docs/known-gaps.md': 'x\n' } };
+  for (const [what, files] of Object.entries(failing)) {
+    it(`is red whenever one git call fails: ${what}`, () => {
+      sandbox((box) => {
+        const realGit = box.sh('bash', ['-c', 'command -v git']).stdout.trim();
+        assert.ok(realGit.startsWith('/'));
+        mkdirSync(path.join(box.dir, 'bin'));
+        const calls = path.join(box.dir, 'calls');
+        writeFileSync(path.join(box.dir, 'bin/git'), `#!/bin/bash\nfor a in "$@"; do if [ "$a" = merge-base ]; then exec "${realGit}" "$@"; fi; done\nn=1\nwhile ! ( set -C; : > "${calls}/$n" ) 2> /dev/null; do n=$((n+1)); if [ "$n" -gt 99 ]; then exit 99; fi; done\nif [ "$n" = "$FAIL_AT" ]; then exit 128; fi\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+        const shimmed = (k) => {
+          rmSync(calls, { recursive: true, force: true });
+          mkdirSync(calls);
+          return run(box, files, 'base', { PATH: `${path.join(box.dir, 'bin')}:${process.env.PATH}`, FAIL_AT: String(k) }).r;
+        };
+        const clean = shimmed(0);
+        assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+        const total = readdirSync(calls).length;
+        assert.ok(total >= 1);
+        for (let k = 1; k <= total; k++) assert.notEqual(shimmed(k).status, 0, `the call ${k} of ${total} failed and the step was green`);
+      });
     });
   }
 });

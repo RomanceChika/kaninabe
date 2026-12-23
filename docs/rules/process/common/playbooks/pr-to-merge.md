@@ -26,7 +26,7 @@ steps:
     do: "push するたびに、standard の「push の前の関門(public)」を行い、development-flow.md の「framework: review の記録の file」の「進める順。」と「merge の条件(関門が見るもの)。」に従う。"
     done_when:
       - command: "node tools/gate/src/cli.ts local-pass check <push する head の完全な sha> <git dir の絶対 path> <work tree の絶対 path>"
-        expect: "exit 0(pre-push hook が回す検査の 1 つである。語の一覧の走査、push 先への問い合わせ、読み手が読んだ範囲 id の照合は、この command では判定せず、standard のとおりに行う)"
+        expect: "exit 0(pre-push hook が回す検査の 1 つである。review の記録の round の足し方(答えの comment の順、足した round が名指す commit、`config`)も見る。round の足し方の赤なら、push していない記録だけの commit の中で直す。語の一覧の走査、push 先への問い合わせ、読み手が読んだ範囲 id の照合は、この command では判定せず、standard のとおりに行う)"
     stop_if:
       - "standard か development-flow.md が止まれと言う事態に当たった(何も作り直さず、何も push せず、止まって報告する)"
   - id: draft

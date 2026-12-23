@@ -43,12 +43,12 @@ AI の開発 tool を動かす設定と、手元や agent の中で自動で動�
 - 関門(`gate judge` の `review-record`)は、上の「記録」の 1 つ目の bullet と、PR の差分が symbolic link と gitlink を足していない(head で mode が `120000` か `160000` の、差分の path が無い)ことを確かめる。差分が list に当たる PR では、当たった path を、判定の結果にかかわらず(記録の file が無いときや読めないときも)関門の出力に出す。
 - list と、それを読む関門の code は、base の側から読む。PR が list か関門を変えても、その PR の判定には効かず、merge したあとの次の PR から効く。list か関門を入れる PR 自身は、上の「review」のとおりに手で読む。
 - base の list が読めないとき、関門は判定をせずに止まる(赤である。`basis-paths.tsv` が読めないときと同じ扱い)。
-- `.githooks/pre-push` が回す `local-pass check` は、この判定をしない。head の code で動き、base の list を読まないからである。push の前に base の commit を checkout した木で回す `gate judge`([development-flow.md](../development-flow.md) の「手元で確かめる。」)と、pr-gate は、この判定をする。
+- `.githooks/pre-push` が回す `local-pass check` は、この判定のうち、上の「記録」の 1 つ目の bullet(欄 `config` の照合)を、reviewer-a と、すでに `full` の round を持つ reviewer-b について行う(reviewer-b の round がまだ無い最初の push では、reviewer-b の欄を見ない)。比べる path の集まりは、head の file ではなく、PR の merge base の commit にある list から、git の履歴を通して読む。list が読めないとき(無い・link・UTF-8 でない・形が決まりに合わない)は、`gate judge` と同じ理由で止まる(exit 2)。この検査は、base の branch の先端ではなく merge base の list を読むので、merge base のあとに base の branch が list を変えていると、`gate judge` と食い違いうる(決めるのは `gate judge`)。symbolic link と gitlink の判定と、list に当たる path の出力は、この検査はしない。push の前に base の commit を checkout した木で回す `gate judge`([development-flow.md](../development-flow.md) の「手元で確かめる。」)と、pr-gate が、全部の判定をする。
 
 ## 検証方法
 
 - **機械で見ること:** 関門の `review-record` が、PR の差分のうち base の list に当たる path の集まりと、2 つの reviewer の、review された点に立つ `full` の round の欄 `config` を比べ、違えば赤にする。差分の path が head で symbolic link か gitlink なら赤にする。base の list が読めなければ止まる。どちらも pr-gate の run と、`npm run v3:test` の関門の test で確かめる。
-- **機械で見ないこと(review が読む):** reviewer が本当にその path を読んだか(記録は、答えを写して implementer が書く)。file の中身が安全か。list が、使っている AI の tool と自動で動く設定を漏れなく持っているか(新しい tool を使い始める PR と、`bindings.yaml` に service を足す PR で読む)。hook が呼ぶ code と、lockfile が変える依存の install script(list に載せない)。大文字と小文字を区別しない file system で、tool が別の綴りの path を読むこと(glob は区別する)。同じ PR で list に足した glob。指示の文書が基準 (i) か (ii) に当たるのに list に載っていないか。参照に当たる文書を、agent が書かれたとおりに実行すること(関門の段を持たない playbook の `command:` の行など)。`local-pass check`(この判定をしない)。review していない branch を checkout する前の読み。product の repository。
+- **機械で見ないこと(review が読む):** reviewer が本当にその path を読んだか(記録は、答えを写して implementer が書く)。file の中身が安全か。list が、使っている AI の tool と自動で動く設定を漏れなく持っているか(新しい tool を使い始める PR と、`bindings.yaml` に service を足す PR で読む)。hook が呼ぶ code と、lockfile が変える依存の install script(list に載せない)。大文字と小文字を区別しない file system で、tool が別の綴りの path を読むこと(glob は区別する)。同じ PR で list に足した glob。指示の文書が基準 (i) か (ii) に当たるのに list に載っていないか。参照に当たる文書を、agent が書かれたとおりに実行すること(関門の段を持たない playbook の `command:` の行など)。`local-pass check` が見ないこと(`config` の照合の外の判定と、merge base のあとに変わった base の list)。review していない branch を checkout する前の読み。product の repository。
 - これらの限りは [known-gaps.md](../../../../known-gaps.md) が持つ。
 
 ## 関連ドキュメント

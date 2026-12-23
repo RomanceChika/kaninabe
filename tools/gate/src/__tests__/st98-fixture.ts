@@ -114,7 +114,7 @@ const givenObjects = (given: Given, repo: Repo): void => {
     given("commitObjectBytes", [sha], ok(bytes));
     const tree = trees.get(sha)!;
     given("treeListing", [sha], ok([...tree.keys()].sort().map(path => ({ ...tree.get(path)!, path }))));
-    for (const name of [RECORD, "docs/handoffs/ST-99.md", "bindings.yaml", "arch/v3/interfaces.md"]) {
+    for (const name of [RECORD, "docs/handoffs/ST-99.md", "bindings.yaml", "arch/v3/interfaces.md", "tools/gate/ai-tool-config.tsv"]) {
       given("treeEntry", [sha, name], ok(tree.get(name) ?? null));
     }
   }

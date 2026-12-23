@@ -70,12 +70,20 @@ const edit = (repo: Repo, head: string, change: (value: Record<string, unknown>)
 };
 
 describe("gate local-pass check: the walks of 4.7", () => {
-  it("(p) local-pass check accepts a listed change without config or a base list (ST-63)", () => {
+  it("(p) local-pass check judges config of a listed change by the list of the merge base (ST-63 left it out, ST-114 asks for it)", () => {
     const repo = make();
     const pr = greenPr(repo);
     const c2 = repo.commit({ "AGENTS.md": "instructions\n" });
     expect(runIn(repo, pr.base)).toBe(0);
     const head = addInternalRound(repo, { ...pr, c2 });
+    expect(checkIn(repo, head).out).toEqual(['config-round reviewer-a: config is missing ["AGENTS.md"] and has extra paths []', finalLine(1)]);
+  });
+  it("(p) and a listed change whose full round names it passes", () => {
+    const repo = make();
+    const pr = greenPr(repo);
+    const c2 = repo.commit({ "AGENTS.md": "instructions\n" });
+    expect(runIn(repo, pr.base)).toBe(0);
+    const head = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(pr.c1), { ...fullA(c2), config: ["AGENTS.md"] }]) }, "record with config");
     expect(checkIn(repo, head)).toEqual({ code: 0, out: [LAST_GREEN] });
   });
 

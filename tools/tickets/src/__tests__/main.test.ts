@@ -27,6 +27,21 @@ describe("tickets: the arguments", () => {
     }
   });
 
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"])("answers the name %s of an object as an unknown command: the usage only, exit 2, no exception", async (name) => {
+    const r = await go([name, "--stage", "0"], "wired");
+    expect(r.code).toBe(2);
+    expect(r.f.err).toEqual(usage);
+    expect(r.f.out).toEqual([]);
+  });
+
+  it.each(["--constructor", "--__proto__", "--toString"])("answers the unknown option %s of check and sync with the usage only, exit 2", async (option) => {
+    for (const argv of [["check", "--stage", "0", option], sync("--stage", "0", option)]) {
+      const r = await go(argv, "wired");
+      expect(r.code, argv.join(" ")).toBe(2);
+      expect(r.f.err).toEqual(usage);
+    }
+  });
+
   it.each(wrongCounts(commands))("answers %s with a line that names --stage (it is not given), and the usage", async (_name, argv) => {
     const r = await go(argv, "wired");
     expect(r.code).toBe(2);

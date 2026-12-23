@@ -63,8 +63,11 @@ const stopperJudge: Judge = (path, context) =>
 const hotfixJudge: Judge = (path) =>
   GATE_PATHS.some((g) => globMatches(g, path)) ? [] : one("not-gate-path", path, `${path} is not a gate path`);
 
-const fixJudge: Judge = (path, context) =>
-  classify(path, context.table).class === "frozen" || isTestPath(path) ? [] : one("fix-scope", path, `${path} is neither a frozen path nor a test`);
+/** A frozen-security-fix PR may change the frozen paths, tests, and the brief of its own unit (`docs/handoffs/<unit>.md`, the unit taken as a text); no other brief. */
+const fixJudge = (unit: string | undefined): Judge => (path, context) =>
+  classify(path, context.table).class === "frozen" || isTestPath(path) || (unit !== undefined && path === `docs/handoffs/${unit}.md`)
+    ? []
+    : one("fix-scope", path, `${path} is neither a frozen path, nor a test, nor the brief of the unit`);
 
 /** The two files that hold the rows of the stages. The gate has no rule yet that lets a wiring PR edit a row (known gap 107). */
 const STEP_ROW_FILES = ["architecture.json", "arch/v3/gate-data.json"];
@@ -83,7 +86,6 @@ const carryJudge: Judge = () => [];
 const plain: Readonly<Partial<Record<Kind, Judge>>> = {
   stopper: stopperJudge,
   "gate-hotfix": hotfixJudge,
-  "frozen-security-fix": fixJudge,
   carry: carryJudge,
 };
 
@@ -95,5 +97,5 @@ export const judgeOf = (kind: Kind, place: string | undefined, architecture: Arc
   if (kind === "wiring") return wiringJudge(unit);
   if (kind === "module") return moduleJudge(resolvePlace(place, architecture));
   if (kind === "contract") return contractJudge(resolvePlace(place, architecture));
-  return plain[kind];
+  return kind === "frozen-security-fix" ? fixJudge(unit) : plain[kind];
 };

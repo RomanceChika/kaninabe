@@ -1,4 +1,4 @@
-import { matchCommand, usageLines } from "../../shared/src/commands.ts";
+import { matchCommand, splitArguments, usageLines } from "../../shared/src/commands.ts";
 import type { Handlers } from "../../shared/src/commands.ts";
 import { classify, pathTableOf } from "../../shared/src/path-class.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
@@ -58,10 +58,37 @@ const runSync = (io: Io): number => {
   return 0;
 };
 
-/** `arch frozen <path>...`: red when any of the changed paths is of a frozen tree (the CI step passes the merge-base diff). */
-const runFrozen = (io: Io, paths: readonly string[]): number => {
+const RECORD_PATH = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
+
+/** True when `path` is the record of a `frozen-security-fix` PR: a record file of the right name and shape, read from the work tree. Anything else is false. */
+const opensException = (io: Io, path: string): boolean => {
+  const name = RECORD_PATH.exec(path)?.[1];
+  const text = name === undefined ? undefined : io.read(path);
+  if (name === undefined || text === undefined) return false;
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return false;
+  const record = body as Record<string, unknown>;
+  return record.record === 1 && record.id === name && Array.isArray(record.rounds) && record.kind === "frozen-security-fix";
+};
+
+/**
+ * `arch frozen [<path>...] [--record <path>]...`: red when any of the changed paths is of a frozen tree (the CI step passes the merge-base diff).
+ * The frozen paths pass only when exactly one record is given and it is of kind `frozen-security-fix` (ARCH-0003); every other call is red as it always was.
+ */
+const runFrozen = (io: Io, words: readonly string[]): number => {
   const table = pathTableOf(architectureOf(io));
-  const frozen = paths.filter((p) => classify(p, table).class === "frozen");
+  const { positional, options } = splitArguments(commands[2], words)!;
+  const frozen = positional.filter((p) => classify(p, table).class === "frozen");
+  const records = options.get("--record") ?? [];
+  if (frozen.length > 0 && records.length === 1 && opensException(io, records[0]!)) {
+    io.out("arch frozen: 0 frozen path(s)");
+    return 0;
+  }
   for (const p of frozen) io.out(`frozen ${p}`);
   io.out(`arch frozen: ${frozen.length} frozen path(s)`);
   return frozen.length === 0 ? 0 : 1;

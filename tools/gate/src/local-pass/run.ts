@@ -27,17 +27,27 @@ const logging = <T>(step: () => T): T => {
   }
 };
 
-/** Runs one row; the row `frozen` is completed with the paths of the PR, in calls of at most 1,000, each appending to its log. Green when every call ended with 0. */
-const runRow = (row: Row, paths: readonly string[], local: Local): boolean => {
+/**
+ * The records that the PR added (ST-111): the files of `records/` that the head tree has and the merge base has not, from the one read of the changes of
+ * that folder; the head tree alone decides. A read that is not whole stops the command (as every read of the history does): the exception is then not opened. `arch frozen` decides what they open.
+ */
+const addedRecords = (git: GitRead, mergeBase: string, head: string): string[] => {
+  const changes = required(git.diffNameStatus(mergeBase, head, "records/", "rows"));
+  return changes.filter(({ status }) => status === "A").map(({ path }) => path.toString("utf8"));
+};
+
+/** Runs one row; the row `frozen` is completed with the records that the PR added and the paths of the PR, in calls of at most 1,000, each appending to its log. Green when every call ended with 0. */
+const runRow = (row: Row, paths: readonly string[], records: readonly string[], local: Local): boolean => {
   const log = `${LOGS}/${row.id}.log`;
   if (row.id !== "frozen") return ended(logging(() => local.start(row.argv, log, false)));
   if (paths.length === 0) {
     logging(() => local.emptyLog(log));
     return true;
   }
+  const options = records.flatMap((record) => ["--record", record]);
   const results: boolean[] = [];
   for (let from = 0; from < paths.length; from += MOST_PATHS) {
-    results.push(ended(logging(() => local.start([...row.argv, ...paths.slice(from, from + MOST_PATHS)], log, from > 0))));
+    results.push(ended(logging(() => local.start([...row.argv, ...options, ...paths.slice(from, from + MOST_PATHS)], log, from > 0))));
   }
   return results.every(Boolean);
 };
@@ -47,9 +57,10 @@ const ended = (started: ReturnType<Local["start"]>): boolean => started.kind ===
 /** What `run` does while it holds the lock of the work tree, steps 6 to 9 (4.4). */
 const rowsOf = (rows: readonly Row[], paths: readonly string[], head: string, mergeBase: string, key: string, local: Local, io: Io, git: GitRead): number => {
   if (!isClean(local, git)) return stop(LOCAL_REASONS.unclean);
+  const records = addedRecords(git, mergeBase, head);
   let green = true;
   for (const row of rows) {
-    const ok = runRow(row, paths, local);
+    const ok = runRow(row, paths, records, local);
     io.out(ok ? `${row.id}: green` : `${row.id}: red, log ${LOGS}/${row.id}.log`);
     green = green && ok;
   }

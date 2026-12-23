@@ -12,6 +12,7 @@ import { notAsStaged, stagedPaths, unstagedLines } from "./staged.ts";
 
 const LOGS = ".build/logs/pre-commit";
 const MOST_PATHS = 1000;
+const BASE_REF = "refs/remotes/origin/dev";
 const BASIS_LIST = "basis-paths.tsv";
 const TEST_FIRST = "skipped (test code is staged and no implementation: judged at the implementation commit and before the push)";
 const TABLE_FIRST = "skipped (a definition table of the tools is staged and no implementation: judged at the commit of the code and before the push)";
@@ -38,13 +39,28 @@ const basisList = (io: Io): BasisList => {
 
 const ended = (started: ReturnType<Hook["start"]>): boolean => started.kind === "done" && started.status === 0;
 
-/** Runs one row; the row `frozen` is completed with the staged paths, in calls of at most 1,000 that append to its log. Green when every call ended with 0. */
-const runRow = (row: Row, paths: readonly string[], hook: Hook): boolean => {
+/**
+ * The records that the PR added (ST-111): the paths of `records/` that the staged tree has and the merge base of HEAD and the remote tracking ref of `dev`
+ * does not. The row `frozen` passes them to `arch frozen`, which decides what they open. A base that is not one commit id, or a listing that cannot be
+ * read, gives none: the exception is then not opened.
+ */
+const addedRecords = (hook: Hook): string[] => {
+  const merged = hook.git(["merge-base", "--all", "HEAD", BASE_REF]);
+  const base = merged.kind === "done" && merged.status === 0 ? /^([0-9a-f]{40})\n$/.exec(merged.stdout.toString("utf8"))?.[1] : undefined;
+  if (base === undefined) return [];
+  const added = hook.git(["diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=A", base, "--", "records/"]);
+  const text = added.kind === "done" && added.status === 0 ? added.stdout.toString("utf8") : "";
+  return text.endsWith("\0") ? text.slice(0, -1).split("\0") : [];
+};
+
+/** Runs one row; the row `frozen` is completed with the records that the PR added and the staged paths, in calls of at most 1,000 that append to its log. Green when every call ended with 0. */
+const runRow = (row: Row, paths: readonly string[], records: readonly string[], hook: Hook): boolean => {
   const log = `${LOGS}/${row.id}.log`;
   if (row.id !== "frozen") return ended(hook.start(row.argv, log, false));
+  const options = records.flatMap((record) => ["--record", record]);
   const results: boolean[] = [];
   for (let from = 0; from < paths.length; from += MOST_PATHS) {
-    results.push(ended(hook.start([...row.argv, ...paths.slice(from, from + MOST_PATHS)], log, from > 0)));
+    results.push(ended(hook.start([...row.argv, ...options, ...paths.slice(from, from + MOST_PATHS)], log, from > 0)));
   }
   return results.every(Boolean);
 };
@@ -65,6 +81,7 @@ export const skipReason = (paths: readonly string[], head: BasisList): string | 
 
 /** Steps 5 to 7: the rows that the staged paths select, each printed when it has ended; all of them run even after one is red. */
 const runRows = (chosen: readonly Row[], paths: readonly string[], head: BasisList | undefined, hook: Hook, io: Io): boolean => {
+  const records = addedRecords(hook);
   const skip = head === undefined ? undefined : skipReason(paths, head);
   let green = true;
   for (const row of chosen) {
@@ -72,7 +89,7 @@ const runRows = (chosen: readonly Row[], paths: readonly string[], head: BasisLi
       io.out(`${row.id}: ${skip}`);
       continue;
     }
-    const ok = runRow(row, paths, hook);
+    const ok = runRow(row, paths, records, hook);
     io.out(ok ? `${row.id}: green` : `${row.id}: red, log ${LOGS}/${row.id}.log`);
     green = green && ok;
   }

@@ -4,7 +4,9 @@ import { CAUSES, recordSchema } from "../../gate/src/record.ts";
 import type { Handlers } from "../../shared/src/commands.ts";
 import { matchCommand, splitArguments, usageLines } from "../../shared/src/commands.ts";
 import { commands } from "./commands.table.ts";
+import { readDates } from "../../shared/src/dates.ts";
 import { leadTimes, workTree } from "./history.ts";
+import { judge, parseList } from "./wip.ts";
 
 /** What `main` does to the outside world: the folder it was started in and the two streams. */
 interface Io {
@@ -66,6 +68,29 @@ const report = (root: string, ids: readonly string[], io: Io): number => {
   return 0;
 };
 
+const readText = (file: string): string | undefined => {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+};
+
+const wip = (words: readonly string[], io: Io): number => {
+  const [file, stage] = words as [string, string];
+  const root = workTree(io.cwd);
+  if (!root) return stop(io, "cannot find the git work tree");
+  const dates = readDates(readText(path.join(root, "plan/dates.json")));
+  if (dates.kind === "refused") return stop(io, "cannot use plan/dates.json");
+  const text = readText(path.resolve(io.cwd, file));
+  const list = text === undefined ? undefined : parseList(text);
+  if (!list) return stop(io, "cannot read the list, or it is not of the agreed form");
+  const rows = judge(list, stage, dates.dates.wip);
+  if (!rows) return stop(io, "plan/dates.json has no maxOpen for the stage");
+  if (rows.length) io.out(`${rows.join("\n")}\n`);
+  return rows.length ? 1 : 0;
+};
+
 const handlers = (io: Io): Handlers<typeof commands> => ({
   "": (words) => {
     const [unit, ...rest] = splitArguments(commands[0], words)?.options.get("--unit") ?? [];
@@ -81,9 +106,10 @@ const handlers = (io: Io): Handlers<typeof commands> => ({
     if (unit !== undefined && !ids.length) return stop(io, "no record for the requested unit");
     return report(root, ids, io);
   },
+  wip: (words) => wip(words, io),
 });
 
-/** Prints the report and returns the exit code (0 printed, 2 stopped). */
+/** Runs the command and returns its exit code (`wip`: 1 when it names something, 0 when nothing, 2 when it cannot judge; the report prints, 2 with a reason). */
 export const main = (argv: readonly string[], io: Io): number => {
   const matched = matchCommand(commands, argv);
   if (matched === undefined) {

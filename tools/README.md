@@ -55,6 +55,7 @@ When a tool starts:
 | Command | Summary | Arguments | When |
 | --- | --- | --- | --- |
 | `metrics [--unit <id>]` | Reports brief versions, full review rounds, lead time, target overruns and finding counts by cause for each unit. | `--unit <id>`: Limit the report and totals to this unit. | hand |
+| `metrics wip <list> <stage>` | Names each open pull request of a recorded list that is open or idle longer than the limits of plan/dates.json, and a list longer than the limit of the stage. | `list`: The JSON file of the recorded list: its time `at` and the pull requests `prs`.<br>`stage`: The stage whose limit of open pull requests is applied. | hand |
 
 ### quiet
 

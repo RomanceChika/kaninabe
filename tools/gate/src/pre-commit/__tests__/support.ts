@@ -9,6 +9,11 @@ export const STATUS = "--no-optional-locks status --porcelain=v1 -z --untracked-
 export const RECORDS = "diff --cached --name-only -z --no-renames --diff-filter=d HEAD -- records/";
 export const blob = (path: string): string => `cat-file blob :${path}`;
 export const LOG = ".build/logs/pre-commit";
+/** ST-111: the base of the exception of the frozen paths is the merge base of the commits and the remote tracking ref of `dev`; the records that the PR added are the ones the staged tree has and that tree has not. */
+export const BASE_REF = "refs/remotes/origin/dev";
+export const MERGE_BASE = `merge-base --all HEAD ${BASE_REF}`;
+export const ADDED = (base: string): string => `diff --cached --name-only -z --no-renames --diff-filter=A ${base} -- records/`;
+export const BASE_SHA = "a".repeat(40);
 export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
 
 /** A `-z` listing: every field ended by a NUL. */
@@ -76,4 +81,8 @@ export const fakeIo = (files: Record<string, string> = {}): { readonly io: Io; r
 export const BASIS = readRoot("basis-paths.tsv");
 
 /** The answers of the two listings of a commit of the given staged paths: the staged paths, and a work tree that is as staged. */
-export const clean = (...staged: string[]): Record<string, GitOutcome> => ({ [STAGED]: done(listing(...staged)), [STATUS]: done() });
+export const clean = (...staged: string[]): Record<string, GitOutcome> => ({
+  [STAGED]: done(listing(...staged)),
+  [STATUS]: done(),
+  [MERGE_BASE]: done("", 1), // no base that the hook can name: no exception, as before
+});

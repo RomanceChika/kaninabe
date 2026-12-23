@@ -58,10 +58,58 @@ const runSync = (io: Io): number => {
   return 0;
 };
 
-/** `arch frozen <path>...`: red when any of the changed paths is of a frozen tree (the CI step passes the merge-base diff). */
-const runFrozen = (io: Io, paths: readonly string[]): number => {
+const RECORD_PATH = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The text read as a JSON object (not an array, not null), or undefined. */
+const objectOf = (text: string): Record<string, unknown> | undefined => {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  return isObject(body) ? body : undefined;
+};
+
+/** True when `path` is the record of a `frozen-security-fix` PR: a record file of the right name and shape, read from the work tree. Anything else is false. */
+const opensException = (io: Io, path: string): boolean => {
+  const name = RECORD_PATH.exec(path)?.[1];
+  const text = name === undefined ? undefined : io.read(path);
+  const record = text === undefined ? undefined : objectOf(text);
+  return record !== undefined && record.record === 1 && record.id === name && Array.isArray(record.rounds) && record.kind === "frozen-security-fix";
+};
+
+/**
+ * The records and the paths of `arch frozen` (ST-111): from the start, one or more pairs `--record <value>` and then a lone `--` give the records (a value is
+ * read greedily, so `--record -- --` has the value `--`) and every word after the `--` is a path. Any other list has no record, and every word of it is a path.
+ */
+const frozenArguments = (words: readonly string[]): { records: string[]; paths: string[] } => {
+  const records: string[] = [];
+  let at = 0;
+  while (words[at] === "--record") {
+    const value = words[at + 1];
+    if (value === undefined) break;
+    records.push(value);
+    at += 2;
+  }
+  return records.length > 0 && words[at] === "--" ? { records, paths: words.slice(at + 1) } : { records: [], paths: [...words] };
+};
+
+/**
+ * `arch frozen [--record <path>... --] [<path>...]`: red when any of the changed paths is of a frozen tree (the CI step passes the merge-base diff).
+ * The frozen paths pass only when exactly one record is given and it is of kind `frozen-security-fix` (ARCH-0003); every other call is red as it always was.
+ */
+const runFrozen = (io: Io, words: readonly string[]): number => {
   const table = pathTableOf(architectureOf(io));
+  const { records, paths } = frozenArguments(words);
   const frozen = paths.filter((p) => classify(p, table).class === "frozen");
+  const [only, ...others] = records;
+  if (frozen.length > 0 && only !== undefined && others.length === 0 && opensException(io, only)) {
+    io.out("arch frozen: 0 frozen path(s)");
+    return 0;
+  }
   for (const p of frozen) io.out(`frozen ${p}`);
   io.out(`arch frozen: ${frozen.length} frozen path(s)`);
   return frozen.length === 0 ? 0 : 1;
@@ -85,13 +133,14 @@ const handlersOf = (io: Io): Handlers<typeof commands> => ({
 
 /** The exit code of `arch <command>`: 0 green, 1 findings, 2 could not run. */
 export const main = (args: readonly string[], io: Io): number => {
-  const matched = matchCommand(commands, args);
+  const matched = args[0] === "frozen" ? { name: "frozen" as const, rest: args.slice(1) } : matchCommand(commands, args);
   if (matched === undefined) {
     for (const line of usageLines("arch", commands)) io.out(line);
     return 2;
   }
+  const name = "name" in matched ? matched.name : matched.row.name;
   try {
-    return handlersOf(io)[matched.row.name](matched.rest);
+    return handlersOf(io)[name](matched.rest);
   } catch (error) {
     io.out(`arch: could not run (${error instanceof Error ? error.message : "unknown error"})`);
     return 2;

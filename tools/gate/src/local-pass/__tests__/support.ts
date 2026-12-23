@@ -26,8 +26,8 @@ export const capture = (): { readonly io: Io; readonly out: string[] } => {
 /** The real interface to the outside over the work tree of a repository (the environment of the process is only read). */
 export const localOf = (repo: Repo): Local => realLocal(repo.dir, process.env);
 
-/** A row that runs a script of node with the arguments the row gets after it. */
-export const row = (id: string, code = ""): Row => ({ id, argv: [process.execPath, "-e", code] });
+/** A row that runs a script of node with the arguments the row gets after it (`--` ends the options of node, so that an argument such as `--record` is the script's own). */
+export const row = (id: string, code = ""): Row => ({ id, argv: [process.execPath, "-e", code, "--"] });
 export const OK: readonly Row[] = [row("one")];
 
 /** Where the local records of this work tree are: what git prints for the path, resolved against the work tree. */

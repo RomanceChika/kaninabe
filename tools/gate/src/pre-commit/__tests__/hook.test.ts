@@ -48,3 +48,35 @@ describe("the real form of the interface of the hook (ST-40, 4.4)", () => {
     expect(existsSync(path.join(repo.dir, "l.log"))).toBe(true);
   });
 });
+
+describe("the two reads of the exception of the frozen paths, on a real repository (ST-111, item 1)", () => {
+  const BASE_REF = "refs/remotes/origin/dev";
+  const MERGE_BASE = ["merge-base", "--all", "HEAD", BASE_REF];
+  const added = (base: string): string[] => ["diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=A", base, "--", "records/"];
+
+  it("the merge base is the one full id and a newline; a ref that is not there (128) and a ref that shares no history (1) are told apart", () => {
+    const repo = make();
+    const fork = repo.commit({ "a.txt": "a\n" }, "fork");
+    repo.git("update-ref", BASE_REF, fork);
+    repo.commit({ "b.txt": "b\n" }, "pr");
+    const real = realHook(repo.dir, env());
+    expect(text(real.git(MERGE_BASE))).toBe(`${fork}\n`);
+    expect(real.git(["merge-base", "--all", "HEAD", "refs/remotes/origin/none"])).toMatchObject({ kind: "done", status: 128 });
+    // a root commit that shares no history with HEAD: status 1 and nothing printed
+    const root = repo.git("commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-m", "empty root");
+    repo.git("update-ref", "refs/remotes/origin/root", root);
+    expect(real.git(["merge-base", "--all", "HEAD", "refs/remotes/origin/root"])).toMatchObject({ kind: "done", status: 1 });
+  });
+
+  it("the added records are the ones of the staged tree that the base has not: those of earlier commits and of the index, not those that the base has", () => {
+    const repo = make();
+    const fork = repo.commit({ "a.txt": "a\n", "records/ST-1.json": "{}\n" }, "fork");
+    repo.git("update-ref", BASE_REF, fork);
+    repo.commit({ "records/ST-900.json": "{}\n", "records/ST-1.json": "{ }\n" }, "pr, first commit");
+    writeFileSync(path.join(repo.dir, "records/ST-901.json"), "{}\n");
+    writeFileSync(path.join(repo.dir, "legacy.txt"), "x\n");
+    repo.git("add", "records/ST-901.json", "legacy.txt");
+    const real = realHook(repo.dir, env());
+    expect(text(real.git(added(fork)))).toBe("records/ST-900.json\0records/ST-901.json\0");
+  });
+});

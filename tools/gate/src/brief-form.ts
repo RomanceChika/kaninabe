@@ -5,10 +5,17 @@ import type { Finding } from "./finding.ts";
 import { castSchema, KINDS } from "./input.ts";
 import type { ScopeInput } from "./input.ts";
 
-const HEADINGS = [
+/** The old form has all twelve items. The new form keeps their numbers, has nine of them and may have Facts (brief-writing.md, "形"). */
+const OLD = [
   "Goal", "Base", "Read", "Scope", "Commits", "Procedure", "Facts", "Done when",
   "Review points", "Left to the implementer", "Not in this unit", "Stops",
 ].map((title, i) => `## ${i + 1}. ${title}`);
+const OLD_ONLY = new Set(["## 5. Commits", "## 9. Review points"]);
+const FACTS = "## 7. Facts";
+
+/** An old-only heading decides the old form. Otherwise the new form applies, with Facts only when the brief has its heading. */
+const expectedHeadings = (found: readonly string[]): string[] =>
+  found.some((text) => OLD_ONLY.has(text)) ? OLD : OLD.filter((text) => !OLD_ONLY.has(text) && (text !== FACTS || found.includes(FACTS)));
 
 type Lines = readonly BriefLine[];
 type Report = (rule: string, line: number) => void;
@@ -144,15 +151,15 @@ export const readBrief = (text: string, report: Report, input?: ScopeInput): Bri
   const headings = lines.flatMap((line, index) =>
     line.text === "##" || line.text.startsWith("## ") ? [{ ...line, index }] : []);
   if (input) headOf(lines.slice(0, headings[0]?.index), input, report);
-  const error = orderError(headings, HEADINGS, 1);
+  const error = orderError(headings, expectedHeadings(headings.map((h) => h.text)), 1);
   if (error !== undefined) {
     report("headings", error);
     return [];
   }
   const entries: BriefEntry[] = [];
   for (const [index, line] of headings.entries()) {
-    const n = index + 1;
-    const item = { heading: line.number, body: lines.slice(line.index + 1, headings[n]?.index) };
+    const n = Number(line.text.slice(3, line.text.indexOf("."))); // the heading is one of the accepted headings here
+    const item = { heading: line.number, body: lines.slice(line.index + 1, headings[index + 1]?.index) };
     if (n === 7 || n === 8) {
       for (const entry of readEntries(item, n, report)) entries.push(entry);
     } else if (input && n !== 4) {

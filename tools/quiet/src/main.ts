@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { matchCommand, usageLines } from "../../shared/src/commands.ts";
 import type { Handlers } from "../../shared/src/commands.ts";
 import { extraArguments, refusedArgument } from "./args.ts";
@@ -53,7 +54,9 @@ const execute = async (row: Row, extra: readonly string[], io: Io): Promise<{ ou
   return { outcome, capture };
 };
 
-const oneLine = (error: unknown): string => (error as Error).message.replace(/\s*[\r\n]+\s*/g, " ");
+const errorSchema = z.object({ message: z.string() });
+
+const oneLine = (error: unknown): string => errorSchema.parse(error).message.replace(/\s*[\r\n]+\s*/g, " ");
 
 /** Step 3: writes the log; the reason (on one line) when it cannot be written. */
 const writeLog = (log: string, capture: string, io: Io): string | undefined => {

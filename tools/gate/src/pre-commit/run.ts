@@ -20,7 +20,10 @@ const DEFINITION_TABLES = ["tools/*/src/commands.table.ts", "tools/outside.table
 /** The place of the tools that are of the class basis: a row of a key of the root scripts is committed with its key, and that commit is whole, so it is judged. */
 const ROOT_SCRIPTS = "package.json";
 
-const selected = (row: Row, paths: readonly string[]): boolean => row.when === "always" || paths.some((path) => (row.when as readonly string[]).some((glob) => globMatches(glob, path)));
+const selected = (row: Row, paths: readonly string[]): boolean => {
+  const { when } = row;
+  return when === "always" || paths.some((path) => when.some((glob) => globMatches(glob, path)));
+};
 
 /** `basis-paths.tsv` of the work tree (which step 3 has shown to be the staged content); a file that is not there or that the reader refuses stops the command. */
 const basisList = (io: Io): BasisList => {

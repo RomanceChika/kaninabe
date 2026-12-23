@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { factsSchema, isChain } from "../facts.ts";
 import { H, MERGE_BASE, RECORD_PATH, clearSteps, facts, rec } from "./support.ts";
 import type { Raw, Step } from "./support.ts";
+import { listOf, present, rawOf } from "./present.ts";
 
 const ok = (value: unknown): boolean => factsSchema.safeParse(value).success;
 const clear = (over: Raw = {}): Raw => facts(clearSteps(), over);
-const commitsOf = (value: Raw): Raw[] => (value["commits"] as Raw[]).map((c) => ({ ...c }));
+const commitsOf = (value: Raw): Raw[] => listOf(value["commits"]).map((c) => ({ ...rawOf(c) }));
 const chain = (value: Raw): boolean => isChain(factsSchema.parse(value));
 
 describe("PR facts, the schema (brief S0-2b1, 4.2)", () => {
@@ -98,7 +99,7 @@ describe("PR facts, the form and the identity of a commit (brief ST-33, 4.4)", (
   });
 
   it("holds the keys of a commit in the order of brief 4.3 in what the schema gives back", () => {
-    expect(Object.keys(factsSchema.parse(clear()).commits[0] as object)).toEqual(["sha", "parents", "paths", "record", "form", "author", "committer", "keys"]);
+    expect(Object.keys(present(factsSchema.parse(clear()).commits[0]))).toEqual(["sha", "parents", "paths", "record", "form", "author", "committer", "keys"]);
   });
 });
 

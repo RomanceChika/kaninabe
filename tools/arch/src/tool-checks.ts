@@ -12,7 +12,9 @@ const TABLE = "commands.table.ts";
 const PROGRAM = /^tools\/([^/]+)\/src\/cli\.ts$/;
 const SCRIPT = /^scripts\/.*\.(?:sh|mjs)$/;
 
-const packageSchema = z.object({ scripts: z.record(z.string(), z.string()).optional() });
+const scriptsRecord = z.record(z.string(), z.string());
+/** `scripts` is checked to be a record of strings but passed on as the file's own object (a schema read of a record would drop a key such as `__proto__`). */
+const packageSchema = z.object({ scripts: z.custom<object>((value) => scriptsRecord.safeParse(value).success).optional() });
 
 /** The names of the programs of `tools/`: the directories that hold `src/cli.ts`, in the order of the paths. */
 export const programsOf = (paths: readonly string[]): string[] => paths.flatMap((p) => PROGRAM.exec(p)?.[1] ?? []);
@@ -61,9 +63,7 @@ export const readmeDrift = (files: Snapshot, tables: Tables): Finding[] =>
 
 /** The keys of the root scripts, read from the file's own object: a schema read would drop a key such as `__proto__`. */
 const keysOf = (files: Snapshot): string[] => {
-  const parsed: unknown = JSON.parse(files["package.json"] ?? "{}");
-  packageSchema.parse(parsed);
-  return Object.keys((parsed as { scripts?: object }).scripts ?? {});
+  return Object.keys(packageSchema.parse(JSON.parse(files["package.json"] ?? "{}")).scripts ?? {});
 };
 
 const isOutsideTool = (path: string): boolean => SCRIPT.test(path) || path.startsWith(".githooks/") || path.startsWith("bin/");

@@ -20,8 +20,7 @@ const refusal = (given: string): { line: number | undefined; message: string } =
     parseBasisPaths(given);
   } catch (error) {
     expect(error).toBeInstanceOf(BasisListError);
-    const e = error as BasisListError;
-    return { line: e.line, message: e.message };
+    if (error instanceof BasisListError) return { line: error.line, message: error.message };
   }
   throw new Error("the list was not refused");
 };

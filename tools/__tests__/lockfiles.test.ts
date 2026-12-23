@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { readRootJson } from "../shared/src/__tests__/read-root.ts";
 
-interface Locked {
-  readonly name?: string;
-  readonly packages: Readonly<Record<string, { readonly version?: string; readonly resolved?: string; readonly integrity?: string }>>;
-}
+const lockedSchema = z.object({
+  name: z.string().optional(),
+  packages: z.record(z.string(), z.object({ version: z.string().optional(), resolved: z.string().optional(), integrity: z.string().optional(), dependencies: z.unknown().optional() })),
+});
 
-const manifest = readRootJson("tools/package.json") as { readonly dependencies: Readonly<Record<string, string>> };
-const own = readRootJson("tools/package-lock.json") as Locked;
-const root = readRootJson("package-lock.json") as Locked;
+const manifest = z.object({ dependencies: z.record(z.string(), z.string()) }).parse(readRootJson("tools/package.json"));
+const own = lockedSchema.parse(readRootJson("tools/package-lock.json"));
+const root = lockedSchema.parse(readRootJson("package-lock.json"));
 const ZOD = "node_modules/zod";
 
 describe("the dependency manifest of the gate (brief S0-2b4a, 4.5)", () => {
@@ -23,7 +24,7 @@ describe("the dependency manifest of the gate (brief S0-2b4a, 4.5)", () => {
   });
 
   it("names, in its root entry, exactly the dependencies of the manifest", () => {
-    expect((own.packages[""] as { dependencies?: unknown }).dependencies).toEqual(manifest.dependencies);
+    expect(own.packages[""]?.dependencies).toEqual(manifest.dependencies);
   });
 
   it("locks zod with the version, the address and the integrity of the root lockfile", () => {

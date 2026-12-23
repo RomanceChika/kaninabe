@@ -15,10 +15,10 @@ export const carryOf = (git: GitRead, facts: Pick<Facts, "base" | "mergeBase" | 
   if (list === undefined) return stop(REASONS.gitRead);
   const rows = required(git.diffRaw(facts.mergeBase, facts.head));
   if (rows.length !== paths.length) return stop(REASONS.gitRead);
-  const changes = paths.map((path, i) => {
-    const row = rows[i] as typeof rows[number];
-    if (!row.path.equals(Buffer.from(path))) return stop(REASONS.gitRead);
-    return { path, status: row.status, mode: row.mode, object: row.object };
+  const changes = rows.map(({ path: rowPath, status, mode, object }, i) => {
+    const path = String(paths[i]);
+    if (!rowPath.equals(Buffer.from(path))) return stop(REASONS.gitRead);
+    return { path, status, mode, object };
   });
   const roots = list.moves.flatMap((m) => m.parts.map((p) => p.from));
   const listing = required(git.treeListing(facts.base));

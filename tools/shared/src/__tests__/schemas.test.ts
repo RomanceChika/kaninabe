@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   architectureSchema,
   datesSchema,
@@ -45,7 +46,7 @@ describe("plan/dates.json", () => {
     expect(datesSchema.safeParse(dates).success).toBe(true);
   });
 
-  const put = (o: Record<string, unknown>, [k = "", ...rest]: string[], v: unknown): unknown => ({ ...o, [k]: rest.length ? put(o[k] as Record<string, unknown>, rest, v) : v });
+  const put = (o: Record<string, unknown>, [k = "", ...rest]: string[], v: unknown): unknown => ({ ...o, [k]: rest.length ? put(z.record(z.string(), z.unknown()).parse(o[k]), rest, v) : v });
   const places = ["start", "stage1Opens", "stages.0.due", "stages.2.due", "checkpoints.A.due", "completion.target", "completion.committed", "stop.checkpointBNotMetBy", "stop.forecastLaterThan"];
   it.each(places)("accepts an empty date (null) at %s, and refuses a missing key and a day the calendar has not", (place) => {
     expect([null, undefined, "2026-02-30"].map((value) => datesSchema.safeParse(put(dates, place.split("."), value)).success)).toEqual([true, false, false]);

@@ -102,6 +102,43 @@ export const line = (repo: Repo, n: number): string[] => [
   ...Array.from({ length: n }, (_, i) => repo.commit({ [`src/f${i + 1}.ts`]: `export const f${i + 1} = ${i};\n`, [`${MARKER}.md`]: `${i}\n` })),
 ];
 
+/** The value itself, where it is there (a fixture read that must not come back empty). */
+export const need = <T>(found: T | undefined): T => {
+  if (found === undefined) throw new Error("expected a value in the fixture");
+  return found;
+};
+
+/** A line of one commit after the base: the base and the commit. */
+export const line1 = (repo: Repo): [string, string] => {
+  const [b0, c1] = line(repo, 1);
+  return [need(b0), need(c1)];
+};
+
+/** A line of two commits after the base. */
+export const line2 = (repo: Repo): [string, string, string] => {
+  const [b0, c1, c2] = line(repo, 2);
+  return [need(b0), need(c1), need(c2)];
+};
+
+/** A line of three commits after the base. */
+export const line3 = (repo: Repo): [string, string, string, string] => {
+  const [b0, c1, c2, c3] = line(repo, 3);
+  return [need(b0), need(c1), need(c2), need(c3)];
+};
+
+/** The value as an object, checked. */
+export const recordOf = (parsed: unknown): Record<string, unknown> => {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("expected an object");
+  return Object.fromEntries(Object.entries(parsed));
+};
+
+/** The commits of a written object, each checked as an object. */
+export const commitsOf = (object: Record<string, unknown>): Record<string, unknown>[] => {
+  const commits = object.commits;
+  if (!Array.isArray(commits)) throw new Error("expected the commits");
+  return commits.map(recordOf);
+};
+
 /** A link entry (mode 120000) at `name` in a new commit, made without `git add` (no such file is on disk). */
 export const commitLink = (repo: Repo, name: string, target: string): string => {
   const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo.dir, env: { ...ENV, PATH: process.env.PATH ?? "" }, input: target, encoding: "utf8" }).trim();
@@ -203,7 +240,7 @@ export const recordPr = (repo: Repo, files: Files = {}, before: Files = {}, over
 };
 
 /** The `scope.json` that a successful run wrote. */
-export const scopeOf = (a: Attempt): Record<string, unknown> => JSON.parse(readFileSync(path.join(a.dest, "scope.json"), "utf8")) as Record<string, unknown>;
+export const scopeOf = (a: Attempt): Record<string, unknown> => recordOf(JSON.parse(readFileSync(path.join(a.dest, "scope.json"), "utf8")));
 
 /** A real interface whose write of `scope.json` fails (the write of `facts.json` goes through). */
 export const failingScopeWrite = (real: Sys): Sys => ({

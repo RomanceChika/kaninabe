@@ -22,7 +22,7 @@ export class BasisListError extends Error {
   }
 }
 
-const CLASSES: readonly string[] = ["basis", "generated", "implementation"];
+const CLASSES: readonly BasisClass[] = ["basis", "generated", "implementation"];
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const CHARACTERS = /[?[\]\\]/;
 
@@ -49,7 +49,7 @@ const patternFault = (pattern: string): string | undefined => {
 };
 
 const fieldsFault = ([cls = "", pattern = "", reason = ""]: readonly string[]): string | undefined => {
-  if (!CLASSES.includes(cls)) return UNKNOWN_CLASS;
+  if (!CLASSES.some((known) => known === cls)) return UNKNOWN_CLASS;
   if (pattern === "") return EMPTY_PATTERN;
   return reason === "" ? EMPTY_REASON : patternFault(pattern);
 };
@@ -83,10 +83,11 @@ export const parseBasisPaths = (text: string): BasisList => {
   const rows = linesOf(text).map((line, index): Row => {
     const fault = lineFault(line);
     if (fault !== undefined) throw new BasisListError(fault, index + 1);
-    const [cls = "", pattern = ""] = line.split("\t");
+    const [field = "", pattern = ""] = line.split("\t");
+    const [cls = "basis"] = CLASSES.filter((known) => known === field); // `lineFault` has refused a class that is not one of these
     if (seen.has(pattern)) throw new BasisListError(DUPLICATE, index + 1);
     seen.add(pattern);
-    return { cls: cls as BasisClass, parts: pattern.split("*") };
+    return { cls, parts: pattern.split("*") };
   });
   if (text !== "" && !text.endsWith("\n")) throw new BasisListError(NO_FINAL_LF);
   return { rows };

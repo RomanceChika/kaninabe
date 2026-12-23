@@ -1,5 +1,5 @@
 import { gitBoundaryRows } from "../../../git-boundaries.table.ts";
-import { readRoot as root, readRootJson } from "../../../shared/src/__tests__/read-root.ts";
+import { parsePackage, readRoot as root, readRootJson } from "../../../shared/src/__tests__/read-root.ts";
 import { architectureSchema } from "../../../shared/src/schemas.ts";
 import type { Architecture } from "../../../shared/src/schemas.ts";
 import { readme } from "../readme.ts";
@@ -24,7 +24,7 @@ const shellFiles = (): Record<string, string> => {
 };
 
 /** The keys of the scripts of the root package.json of this repository: what says which rows of `outside` are script rows (the name of a row does not). */
-const realKeys = new Set(Object.keys((readRootJson("package.json") as { scripts: Record<string, string> }).scripts));
+const realKeys = new Set(Object.keys(parsePackage(root("package.json")).scripts));
 
 /** The scripts of the root package.json of a correct tree: one key per script row of `outside`; the `v3:*` ones are what the check `v3-script-direct` wants. */
 const rootScripts = (): Record<string, string> =>

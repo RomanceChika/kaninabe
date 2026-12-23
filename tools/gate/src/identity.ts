@@ -29,8 +29,14 @@ const fits = (value: unknown): value is string =>
 const sameKeys = (keys: readonly string[]): boolean => keys.length === KEYS.length && KEYS.every((key) => keys.includes(key));
 
 /** Whether the refused keys are a non-empty list of distinct, well formed keys. */
-const refusedFits = (list: unknown): boolean =>
-  Array.isArray(list) && list.length > 0 && list.every((item) => REFUSED.test(item)) && new Set(list).size === list.length;
+const refusedFits = (list: unknown): list is readonly string[] =>
+  Array.isArray(list) && list.length > 0 && list.every((item) => typeof item === "string" && REFUSED.test(item)) && new Set(list).size === list.length;
+
+/** The author and the committer of the four strings, in the order of the keys. */
+const peopleOf = (strings: readonly string[]): Pick<Identity, "author" | "committer"> => {
+  const [authorName = "", authorEmail = "", committerName = "", committerEmail = ""] = strings;
+  return { author: { name: authorName, email: authorEmail }, committer: { name: committerName, email: committerEmail } };
+};
 
 /**
  * The block `identity` of the bindings (brief ST-33, 4.2): `"absent"` when there is no such key, `"malformed"` when the key is there and the
@@ -43,6 +49,5 @@ export const identityOf = (bindings: Bindings): Identity | "absent" | "malformed
   const list = block["refused_keys"];
   const strings = KEYS.slice(0, 4).map((key) => block[key]);
   if (!sameKeys(Object.keys(block)) || !refusedFits(list) || !strings.every(fits)) return "malformed";
-  const [authorName, authorEmail, committerName, committerEmail] = strings as [string, string, string, string];
-  return { author: { name: authorName, email: authorEmail }, committer: { name: committerName, email: committerEmail }, refusedKeys: [...(list as readonly string[])] };
+  return { ...peopleOf(strings), refusedKeys: [...list] };
 };

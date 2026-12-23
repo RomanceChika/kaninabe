@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 const TOOLS = new URL("../", import.meta.url).pathname;
 const SKIPPED = new Set(["node_modules", ".build"]);
@@ -22,12 +23,12 @@ const covered = (file: string): boolean =>
 
 describe("the type check covers every tool folder (brief ST-29, 4.6)", () => {
   it("reads the six places and no folder by name", () => {
-    const config = JSON.parse(readFileSync(path.join(TOOLS, "tsconfig.json"), "utf8")) as { include: string[] };
+    const config = z.object({ include: z.array(z.string()) }).parse(JSON.parse(readFileSync(path.join(TOOLS, "tsconfig.json"), "utf8")));
     expect(config.include).toEqual(["*/src", "checks.table.ts", "outside.table.ts", "git-boundaries.table.ts", "lint-limits.table.ts", "__tests__"]);
   });
 
   it("names no exclude and no files list, which would narrow what the include reads", () => {
-    const config = JSON.parse(readFileSync(path.join(TOOLS, "tsconfig.json"), "utf8")) as Record<string, unknown>;
+    const config = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(path.join(TOOLS, "tsconfig.json"), "utf8")));
     expect(Object.keys(config).filter((key) => key === "exclude" || key === "files")).toEqual([]);
   });
 

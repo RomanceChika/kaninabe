@@ -40,6 +40,25 @@ describe("the failing configuration", () => {
     const found = await failing(`/* eslint-disable */\n// eslint-disable-next-line complexity\n${branches(10)}`);
     expect(found.map((f) => f.rule)).toEqual(["complexity"]);
   });
+  it("fails a type assertion, an any type and a non-null assertion, and passes `as const` and `satisfies`", async () => {
+    const found = async (code: string, file?: string) => (await failing(code, file)).map((f) => [f.rule, f.message]);
+    const assertion = ["@typescript-eslint/consistent-type-assertions", "Do not use any type assertions."];
+    const anyType = ["@typescript-eslint/no-explicit-any", "Unexpected any. Specify a different type."];
+    const nonNull = ["@typescript-eslint/no-non-null-assertion", "Forbidden non-null assertion."];
+    expect(await found("export const a = (x: unknown): string => x as string;\n")).toEqual([assertion]);
+    expect(await found("export const a = (x: unknown): string => <string>x;\n")).toEqual([assertion]);
+    expect(await found("export const a = (x: unknown): string => x as unknown as string;\n")).toEqual([assertion, assertion]);
+    expect(await found("export const a = (x: any): number => 1;\n")).toEqual([anyType]);
+    expect(await found("export const a = (...x: any[]): number => 1;\n")).toEqual([anyType]);
+    expect(await found("export const a = (x: string | undefined): string => x!;\n")).toEqual([nonNull]);
+    expect(await found("export const a = [1] as const;\nexport const b = { c: 1 } satisfies { c: number };\n")).toEqual([]);
+  });
+  it("fails a type assertion in a test, in a .mts file and in each tree, and under an inline disable comment", async () => {
+    const code = "export const a = (x: unknown): string => x as string;\n";
+    const assertion = "@typescript-eslint/consistent-type-assertions";
+    for (const file of ["tools/arch/src/__tests__/a.ts", "tools/gate/src/a.mts", "compiler/x/src/a.ts", "packages/x/src/a.ts", "conformance/x/a.ts"]) expect((await failing(code, file)).map((f) => f.rule), file).toEqual([assertion]);
+    expect((await failing(`/* eslint-disable */\n// eslint-disable-next-line ${assertion}\n${code}`)).map((f) => f.rule)).toEqual([assertion]);
+  });
   it("holds no caution rule", async () => {
     expect(await failing(lines(301) + body(61) + nested(4) + params(4))).toEqual([]);
   });
@@ -78,10 +97,11 @@ describe("the configuration of the cautions", () => {
 });
 
 describe("the rows of the limits table", () => {
-  it("are the two failing rows and the five cautions, with their values", () => {
+  it("are the three failing rows and the five cautions, with their values", () => {
     expect(lintLimits.map((r) => [r.rule, r.value, r.effect])).toEqual([
       ["complexity", 10, "fail"],
       ["boolean-parameter", 0, "fail"],
+      ["type-assertion", 0, "fail"],
       ["file-code-lines", 300, "caution"],
       ["function-code-lines", 60, "caution"],
       ["depth", 3, "caution"],
@@ -111,7 +131,7 @@ describe("the rows of the limits table", () => {
   it("takes the value of the row into the rule", () => {
     expect(blocksOf([{ rule: "complexity", value: 7, effect: "fail", ground: "g" }], "fail", "error")).toEqual([{ files: ["**/*.ts", "**/*.mts", "**/*.mjs"], rules: { complexity: ["error", { max: 7, variant: "modified" }] } }]);
     expect(blocksOf([{ rule: "depth", value: 2, effect: "caution", ground: "" }], "fail", "error").map((b) => b.rules)).toEqual([{}]);
-    expect(blocksOf(lintLimits, "fail", "error").map((b) => Object.keys(b.rules))).toEqual([["complexity", "no-restricted-syntax"]]);
+    expect(blocksOf(lintLimits, "fail", "error").map((b) => Object.keys(b.rules))).toEqual([["complexity", "no-restricted-syntax", "@typescript-eslint/consistent-type-assertions", "@typescript-eslint/no-explicit-any", "@typescript-eslint/no-non-null-assertion"]]);
     expect(blocksOf(lintLimits, "caution", "warn").map((b) => Object.keys(b.rules))).toEqual([["max-lines", "max-lines-per-function", "max-depth", "max-params"], ["max-nested-callbacks"]]);
   });
 });

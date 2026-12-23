@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LOCAL_REASONS } from "../reasons.ts";
+import { need } from "../../collect/__tests__/repo.ts";
 import { run } from "../run.ts";
 import type { Local } from "../local.ts";
 import { BASE_FILES, OK, capture, localOf, reasonLine, repos } from "./support.ts";
@@ -93,7 +94,7 @@ describe("check-ignore is held to its listing (fake: the output of check-ignore 
   it("fake: more groups than listed", () => refused(attempt(files, touch, BASE_FILES, changeGroups((g) => [...g, ...g]))));
   it("fake: another order than listed", () => refused(attempt(files, touch, BASE_FILES, changeGroups((g) => [...g].reverse()))));
   it("fake: another path than listed", () =>
-    refused(attempt(files, touch, BASE_FILES, changeGroups((g) => [g[0] as Buffer, Buffer.from((g[1] as Buffer).toString("latin1").replace("b.out", "c.out"), "latin1")]))));
+    refused(attempt(files, touch, BASE_FILES, changeGroups((g) => [need(g[0]), Buffer.from(need(g[1]).toString("latin1").replace("b.out", "c.out"), "latin1")]))));
   it("fake: a source that is empty", () =>
     refused(attempt(files, touch, BASE_FILES, changeGroups((g) => g.map((x) => Buffer.from(`\0${x.toString("latin1").split("\0").slice(1).join("\0")}`, "latin1"))))));
   it("fake: a source with a .. segment", () =>

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { env, repo, run, temporary } from "./support.ts";
 
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -56,7 +57,7 @@ describe("the three fixtures (brief 8, conditions 1 to 4)", () => {
   });
 
   it("have the hours and counts the brief fixes", () => {
-    const read = (name: string) => JSON.parse(readFileSync(fixture(name), "utf8")) as { at: string; prs: Pr[] };
+    const read = (name: string) => z.object({ at: z.string(), prs: z.array(z.record(z.string(), z.unknown())) }).parse(JSON.parse(readFileSync(fixture(name), "utf8")));
     const hours = (l: { at: string }, t: unknown) => (Date.parse(l.at) - Date.parse(String(t))) / 3_600_000;
     const summary = (name: string) => { const l = read(name); return l.prs.map((p) => [p.number, hours(l, p.openedAt), hours(l, p.lastActivityAt), p.externalReview]); };
     expect(summary("over-hours.json")).toEqual([[1, 49, 1, true], [2, 20, 13, false]]);
@@ -133,33 +134,39 @@ describe("the limits are exclusive and time is not rounded (conditions 9, 10)", 
 
 describe("stops with exit 2 and nothing on stdout: a list of another form, a stage or dates table that cannot be used, no work tree (conditions 6 to 8, the inputs left to the implementer)", () => {
   const bad = (f: (l: { at: unknown; prs: Pr[] }) => unknown): string => { const l = good(); f(l); return JSON.stringify(l); };
+  const prOf = (l: { prs: Pr[] }, index: number): Pr => {
+    const found = l.prs[index];
+    if (found === undefined) throw new Error(`no pull request ${index}`);
+    return found;
+  };
+  const badRaw = (f: (l: Record<string, unknown>) => unknown): string => { const l: Record<string, unknown> = { ...good() }; f(l); return JSON.stringify(l); };
   const lists: [string, string][] = [
     ["externalReview missing", bad((l) => delete l.prs[0]?.externalReview)],
-    ["externalReview not a boolean", bad((l) => { l.prs[0]!.externalReview = "true"; })],
-    ["number repeated", bad((l) => { l.prs[1]!.number = 1; })],
-    ...[0, -1, 1.5, "3", null].map((n): [string, string] => [`number ${JSON.stringify(n)}`, bad((l) => { l.prs[0]!.number = n; })]),
+    ["externalReview not a boolean", bad((l) => { prOf(l, 0).externalReview = "true"; })],
+    ["number repeated", bad((l) => { prOf(l, 1).number = 1; })],
+    ...[0, -1, 1.5, "3", null].map((n): [string, string] => [`number ${JSON.stringify(n)}`, bad((l) => { prOf(l, 0).number = n; })]),
     ["number missing", bad((l) => delete l.prs[0]?.number)],
-    ["openedAt after lastActivityAt", bad((l) => { l.prs[0]!.lastActivityAt = ago(4); })],
-    ["lastActivityAt after at", bad((l) => { l.prs[0]!.lastActivityAt = ago(-1); })],
-    ["a later pull request's openedAt 1 ms after its lastActivityAt", bad((l) => { l.prs[1]!.openedAt = ago(1); l.prs[1]!.lastActivityAt = ago(1 + 1 / 3_600_000); })],
-    ["a later pull request's lastActivityAt after at", bad((l) => { l.prs[1]!.lastActivityAt = ago(-1); })],
-    ["a later pull request's openedAt 0.8 s after its lastActivityAt, in one second", bad((l) => { l.prs[1]!.openedAt = "2026-12-23T02:00:00.900Z"; l.prs[1]!.lastActivityAt = "2026-12-23T02:00:00.100Z"; })],
-    ["a later pull request's lastActivityAt 0.8 s after at, in one second", bad((l) => { l.at = "2026-12-23T03:00:00.100Z"; l.prs[1]!.lastActivityAt = "2026-12-23T03:00:00.900Z"; })],
+    ["openedAt after lastActivityAt", bad((l) => { prOf(l, 0).lastActivityAt = ago(4); })],
+    ["lastActivityAt after at", bad((l) => { prOf(l, 0).lastActivityAt = ago(-1); })],
+    ["a later pull request's openedAt 1 ms after its lastActivityAt", bad((l) => { prOf(l, 1).openedAt = ago(1); prOf(l, 1).lastActivityAt = ago(1 + 1 / 3_600_000); })],
+    ["a later pull request's lastActivityAt after at", bad((l) => { prOf(l, 1).lastActivityAt = ago(-1); })],
+    ["a later pull request's openedAt 0.8 s after its lastActivityAt, in one second", bad((l) => { prOf(l, 1).openedAt = "2026-12-23T02:00:00.900Z"; prOf(l, 1).lastActivityAt = "2026-12-23T02:00:00.100Z"; })],
+    ["a later pull request's lastActivityAt 0.8 s after at, in one second", bad((l) => { l.at = "2026-12-23T03:00:00.100Z"; prOf(l, 1).lastActivityAt = "2026-12-23T03:00:00.900Z"; })],
     ["openedAt missing", bad((l) => delete l.prs[0]?.openedAt)],
     ["lastActivityAt missing", bad((l) => delete l.prs[0]?.lastActivityAt)],
-    ["openedAt without offset", bad((l) => { l.prs[0]!.openedAt = "2026-12-22T00:00:00"; })],
-    ["lastActivityAt without offset", bad((l) => { l.prs[0]!.lastActivityAt = "2026-12-23T00:00:00"; })],
+    ["openedAt without offset", bad((l) => { prOf(l, 0).openedAt = "2026-12-22T00:00:00"; })],
+    ["lastActivityAt without offset", bad((l) => { prOf(l, 0).lastActivityAt = "2026-12-23T00:00:00"; })],
     ["at without offset", bad((l) => { l.at = "2026-12-23T12:00:00"; })],
     ["at a date only", bad((l) => { l.at = "2026-12-24"; })],
     ["at not a time", bad((l) => { l.at = "yesterday"; })],
     ["at impossible day", bad((l) => { l.at = "2027-02-30T00:00:00Z"; })],
     ["at a number", bad((l) => { l.at = 1; })],
-    ["at missing", bad((l) => delete (l as { at?: unknown }).at)],
-    ["prs missing", bad((l) => delete (l as { prs?: unknown }).prs)],
-    ["prs an object", bad((l) => { (l as { prs: unknown }).prs = {}; })],
-    ["a pull request null", bad((l) => { l.prs[0] = null as unknown as Pr; })],
-    ["a key the list does not name", bad((l) => { (l as Record<string, unknown>).extra = 1; })],
-    ["a key a pull request does not name", bad((l) => { l.prs[0]!.title = "x"; })],
+    ["at missing", badRaw((l) => delete l.at)],
+    ["prs missing", badRaw((l) => delete l.prs)],
+    ["prs an object", badRaw((l) => { l.prs = {}; })],
+    ["a pull request null", badRaw((l) => { l.prs = [null, pr(2, 3, 0)]; })],
+    ["a key the list does not name", badRaw((l) => { l.extra = 1; })],
+    ["a key a pull request does not name", bad((l) => { prOf(l, 0).title = "x"; })],
     ["the list an array", "[]"],
     ["the list null", "null"],
     ["not JSON", "{"],

@@ -44,7 +44,7 @@ export const sizeOf = (
   const totals: Record<Group, Totals> = { never: { paths: 0, lines: 0 }, document: { paths: 0, lines: 0 }, data: { paths: 0, lines: 0 }, code: { paths: 0, lines: 0 } };
   for (const path of pr.paths) {
     const group = groupOf(path, pr.recordPath, pr.table);
-    totals[group] = { paths: totals[group].paths + 1, lines: totals[group].lines + (lines.get(path) as number) };
+    totals[group] = { paths: totals[group].paths + 1, lines: totals[group].lines + Number(lines.get(path)) };
   }
   const all = totals.code.lines + totals.data.lines + totals.document.lines;
   if (pr.kind === "carry") return { changedLines: all, sizeClass: "carry" };

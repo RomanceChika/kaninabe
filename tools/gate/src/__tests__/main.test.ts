@@ -10,13 +10,14 @@ import { main } from "../main.ts";
 import type { Local } from "../local-pass/local.ts";
 import type { Hook } from "../pre-commit/hook.ts";
 import type { Io } from "../main.ts";
-import { baseFiles, fake } from "./support.ts";
+import { jsonObject, listOf } from "./present.ts";
+import { baseFiles, fake, sysWith } from "./support.ts";
 
 const tables = baseFiles;
 const withInput = (value: unknown): Record<string, string> => ({ ...tables(), "in.json": JSON.stringify(value) });
 const strayRiders = (): string => {
-  const real = JSON.parse(readRoot("arch/v3/rider-paths.json")) as { rows: unknown[] };
-  return JSON.stringify({ ...real, rows: [...real.rows, { row: "NOPE", place: "a", hostPlace: "a", paths: ["a/**"] }] });
+  const real = jsonObject(readRoot("arch/v3/rider-paths.json"));
+  return JSON.stringify({ ...real, rows: [...listOf(real["rows"]), { row: "NOPE", place: "a", hostPlace: "a", paths: ["a/**"] }] });
 };
 const stopper = { kind: "stopper", paths: ["tools/gate/src/a.ts"], bookSections: [], changedLines: 5, reviewerLines: 2 };
 
@@ -67,7 +68,7 @@ describe("gate command line (brief S0-2a, 3)", () => {
       },
     };
     const outside = <T extends object>(name: string): T =>
-      new Proxy<T>({} as T, {
+      new Proxy<T>(Object.create(null), {
         get: (_target, key) => {
           used.push(`${name}.${String(key)}`);
           return undefined;
@@ -169,7 +170,7 @@ describe("gate collect through main (brief S0-2b3a, 4.6)", () => {
 
   it("exits 2 with one line when the request file is not there", () => {
     const f = fake(tables());
-    expect(collect(["collect", "request.json"], f.io, {} as Sys)).toBe(2);
+    expect(collect(["collect", "request.json"], f.io, sysWith({}))).toBe(2);
     expect(f.out).toEqual(["gate: could not run (the request file is not there)"]);
   });
 });
@@ -254,7 +255,7 @@ describe("gate pre-commit through main (ST-40, 4.3)", () => {
 describe("gate commit-identity through main (ST-41, 4.2)", () => {
   const USAGE = GATE_USAGE;
   const ID = "0123456789abcdef0123456789abcdef01234567";
-  const failing: Sys = { git: () => ({ kind: "done", status: 128, stdout: Buffer.alloc(0) }) } as unknown as Sys;
+  const failing: Sys = sysWith({ git: () => ({ kind: "done", status: 128, stdout: Buffer.alloc(0) }) });
 
   it.each([
     ["no id", ["commit-identity"]],

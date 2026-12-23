@@ -90,7 +90,7 @@ const readText = (file: string): string | undefined => {
 };
 
 const wip = (words: readonly string[], io: Io): number => {
-  const [file, stage] = words as [string, string];
+  const [file = "", stage = ""] = words; // `matchCommand` has checked that there are two
   const root = workTree(io.cwd);
   if (!root) return stop(io, "cannot find the git work tree");
   const dates = readDates(readText(path.join(root, "plan/dates.json")));

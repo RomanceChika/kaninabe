@@ -15,7 +15,8 @@ import { datesRun } from "../run.ts";
 // Expected lines are written out by hand: `<rule> <path>`.
 
 const TABLE = readRoot("plan/dates.json");
-const BASE: Record<string, string | undefined> = { "plan/dates.json": TABLE, "architecture.json": "{}", "bindings.yaml": "a: 1\n" };
+const BASE_TEXT: Record<string, string> = { "plan/dates.json": TABLE, "architecture.json": "{}", "bindings.yaml": "a: 1\n" };
+const BASE: Record<string, string | undefined> = BASE_TEXT;
 const lines = (files: Record<string, string | undefined>) => datesFindings(new Map(Object.entries({ ...BASE, ...files }))).map((f) => `${f.rule} ${f.path}`);
 
 describe("the judgement of gate dates", () => {
@@ -48,13 +49,11 @@ const ok = <T>(value: T): Result<T> => ({ kind: "ok", value });
 /** HEAD tracks `files`: a string is a regular file, a mode and bytes are given by an array. */
 const attempt = (files: Record<string, string | [string, Buffer]>, over: { head?: Result<string | null>; listing?: boolean; blob?: boolean } = {}) => {
   const git = mockGit();
-  const names = Object.keys({ ...BASE, ...files });
-  const all: Record<string, string | [string, Buffer]> = { ...BASE, ...files } as never;
+  const all = Object.entries<string | [string, Buffer]>({ ...BASE_TEXT, ...files });
   git.given("headCommit", [], over.head ?? ok(HEAD));
-  const entries: TreeEntry[] = names.map((path, i) => ({ path, mode: Array.isArray(all[path]) ? (all[path] as [string, Buffer])[0] : "100644", type: "blob", object: oid(i + 1) }));
+  const entries: TreeEntry[] = all.map(([path, value], i) => ({ path, mode: Array.isArray(value) ? value[0] : "100644", type: "blob", object: oid(i + 1) }));
   git.given("treeListing", [HEAD], over.listing === false ? { kind: "unexpected" } : ok(entries));
-  names.forEach((path, i) => {
-    const value = all[path] as string | [string, Buffer];
+  all.forEach(([, value], i) => {
     git.given("blobBytes", [oid(i + 1)], over.blob === false ? { kind: "interrupted" } : ok(Array.isArray(value) ? value[1] : Buffer.from(value, "utf8")));
   });
   const f = fake({});

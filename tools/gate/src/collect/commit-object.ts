@@ -26,7 +26,7 @@ const bytesOf = (text: string): number => Buffer.byteLength(text, "utf8");
 const personOf = (line: string | undefined, word: "author" | "committer"): ObjectFacts["author"] | undefined => {
   const found = line === undefined ? null : PERSON.exec(line);
   if (found === null || found[1] !== word) return undefined;
-  const [name, email] = [found[2] as string, found[3] as string];
+  const [, , name = "", email = ""] = found;
   return bytesOf(name) <= MOST_NAME && bytesOf(email) <= MOST_NAME ? { name, email } : undefined;
 };
 
@@ -36,7 +36,7 @@ const keysOf = (message: string): string[] =>
 
 /** Whether the lines after the committer line are none, or one `gpgsig` line followed by lines that each start with one space. */
 const signatureOnly = (rest: readonly string[]): boolean =>
-  rest.length === 0 || ((rest[0] as string).startsWith("gpgsig ") && rest.slice(1).every((line) => line.startsWith(" ")));
+  rest.length === 0 || (String(rest[0]).startsWith("gpgsig ") && rest.slice(1).every((line) => line.startsWith(" ")));
 
 /** The text of the bytes of a commit object, or undefined when they hold a NUL byte or are not UTF-8. */
 const textOf = (bytes: Buffer): string | undefined => {
@@ -55,7 +55,7 @@ const peopleOf = (header: readonly string[], parents: readonly string[]): { auth
   const author = personOf(header[1 + wanted.length], "author");
   const committer = personOf(header[2 + wanted.length], "committer");
   const fits =
-    TREE.test(header[0] as string) &&
+    TREE.test(String(header[0])) &&
     parentLines.length === wanted.length &&
     parentLines.every((line, i) => line === wanted[i]) &&
     signatureOnly(header.slice(3 + wanted.length));

@@ -33,7 +33,7 @@ describe("gate carry through main (brief GT-1)", () => {
   it("could not run when the list of the base is missing, is not JSON or is not a list", () => {
     const input = JSON.stringify({ ...BASE, kind: "carry", carry: { changes: [], sources: [], occupied: [] } });
     const files = { ...baseFiles(), "in.json": input };
-    expect(run({ ...files, "tools/gate/fixtures/carry-moves.json": undefined as unknown as string }).out).toEqual(["gate: could not run (tools/gate/fixtures/carry-moves.json is not there)"]);
+    expect(run(Object.fromEntries(Object.entries(files).filter(([name]) => name !== "tools/gate/fixtures/carry-moves.json"))).out).toEqual(["gate: could not run (tools/gate/fixtures/carry-moves.json is not there)"]);
     expect(run({ ...files, "tools/gate/fixtures/carry-moves.json": "{" }).out).toEqual(["gate: could not run (tools/gate/fixtures/carry-moves.json is not JSON)"]);
     const list = run({ ...files, "tools/gate/fixtures/carry-moves.json": "[]" });
     expect(list.code).toBe(2);

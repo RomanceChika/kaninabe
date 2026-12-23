@@ -12,6 +12,7 @@ import { readme } from "../readme.ts";
 import type { Tables } from "../tables.ts";
 import { tables } from "../tables.ts";
 import { commandsImpl, outsideTable, programsOf, readmeDrift, tableMissing, toolFindings } from "../tool-checks.ts";
+import { parsePackage } from "../../../shared/src/__tests__/read-root.ts";
 import { greenSnapshot, withFile, withoutFile } from "./fixtures.ts";
 
 const one: CommandRow = { name: "go", summary: "Goes.", args: [], when: ["hand"] };
@@ -59,7 +60,7 @@ describe("the tables of the tools: the values and the files agree", () => {
   });
 
   it("gives every row a summary (a wrap has none), a non-empty `when` and, for a row that is no key of the root scripts, a path that is not under legacy/ or framework/", () => {
-    const keys = Object.keys((JSON.parse(greenSnapshot()["package.json"] ?? "{}") as { scripts: Record<string, string> }).scripts);
+    const keys = Object.keys(parsePackage(greenSnapshot()["package.json"] ?? "{}").scripts);
     for (const rows of Object.values(tables.programs)) {
       for (const row of rows) {
         expect(row.summary.length).toBeGreaterThan(0);
@@ -214,7 +215,7 @@ describe("check outside-table", () => {
 
   it("is red for a script key that is also a tracked path, with or without a row of that name, and silent for a key with a slash that has a row and no file", () => {
     const s = greenSnapshot();
-    const text = JSON.parse(s["package.json"] ?? "{}") as { scripts: Record<string, string> };
+    const text = parsePackage(s["package.json"] ?? "{}");
     const withKey = (key: string): Record<string, string> => withFile(s, "package.json", JSON.stringify({ scripts: { ...text.scripts, [key]: "x" } }));
     expect(judge(withKey("scripts/push-range.sh")).map((f) => f.path)).toEqual(["package.json"]);
     expect(judge(withKey("tools/README.md")).map((f) => f.path)).toEqual(["package.json", "package.json"]);
@@ -229,7 +230,7 @@ describe("check outside-table", () => {
 
   it("is red for a script key with no row, and for a row whose key the package.json lacks", () => {
     const s = greenSnapshot();
-    const text = JSON.parse(s["package.json"] ?? "{}") as { scripts: Record<string, string> };
+    const text = parsePackage(s["package.json"] ?? "{}");
     const extra = withFile(s, "package.json", JSON.stringify({ scripts: { ...text.scripts, stray: "x" } }));
     expect(judge(extra).map((f) => f.message)).toEqual(["the script stray has no row in tools/outside.table.ts"]);
     expect(judge(extra).map((f) => f.path)).toEqual(["package.json"]);
@@ -250,7 +251,7 @@ describe("check outside-table", () => {
   });
 
   it("reads a package.json without scripts, or none, as holding no script", () => {
-    const keys = Object.keys((JSON.parse(greenSnapshot()["package.json"] ?? "{}") as { scripts: Record<string, string> }).scripts).length;
+    const keys = Object.keys(parsePackage(greenSnapshot()["package.json"] ?? "{}").scripts).length;
     expect(judge(withFile(greenSnapshot(), "package.json", "{}")).length).toBe(keys);
     expect(judge(withoutFile(greenSnapshot(), "package.json"), tables, pathsOf(greenSnapshot())).length).toBe(keys);
   });
@@ -261,7 +262,7 @@ describe("check outside-table", () => {
     const found = judge(s, bad);
     expect(found.map((f) => f.message)).toContain("the row other wraps nope, which is no program of tools/");
     expect([...new Set(found.map((f) => f.path))]).toEqual(["tools/outside.table.ts"]);
-    const twice = small(tables.programs, [...tables.outside, tables.outside[0] as OutsideRow]);
+    const twice = small(tables.programs, [...tables.outside, ...tables.outside.slice(0, 1)]);
     expect(judge(s, twice).map((f) => f.message)).toEqual([`the row ${tables.outside[0]?.name ?? ""} is in the table twice`]);
     expect(judge(s, twice).map((f) => f.path)).toEqual(["tools/outside.table.ts"]);
   });

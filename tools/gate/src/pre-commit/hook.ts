@@ -31,7 +31,7 @@ export const realHook = (root: string, env: Readonly<Record<string, string | und
     mkdirSync(path.dirname(file), { recursive: true });
     const fd = openSync(file, append ? "a" : "w");
     try {
-      const [program, ...rest] = argv as [string, ...string[]];
+      const [program = "", ...rest] = argv;
       const run = spawnSync(program, rest, { cwd: root, env: { ...withoutGit(env), CI: "true" }, stdio: ["ignore", fd, fd] });
       return run.error === undefined ? { kind: "done", status: run.status } : { kind: "not-started" };
     } finally {

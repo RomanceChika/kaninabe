@@ -58,8 +58,8 @@ const pairs = <T extends parse.Change>(out: GitOutcome, read: (text: string, pat
   const fields = result.value;
   if (fields.length % 2) return malformed;
   const rows = Array.from({ length: fields.length / 2 }, (_, i) => {
-    const path = fields[2 * i + 1] as Buffer;
-    return read((fields[2 * i] as Buffer).toString("latin1"), path) ?? { path };
+    const [name = Buffer.alloc(0), path = Buffer.alloc(0)] = fields.slice(2 * i, 2 * i + 2);
+    return read(name.toString("latin1"), path) ?? { path };
   });
   if (rows.every((row): row is T => "status" in row)) return { kind: "ok", value: rows };
   return detail ? { kind: "malformed", rows } : malformed;

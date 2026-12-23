@@ -70,6 +70,6 @@ export const carryFindings = (input: ScopeInput, list: CarryList): Finding[] => 
   const moves = [...new Set(owners.map((o) => o.move.id))];
   if (moves.length === 0) return [...perPath, finding("carry-empty", PR, "the PR adds no destination of any listed move")];
   if (moves.length > 1) return [...perPath, finding("carry-mixed", PR, `the PR holds destinations of more than one move: ${moves.join(", ")}`)];
-  const move = list.moves.find((m) => m.id === moves[0]) as CarryMove;
-  return [...perPath, ...move.parts.flatMap((p) => partFindings(p, facts))];
+  const owning = list.moves.filter((m) => m.id === moves[0]);
+  return [...perPath, ...owning.flatMap((move) => move.parts.flatMap((p) => partFindings(p, facts)))];
 };

@@ -6,7 +6,7 @@ import { briefText } from "../../__tests__/judge-repo.ts";
 import { factsSchema } from "../../facts.ts";
 import { main } from "../../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "../../__tests__/support.ts";
-import { IDENTITY, LINE_BOTH, LINE_NO_RECORD, MARKER, REPOSITORY, attempt, commitLink, line, repos, viaGit, written } from "./repo.ts";
+import { IDENTITY, LINE_BOTH, LINE_NO_RECORD, MARKER, REPOSITORY, attempt, commitLink, commitsOf, line1, line2, line3, recordOf, repos, viaGit, written } from "./repo.ts";
 import type { Attempt } from "./repo.ts";
 
 const make = repos();
@@ -14,8 +14,10 @@ const P = "records/ST-99.json";
 const BRIEF_PATH = "docs/handoffs/ST-99.md";
 const recordText = (place: string, extra: Record<string, unknown> = {}): string =>
   JSON.stringify({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", place, rounds: [], ...extra });
+const textOrNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
+const NO_KEYS: string[] = [];
 /** What the facts hold of the form and the identity of an ordinary commit of the test repositories (ST-33). */
-const PLAIN = { form: "plain", author: { ...IDENTITY }, committer: { ...IDENTITY }, keys: [] as string[] };
+const PLAIN = { form: "plain", author: { ...IDENTITY }, committer: { ...IDENTITY }, keys: NO_KEYS };
 const step = (sha: string, parent: string, paths: string[], record: string | null = null) => ({ sha, parents: [parent], paths, record, ...PLAIN });
 const regular = (path: string) => ({ path, mode: "100644" });
 const facts = (base: string, head: string, mergeBase: string, commits: unknown[], netDiff: { path: string; mode: string }[], more: Record<string, unknown> = {}) => ({
@@ -29,7 +31,7 @@ const ok = (a: Attempt, last = LINE_NO_RECORD): void => {
 describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
   it("writes the facts of a linear PR whose base is ahead of the merge base, and prints nothing of the PR", () => {
     const repo = make();
-    const [b0, c1, c2, c3] = line(repo, 3) as [string, string, string, string];
+    const [b0, c1, c2, c3] = line3(repo);
     repo.git("checkout", "-q", "-b", "dev", b0);
     const d1 = repo.commit({ "dev.txt": "d\n" }, "dev");
     const a = attempt(repo, d1, c3);
@@ -71,7 +73,7 @@ describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
 
   it("accepts a root that is reached through a link to the top level", () => {
     const repo = make();
-    const [b0, c1] = line(repo, 1) as [string, string];
+    const [b0, c1] = line1(repo);
     const link = path.join(repo.root, "rootlink");
     symlinkSync(repo.dir, link);
     ok(attempt(repo, b0, c1, { root: link }));
@@ -79,7 +81,7 @@ describe("the history and the commits (brief S0-2b3a, 4.3)", () => {
 
   it("accepts a repository whose git directory is outside its work tree", () => {
     const repo = make({ separate: true });
-    const [b0, c1] = line(repo, 1) as [string, string];
+    const [b0, c1] = line1(repo);
     ok(attempt(repo, b0, c1));
   });
 });
@@ -112,7 +114,7 @@ describe("the environment of git (brief S0-2b3a, 4.2)", () => {
 
   it("does not follow GIT_DIR of the process", () => {
     const repo = make();
-    const [b0, c1] = line(repo, 1) as [string, string];
+    const [b0, c1] = line1(repo);
     const other = make();
     other.commit({ "other.txt": "o\n" });
     const before = process.env.GIT_DIR;
@@ -127,7 +129,7 @@ describe("the environment of git (brief S0-2b3a, 4.2)", () => {
 
   it("accepts an empty attributes file inside the git directory", () => {
     const repo = make();
-    const [b0, c1] = line(repo, 1) as [string, string];
+    const [b0, c1] = line1(repo);
     writeFileSync(path.join(repo.gitDir, "info", "attributes"), "");
     ok(attempt(repo, b0, c1));
   });
@@ -139,8 +141,8 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
   it("follows one added record through three commits", () => {
     const repo = make();
     const b0 = base(repo);
-    const [t1, t2, t3] = ["a", "b", "c"].map((place) => recordText(place)) as [string, string, string];
-    const [c1, c2, c3] = [repo.commit({ [P]: t1 }), repo.commit({ [P]: t2 }), repo.commit({ [P]: t3 })] as [string, string, string];
+    const [t1, t2, t3] = [recordText("a"), recordText("b"), recordText("c")];
+    const [c1, c2, c3] = [repo.commit({ [P]: t1 }), repo.commit({ [P]: t2 }), repo.commit({ [P]: t3 })];
     const a = attempt(repo, b0, c3);
     ok(a, LINE_BOTH);
     expect(written(a)).toEqual(
@@ -154,8 +156,8 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     repo.commit({ [P]: recordText("a") });
     repo.commit({ [P]: null });
     const c3 = repo.commit({ [P]: recordText("c") });
-    const out = written(attempt(repo, b0, c3)) as { commits: { record: string | null }[] };
-    expect(out.commits.map((c) => c.record)).toEqual([recordText("a"), null, recordText("c")]);
+    const out = recordOf(written(attempt(repo, b0, c3)));
+    expect(commitsOf(out).map((c) => c.record)).toEqual([recordText("a"), null, recordText("c")]);
     expect(out).toMatchObject({ recordPath: P, records: [{ path: P, status: "added" }], head: c3 });
   });
 
@@ -164,25 +166,25 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
     const b0 = base(repo);
     repo.commit({ [`${P}/x`]: "d\n" });
     const c2 = repo.commit({ [P]: recordText("b") });
-    const out = written(attempt(repo, b0, c2)) as { commits: { record: string | null; paths: string[] }[] };
-    expect(out.commits.map((c) => c.record)).toEqual(["", recordText("b")]);
-    expect(out.commits[1]?.paths).toEqual([P, `${P}/x`]);
+    const out = recordOf(written(attempt(repo, b0, c2)));
+    expect(commitsOf(out).map((c) => c.record)).toEqual(["", recordText("b")]);
+    expect(commitsOf(out)[1]?.paths).toEqual([P, `${P}/x`]);
   });
 
   it("has no record path for two added records, and none for a record that is modified but not added", () => {
     const repo = make();
     const b0 = base(repo, { [P]: recordText("a") });
     const c1 = repo.commit({ [P]: recordText("b") });
-    const modified = written(attempt(repo, b0, c1)) as Record<string, unknown>;
+    const modified = recordOf(written(attempt(repo, b0, c1)));
     expect(modified).toMatchObject({ records: [{ path: P, status: "modified" }], commits: [{ record: null }] });
     expect(modified).not.toHaveProperty("recordPath");
     const c2 = repo.commit({ "records/ST-1.json": recordText("x"), "records/ST-2.json": recordText("y") });
-    const two = written(attempt(repo, b0, c2, { out: path.join(repo.outs, "two") })) as Record<string, unknown>;
+    const two = recordOf(written(attempt(repo, b0, c2, { out: path.join(repo.outs, "two") })));
     expect(two.records).toEqual([
       { path: "records/ST-1.json", status: "added" }, { path: "records/ST-2.json", status: "added" }, { path: P, status: "modified" },
     ]);
     expect(two).not.toHaveProperty("recordPath");
-    expect((two.commits as { record: unknown }[]).map((c) => c.record)).toEqual([null, null]);
+    expect(commitsOf(two).map((c) => c.record)).toEqual([null, null]);
   });
 
   it("reads a record that changed its type (a file that became a link) as modified, and the same facts with a configured short id length", () => {
@@ -220,7 +222,7 @@ describe("the record versions (brief S0-2b3a, 4.3 points 7 and 8)", () => {
       });
       const a = attempt(repo, b0, c, { sys: spy });
       expect(a.code).toBe(0);
-      return { reads, record: (written(a) as { commits: { record: string | null }[] }).commits[0]?.record ?? null };
+      return { reads, record: textOrNull(commitsOf(recordOf(written(a)))[0]?.record) };
     };
     expect(run("a".repeat(262144))).toEqual({ reads: 1, record: "a".repeat(262144) });
     expect(run("a".repeat(262145))).toEqual({ reads: 0, record: "" });
@@ -243,7 +245,7 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
     const c1 = repo.commit({ [P]: record, [BRIEF_PATH]: bytes });
     return { repo, b0, c1, a: attempt(repo, b0, c1) };
   };
-  const briefOf = (a: Attempt): unknown => (written(a) as { brief: unknown }).brief;
+  const briefOf = (a: Attempt): unknown => recordOf(written(a)).brief;
   const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
   it("gives the sha256 of the brief file of the unit of the head's record, up to 1,048,576 bytes", () => {
@@ -288,7 +290,7 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
 describe("the output directory (brief S0-2b3a, 4.1)", () => {
   it("leaves in the parent `out` only, holding `facts.json` only: JSON of the schema with a final line feed", () => {
     const repo = make();
-    const [b0, c1] = line(repo, 2) as [string, string, string];
+    const [b0, c1] = line2(repo);
     const a = attempt(repo, b0, c1);
     ok(a);
     expect(readdirSync(repo.outs)).toEqual(["out"]);
@@ -300,14 +302,14 @@ describe("the output directory (brief S0-2b3a, 4.1)", () => {
 
   it("resolves a relative `out` against the root", () => {
     const repo = make();
-    const [b0, c1] = line(repo, 1) as [string, string];
+    const [b0, c1] = line1(repo);
     ok(attempt(repo, b0, c1, { out: "../outs/rel" }));
     expect(existsSync(path.join(repo.outs, "rel", "facts.json"))).toBe(true);
   });
 
   it("replaces an empty directory that appeared at `out` after the check", () => {
     const repo = make();
-    const [b0, c1] = line(repo, 1) as [string, string];
+    const [b0, c1] = line1(repo);
     const a = attempt(repo, b0, c1, {
       sys: (real) => ({ ...real, rename: (from: string, to: string) => (mkdirSync(to), real.rename(from, to)) }),
     });
@@ -317,7 +319,7 @@ describe("the output directory (brief S0-2b3a, 4.1)", () => {
 
   it("exits 0 when the line on standard output cannot be written", () => {
     const repo = make();
-    const [b0, c1] = line(repo, 1) as [string, string];
+    const [b0, c1] = line1(repo);
     const a = attempt(repo, b0, c1, { closedOut: true });
     expect(a.code).toBe(0);
     expect(existsSync(path.join(a.dest, "facts.json"))).toBe(true);

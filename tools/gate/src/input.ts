@@ -6,8 +6,8 @@ const ACTOR = "[a-z0-9]+(?:-[a-z0-9]+)*";
 const NAMING = new RegExp(`^planner=(${ACTOR}),implementer=(${ACTOR}),reviewer-a=(${ACTOR}),reviewer-b=(${ACTOR})$`);
 /** The four actors of a per-role naming in the order of the roles, or `undefined` when the value is not one. */
 export const namingOf = (value: string): [string, string, string, string] | undefined => {
-  const found = NAMING.exec(value);
-  return found === null ? undefined : [found[1], found[2], found[3], found[4]] as [string, string, string, string];
+  const [, planner, implementer, reviewerA, reviewerB] = NAMING.exec(value) ?? [];
+  return planner === undefined || implementer === undefined || reviewerA === undefined || reviewerB === undefined ? undefined : [planner, implementer, reviewerA, reviewerB];
 };
 /** The cast of a PR: the name of a cast of `bindings.yaml`, or a per-role naming of four actors. */
 export const castSchema = z.string().refine((value) => /^[a-z0-9]+$/.test(value) || namingOf(value) !== undefined);

@@ -40,7 +40,7 @@ export const disk: Files = {
       if (!lstatSync(file).isFile()) return "other";
       return realpathSync(file) === path.join(realpathSync(root), relative) ? "file" : "other";
     } catch (error) {
-      return ABSENT.has((error as { code: string }).code) && !linkOnTheWay(root, relative) ? "missing" : "other";
+      return ABSENT.has(String(Reflect.get(Object(error), "code"))) && !linkOnTheWay(root, relative) ? "missing" : "other";
     }
   },
 };

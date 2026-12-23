@@ -8,6 +8,7 @@ import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, attempt, repos, run } from "
 import { verdictOf } from "../judge.ts";
 import type { Collected, Outcomes, Step } from "../judge.ts";
 import type { Io } from "../main.ts";
+import { sysWith } from "./support.ts";
 import { main } from "../main.ts";
 import { BRIEF, briefText, judged, pr, tables } from "./judge-repo.ts";
 
@@ -270,7 +271,7 @@ describe("gate judge through main (brief S0-2b4a, 4.6)", () => {
   it("is the usage line for two arguments, and without the interface of git", () => {
     const lines: string[] = [];
     const io: Io = { read: () => undefined, out: (l) => lines.push(l) };
-    expect(run(["judge", "a.json", "b.json"], io, {} as Sys)).toBe(2);
+    expect(run(["judge", "a.json", "b.json"], io, sysWith({}))).toBe(2);
     expect(main(["judge", "a.json"], io)).toBe(2);
     expect(lines).toEqual([...GATE_USAGE, ...GATE_USAGE]);
   });

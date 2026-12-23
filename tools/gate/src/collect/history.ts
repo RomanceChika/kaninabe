@@ -15,7 +15,7 @@ export interface Commit {
 const mergeBaseOf = (git: GitRead, base: string, head: string): string => {
   const shas = required(git.mergeBases(base, head));
   if (shas.length === 0) return stop(REASONS.noSharedHistory);
-  const [only] = shas as [string];
+  const only = String(shas[0]);
   if (shas.length > 1) return stop(REASONS.severalMergeBases);
   const sides = [base, head].map((side) => required(git.isAncestor(only, side)));
   const count = (...revisions: string[]): number => required(git.revCount(revisions));

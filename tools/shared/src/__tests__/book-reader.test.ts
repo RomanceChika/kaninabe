@@ -93,7 +93,7 @@ describe("readBook, nested markers", () => {
 });
 
 /** The preamble of a book, read without the type of the reader: this file is written before the reader has the field. */
-const preambleOf = (book: object): unknown => (book as { preamble?: unknown }).preamble;
+const preambleOf = (book: object): unknown => "preamble" in book ? book.preamble : undefined;
 
 describe("the preamble of a book (brief S0-2b3b, 4.3)", () => {
   it("is the lines before the first section heading, kept as the lines of a section are kept", () => {

@@ -1,4 +1,5 @@
 import type { Snapshot } from "../check.ts";
+import { parsePackage } from "../../../shared/src/__tests__/read-root.ts";
 import { edit, withFile, withoutFile, withoutTree } from "./fixtures.ts";
 
 interface Plant {
@@ -21,7 +22,7 @@ const replaceOnce = (needle: string, by: string) => (text: string): string => {
 };
 
 const withScript = (name: string, text: string) => (source: string): string => {
-  const parsed = JSON.parse(source) as { scripts: Record<string, string> };
+  const parsed = parsePackage(source);
   return `${JSON.stringify({ ...parsed, scripts: { ...parsed.scripts, [name]: text } }, null, 2)}\n`;
 };
 

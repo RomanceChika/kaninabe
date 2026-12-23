@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REASONS } from "../collect/reasons.ts";
 import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
@@ -31,7 +32,7 @@ describe("gate judge with a draft pull request that has no round of reviewer-b y
     tables(repo);
     const [base, head] = pr(repo, { without: "reviewer-b" });
     const plain = judged(repo, base, head);
-    const notDraft = judged(repo, base, head, { req: { draft: false } });
+    const notDraft = judged(repo, base, head, { req: { draft: false, out: path.join(repo.outs, "second") } });
     expect(plain.out).toEqual([
       LINE_BOTH,
       "full-round reviewer-b: reviewer-b has no clear full round on the reviewed point",
@@ -52,14 +53,14 @@ describe("gate judge with a draft pull request that has no round of reviewer-b y
   });
 
   it.each([
-    ["the full round only", { without: "full-b" }, [WAIT_FULL], "gate review-record: waiting (1 finding(s))"],
-    ["the intent round only", { without: "intent" }, [WAIT_INTENT], "gate review-record: waiting (1 finding(s))"],
-  ] as const)("waits for %s", (_name, variant, held, line) => {
+    ["the full round only", { without: "full-b" }, [WAIT_FULL, "gate review-record: waiting (1 finding(s))", WAIT_LINES]],
+    ["the intent round only", { without: "intent" }, [WAIT_INTENT, "gate review-record: waiting (1 finding(s))"]],
+  ] as const)("waits for %s", (_name, variant, lines) => {
     const repo = make();
     tables(repo);
     const [base, head] = pr(repo, variant);
     const a = judged(repo, base, head, DRAFT);
-    expect(a.out.filter((l) => l.startsWith("waiting ") || l.startsWith("gate review-record"))).toEqual([...held, line]);
+    expect(a.out.filter((l) => l.startsWith("waiting ") || l.startsWith("gate review-record"))).toEqual(lines);
     expect(a.out.at(-1)).toBe("gate judge: green");
     expect(a.code).toBe(0);
   });
@@ -73,7 +74,7 @@ describe("gate judge with a draft pull request that has no round of reviewer-b y
     expect(a.out.at(-2)).toBe(summary(4));
     expect(a.out.at(-1)).toBe("gate judge: green");
     expect(a.code).toBe(0);
-    const notDraft = judged(repo, base, head);
+    const notDraft = judged(repo, base, head, { req: { out: path.join(repo.outs, "second") } });
     expect(notDraft.out).toContain("brief-round reviewer-b: reviewer-b has no clear brief round on the brief");
     expect(notDraft.code).toBe(1);
   });

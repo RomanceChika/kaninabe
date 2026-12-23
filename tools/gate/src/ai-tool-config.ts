@@ -5,7 +5,8 @@ import { globMatches } from "./glob.ts";
 import { stop } from "./load-facts.ts";
 import type { Io } from "./main.ts";
 
-const LIST = "tools/gate/ai-tool-config.tsv";
+/** Where the list is; the gate reads it from the base checkout, and the check before a push from the merge base (ST-114). */
+export const CONFIG_LIST = "tools/gate/ai-tool-config.tsv";
 
 /** The rules of the config check, apart from `reviewRuleIds`: the tests of this check hold a red and a silent case of each. */
 export const configRuleIds = ["config-round", "config-link"] as const;
@@ -20,28 +21,33 @@ const validGlob = (fields: readonly string[], globs: ReadonlySet<string>): strin
   return valid ? glob : undefined;
 };
 
-/** Read only the base checkout's list. Keep a literal replacement character in a reason, but refuse invalid bytes. */
-const readGlobs = (io: Io): Set<string> => {
-  const text = io.read(LIST, true);
-  if (text === undefined) return stop(`${LIST} is missing or unreadable`);
-  if (!text.endsWith("\n") || /[\0\r]/.test(text)) return stop(`${LIST}: expected LF-terminated rows without CR or NUL`);
+/** The globs of a list's text. Keep a literal replacement character in a reason, but refuse invalid bytes (the caller decodes). */
+export const parseGlobs = (text: string | undefined): Set<string> => {
+  if (text === undefined) return stop(`${CONFIG_LIST} is missing or unreadable`);
+  if (!text.endsWith("\n") || /[\0\r]/.test(text)) return stop(`${CONFIG_LIST}: expected LF-terminated rows without CR or NUL`);
   const globs = new Set<string>();
   for (const [index, line] of text.slice(0, -1).split("\n").entries()) {
     const fields = line.split("\t");
     const glob = validGlob(fields, globs);
-    if (glob === undefined) return stop(`${LIST}: invalid or duplicate entry on line ${index + 1}`);
+    if (glob === undefined) return stop(`${CONFIG_LIST}: invalid or duplicate entry on line ${index + 1}`);
     globs.add(glob);
   }
   return globs;
 };
 
-/** Report every listed path even without a readable record. A file can replace the directory of a trailing /**. */
-export const configPaths = (io: Io, diff: Facts["netDiff"]): Set<string> => {
-  const globs = [...readGlobs(io)];
+/** The paths of a net diff that the globs list. A file can replace the directory of a trailing /**. */
+export const listedPaths = (globs: Iterable<string>, diff: Facts["netDiff"]): Set<string> => {
+  const list = [...globs];
   const paths = new Set<string>();
   for (const { path } of diff) {
-    if (globs.some((glob) => globMatches(glob, path) || (glob.endsWith("/**") && globMatches(glob.slice(0, -3), path)))) paths.add(path);
+    if (list.some((glob) => globMatches(glob, path) || (glob.endsWith("/**") && globMatches(glob.slice(0, -3), path)))) paths.add(path);
   }
+  return paths;
+};
+
+/** Report every listed path even without a readable record. */
+export const configPaths = (io: Io, diff: Facts["netDiff"]): Set<string> => {
+  const paths = listedPaths(parseGlobs(io.read(CONFIG_LIST, true)), diff);
   for (const path of paths) io.out(`ai-tool-config: ${path}`);
   return paths;
 };

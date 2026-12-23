@@ -58,7 +58,11 @@ export const IDENTITY_TEXT = [
   "",
 ].join("\n");
 
-export const BASE_FILES = { ".gitignore": ".build/\n", "base.txt": "b\n", "bindings.yaml": IDENTITY_TEXT };
+/** The list of AI tool config the base holds: `local-pass check` reads it from the merge base (ST-114). */
+export const LIST_PATH = "tools/gate/ai-tool-config.tsv";
+export const LIST_TEXT = "**/AGENTS.md\tinstructions that an agent reads\ntools/gate/ai-tool-config.tsv\tthis list\n";
+
+export const BASE_FILES = { ".gitignore": ".build/\n", "base.txt": "b\n", "bindings.yaml": IDENTITY_TEXT, [LIST_PATH]: LIST_TEXT };
 
 /** The history of a PR for the record gate: base, the basis commit (brief, record with the brief rounds, a test), one implementation commit. */
 export interface Pr {

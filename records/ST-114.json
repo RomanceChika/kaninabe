@@ -1,0 +1,281 @@
+{
+ "record": 1,
+ "id": "ST-114",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-114",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 4
+   },
+   "brief": "f0e0191c4a2042cc945b6578a038dfd114f3c7315addb7c0c9e2088548e1153f"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "60fd8e58640b9ae29c43eb1da3870acb59daa710b63cf4d32519531794359a39"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "60fd8e58640b9ae29c43eb1da3870acb59daa710b63cf4d32519531794359a39",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/238#issuecomment-7991772997"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "61bdaa4181f6c4e3e4a31a91f1782b75915f445bcd2924359cf300023edb776e"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "61bdaa4181f6c4e3e4a31a91f1782b75915f445bcd2924359cf300023edb776e",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/238#issuecomment-7991878196"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "c1ab60f511ff3b7a3c378c5b97b015556d3b5fda79f32b467c901e0a84662a05"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "c1ab60f511ff3b7a3c378c5b97b015556d3b5fda79f32b467c901e0a84662a05",
+   "from": "61bdaa4181f6c4e3e4a31a91f1782b75915f445bcd2924359cf300023edb776e"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "rule-undecided": 6,
+    "test-gap": 2,
+    "code-rule": 1
+   },
+   "commit": "94169e13a84129ff22a038cda0590f6c5a4bf9e6"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "rule-undecided": 1,
+    "code-rule": 1
+   },
+   "commit": "cbc3efd287962d831fc4d715d7c0a71c1723837e"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "code-rule": 1
+   },
+   "commit": "3dd2676ae02c839257532749f80e4e0ea3719aa4"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "rule-undecided": 1
+   },
+   "commit": "1c96a943742771f743d687e5446c7e792b41569e"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "1b78b6162396bed577c84420219615c95400fde4"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1,
+    "implementation-defect": 1,
+    "rule-undecided": 3
+   },
+   "commit": "dc360722039214ac24d4c82363d10e5c235e253d",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "2b4048369038b4f8d7aac9dc5e8a85eb258f6dc6",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "d4cbe12dddeba244001edfd2896d4803754803e8",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "30c4170b7066520c534832d5022a42b21f1209d9"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "ce436439cfaefda3547592709435e6a588266b01",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "ce436439cfaefda3547592709435e6a588266b01",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/250#issuecomment-7996863217"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "ce436439cfaefda3547592709435e6a588266b01",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/250#issuecomment-7996866926"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "9d85bd876e77245cf69a6b55d28f556d26c245a0"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "d458a393e2398b438a25c03315fb8b18f18d387a",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "238b666d95a991edb868babca3f1d9e8ecd314e9"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "d8a2d8d35670b4fc2387d73d5ede74c107ca9c49",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "d8a2d8d35670b4fc2387d73d5ede74c107ca9c49",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ],
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/250#issuecomment-7999414598"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "d8a2d8d35670b4fc2387d73d5ede74c107ca9c49",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/250#issuecomment-7999417623"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "92843df0fb2581f2c4c04b91388f0577fe010594"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "abd674ea9325d708438fbaf4c1b1536761e1abd5",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "abd674ea9325d708438fbaf4c1b1536761e1abd5",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/pr-to-merge.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ],
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/250#issuecomment-8001133193"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "abd674ea9325d708438fbaf4c1b1536761e1abd5",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/250#issuecomment-8001136367"
+  }
+ ]
+}

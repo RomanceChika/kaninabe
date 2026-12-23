@@ -123,6 +123,18 @@
         "process": 2,
         "implementation-defect": 2
       }
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "011c32ac284396b97940e61be4b275acdc7877d2"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "011c32ac284396b97940e61be4b275acdc7877d2"
     }
   ]
 }

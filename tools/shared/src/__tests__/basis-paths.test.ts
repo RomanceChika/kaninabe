@@ -296,7 +296,9 @@ describe("parseBasisPaths: what it refuses, with the line", () => {
 // ---- the two differential tests against scripts/classify-paths.sh ----
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
-const SKIPPED_DIRS = new Set([".git", "node_modules", "coverage"]);
+/** Folders with that name are skipped anywhere; the output of coverage is skipped only at the root (`/coverage/` in .gitignore), so `tools/coverage/` is compared. */
+const SKIPPED_DIRS = new Set([".git", "node_modules"]);
+const ROOT_SKIPPED = "coverage";
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 interface Walked {
@@ -312,7 +314,7 @@ const walk = (dir: string, prefix: string, found: Walked): void => {
     if (CONTROL.test(entry.name)) {
       found.skipped += 1;
     } else if (entry.isDirectory()) {
-      if (!SKIPPED_DIRS.has(entry.name)) walk(relative, relative, found);
+      if (!SKIPPED_DIRS.has(entry.name) && relative !== ROOT_SKIPPED) walk(relative, relative, found);
     } else if (entry.isFile()) {
       found.paths.push(relative);
     }

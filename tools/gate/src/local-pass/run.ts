@@ -44,7 +44,7 @@ const runRow = (row: Row, paths: readonly string[], records: readonly string[], 
     logging(() => local.emptyLog(log));
     return true;
   }
-  const options = records.flatMap((record) => ["--record", record]);
+  const options = records.length === 0 ? [] : [...records.flatMap((record) => ["--record", record]), "--"];
   const results: boolean[] = [];
   for (let from = 0; from < paths.length; from += MOST_PATHS) {
     results.push(ended(logging(() => local.start([...row.argv, ...options, ...paths.slice(from, from + MOST_PATHS)], log, from > 0))));

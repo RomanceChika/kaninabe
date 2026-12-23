@@ -1,4 +1,4 @@
-import { matchCommand, splitArguments, usageLines } from "../../shared/src/commands.ts";
+import { matchCommand, usageLines } from "../../shared/src/commands.ts";
 import type { Handlers } from "../../shared/src/commands.ts";
 import { classify, pathTableOf } from "../../shared/src/path-class.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
@@ -77,14 +77,27 @@ const opensException = (io: Io, path: string): boolean => {
 };
 
 /**
- * `arch frozen [<path>...] [--record <path>]...`: red when any of the changed paths is of a frozen tree (the CI step passes the merge-base diff).
+ * The records and the paths of `arch frozen` (ST-111): from the start, one or more pairs `--record <value>` and then a lone `--` give the records (a value is
+ * read greedily, so `--record -- --` has the value `--`) and every word after the `--` is a path. Any other list has no record, and every word of it is a path.
+ */
+const frozenArguments = (words: readonly string[]): { records: string[]; paths: string[] } => {
+  const records: string[] = [];
+  let at = 0;
+  while (words[at] === "--record" && at + 1 < words.length) {
+    records.push(words[at + 1]!);
+    at += 2;
+  }
+  return records.length > 0 && words[at] === "--" ? { records, paths: words.slice(at + 1) } : { records: [], paths: [...words] };
+};
+
+/**
+ * `arch frozen [--record <path>... --] [<path>...]`: red when any of the changed paths is of a frozen tree (the CI step passes the merge-base diff).
  * The frozen paths pass only when exactly one record is given and it is of kind `frozen-security-fix` (ARCH-0003); every other call is red as it always was.
  */
 const runFrozen = (io: Io, words: readonly string[]): number => {
   const table = pathTableOf(architectureOf(io));
-  const { positional, options } = splitArguments(commands[2], words)!;
-  const frozen = positional.filter((p) => classify(p, table).class === "frozen");
-  const records = options.get("--record") ?? [];
+  const { records, paths } = frozenArguments(words);
+  const frozen = paths.filter((p) => classify(p, table).class === "frozen");
   if (frozen.length > 0 && records.length === 1 && opensException(io, records[0]!)) {
     io.out("arch frozen: 0 frozen path(s)");
     return 0;
@@ -112,13 +125,14 @@ const handlersOf = (io: Io): Handlers<typeof commands> => ({
 
 /** The exit code of `arch <command>`: 0 green, 1 findings, 2 could not run. */
 export const main = (args: readonly string[], io: Io): number => {
-  const matched = matchCommand(commands, args);
+  const matched = args[0] === "frozen" ? { name: "frozen" as const, rest: args.slice(1) } : matchCommand(commands, args);
   if (matched === undefined) {
     for (const line of usageLines("arch", commands)) io.out(line);
     return 2;
   }
+  const name = "name" in matched ? matched.name : matched.row.name;
   try {
-    return handlersOf(io)[matched.row.name](matched.rest);
+    return handlersOf(io)[name](matched.rest);
   } catch (error) {
     io.out(`arch: could not run (${error instanceof Error ? error.message : "unknown error"})`);
     return 2;

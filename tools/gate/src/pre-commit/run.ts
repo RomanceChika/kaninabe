@@ -57,7 +57,7 @@ const addedRecords = (hook: Hook): string[] => {
 const runRow = (row: Row, paths: readonly string[], records: readonly string[], hook: Hook): boolean => {
   const log = `${LOGS}/${row.id}.log`;
   if (row.id !== "frozen") return ended(hook.start(row.argv, log, false));
-  const options = records.flatMap((record) => ["--record", record]);
+  const options = records.length === 0 ? [] : [...records.flatMap((record) => ["--record", record]), "--"];
   const results: boolean[] = [];
   for (let from = 0; from < paths.length; from += MOST_PATHS) {
     results.push(ended(hook.start([...row.argv, ...options, ...paths.slice(from, from + MOST_PATHS)], log, from > 0)));

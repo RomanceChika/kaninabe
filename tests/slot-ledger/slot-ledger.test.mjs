@@ -310,11 +310,9 @@ function checkBindings(bindings, rows) {
 const isBlock = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v) => typeof v === 'string';
 
-/** A1 and A2: the actor blocks. Returns the names of the blocks that pass A1. */
+/** A1: the actor blocks. Returns the names of the blocks that pass A1. A2 does not exist: an actor that no cast names is no error (ST-107). */
 function checkActors(blocks, add) {
   const pass = new Set();
-  const named = new Set();
-  for (const cast of blocks.casts.values()) for (const k of CAST_ACTORS) if (text(cast[k])) named.add(cast[k]);
   for (const [name, b] of blocks.actors) {
     const at = `"actor-${name}"`;
     let bad = false;
@@ -328,7 +326,7 @@ function checkActors(blocks, add) {
     if (b.request === 'pr-comment' && (!text(b.mention) || !MENTION.test(b.mention))) fail('a pr-comment request needs a mention (@names separated by spaces)');
     if (b.request !== 'pr-comment' && 'mention' in b) fail('mention is only for a pr-comment request');
     if (!bad) pass.add(name);
-    if (!named.has(name)) add('A2', `${at} is named by no cast`);
+    if (text(b.service) && NAME_FORM.services.test(b.service) && !blocks.services.has(b.service)) add('A3', `${at}: its service has no block`);
   }
   return pass;
 }
@@ -685,7 +683,7 @@ describe('the checks refuse broken input', () => {
   it('begins every problem with the id of its rule, and prints no value', () => {
     const lines = bindingLines((b) => { b['actor-i'].model = 'Secret Model'; b['cast-default'].state = 'Secret State'; b['service-svc-a'].app = 'Secret App'; b['actor-i'].extra = 'Secret Extra'; delete b['service-svc-b'].network; b.owner.request = 'Secret'; b['actor-x'] = 'Secret'; });
     assert.ok(lines.length >= 6);
-    for (const line of lines) assert.match(line, /^\[(top|role|A1|A2|C[1-6]|S[1-6])\] /);
+    for (const line of lines) assert.match(line, /^\[(top|role|A1|A3|C[1-6]|S[1-6])\] /);
     assert.doesNotMatch(lines.join('\n'), /Secret/);
   });
 
@@ -838,7 +836,7 @@ describe('the checks refuse broken input', () => {
     });
   });
 
-  describe('actors (A1, A2)', () => {
+  describe('actors (A1, A3; no A2)', () => {
     it.each([
       ['an unknown key', (b) => { b['actor-i'].note = 'x'; }],
       ['a missing name', (b) => { delete b['actor-i'].name; }],
@@ -864,14 +862,22 @@ describe('the checks refuse broken input', () => {
       assert.equal(bindingProblems((b) => { b['actor-i'].model = 'm-1.5'; }), '');
     });
 
-    it('A2 refuses an actor block that no cast names, and counts the names of every cast block', () => {
-      assert.match(bindingProblems((b) => { b['actor-z'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }), /^\[A2\] "actor-z" is named by no cast/m);
-      assert.ok(idsOf((b) => { b['cast-default'].reviewer_a = 'i'; delete b['cast-second']; }).has('A2'), 'a is named by no cast now');
-      assert.equal(bindingProblems((b) => { delete b['cast-second']; delete b['actor-j']; delete b['service-svc-j']; }), '');
-      assert.equal(idsOf((b) => { delete b['cast-default'].state; b['cast-second'].reviewer_a = 'i'; b['cast-second'].implementer = 'a'; b['actor-z'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).has('A2'), true, 'z is named by no cast');
-      assert.equal(bindingLines((b) => { delete b['cast-default'].state; }).some((l) => l.startsWith('[A2]')), false, 'the names of a cast that fails C1 are counted');
-      assert.equal(bindingLines((b) => { b['cast-spare-x'] = { state: 'active', planner: 'p', implementer: 'zz', reviewer_a: 'zz', reviewer_b: 'zz' }; b['actor-zz'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).some((l) => l.startsWith('[A2]')), true, 'a cast key of the wrong form is not a cast block: zz is named by no cast');
-      assert.equal(bindingLines((b) => { b['cast-spare'] = 'x'; b['actor-zz'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).some((l) => l.startsWith('[A2]') && l.includes('actor-zz')), true, 'a cast key that is a value counts nothing');
+    it('no rule asks a cast to name an actor block: an actor that only a per-role naming uses is no error (ST-107)', () => {
+      assert.equal(bindingProblems((b) => { b['actor-z'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }), '');
+      assert.equal(bindingProblems((b) => { delete b['cast-second']; }), '', 'actor-j is named by no cast now, and its service is named by it');
+      assert.equal(bindingProblems((b) => { delete b['cast-default'].state; b['cast-second'].reviewer_a = 'i'; b['cast-second'].implementer = 'a'; b['actor-z'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).includes('A2'), false);
+      assert.equal(bindingLines((b) => { b['cast-spare'] = 'x'; b['actor-zz'] = { name: 'Z', service: 'svc-a', model: 'm-z', request: 'chat' }; }).some((l) => l.includes('actor-zz')), false, 'an unnamed actor is not mentioned by any rule');
+    });
+
+    it('A3 refuses an actor block whose service has no block, also when no cast names the actor', () => {
+      assert.match(bindingProblems((b) => { b['actor-z'] = { name: 'Z', service: 'svc-none', model: 'm-z', request: 'chat' }; }), /^\[A3\] "actor-z": its service has no block/m);
+      assert.match(bindingProblems((b) => { delete b['service-svc-j']; delete b['cast-second']; }), /^\[A3\] "actor-j"/m);
+      assert.equal(bindingLines((b) => { b['actor-z'] = { name: 'Z', service: 'svc-none', model: 'm-z', request: 'chat' }; }).some((l) => l.startsWith('[C4]')), false, 'C4 reads casts only; A3 reads every actor');
+    });
+
+    it('S5 still refuses a service block that no actor names, and the services of unnamed actors count as named', () => {
+      assert.match(bindingProblems((b) => { b['service-spare'] = service('app-spare'); }), /^\[S5\] "service-spare" is named by no actor/m);
+      assert.equal(bindingProblems((b) => { delete b['cast-second']; }), '');
     });
   });
 
@@ -1097,5 +1103,14 @@ describe('the checks refuse broken input', () => {
     assert.deepEqual(namedActors(text('gemini'), b), ['the name of actor-both'], 'an actor that implements in one cast and reviews in another is searched');
     assert.deepEqual(namedActors(text('ask @plan'), b), ['a mention of strategist']);
     assert.deepEqual(namedActors(text('the owner'), b), [], 'no role block has an actor that is searched');
+  });
+
+  it('the ledger states the per-role naming of a cast and keeps its rules A3 and S5, and has no live rule A2 (ST-107)', () => {
+    const ledger = read(LEDGER);
+    const rules = [...ledger.matchAll(/^- ([A-Z][0-9]+): (.*)$/gm)].map((m) => [m[1], m[2]]);
+    assert.ok(ledger.includes('planner=<actor>,implementer=<actor>,reviewer-a=<actor>,reviewer-b=<actor>'));
+    assert.ok(rules.some(([id]) => id === 'A3'));
+    assert.ok(rules.some(([id]) => id === 'S5'));
+    assert.ok(rules.every(([id, body]) => id !== 'A2' || body.startsWith('(欠番')), 'A2 may stand only as a vacant number');
   });
 });

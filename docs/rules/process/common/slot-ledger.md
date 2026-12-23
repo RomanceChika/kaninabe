@@ -52,7 +52,7 @@ playbook と関門と生成器は、具体的な道具(model・service)や repos
 | reviewer-b | role | agent | `bindings.yaml` | yes | public |  | no | 責務と独立は [team-organisation.md](./standards/team-organisation.md) が持つ。書き込まない(`writes: false`)。 |
 | owner | role | agent | `bindings.yaml` | yes | public |  | no | 責務は [team-organisation.md](./standards/team-organisation.md) が持つ |
 | actors | table | gate | `bindings.yaml` | yes | public |  | no | 役を担う者。1 人につき 1 つの block `actor-<name>` を置く |
-| casts | table | gate | `bindings.yaml` | yes | public |  | no | 4 つの役(planner・implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`)。`cast-default` は必須で `active` |
+| casts | table | gate | `bindings.yaml` | yes | public |  | no | 4 つの役(planner・implementer・reviewer-a・reviewer-b)をどの actor が担うか(`cast-<name>`。cast の名前の代わりに、役ごとの名指しでも決められる)。`cast-default` は必須で `active` |
 | services | table | gate | `bindings.yaml` | yes | public |  | no | actor が動く service が、公開の前の guard の務めをどの手段で満たすか(`service-<name>`) |
 | identity | table | gate | `bindings.yaml` | yes | public |  | no | PR の commit が持つべき author と committer(それぞれ name と email)と、commit の message の行の頭に置けない key。block `identity` が 1 つ、key はちょうど 5 つ |
 | required-contexts | value | gate | `scripts/required-contexts.tsv` | yes | public |  | no | ruleset が求めてよい check の名前と、それを定める workflow。関門は base から読む |
@@ -112,7 +112,7 @@ repository の根に置き、commit する。top level の key は、次の 4 �
 名前の形: actor と service の名前は `[a-z0-9]+(-[a-z0-9]+)*`、cast の名前は `[a-z0-9]+`、小文字の名前(model・app)は `[a-z0-9][a-z0-9.-]*`。値は二重引用符で囲んだ 1 行の文字列、`true` / `false`、または `[...]` の語の並びで書く。block の中の key は小文字と `_` だけで、block の中に block は無い。
 
 - `env_prefix`: 必須。この file が名指す環境変数の名前の prefix で、大文字・数字・`_` からなり、末尾が `_` である(この repository では `KANINABE_`)。1 台の機械に複数の repository があっても環境変数が衝突しないためである。`public` でない slot の参照(環境変数の名前)は、どれもこの prefix で始まる。複数の repository で同じ値を使うときは、いまはそれぞれの prefix の名前で重ねて持つ。prefix の規則が掛かるのは `bindings.yaml` の参照だけで、既存の口(`SCAN_WORDS_FILE`・`SCAN_OWNER` など、prefix の無いいまの名前)は変えない。
-- `planner`・`implementer`・`reviewer-a`・`reviewer-b` の block は、key を `writes` の 1 つだけ持つ。`planner` と `implementer` は `true`、2 つの reviewer は `false`。それ以外の key(`actor`・`request`・`mention`・`service`・`model` を含む)は error。誰がこの役を担うかは cast が決める。
+- `planner`・`implementer`・`reviewer-a`・`reviewer-b` の block は、key を `writes` の 1 つだけ持つ。`planner` と `implementer` は `true`、2 つの reviewer は `false`。それ以外の key(`actor`・`request`・`mention`・`service`・`model` を含む)は error。誰がこの役を担うかは、cast が、または役ごとの名指しが決める。
 - `strategist` と `owner` の block は、cast の外に repository ごとに 1 つずつ置く。`actor` と `request` が必須(`actor` は自由文 1 行)。`request` は `session`・`subagent`・`pr-comment`・`chat`・`cli` のどれか。`mention` は `request` が `pr-comment` のときだけ書き、そのときは必須。`writes` は任意で真偽。`service` と `model` は書かない。
 - `required: yes` の slot(役の slot と、`table` の行の族)は、どれも `bindings.yaml` に結ぶ。族の行が `required: yes` なら、その族の block が 1 つ以上要る。
 - `private` と `secret` の slot を `bindings.yaml` に書くときは、値の代わりに、値を持つ環境変数の名前を二重引用符で囲んで書く(`^[A-Z][A-Z0-9_]*$` の形で、`env_prefix` で始まる)。
@@ -167,7 +167,8 @@ block が整っているとは、key がちょうどこの 5 つで、4 つの�
 
 document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 
-- A2: どの cast も名指さない actor block は error。`planner` が名指す actor も数える。
+- A2: (欠番。どの cast も名指さない actor block は error でない。役ごとの名指し(下の「関門」)だけで使う actor を、cast の block を足さずに置けるようにするためである。A3 が、名指されない actor にも service の block を求める。)
+- A3: どの actor block の `service` にも、block `service-<その名前>` が在る(cast が名指さない actor も数える)。
 - C2: `cast-default` が在り、`state` が `active`。
 - C3: C1 の 4 つの役が別々に宣言されていること(機械で見るのはここまで)。同じ actor の兼任や `name`・`model`・`service` の一致は拒まない。独立の中身は [team-organisation.md](./standards/team-organisation.md) の「独立」が持つ。
 - C4: 4 つの役の actor の `service` それぞれに block `service-<その名前>` が在る。
@@ -186,7 +187,7 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - **確かめられていないものは「満たした」ことにしない。** implementer の service の `guard_read` か `git_identity` が `unconfirmed` の cast は `candidate` である。`declared` は、読み手の model が実行で確かめられたという意味ではない。
 - **値は宣言である。** test が証明するのは表のあいだの整合で、環境が宣言どおりであることではない。
 
-関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す cast(それぞれの 4 つの役の actor と、その actor の service)を読む。cast の key が C1 の 5 つと違う場合、planner の actor かその service の block が整っていない場合も、cast が整っていないとする。planner の actor について読むのは、ほかの 3 つの役と同じく `service` と `model` だけである。planner の actor の service も、ほかの 3 つの役の actor の service と同じ決まりで見る。整っていない cast は、`candidate` であっても止まる(整っているかを、`active` かどうかより先に見る)。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。
+関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す割り当て(それぞれの 4 つの役の actor と、その actor の service)を読む。割り当ては、cast の名前 1 つか、役ごとの名指しの 1 つの文字列 `planner=<actor>,implementer=<actor>,reviewer-a=<actor>,reviewer-b=<actor>` のどちらかである(`<actor>` は actor の名前の形で、4 つの役の全部をこの順に 1 度ずつ書く。役の欠け・同じ役の 2 度・別の順・ほかの形は、記録と brief の行の形の違反である)。名指しは、cast の block `cast-<名前>` を足さずに、`active` の cast と同じ条件で通る: 名指した 4 つの actor の block が base に在り、その service の block が整っていて、implementer の service が C6 を満たす。base に無い actor と、C6 を満たさない implementer の service は赤になる(`binding-cast`)。名指した actor が名指す service の block が無いときや、block の形が違うときも、通さずに赤になる(止まらない)。名前の cast と名指しは、同じ 4 つの actor を指していても別の値として比べる(PR の中での値の変更は赤)。名指しの actor を、どの cast の block も名指さなくてよい(A2 は無い)。cast の key が C1 の 5 つと違う場合、planner の actor かその service の block が整っていない場合も、cast が整っていないとする。planner の actor について読むのは、ほかの 3 つの役と同じく `service` と `model` だけである。planner の actor の service も、ほかの 3 つの役の actor の service と同じ決まりで見る。整っていない cast は、`candidate` であっても止まる(整っているかを、`active` かどうかより先に見る)。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。
 
 ### 台帳の決まり
 

@@ -210,3 +210,10 @@ service や model を分けても、書き手の作業の文脈を引き継げ�
 公開確認の読み手は cast の役ではなく、その model を `implementer` の service で指定する。そこで、その 5 の「別の役を担う」は公開確認には適用しない。頼んだ側が、書き手と別の session で読み、書き手の文脈や結論を引き継がなかったことを確かめる([team-organisation.md](../../process/common/standards/team-organisation.md) の「独立」)。独立について機械で見る範囲はその 5 のままである。
 
 `planner`・`implementer`・`reviewer_a` を `astra-cli`、`reviewer_b` を `codex` に頼む `astraall` を加える。`service-openai-cli` の `guard_read_model` を `opus` から `gpt-6.3-astra` に変える。同じ service を使う `astraimpl` と `astra` の公開確認にもこの変更が及ぶ。`declared` の意味は変わらない。
+
+**追記(2026-12-23。役ごとの名指し)**。D2 と casts その 1〜6 のうち、「cast の block が、役の担い手を選ぶ唯一の値である」と読める記述を置き換える。unit の記録の `cast` と brief の行 `Cast:` は、cast の名前か、4 つの役に actor を名指す 1 つの文字列 `planner=<actor>,implementer=<actor>,reviewer-a=<actor>,reviewer-b=<actor>` のどちらかを取る。後のほうは、cast の block を足さずに unit ごとに担い手を選ぶためで、役の責務も独立の決まり(C3・C5・C7)も変えない。
+
+- 名指しにも `active` の cast と同じ条件が掛かる。base の `bindings.yaml` に無い actor、整っていない service の block、C6 を満たさない implementer の service は通らない(関門は `binding-cast` を出す)。PR は自分の head で actor や service を足して、自分を通すことはできない。
+- 名前の cast と名指しは、同じ 4 つの actor を指していても別の値として比べる。名前で選ぶ記録と brief への判定は変えず、cast の block の列挙と `cast-default` は残る。
+- どの cast の block も名指さない actor の block は、error でない(A2 を外す)。名指しだけで使う actor を置けるようにするためである。service の block が無い actor は、cast が名指さなくても A3 が拒む。どの actor も名指さない service の block は、S5 のとおり error のままである。
+- この決まりは、宣言した担い手と、実際に動いた担い手のずれを見ない。それは別の unit が扱う([known-gaps.md](../../../known-gaps.md) の 76)。

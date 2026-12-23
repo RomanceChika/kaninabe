@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readBindings } from "../../../shared/src/bindings.ts";
-import { castOf } from "../casts.ts";
+import { castOf, castOfNaming } from "../casts.ts";
+import { namingOf } from "../input.ts";
 
 /** A bindings file as data: a value is a string or a flag, a block is a map of those. Text is made from it, so every case goes through the reader. */
 type Value = string | boolean;
@@ -303,5 +304,71 @@ describe("castOf: declared may stand on the service of any actor of any cast (ST
     expect(cast((d) => { own(d); block(d, "cast-default")["state"] = "candidate"; }, "other")).not.toBe("malformed");
     expect(cast((d) => { delete d["cast-default"]; }, "other")).not.toBe("malformed");
     expect(cast((d) => { delete block(d, "cast-default")["state"]; block(d, "cast-other")["state"] = "active"; block(d, "service-svc-c")["guard_read"] = "unconfirmed"; }, "other")).toBe("malformed");
+  });
+});
+
+describe("castOfNaming: the four roles named by actor, with no block cast-<name> (ST-107)", () => {
+  const NAMING = "planner=plan,implementer=impl,reviewer-a=rev-a,reviewer-b=rev-b";
+  const named = (patch: (data: Data) => void, value = NAMING): ReturnType<typeof castOfNaming> => castOfNaming(patched(patch), value);
+
+  it("reads the actors and services of the four roles, active, without any cast block", () => {
+    const expected = castOf(patched(() => {}), "default");
+    expect(named(() => {})).toEqual(expected);
+    expect(named((d) => { delete d["cast-default"]; delete d["cast-other"]; })).toEqual(expected);
+    expect(named(() => {}, "planner=impl,implementer=plan,reviewer-a=rev-b,reviewer-b=rev-a")).toEqual({
+      state: "active",
+      roles: {
+        planner: { service: "svc-a", model: "m-impl" }, implementer: { service: "svc-a", model: "m-plan" },
+        "reviewer-a": { service: "svc-b", model: "m-b" }, "reviewer-b": { service: "svc-a", model: "m-a" },
+      },
+    });
+  });
+
+  it("allows one actor for all four roles, as a cast does", () => {
+    expect(named(() => {}, "planner=impl,implementer=impl,reviewer-a=impl,reviewer-b=impl")).toMatchObject({ state: "active" });
+  });
+
+  it.each(["planner", "implementer", "reviewer-a", "reviewer-b"])("is malformed when the actor of %s has no block", (role) => {
+    const value = NAMING.replace(new RegExp(`${role}=[a-z-]+`), `${role}=nobody`);
+    expect(named(() => {}, value)).toBe("malformed");
+  });
+
+  it.each([
+    ["an actor without a service", (d: Data) => { delete block(d, "actor-rev-a")["service"]; }],
+    ["an actor without a model", (d: Data) => { delete block(d, "actor-plan")["model"]; }],
+    ["an actor on a service that has no block", (d: Data) => { delete d["service-svc-b"]; }],
+    ["a service block of a wrong form", (d: Data) => { block(d, "service-svc-a")["start"] = "never"; }],
+    ["a service block that has an `after` where it may not", (d: Data) => { block(d, "service-svc-b")["guard_scan"] = "after"; }],
+  ])("is malformed for %s", (_name, patch) => {
+    expect(named(patch)).toBe("malformed");
+  });
+
+  it.each([
+    ["git_identity", "unconfirmed"],
+    ["guard_read", "unconfirmed"],
+  ])("is malformed when the implementer's service has %s %s (C6), and not for another role's service", (key, word) => {
+    const down = (d: Data, service: string): void => {
+      block(d, service)[key] = word;
+      if (key === "guard_read") delete block(d, service)["guard_read_model"];
+    };
+    const implementerDown = (d: Data): void => { down(d, "service-svc-a"); };
+    expect(named(implementerDown)).toBe("malformed");
+    expect(named((d) => { down(d, "service-svc-b"); })).not.toBe("malformed");
+    expect(named((d) => { implementerDown(d); }, "planner=plan,implementer=impl2,reviewer-a=rev-a,reviewer-b=rev-b")).toMatchObject({ state: "active" });
+  });
+
+  it("is not made well formed by a cast block of the same name or of the same actors, and returns malformed for a value that is not a naming", () => {
+    expect(named(() => {}, "default")).toBe("malformed");
+    expect(named(() => {}, "planner=plan,implementer=impl,reviewer-a=rev-a")).toBe("malformed");
+  });
+});
+
+describe("namingOf: the form of a per-role naming", () => {
+  it("gives the four actors in the order of the roles", () => {
+    expect(namingOf("planner=a,implementer=b-c,reviewer-a=d1,reviewer-b=a")).toEqual(["a", "b-c", "d1", "a"]);
+  });
+
+  it.each(["default", "a1", "", "planner=a", "planner=a,implementer=b,reviewer-a=c,reviewer-b=d,", "implementer=a,planner=b,reviewer-a=c,reviewer-b=d", "planner=A,implementer=b,reviewer-a=c,reviewer-b=d"])("gives nothing for %j", (value) => {
+    expect(namingOf(value)).toBeUndefined();
   });
 });

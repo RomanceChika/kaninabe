@@ -42,6 +42,32 @@ describe("the record (brief S0-2b1, 4.1)", () => {
     expect(recordSchema.parse(rec([], { cast: "a1" })).cast).toBe("a1");
   });
 
+  it("accepts cast as a per-role naming of four actors, in the order of the roles, and reads it as one string (ST-107)", () => {
+    const named = "planner=a,implementer=b-c,reviewer-a=d1,reviewer-b=a";
+    expect(ok(rec([], { cast: named }))).toBe(true);
+    expect(recordSchema.parse(rec([], { cast: named })).cast).toBe(named);
+  });
+
+  it.each([
+    ["a naming that leaves the planner out", "implementer=b,reviewer-a=c,reviewer-b=d"],
+    ["a naming that leaves the last role out", "planner=a,implementer=b,reviewer-a=c"],
+    ["a naming with the roles in another order", "implementer=b,planner=a,reviewer-a=c,reviewer-b=d"],
+    ["a naming with the reviewers swapped", "planner=a,implementer=b,reviewer-b=d,reviewer-a=c"],
+    ["a naming that names a role twice", "planner=a,planner=a,implementer=b,reviewer-a=c,reviewer-b=d"],
+    ["a naming with a fifth role", "planner=a,implementer=b,reviewer-a=c,reviewer-b=d,owner=e"],
+    ["a naming with a space", "planner=a, implementer=b,reviewer-a=c,reviewer-b=d"],
+    ["a naming with a trailing comma", "planner=a,implementer=b,reviewer-a=c,reviewer-b=d,"],
+    ["a naming with an empty actor", "planner=,implementer=b,reviewer-a=c,reviewer-b=d"],
+    ["a naming with a capital in an actor", "planner=A,implementer=b,reviewer-a=c,reviewer-b=d"],
+    ["a naming with a dash at the start of an actor", "planner=-a,implementer=b,reviewer-a=c,reviewer-b=d"],
+    ["a naming with a double dash in an actor", "planner=a--b,implementer=b,reviewer-a=c,reviewer-b=d"],
+    ["a naming that is an object", { planner: "a", implementer: "b", "reviewer-a": "c", "reviewer-b": "d" }],
+    ["a naming with an underscore in a role", "planner=a,implementer=b,reviewer_a=c,reviewer_b=d"],
+    ["a name and an override", "second,planner=a"],
+  ])("refuses %s as cast (ST-107)", (_name, cast) => {
+    expect(ok(rec([], { cast }))).toBe(false);
+  });
+
   it.each([
     ["an empty cast", ""],
     ["a cast with a capital", "Cast"],

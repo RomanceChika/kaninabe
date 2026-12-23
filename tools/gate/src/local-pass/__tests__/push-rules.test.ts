@@ -42,7 +42,7 @@ const holds = (given: unknown): void => {
 
 describe("pushRules: the findings a head must be free of before a push (ST-26, 4.6)", () => {
   const folders = readdirSync(FIXTURES).filter((name) => name.startsWith("record-"));
-  it("there are the twelve fixture folders of review-record", () => expect(folders).toHaveLength(12));
+  it("there are the fifteen fixture folders of review-record", () => expect(folders).toHaveLength(15));
   for (const name of folders) {
     it(`equals review-record without the rules answer, binding-cast, commit-identity and the reviewer-b findings: ${name}`, () => {
       holds(JSON.parse(readFileSync(new URL(`${name}/input.json`, FIXTURES), "utf8")));

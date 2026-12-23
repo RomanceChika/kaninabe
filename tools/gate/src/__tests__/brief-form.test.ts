@@ -105,6 +105,26 @@ describe("head and comparisons (2, 2k, 2c)", () => {
   });
 
   it.each(["default", "astraimpl", "x27"])("matches cast %s", (cast) => check(scope(castLine(cast), { cast })));
+  const NAMING = "planner=a,implementer=b,reviewer-a=c-d,reviewer-b=a";
+  it("matches a per-role naming of the same spelling (ST-107)", () => check(scope(castLine(NAMING), { cast: NAMING })));
+  it("compares a naming with an omitted cast", () => check(scope(castLine(NAMING)), ["cast", 3]));
+  it("compares an omitted line with a naming", () => check(scope(text, { cast: NAMING }), ["cast", 1]));
+  it("compares a naming with a name, and a name with a naming, also for the same four actors", () => {
+    check(scope(castLine(NAMING), { cast: "astraimpl" }), ["cast", 3]);
+    check(scope(castLine("astraimpl"), { cast: NAMING }), ["cast", 3]);
+  });
+  it("compares a naming with another naming of other actors or of another spelling", () => {
+    check(scope(castLine(NAMING), { cast: NAMING.replace("planner=a", "planner=z") }), ["cast", 3]);
+    check(scope(castLine(NAMING.replace("planner=a", "planner=z")), { cast: NAMING }), ["cast", 3]);
+  });
+  it.each([
+    "planner=a,implementer=b,reviewer-a=c",
+    "implementer=b,planner=a,reviewer-a=c,reviewer-b=d",
+    "planner=a,planner=a,implementer=b,reviewer-a=c,reviewer-b=d",
+    "planner=a, implementer=b,reviewer-a=c,reviewer-b=d",
+  ])("takes a naming of the wrong form (%s) as a head error and does not compare it", (value) => {
+    check(scope(castLine(value), { cast: "other" }), ["head", 3]);
+  });
   it("matches an omitted line with explicit default", () => check(scope(text, { cast: "default" })));
   it("compares an omitted line with nondefault", () => check(scope(text, { cast: "astraimpl" }), ["cast", 1]));
   it("compares an explicit line with omitted cast", () => check(scope(castLine("astraimpl")), ["cast", 3]));

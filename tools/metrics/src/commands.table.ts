@@ -8,4 +8,13 @@ export const commands = [
     options: [{ name: "--unit", summary: "Limit the report and totals to this unit.", value: "id" }],
     when: ["hand"],
   },
+  {
+    name: "wip",
+    summary: "Names each open pull request of a recorded list that is open or idle longer than the limits of plan/dates.json, and a list longer than the limit of the stage.",
+    args: [
+      { name: "list", summary: "The JSON file of the recorded list: its time `at` and the pull requests `prs`." },
+      { name: "stage", summary: "The stage whose limit of open pull requests is applied." },
+    ],
+    when: ["hand"],
+  },
 ] as const satisfies readonly CommandRow[];

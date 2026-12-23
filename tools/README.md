@@ -23,6 +23,7 @@ When a tool starts:
 | `arch check` | Judges a snapshot of the tracked files against the design files and the tables of the tools. |  | commit, ci, hand |
 | `arch sync` | Writes the files that the design files and the tables of the tools generate. |  | hand |
 | `arch frozen [<path>...]` | Fails when a given path is in a frozen tree. | `path` (optional) (repeats): a changed path | commit, ci, hand |
+| `arch work-units` | Judges the table of the units of work against the module tree and the riders of the gate data (cycles, missing deps, hosts and places, the size of a PR). |  | hand |
 
 ### coverage
 

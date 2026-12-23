@@ -10,4 +10,10 @@ export const commands = [
     args: [{ name: "path", summary: "a changed path", optional: true, repeat: true }],
     when: ["commit", "ci", "hand"],
   },
+  {
+    name: "work-units",
+    summary: "Judges the table of the units of work against the module tree and the riders of the gate data (cycles, missing deps, hosts and places, the size of a PR).",
+    args: [],
+    when: ["hand"],
+  },
 ] as const satisfies readonly CommandRow[];

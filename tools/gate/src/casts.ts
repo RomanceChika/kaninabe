@@ -1,5 +1,6 @@
 import { isBlock } from "../../shared/src/bindings.ts";
 import type { Bindings } from "../../shared/src/bindings.ts";
+import { namingOf } from "./input.ts";
 import type { Role, Roles } from "./review-record.ts";
 
 /** A cast of the bindings: whether it may be chosen, and who takes the four roles (the service and the model of each actor). */
@@ -55,6 +56,18 @@ const rolesOf = (bindings: Bindings, names: readonly (string | undefined)[]): [R
 const confirmed = (state: string, own: Block): boolean =>
   state !== "active" || (own["git_identity"] !== "unconfirmed" && own["guard_read"] !== "unconfirmed");
 
+/** The cast of four actors under the given state: the actor blocks, the service blocks, W3 and W4, and C6 for the service of the implementer; `"malformed"` when any fails. */
+const castFrom = (bindings: Bindings, state: "active" | "candidate", names: readonly (string | undefined)[]): Cast | "malformed" => {
+  const taken = rolesOf(bindings, names);
+  if (taken === undefined) return "malformed";
+  const [planner, implementer, reviewerA, reviewerB] = taken;
+  const used = [planner.service, implementer.service, reviewerA.service, reviewerB.service];
+  const services = used.map((service) => blockOf(bindings, `service-${service}`));
+  if (services.some((service) => service === undefined || !serviceHolds(service))) return "malformed";
+  if (!confirmed(state, services[1] as Block)) return "malformed";
+  return { state, roles: { planner, implementer, "reviewer-a": reviewerA, "reviewer-b": reviewerB } };
+};
+
 /**
  * The cast `name` of the bindings (brief ST-31, 4.4; brief ST-51): `"absent"` when there is no block `cast-<name>`, `"malformed"` when
  * any of W1 to W5 fails, otherwise its state and the service and model of its four actors (the planner, the implementer and the two reviewers).
@@ -69,12 +82,15 @@ export const castOf = (bindings: Bindings, name: string): Cast | "absent" | "mal
   const names = [cast["planner"], cast["implementer"], cast["reviewer_a"], cast["reviewer_b"]].map((value) => formOf(value, ACTOR_OR_SERVICE));
   if (!hasCastKeys(cast)) return "malformed";
   if ((state !== "active" && state !== "candidate") || names.includes(undefined)) return "malformed";
-  const taken = rolesOf(bindings, names);
-  if (taken === undefined) return "malformed";
-  const [planner, implementer, reviewerA, reviewerB] = taken;
-  const used = [planner.service, implementer.service, reviewerA.service, reviewerB.service];
-  const services = used.map((service) => blockOf(bindings, `service-${service}`));
-  if (services.some((service) => service === undefined || !serviceHolds(service))) return "malformed";
-  if (!confirmed(state, services[1] as Block)) return "malformed";
-  return { state, roles: { planner, implementer, "reviewer-a": reviewerA, "reviewer-b": reviewerB } };
+  return castFrom(bindings, state, names);
+};
+
+/**
+ * The cast of a per-role naming (brief ST-107): the four actors it names, judged as an `active` cast is (the actor blocks, the service
+ * blocks, W3 and W4, and C6 for the service of the implementer), but with no block `cast-<name>`. `"malformed"` for a value that is
+ * not a naming, for an actor that has no block and for any block that is not well formed; never `"absent"`. Throws and prints nothing.
+ */
+export const castOfNaming = (bindings: Bindings, value: string): Cast | "malformed" => {
+  const names = namingOf(value);
+  return names === undefined ? "malformed" : castFrom(bindings, "active", names);
 };

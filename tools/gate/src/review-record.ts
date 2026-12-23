@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Bindings } from "../../shared/src/bindings.ts";
 import { configLinks, configRound } from "./ai-tool-config.ts";
-import { castOf } from "./casts.ts";
+import { castOf, castOfNaming } from "./casts.ts";
+import { namingOf } from "./input.ts";
 import { identityOf } from "./identity.ts";
 import type { Identity } from "./identity.ts";
 import { PR, finding } from "./finding.ts";
@@ -185,10 +186,24 @@ const bindingRules = (facts: ChainFacts, bindings: Bindings): { readonly found: 
   return { found: castRules(facts, bindings), identity };
 };
 
+/** The findings of a per-role naming (ST-107): the base gives it its roles, or the record is one `binding-cast` finding. */
+const namingFinding = (bindings: Bindings, name: string, label: string): Finding[] =>
+  castOfNaming(bindings, name) === "malformed" ? [red("binding-cast", label, "the record names roles that the base cannot give")] : [];
+
+/** The findings of a cast that is named by its name: absent and not active are one `binding-cast` finding each, a cast that is not well formed stops. */
+const castFinding = (bindings: Bindings, name: string, label: string): Finding[] => {
+  const cast = castOf(bindings, name);
+  if (cast === "absent") return [red("binding-cast", label, "the record names a cast that the base does not have")];
+  if (cast === "malformed") return stop(`${BINDINGS}: the cast is not well formed`);
+  return cast.state === "active" ? [] : [red("binding-cast", label, "the record names a cast that is not active")];
+};
+
 /**
  * The rules of the cast (brief ST-32, 4.3): the cast to judge is the one the head's record names (`default` when it names none
  * or when the head has no well-formed record); a cast that changed within the PR, is not there or is not active is one `binding-cast`
  * finding. castOf checks all four role declarations and allows one actor to take multiple roles (ST-92, C3 and C7).
+ * A per-role naming (ST-107) is judged as an active cast is, with no block `cast-<name>`; whatever the base cannot give it (an actor
+ * or a service block that is missing or not well formed, an implementer that C6 refuses) is one `binding-cast` finding, never a stop.
  */
 const castRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
   const chain = chainOf(facts);
@@ -197,10 +212,7 @@ const castRules = (facts: ChainFacts, bindings: Bindings): Finding[] => {
   const name = readable ? (head.cast ?? DEFAULT) : DEFAULT;
   const label = namedOf(facts).label;
   if (readable && changedCast(chain, name)) return [red("binding-cast", label, "the cast changed within the PR")];
-  const cast = castOf(bindings, name);
-  if (cast === "absent") return [red("binding-cast", label, "the record names a cast that the base does not have")];
-  if (cast === "malformed") return stop(`${BINDINGS}: the cast is not well formed`);
-  return cast.state === "active" ? [] : [red("binding-cast", label, "the record names a cast that is not active")];
+  return namingOf(name) === undefined ? castFinding(bindings, name, label) : namingFinding(bindings, name, label);
 };
 
 /** The finding of the rule `commit-identity` for one commit: the first line of the table of brief ST-33, 4.5 that applies. */

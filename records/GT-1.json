@@ -376,6 +376,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "9711c3855c8c9c6a5425c63108ad624d231c08a6"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "42cf45ca742c9fc9c08f88084eb9f22c8bb4d669",
+   "config": [
+    "docs/rules/process/common/development-flow.md"
+   ]
   }
  ]
 }

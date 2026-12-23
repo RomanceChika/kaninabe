@@ -178,6 +178,35 @@
     ".github/workflows/ci.yml",
     "docs/rules/process/common/development-flow.md"
    ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1,
+    "process": 1
+   },
+   "commit": "0c5ccf2e6ff4ea85236857ed857ee25c652e9d41",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/226#issuecomment-7987834659"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "299aa1217856f0cda16179902eca615b67250389",
+   "config": [
+    ".github/workflows/ci.yml",
+    "docs/rules/process/common/development-flow.md"
+   ],
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/226#issuecomment-7989875892"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "299aa1217856f0cda16179902eca615b67250389",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/226#issuecomment-7989886431"
   }
  ]
 }

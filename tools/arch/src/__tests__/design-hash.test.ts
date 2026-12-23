@@ -60,6 +60,13 @@ describe("design hash", () => {
     expect(messages(right, paths, { "arch/v3/a.json": files["arch/v3/a.json"] })).toEqual(["b.md is not a tracked file of arch/v3"]);
   });
 
+  it("is red on a file whose text holds U+FFFD, whatever the list says, and says so before it judges the hash", () => {
+    const broken = { "arch/v3/a.json": '{"a":"\uFFFD"}\n', "arch/v3/b.md": "# \uFFFD\n" };
+    const red = (name: string): string => `${name} holds U+FFFD or bytes that are not UTF-8, so its sha256 cannot be checked from the snapshot`;
+    const lists = [`${line("a.json", broken["arch/v3/a.json"])}\n${line("b.md", broken["arch/v3/b.md"])}\n`, `${line("a.json", "other")}\n${line("b.md", "other")}\n`];
+    for (const list of lists) expect(messages(list, paths, broken)).toEqual([red("a.json"), red("b.md")]);
+  });
+
   it("is red on a file that is named twice, once", () => {
     expect(messages(`${right}${line("a.json", files["arch/v3/a.json"])}\n`)).toEqual(["a.json is named twice"]);
   });

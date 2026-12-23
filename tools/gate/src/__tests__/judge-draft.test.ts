@@ -101,6 +101,7 @@ describe("gate judge with a draft pull request stays red when anything else is a
     ["the rounds before are not kept, beside the rounds that are not there yet", { without: "reviewer-b", rewrite: true }, /^record-rewritten [0-9a-f]{8}: /],
     ["a frozen path is in the pull request, beside the rounds that are not there yet", { without: "reviewer-b", basis: { "README.md": "changed\n" } }, /^frozen-path README\.md: /],
     ["a path is outside item 4 of the brief, beside the rounds that are not there yet", { without: "reviewer-b", basis: { "tools/gate/src/__tests__/outside.test.ts": "// test\n" } }, /^brief-outside /],
+    ["a brief round of reviewer-a is missing, beside a brief round of reviewer-b that is not there yet", { without: "reviewer-b", briefB: "earlier", noBriefA: true }, /^brief-round reviewer-a: /],
     ["the last brief round of reviewer-b is findings and the intent round is not there", { without: "reviewer-b", briefB: "earlier-findings" }, /^brief-round reviewer-b: /],
     ["reviewer-b has no brief round and the intent round is not there", { without: "reviewer-b", briefB: "none" }, /^brief-round reviewer-b: /],
   ] as const)("%s", (_name, variant, finding) => {
@@ -111,6 +112,16 @@ describe("gate judge with a draft pull request stays red when anything else is a
     expect(a.out).toContainEqual(expect.stringMatching(finding));
     expect(a.out.at(-1)).toBe(RED);
     expect(a.code).toBe(1);
+  });
+
+  it("does not hold back the reviewer lines of a pull request where reviewer-b gave findings: they stay a red finding", () => {
+    const repo = make();
+    tables(repo);
+    const [base, head] = pr(repo, { findingsB: "full" });
+    const a = judged(repo, base, head, DRAFT);
+    expect(a.out.filter((l) => l.startsWith("waiting "))).toEqual([]);
+    expect(a.out).toContain("reviewers (pr): stopper needs 2 reviewer lines");
+    expect(a.out).toContain("gate pr-scope: 1 finding(s)");
   });
 
   it("keeps the rounds that are not there yet visible as waiting, beside a finding that is red", () => {

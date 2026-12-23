@@ -27,6 +27,7 @@ const cases: readonly Case[] = [
   { name: "a kind that asks for no intent round holds back the full round only", given: plain(g.slice(0, 4), { header: { kind: "docs" } }), waiting: ["full-round"] },
   { name: "the brief round of reviewer-b is on an earlier version and the intent round is the missing part", given: plain(noIntent(OLD_BRIEF)), waiting: ["intent-round", "brief-round"] },
   { name: "the last brief round of reviewer-b is findings: the brief round is not held back", given: plain(noIntent(OLD_BRIEF, FINDING)), waiting: ["intent-round"] },
+  { name: "an intent round with findings is a round that is there: the brief round is not held back", given: plain([...noIntent(OLD_BRIEF), intentB(H(2), 11, FINDING)]), waiting: [] },
   { name: "reviewer-b has no brief round at all: the brief round is not held back", given: plain([briefA(), basis, fullA(H(2)), fullB(H(2), 10)]), waiting: ["intent-round"] },
   { name: "reviewer-b has findings on the version of the brief: the brief round is not held back", given: plain(noIntent(BRIEF, FINDING)), waiting: ["intent-round"] },
   { name: "a full round with findings on the reviewed point is not a round that is not there yet", given: plain([...g.slice(0, 4), fullB(H(2), 10, FINDING), ...g.slice(5)]), waiting: [] },

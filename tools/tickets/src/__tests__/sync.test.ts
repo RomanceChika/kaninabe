@@ -236,6 +236,16 @@ describe("tickets sync: what stops the run (2)", () => {
     expect(f.out.some((l) => l.startsWith("plan create B"))).toBe(true);
   });
 
+  it("names the duplicate issues of a row whose brief cannot be read too, and still exits 2 with nothing sent", async () => {
+    const files = { ...treeOf([unit("A")], []), [briefFile("A")]: "unreadable" as const };
+    const f = fake({ files, listing: listed(issue(1, "open", "unit:A"), issue(2, "open", "unit:A")) });
+    expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(2);
+    expect(f.out).toContain("brief-unreadable A");
+    expect(f.out.some((l) => l.startsWith("issue-duplicate A: #1 #2"))).toBe(true);
+    expect(f.created).toEqual([]);
+    expect(f.updated).toEqual([]);
+  });
+
   it("reads a brief that is not there as a row without a brief (green)", async () => {
     const f = fake({ files: treeOf([unit("A")]) });
     expect(await sync(f.ports, { stage: 0, mode: "send", source: SOURCE })).toBe(0);

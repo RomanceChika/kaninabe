@@ -65,6 +65,19 @@ describe("tickets: the arguments", () => {
     expect(r.f.err[0]).toBe("tickets sync: missing argument: --repo, --base");
   });
 
+  it.each([
+    { name: "--repo as the last word", argv: ["sync", "--stage", "0", "--base", BASE, "--repo"], named: "--repo" },
+    { name: "--base as the last word", argv: ["sync", "--stage", "0", "--repo", "owner/name", "--base"], named: "--base" },
+    { name: "--base as the last word and no --repo", argv: ["sync", "--stage", "0", "--base"], named: "--repo, --base" },
+    { name: "--repo as the last word and no --base", argv: ["sync", "--stage", "0", "--repo"], named: "--repo, --base" },
+  ])("names the argument that has no value for sync with $name, and prints the usage", async ({ argv, named }) => {
+    const r = await go(argv, "wired");
+    expect(r.code).toBe(2);
+    expect(r.f.err[0]).toBe(`tickets sync: missing argument: ${named}`);
+    expect(r.f.err.slice(1)).toEqual(usage);
+    expect(r.f.out).toEqual([]);
+  });
+
   it.each(["-1", "x", "01", "1.5", "", "1e1", " 1"])("exits 2 for the stage %j, and plans nothing", async (stage) => {
     for (const argv of [sync("--stage", stage), ["check", "--stage", stage]]) {
       const r = await go(argv, "wired");
@@ -106,6 +119,24 @@ describe("tickets sync from the command line (no issues, no scan given)", () => 
   it("plans more rows for a larger --stage", async () => {
     const r = await go(sync("--stage", "1"), "alone");
     expect(r.f.out.filter((l) => l.startsWith("plan create"))).toHaveLength(2);
+  });
+
+  it("with only the issues given, does not say that the issues are not read, and plans the update", async () => {
+    const f = fake({ files: treeOf(rows, ["A", "L"]), listing: listed(issue(4, "open", "unit:A")) });
+    const env: Env = { files: f.ports.files, issues: f.ports.issues, out: f.ports.out, err: f.ports.err };
+    expect(await main(sync("--stage", "0"), env)).toBe(0);
+    expect(f.out[0]).toBe("dry-run: the scan of words is not read (no way to read it is given)");
+    expect(f.out).toContain("plan update A #4 title: A: the sentence of A");
+    expect(f.out.some((l) => l.includes("every row is planned as a creation"))).toBe(false);
+  });
+
+  it("with only the scan given, says that the issues are not read and plans a creation, and scans", async () => {
+    const f = fake({ files: treeOf(rows, ["A", "L"]), listing: listed(issue(4, "open", "unit:A")) });
+    const env: Env = { files: f.ports.files, scan: f.ports.scan, out: f.ports.out, err: f.ports.err };
+    expect(await main(sync("--stage", "0"), env)).toBe(0);
+    expect(f.out[0]).toBe("dry-run: the issues already there are not read (no way to read them is given); every row is planned as a creation");
+    expect(f.out).toContain("plan create A title: A: the sentence of A");
+    expect(f.scanned).toHaveLength(2);
   });
 
   it.each([{ given: "issues" as const }, { given: "scan" as const }])("does not send with only the $given given, exits 2, and creates and updates nothing", async ({ given }) => {

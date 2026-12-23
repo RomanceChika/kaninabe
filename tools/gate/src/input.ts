@@ -22,7 +22,7 @@ export const scopeInputSchema = z.strictObject({
     text: z.string(),
     changes: z.array(z.strictObject({ path: z.string().min(1), status: z.enum(["A", "M", "D", "T"]) })),
   }).optional(),
-  /** Only a carry PR has it: the diff of the head against the merge base, and the files of the listed source trees at the merge base. */
+  /** Only a carry PR has it: the diff of the head against the merge base, and the files of the listed source trees at the base. */
   carry: z.strictObject({ changes: z.array(carryChange), sources: z.array(carrySource) }).optional(),
   bookSections: z.array(z.number().int()),
   changedLines: count,

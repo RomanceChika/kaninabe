@@ -39,6 +39,12 @@ When a tool starts:
 | --- | --- | --- | --- |
 | `coverage <required> <generated>` | Compares the list of required case ids with a generated list, by whole id: exits 1 and names every required id the generated list lacks, exits 2 for a list that cannot be read or breaks the form (empty, blank line, space, carriage return, repeated id, a character outside letters, digits, - and _), and otherwise exits 0, naming the ids only the generated list has. | `required`: Path of the list of required case ids, one id per line<br>`generated`: Path of the generated list of case ids, one id per line | hand |
 
+### dist-check
+
+| Command | Summary | Arguments | When |
+| --- | --- | --- | --- |
+| `dist-check <architecture> <book> <stage> <tree>` | Runs every row of `gate.routes` on a tree exported from a tag, with only that tree readable, and exits 1 and names each route that is not served at the given stage (a route is served when its target runs from the tree alone and exits 0), each served route that is earlier than its stage, and each difference between the rows of `gate.routes` and the route table of section 26 of the book; exits 2 when a verdict cannot be reached (the arguments, a file, the tree, a route that does not finish); the last line of a verdict is `dist-check: green` or `dist-check: <count> finding(s)`. | `architecture`: Path of architecture.json, which holds gate.routes and gate.distribution<br>`book`: Path of the book (arch/v3/interfaces.md), whose section 26 holds the route table<br>`stage`: The stage to check at, a whole number: a route is expected to be served when its `since` is not above it<br>`tree`: Path of the exported tree: a folder with a package.json whose `bin` is the entry that is given the command of each route | hand |
+
 ### gate
 
 | Command | Summary | Arguments | When |

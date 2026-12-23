@@ -1716,6 +1716,18 @@ The table is `module-tree.json`; the rows below are printed from it and are not 
 
 **Old names.** `diagnostics`, `artifact` → `base`; `check-api` → `pipeline` (rows) and `solver` (protocol types); `target-api` → `plan` (profile), `base` (placement), `pipeline` (descriptors); `plan-core` and every `plan-*/types` → `plan`; `plan-*` functions → `lower/*`; `spec-syntax`, `spec-model` → `spec`; `emit-*`, `migrations` → `emit/*`; `target-*` → `targets/*`; `assembly`, `io-node`, `cli` → `cli/*`; `bin` → a script.
 
+**`bin` routes** (written by hand; `tools/dist-check` reads these rows with the book reader and is red when they differ from `gate.routes` of `architecture.json`). Each row is a command that the `bin` of a tag serves from `since` on, and the module that serves it.
+
+| command | target | since | row |
+|---|---|---|---|
+| `verify` | `cli` | 1 | F-14a |
+| `generate` | `cli` | 1 | F-14a |
+| `check:migrations` | `cli` | 4 | F-22 |
+| `check:exposure` | `cli` | 4 | F-22 |
+| `setup` | `conformance` | 2 | F-14b |
+| `samples:db` | `conformance` | 2 | F-16b |
+| `oracle` | `conformance` | 2 | F-14b |
+
 ## 27. Notes and the decisions this book had to make
 
 **N1 `emit/docs` and R31 (R53, R57).** The exception the earlier text kept is removed. No emitter has a project reference to `spec`: `emit/docs` prints from plans, and the facts about the spec itself (entity tables, state diagrams, role lists) are lowered once by `lower/catalog` into `CatalogPlan.docs` (`DocFacts`, section 15). This is one more plan member, not a mirror of the Spec: it holds printed rows keyed by document and block marker, and nothing else reads it.

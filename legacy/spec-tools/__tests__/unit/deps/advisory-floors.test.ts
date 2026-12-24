@@ -36,7 +36,7 @@ const TABLES: Readonly<Record<string, readonly Row[]>> = {
   ],
   'legacy/spec-tools/package-lock.json': [
     ...CROSS_SPAWN,
-    { advisory: 'GHSA-p4f5-76q4-ffq7', name: 'vite', spans: [['4.0.0', '6.4.6'], ['7.0.0', '7.3.8'], ['8.0.0', '8.1.7']] },
+    { advisory: 'GHSA-p4f5-76q4-ffq7', name: 'vite', spans: [['4.0.0', '6.4.6'], ['7.0.0', '7.3.8'], ['8.0.0', '8.1.7'], ['8.2.0', '8.2.5'], ['8.3.0', '8.3.7']] },
   ],
 };
 
@@ -92,10 +92,15 @@ describe('比べ方', () => {
     ['6.4.5', true],
     ['7.3.0', true],
     ['8.1.6', true],
+    ['8.2.4', true],
+    ['8.3.6', true],
     ['3.2.0', false],
     ['6.4.6', false],
     ['7.3.8', false],
     ['8.1.7', false],
+    ['8.1.8', false],
+    ['8.2.5', false],
+    ['8.3.7', false],
   ])('表の vite の行: %s は範囲に入る: %s(別の major の写しも見る)', (version, hit) => {
     const row = Object.values(TABLES).flat().find((r) => r.name === 'vite');
     expect(row).toBeDefined();

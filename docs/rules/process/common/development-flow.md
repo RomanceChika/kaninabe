@@ -309,7 +309,7 @@ PR をどう切るか、どの順に書くか、review で何を読むかを決�
 
 **framework の `db`**(`.github/workflows/ci.yml` の `db` job)は、runner の上で local Supabase を `supabase start` で起こし(この木のデモ製品の migration が空の DB に file 名の順で当たる。落ちれば赤 = デモの実 DB の段)、検証器・生成器の統合テスト(`npm --prefix legacy/spec-tools run test:integration`)を回し、最後に題材の通し実行(`npm run samples:db -- --no-restore`。各題材の fixture を空の DB に構築する。配線・実 DB・構造の突合の 3 段)を回す。通し実行は stack を起こさず、DB の中身を題材のもので置き換えるので最後に回し、使い捨ての runner では最後の戻し(リポジトリの形への `db reset`)を省く。supabase CLI は version を固定し(`framework/runtime/testing/local/supabase-cli-version.mts` と同じ文字列。一致は `tests/ci-db/supabase-version.test.mjs` が見る)、配布物の checksum を確かめて入れる。時間を抑える工夫(image の cache など)は、最初の実測のあとに足す。
 
-表(`scripts/required-contexts.tsv`)に `db` を載せてから、ruleset が `db` を必須にするまでのあいだは、tag の待ち合わせが代わりに効く(merge-check は、この repository にまだ無い)。
+表(`scripts/required-contexts.tsv`)に `db` を載せてから、ruleset が `db` を必須にするまでのあいだは、「merge の条件」の 3(run 全体の success を人が見る)と tag の待ち合わせが代わりに効く(merge-check は、この repository にまだ無い)。
 
 時間は実測で直す(product の `db` と `full` は、実装の木ができてから測る)。`scan` は `light` 以上のどの段にも含まれる。
 
@@ -499,7 +499,7 @@ merge-check は merge する側が回すので、回さずに merge すること
 
 決まりごとに、何が守らせているかを書く。機械で守れないものは、決まりであることを明示する。
 
-この表の merge-check・branch-guard・最後の照合の step は、framework にはまだ無い(上の「merge の条件」のとおり、いまは人が確かめる)。product の workflow にあるものは、product の仕組みである。
+この表の merge-check・branch-guard・最後の照合の step は、framework にはまだ無い(上の「merge の条件」のとおり、merge の前の確かめはいま人が行う。branch-guard の、merge の後の検出は、framework にまだ無い)。product の workflow にあるものは、product の仕組みである。
 
 | 決まり | 守らせる仕組み | 種類 |
 |---|---|---|

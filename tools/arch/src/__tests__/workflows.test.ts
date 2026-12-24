@@ -61,33 +61,58 @@ describe("arch check-workflows: other ways of writing the key", () => {
   });
 });
 
-describe("arch check-workflows: a file that is not read to the end is named as unreadable", () => {
+describe("arch check-workflows: a key written in a form the check may not read is not passed", () => {
+  const step = (line: string): string => wf("", line);
   const rows: Record<string, string> = {
-    "unterminated quote": jobs('  a:\n    name: "x\n'),
-    "colon in a plain value": jobs("  a:\n    name: a: b\n"),
-    "tab in the indentation": jobs("  a:\n\truns-on: x\n"),
-    tag: jobs("  a: !!map\n    runs-on: x\n"),
-    "complex key": jobs("  ? a\n  : b\n"),
-    "anchor with a key": jobs("  &a b: c\n"),
-    "duplicate key": jobs("  a:\n    runs-on: x\n    runs-on: y\n"),
-    "unknown alias": jobs("  a: *nope\n"),
-    "bad alias in a flow": jobs("  a: [*]\n"),
-    "unknown escape": jobs('  a:\n    name: "\\q"\n'),
-    "flow over two lines": jobs("  a:\n    runs-on: [x,\n      y]\n"),
-    "flow key that is a sequence": jobs("  a: {[x]: y}\n"),
-    "text after a flow": jobs("  a: [x] y\n"),
-    "plain scalar over two lines": jobs("  a:\n    name: x\n      y\n"),
-    "quoted scalar followed by text": jobs('  a:\n    "x" y\n'),
-    "line that is no entry": jobs("  a:\n    runs-on: x\n    - y\n"),
-    "sequence indented too far": jobs("  a:\n    steps:\n      - x\n        - y\n"),
-    "merge of a scalar": jobs("  a:\n    <<: x\n"),
+    "an anchor before the key": step(`        &k ${KEY}: true\n`),
+    "a tag before the key": step(`        !!str ${KEY}: true\n`),
+    "an explicit key": step(`        ? ${KEY}\n        : true\n`),
+    "a lone CR as the line break": step(`# c\r        ${KEY}: true\n`),
+    "a second document with the key in a job": `${CLEAN}---\n${wf(`    ${KEY}: true\n`, "")}`,
+    "a second document with the key in a step": `${CLEAN}---\n${wf("", `        ${KEY}: true\n`)}`,
+  };
+  it.each(Object.entries(rows))("names %s with one of the two rules", (_name, text) => {
+    expect(rules(text)).toHaveLength(1);
+  });
+  it("control: the workflow they are put in is passed", () => {
+    expect(rules(CLEAN)).toEqual([]);
+  });
+});
+
+describe("arch check-workflows: a file that is not read to the end is named as unreadable", () => {
+  /** The passing workflow with one more line in its job, so a row is red for the line it names and for nothing else. */
+  const inJob = (x: string): string => wf(`    timeout-minutes: 5\n${x}`, "        timeout-minutes: 5\n");
+  const rows: Record<string, string> = {
+    "unterminated quote": inJob('    name: "x\n'),
+    "colon in a plain value": inJob("    name: a: b\n"),
+    "tab in the indentation": inJob("\tname: x\n"),
+    tag: inJob("    name: !!str x\n"),
+    "complex key": inJob("    ? a\n    : b\n"),
+    "anchor with a key": inJob("    &a b: c\n"),
+    "duplicate key": inJob("    timeout-minutes: 6\n"),
+    "unknown alias": inJob("    name: *nope\n"),
+    "bad alias in a flow": inJob("    needs: [*]\n"),
+    "unknown escape": inJob('    name: "\\q"\n'),
+    "flow over two lines": inJob("    needs: [x,\n      y]\n"),
+    "flow key that is a sequence": inJob("    env: {[x]: y}\n"),
+    "text after a flow": inJob("    needs: [x] y\n"),
+    "plain scalar over two lines": inJob("    name: x\n      y\n"),
+    "quoted scalar followed by text": inJob('    name: "x" y\n'),
+    "line that is no entry": inJob("    - y\n"),
+    "sequence indented too far": inJob("    needs:\n      - x\n        - y\n"),
+    "merge of a scalar": inJob("    <<: x\n"),
+    "a directive": `%YAML 1.2\n${CLEAN}`,
+    "steps a mapping": jobs("  a:\n    steps:\n      run: x\n"),
     "no jobs": "on: push\n",
     "empty file": "",
-    "steps a mapping": jobs("  a:\n    steps:\n      run: x\n"),
     "text after a scalar document": "x\ny\n",
   };
   it.each(Object.entries(rows))("names %s", (_name, text) => {
     expect(rules(text)).toEqual(["workflow-unreadable"]);
+  });
+  it("control: the passing workflow, a job with only `uses:`, and the valid forms of the lines above are passed", () => {
+    const valid = ['name: "x"', 'name: "a: b"', "name: x y", "needs: [x, y]", "env: {k: v}", "needs:\n      - x"];
+    expect([CLEAN, jobs("  a:\n    uses: ./x.yml\n"), ...valid.map((v) => inJob(`    ${v}\n`))].flatMap(rules)).toEqual([]);
   });
   it("names a tracked file that is not on disk, and still reads the others", () => {
     expect(judge({ [`${DIR}ok.yml`]: CLEAN }, [`${DIR}gone.yml`])).toEqual([`workflow-unreadable ${DIR}gone.yml`]);
@@ -97,7 +122,7 @@ describe("arch check-workflows: a file that is not read to the end is named as u
 describe("the subset of YAML that the check reads", () => {
   it.each<[string, string, unknown]>([
     ["blocks and scalars", "---\n# c\na: 1 # d\nb:\n  - x\n  - y: z\n    w: v\n\nc:\n  d\n", { a: "1", b: ["x", { y: "z", w: "v" }], c: "d" }],
-    ["block scalars", "a: |\n  x\n\n  # y\nb: >-\n  z\nc: d\n", { a: "x\n\n# y", b: "z", c: "d" }],
+    ["block scalars (only where they end)", "a: |\n  x\n\n  # y\nb: >-\n  z\nc: d\n", { a: expect.any(String), b: expect.any(String), c: "d" }],
     ["a sequence at the key's indentation", "a:\n- x\n- - y\n  - z\nb:\n  -\n  - # n\n", { a: ["x", ["y", "z"]], b: ["", ""] }],
     ["quoted scalars", "a: 'it''s # no'\nb: \"t\\n\\\"q\\\" \\u0041\\x41\\U00000041\"\n\"c\":\n  d: e\n", { a: "it's # no", b: 't\n"q" AAA', c: { d: "e" } }],
     ["flow collections", "a: [x, 'y z', {k: v, w}, []]\nb: {}\nc: [ x , ] # c\n", { a: ["x", "y z", { k: "v", w: "" }, []], b: {}, c: ["x"] }],

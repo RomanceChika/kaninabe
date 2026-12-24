@@ -1,43 +1,53 @@
 /**
- * 直した advisory ごとの「パッケージ名と、その lockfile で満たすべき最小の版」を表にして、
- * docs と legacy/spec-tools の lockfile の解決済みの版を読んで比べる(OSV に頼らない)。
- * 古い lockfile では赤、直した lockfile では緑になる。
+ * 直した critical と high の advisory ごとに、「パッケージ名と、advisory が言う被害の範囲」を表にして、
+ * docs と legacy/spec-tools の lockfile の解決済みの版(入れ子の写しを含む全部)を読んで比べる(OSV に頼らない)。
+ * 範囲に入る写しが 1 つでもあれば赤。古い lockfile では赤、直した lockfile では緑になる。
+ * 範囲は、各 advisory が言う「下限を含み、修正版を含まない」区間の組である(ほかの major の写しも、範囲に入れば赤)。
  */
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-interface Floor {
+/** [下限(含む), 修正版(含まない)] */
+type Span = readonly [string, string];
+
+interface Row {
   /** 直した advisory の ID。 */
   readonly advisory: string;
   readonly name: string;
-  /** その lockfile で満たすべき最小の版(これより低い同じ major の部品は、その advisory の範囲に入る)。 */
-  readonly min: string;
+  /** advisory が言う被害の範囲。 */
+  readonly spans: readonly Span[];
 }
 
 const REPO = fileURLToPath(new URL('../../../../../', import.meta.url));
 
-const FLOORS: Readonly<Record<string, readonly Floor[]>> = {
+const CROSS_SPAWN: readonly Row[] = [
+  { advisory: 'GHSA-ghv9-86vm-4v8m', name: 'cross-spawn', spans: [['0.0.0', '6.0.7'], ['7.0.0', '7.1.0']] },
+  { advisory: 'GHSA-m6qr-m48x-3xhh', name: 'cross-spawn', spans: [['7.0.4', '7.1.0']] },
+  { advisory: 'GHSA-w3gc-668g-rf8f', name: 'cross-spawn', spans: [['0.0.0', '6.0.8'], ['7.0.0', '7.1.1']] },
+];
+
+const TABLES: Readonly<Record<string, readonly Row[]>> = {
   'docs/package-lock.json': [
-    { advisory: 'GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f', name: 'cross-spawn', min: '7.1.1' },
-    { advisory: 'GHSA-hrxw-jjj6-2g2j', name: 'dompurify', min: '3.5.0' },
-    { advisory: 'GHSA-mc5p-3gj7-h877', name: 'es-toolkit', min: '1.53.1' },
+    ...CROSS_SPAWN,
+    { advisory: 'GHSA-hrxw-jjj6-2g2j', name: 'dompurify', spans: [['0.0.0', '3.5.0']] },
+    { advisory: 'GHSA-mc5p-3gj7-h877', name: 'es-toolkit', spans: [['1.26.0', '1.53.1']] },
   ],
   'legacy/spec-tools/package-lock.json': [
-    { advisory: 'GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f', name: 'cross-spawn', min: '7.1.1' },
-    { advisory: 'GHSA-p4f5-76q4-ffq7', name: 'vite', min: '6.4.6' },
+    ...CROSS_SPAWN,
+    { advisory: 'GHSA-p4f5-76q4-ffq7', name: 'vite', spans: [['4.0.0', '6.4.6'], ['7.0.0', '7.3.8'], ['8.0.0', '8.1.7']] },
   ],
 };
 
-/** `1.2.3` の形の版を数に分ける。読めない版は例外にして、黙って通さない。 */
+/** `1.2.3` の形の版を数に分ける。読めない版(プレリリースの印を含む)は例外にして、黙って通さない。 */
 export const parse = (version: string): readonly [number, number, number] => {
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version);
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   if (m === null) throw new Error(`読めない版: ${version}`);
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 };
 
-/** a が b より低いとき true(プレリリースの印は無視する)。 */
+/** a が b より低いとき true。 */
 export const lower = (a: string, b: string): boolean => {
   const [x, y] = [parse(a), parse(b)];
   for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return (x[i] ?? 0) < (y[i] ?? 0);
@@ -52,9 +62,9 @@ export const versionsOf = (lock: string, name: string): readonly string[] => {
     .map(([, entry]) => entry.version ?? '');
 };
 
-/** floor を割る版(同じ major のもの)。無ければ空。 */
-export const below = (lock: string, floor: Floor): readonly string[] =>
-  versionsOf(lock, floor.name).filter((v) => parse(v)[0] === parse(floor.min)[0] && lower(v, floor.min));
+/** advisory の範囲に入る版。無ければ空。 */
+export const inRange = (lock: string, row: Row): readonly string[] =>
+  versionsOf(lock, row.name).filter((v) => row.spans.some(([from, fixed]) => !lower(v, from) && lower(v, fixed)));
 
 describe('比べ方', () => {
   it.each([
@@ -62,31 +72,40 @@ describe('比べ方', () => {
     ['7.1.1', '7.1.1', false],
     ['7.1.2', '7.1.1', false],
     ['3.4.17', '3.5.0', true],
-    ['6.4.5', '6.4.6', true],
     ['1.9.0', '1.53.1', true],
   ])('%s は %s より低い: %s', (a, b, expected) => {
     expect(lower(a, b)).toBe(expected);
   });
 
-  it('読めない版は黙って通さない', () => {
+  it('読めない版は黙って通さない(プレリリースの印も)', () => {
     expect(() => parse('latest')).toThrow('読めない版');
+    expect(() => parse('6.4.6-beta.0')).toThrow('読めない版');
   });
 
-  it('古い lockfile は赤になる(割る版が出る)', () => {
+  it('範囲に入る写しは赤になる(入れ子の写しも)', () => {
     const lock = JSON.stringify({ packages: { 'node_modules/cross-spawn': { version: '7.0.6' }, 'node_modules/x/node_modules/cross-spawn': { version: '7.1.2' } } });
-    expect(below(lock, { advisory: 'a', name: 'cross-spawn', min: '7.1.1' })).toEqual(['7.0.6']);
+    expect(inRange(lock, CROSS_SPAWN[0] as Row)).toEqual(['7.0.6']);
   });
 
-  it('同じ major の部品だけを比べる(別の major の写しは範囲の外)', () => {
-    const lock = JSON.stringify({ packages: { 'node_modules/vite': { version: '6.4.6' }, 'node_modules/a/node_modules/vite': { version: '5.4.0' } } });
-    expect(below(lock, { advisory: 'a', name: 'vite', min: '6.4.6' })).toEqual([]);
+  it.each<[string, Span]>([
+    ['5.4.0', ['4.0.0', '6.4.6']],
+    ['7.3.0', ['7.0.0', '7.3.8']],
+    ['6.4.5', ['4.0.0', '6.4.6']],
+  ])('別の major の写しも、範囲に入れば赤になる: vite %s', (version, span) => {
+    const lock = JSON.stringify({ packages: { 'node_modules/vite': { version } } });
+    expect(inRange(lock, { advisory: 'a', name: 'vite', spans: [span] })).toEqual([version]);
+  });
+
+  it('修正版と、範囲の外の古い major の修正済みの写しは緑になる', () => {
+    const lock = JSON.stringify({ packages: { 'node_modules/cross-spawn': { version: '6.0.10' }, 'node_modules/a/node_modules/cross-spawn': { version: '7.1.2' } } });
+    for (const row of CROSS_SPAWN) expect(inRange(lock, row)).toEqual([]);
   });
 });
 
-describe.each(Object.entries(FLOORS))('%s', (file, floors) => {
+describe.each(Object.entries(TABLES))('%s', (file, rows) => {
   const lock = readFileSync(`${REPO}${file}`, 'utf8');
-  it.each(floors.map((f) => [f.name, f] as const))('%s は直した advisory の範囲に入る版を持たない', (_name, floor) => {
-    expect(versionsOf(lock, floor.name).length, `${floor.name} が lockfile に無い(floor の見直し)`).toBeGreaterThan(0);
-    expect(below(lock, floor), floor.advisory).toEqual([]);
+  it.each(rows.map((r) => [`${r.name} ${r.advisory}`, r] as const))('%s の範囲に入る版を持たない', (_name, row) => {
+    expect(versionsOf(lock, row.name).length, `${row.name} が lockfile に無い(表の見直し)`).toBeGreaterThan(0);
+    expect(inRange(lock, row), row.advisory).toEqual([]);
   });
 });

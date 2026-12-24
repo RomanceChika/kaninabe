@@ -79,6 +79,25 @@
    "config": [
     ".github/workflows/ci.yml"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 2
+   },
+   "commit": "a5147f6dd5cfb9dda8245fc47c5bbb0041d08f75",
+   "config": [
+    ".github/workflows/ci.yml"
+   ],
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/312#issuecomment-8024435968"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "6e7325e2b18d68ded5d0a50e600bd255ea2d10a5"
   }
  ]
 }

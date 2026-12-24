@@ -1,0 +1,8 @@
+{
+  "jobs": [
+    { "workflow": ".github/workflows/ci.yml", "job": "secrets", "kinds": "all" },
+    { "workflow": ".github/workflows/ci.yml", "job": "checks", "kinds": "all" },
+    { "workflow": ".github/workflows/ci.yml", "job": "db", "kinds": "all" },
+    { "workflow": ".github/workflows/ci.yml", "job": "contract-minimal", "kinds": ["contract"] }
+  ]
+}

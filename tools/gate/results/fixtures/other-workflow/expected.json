@@ -1,0 +1,10 @@
+{
+  "command": "results",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "job-other-workflow",
+      "path": ".github/workflows/ci.yml#db"
+    }
+  ]
+}

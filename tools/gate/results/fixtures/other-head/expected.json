@@ -1,0 +1,10 @@
+{
+  "command": "results",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "head-mismatch",
+      "path": ".github/workflows/ci.yml#checks"
+    }
+  ]
+}

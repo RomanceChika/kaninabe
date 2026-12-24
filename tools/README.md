@@ -26,6 +26,12 @@ When a tool starts:
 | `arch work-units` | Judges the table of the units of work against the module tree and the riders of the gate data (cycles, missing deps, hosts and places, the size of a PR). |  | hand |
 | `arch check-workflows` | Names the tracked workflow files under .github/workflows/ that have the key continue-on-error in a job or a step, or that it cannot read to the end. |  | hand |
 
+### contract-minimal
+
+| Command | Summary | Arguments | When |
+| --- | --- | --- | --- |
+| `contract-minimal <module> <base> <head>` | Judges the tree of the checkout at the head of a contract PR: builds the base with only the change of the module (`tsc -b`), and names every changed file of a dependent of the module that has no diagnostic there (the build reports no diagnostic for it; a file that the build does not include is not told apart); exits 1 for such a file, exits 2 when it cannot be judged (an unknown module, a base or a head that is no commit, a head that is not the checked-out commit, a changed dependent `.ts` file that the head adds (the base tree does not have it), a base build that has a diagnostic or does not build by itself, a project that cannot be built, the arguments) and otherwise exits 0. | `module`: the name of the module of the contract in `architecture.json`; its dependents are the modules that list it in `imports` in the union of the tables of the base commit and the head commit, each read from its own commit<br>`base`: the full id of the base commit<br>`head`: the full id of the head commit, the one that is checked out | hand |
+
 ### coverage
 
 | Command | Summary | Arguments | When |
@@ -42,6 +48,7 @@ When a tool starts:
 | `gate brief-form <input.json>` | Checks the form of the unit brief and compares its Kind and Cast with the pull request record. | `input.json`: the scope input of the change | part |
 | `gate carry <input.json>` | Judges that a carry PR adds only the destination files of one listed move, and that each is byte-equal (content and mode) to its source file at the base. | `input.json`: the scope input of the change | part |
 | `gate brief-run <brief path> [--items <7\|8>] [--when <planning\|before the push\|on the PR>] [--only <number>] [--var <NAME=value>] [--timeout <seconds>]` | Runs the commands of the item Done when of a brief file and of the item Facts when it has one, prints one line per entry (green, red or unjudged) and writes the output of each to a log; the caller holds the brief and calls it by hand. | `brief path`: the path of the brief file, read from where the call is made<br>`--items <7\|8>`: run only the entries of item 7 or of item 8<br>`--when <planning\|before the push\|on the PR>`: run only the entries of item 8 with this when:<br>`--only <number>`: run only one entry of the item that --items names<br>`--var <NAME=value>`: give a value to a variable name of the commands (repeat for several)<br>`--timeout <seconds>`: stop a command after this many seconds (default 600) | hand |
+| `gate results <input.json>` | Judges the results of the checks of a pull request, from the base checkout alone: each job that the policy of the base names for the kind must be a success of the pull_request event, of this base and this head, from a workflow file that the head leaves as the base has it (exit 2 when the kind is missing). | `input.json`: the result set of the pull request, with its kind, its base and its head | part |
 | `gate review-record <input.json>` | Judges the review record of a pull request against the casts and the per-role namings of bindings.yaml. | `input.json`: the facts of the pull request that collect wrote | part |
 | `gate basis <input.json>` | Judges the order of the basis commits and the implementation commits of a change. | `input.json`: the facts of the pull request that collect wrote | part |
 | `gate collect <input.json>` | Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form. | `input.json`: the request: base, head, repository, pull request number and output place | part |

@@ -18,6 +18,7 @@ import { run } from "./local-pass/run.ts";
 import type { Hook } from "./pre-commit/hook.ts";
 import { preCommit } from "./pre-commit/run.ts";
 import { jsonOf } from "./read-json.ts";
+import { resultsFindings } from "./results/run.ts";
 import { stageExitRun } from "./stage-exit/run.ts";
 
 /** Everything `gate` does to the outside world; the tests pass a fake. Paths are relative to the root of the base checkout. */
@@ -45,6 +46,7 @@ const handlersOf = <T>(io: Io, sys: Sys | undefined, local: Local | undefined, h
     "brief-form": found("brief-form"),
     carry: found("carry"),
     "brief-run": (args) => local && runner ? runner(args, local, io) : usage(io),
+    results: ([file]) => guarded(io, () => report("results", resultsFindings(String(file), io), io)),
     "review-record": found("review-record"),
     basis: found("basis"),
     collect: ([file]) =>

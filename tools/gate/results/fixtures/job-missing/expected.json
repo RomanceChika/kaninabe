@@ -1,0 +1,10 @@
+{
+  "command": "results",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "job-missing",
+      "path": ".github/workflows/ci.yml#db"
+    }
+  ]
+}

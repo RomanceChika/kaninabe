@@ -1,0 +1,10 @@
+{
+  "command": "results",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "workflow-changed",
+      "path": ".github/workflows/ci.yml"
+    }
+  ]
+}

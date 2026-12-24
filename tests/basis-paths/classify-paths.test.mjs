@@ -958,7 +958,7 @@ const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions
   'tools/gate/ai-tool-config.tsv', // the list of paths that the review gate reads as data
 ];
 // supabase/ is here on purpose: its migrations are trusted as generated only once CI proves them fresh (known-gaps), and its config.toml and .gitignore are written by hand
-const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/', 'arch/', 'compiler/', 'packages/', 'conformance/', 'tools/gate/fixtures/', 'tools/metrics/fixtures/', 'plan/'];
+const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/', 'arch/', 'compiler/', 'packages/', 'conformance/', 'tools/gate/fixtures/', 'tools/gate/results/', 'tools/metrics/fixtures/', 'plan/'];
 describe('classify-paths.sh: this repository (7)', () => {
   const listFile = path.join(repoRoot, 'basis-paths.tsv');
   const tracked = () => {

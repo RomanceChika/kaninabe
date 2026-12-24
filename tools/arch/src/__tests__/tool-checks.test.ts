@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { syntaxOf } from "../../../shared/src/commands.ts";
 import type { CommandRow, OutsideRow } from "../../../shared/src/commands.ts";
+import { commands as contractMinimalCommands } from "../../../contract-minimal/src/commands.table.ts";
 import { commands as coverageCommands } from "../../../coverage/src/commands.table.ts";
 import { commands as gateCommands } from "../../../gate/src/commands.table.ts";
 import { commands as metricsCommands } from "../../../metrics/src/commands.table.ts";
@@ -30,8 +31,9 @@ describe("the tables of the tools: the values and the files agree", () => {
   });
 
   it("lists every program under its own name with its own table, and the table of the tools outside", () => {
-    expect(tables.programs).toEqual({ arch: archCommands, coverage: coverageCommands, gate: gateCommands, metrics: metricsCommands, "product-ci": productCiCommands, quiet: quietCommands });
+    expect(tables.programs).toEqual({ arch: archCommands, "contract-minimal": contractMinimalCommands, coverage: coverageCommands, gate: gateCommands, metrics: metricsCommands, "product-ci": productCiCommands, quiet: quietCommands });
     expect(tables.programs["arch"]).toBe(archCommands);
+    expect(tables.programs["contract-minimal"]).toBe(contractMinimalCommands);
     expect(tables.programs["coverage"]).toBe(coverageCommands);
     expect(tables.programs["gate"]).toBe(gateCommands);
     expect(tables.programs["metrics"]).toBe(metricsCommands);

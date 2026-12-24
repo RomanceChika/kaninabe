@@ -86,7 +86,7 @@ describe("arch stoppers: a check has one row", () => {
   it("two rows of `checks` with the same name are red, and the name is named", () => {
     const first = table().checks[0];
     const name = String(first?.name);
-    expect(failsNaming(withTable((t) => ({ ...t, checks: [...t.checks, { ...first }] })), 1, name)).toBe(true);
+    expect(failsNaming(withTable((t) => ({ ...t, checks: [...t.checks, { ...first, name }] })), 1, name)).toBe(true);
   });
 });
 
@@ -126,6 +126,12 @@ describe("arch stoppers: `by` is of the rows that are replaced", () => {
   it("a row in force with `by` is red, and its id is named", () => {
     const row = checksRow();
     const by = rowOf("in-force", (r) => r.id !== row.id).id;
+    expect(failsNaming(withTable((t) => edit(t, row.id, (r) => ({ ...r, by: [by] }))), 1, row.id)).toBe(true);
+  });
+
+  it("a row of the state plan-record with `by` is red, and its id is named", () => {
+    const row = rowOf("plan-record", () => true);
+    const by = rowOf("in-force", () => true).id;
     expect(failsNaming(withTable((t) => edit(t, row.id, (r) => ({ ...r, by: [by] }))), 1, row.id)).toBe(true);
   });
 });

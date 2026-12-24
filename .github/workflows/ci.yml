@@ -377,6 +377,46 @@ jobs:
           cat "$RUNNER_TEMP/illegal.out"
           test "$rc" = 1
           grep -q 'packages/runtime/src/index.ts' "$RUNNER_TEMP/illegal.out"
+      # The night only: every red fixture of the gate (a directory of tools/gate/fixtures whose expected.json says exit 1) through the gate command line,
+      # on the configuration of this tree. The set is read from the directory (a fixture that is added is run without a change here); a directory
+      # without a readable expected.json, or no red fixture at all, is a failure. A red fixture passes when the exit status is 1 and every finding
+      # that it expects (rule and path) is named by one line of the output.
+      - name: Every red fixture of the gate through the gate command line, on the real configuration
+        if: github.event_name == 'schedule'
+        shell: bash
+        run: |
+          node --input-type=module -e '
+          import { readdirSync, readFileSync } from "node:fs";
+          import { spawnSync } from "node:child_process";
+          const dir = "tools/gate/fixtures";
+          const bad = [];
+          let red = 0;
+          for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+            if (!entry.isDirectory()) continue;
+            let expected;
+            try {
+              expected = JSON.parse(readFileSync(dir + "/" + entry.name + "/expected.json", "utf8"));
+            } catch {
+              bad.push(entry.name + ": expected.json is missing or is not JSON");
+              continue;
+            }
+            if (expected.exit !== 1) continue;
+            red += 1;
+            if (typeof expected.command !== "string" || !Array.isArray(expected.findings) || expected.findings.length === 0) {
+              bad.push(entry.name + ": expected.json has no command or no finding");
+              continue;
+            }
+            const run = spawnSync(process.execPath, ["tools/gate/src/cli.ts", expected.command, dir + "/" + entry.name + "/input.json"], { encoding: "utf8" });
+            const lines = String(run.stdout).split("\n");
+            const missed = expected.findings.filter((f) => !lines.some((l) => l.startsWith(f.rule + " " + f.path + ":")));
+            if (run.status !== 1) bad.push(entry.name + ": exit status " + run.status + ", not 1");
+            for (const f of missed) bad.push(entry.name + ": the output does not name " + f.rule + " " + f.path);
+          }
+          if (red === 0) bad.push("no red fixture");
+          for (const b of bad) console.error(b);
+          console.log(red + " red fixtures, " + bad.length + " failures");
+          process.exitCode = bad.length === 0 ? 0 : 1;
+          '
 
   # The real-database stage, in three steps that depend on the order:
   # (a) `supabase start` at the repository root: the demo product's migrations apply to an empty database in file-name order

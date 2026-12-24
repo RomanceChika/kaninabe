@@ -292,6 +292,15 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
         found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    # note${ch}    if: false\n`) })), `pr-gate.yml ${ch.codePointAt(0)}`);
       }
     });
+    it('a character that is not printable ASCII in a workflow that owns no required check (a comment in Japanese) is read as before: only the files of the required checks are held to the closed list', () => {
+      const note = '# \u65e5\u672c\u8a9e\u306e\u30b3\u30e1\u30f3\u30c8\n';
+      const extra = `${note}${WORKFLOW('pull_request', JOB('lint', null))}`;
+      const r = guard(fixture({ '.github/workflows/extra.yml': extra }));
+      assert.equal(r.status, 0, r.out);
+      const tag = guard(fixture({ '.github/workflows/tag.yml': `${note}${real('tag.yml')}` }));
+      assert.equal(tag.status, 0, tag.out);
+      found(guard(fixture({ '.github/workflows/ci.yml': `${note}${ci}` })), 'the same comment in ci.yml, which owns required checks');
+    });
     it('a value that does not end on its line, in the file of a required check, is a finding (a key after it is read as text by this reader and as code by a YAML reader)', () => {
       const hide = (extra) => edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${extra}`);
       found(guard(fixture({ '.github/workflows/ci.yml': hide('    env:\n      A: "\n') })), 'an open quote');

@@ -211,6 +211,171 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
     });
   });
 
+  describe('the job of a required check cannot be made to skip or to pass a failure (a skipped required check counts as passed)', () => {
+    const ci = real('ci.yml');
+    const gateWf = real('pr-gate.yml');
+    const COND = "github.event_name != 'schedule' || needs.plan.outputs.run == 'true'";
+    /** Replaces the first text in `ci.yml` and checks that something changed (a toy that changes nothing proves nothing). */
+    const edit = (text, from, to) => { assert.ok(text.includes(from), `the real file has no ${from}`); return text.replace(from, to); };
+    const jobStart = (id) => `\n  ${id}:\n`;
+
+    it('the real jobs hold the shape of the table', () => {
+      const jobs = readWorkflow(ci, { strictList: true }).jobs;
+      assert.equal(jobs.find((j) => j.id === 'checks').condition, 'always()');
+      assert.deepEqual(jobs.find((j) => j.id === 'secrets').needs, ['plan']);
+      assert.equal(jobs.find((j) => j.id === 'db').condition, COND);
+      assert.equal(readWorkflow(gateWf, { strictList: true }).jobs.find((j) => j.id === 'gate').condition, null);
+    });
+    for (const id of ['secrets', 'checks', 'db']) {
+      it(`${id}: an \`if:\` that is false, changed, or removed is a finding (canary: the job of a required check made to skip)`, () => {
+        const cond = id === 'checks' ? 'always()' : COND;
+        const withIf = (to) => edit(ci, `${jobStart(id)}${id === 'checks' ? '    needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]\n' : '    needs: plan\n'}    if: ${cond}\n`, `${jobStart(id)}${id === 'checks' ? '    needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]\n' : '    needs: plan\n'}${to}`);
+        found(guard(fixture({ '.github/workflows/ci.yml': withIf('    if: false\n') })), `${id} if false`);
+        found(guard(fixture({ '.github/workflows/ci.yml': withIf("    if: github.event_name == 'never'\n") })), `${id} if changed`);
+        found(guard(fixture({ '.github/workflows/ci.yml': withIf('') })), `${id} if removed`);
+        found(guard(fixture({ '.github/workflows/ci.yml': withIf(`    if: \${{ ${cond} }}\n`) })), `${id} if in an expression wrapper`);
+        const r = guard(fixture({ '.github/workflows/ci.yml': withIf('    if: false\n') }));
+        assert.ok(r.out.includes(`"${id}"`), r.out);
+      });
+    }
+    it('an `if:` the table does not have, on the gate job, is a finding', () => {
+      found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}    runs-on: ubuntu-latest\n`, `${jobStart('gate')}    if: false\n    runs-on: ubuntu-latest\n`) })), 'gate if');
+    });
+    it('a changed `needs:` is a finding: a needed job that is skipped or fails skips the required job', () => {
+      found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('secrets')}    needs: plan\n`, `${jobStart('secrets')}    needs: [plan, framework]\n`) })), 'secrets needs more');
+      found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}`) })), 'db needs removed');
+      found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, 'needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]', 'needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test]') })), 'checks needs less');
+      found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    needs: nothing\n`) })), 'gate needs');
+    });
+    it('the order, the form (flow, block list, a single id) and a repeated id of `needs:` do not matter', () => {
+      assert.equal(guard(fixture({ '.github/workflows/ci.yml': edit(ci, 'needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]', 'needs:\n      - unit\n      - bin\n      - plan\n      - framework\n      - spec-tools-heavy\n      - spec-tools-test\n      - spec-tools-static\n      - plan') })).status, 0);
+      assert.equal(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: [plan]\n`) })).status, 0);
+    });
+    for (const [what, key] of [['`continue-on-error: true`', 'continue-on-error: true'], ['`continue-on-error: false` (the key alone is refused: its value may be an expression)', 'continue-on-error: false'], ['an expression', "continue-on-error: ${{ true }}"]]) {
+      it(`${what}, on the job of a required check, is a finding`, () => {
+        found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n    ${key}\n`) })), `db ${key}`);
+        found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    ${key}\n`) })), `gate ${key}`);
+      });
+    }
+    it('a job that defines the required check by its `name:` (another id) is held to the same shape', () => {
+      const named = (extra) => edit(ci, `${jobStart('db')}    needs: plan\n    if: ${COND}\n`, `\n  db2:\n    name: db\n    needs: plan\n${extra}`);
+      assert.equal(guard(fixture({ '.github/workflows/ci.yml': named(`    if: ${COND}\n`) })).status, 0);
+      found(guard(fixture({ '.github/workflows/ci.yml': named('    if: false\n') })), 'name-defined, if false');
+      found(guard(fixture({ '.github/workflows/ci.yml': named(`    if: ${COND}\n    continue-on-error: true\n`) })), 'name-defined, continue-on-error');
+    });
+    it('a job of a required check that calls a reusable workflow is a finding', () => {
+      found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n    uses: ./.github/workflows/other.yml\n`) })), 'db uses');
+    });
+    it('`continue-on-error` on a job that is not a required check, and an `if:` on one, are not findings', () => {
+      assert.equal(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('bin')}`, `${jobStart('bin')}    continue-on-error: true\n`) })).status, 0);
+    });
+    it('a table of 2 columns fixes no `if:` and no `needs:`, but still refuses `continue-on-error`; a row of 3 columns or a bad needs column is not read', () => {
+      const two = 'gate\t.github/workflows/pr-gate.yml\nsecrets\t.github/workflows/ci.yml\nchecks\t.github/workflows/ci.yml\ndb\t.github/workflows/ci.yml\n';
+      const dir = mkdtempSync(path.join(ROOT, 't'));
+      const table = (text) => { const f = path.join(dir, `c${counter++}.tsv`); writeFileSync(f, text); return f; };
+      const skipped = fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n    if: ${COND}\n`, `${jobStart('db')}    needs: plan\n    if: false\n`) });
+      assert.equal(guard(skipped, { contexts: table(two) }).status, 0);
+      found(guard(skipped), 'the real table, 4 columns');
+      found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}`, `${jobStart('db')}    continue-on-error: true\n`) }), { contexts: table(two) }), '2 columns, continue-on-error');
+      found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}`, `${jobStart('db')}    uses: ./.github/workflows/other.yml\n`) }), { contexts: table(two) }), '2 columns, uses');
+      couldNot(guard(fixture(), { contexts: table('gate\t.github/workflows/pr-gate.yml\t-\n') }), '3 columns');
+      couldNot(guard(fixture(), { contexts: table('gate\t.github/workflows/pr-gate.yml\t-\tbad id\n') }), 'a needs column with a space');
+      couldNot(guard(fixture(), { contexts: table('gate\t.github/workflows/pr-gate.yml\t-\t\n') }), 'an empty column');
+    });
+    it('a table widened or loosened only in the head does not help: the table is the base\'s', () => {
+      const loosened = readFileSync(CONTEXTS, 'utf8').replace(/^(db\t\.github\/workflows\/ci\.yml)\t.*$/m, '$1');
+      found(guard(fixture({ 'scripts/required-contexts.tsv': loosened, '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n    if: ${COND}\n`, `${jobStart('db')}    needs: plan\n    if: false\n`) })), 'table loosened in the head');
+    });
+    it('a line break other than LF in a comment, which a YAML 1.1 reader (PyYAML, go-yaml, YamlDotNet) reads as the end of the comment, is a finding (the key after it is code for them)', () => {
+      for (const ch of ['\u2028', '\u2029', '\u0085', '\ufeff', '\u000b', '\u0001', '\u00a0', '\u3000', '\u2003', '\u1680', '\u202f', '\u0080', '\ufffe', '\u65e5']) {
+        found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n    # note${ch}    continue-on-error: true\n`) })), `ci.yml ${ch.codePointAt(0)}`);
+        found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    # note${ch}    if: false\n`) })), `pr-gate.yml ${ch.codePointAt(0)}`);
+      }
+    });
+    it('a character that is not printable ASCII in a workflow that owns no required check (a comment in Japanese) is read as before: only the files of the required checks are held to the closed list', () => {
+      const note = '# \u65e5\u672c\u8a9e\u306e\u30b3\u30e1\u30f3\u30c8\n';
+      const extra = `${note}${WORKFLOW('pull_request', JOB('lint', null))}`;
+      const r = guard(fixture({ '.github/workflows/extra.yml': extra }));
+      assert.equal(r.status, 0, r.out);
+      const tag = guard(fixture({ '.github/workflows/tag.yml': `${note}${real('tag.yml')}` }));
+      assert.equal(tag.status, 0, tag.out);
+      found(guard(fixture({ '.github/workflows/ci.yml': `${note}${ci}` })), 'the same comment in ci.yml, which owns required checks');
+    });
+    it('the other forms that only the files of the required checks are held to (a job `if:` or `needs:` over lines, a flow entry with a `#` or a quote, a Japanese `name:`) are read as before in a workflow that owns none, and are findings in a file that owns one', () => {
+      const forms = {
+        'an if of a block scalar': '    if: >-\n      github.event_name == \'push\'\n',
+        'an if that continues on the next line': '    if: github.event_name\n      == \'push\'\n',
+        'needs as a flow list over lines': '    needs: [a,\n      b]\n',
+      };
+      for (const [what, form] of Object.entries(forms)) {
+        const job = `  lint:\n    runs-on: ubuntu-latest\n${form}    steps:\n      - run: echo ok\n`;
+        const r = guard(fixture({ '.github/workflows/extra.yml': WORKFLOW('pull_request', `${JOB('a', null)}${JOB('b', null)}${job}`) }));
+        assert.equal(r.status, 0, `${what} in a file that owns none: ${r.out}`);
+        // the job `gate` of pr-gate.yml has no `if:` and no `needs:`, so the form is the only reason for the finding
+        const g = guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}${form}`) }));
+        found(g, `${what} in pr-gate.yml`);
+        assert.ok(/does not read/.test(g.out), `${what} in pr-gate.yml: ${g.out}`);
+      }
+      for (const entry of ['a#b', "a'b"]) {
+        const flowOn = (path, wf) => ({ [path]: wf });
+        const extra = `name: extra\non: {push: {branches: [${entry}]}}\npermissions:\n  contents: read\njobs:\n${JOB('lint', null)}`;
+        const r = guard(fixture(flowOn('.github/workflows/extra.yml', extra)));
+        assert.equal(r.status, 0, `${entry}: ${r.out}`);
+        const g = guard(fixture(flowOn('.github/workflows/pr-gate.yml', gateWf.replace(/^on:.*(?:\n(?: .*|))*?(?=^[a-z])/m, `on: {push: {branches: [${entry}]}}\n`))));
+        found(g, `a flow entry ${entry} in pr-gate.yml`);
+        assert.ok(/does not read/.test(g.out), `a flow entry ${entry} in pr-gate.yml: ${g.out}`);
+      }
+      const named = guard(fixture({ '.github/workflows/extra.yml': WORKFLOW('pull_request', JOB('lint', '\u65e5\u672c\u8a9e')).replace('name: extra', 'name: \u65e5\u672c\u8a9e') }));
+      assert.equal(named.status, 0, named.out);
+    });
+    it('the reader reads a text as it was read before the check of the jobs unless it is asked for the closed list', () => {
+      const text = `# \u65e5\u672c\u8a9e\n${WORKFLOW('push', JOB('a', null))}`;
+      assert.deepEqual(readWorkflow(text).events, ['push']);
+      assert.throws(() => readWorkflow(text, { strictList: true }), /./);
+    });
+    it('a value that does not end on its line, in the file of a required check, is a finding (a key after it is read as text by this reader and as code by a YAML reader)', () => {
+      const hide = (extra) => edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${extra}`);
+      found(guard(fixture({ '.github/workflows/ci.yml': hide('    env:\n      A: "\n') })), 'an open quote');
+      found(guard(fixture({ '.github/workflows/ci.yml': hide('    env: {A: 1\n      , B: 2}\n') })), 'a flow map over lines');
+      found(guard(fixture({ '.github/workflows/ci.yml': hide('    env:\n      foo: |\n        text\n') })), 'a block scalar that is not a run');
+      found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    env:\n      A: '\n`) })), 'an open quote in pr-gate.yml');
+    });
+    it('a line of a file of a required check that this reader and a YAML reader would read differently is a finding, whatever the way to open the quote (a closed list of forms that are read, not a list of ways out)', () => {
+      const forms = ['    env: {A: a"b, B: "c}\n', '    env:\n      A: &x "\n', '    env:\n      A: !!str "\n', '    steps:\n      - a:b: "\n', '    steps:\n      - ? "\n', '    steps:\n      - "a\\"b": "\n', '    os: [a"b, "c]\n', "    os: [it's, 'c]\n", '    env:\n      A: "x" y\n', '    os: [#]\n', '    os: [a,#]\n', '    os: {Z: [a,#]}\n'];
+      for (const form of forms) {
+        const r = guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${form}`) }));
+        found(r, `ci.yml ${form}`);
+        assert.ok(/does not read/.test(r.out), `ci.yml ${form}: ${r.out}`);
+        const g = guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}${form}`) }));
+        found(g, `pr-gate.yml ${form}`);
+        assert.ok(/does not read/.test(g.out), `pr-gate.yml ${form}: ${g.out}`);
+      }
+      for (const where of ['defaults:\n  run: |\n    x\n', 'run: |\n  x\n']) {
+        const t = guard(fixture({ '.github/workflows/ci.yml': `${ci}${where}` }));
+        found(t, `a block scalar of run outside a step: ${where}`);
+      }
+      const top = guard(fixture({ '.github/workflows/ci.yml': `${ci}run: |\n  x\n` }));
+      found(top, 'a top-level run');
+      assert.ok(/does not read/.test(top.out), top.out);
+      for (const ok of ['    env:\n      A: "x" # c\n', "    env:\n      A: 'it''s'\n", '    env:\n      A: it\'s fine\n', '    os: [a, "b", \'c\']\n']) assert.equal(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${ok}`) })).status, 0, ok);
+    });
+    it('a document that starts on the line of its `---` marker (a flow map that the reader would drop) is a finding; a bare `---` or one with a comment is read', () => {
+      const hidden = `--- {jobs: {db: {if: false}}, env: {A: "\n${edit(ci, 'on:', 'on:')}\n# "}}\n`;
+      found(guard(fixture({ '.github/workflows/ci.yml': hidden })), '--- with a flow map');
+      found(guard(fixture({ '.github/workflows/extra.yml': `--- {on: {pull_request_target: {}}}\n${WORKFLOW('push', JOB('extra'))}` })), '--- in a new file');
+      assert.equal(guard(fixture({ '.github/workflows/ci.yml': `---\n${ci}` })).status, 0);
+      assert.equal(guard(fixture({ '.github/workflows/ci.yml': `--- # a comment\n${ci}` })).status, 0);
+      assert.throws(() => readWorkflow(`--- {a: 1}\nname: t\non: push\njobs:\n  a:\n    steps: []\n`), /./);
+    });
+    it('the reader gives the `if`, the `needs` and `continue-on-error` of a job, and refuses the forms it cannot read', () => {
+      const w = readWorkflow(wf(' push', '  a:\n    if: x == "y" || z\n    needs:\n      - c\n      - b\n    continue-on-error: false\n    steps:\n      - run: x\n  b:\n    needs: [a]\n    steps:\n      - run: x\n  c:\n    needs: a\n    steps:\n      - run: x\n'), { strictList: true });
+      assert.deepEqual(w.jobs.map((j) => [j.id, j.condition, j.needs, j.continueOnError]), [['a', 'x == "y" || z', ['b', 'c'], true], ['b', null, ['a'], false], ['c', null, ['a'], false]]);
+      for (const job of ['    if:\n    steps: []\n', '    if: a\n    if: b\n    steps: []\n', '    needs: [a, [b]]\n    steps: []\n', '    needs:\n    steps: []\n', '    needs: ${{ x }}\n    steps: []\n', '    needs: a\n    needs: b\n    steps: []\n', '    If: x\n    steps: []\n', '    Needs: a\n    steps: []\n']) {
+        assert.throws(() => readWorkflow(wf(' push', `  a:\n${job}`), { strictList: true }), /./, job);
+      }
+    });
+  });
+
   describe('workflows on a privileged event', () => {
     const forms = {
       'a string': 'pull_request_target',

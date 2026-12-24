@@ -24,6 +24,8 @@ describe("arch check-workflows: a job or a step with the key is named", () => {
     "first.yml": wf("", `      - ${KEY}: true\n        run: echo\n`),
     "ext.yaml": wf(`    ${KEY}: true\n`, ""),
     "sub/deep.yml": wf(`    ${KEY}: true\n`, ""),
+    "middle-job.yml": jobs(["a", "b", "c"].map((j) => `  ${j}:\n    runs-on: x\n${j === "b" ? `    ${KEY}: true\n` : ""}`).join("")),
+    "middle-step.yml": jobs(`  a:\n    steps:\n${["x", "y", "z"].map((s) => `      - run: ${s}\n${s === "y" ? `        ${KEY}: true\n` : ""}`).join("")}`),
   };
   it("names each file once, whatever the value, the extension or the folder", () => {
     const files = Object.fromEntries(Object.entries({ ...named, "ok.yml": CLEAN }).map(([k, v]) => [DIR + k, v]));
@@ -99,6 +101,8 @@ describe("arch check-workflows: a file that is not read to the end is named as u
     "sequence indented too far": inJob("    needs:\n      - x\n        - y\n"),
     "merge of a scalar": inJob("    <<: x\n"),
     "a directive": `%YAML 1.2\n${CLEAN}`,
+    "job that is no mapping": jobs("  a: x\n"),
+    "step that is no mapping": jobs("  a:\n    steps:\n      - x\n"),
     "steps a mapping": jobs("  a:\n    steps:\n      run: x\n"),
     "no jobs": "on: push\n",
     "empty file": "",

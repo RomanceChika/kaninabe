@@ -54,7 +54,7 @@ decisions: [ADR-0026]
 | `plan/` | 日付の表(日付を書いてよい唯一の file)と、stage を終える前に `dev` で成り立つべきことの一覧 | `dates.json`、`stage-exit.json` | [出典: ARCH-0002、`tools/shared/src/schemas.ts`、DECIDED (v3 design, Stage 0 の計画の節 5)] [検査: tools/gate/src/stage-exit/__tests__/plan-list.test.ts] [未検査: known-gaps] |
 | `records/` | PR ごとの review の記録 | 当該 PR の記録 | [出典: ARCH-0002、`basis-paths.tsv`] [未検査: known-gaps] |
 | `tests/` | 文書・script・関門のつなぎの test | 許された directory だけ | [出典: ARCH-0002、`tools/shared/src/path-class.ts`] [未検査: known-gaps] |
-| `templates/` | 製品に写す workflow の雛形 | 凍結 | [出典: `basis-paths.tsv`] [未検査: known-gaps] |
+| `templates/` | 製品に写す workflow の雛形 | `workflows/ci.product.yml` の 1 file だけ(`workflows/pr-gate.product.yml` などそれ以外は凍結のまま) | [出典: `basis-paths.tsv`、NEW DECISION(product の CI の雛形だけを足し、保つため)] [検査: tools/gate/src/__tests__/freeze.test.ts] [検査: tools/shared/src/__tests__/path-class.test.ts] [未検査: known-gaps] |
 | `supabase/` | デモの migration と設定 | 凍結 | [出典: `product.md`、`README.md`] [未検査: known-gaps] |
 | `.github/` | workflow と PR の雛形 | 木全体 | [出典: `basis-paths.tsv`] [未検査: known-gaps] |
 | `.claude/` | 仕様を書く手順の移しが済むまでの補助 | `skills/` だけ。settings・hook・command・agent などそれ以外は凍結 | [出典: `AGENTS.md`「スキル」、NEW DECISION(skill を playbook への pointer に縮めるため。PRIN-0012: 手順の正は playbook にあり、skill は playbook を指すだけにする)] [検査: tools/gate/src/__tests__/freeze.test.ts] [検査: tools/shared/src/__tests__/path-class.test.ts] [未検査: known-gaps] |

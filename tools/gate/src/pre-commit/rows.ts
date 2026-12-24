@@ -66,5 +66,6 @@ export const NONE: readonly string[] = [
   "labs/**", "samples/**", "plan/**", // data: no static check reads them today
   "basis-paths.tsv", "vitest.config.mts", // judged by tests that run code: the local pass and CI
   "bindings.yaml", // read by the row `documents`, which runs always, and by the gate
+  "templates/workflows/ci.product.yml", // a template that a product copies: no check of this tree reads it (the file is added by ST-28b-1)
   ".gitignore", // read by the row `documents`, which runs always: the slot-ledger test asks git what is ignored
 ];

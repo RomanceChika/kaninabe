@@ -72,6 +72,9 @@ const GAPS = "docs/known-gaps/";
 /** The skills may be reduced to pointers to the playbooks (ST-75); the prefix keeps the bare folder and `.claude/skillsx/` frozen, like the glob `.claude/skills/**`. */
 const SKILLS = ".claude/skills/";
 
+/** The product CI template (ST-127): the one path of `templates/` that may change; the other templates (the pr-gate template included), a like name and a nested path stay frozen. */
+const PRODUCT_CI_TEMPLATE = "templates/workflows/ci.product.yml";
+
 const isGapFile = (path: string): boolean => path.startsWith(GAPS) && path.endsWith(".md") && !path.slice(GAPS.length).includes("/");
 
 const isStopper = (path: string, table: PathTable): boolean =>
@@ -80,6 +83,7 @@ const isStopper = (path: string, table: PathTable): boolean =>
   path.startsWith(SKILLS) ||
   path.startsWith(INTAKE) ||
   isGapFile(path) ||
+  path === PRODUCT_CI_TEMPLATE ||
   path === "architecture.json" ||
   table.allowRootFiles.includes(path) ||
   GATE_DIRS.some((dir) => under(path, dir)) ||

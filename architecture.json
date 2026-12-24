@@ -662,7 +662,8 @@
         "docs/known-gaps.md",
         "docs/known-gaps/*.md",
         "docs/intake/**",
-        ".claude/skills/**"
+        ".claude/skills/**",
+        "templates/workflows/ci.product.yml"
       ],
       "allowRootFiles": [
         "package.json",
@@ -682,7 +683,7 @@
         "legacy/**",
         "framework/**"
       ],
-      "note": "the files that the job gate runs, that pin it, and that the push hook runs are maintained with v3: the tests and tables of the gates, the hooks, AGENTS.md and the list of known gaps are on the list for that reason; so are the document tests of the rule documents (the playbook ledger, the hierarchy of the rule documents) and the tool's pointer file CLAUDE.md, which the rule documents are maintained with; the rest of scripts/ and of tests/ stays frozen; docs/intake/ (the raw sources of rules, outside the hierarchy of docs/rules, never a norm) is on the list so that the sources can be received and sorted; the skills under .claude/skills/ are on the list so that they can be reduced to pointers to the playbooks (PRIN-0012), while the rest of .claude/ stays frozen"
+      "note": "the files that the job gate runs, that pin it, and that the push hook runs are maintained with v3: the tests and tables of the gates, the hooks, AGENTS.md and the list of known gaps are on the list for that reason; so are the document tests of the rule documents (the playbook ledger, the hierarchy of the rule documents) and the tool's pointer file CLAUDE.md, which the rule documents are maintained with; the rest of scripts/ and of tests/ stays frozen; docs/intake/ (the raw sources of rules, outside the hierarchy of docs/rules, never a norm) is on the list so that the sources can be received and sorted; the skills under .claude/skills/ are on the list so that they can be reduced to pointers to the playbooks (PRIN-0012), while the rest of .claude/ stays frozen; templates/workflows/ci.product.yml, the one file of the product CI template, is on the list so that it can be added and kept, while the rest of templates/ (the pr-gate template included) stays frozen"
     },
     "dated": {
       "rule": "R47: rows that switch a gate on from a stage (written by that stage's wiring PR). Due dates, stop dates and limits are not here: they live in plan/dates.json (R80, S0-2c)",

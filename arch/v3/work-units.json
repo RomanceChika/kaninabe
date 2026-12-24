@@ -52,7 +52,7 @@
 {"id":"ST-16","release":"3.0","stage":0,"kind":"stopper","place":"tools/metrics","code":0,"tests":0,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"S0-2d"},
 {"id":"S0-4a","release":"3.0","stage":0,"kind":"stopper","place":"tools/fixtures","code":0,"tests":470,"carried":0,"docs":0,"deps":["S0-1a","S0-1b-B"],"sizeClass":"normal"},
 {"id":"ST-28a","release":"3.0","stage":0,"kind":"stopper","place":"tools/product-ci","code":283,"tests":762,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
-{"id":"S0-4b2","release":"3.0","stage":0,"kind":"stopper","place":"tools/dist-check","code":345,"tests":848,"carried":0,"docs":12,"deps":["S0-1a"],"sizeClass":"normal"},
+{"id":"S0-4b2","release":"3.0","stage":0,"kind":"stopper","place":"tools/dist-check","code":345,"tests":870,"carried":0,"docs":12,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"ST-27","release":"3.0","stage":0,"kind":"stopper","place":"tools/quiet","code":220,"tests":260,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"ST-28","release":"3.0","stage":0,"kind":"stopper","place":"tools/product-ci","code":250,"tests":350,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"S0-P","release":"3.0","stage":0,"kind":"product","place":"the product (CI)","code":100,"tests":80,"carried":0,"docs":0,"deps":["ST-28"],"sizeClass":"normal"},

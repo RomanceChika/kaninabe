@@ -57,7 +57,9 @@ export const PACKAGE = JSON.stringify({ bin: { kaninabe: "bin/kaninabe.mjs" } })
 /** Runs `main` over files that are kept in memory (the rows above, the real book and module tree, and a package whose bin is `bin/kaninabe.mjs`) and over routes that answer as the scenario says. */
 export const check = (scenario: Scenario, argv: readonly string[] = ["r.json", "m.json", "book.md", "1", "tree"]): Report => {
   const files: Record<string, string> = { "r.json": routesFile, "m.json": modulesFile, "book.md": book, "tree/package.json": PACKAGE, ...scenario.files };
-  const report = { out: "", err: "", started: [] as string[], looked: [] as string[] };
+  const started: string[] = [];
+  const looked: string[] = [];
+  const report = { out: "", err: "", started, looked };
   const code = main(argv, {
     read: (file) => {
       const text = files[file];

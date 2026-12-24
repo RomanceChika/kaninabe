@@ -228,3 +228,14 @@ describe("the book cannot be read", () => {
     expect(report.err).toContain(says);
   });
 });
+
+describe("something that is not an Error is thrown", () => {
+  it("exits 2 and names it, because it is not a finding", () => {
+    const report = check({
+      inspect: () => {
+        throw "not an Error";
+      },
+    });
+    expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: not an Error\n", started: [] });
+  });
+});

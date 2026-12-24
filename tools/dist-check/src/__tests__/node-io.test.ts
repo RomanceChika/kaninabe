@@ -3,13 +3,23 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { main } from "../main.ts";
+import type { Outcome } from "../main.ts";
 import { nodeIo, runRoute } from "../node-io.ts";
 import { Stop } from "../stop.ts";
 import { fixture, fixtureFile, root } from "./support.ts";
 
 /** The arguments of the program for a tree, with the rows and the book of the fixture `pkg-ok` and the real module tree. */
 const argsOf = (tree: string): string[] => [fixtureFile("pkg-ok", "routes.json"), root("arch/v3/module-tree.json"), fixtureFile("pkg-ok", "book.md"), "1", tree];
+
+const stateSchema = z.object({ env: z.record(z.string(), z.string()), cwd: z.string(), home: z.boolean(), tmp: z.boolean() });
+
+/** What a route that ended wrote to its standard error. */
+const stderrOf = (outcome: Outcome): string => {
+  if (outcome.kind !== "done") throw new Error("the route was expected to end");
+  return outcome.stderr;
+};
 
 const folders: string[] = [];
 afterEach(() => {
@@ -102,7 +112,7 @@ describe("what a route may do", () => {
   it("starts the route with the copy of the tree as its working folder, and removes the copy when the route is over", () => {
     expect(route("cwd")).toMatchObject({ kind: "done", code: 0 });
     const outcome = route("where");
-    const copy = (outcome as { stderr: string }).stderr.trim();
+    const copy = stderrOf(outcome).trim();
     expect(copy).not.toBe("");
     expect(copy).not.toBe(outcome.tree);
     expect(existsSync(copy)).toBe(false);
@@ -144,7 +154,7 @@ describe("what a route may do", () => {
       if (saved === undefined) delete process.env["PATH"];
       else process.env["PATH"] = saved;
     }
-    const state = JSON.parse((outcome as { stderr: string }).stderr) as { env: Record<string, string>; cwd: string; home: boolean; tmp: boolean };
+    const state = stateSchema.parse(JSON.parse(stderrOf(outcome)));
     const holder = path.dirname(state.cwd);
     expect(state.env).toEqual({ PATH: path.dirname(process.execPath), HOME: path.join(holder, "home"), TMPDIR: path.join(holder, "tmp") });
     expect(Object.values(state.env).filter((value) => value.includes(root("")))).toEqual([]);
@@ -226,8 +236,8 @@ describe("a link of the tree that points out of it gives no verdict", () => {
     } catch (error) {
       thrown = error;
     }
-    expect(thrown).toBeInstanceOf(Stop);
-    expect((thrown as Stop).message).toBe(`the tree has a link that does not point to a file of the tree, so the routes cannot be held to it: ${named}`);
+    if (!(thrown instanceof Stop)) throw new Error("the route was expected to stop with a Stop");
+    expect(thrown.message).toBe(`the tree has a link that does not point to a file of the tree, so the routes cannot be held to it: ${named}`);
     expect(readFileSync(secret, "utf8")).toBe(before);
   });
 

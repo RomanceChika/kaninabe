@@ -31,11 +31,9 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["with two rows", edit("| a | b |\n", "| a | b |\n| c | d |\n")],
     ["with a table of three columns", edit(table, "| state | expected | note |\n|---|---|---|\n| a | b | c |\n")],
     ["with empty cells in a row", edit("| a | b |", "|  ||")],
-    ["with an escaped bar in a cell", edit(table, "| state \\| input | expected |\n|---|---|\n| a \\| x | b |\n")],
     ["with colons on both sides and spaces in the separator row", edit("|---|---|\n| a |", "| :---: |  :-:  |\n| a |")],
     ["with tabs around the cells of the separator row", edit("|---|---|\n| a |", "|\t---\t|\t:-:\t|\n| a |")],
     ["with one hyphen in each cell of the separator row", edit("|---|---|\n| a |", "| - | - |\n| a |")],
-    ["with a bar after two backslashes in a cell", edit(table, "| state | expected |\n|---|---|\n| a \\\\| x | b |\n")],
   ])("accepts a light brief %s", (_name, value) => expect(rules(value)).toEqual([]));
 
   it.each([
@@ -120,17 +118,12 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["a separator row that does not end with a bar", "| state | expected |\n|---|---\n| a | b |\n", 28],
     ["a row that does not end with a bar", "| state | expected |\n|---|---|\n| a | b\n", 29],
     ["one column only", "| state |\n|---|\n| a |\n"],
-    ["a row that ends with an escaped bar", "| state | expected |\n|---|---|\n| a | b \\|\n", 29],
     ["a separator cell with two colons before its hyphens", "| state | expected |\n|::--|---|\n| a | b |\n", 28],
     ["a separator cell with U+00A0 outside its hyphens", "| state | expected |\n|---\u00a0|---|\n| a | b |\n", 28],
     ["a second row of one column", "| state | expected |\n|---|---|\n| a | b |\n| c |\n", 30],
     ["a second row that does not end with a bar", "| state | expected |\n|---|---|\n| a | b |\n| c | d\n", 30],
-    // The row is `| a | b | c \|`: not closed, and it looks like two columns when `\|` is left out of the count.
-    ["a row that ends with an escaped bar and counts as two columns", "| state | expected |\n|---|---|\n| a | b | c \\|\n", 29],
-    // The row is `| a | b | c \\|`: a bar after two backslashes does not close the row either.
-    ["a row that ends with a bar after two backslashes", "| state | expected |\n|---|---|\n| a | b | c \\\\|\n", 29],
-    // The header is `| state | expected | x \|`.
-    ["a header that ends with an escaped bar", "| state | expected | x \\|\n|---|---|\n| a | b |\n", 27],
+    // In the source `\\|` is one backslash and a bar: the row is `| a \| b | c |`. The bar separates, so the row has three columns.
+    ["a row with a backslash before a bar in a cell", "| state | expected |\n|---|---|\n| a \\| b | c |\n", 29],
     ["a middle row of one column among three rows", "| state | expected |\n|---|---|\n| a | b |\n| c |\n| e | f |\n", 30],
   ])("rejects a table with %s as a conditions finding", (_name, body, line) => {
     const value = edit(table, body);

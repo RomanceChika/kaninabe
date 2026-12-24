@@ -1,13 +1,13 @@
 /** The part of YAML that a GitHub workflow file is written in. Anything outside it throws, so a caller can say "not read". */
 export type Node = string | Node[] | Map<string, Node>;
 interface Row { indent: number; text: string }
-interface Ctx { rows: Row[]; at: number; anchors: Map<string, Node> }
+interface Ctx { rows: Row[]; at: number }
 const COMMENT = /^\s*(#.*)?$/;
-const BLOCK = /^[|>](?:[+-][1-9]?|[1-9][+-]?)?$/;
+const BLOCK = /^[|>][+-]?$/;
 /** What the check reads, and nothing else: a plain value and a flow item start with VALUE_START, a key with KEY_START (or a quote). */
 const ALLOWED = /^[\x20-\x7E\n]*$/;
 const VALUE_START = /^[A-Za-z0-9_./$]/;
-const KEY_START = /^(?:[A-Za-z0-9_]|<<)/;
+const KEY_START = /^[A-Za-z0-9_]/;
 const BAD_PLAIN = /:(\s|$)/;
 const ITEM = /\s*(?:('(?:[^']|'')*'|"(?:[^"\\]|\\.)*")|([A-Za-z0-9_./$](?:[^,[\]{}:#?!&*]*[^\s,[\]{}:#?!&*])?))\s*(?:,\s*|(?=\]))/y;
 const QUOTED_VALUE = /^(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")\s*(#.*)?$/;
@@ -36,19 +36,13 @@ const quoted = (s: string, from: number): [string, number] => {
 
 const mapOf = (entries: [string, Node][]): Map<string, Node> => {
   const map = new Map<string, Node>();
-  for (const [k, v] of entries.filter(([k]) => k !== "<<")) {
+  for (const [k, v] of entries) {
+    if (k === "<<") fail("a merge key");
     if (map.has(k)) fail(`duplicate key ${JSON.stringify(k)}`);
     map.set(k, v);
   }
-  for (const [, v] of entries.filter(([k]) => k === "<<")) {
-    for (const from of Array.isArray(v) ? v : [v]) {
-      if (!(from instanceof Map)) fail("a merge key needs mappings");
-      for (const [k, w] of from as Map<string, Node>) if (!map.has(k)) map.set(k, w);
-    }
-  }
   return map;
 };
-const aliasOf = (c: Ctx, name: string): Node => c.anchors.get(name) ?? fail(`unknown alias ${name}`);
 const flowSeq = (s: string): Node[] => {
   const items: Node[] = [];
   for (let at = 1; !isEnd(s, at); at = ITEM.lastIndex) {
@@ -90,21 +84,13 @@ const nested = (c: Ctx, owner: number, dashFloor: number): Node => {
 const bare = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => {
   const text = decomment(rest);
   if (text === "") return nested(c, owner, dashFloor);
-  const alias = /^\*(\S+)$/.exec(text);
-  if (alias) return aliasOf(c, alias[1] as string);
   if (BLOCK.test(text)) return blockScalar(c, owner);
   if (/^\{\s*\}\s*(#.*)?$/.test(rest)) return new Map();
   if (rest.startsWith("[")) return flowSeq(rest);
   if (QUOTED_VALUE.test(rest)) return quoted(rest, 0)[0];
   return BAD_PLAIN.test(text) || !VALUE_START.test(text) ? fail(`a plain scalar that is not read: ${text}`) : text;
 };
-const valueOf = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => {
-  const trimmed = rest.trim();
-  const anchor = /^&(\S+)(?:\s+|$)/.exec(trimmed);
-  const node = bare(c, anchor ? trimmed.slice(anchor[0].length) : trimmed, owner, dashFloor);
-  if (anchor) c.anchors.set(anchor[1] as string, node);
-  return node;
-};
+const valueOf = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => bare(c, rest.trim(), owner, dashFloor);
 const parseMap = (c: Ctx, indent: number): Node => {
   const entries: [string, Node][] = [];
   for (let r = peek(c); r !== undefined && r.indent >= indent; r = peek(c)) {
@@ -146,8 +132,9 @@ export const parseYaml = (text: string): Node => {
     return { indent: line.length - text.length, text: text.trimEnd() };
   });
   if (rows.some((r) => r.indent === 0 && r.text === "...")) fail("a document end marker");
-  const c: Ctx = { rows, at: 0, anchors: new Map() };
-  if (peek(c)?.text === "---") c.at++;
+  const c: Ctx = { rows, at: 0 };
+  const first = peek(c);
+  if (first?.text === "---" && first.indent === 0) c.at++;
   const node = peek(c) === undefined ? "" : block(c, -1);
   return peek(c) === undefined ? node : fail("text after the document");
 };

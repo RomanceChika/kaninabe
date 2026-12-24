@@ -124,10 +124,12 @@ const runWorkUnits = (io: Io): number => {
   return findings.length === 0 ? 0 : 1;
 };
 
+const escaped = (path: string): string => path.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
 /** `arch check-workflows`: a line per tracked workflow file that has the key `continue-on-error` in a job or a step, or that is not read to the end. Exit 2 when no workflow file is tracked. */
 const runCheckWorkflows = (io: Io): number => {
   const { files, findings } = judgeWorkflows(io.tracked(), (path) => io.read(path));
-  for (const f of findings) io.out(`${f.rule} ${f.path}: ${f.message}`);
+  for (const f of findings) io.out(`${f.rule} ${escaped(f.path)}: ${f.message}`);
   io.out(`arch check-workflows: ${findings.length} finding(s) in ${files} file(s)`);
   return files === 0 ? 2 : Number(findings.length > 0);
 };

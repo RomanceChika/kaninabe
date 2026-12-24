@@ -4,7 +4,7 @@ import type { Node } from "./yaml-subset.ts";
 export interface WorkflowFinding { readonly rule: "workflow-continue-on-error" | "workflow-unreadable"; readonly path: string; readonly message: string }
 
 const KEY = "continue-on-error";
-const WORKFLOW = /^\.github\/workflows\/.+\.ya?ml$/;
+const isWorkflow = (p: string): boolean => p.startsWith(".github/workflows/") && (p.endsWith(".yml") || p.endsWith(".yaml"));
 
 const mapOf = (node: Node | undefined, what: string): Map<string, Node> => {
   if (!(node instanceof Map)) throw new Error(`${what} is not a mapping`);
@@ -31,6 +31,6 @@ const judgeOne = (path: string, text: string | undefined): WorkflowFinding[] => 
 
 /** The workflow files among the tracked paths, and the findings on them. */
 export const judgeWorkflows = (tracked: readonly string[], read: (path: string) => string | undefined): { files: number; findings: WorkflowFinding[] } => {
-  const files = tracked.filter((p) => WORKFLOW.test(p));
+  const files = tracked.filter(isWorkflow);
   return { files: files.length, findings: files.flatMap((p) => judgeOne(p, read(p))) };
 };

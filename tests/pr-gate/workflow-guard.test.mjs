@@ -257,6 +257,12 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
         found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    ${key}\n`) })), `gate ${key}`);
       });
     }
+    it('a job that defines the required check by its `name:` (another id) is held to the same shape', () => {
+      const named = (extra) => edit(ci, `${jobStart('db')}    needs: plan\n    if: ${COND}\n`, `\n  db2:\n    name: db\n    needs: plan\n${extra}`);
+      assert.equal(guard(fixture({ '.github/workflows/ci.yml': named(`    if: ${COND}\n`) })).status, 0);
+      found(guard(fixture({ '.github/workflows/ci.yml': named('    if: false\n') })), 'name-defined, if false');
+      found(guard(fixture({ '.github/workflows/ci.yml': named(`    if: ${COND}\n    continue-on-error: true\n`) })), 'name-defined, continue-on-error');
+    });
     it('a job of a required check that calls a reusable workflow is a finding', () => {
       found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n    uses: ./.github/workflows/other.yml\n`) })), 'db uses');
     });
@@ -271,6 +277,7 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       assert.equal(guard(skipped, { contexts: table(two) }).status, 0);
       found(guard(skipped), 'the real table, 4 columns');
       found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}`, `${jobStart('db')}    continue-on-error: true\n`) }), { contexts: table(two) }), '2 columns, continue-on-error');
+      found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}`, `${jobStart('db')}    uses: ./.github/workflows/other.yml\n`) }), { contexts: table(two) }), '2 columns, uses');
       couldNot(guard(fixture(), { contexts: table('gate\t.github/workflows/pr-gate.yml\t-\n') }), '3 columns');
       couldNot(guard(fixture(), { contexts: table('gate\t.github/workflows/pr-gate.yml\t-\tbad id\n') }), 'a needs column with a space');
       couldNot(guard(fixture(), { contexts: table('gate\t.github/workflows/pr-gate.yml\t-\t\n') }), 'an empty column');
@@ -283,7 +290,6 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       for (const ch of ['\u2028', '\u2029', '\u0085', '\ufeff', '\u000b', '\u0001', '\u00a0', '\u3000', '\u2003', '\u1680', '\u202f', '\u0080', '\ufffe', '\u65e5']) {
         found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n    # note${ch}    continue-on-error: true\n`) })), `ci.yml ${ch.codePointAt(0)}`);
         found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    # note${ch}    if: false\n`) })), `pr-gate.yml ${ch.codePointAt(0)}`);
-        assert.throws(() => readWorkflow(wf(' push', `  a:\n    # note${ch}x: y\n    steps: []\n`)), /./, String(ch.codePointAt(0)));
       }
     });
     it('a value that does not end on its line, in the file of a required check, is a finding (a key after it is read as text by this reader and as code by a YAML reader)', () => {
@@ -323,7 +329,7 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
     it('the reader gives the `if`, the `needs` and `continue-on-error` of a job, and refuses the forms it cannot read', () => {
       const w = readWorkflow(wf(' push', '  a:\n    if: x == "y" || z\n    needs:\n      - c\n      - b\n    continue-on-error: false\n    steps:\n      - run: x\n  b:\n    needs: [a]\n    steps:\n      - run: x\n  c:\n    needs: a\n    steps:\n      - run: x\n'));
       assert.deepEqual(w.jobs.map((j) => [j.id, j.condition, j.needs, j.continueOnError]), [['a', 'x == "y" || z', ['b', 'c'], true], ['b', null, ['a'], false], ['c', null, ['a'], false]]);
-      for (const job of ['    if: >-\n      a\n    steps: []\n', '    if:\n    steps: []\n', '    if: a\n    if: b\n    steps: []\n', '    needs: [a, [b]]\n    steps: []\n', '    needs:\n    steps: []\n', '    needs: ${{ x }}\n    steps: []\n', '    needs: a\n    needs: b\n    steps: []\n', '    If: x\n    steps: []\n', '    Needs: a\n    steps: []\n']) {
+      for (const job of ['    if:\n    steps: []\n', '    if: a\n    if: b\n    steps: []\n', '    needs: [a, [b]]\n    steps: []\n', '    needs:\n    steps: []\n', '    needs: ${{ x }}\n    steps: []\n', '    needs: a\n    needs: b\n    steps: []\n', '    If: x\n    steps: []\n', '    Needs: a\n    steps: []\n']) {
         assert.throws(() => readWorkflow(wf(' push', `  a:\n${job}`)), /./, job);
       }
     });

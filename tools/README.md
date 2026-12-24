@@ -48,6 +48,7 @@ When a tool starts:
 | `gate local-pass run <base>` | Runs the list of checks of the v3 tree once before a push and records the result. | `base`: the full id of the current commit of the base branch | hand |
 | `gate local-pass check <head> <git dir> <work tree>` | Judges whether the local pass and the review record of a head allow a push; the pre-push hook runs it. | `head`: the full id of the commit that is pushed<br>`git dir`: the absolute path of the git directory of the push<br>`work tree`: the absolute path of the work tree of the push | push, hand |
 | `gate dates` | Judges that plan/dates.json is accepted and that no other file of .github/**, the two design files and the tool sources holds a date. |  | hand |
+| `gate stage exit <list> <record>` | Judges that the record of a stage names every item of the exit list of that stage and no item that list does not have. | `list`: the JSON file of the exit list: the items of each stage, each with its name and the sentence that must be true on dev<br>`record`: the JSON file of the record: the stage it ends, the commit of dev it checked at and, for each item, where it checked | hand |
 | `gate pre-commit` | Runs the static checks that the staged paths select, on a work tree that is what is staged. |  | commit |
 | `gate commit-identity <commit>` | Judges the form, the identity and the message keys of one commit by the identity block of bindings.yaml at that commit; the commit-msg hook runs it. | `commit`: the full id of the commit | commit |
 

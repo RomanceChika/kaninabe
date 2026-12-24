@@ -51,7 +51,7 @@ decisions: [ADR-0026]
 | `bin/` | 製品の根を決める起動用の script | 凍結 | [出典: `interfaces.md` §21.4、`tools/README.md`] [検査: outside-table] [未検査: known-gaps] |
 | `arch/` | 木と interface と関門の入力 | `v3/` | [出典: ARCH-0002] [未検査: known-gaps] |
 | `docs/` | `rules/` に決まり、`handoffs/` に brief、`intake/` に決まりになる前の元ネタ(規範ではない)、`specs/` に根の `product.md` が宣言するデモの仕様 | `rules/`、`handoffs/`、`intake/`、`known-gaps.md`、`known-gaps/*.md` | [出典: ARCH-0002、`product.md`、NEW DECISION(元ネタを階層の外に置くため。PRIN-0011: 決まりを持つ層の外に、決まりでないものを置く)] [検査: tools/gate/src/__tests__/freeze.test.ts] [検査: tools/shared/src/__tests__/path-class.test.ts] [検査: tests/rule-hierarchy/intake.test.mjs] [未検査: known-gaps] |
-| `plan/` | 日付の表(日付を書いてよい唯一の file) | `dates.json` | [出典: ARCH-0002、`tools/shared/src/schemas.ts`] [未検査: known-gaps] |
+| `plan/` | 日付の表(日付を書いてよい唯一の file)と、stage を終える前に `dev` で成り立つべきことの一覧 | `dates.json`、`stage-exit.json` | [出典: ARCH-0002、`tools/shared/src/schemas.ts`、DECIDED (v3 design, Stage 0 の計画の節 5)] [検査: tools/gate/src/stage-exit/__tests__/plan-list.test.ts] [未検査: known-gaps] |
 | `records/` | PR ごとの review の記録 | 当該 PR の記録 | [出典: ARCH-0002、`basis-paths.tsv`] [未検査: known-gaps] |
 | `tests/` | 文書・script・関門のつなぎの test | 許された directory だけ | [出典: ARCH-0002、`tools/shared/src/path-class.ts`] [未検査: known-gaps] |
 | `templates/` | 製品に写す workflow の雛形 | 凍結 | [出典: `basis-paths.tsv`] [未検査: known-gaps] |

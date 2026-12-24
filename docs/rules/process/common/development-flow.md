@@ -61,7 +61,7 @@ branch は両方とも `dev`(開発の幹。default branch)と `main`(release)�
 4. **指摘を直す。** 2 人の指摘が出そろってから、[review-viewpoints.md](./standards/review-viewpoints.md) の「指摘の仕分け」に従って全部を仕分けし、**1 回の push** にまとめる。指摘 1 件ごとに push しない。
 5. **直した差分を再 review に出す。** 2 人とも収束する(「review」の節の定義)まで 4 と 5 を繰り返す。
 6. **記録を書いて ready にする。** ready の直前に、手元で `dev` の先頭と merge した木に対して検査を回しておく。review の記録(2 人が見た head の sha)を PR の本文に書いてから、ready for review にする。**ready は「review が済んだので proof を取る」という合図である。** proof が赤で push が要るなら、draft に戻し、直した差分だけを 2 人に見てもらってから ready にし直す。
-7. **merge する。** proof が出たら、間を置かずに「merge の条件」を 1 つの script(merge-check(この repository にはまだ無い。いまは [push-and-merge.md](./standards/push-and-merge.md) の「PR の review と merge」の段で確かめる))で確かめ、squash で merge する。確かめた head の sha を指定し、commit の題と本文には、pr-gate が検査した題と本文をそのまま渡す。product では、**draft でない PR は 1 度に 1 本だけ**にする。作業は並行に進むので、ready にする前にほかに draft でない PR が無いことを確かめ、あれば待つ。pr-gate も CI の最初の step も、自分より先に ready になった PR が開いていれば赤にして、重い段の前で終わる(2 本が同時に proof を取ると、先に入ったほうが後のほうの base を古くし、重い PR ほどいつまでも入らなくなる)。これは ready にしたあとで見つける仕組みであり、2 本目が ready になること自体は止めない。赤になった後の PR は、先の PR が merge されるか draft に戻っても自動では緑にならないので、いったん draft に戻し、先の PR が終わってから ready にし直す。ready にした PR は、merge するか draft に戻すまで手を離さない。ready のまま 1 時間動きの無い PR は、見つけた側が持ち主に知らせて draft に戻す。bot が自動で PR を開く設定(依存の自動更新など)は使わない(依存の更新は専用の PR で行う)。
+7. **merge する。** proof が出たら、間を置かずに「merge の条件」を 1 つの script(merge-check)で確かめ、squash で merge する(merge-check は、この repository にはまだ無い。いまは [push-and-merge.md](./standards/push-and-merge.md) の「PR の review と merge」の段と、下の「merge の条件」の 1 から 7 を人が確かめる)。確かめた head の sha を指定し、commit の題と本文には、pr-gate が検査した題と本文をそのまま渡す。product では、**draft でない PR は 1 度に 1 本だけ**にする。作業は並行に進むので、ready にする前にほかに draft でない PR が無いことを確かめ、あれば待つ。pr-gate も CI の最初の step も、自分より先に ready になった PR が開いていれば赤にして、重い段の前で終わる(2 本が同時に proof を取ると、先に入ったほうが後のほうの base を古くし、重い PR ほどいつまでも入らなくなる)。これは ready にしたあとで見つける仕組みであり、2 本目が ready になること自体は止めない。赤になった後の PR は、先の PR が merge されるか draft に戻っても自動では緑にならないので、いったん draft に戻し、先の PR が終わってから ready にし直す。ready にした PR は、merge するか draft に戻すまで手を離さない。ready のまま 1 時間動きの無い PR は、見つけた側が持ち主に知らせて draft に戻す。bot が自動で PR を開く設定(依存の自動更新など)は使わない(依存の更新は専用の PR で行う)。
 8. **merge の後。** framework では、`dev` に入った commit に対して CI(`light` + `db`)が回る。product では、branch-guard が、`dev` に入った commit の木が proof を取った木と同じであることを確かめる。どちらも、赤になったら新しい作業より先に直す。
 
 CI の起動は 2 種類のリポジトリで違う。framework は push のたびに全部回す(量に上限が無いので、早く知るほうを採る)。product は **ready にしたときにだけ**回す(review の往復のあいだの push には proof が要らない。記録が head を固定するので、proof は収束した head に 1 回取れば足りる)。
@@ -382,7 +382,7 @@ framework では種類で検査を減らさないので、この表は product �
 | 載っていない path | | `full` |
 
 - **表と、それを読む script は framework が持つ形にし、product は表の中身だけを 1 つの file に書く。** script は framework の test で確かめる。「表の file・workflow・script が変わったら `full`」は表の行ではなく script に直接書く(表を書き換えて自分を軽い種類にすることを防ぐ)。
-- **判定は base 側の表で行う。** PR では base の commit にある表を読む。差分は `git diff --no-renames --name-only`(rename を新しい path だけで分類しない。消された path も数える)で、base との merge-base から head までを取る。framework の CI は、この表をまだ読まない。
+- **判定は base 側の表で行う。** PR では base の commit にある表を読む。差分は `git diff --no-renames --name-only`(rename を新しい path だけで分類しない。消された path も数える)で、base との merge-base から head までを取る。この表は product のもので、framework の CI は読まない。
 - **回した段を最後に照合する。** CI の最後の step が「base 側の表が指した段」と「この run で実際に成功した段」を比べ、足りなければ赤にする。merge-check が見るのは、その head に対する**最新の** run のこの step である(同じ head の古い success や、step を飛ばした success を拾わない)。framework の CI には、この step も merge-check もまだ無い(`checks` の job は、決まった job の結果を集めるだけである)。
 - **基準と実装を混ぜない。** 表は、行ごとに「基準」か「実装」かの印を持つ。1 本の PR が両方に触れているときは、PR の本文に基準の commit の記録が要り、その commit のあとに基準の file が変わっていてはならない。照合は pr-gate が行う(「仕様・test・実装の関係」)。
 - **`.github/**` の変更は機械では守りきれない。** 扱いは「何から守るか」の節のとおりである。
@@ -465,11 +465,11 @@ framework では種類で検査を減らさないので、この表は product �
 
 ### merge の条件
 
-merge-check(framework が持つ 1 つの script。まだ無く、いまは [push-and-merge.md](./standards/push-and-merge.md) の「PR の review と merge」の段で人が確かめる)が、**merge する head の sha について**次を確かめる。1 つでも欠ければ merge しない。
+merge-check(framework が持つ 1 つの script。まだ無く、いまは [push-and-merge.md](./standards/push-and-merge.md) の「PR の review と merge」の段と、下の 1 から 7 を人が確かめる)が、**merge する head の sha について**次を確かめる。1 つでも欠ければ merge しない。
 
 1. base が `dev` である。
 2. その head に対する最新の pr-gate の run が success で、検査された題と本文の hash が、merge の直前に読み直した、保存されている題と本文の hash と一致する(末尾の署名の block を除くのは、この照合と同じ 1 回の読み直しから、message を作るときである。「review」の「本文の末尾に書き込みの service が足す署名」)。基準の commit の記録がある PR では、pr-gate が照合した 2 本の答えの comment の id と本文の hash が、いまの comment と一致する(「基準の commit の記録」。framework の PR には、この照合は無い)。
-3. その head に対する最新の CI の run が success で、最後の照合の step が「base 側の表が指した段がすべて成功した」と出している。run が無い・実行中・古い run しか無いのは合格ではない。
+3. その head に対する最新の CI の run が success で、最後の照合の step が「base 側の表が指した段がすべて成功した」と出している(framework では、この step がまだ無いので、run 全体が success であることだけを見る)。run が無い・実行中・古い run しか無いのは合格ではない。
 4. (product)その CI が検査した base の sha が、いまの `dev` の先頭と同じである。違えば ready にし直して proof を取り直す(head は変わらないので review の記録は有効なまま)。これは **merge の直前の照合と、merge の後の検出**の組であり、照合から squash が成立するまでのあいだに `dev` が動くことを機械で止めてはいない(「draft でない PR は 1 度に 1 本」がその窓を狭くしている)。厳密に防ぐこと、つまり base を固定して検査と取り込みを 1 つの操作に結び付けることは、merge-check の実装の受け入れ条件にする(できないと分かったら、known gaps に書く)。
 5. `## Review` の 2 つの sha が head と一致する(pr-gate が確かめる)。framework の PR では、代わりに、その pr-gate の run の `gate judge` が、待ちを言う行の無い緑である(「framework: review の記録の file」の「merge の条件(関門が見るもの)。」。draft の状態を受けた待ちの緑は、merge の合格ではない)。2 人が収束していて、Codex の指摘に答えの無いものが残っていない(決まり)。
 6. `dev` の直近の run(framework は CI、product は branch-guard)と、直近の proof の `full` が赤でない(赤を直す PR は「いつ回すか」の節の形に限って通す)。
@@ -498,6 +498,8 @@ merge-check は merge する側が回すので、回さずに merge すること
 ### 検証方法
 
 決まりごとに、何が守らせているかを書く。機械で守れないものは、決まりであることを明示する。
+
+この表の merge-check・branch-guard・最後の照合の step は、framework にはまだ無い(上の「merge の条件」のとおり、いまは人が確かめる)。product の workflow にあるものは、product の仕組みである。
 
 | 決まり | 守らせる仕組み | 種類 |
 |---|---|---|

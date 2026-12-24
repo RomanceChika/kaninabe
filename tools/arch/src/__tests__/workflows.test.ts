@@ -46,7 +46,6 @@ describe("arch check-workflows: other ways of writing the key", () => {
   const step = (line: string): string => wf("", line);
   const rows: Record<string, string> = {
     "a space before the colon": step(`        ${KEY} : true\n`),
-    "a tab after the colon": step(`        ${KEY}:\ttrue\n`),
     "extra spaces after the dash": step(`      -   ${KEY}: true\n          run: echo\n`),
     quoted: step(`        "${KEY}": true\n`),
     escape: step('        "continue-on\\u002derror": true\n'),
@@ -94,41 +93,24 @@ describe("arch check-workflows: a file that is not read to the end is named as u
     "tab in the indentation": inJob("\tname: x\n"),
     "flow mapping": inJob("    env: {k: v}\n"),
     "flow mapping with an explicit key": inJob("    env: {? k : v}\n"),
-    "flow mapping with an indicator as a value": inJob("    env: {a: @x}\n"),
     "flow job": jobs("  a: {runs-on: x}\n"),
     "flow sequence of mappings": inJob("    needs: [{a: b}]\n"),
     "flow sequence in a flow sequence": inJob("    needs: [[x]]\n"),
     "flow sequence with a pair": inJob("    needs: [a: b]\n"),
     "flow sequence with a colon": inJob("    needs: [http://x]\n"),
     "flow sequence with a hash": inJob("    needs: [a#b]\n"),
-    "flow sequence with an empty element": inJob("    needs: [,]\n"),
     "flow sequence with two commas": inJob("    needs: [x,,y]\n"),
-    "flow sequence with an anchor": inJob("    needs: [&a x]\n"),
-    "flow sequence with an alias": inJob("    needs: [*a]\n"),
-    "flow sequence with a question mark": inJob("    needs: [?x]\n"),
-    "plain value that is a closing bracket": inJob("    name: ]\n"),
-    "plain value that starts with a comma": inJob("    name: , x\n"),
-    "plain value that starts with an alias and goes on": inJob("    name: *s foo\n"),
     "plain value with two anchors": inJob("    name: &a &b x\n"),
-    "plain value that starts with a question mark": inJob("    name: ?x\n"),
-    "plain value that starts with an at sign": inJob("    name: @x\n"),
-    "plain value that starts with a backtick": inJob("    name: `x\n"),
-    "key that starts with an at sign": inJob("    @b: 1\n"),
-    "key that starts with a backtick": inJob("    `x: 1\n"),
-    "key that starts with a closing bracket": inJob("    ]x: 1\n"),
     "block scalar body shallower than its first line": inJob("    name: |\n        x\n      y\n"),
-    "NEL in a comment": inJob(`    name: x # y\u0085    ${KEY}: true\n`),
-    "line separator": inJob("    name: x\u2028y\n"),
-    "paragraph separator": inJob("    name: x\u2029y\n"),
-    "BOM in the middle": inJob("    name: x\uFEFFy\n"),
+    "block scalar whose first blank line is deeper than the body": inJob("    name: |\n          \n      x\n"),
+    "block scalar header with a zero": inJob("    name: |0\n      x\n"),
+    "block scalar header with two signs": inJob("    name: |++\n      x\n"),
+    "alias used as a key": wf(`    env:\n      A: &k ${KEY}\n`, "        *k : true\n"),
     "BOM at the start": `\uFEFF${CLEAN}`,
     "document end marker": `${CLEAN}...\n`,
-    tag: inJob("    name: !!str x\n"),
     "complex key": inJob("    ? a\n    : b\n"),
-    "anchor with a key": inJob("    &a b: c\n"),
     "duplicate key": inJob("    timeout-minutes: 6\n"),
     "unknown alias": inJob("    name: *nope\n"),
-    "bad alias in a flow": inJob("    needs: [*]\n"),
     "unknown escape": inJob('    name: "\\q"\n'),
     "flow over two lines": inJob("    needs: [x,\n      y]\n"),
     "text after a flow": inJob("    needs: [x] y\n"),
@@ -148,13 +130,28 @@ describe("arch check-workflows: a file that is not read to the end is named as u
   it.each(Object.entries(rows))("names %s", (_name, text) => {
     expect(rules(text)).toEqual(["workflow-unreadable"]);
   });
+  const WORD = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
+  const ASCII = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => c !== "#");
+  /** For each printable ASCII character: the line that starts a value, a key or a flow item with it, and the characters that may. */
+  const families: [string, (c: string) => string, string][] = [
+    ["a plain value", (c) => `    name: ${c}x ${c}\n`, `${WORD}./$"'`],
+    ["a key", (c) => `    ${c}x${c}: 1\n`, `${WORD}"'`],
+    ["a flow item", (c) => `    needs: [${c}x${c}]\n`, `${WORD}./$"'`],
+  ];
+  const cases = families.flatMap(([what, line, ok]) => ASCII.map((c): [string, string, string, boolean] => [what, c, line(c), ok.includes(c)]));
+  it.each(cases)("%s that starts with %s is read only when the character is on the list", (_what, _c, line, ok) => {
+    expect(rules(inJob(line))).toEqual(ok ? [] : ["workflow-unreadable"]);
+  });
+  it.each(["\u0085", "\u2028", "\u2029", "\uFEFF", "\u3000", "\u00A0", "\0", "\f", "\v", "\t", "あ"])("a character that is not printable ASCII (%j) is not read, in a value, after a colon or in a comment", (ch) => {
+    for (const line of [`    name: x${ch}y\n`, `    name:${ch}x\n`, `    # ${ch}\n`, `    name: "${ch}"\n`]) expect(rules(inJob(line))).toEqual(["workflow-unreadable"]);
+  });
   it("control: the passing workflow, a job with only `uses:`, and the valid forms of the lines above are passed", () => {
     const valid = ['name: "x"', 'name: "a: b"', "name: x y", "needs: [x, 'y z',]", "needs: [dev]", "needs: []", "env: {}", "needs:\n      - x", "name: |\n      x\n        y\n"];
     expect([CLEAN, jobs("  a:\n    uses: ./x.yml\n"), ...valid.map((v) => inJob(`    ${v}\n`))].flatMap(rules)).toEqual([]);
   });
   it("says why, and does not hide a failure or print a line break", () => {
     const why = (text: string): string => judgeWorkflows([`${DIR}a.yml`], () => text).findings[0]?.message ?? "";
-    expect(why(inJob("    name: x\u2028y\n"))).toMatch(/line break/);
+    expect(why(inJob("    name: x\u2028y\n"))).toMatch(/character/);
     expect(why(inJob('    "a\\nb": 1\n    "a\\nb": 2\n'))).toMatch(/duplicate key "a\\nb"\)$/);
   });
   it("names a tracked file that is not on disk, and still reads the others", () => {

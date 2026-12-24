@@ -6,7 +6,7 @@ import { BASE, INNER, M_CHANGE, NESTED, OTHER_EDIT, USE_FOLLOWS, makeToy, remove
 import type { Files, Toy } from "./toy.ts";
 
 // `contract-minimal <module> <base> <head>` on a toy project of two modules (brief S0-2b-R1, items 1, 8.3 and 10). The tree is judged at the head: the base gets only the
-// change of the module `m`, `tsc -b` says which files fail to compile, and a changed file of a dependent of `m` that is not among them is red (it compiles without the change of `m`).
+// change of the module `m`, `tsc -b` says which files fail to compile, and a changed file of a dependent of `m` that is not among them is red (the build reports no diagnostic for it).
 
 const toys: Toy[] = [];
 afterAll(() => {
@@ -41,7 +41,7 @@ describe("contract-minimal: a change of a dependent that the change of the modul
   });
 });
 
-describe("contract-minimal: a change of a dependent that compiles without the change of the module", () => {
+describe("contract-minimal: a change of a dependent that has no diagnostic in the build", () => {
   it("is red and names the file", () => {
     const t = toy({ ...M_CHANGE, ...USE_FOLLOWS, ...OTHER_EDIT });
     const res = check(t);
@@ -96,7 +96,7 @@ describe("contract-minimal: a module whose directory is inside the directory of 
     expect(check(toy({ "d/i/src/added.ts": "export const added = 1;\n" }, NESTED), "i").code).toBe(0);
   });
 
-  it("does not take a change of a file of the module itself for a changed dependent file that compiles without the change", () => {
+  it("does not take a change of a file of the module itself for a changed dependent file that has no diagnostic", () => {
     const t = toy({ "d/i/src/index.ts": "export const inner = 2;\n" }, NESTED);
     expect(check(t, "i").code).toBe(0);
   });

@@ -1,0 +1,81 @@
+{
+  "stages": [
+    {
+      "stage": "0",
+      "items": [
+        {
+          "id": "2",
+          "must": "`tsc -b` green on the 41 shells; `arch check` green; its three plants red"
+        },
+        {
+          "id": "3",
+          "must": "lint limits green on the v3 tree; rule cases red; the recorded run over the carry list is committed"
+        },
+        {
+          "id": "4",
+          "must": "`arch stoppers` green on the real `rulings-*.md` and `stoppers.md` (rows through R82 and the R81 correction); `arch work-units` green on the real unit data, size rule included; `check-workflows` green on every workflow; each of the three has its plant red"
+        },
+        {
+          "id": "5",
+          "must": "the plant meta-test over `checks.table.ts` is green: every check row has a red and a silent plant or fixture"
+        },
+        {
+          "id": "6",
+          "must": "`gate freeze`, `pr-scope`: fixture pairs red and silent; **ST-22**: `contract-legal` passes, `contract-illegal` red; rider fixtures red and silent"
+        },
+        {
+          "id": "7",
+          "must": "`gate results`: the seven provenance fixtures red, the complete set passes; `review-record` (R79 cases), `basis` (basis and tip): pairs red and silent; `contract-minimal` red on the toy project"
+        },
+        {
+          "id": "9",
+          "must": "`plan/dates.json` valid; the plant \"a date written elsewhere\" red; `gate stage`, `metrics stop` and the nightly read it"
+        },
+        {
+          "id": "10",
+          "must": "`tools/metrics` reproduces the hand-computed numbers of its recorded set; `metrics wip` fixtures red (49 h, 13 h idle, too many open) and silent (47 h, 11 h); `metrics stop` fixtures red"
+        },
+        {
+          "id": "11",
+          "must": "registration fixture: compiles and runs; every type control fails with its code; the cast plant is red; book sections 3, 20, 21.1 equal the fixture"
+        },
+        {
+          "id": "12",
+          "must": "fixed-runner fixture: green on the toy; red with the planted wrong resolution; red with the edited expected value"
+        },
+        {
+          "id": "13",
+          "must": "`tools/coverage`: red on the removed case, the empty list and the missing file; silent on equal lists"
+        },
+        {
+          "id": "14",
+          "must": "`tools/dist-check`: `pkg-ok` green, the two broken packages red; `routes` rows equal the route row of book section 26; no real route is due yet (`since` 1 and 2)"
+        },
+        {
+          "id": "15",
+          "must": "replay: the PR, review and result records of every Stage 0 PR pass every gate"
+        },
+        {
+          "id": "16",
+          "must": "two canary PRs (skipped required job; same job name from another workflow) were refused by `pr-gate` and closed unmerged; their numbers are in the exit record"
+        },
+        {
+          "id": "17",
+          "must": "the nightly ran once on `dev` with every red plant against the real configuration (started by hand if the clock has not reached it)"
+        },
+        {
+          "id": "18",
+          "must": "six playbooks, the ledger rows, the brief template and `development-flow.md` are on `dev`"
+        },
+        {
+          "id": "20",
+          "must": "the product guard refused its two fixtures (a feature PR; a deploy workflow) in the product repository's CI"
+        },
+        {
+          "id": "21",
+          "must": "the Stage 0 forecast file, dated the same day, is committed (R58): points used, lines merged, rounds per PR, measured external latency over the stage's requests"
+        }
+      ]
+    }
+  ]
+}

@@ -48,6 +48,15 @@ export const commands = [
     when: ["push", "hand"],
   },
   { name: "dates", summary: "Judges that plan/dates.json is accepted and that no other file of .github/**, the two design files and the tool sources holds a date.", args: [], when: ["hand"] },
+  {
+    name: "stage exit",
+    summary: "Judges that the record of a stage names every item of the exit list of that stage and no item that list does not have.",
+    args: [
+      { name: "list", summary: "the JSON file of the exit list: the items of each stage, each with its name and the sentence that must be true on dev" },
+      { name: "record", summary: "the JSON file of the record: the stage it ends, the commit of dev it checked at and, for each item, where it checked" },
+    ],
+    when: ["hand"],
+  },
   { name: "pre-commit", summary: "Runs the static checks that the staged paths select, on a work tree that is what is staged.", args: [], when: ["commit"] },
   {
     name: "commit-identity",

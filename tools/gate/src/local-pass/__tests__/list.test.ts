@@ -13,7 +13,7 @@ const jobOf = (workflow: string): string[] => {
   return end < 0 ? rest : rest.slice(0, end);
 };
 
-const NAMES = ["No changed path is of a frozen tree", "The two contract-change inputs through the gate command line"];
+const NAMES = ["No changed path is of a frozen tree", "The two contract-change inputs through the gate command line", "Every red fixture of the gate through the gate command line, on the real configuration"];
 
 /** The failures of the list against a workflow text (4.2): empty when the list cannot fall behind the job. */
 export const listFailures = (workflow: string, rows: readonly Row[]): string[] => {

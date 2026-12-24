@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -822,6 +822,41 @@ const ALLOWED_STEPS = {
     ["npm run v3:arch", null, null, null],
     [FROZEN_STEP, "github.event_name == 'pull_request'", null, "bash"],
     ["node tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-legal/input.json > \"$RUNNER_TEMP/legal.out\"\ncat \"$RUNNER_TEMP/legal.out\"\ntest \"$(cat \"$RUNNER_TEMP/legal.out\")\" = 'gate pr-scope: green'\nrc=0\nnode tools/gate/src/cli.ts pr-scope tools/gate/fixtures/contract-illegal/input.json > \"$RUNNER_TEMP/illegal.out\" || rc=$?\ncat \"$RUNNER_TEMP/illegal.out\"\ntest \"$rc\" = 1\ngrep -q 'packages/runtime/src/index.ts' \"$RUNNER_TEMP/illegal.out\"", null, null, "bash"],
+    [L(
+      "node --input-type=module -e '",
+      "import { readdirSync, readFileSync } from \"node:fs\";",
+      "import { spawnSync } from \"node:child_process\";",
+      "const dir = \"tools/gate/fixtures\";",
+      "const bad = [];",
+      "let red = 0;",
+      "for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {",
+      "  if (!entry.isDirectory()) continue;",
+      "  let expected;",
+      "  try {",
+      "    expected = JSON.parse(readFileSync(dir + \"/\" + entry.name + \"/expected.json\", \"utf8\"));",
+      "  } catch {",
+      "    bad.push(entry.name + \": expected.json is missing or is not JSON\");",
+      "    continue;",
+      "  }",
+      "  if (expected.exit !== 1) continue;",
+      "  red += 1;",
+      "  if (typeof expected.command !== \"string\" || !Array.isArray(expected.findings) || expected.findings.length === 0) {",
+      "    bad.push(entry.name + \": expected.json has no command or no finding\");",
+      "    continue;",
+      "  }",
+      "  const run = spawnSync(process.execPath, [\"tools/gate/src/cli.ts\", expected.command, dir + \"/\" + entry.name + \"/input.json\"], { encoding: \"utf8\" });",
+      "  const lines = String(run.stdout).split(\"\\n\");",
+      "  const missed = expected.findings.filter((f) => !lines.some((l) => l.startsWith(f.rule + \" \" + f.path + \":\")));",
+      "  if (run.status !== 1) bad.push(entry.name + \": exit status \" + run.status + \", not 1\");",
+      "  for (const f of missed) bad.push(entry.name + \": the output does not name \" + f.rule + \" \" + f.path);",
+      "}",
+      "if (red === 0) bad.push(\"no red fixture\");",
+      "for (const b of bad) console.error(b);",
+      "console.log(red + \" red fixtures, \" + bad.length + \" failures\");",
+      "process.exitCode = bad.length === 0 ? 0 : 1;",
+      "'",
+      "",
+    ), "github.event_name == 'schedule'", null, "bash"],
   ],
   db: [
     ["npm ci", null, null, null],
@@ -970,7 +1005,7 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   if (!same(readers, [['secrets', "github.event_name != 'schedule'"], ['secrets', "github.event_name == 'push' && github.ref == 'refs/heads/dev'"]])) bad('the word list is read by a step other than the two (the scan, and the words mode on a push to dev), or by one that the night runs');
   if (Object.values(J).some((job) => (job.steps ?? []).some((st) => /\bsecrets\b/i.test(body(st)) && !body(st).includes('SCAN_WORDS')))) bad('a step reads a secret that is not the word list');
   // no defaults (a shell or a working directory that every command would take) at the top or at a job; a step that is a `uses` is one of two actions
-  // with the inputs that it has now; the shell of a step is the one that is declared (plan's deciding step and the two steps of v3-tree: bash; none other)
+  // with the inputs that it has now; the shell of a step is the one that is declared (plan's deciding step and the three steps of v3-tree: bash; none other)
   if ('defaults' in ci) bad('ci.yml has defaults at the top');
   const CHECKOUT_WITH = { plain: { 'persist-credentials': 'false' }, deep: { 'fetch-depth': '0', 'persist-credentials': 'false' } };
   // the actions of each job, in order and before its first command: plan and secrets take a checkout of the whole history alone, v3-tree that and setup-node, the parts and db
@@ -995,7 +1030,7 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   }
   const shellsOf = (id) => (J[id]?.steps ?? []).filter((st) => st.shell !== undefined).map((st) => st.shell);
   for (const id of Object.keys(J)) {
-    const want = id === 'plan' ? ['bash'] : id === 'v3-tree' ? ['bash', 'bash'] : [];
+    const want = id === 'plan' ? ['bash'] : id === 'v3-tree' ? ['bash', 'bash', 'bash'] : [];
     if (!same(shellsOf(id), want)) bad(`${id}: the shells of its steps are not ${want.length === 0 ? 'the default' : want}`);
   }
   // the env of every step that has one: the value too (the fork flag, the results that the two gathering jobs read, the base of the pull request)
@@ -1191,7 +1226,7 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the v3 lint is switched off': (t) => t.replace('      - run: npm run v3:lint', '      - if: false\n        run: npm run v3:lint'),
     'the v3 lint is dropped': (t) => t.replace('      - run: npm run v3:lint\n', ''),
     'the v3 unit tests are allowed to fail': (t) => t.replace('      - run: npm run v3:test', '      - run: npm run v3:test\n        continue-on-error: true'),
-    'the contract-change inputs of v3-tree are dropped': (t) => t.replace(/      - name: The two contract-change inputs[\s\S]*?(?=\n  # The real-database)/, ''),
+    'the contract-change inputs of v3-tree are dropped': (t) => t.replace(/      - name: The two contract-change inputs[\s\S]*?(?=\n      # The night only|\n  # The real-database)/, ''),
     'the failing contract-change input of v3-tree is not asked to fail': (t) => t.replace('          test "$rc" = 1\n', ''),
     'the word scan ignores its exit status': (t) => t.replace('          SCAN_QUIET=1 sh scripts/scan-public.sh', '          SCAN_QUIET=1 sh scripts/scan-public.sh || true'),
     'the push gate, general mode, is allowed to fail': (t) => t.replace('        run: sh scripts/push-gate.sh --mode general --all', '        continue-on-error: true\n        run: sh scripts/push-gate.sh --mode general --all'),
@@ -1687,4 +1722,121 @@ describe('ci.yml: the frozen-tree step of v3-tree, run on git trees', () => {
       });
     });
   }
+});
+
+describe('ci.yml: the night runs every red fixture of the gate through the gate command line, on the real configuration (the step of v3-tree)', () => {
+  const FIXTURES = 'tools/gate/fixtures';
+  const step = () => {
+    const found = parseCi(real('ci.yml'))['jobs']['v3-tree'].steps.filter((st) => st.run?.includes(FIXTURES) && st.if === "github.event_name == 'schedule'");
+    assert.equal(found.length, 1, 'v3-tree has not one step of the night that runs the fixtures');
+    assert.equal(found[0].shell, 'bash');
+    assert.ok(!('working-directory' in found[0]) && !('env' in found[0]) && !('continue-on-error' in found[0]), 'the step has a working directory, an env or a continue-on-error');
+    assert.ok(!found[0].run.includes('${{'), 'the step holds an expression');
+    return found[0].run;
+  };
+  const names = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  const expectedOf = (tree, name) => JSON.parse(readFileSync(path.join(tree, FIXTURES, name, 'expected.json'), 'utf8'));
+  const putExpected = (tree, name, value) => writeFileSync(path.join(tree, FIXTURES, name, 'expected.json'), typeof value === 'string' ? value : JSON.stringify(value));
+
+  /** A copy of the tree of the step's reach: the fixtures are copied (a case changes them), everything else is a link to this repository's file. */
+  const makeTree = () => {
+    const tree = mkdtempSync(path.join(ROOT, 't'));
+    const link = (rel, skip) => {
+      mkdirSync(path.join(tree, rel), { recursive: true });
+      for (const n of readdirSync(path.join(repoRoot, rel))) {
+        if (skip.includes(n)) continue;
+        symlinkSync(path.join(repoRoot, rel, n), path.join(tree, rel, n));
+      }
+    };
+    link('.', ['tools', 'node_modules', '.git']);
+    link('tools', ['gate']);
+    link('tools/gate', ['fixtures']);
+    symlinkSync(path.join(repoRoot, 'node_modules'), path.join(tree, 'node_modules'));
+    cpSync(path.join(repoRoot, FIXTURES), path.join(tree, FIXTURES), { recursive: true });
+    return tree;
+  };
+  const runStep = (tree) => spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step()], { cwd: tree, encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: tree } });
+  const red = (tree) => names(path.join(tree, FIXTURES)).filter((n) => expectedOf(tree, n).exit === 1);
+
+  it('succeeds on the real tree', () => {
+    const tree = makeTree();
+    const r = runStep(tree);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(red(tree).length > 0);
+  });
+
+  it('fails when a red fixture gives green (the input of the legal change put in the place of the illegal one)', () => {
+    const tree = makeTree();
+    cpSync(path.join(tree, FIXTURES, 'contract-legal/input.json'), path.join(tree, FIXTURES, 'contract-illegal/input.json'));
+    assert.equal(runStep(tree).status, 1);
+  });
+
+  it('fails when one expected finding is not named by the output, whichever of its rule and its path is wrong', () => {
+    const tree = makeTree();
+    const n = red(tree).find((x) => !x.startsWith('contract-'));
+    const e = expectedOf(tree, n);
+    const f = e.findings[0];
+    for (const extra of [{ rule: 'st118-absent', path: f.path }, { rule: f.rule, path: 'st118/absent' }]) {
+      putExpected(tree, n, { ...e, findings: [...e.findings, extra] });
+      assert.equal(runStep(tree).status, 1, `${n}: ${extra.rule} ${extra.path}`);
+      putExpected(tree, n, e);
+    }
+  });
+
+  it('fails when the gate prints every expected finding but does not exit 1 (a fake command line that exits 0, and one that exits 2)', () => {
+    for (const code of [0, 2]) {
+      const tree = makeTree();
+      // `tools/gate/src` is a link to this repository's directory: the copy is made so that only the copy gets the fake
+      rmSync(path.join(tree, 'tools/gate/src'));
+      cpSync(path.join(repoRoot, 'tools/gate/src'), path.join(tree, 'tools/gate/src'), { recursive: true });
+      writeFileSync(path.join(tree, 'tools/gate/src/cli.ts'), [
+        'import { readFileSync } from "node:fs";',
+        'const e = JSON.parse(readFileSync(process.argv[3].replace(/input\\.json$/, "expected.json"), "utf8"));',
+        'for (const f of e.findings ?? []) console.log(f.rule + " " + f.path + ": fake");',
+        `process.exit(${code});`,
+        '',
+      ].join('\n'));
+      assert.equal(runStep(tree).status, 1, `exit ${code}`);
+    }
+  });
+
+  it('fails when there is no red fixture', () => {
+    const tree = makeTree();
+    for (const n of red(tree)) putExpected(tree, n, { ...expectedOf(tree, n), exit: 0 });
+    assert.equal(runStep(tree).status, 1);
+  });
+
+  it('fails when a directory has no expected.json', () => {
+    const tree = makeTree();
+    rmSync(path.join(tree, FIXTURES, red(tree)[0], 'expected.json'));
+    assert.equal(runStep(tree).status, 1);
+  });
+
+  it('fails when an expected.json is not JSON', () => {
+    const tree = makeTree();
+    putExpected(tree, red(tree)[0], '{');
+    assert.equal(runStep(tree).status, 1);
+  });
+
+  it('runs a fixture that is added, with no change of the step (and fails for it)', () => {
+    const tree = makeTree();
+    const n = red(tree).find((x) => !x.startsWith('contract-'));
+    cpSync(path.join(tree, FIXTURES, n), path.join(tree, FIXTURES, 'st118-added'), { recursive: true });
+    assert.equal(runStep(tree).status, 0);
+    putExpected(tree, 'st118-added', { ...expectedOf(tree, n), findings: [...expectedOf(tree, n).findings, { rule: 'st118-absent', path: 'st118/absent' }] });
+    assert.equal(runStep(tree).status, 1);
+  });
+
+  it('reads the configuration of the tree: it fails when one of the files that the commands read is not there', () => {
+    for (const c of ['architecture.json', 'arch/v3/rider-paths.json', 'arch/v3/interfaces.md', 'bindings.yaml', 'basis-paths.tsv', 'tools/gate/ai-tool-config.tsv', 'tools/gate/fixtures/carry-moves.json']) {
+      const tree = makeTree();
+      // `arch` is a link to this repository's directory: the copy is made so that only the copy loses the file
+      if (c.startsWith('arch/')) {
+        rmSync(path.join(tree, 'arch'));
+        cpSync(path.join(repoRoot, 'arch'), path.join(tree, 'arch'), { recursive: true });
+      }
+      rmSync(path.join(tree, c));
+      assert.equal(runStep(tree).status, 1, c);
+    }
+  });
 });

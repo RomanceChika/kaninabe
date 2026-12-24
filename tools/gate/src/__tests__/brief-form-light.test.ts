@@ -125,6 +125,13 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["a separator cell with U+00A0 outside its hyphens", "| state | expected |\n|---\u00a0|---|\n| a | b |\n", 28],
     ["a second row of one column", "| state | expected |\n|---|---|\n| a | b |\n| c |\n", 30],
     ["a second row that does not end with a bar", "| state | expected |\n|---|---|\n| a | b |\n| c | d\n", 30],
+    // The row is `| a | b | c \|`: not closed, and it looks like two columns when `\|` is left out of the count.
+    ["a row that ends with an escaped bar and counts as two columns", "| state | expected |\n|---|---|\n| a | b | c \\|\n", 29],
+    // The row is `| a | b | c \\|`: a bar after two backslashes does not close the row either.
+    ["a row that ends with a bar after two backslashes", "| state | expected |\n|---|---|\n| a | b | c \\\\|\n", 29],
+    // The header is `| state | expected | x \|`.
+    ["a header that ends with an escaped bar", "| state | expected | x \\|\n|---|---|\n| a | b |\n", 27],
+    ["a middle row of one column among three rows", "| state | expected |\n|---|---|\n| a | b |\n| c |\n| e | f |\n", 30],
   ])("rejects a table with %s as a conditions finding", (_name, body, line) => {
     const value = edit(table, body);
     expect(rules(value)).toEqual(found("conditions"));

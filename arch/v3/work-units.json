@@ -9,6 +9,7 @@
 {"id":"ST-108","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":15,"tests":275,"carried":0,"docs":82,"deps":[],"sizeClass":"normal"},
 {"id":"ST-107","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":65,"tests":491,"carried":0,"docs":37,"deps":[],"sizeClass":"normal"},
 {"id":"S0-2d-1","release":"3.0","stage":0,"kind":"stopper","place":"tools/metrics","code":82,"tests":213,"carried":0,"docs":0,"deps":["S0-2c-1"],"sizeClass":"normal"},
+{"id":"S0-2d-2","release":"3.0","stage":0,"kind":"stopper","place":"tools/metrics","code":80,"tests":301,"carried":0,"docs":4,"deps":["S0-2d-1"],"sizeClass":"normal"},
 {"id":"GT-1","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":198,"tests":899,"carried":0,"docs":2,"deps":["S0-2c-1"],"sizeClass":"normal"},
 {"id":"ST-109b","release":"3.0","stage":0,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":12,"deps":[],"sizeClass":"documents"},
 {"id":"S0-1b-B0","release":"3.0","stage":0,"kind":"stopper","place":"root","code":0,"tests":1,"carried":0,"docs":0,"deps":[],"sizeClass":"normal"},

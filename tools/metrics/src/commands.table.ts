@@ -17,4 +17,10 @@ export const commands = [
     ],
     when: ["hand"],
   },
+  {
+    name: "stop",
+    summary: "Writes `stop: true` and names each stop value of plan/dates.json that a recorded set of measurements meets: the points of stages 0 and 1, checkpoint B, contract pull requests merged within the window, a boundary changed again.",
+    args: [{ name: "record", summary: "The JSON file of the recorded measurements." }],
+    when: ["hand"],
+  },
 ] as const satisfies readonly CommandRow[];

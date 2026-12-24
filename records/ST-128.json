@@ -150,6 +150,28 @@
    "config": [
     "docs/rules/process/common/development-flow.md"
    ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "6a7fb19c7e4a26caaa76d51bb80840ed4d1f4f96f900b7d6a72c9bc9331f1ec3"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "6a7fb19c7e4a26caaa76d51bb80840ed4d1f4f96f900b7d6a72c9bc9331f1ec3",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/311#issuecomment-8025186530"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "d2f348ed026f4427b639ad21664bf590dc67a30c",
+   "config": [
+    "docs/rules/process/common/development-flow.md"
+   ]
   }
  ]
 }

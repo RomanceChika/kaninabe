@@ -72,16 +72,16 @@ const castMismatch = ({ cast, name, count, valid }: CastLine, input: ScopeInput)
 const kindMismatch = ({ kind, value, only }: KindLine, input: ScopeInput): number | undefined =>
   kind && only && value && value !== input.kind ? kind.number : undefined;
 
-/** The title of the unit of the input; without an input, which names no unit, the title of any unit. In a full form, a line separator may start its text. */
-const titleOf = (form: Form, input?: ScopeInput): RegExp =>
-  new RegExp(`^# Brief ${input ? String(input.unit).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "[A-Za-z0-9-]+"}: .`, form === "light" ? "" : "s");
+/** The title of the unit of the input; without an input, which names no unit, the title of any unit. A line separator may start its text. */
+const titleOf = (input?: ScopeInput): RegExp =>
+  new RegExp(`^# Brief ${input ? String(input.unit).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "[A-Za-z0-9-]+"}: .`, "s");
 
 /** The form of the head, and with a scope input the comparison of its Kind and Cast with the input. */
 const headOf = (lines: Lines, form: Form, report: Report, input?: ScopeInput): void => {
   const castLine = castOf(lines);
   const kindLine = kindOf(lines);
   const expected = ["title", "Version", ...(castLine.cast ? ["Cast"] : []), "Started", "Kind", ...(form === "light" ? ["Needs"] : [])];
-  const error = orderError(headKeys(lines, titleOf(form, input), castLine, kindLine, form), expected, 1);
+  const error = orderError(headKeys(lines, titleOf(input), castLine, kindLine, form), expected, 1);
   if (error !== undefined) report("head", error);
   if (!input) return;
   const kind = kindMismatch(kindLine, input);

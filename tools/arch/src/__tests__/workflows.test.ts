@@ -14,7 +14,7 @@ const CLEAN = wf("    timeout-minutes: 5\n", "        timeout-minutes: 5\n");
 
 const judge = (files: Record<string, string>, gone: string[] = []): string[] =>
   judgeWorkflows([...Object.keys(files), ...gone], (p) => files[p]).findings.map((f) => `${f.rule} ${f.path}`).sort();
-const rules = (text: string): string[] => judge({ [`${DIR}a.yml`]: text }).map((x) => x.split(" ")[0] as string);
+const rules = (text: string): string[] => judge({ [`${DIR}a.yml`]: text }).map((x) => String(x.split(" ")[0]));
 const plain = (n: Node): unknown => (n instanceof Map ? Object.fromEntries([...n].map(([k, v]) => [k, plain(v)])) : Array.isArray(n) ? n.map(plain) : n);
 
 describe("arch check-workflows: a job or a step with the key is named", () => {

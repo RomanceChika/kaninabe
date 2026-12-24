@@ -75,8 +75,11 @@ interface Variant {
   readonly without?: "full-a" | "intent" | "full-b" | "reviewer-b";
   /** The `full` or the `intent` round of reviewer-b is on the reviewed point, with findings. */
   readonly findingsB?: "full" | "intent";
-  /** The `full` and the `intent` rounds of reviewer-b are on an earlier point (clear, or with findings), or name a commit that the chain does not have (a re-stack made them history). */
-  readonly roundsB?: "earlier" | "earlier-findings" | "unknown";
+  /**
+   * The `full` and the `intent` rounds of reviewer-b are on an earlier point (clear, or with findings), or name a commit that the chain does not have (a re-stack made them history).
+   * `point-then-earlier`: findings on the reviewed point, then a clear round on an earlier point (the last round is not on the point, a round on the point is there).
+   */
+  readonly roundsB?: "earlier" | "earlier-findings" | "unknown" | "point-then-earlier";
   /** The record names this kind (a frozen-security-fix needs its reviewer lines from the scope and from the freeze). */
   readonly kind?: string;
   /** The brief rounds of reviewer-b: on an earlier version only (clear), on an earlier version only (findings), or none. The default is a clear round on the version of the brief. */
@@ -105,15 +108,25 @@ const verdictFields = (verdict: Answer): object => (verdict === "findings" ? { v
 /** Whether the variant has reviewer-b answer the round of the scope with findings. */
 const findingsOf = (variant: Variant, scope: "full" | "intent"): Answer => (variant.findingsB === scope ? "findings" : "clear");
 
+const intentRound = (commit: string, n: number, verdict: Answer): object => ({ scope: "intent", role: "reviewer-b", ...verdictFields(verdict), commit, answer: link(n) });
+
+/** The point that the rounds of reviewer-b stand on, and their answers, as the variant has them. */
+const roundsAt = (variant: Variant, implemented: string, earlier: string): { at: string; full: Answer; intent: Answer } => {
+  const at = variant.roundsB === undefined ? implemented : variant.roundsB === "unknown" ? "9".repeat(40) : earlier;
+  const findings = variant.roundsB === "earlier-findings";
+  return { at, full: findings ? "findings" : findingsOf(variant, "full"), intent: findings ? "findings" : findingsOf(variant, "intent") };
+};
+
 /** The rounds that follow the basis round: the full rounds of both reviewers and the intent round, less the one that the variant leaves out. */
 const finalRounds = (variant: Variant, implemented: string, earlier: string): object[] => {
-  const at = variant.roundsB === undefined ? implemented : variant.roundsB === "unknown" ? "9".repeat(40) : earlier;
-  const full = variant.roundsB === "earlier-findings" ? "findings" : findingsOf(variant, "full");
-  const intent = variant.roundsB === "earlier-findings" ? "findings" : findingsOf(variant, "intent");
+  if (variant.roundsB === "point-then-earlier") {
+    return [fullRound("reviewer-a", implemented), fullRound("reviewer-b", implemented, link(11), "findings"), intentRound(implemented, 12, "findings"), fullRound("reviewer-b", earlier, link(13)), intentRound(earlier, 14, "clear")];
+  }
+  const { at, full, intent } = roundsAt(variant, implemented, earlier);
   return [
     ...(variant.without === "full-a" ? [] : [fullRound("reviewer-a", implemented)]),
     ...(variant.without === "full-b" || variant.without === "reviewer-b" ? [] : [fullRound("reviewer-b", at, link(11), full)]),
-    ...(variant.without === "intent" || variant.without === "reviewer-b" ? [] : [{ scope: "intent", role: "reviewer-b", ...verdictFields(intent), commit: at, answer: link(12) }]),
+    ...(variant.without === "intent" || variant.without === "reviewer-b" ? [] : [intentRound(at, 12, intent)]),
   ];
 };
 

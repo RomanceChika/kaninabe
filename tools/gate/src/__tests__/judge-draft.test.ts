@@ -114,6 +114,7 @@ describe("gate judge with a draft pull request stays red when anything else is a
     ["a brief round of reviewer-a is missing", { noBriefA: true }, /^brief-round reviewer-a: /],
     ["reviewer-b gave findings on the reviewed point (full round)", { findingsB: "full" }, /^full-round reviewer-b: /],
     ["reviewer-b gave findings on the reviewed point (intent round)", { findingsB: "intent" }, /^intent-round reviewer-b: /],
+    ["reviewer-b gave findings on the reviewed point and then a clear round on an earlier point (the last round is not on the point)", { roundsB: "point-then-earlier" }, /^full-round reviewer-b: /],
     ["the commit is made under another committer", { who: { committer: { name: "someone", email: "someone@example.com" } } }, /^commit-identity [0-9a-f]{8}: /],
     ["the commits are in the wrong order, beside the rounds that are not there yet", { without: "reviewer-b", early: true }, /^implementation-before-basis /],
     ["the rounds before are not kept, beside the rounds that are not there yet", { without: "reviewer-b", rewrite: true }, /^record-rewritten [0-9a-f]{8}: /],

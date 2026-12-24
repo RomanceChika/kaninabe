@@ -5,7 +5,7 @@
       "items": [
         {
           "id": "1",
-          "must": "the framework PRs of the Stage 0 units are on `dev`, excluding the withdrawn unit and the units moved to the cutover work (the ids and the rulings are in the exit record)"
+          "must": "the framework PRs of the Stage 0 units are on `dev`, excluding the withdrawn unit, the units moved to the cutover work, the units sent to Stage 1 and the units that are not built (the ids and the rulings are in the exit record)"
         },
         {
           "id": "2",

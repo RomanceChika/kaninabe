@@ -90,6 +90,12 @@
    "verdict": "clear",
    "brief": "122fe32c2057f5c40c62b851c83ec8ab3a66f1ee4a71a82e92fffbe09a6d0d3d",
    "answer": "https://github.com/RomanceChika/kaninabe/issues/303#issuecomment-8019967289"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a1af6a68de47bfe816e3a191236f6594e958901c"
   }
  ]
 }

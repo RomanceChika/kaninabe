@@ -469,7 +469,7 @@ merge-check(framework が持つ 1 つの script。まだ無く、いまは [push
 
 1. base が `dev` である。
 2. その head に対する最新の pr-gate の run が success で、検査された題と本文の hash が、merge の直前に読み直した、保存されている題と本文の hash と一致する(末尾の署名の block を除くのは、この照合と同じ 1 回の読み直しから、message を作るときである。「review」の「本文の末尾に書き込みの service が足す署名」)。基準の commit の記録がある PR では、pr-gate が照合した 2 本の答えの comment の id と本文の hash が、いまの comment と一致する(「基準の commit の記録」。framework の PR には、この照合は無い)。
-3. その head に対する最新の CI の run が success で、最後の照合の step が「base 側の表が指した段がすべて成功した」と出している(この step は、framework にはまだ無い)。run が無い・実行中・古い run しか無いのは合格ではない。
+3. その head に対する最新の CI の run が success である。run が無い・実行中・古い run しか無いのは合格ではない。(product)最後の照合の step が「base 側の表が指した段がすべて成功した」と出している。この step は、framework にはまだ無い。framework は、この部分を求めない(上の「merge の条件」の導入のとおり、ほかは人が確かめる)。
 4. (product)その CI が検査した base の sha が、いまの `dev` の先頭と同じである。違えば ready にし直して proof を取り直す(head は変わらないので review の記録は有効なまま)。これは **merge の直前の照合と、merge の後の検出**の組であり、照合から squash が成立するまでのあいだに `dev` が動くことを機械で止めてはいない(「draft でない PR は 1 度に 1 本」がその窓を狭くしている)。厳密に防ぐこと、つまり base を固定して検査と取り込みを 1 つの操作に結び付けることは、merge-check の実装の受け入れ条件にする(できないと分かったら、known gaps に書く)。
 5. `## Review` の 2 つの sha が head と一致する(pr-gate が確かめる)。framework の PR では、代わりに、その pr-gate の run の `gate judge` が、待ちを言う行の無い緑である(「framework: review の記録の file」の「merge の条件(関門が見るもの)。」。draft の状態を受けた待ちの緑は、merge の合格ではない)。2 人が収束していて、Codex の指摘に答えの無いものが残っていない(決まり)。
 6. `dev` の直近の run(framework は CI、product は branch-guard)と、直近の proof の `full` が赤でない(赤を直す PR は「いつ回すか」の節の形に限って通す)。

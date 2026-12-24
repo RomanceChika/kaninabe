@@ -37,6 +37,11 @@ actor-codex:
   model: "codex"
   request: "pr-comment"
   mention: "@codex @dot"
+actor-codex-cloud:
+  name: "Codex(cloud)"
+  service: "openai-cloud"
+  model: "codex"
+  request: "task"
 actor-astra-cli:
   name: "Codex CLI"
   service: "openai-cli"
@@ -116,6 +121,18 @@ service-openai-cli:
   inputs: "any"
   start: "session"
   app: "codex-cli"
+service-openai-cloud:
+  guard_scan: "before"
+  guard_words: "before"
+  guard_refuse: "before"
+  guard_read: "declared"
+  guard_texts: "sender"
+  git_identity: "clone"
+  setup: "environment"
+  network: "policy"
+  inputs: "any"
+  start: "task"
+  app: "codex-cloud"
 identity:
   author_name: "RomanceChika"
   author_email: "RomanceChika@users.noreply.github.com"

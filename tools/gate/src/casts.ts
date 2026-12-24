@@ -27,17 +27,16 @@ const blockOf = (bindings: Bindings, key: string): Block | undefined => {
 
 const formOf = (value: unknown, form: RegExp): string | undefined => (typeof value === "string" && form.test(value) ? value : undefined);
 
-/** W3 and W4 of one service block: exactly the keys, in their forms, and where `after` and `declared` may stand (`declared` on any service with `start: "session"`). */
+/** W3 and W4 of one service block: exactly the keys, in their forms, and where `after` may stand (`declared` stands on a service with any `start`; `guard_read_model` is a name when it is there, and may be absent). */
 const serviceHolds = (service: Block): boolean => {
   const keysFit = Object.keys(service).every((key) => SERVICE_KEYS.includes(key));
   const wordsFit = Object.entries(WORDS).every(([key, words]) => typeof service[key] === "string" && words.includes(service[key]));
-  const read = service["guard_read"];
   const model = service["guard_read_model"];
-  const modelFits = model === undefined ? read === "unconfirmed" : formOf(model, LOWER) !== undefined;
+  const modelFits = model === undefined || formOf(model, LOWER) !== undefined;
   if (!keysFit || !wordsFit || !modelFits || formOf(service["app"], LOWER) === undefined) return false;
   const quiet = service["network"] === "off" && service["inputs"] === "public-only";
   const guards = ["guard_scan", "guard_words", "guard_refuse"].every((key) => service[key] !== "after" || quiet);
-  return guards && (read !== "declared" || service["start"] === "session");
+  return guards;
 };
 
 /** Whether the block has exactly the keys of a cast. */

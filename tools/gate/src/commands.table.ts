@@ -56,6 +56,12 @@ export const commands = [
   },
   { name: "dates", summary: "Judges that plan/dates.json is accepted and that no other file of .github/**, the two design files and the tool sources holds a date.", args: [], when: ["hand"] },
   {
+    name: "stage",
+    summary: "Judges that the stage of the unit of a pull request is open (the exit of the stage before it is complete), and, for the nightly run, that no stage is past its due day with its exit not complete.",
+    args: [{ name: "input.json", summary: "the input: for (pr or nightly), unit (for pr only) and now (an ISO 8601 time with an offset); the other values are read from the base checkout" }],
+    when: ["hand"],
+  },
+  {
     name: "stage exit",
     summary: "Judges that the record of a stage names every item of the exit list of that stage and no item that list does not have.",
     args: [

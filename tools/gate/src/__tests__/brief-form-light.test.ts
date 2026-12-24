@@ -2,46 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { briefForm } from "../brief-form.ts";
 import { briefScope } from "../brief-scope.ts";
+import { light } from "./brief-light-fixture.ts";
 import { tree } from "./brief-run-support.ts";
 import { BRIEF } from "./judge-repo.ts";
 import { input } from "./support.ts";
 
 // ST-122: the light form of a brief has a head with the line Needs and four items. brief-form reads it, brief-run has nothing to run.
-const light = `# Brief ST-99: a change
-
-Version 1.
-
-Started: 2026-12-24T00:00Z
-
-Kind: stopper
-
-Needs: none
-
-## 1. Goal
-
-- a
-
-## 4. Scope
-
-- may change: none
-- must not change: none
-- named:
-
-| path | change | why named |
-|---|---|---|
-| ${BRIEF} | add | brief |
-
-## 8. Done when
-
-| state | expected |
-|---|---|
-| a | b |
-
-## 12. Stops
-
-- none
-`;
-
 const edit = (from: string, to: string, value = light): string => {
   expect(value).toContain(from);
   return value.replace(from, to);

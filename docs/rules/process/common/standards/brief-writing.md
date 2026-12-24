@@ -181,7 +181,7 @@ Needs: <none か unit の id>
 
 ### planner だけが測る事実
 
-この節は、3 つの形の brief に当たる。「項目 2」と「項目 7」を言う文は、新形と旧形の brief に当たる。軽い形では、Goal の list の 1 項に、測った値、証拠の file の path と SHA-256、planner だけが測ったことを書く。implementer は証拠の file の SHA-256 を手で照らし、結果を PR の本文に書く(違うか file が無ければ止まる)。項目 2 での `$EVIDENCE` の定めと、項目 7 の 2 件は、新形と旧形の brief だけに書く。
+この節は、3 つの形の brief に当たる。「項目 2」と「項目 7」を言う文は、新形と旧形の brief に当たる。軽い形では、Goal の list の 1 項に、測った値、証拠の file の SHA-256、planner だけが測ったことを書く。file の場所は「planner の引き渡し用 directory」とだけ書き、実際の path は書かない。実際の path は、review の依頼と引き渡しの報告で伝える。implementer は証拠の file の SHA-256 を手で照らし、結果を PR の本文に書く(違うか file が無ければ止まる)。項目 2 での `$EVIDENCE` の定めと、項目 7 の 2 件は、新形と旧形の brief だけに書く。
 
 - planner の login が要る測定では、planner は command、tool の版、結果を、repository の外の planner の引き渡し用 directory に公開できる証拠の file として置く。secret、個人情報、鍵を含めない。公開できなければ planner だけが測る事実にはできない。planner は止まって strategist に知らせる。
 - 項目 2 か初出の箇所で `$EVIDENCE` をこの file の path と定める。項目 7 には次の 2 件を書き、両方の `expected:` の S に file の実際の SHA-256 を書く。
@@ -192,7 +192,7 @@ Needs: <none か unit の id>
 | `sha256sum "$EVIDENCE"` | 出力の最初の欄が S と一致する |
 
 - `brief-run` はどちらも判定しない。implementer は両方の出力を手で比べ、片方でも違うか file が無ければ止まる。
-- review の依頼にも引き渡しにも同じ証拠を添える。手元の file を読める各役(`session`、`subagent`、`cli` を含む)には `--var EVIDENCE=<path>` に渡す path と S を伝え、その場所で file を読めるようにする。
+- review の依頼にも引き渡しにも同じ証拠を添える。手元の file を読める各役(`session`、`subagent`、`cli` を含む)には `--var EVIDENCE=<path>` に渡す path と S を伝え(`--var` は `brief-run` の引数である。軽い形では、path をそのまま伝える)、その場所で file を読めるようにする。
 - 手元の file を読めない役(`pr-comment`)には、依頼の comment に公開できる中身、S、元の byte 数を載せる。backquote も末尾の改行の有無も含めて元の byte 列に戻せる形にする。たとえば元の file を Base64 で表す。投稿前に元の証拠と依頼の全文をそれぞれ「版と確定」の語の一覧で走査する。読み手は復元した byte 数を元の数と、その byte 列の SHA-256 を S と照らす。
 
 ### 実際の base と引き渡し

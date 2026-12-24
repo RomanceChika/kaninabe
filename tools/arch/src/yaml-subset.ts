@@ -10,6 +10,7 @@ const VALUE_START = /^[A-Za-z0-9_./$]/;
 const KEY_START = /^(?:[A-Za-z0-9_]|<<)/;
 const BAD_PLAIN = /:(\s|$)/;
 const ITEM = /\s*(?:('(?:[^']|'')*'|"(?:[^"\\]|\\.)*")|([A-Za-z0-9_./$](?:[^,[\]{}:#?!&*]*[^\s,[\]{}:#?!&*])?))\s*(?:,\s*|(?=\]))/y;
+const QUOTED_VALUE = /^(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")\s*(#.*)?$/;
 const END = /\s*\]\s*(#.*)?$/y;
 const isEnd = (s: string, at: number): boolean => ((END.lastIndex = at), END.test(s));
 const QUOTED: Record<string, RegExp> = { "'": /'((?:[^']|'')*)'/y, '"': /"((?:[^"\\]|\\.)*)"/y };
@@ -29,7 +30,7 @@ const unescape = (raw: string): string =>
 const quoted = (s: string, from: number): [string, number] => {
   const re = QUOTED[s[from] as string] as RegExp;
   re.lastIndex = from;
-  const m = re.exec(s) ?? fail("unterminated quote");
+  const m = re.exec(s) as RegExpExecArray;
   return [s[from] === '"' ? unescape(m[1] as string) : (m[1] as string).replaceAll("''", "'"), from + m[0].length];
 };
 
@@ -60,14 +61,12 @@ const flowSeq = (s: string): Node[] => {
 const peek = (c: Ctx): Row | undefined => {
   let row = c.rows[c.at];
   while (row !== undefined && COMMENT.test(row.text)) row = c.rows[++c.at];
-  if (row?.text.startsWith("\t")) fail("a tab in the indentation");
   return row;
 };
 const splitKey = (text: string): [string, string] | undefined => {
   if (/^["']/.test(text)) {
-    const [key, next] = quoted(text, 0);
-    const m = /^\s*:(?:\s+(.*))?$/.exec(text.slice(next));
-    return m ? [key, m[1] ?? ""] : undefined;
+    const m = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')\s*:(?:\s+(.*))?$/.exec(text);
+    return m ? [quoted(m[1] as string, 0)[0], m[2] ?? ""] : undefined;
   }
   const m = KEY_START.test(text) ? /^(.+?)(?::\s+|:$)(.*)$/.exec(text) : null;
   return m && !/(^|\s)#/.test(m[1] as string) ? [(m[1] as string).trimEnd(), m[2] as string] : undefined;
@@ -96,10 +95,7 @@ const bare = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => {
   if (BLOCK.test(text)) return blockScalar(c, owner);
   if (/^\{\s*\}\s*(#.*)?$/.test(rest)) return new Map();
   if (rest.startsWith("[")) return flowSeq(rest);
-  if (/^["']/.test(rest)) {
-    const [v, next] = quoted(rest, 0);
-    return COMMENT.test(rest.slice(next)) ? v : fail("text after a quoted value");
-  }
+  if (QUOTED_VALUE.test(rest)) return quoted(rest, 0)[0];
   return BAD_PLAIN.test(text) || !VALUE_START.test(text) ? fail(`a plain scalar that is not read: ${text}`) : text;
 };
 const valueOf = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => {
@@ -146,8 +142,8 @@ export const parseYaml = (text: string): Node => {
   const lf = text.replaceAll("\r\n", "\n");
   if (!ALLOWED.test(lf)) fail("a character other than printable ASCII, a line feed or a CRLF, which readers read in different ways");
   const rows = lf.split("\n").map((line) => {
-    const m = /^( *)(.*)$/.exec(line) ?? fail("a line that is not read");
-    return { indent: (m[1] as string).length, text: (m[2] as string).trimEnd() };
+    const text = line.trimStart();
+    return { indent: line.length - text.length, text: text.trimEnd() };
   });
   if (rows.some((r) => r.indent === 0 && r.text === "...")) fail("a document end marker");
   const c: Ctx = { rows, at: 0, anchors: new Map() };

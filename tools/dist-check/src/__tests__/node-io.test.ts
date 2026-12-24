@@ -126,7 +126,7 @@ describe("what a route may do", () => {
     expect(route("child")).toMatchObject({ kind: "done", code: 0 });
   });
 
-  it("does not stop a route that reads a file outside the copy by an absolute path (the limit, in known-gaps), and stops one that reads it by a relative path", () => {
+  it("does not stop a route that reads a file outside the copy by an absolute path (the limit, in the brief), and stops one that reads it by a relative path", () => {
     const { tree, outside } = treeWith("");
     writeFileSync(path.join(tree, "bin/route.mjs"), `import fs from "node:fs";process.exit(fs.readFileSync(${JSON.stringify(path.join(outside, "secret.mjs"))},"utf8").includes("secret")?0:3);\n`);
     expect(runRoute(tree, "bin/route.mjs", "verify", 30)).toMatchObject({ kind: "done", code: 0 });

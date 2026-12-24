@@ -149,7 +149,7 @@ describe("arch work-units", () => {
   });
 
   it("prints one line per finding, `<id> <unit>: <message>`, a summary last, and exits 1", () => {
-    const r = workUnitsRun(real.replace('{"id":"S0-1b-A","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch"', '{"id":"S0-1b-A","release":"3.0","stage":0,"kind":"stopper","place":"tools/none"'));
+    const r = workUnitsRun(real.replace('{"id":"S0-1b-A","release":"3.0","stage":0,"kind":"stopper","place":"root"', '{"id":"S0-1b-A","release":"3.0","stage":0,"kind":"stopper","place":"tools/none"'));
     expect(r.code).toBe(1);
     expect(r.out).toEqual(["unit-place-missing S0-1b-A: tools/none", "arch work-units: 1 finding(s)"]);
   });

@@ -98,6 +98,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "6e7325e2b18d68ded5d0a50e600bd255ea2d10a5"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "4a9e0f3fee40c81e2954a454b087fec6a06686e2",
+   "config": [
+    ".github/workflows/ci.yml"
+   ]
   }
  ]
 }

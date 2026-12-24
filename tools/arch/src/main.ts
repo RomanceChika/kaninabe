@@ -5,8 +5,10 @@ import { architectureSchema } from "../../shared/src/schemas.ts";
 import type { Architecture } from "../../shared/src/schemas.ts";
 import { check } from "./check.ts";
 import type { Snapshot } from "./check.ts";
+import { checkRows } from "../../checks.table.ts";
 import { commands } from "./commands.table.ts";
 import { readme } from "./readme.ts";
+import { judgeStoppers, ruleIdsSchema, stoppersOpenSchema, stoppersSchema, unitIdsSchema } from "./stoppers.ts";
 import { sync } from "./sync.ts";
 import { tables } from "./tables.ts";
 import { judgeWorkUnits, workUnitsSchema } from "./work-units.ts";
@@ -124,6 +126,20 @@ const runWorkUnits = (io: Io): number => {
   return findings.length === 0 ? 0 : 1;
 };
 
+/** `arch stoppers`: judges `arch/v3/stoppers.json` against the list of ids, the table of units and the checks of the tools. A line per break; green says how many rows are unsure. */
+const runStoppers = (io: Io): number => {
+  const result = judgeStoppers({
+    stoppers: stoppersSchema.parse(need(io, "arch/v3/stoppers.json")),
+    open: stoppersOpenSchema.parse(need(io, "arch/v3/stoppers-open.json")),
+    ids: ruleIdsSchema.parse(need(io, "arch/v3/rule-ids.json")).ids,
+    units: unitIdsSchema.parse(need(io, "arch/v3/work-units.json")).units.map((unit) => unit.id),
+    tools: checkRows.map((row) => row.id),
+  });
+  for (const finding of result.findings) io.out(`stoppers ${finding}`);
+  io.out(result.findings.length === 0 ? `arch stoppers: unsure ${result.unsure} of ${result.inForce} in force` : `arch stoppers: ${result.findings.length} finding(s)`);
+  return result.findings.length === 0 ? 0 : 1;
+};
+
 const escaped = (path: string): string => path.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 /** `arch check-workflows`: a line per tracked workflow file that has the key `continue-on-error` in a job or a step, or that is not read to the end. Exit 2 when no workflow file is tracked. */
@@ -141,6 +157,7 @@ const handlersOf = (io: Io): Handlers<typeof commands> => ({
   frozen: (paths) => runFrozen(io, paths),
   "work-units": () => runWorkUnits(io),
   "check-workflows": () => runCheckWorkflows(io),
+  stoppers: () => runStoppers(io),
 });
 
 /** The exit code of `arch <command>`: 0 green, 1 findings, 2 could not run. */

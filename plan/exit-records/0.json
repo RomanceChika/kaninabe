@@ -16,7 +16,7 @@
     },
     {
       "id": "4",
-      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 `arch stoppers`: 156 行のうち 48 が検査名つき、108 が pair 未確認(unsure。docs/known-gaps/stoppers-pairs-unread.md)。`arch work-units` green(size の規則を含む)。`arch check-workflows` は 3 file で 0 finding(PR 267 の check)。3 つとも plant に赤と静かの対がある。弱い点: stoppers は rule-ids.json などの JSON を測り、rulings-*.md と stoppers.md の文は読まない。R81 の訂正を個別に見る test は無い。"
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 `arch stoppers`: 156 行のうち 48 が検査名つき、108 が pair 未確認(unsure。docs/known-gaps/stoppers-pairs-unread.md)。`arch work-units` green(size の規則を含む)。`arch check-workflows` は 3 file で 0 finding(PR 267 の check)。3 つとも plant に赤と静かの対がある。裁定の文書を読み合わせた(読んだのは人。test ではない): R75〜R82 と R84 の 9 つの id が、stoppers.md(行 144 の表を含む)、`arch/v3/stoppers.json`、`arch/v3/rule-ids.json` のそれぞれにある(grep で数えた。stoppers.json と rule-ids.json は 1 行ずつ)。R81 の訂正は rulings-v3.md の R84(R81 を 2 つの層で読む)で、stoppers.md の行 144 が「R81, R84 … red and green shown in Stage 0 … repeated on the real pipeline in Stage 1」と同じ形で載せ、stoppers.json の R81 は in-force で pair 未確認(unsure)として載る。弱い点: stoppers は rule-ids.json などの JSON を測り、rulings-*.md と stoppers.md の文は読まない。R81 の訂正を個別に見る test は無い。"
     },
     {
       "id": "5",
@@ -60,7 +60,7 @@
     },
     {
       "id": "16",
-      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 PR 331(ST-129、squash 917d894d)が dev に入ったあとの dev で、pr-gate が base から回す scripts/check-workflows.mjs を、2 つの差分に手で当てた(push せず、手元の作業用の写し。コマンドは --head <差分の commit> --contexts scripts/required-contexts.tsv --privileged scripts/privileged-workflows.tsv)。必須の job を skip にする差分(ci.yml の checks の if を false にする): exit 1、「the if of the job of the required check \"checks\" is not the one of the table (a condition that is false skips the check, and a skipped check passes)」。同じ名前の job を別の workflow が名乗る差分(other.yml に job checks): exit 1、「has a job with the id or name of the required check \"checks\", which only .github/workflows/ci.yml may define (a forged check)」。dev 自身は exit 0。step の所在: pr-gate.yml の step「The workflows of the head keep the required check names and the list of privileged workflows」(207 行目。command は 215 行目)。live の PR は出していない(comment 8027021215)。"
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 PR 331(ST-129、squash 917d894d)が dev に入ったあとの dev で、pr-gate が base から回す scripts/check-workflows.mjs を、必須の job の定義を壊す 2 種の差分(必須の job を skip にする差分、必須の check の名を別の workflow が名乗る差分)に手元の作業用の写しで当てた(push せず)。結果は 2 つとも exit 1 で、check の名前を挙げて赤。dev 自身は exit 0。step の所在: pr-gate.yml の step「The workflows of the head keep the required check names and the list of privileged workflows」(207 行目。command は 215 行目)。live の PR は出していない(comment 8027021215)。"
     },
     {
       "id": "17",

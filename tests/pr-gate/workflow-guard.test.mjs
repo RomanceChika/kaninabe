@@ -301,6 +301,23 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       assert.equal(tag.status, 0, tag.out);
       found(guard(fixture({ '.github/workflows/ci.yml': `${note}${ci}` })), 'the same comment in ci.yml, which owns required checks');
     });
+    it('the other forms that only the files of the required checks are held to (a job `if:` or `needs:` over lines, a flow entry with a `#`, a Japanese `name:`) are read as before in a workflow that owns none, and are findings in a file that owns one', () => {
+      const forms = {
+        'an if of a block scalar': ['    if: >-\n      github.event_name == \'push\'\n', 'lint'],
+        'an if that continues on the next line': ['    if: github.event_name\n      == \'push\'\n', 'lint'],
+        'needs as a flow list over lines': ['    needs: [a,\n      b]\n', 'lint'],
+      };
+      for (const [what, [form]] of Object.entries(forms)) {
+        const job = `  lint:\n    runs-on: ubuntu-latest\n${form}    steps:\n      - run: echo ok\n`;
+        const r = guard(fixture({ '.github/workflows/extra.yml': WORKFLOW('pull_request', `${JOB('a', null)}${JOB('b', null)}${job}`) }));
+        assert.equal(r.status, 0, `${what} in a file that owns none: ${r.out}`);
+        found(guard(fixture({ '.github/workflows/ci.yml': edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${form}`) })), `${what} in ci.yml`);
+      }
+      const flowHash = guard(fixture({ '.github/workflows/extra.yml': `name: extra\non:\n  push:\n    branches: [a#b]\npermissions:\n  contents: read\njobs:\n${JOB('lint', null)}` }));
+      assert.equal(flowHash.status, 0, flowHash.out);
+      const named = guard(fixture({ '.github/workflows/extra.yml': WORKFLOW('pull_request', JOB('lint', '\u65e5\u672c\u8a9e')).replace('name: extra', 'name: \u65e5\u672c\u8a9e') }));
+      assert.equal(named.status, 0, named.out);
+    });
     it('a value that does not end on its line, in the file of a required check, is a finding (a key after it is read as text by this reader and as code by a YAML reader)', () => {
       const hide = (extra) => edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${extra}`);
       found(guard(fixture({ '.github/workflows/ci.yml': hide('    env:\n      A: "\n') })), 'an open quote');

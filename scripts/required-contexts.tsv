@@ -1,7 +1,10 @@
 # The names a ruleset may require, and the one workflow file that defines each (tab-separated: context, owner file).
 # Read by scripts/check-workflows.mjs from the BASE: a pull request cannot widen this list for itself.
 # A job whose id or `name:` equals a context, in any other workflow file, is a forged check. The owner file must define it.
-gate	.github/workflows/pr-gate.yml
-secrets	.github/workflows/ci.yml
-checks	.github/workflows/ci.yml
-db	.github/workflows/ci.yml
+# The job of a context may not hold `continue-on-error` or call a reusable workflow. A row of 4 columns also fixes the shape that makes the
+# job run (a required check that is skipped counts as passed): the third column is the exact text of the job's `if:` (`-` for none), the
+# fourth the `needs:` ids, sorted, comma-separated (`-` for none). A row of 2 columns fixes neither.
+gate	.github/workflows/pr-gate.yml	-	-
+secrets	.github/workflows/ci.yml	github.event_name != 'schedule' || needs.plan.outputs.run == 'true'	plan
+checks	.github/workflows/ci.yml	always()	bin,framework,plan,spec-tools-heavy,spec-tools-static,spec-tools-test,unit
+db	.github/workflows/ci.yml	github.event_name != 'schedule' || needs.plan.outputs.run == 'true'	plan

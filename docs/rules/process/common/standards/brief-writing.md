@@ -23,7 +23,7 @@ brief(1 つの unit の変更の指示)の目的と、持つ項目と、確定�
 - **brief は、file の中身を指定しない。** 全文も、置き換える前と後の文も、設計の文の引用も載せない。ルール文書が持つ決まりも写さず、その文書を名指す。
 - brief で file の中身を指定したくなるのは、書き方を決める standard が足りないときである。planner は brief に書き足さず、standard を直す unit が要ることを strategist に報告する。
 - **文書と規約を作る unit では、brief は成果物を書かない。** 成果物(新しいルール文書、型、定義の表)は、設計した者(planner)が commit として作り、別の session の implementer 役が、その commit を PR の差分として運ぶ(push と PR を行う。planner は push しない)。planner の文に PR で指摘が出たら、planner が直し、implementer が取り込む。設計した者と implementer が別であるとは、別の役を別の session で担うことである(service は分けなくてよい)。test を先に書く commit の作り手は、[development-flow.md](../development-flow.md) の「framework: 規約と test が先、code があと」が持つ。test の期待は、項目 8 の条件から導き、実装の形を縛らない。
-- **項目 3 の `given:` を書けるのは、ほかの unit の merge が前提にする型か interface だけを先に入れる、別の unit の brief(行 `Kind:` が `contract`)に限る。** 行 `Started:` が適用開始の時刻(`plan/dates.json` の `givenRestrictedFrom`)かそれより後の brief だけが、この制限と上の決まりの対象で、`brief-form` が、それ以外の kind の none でない `given` を指摘する。それより前の brief は、下の「旧来の given」のまま進む。必須検査(`brief-form`、`brief-scope`、base の完全な id の照合、公開前の走査、reviewer-a と reviewer-b が同じ版の sha256 で clear)は、`given` を無くしたあとも全部残る。`given` が担っていた確認は、項目 8 の条件と、[review-viewpoints.md](./review-viewpoints.md) の行「決まりを変える変更の適用先」が持つ。
+- **項目 3 の `given:` を書けるのは、ほかの unit の merge が前提にする型か interface だけを先に入れる、別の unit の brief(行 `Kind:` が `contract`)に限る。** 行 `Started:` が適用開始の時刻(`plan/dates.json` の `givenRestrictedFrom`)かそれより後の brief は、`brief-form` が、それ以外の kind の none でない `given` を指摘する。ST-86 の merge から適用開始までに初版を書いた新形の brief は、機械は指摘せず、review が `given` を見る。必須検査(`brief-form`、`brief-scope`、base の完全な id の照合、公開前の走査、reviewer-a と reviewer-b が同じ版の sha256 で clear)は、`given` を無くしたあとも全部残る。`given` が担っていた確認は、項目 8 の条件と、[review-viewpoints.md](./review-viewpoints.md) の行「決まりを変える変更の適用先」が持つ。
 - **穴**とは、brief も、名指された standard も決めておらず、項目 10 の list にも載っていないことである。項目 11 が、この unit ではしないと書いたことは、穴ではない。**確定した brief は、実装のあいだ変えない。**穴に当たった implementer は、自分で埋めずに止まり、planner に報告する。穴は、規約を直す PR で補う。brief の項目どうしが食い違うとき(項目 1 と項目 8 など)も、implementer は直さずに止まり、planner に報告する。
 
 ### 形
@@ -151,7 +151,7 @@ Kind: <kind>
 
 ### 旧来の given
 
-適用開始より前の brief と、`contract` の brief の `given`。
+ST-86 の merge より前に初版を書いた brief と、`contract` の brief の `given`。
 
 - `given` は、planner が先に書く文や型を名指す。planner が brief と `given` を `bindings.yaml` の `identity` に従って実際の base に基準の commit として積み、push しない。implementer は、受け取った commit の列(patch ならそのまま commit にしたもの)を、基準の commit の列の先頭として使い、中身は PR の差分として review する。
 - 指摘が `given` の変更を求めるとき、implementer は自分で直さず、planner に知らせる。planner が直して渡し、[development-flow.md](../development-flow.md) の「順番(関門が見るもの)。」が言う、あとから基準を直す形で、branch の先に足す。足したあとは、`planning` の条件のうち木の中身を見るものを確かめ直す。implementer は、当てる前に、報告が持つ `given` の sha256(commit なら完全な id)と手元の `given` を比べ、違えば止まる。

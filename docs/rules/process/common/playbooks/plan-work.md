@@ -22,7 +22,7 @@ read_first:
 steps:
   - id: findings
     by: "planner"
-    do: "変更が docs/rules/ に届く unit(項目 4 の範囲が docs/rules/ に届く)の、brief の最初の版を書くときに、finding-ledger.md の「全体の手順・流れ（概要）」の手順を行う。届かない unit では、この段は当てはまらない。"
+    do: "docs/rules/ に届く unit の、brief の最初の版を書くときに、finding-ledger.md の「全体の手順・流れ（概要）」の手順を行う。届かない unit では、この段は行わない。"
     done_when:
       - artifact: "report:{読んだ指摘の範囲(どの brief の Started から、どの unit の round と comment まで)、台帳に足す行と書き込み、載せなかった指摘の種類}@reply"
   - id: write
@@ -75,7 +75,7 @@ steps:
       - "feedback-loop.md の「原因の報告とやり直し」がやり直しを求める(round の記録で旧系列に abandoned の印を付けるときにその時刻を書き、教訓だけを渡す。新しい thread は findings から始める)"
   - id: hand-over
     by: "planner"
-    do: "確定を strategist に報告し、重なりの確認の結果を受け取る。開いている PR との差分の重なりを調べる。chain で確かめた列の全部(成果物の commit。あれば)を、push せずに報告とともに implementer に渡す。証拠は brief-writing.md の「planner だけが測る事実」、報告は「実際の base と引き渡し」「版と確定」と feedback-loop.md の「原因の報告とやり直し」に従う。"
+    do: "確定を strategist に報告し、重なりの確認の結果を受け取る。開いている PR との差分の重なりを調べる。chain で確かめた列の全部(あれば成果物の commit)を、push せずに報告とともに implementer に渡す。証拠は brief-writing.md の「planner だけが測る事実」、報告は「実際の base と引き渡し」「版と確定」と feedback-loop.md の「原因の報告とやり直し」に従う。"
     done_when:
       - artifact: "report:{strategist の報告と重なりの確認結果、引き渡す系列の count の結果と round の記録の場所、該当する場合は引き渡す系列の causes の報告と対処する unit の行、実際の base の完全な id、brief の file と sha256、成果物の commit の場所(あれば)、chain の照合値、証拠、引き渡す系列の両役の全 round(各版の sha256、あれば from、verdict、答えの場所、findings の原因別件数)、下読みの回数、開いている PR との重なりと確認時刻、PR review に繰り延べた点}@reply"
     note: "報告は planner の返信に置く。implementer は、作業を頼まれるときに、この報告を受け取る。"

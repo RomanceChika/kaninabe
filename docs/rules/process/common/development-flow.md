@@ -280,7 +280,7 @@ PR をどう切るか、どの順に書くか、review で何を読むかを決�
   3. ここで review を受け、基準の commit を記録する。
   4. code を書く。記録のあとは、規約と test に触れられない。
   5. 題材を通し、書き出される結果の差分を出す。
-- **test を先に書く commit の作り手。** 規約の文と test の基準の commit は、設計した者(planner)が作り、別の session の implementer 役が、その test を変えずに push と PR を行う。planner の文に PR で指摘が出たら、planner が直し、implementer が取り込む。これが当たるのは、[brief-writing.md](./standards/brief-writing.md) の「brief の位置づけ」が言う適用開始の時刻かそれより後に初版を書く brief の unit である。
+- **test を先に書く commit の作り手。** 規約の文と test の基準の commit は、設計した者(planner)が作り、別の session の implementer 役が、その test を変えずに push と PR を行う。planner の文に PR で指摘が出たら、planner が直し、implementer が取り込む。これが当たるのは、ST-86 の merge の後に初版を書く brief の unit である。
 - **題材から書き出される結果(snapshot)の review。** [review-viewpoints.md](./standards/review-viewpoints.md) の「framework の snapshot」に従う。
 - **記録のあとでも直してよいもの。** 2 つある。題材から書き出される結果は、code を書いたあとで更新する生成物である(その代わり、[review-viewpoints.md](./standards/review-viewpoints.md) の「framework の snapshot」に従って review する)。文書の中の、code から数える数(検査の件数など)も、生成に移したものは生成物である。手で直している数は、生成に移すまでは基準として扱い、基準の commit で直す(生成し直して確かめられないものを、基準から外さない)。
 - **整理(ふるまいを変えない変更)。** test に触れずに通ることが、ふるまいを変えていないことの証拠になる。そのために、test は公開の入口から import する。入口を動かす整理は、test の import を直す commit を先に積んで記録する。

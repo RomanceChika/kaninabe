@@ -205,7 +205,7 @@
 {"name":"layer/no-brand-assertion","units":["ST-18"]},
 {"name":"layer/no-wire-identity-keys","units":["D-34"]},
 {"name":"layer/no-engine-in-operation","units":["LP-2"]},
-{"name":"arch/no-key","units":["A-03a"]},
+{"name":"arch/no-key","units":["A-05a","SL-1s-domain"]},
 {"name":"knip, jscpd, API Extractor","units":["ST-04"]},
 {"name":"types-scan r31","units":["ST-06"]},
 {"name":"types-scan ownership","units":["ST-13"]},

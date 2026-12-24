@@ -19,6 +19,18 @@ interface Case {
 
 const BOOK = "arch/v3/interfaces.md";
 const HASHES = "arch/v3/design-files.sha256";
+/** The shape of a module PR that has both kinds of rider: a stopper rider and a contract rider on base/findings. */
+const PRE_SPLIT_ROWS = [
+  { place: "base/findings", paths: ["compiler/base/**", BOOK] },
+  { place: "tools/promises", paths: ["tools/promises/**", "tools/plants/promises/**"] },
+] as const;
+const preSplit = (extra: readonly { readonly place: string; readonly paths: readonly string[] }[] = []) => withRiderRows("A-03a", "spec/syntax", [...PRE_SPLIT_ROWS, ...extra]);
+/** The pre-split riders with a module of the table released later (the rider does not lift the release rule). */
+const preSplitUnreleased = (module: string, release: string) => {
+  const pair = preSplit();
+  const released = withRelease(module, release);
+  return { riders: pair.riders, table: { ...pair.table, gate: { ...pair.table.gate, release: released.gate.release } } };
+};
 const src = (dir: string, rest: string): string => `${dir}/src/${rest}`;
 /** What git says of the paths of a PR (the brief's file changes): the status of each path, "M" by default. */
 const changes = (...rows: readonly (string | readonly [string, "A" | "M" | "D" | "T"])[]) => ({
@@ -119,45 +131,53 @@ const riderCases: readonly Case[] = [
   {
     name: "a stopper rider in its host (unit and place both equal) with two reviewer lines is silent",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [src("compiler/spec", "syntax/a.ts"), "tools/promises/src/a.ts", "tools/plants/promises/a.ts"], reviewerLines: 2 }),
+    ...preSplit(),
     expected: [],
     silentFor: ["stopper-path", "reviewers"],
   },
   {
     name: "the same rider with one reviewer line is red",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: ["tools/promises/src/a.ts"], reviewerLines: 1 }),
+    ...preSplit(),
     expected: ["reviewers (pr)"],
     red: ["reviewers"],
   },
   {
     name: "the rider path in a PR with another unit id is red",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-04", paths: ["tools/promises/src/a.ts"], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["stopper-path tools/promises/src/a.ts"],
     red: ["stopper-path"],
   },
   {
     name: "the rider path in a PR with no unit id is red",
     given: input({ kind: "module", place: "spec/syntax", paths: ["tools/promises/src/a.ts"], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["stopper-path tools/promises/src/a.ts"],
   },
   {
     name: "the host with the wrong place does not admit the rider and its own scope no longer fits",
     given: input({ kind: "module", place: "lower/schema", unit: "A-03a", paths: ["tools/promises/src/a.ts", src("compiler/spec", "syntax/a.ts")], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["stopper-path tools/promises/src/a.ts", "outside-scope compiler/spec/src/syntax/a.ts"],
   },
   {
     name: "a contract rider (another module's paths and the book) passes in its host, two reviewer lines",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [src("compiler/spec", "syntax/a.ts"), "compiler/base/src/findings/a.ts", BOOK], bookSections: [1], reviewerLines: 2 }),
+    ...preSplit(),
     expected: [],
     silentFor: ["outside-scope", "book-section"],
   },
   {
     name: "a rider glob that covers the book path admits no line before the first section and no section that names no module",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [-1, 26], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["book-section arch/v3/interfaces.md#-1", "book-section arch/v3/interfaces.md#26"],
   },
   {
     name: "the host's own paths need no extra reviewer when no rider is used",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [src("compiler/spec", "syntax/a.ts")], reviewerLines: 1 }),
+    ...preSplit(),
     expected: [],
     silentFor: ["reviewers"],
   },
@@ -170,11 +190,13 @@ const riderCases: readonly Case[] = [
   {
     name: "the host's own source and the book section of its unit, with the rider covering the book, need no extra reviewer",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [src("compiler/spec", "syntax/a.ts"), BOOK], bookSections: [5], reviewerLines: 1 }),
+    ...preSplit(),
     expected: [],
   },
   {
     name: "the contract rider paths in another PR are red",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-04", paths: ["compiler/base/src/findings/a.ts"], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["outside-scope compiler/base/src/findings/a.ts"],
   },
   {
@@ -191,7 +213,7 @@ const riderCases: readonly Case[] = [
   {
     name: "a rider does not lift the release rule",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: ["compiler/base/src/findings/a.ts"], reviewerLines: 2 }),
-    table: withRelease("base", "3.1"),
+    ...preSplitUnreleased("base", "3.1"),
     expected: ["unreleased compiler/base/src/findings/a.ts"],
   },
   {
@@ -203,6 +225,7 @@ const riderCases: readonly Case[] = [
   {
     name: "a rider glob on the book admits the section that names the row's place and not an unrelated section of the same diff",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 26], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["book-section arch/v3/interfaces.md#26"],
   },
   {
@@ -214,22 +237,25 @@ const riderCases: readonly Case[] = [
   {
     name: "the book changed with no section declared stays red under a rider that covers the book",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["book-section arch/v3/interfaces.md"],
   },
   {
     name: "a lifted book section is a use of the rider: one reviewer line is red",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1], reviewerLines: 1 }),
+    ...preSplit(),
     expected: ["reviewers (pr)"],
   },
   {
     name: "a lifted book section is a use of the rider: two reviewer lines are silent",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1], reviewerLines: 2 }),
+    ...preSplit(),
     expected: [],
   },
   {
     name: "two rider rows that cover the book: a section naming the place of either is admitted, one naming neither is not",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 2, 6, 26], reviewerLines: 2 }),
-    ...withRiderRows("A-03a", "spec/syntax", [{ place: "expr", paths: [BOOK] }]),
+    ...preSplit([{ place: "expr", paths: [BOOK] }]),
     expected: ["book-section arch/v3/interfaces.md#2", "book-section arch/v3/interfaces.md#26"],
   },
   {
@@ -247,7 +273,7 @@ const riderCases: readonly Case[] = [
   {
     name: "a rider row is named by a heading in the form module/unit by the same test as the PR's own rule",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [13, 12, 1], reviewerLines: 2 }),
-    ...withRiderRows("A-03a", "spec/syntax", [{ place: "lower/access", paths: [BOOK] }]),
+    ...preSplit([{ place: "lower/access", paths: [BOOK] }]),
     expected: ["book-section arch/v3/interfaces.md#12"],
   },
   {
@@ -259,12 +285,13 @@ const riderCases: readonly Case[] = [
   {
     name: "the sections that stay red are listed in the order of bookSections, not sorted",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [99, 2, 26], reviewerLines: 2 }),
+    ...preSplit(),
     expected: ["book-section arch/v3/interfaces.md#99", "book-section arch/v3/interfaces.md#2", "book-section arch/v3/interfaces.md#26"],
   },
   {
     name: "a rider row whose place names the section lifts it only when that row covers the book: another row's cover does not count",
     given: input({ kind: "module", place: "spec/syntax", unit: "A-03a", paths: [BOOK], bookSections: [1, 6], reviewerLines: 2 }),
-    ...withRiderRows("A-03a", "spec/syntax", [{ place: "expr", paths: ["compiler/expr/**"] }]),
+    ...preSplit([{ place: "expr", paths: ["compiler/expr/**"] }]),
     expected: ["book-section arch/v3/interfaces.md#6"],
   },
   {

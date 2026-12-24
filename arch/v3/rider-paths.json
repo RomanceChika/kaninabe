@@ -29,24 +29,6 @@
    ]
   },
   {
-   "row": "ST-01",
-   "place": "tools/promises",
-   "hostPlace": "spec/syntax",
-   "paths": [
-    "tools/promises/**",
-    "tools/plants/promises/**"
-   ]
-  },
-  {
-   "row": "ST-02",
-   "place": "tools/lint",
-   "hostPlace": "cli/node",
-   "paths": [
-    "tools/lint/**",
-    "tools/plants/lint/**"
-   ]
-  },
-  {
    "row": "ST-03",
    "place": "tools/lint",
    "hostPlace": "emit/migrations",
@@ -119,15 +101,6 @@
    ]
   },
   {
-   "row": "A-01",
-   "place": "base/findings",
-   "hostPlace": "spec/syntax",
-   "paths": [
-    "compiler/base/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
    "row": "ST-22",
    "place": "tools/gate",
    "hostPlace": "tools/gate",
@@ -139,19 +112,10 @@
   {
    "row": "A-02",
    "place": "base/artifact",
-   "hostPlace": "cli/node",
+   "hostPlace": "base/findings",
    "paths": [
     "compiler/base/**",
     "arch/v3/interfaces.md"
-   ]
-  },
-  {
-   "row": "ST-12",
-   "place": "tools/book",
-   "hostPlace": "cli/node",
-   "paths": [
-    "tools/book/**",
-    "tools/plants/book/**"
    ]
   },
   {
@@ -160,15 +124,6 @@
    "hostPlace": "targets/supabase",
    "paths": [
     "compiler/pipeline/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
-   "row": "D-01a",
-   "place": "contract",
-   "hostPlace": "runtime",
-   "paths": [
-    "packages/contract/**",
     "arch/v3/interfaces.md"
    ]
   },

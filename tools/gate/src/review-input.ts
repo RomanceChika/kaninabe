@@ -4,7 +4,7 @@ import { configPaths } from "./ai-tool-config.ts";
 import type { Finding } from "./finding.ts";
 import { loadFacts, stop } from "./load-facts.ts";
 import type { Io } from "./main.ts";
-import { BINDINGS, BINDINGS_REASONS, reviewRecord } from "./review-record.ts";
+import { BINDINGS, BINDINGS_REASONS, reviewRecord, waitingRules, waitsForLines } from "./review-record.ts";
 
 /** A text of `bindings.yaml`, parsed; the gate stops with the reader's own line when it is not readable (the one place that line is formed). */
 export const parseBindings = (text: string): Bindings => {
@@ -26,4 +26,10 @@ export const reviewRecordFindings = (file: string, io: Io): Finding[] => {
   const facts = loadFacts(file, io);
   const paths = configPaths(io, facts.netDiff);
   return reviewRecord(facts, readBase(io), paths);
+};
+
+/** What waits for a round of reviewer-b that is not there yet (ST-116), from the same facts file: the rules of the record gate, and whether the reviewer lines of the scope do. */
+export const reviewRecordWaiting = (file: string, io: Io): { readonly rules: readonly string[]; readonly lines: boolean } => {
+  const facts = loadFacts(file, io);
+  return { rules: waitingRules(facts), lines: waitsForLines(facts) };
 };

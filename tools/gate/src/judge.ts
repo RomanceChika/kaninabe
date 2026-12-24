@@ -5,7 +5,9 @@ import type { Made } from "./collect/collect.ts";
 import type { Sys } from "./collect/sys.ts";
 import { findingsOf, reasonOf, report } from "./commands.ts";
 import type { FindingCommand } from "./commands.ts";
+import type { Finding } from "./finding.ts";
 import type { Io } from "./main.ts";
+import { reviewRecordWaiting } from "./review-input.ts";
 
 /** What one gate came to: no finding, a finding, could not run, or was not asked for. */
 export type Step = "green" | "red" | "could-not-run" | "not-run";
@@ -35,21 +37,48 @@ export const verdictOf = ({ collect: collected, steps }: Outcomes): Verdict => {
 
 const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" } };
 
+/** Where a run reads from and whether it is a run for a draft pull request: the facts file, and `draft`. */
+interface RunInput {
+  readonly facts: string;
+  readonly draft: boolean;
+}
+
+/** What one gate came to, and how many of its findings the run held back as a wait. */
+interface Ran {
+  readonly step: Step;
+  readonly held: number;
+}
+
+const REVIEWER_B = "reviewer-b";
+/** The findings of a draft pull request that wait for a round of reviewer-b that is not there yet (ST-116): the record gate's findings about reviewer-b of the rules that the record names, and the reviewer lines of the scope that follow from the missing full round. */
+const heldOf = (command: FindingCommand, found: readonly Finding[], input: RunInput, io: Io): readonly Finding[] => {
+  if (!input.draft || found.length === 0 || (command !== "review-record" && command !== "pr-scope")) return [];
+  const waiting = reviewRecordWaiting(input.facts, io);
+  return found.filter((f) => (command === "review-record" ? f.path === REVIEWER_B && waiting.rules.includes(f.rule) : f.rule === "reviewers" && waiting.lines));
+};
+
 /** One gate through the function of its command; any failure is the line of the command that could not run. */
-const gate = (command: FindingCommand, file: string, io: Io): Step => {
+const gate = (command: FindingCommand, file: string, io: Io, run: RunInput): Ran => {
   try {
-    return report(command, findingsOf(command, file, io), io) === 0 ? "green" : "red";
+    const found = findingsOf(command, file, io);
+    const waits = heldOf(command, found, run, io);
+    for (const f of waits) io.out(`waiting ${f.rule} ${f.path}: ${f.message}`);
+    if (waits.length > 0 && waits.length === found.length) {
+      io.out(`gate ${command}: waiting (${waits.length} finding(s))`);
+      return { step: "green", held: waits.length };
+    }
+    return { step: report(command, found.filter((f) => !waits.includes(f)), io) === 0 ? "green" : "red", held: waits.length };
   } catch (error) {
     io.out(`gate ${command}: could not run (${reasonOf(error)})`);
-    return "could-not-run";
+    return { step: "could-not-run", held: 0 };
   }
 };
 
 /** A gate that needs the scope file; there is none when the head has no well-formed record. */
-const scoped = (command: FindingCommand, file: string | undefined, io: Io): Step => {
-  if (file !== undefined) return gate(command, file, io);
+const scoped = (command: FindingCommand, file: string | undefined, io: Io, run: RunInput): Ran => {
+  if (file !== undefined) return gate(command, file, io, run);
   io.out(`gate ${command}: not run (no scope)`);
-  return "not-run";
+  return { step: "not-run", held: 0 };
 };
 
 /** The standard output may be closed: a line that cannot be written changes nothing, and the next one is still tried. */
@@ -73,21 +102,33 @@ const collected = (file: string, io: Io, sys: Sys, architecture: () => Architect
   }
 };
 
-/** The gates on the files that `collect` wrote, in the order of the brief; each runs whatever the others answered. */
-const gates = (made: Made, io: Io): Outcomes => {
+/** The gates on the files that `collect` wrote, in the order of the brief; each runs whatever the others answered. `held` is how many findings the run of a draft held back. */
+const gates = (made: Made, io: Io): Outcomes & { readonly held: number } => {
   const file = (name: string): string => path.join(made.dir, name);
   const scope = made.scope ? file("scope.json") : undefined;
+  const run: RunInput = { facts: file("facts.json"), draft: made.draft === true };
+  const ran = {
+    "review-record": gate("review-record", run.facts, io, run),
+    basis: gate("basis", run.facts, io, run),
+    freeze: scoped("freeze", scope, io, run),
+    "pr-scope": scoped("pr-scope", scope, io, run),
+    "brief-scope": scoped("brief-scope", scope, io, run),
+    "brief-form": scoped("brief-form", scope, io, run),
+    carry: scoped("carry", scope, io, run),
+  };
+  const all = Object.values(ran);
   return {
     collect: made.scope ? "facts-and-scope" : "facts",
     steps: {
-      "review-record": gate("review-record", file("facts.json"), io),
-      basis: gate("basis", file("facts.json"), io),
-      freeze: scoped("freeze", scope, io),
-      "pr-scope": scoped("pr-scope", scope, io),
-      "brief-scope": scoped("brief-scope", scope, io),
-      "brief-form": scoped("brief-form", scope, io),
-      carry: scoped("carry", scope, io),
+      "review-record": ran["review-record"].step,
+      basis: ran.basis.step,
+      freeze: ran.freeze.step,
+      "pr-scope": ran["pr-scope"].step,
+      "brief-scope": ran["brief-scope"].step,
+      "brief-form": ran["brief-form"].step,
+      carry: ran.carry.step,
     },
+    held: all.reduce((n, { held }) => n + held, 0),
   };
 };
 
@@ -98,7 +139,9 @@ const gates = (made: Made, io: Io): Outcomes => {
 export const judge = (file: string, io: Io, sys: Sys, architecture: () => Architecture): number => {
   const say = quiet(io);
   const made = collected(file, say, sys, architecture);
-  const verdict = verdictOf(made === undefined ? FAILED : gates(made, say));
+  const ran = made === undefined ? { ...FAILED, held: 0 } : gates(made, say);
+  const verdict = verdictOf(ran);
+  if (verdict.code === 0 && ran.held > 0) say.out(`gate judge: waiting for the reviewer-b rounds of a draft pull request (${ran.held} finding(s) held back; this green is not a pass to merge)`);
   say.out(verdict.line);
   return verdict.code;
 };

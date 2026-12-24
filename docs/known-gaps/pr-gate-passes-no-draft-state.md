@@ -1,0 +1,8 @@
+# The wait for a draft pull request does not work on a pull request yet: the pr-gate workflow passes no state of draft to `gate judge`
+
+`gate judge` reads an optional field `draft` of its request. When it is `true` and every finding is one that comes only from a round of reviewer-b that is not there yet, it ends green with lines that say it waits. The request that `.github/workflows/pr-gate.yml` makes has no such field, so on a pull request the judging is what it was, and a pull request with no round of reviewer-b is red. The green of a wait is not a pass to merge ([development-flow.md](../rules/process/common/development-flow.md), "framework: review の記録の file"). The later unit that makes the workflow pass the state (a change of `.github/**`, not mixed with other changes) closes these four before it does, and deletes this file:
+
+- **A run that was made for a draft can be run again after the pull request is ready.** A re-run of that run keeps its event, so it can put the green of a wait on the head once more, after the pull request is ready.
+- **Just after a pull request is made ready, the green of the run of the draft stays.** Until the run of the event that made it ready exists, the last run is the one of the draft.
+- **That no commit can be merged between a wait and a ready pull request, before the rounds of reviewer-b are there, is not shown on a real pull request.** It is shown only by tests of `gate judge`; the later unit has to read it on a real pull request.
+- **Two pull requests with the same head commit can share one check.** When one is a draft and the other is ready, the green of a wait that the run of the draft puts on a check of that name for that commit can satisfy the required check of the ready pull request.

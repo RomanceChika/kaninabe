@@ -37,7 +37,7 @@ export const commands = [
   { name: "review-record", summary: "Judges the review record of a pull request against the casts and the per-role namings of bindings.yaml.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
   { name: "basis", summary: "Judges the order of the basis commits and the implementation commits of a change.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
   { name: "collect", summary: "Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form.", args: input("the request: base, head, repository, pull request number and output place"), when: ["part"] },
-  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, brief-form and carry only when collect wrote the scope input) and prints one verdict.", args: input("the request, as for collect"), when: ["ci", "hand"] },
+  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, brief-form and carry only when collect wrote the scope input) and prints one verdict; when the request says the pull request is a draft, a finding that comes only from a round of reviewer-b that is not there yet is a wait, and the verdict can be green.", args: input("the request, as for collect, with an optional field draft (true or false) that says whether the pull request is a draft"), when: ["ci", "hand"] },
   {
     name: "local-pass run",
     summary: "Runs the list of checks of the v3 tree once before a push and records the result.",

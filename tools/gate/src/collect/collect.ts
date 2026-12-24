@@ -24,6 +24,8 @@ const request = z.strictObject({
   repository: factsSchema.shape.repository,
   pr: factsSchema.shape.pr,
   out: z.string().min(1),
+  /** Whether the pull request is a draft (ST-116). Only `gate judge` uses it; it is not in the facts. */
+  draft: z.boolean().optional(),
 });
 
 const readRequest = (file: string, io: Io): z.infer<typeof request> => {
@@ -80,6 +82,8 @@ const publish = (sys: Sys, parent: string, name: string, files: Readonly<Record<
 export interface Made {
   readonly dir: string;
   readonly scope: boolean;
+  /** The request said the pull request is a draft. Absent when it did not say so, or said it is not. */
+  readonly draft?: true;
 }
 
 /**
@@ -101,5 +105,5 @@ export const collect = (file: string, io: Io, sys: Sys, architecture: () => Arch
   } catch {
     // the output is published; a closed standard output does not change the exit code
   }
-  return { dir: path.join(place.parent, place.name), scope: scope !== undefined };
+  return { dir: path.join(place.parent, place.name), scope: scope !== undefined, ...(given.draft === true ? { draft: true } : {}) };
 };

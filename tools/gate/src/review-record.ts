@@ -132,18 +132,64 @@ const covers = (rounds: readonly Round[], role: string, version: string, taken: 
   });
 };
 
+type IntentRound = "missing" | "there";
+
+/**
+ * Whether reviewer-b is covered for the brief (ST-50): the version is covered, or it has no round on the version and its last brief round
+ * is clear and the intent round is there (reviewer-b reads the last brief by its intent round). `intent` says whether that round is missing.
+ */
+const bBriefOk = (rounds: readonly Round[], record: RecordFile, version: string, intent: IntentRound): boolean => {
+  const earlier = rounds.filter((r) => r.scope === "brief" && r.role === "reviewer-b").at(-1);
+  return covers(rounds, "reviewer-b", version, []) ||
+    (lastOn(rounds, "reviewer-b", version) === undefined && WITH_INTENT.includes(record.kind) && intent === "there" && earlier?.verdict === "clear");
+};
+
 const briefRounds = (chain: Chain, record: RecordFile, rounds: readonly Round[]): Finding[] => {
   if (record.unit === undefined) return [];
   const text = chain.facts.brief;
   if (text === null) return [red("brief-round", PR, "the unit has no brief file")];
-  const earlier = rounds.filter((r) => r.scope === "brief" && r.role === "reviewer-b").at(-1);
-  const bOwn = lastOn(rounds, "reviewer-b", text.sha256);
-  const bOk = covers(rounds, "reviewer-b", text.sha256, []) ||
-    (bOwn === undefined && WITH_INTENT.includes(record.kind) && !intentRed(chain, record, rounds) && earlier?.verdict === "clear");
   return [
     ...(covers(rounds, "reviewer-a", text.sha256, []) ? [] : [red("brief-round", "reviewer-a", "reviewer-a has no clear brief round on the brief")]),
-    ...(bOk ? [] : [red("brief-round", "reviewer-b", "reviewer-b has no clear brief round on the brief")]),
+    ...(bBriefOk(rounds, record, text.sha256, intentRed(chain, record, rounds) ? "missing" : "there") ? [] : [red("brief-round", "reviewer-b", "reviewer-b has no clear brief round on the brief")]),
   ];
+};
+
+/**
+ * Whether the round of reviewer-b of the scope is not there yet on the reviewed point (ST-116): no valid round of it stands on the point.
+ * Any round that is on the point, with findings or clear, and wherever it is among the rounds, is there; a round on an earlier point (clear or with findings) and a round that a re-stack made history are not.
+ */
+const notYet = (chain: Chain, rounds: readonly Round[], scope: "full" | "intent"): boolean => {
+  return !rounds.some((r) => r.scope === scope && r.role === "reviewer-b" && isValid(chain, r) && stands(chain, r));
+};
+
+/** Whether the finding of reviewer-b about the brief follows only from the missing intent round: the brief has a version, and reviewer-b would be covered if the intent round were there. */
+const briefWaits = (chain: Chain, record: RecordFile): boolean => {
+  const version = chain.facts.brief?.sha256;
+  if (record.unit === undefined || version === undefined) return false;
+  return !bBriefOk(record.rounds, record, version, "missing") && bBriefOk(record.rounds, record, version, "there");
+};
+
+/**
+ * The rules whose finding about reviewer-b comes only from a round of reviewer-b that is not there yet on the reviewed point (ST-116): `full-round` and
+ * `intent-round` when reviewer-b has no valid round of that scope on the point (an earlier point's round, clear or with findings, is not on it), and
+ * `brief-round` when that finding follows only from the missing intent round (reviewer-b has no round on this version, its last brief round is clear,
+ * and with an intent round it would be covered). A round of reviewer-b with findings on the point, any other state, and a head without a well-formed
+ * record hold nothing back.
+ */
+export const waitingRules = (facts: ChainFacts): readonly RuleId[] => {
+  const chain = chainOf(facts);
+  const record = chain.versions.at(-1);
+  if (typeof record !== "object" || record === null) return [];
+  const intent = WITH_INTENT.includes(record.kind) && notYet(chain, record.rounds, "intent");
+  return [...(notYet(chain, record.rounds, "full") ? (["full-round"] as const) : []), ...(intent ? (["intent-round"] as const) : []), ...(intent && briefWaits(chain, record) ? (["brief-round"] as const) : [])];
+};
+
+/** Whether the reviewer lines of the scope wait only for the full round of reviewer-b: it is not there yet on the point, and the full round of reviewer-a is clear on it. */
+export const waitsForLines = (facts: ChainFacts): boolean => {
+  const chain = chainOf(facts);
+  const record = chain.versions.at(-1);
+  if (typeof record !== "object" || record === null) return false;
+  return notYet(chain, record.rounds, "full") && closes(chain, lastOf(chain, record.rounds, { scope: "full", role: "reviewer-a" }));
 };
 
 const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {

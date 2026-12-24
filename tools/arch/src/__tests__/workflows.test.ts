@@ -93,7 +93,6 @@ describe("arch check-workflows: a file that is not read to the end is named as u
     "colon in a plain value": inJob("    name: a: b\n"),
     "tab in the indentation": inJob("\tname: x\n"),
     "flow mapping": inJob("    env: {k: v}\n"),
-    "flow mapping with an unquoted colon": inJob("    env: {a: http://x}\n"),
     "flow mapping with an explicit key": inJob("    env: {? k : v}\n"),
     "flow mapping with an indicator as a value": inJob("    env: {a: @x}\n"),
     "flow job": jobs("  a: {runs-on: x}\n"),

@@ -25,7 +25,7 @@ const judgeOne = (path: string, text: string | undefined): WorkflowFinding[] => 
   try {
     return hasKey(text) ? [{ rule: "workflow-continue-on-error", path, message: `a job or a step has the key ${KEY}` }] : [];
   } catch (error) {
-    return [{ rule: "workflow-unreadable", path, message: `not read to the end (${(error as Error).message})` }];
+    return [{ rule: "workflow-unreadable", path, message: `not read to the end (${String(Reflect.get(Object(error), "message"))})` }];
   }
 };
 

@@ -13,7 +13,7 @@ const ITEM = /\s*(?:('(?:[^']|'')*'|"(?:[^"\\]|\\.)*")|([A-Za-z0-9_./$](?:[^,[\]
 const QUOTED_VALUE = /^(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")\s*(#.*)?$/;
 const END = /\s*\]\s*(#.*)?$/y;
 const isEnd = (s: string, at: number): boolean => ((END.lastIndex = at), END.test(s));
-const QUOTED: Record<string, RegExp> = { "'": /'((?:[^']|'')*)'/y, '"': /"((?:[^"\\]|\\.)*)"/y };
+const QUOTED: Record<"'" | '"', RegExp> = { "'": /'((?:[^']|'')*)'/y, '"': /"((?:[^"\\]|\\.)*)"/y };
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", "0": "\0", " ": " ", '"': '"', "/": "/", "\\": "\\" };
 const ESCAPE = /\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|(.))/gs;
 const fail = (what: string): never => {
@@ -24,14 +24,16 @@ const decomment = (s: string): string => s.replace(/(^|\s)#.*$/, "").trim();
 const unescape = (raw: string): string =>
   raw.replace(ESCAPE, (_all, ...g: (string | undefined)[]) => {
     const hex = g[0] ?? g[1] ?? g[2];
-    return hex === undefined ? (ESCAPES[g[3] as string] ?? fail(`unknown escape \\${g[3]}`)) : String.fromCodePoint(parseInt(hex, 16));
+    return hex === undefined ? (ESCAPES[String(g[3])] ?? fail(`unknown escape \\${g[3]}`)) : String.fromCodePoint(parseInt(hex, 16));
   });
 
 const quoted = (s: string, from: number): [string, number] => {
-  const re = QUOTED[s[from] as string] as RegExp;
+  const quote = s[from] === '"' ? '"' : "'";
+  const re = QUOTED[quote];
   re.lastIndex = from;
-  const m = re.exec(s) as RegExpExecArray;
-  return [s[from] === '"' ? unescape(m[1] as string) : (m[1] as string).replaceAll("''", "'"), from + m[0].length];
+  const m = re.exec(s);
+  const body = String(m?.[1]);
+  return [quote === '"' ? unescape(body) : body.replaceAll("''", "'"), from + String(m?.[0]).length];
 };
 
 const mapOf = (entries: [string, Node][]): Map<string, Node> => {
@@ -48,7 +50,7 @@ const flowSeq = (s: string): Node[] => {
   for (let at = 1; !isEnd(s, at); at = ITEM.lastIndex) {
     ITEM.lastIndex = at;
     const m = ITEM.exec(s) ?? fail("a flow sequence item that is not read");
-    items.push(m[1] === undefined ? (m[2] as string) : quoted(m[1], 0)[0]);
+    items.push(m[1] === undefined ? String(m[2]) : quoted(m[1], 0)[0]);
   }
   return items;
 };
@@ -60,10 +62,10 @@ const peek = (c: Ctx): Row | undefined => {
 const splitKey = (text: string): [string, string] | undefined => {
   if (/^["']/.test(text)) {
     const m = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')\s*:(?:\s+(.*))?$/.exec(text);
-    return m ? [quoted(m[1] as string, 0)[0], m[2] ?? ""] : undefined;
+    return m ? [quoted(String(m[1]), 0)[0], m[2] ?? ""] : undefined;
   }
   const m = KEY_START.test(text) ? /^(.+?)(?::\s+|:$)(.*)$/.exec(text) : null;
-  return m && !/(^|\s)#/.test(m[1] as string) ? [(m[1] as string).trimEnd(), m[2] as string] : undefined;
+  return m && !/(^|\s)#/.test(String(m[1])) ? [String(m[1]).trimEnd(), String(m[2])] : undefined;
 };
 const misplaced = (r: Row, first: number, blank: number): boolean => (r.text !== "" && r.indent < first) || (first >= 0 && blank > first);
 const blockScalar = (c: Ctx, owner: number): string => {
@@ -79,7 +81,7 @@ const blockScalar = (c: Ctx, owner: number): string => {
 };
 const nested = (c: Ctx, owner: number, dashFloor: number): Node => {
   const r = peek(c);
-  return r !== undefined && (r.indent > owner || (r.indent >= dashFloor && isDash(r.text))) ? block(c, owner) : "";
+  return r !== undefined && (r.indent > owner || (r.indent >= dashFloor && isDash(r.text))) ? block(c, r, owner) : "";
 };
 const bare = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => {
   const text = decomment(rest);
@@ -110,14 +112,12 @@ const parseSeq = (c: Ctx, indent: number): Node => {
       c.at++;
       items.push(valueOf(c, "", indent, indent + 1));
     } else {
-      c.rows[c.at] = { indent: r.text.length - body.length + indent, text: body };
-      items.push(block(c, indent));
+      items.push(block(c, (c.rows[c.at] = { indent: r.text.length - body.length + indent, text: body }), indent));
     }
   }
   return items;
 };
-const block = (c: Ctx, owner: number): Node => {
-  const r = peek(c) as Row;
+const block = (c: Ctx, r: Row, owner: number): Node => {
   if (isDash(r.text)) return parseSeq(c, r.indent);
   if (splitKey(r.text)) return parseMap(c, r.indent);
   c.at++;
@@ -135,6 +135,7 @@ export const parseYaml = (text: string): Node => {
   const c: Ctx = { rows, at: 0 };
   const first = peek(c);
   if (first?.text === "---" && first.indent === 0) c.at++;
-  const node = peek(c) === undefined ? "" : block(c, -1);
+  const top = peek(c);
+  const node = top === undefined ? "" : block(c, top, -1);
   return peek(c) === undefined ? node : fail("text after the document");
 };

@@ -129,6 +129,36 @@
         "docs/rules/process/common/development-flow.md",
         "tools/gate/ai-tool-config.tsv"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "ea5d4941639f24998c6c7cf6de11452cad6d0d88",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/300#issuecomment-8020964799"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "ea5d4941639f24998c6c7cf6de11452cad6d0d88",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/300#issuecomment-8020966255"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "7d0912476f8332724a42c4fdc54c82447245c3c9",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "tools/gate/ai-tool-config.tsv"
+      ]
     }
   ]
 }

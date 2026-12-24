@@ -70,13 +70,13 @@ describe("arch stoppers: every unit of a check is a row of the table of units", 
   it("a check with one unit that is a row and one that is not is red, and the unit that is not is named", () => {
     const real1 = stoppers().checks[0]?.units[0] ?? "";
     expect(real1).not.toBe("");
-    const r = withStoppers((t) => ({ ...t, checks: [...t.checks, { name: "arch check", units: [real1, "NO-UNIT-1"] }] }));
+    const r = withStoppers((t) => ({ ...t, checks: [...t.checks, { name: "unit-control-check", units: [real1, "NO-UNIT-1"] }] }));
     expect(redNaming(r, "NO-UNIT-1")).toBe(true);
   });
 
   it("control: a check whose units are all rows of the table of units is green", () => {
     const real1 = stoppers().checks[0]?.units[0] ?? "";
-    expect(withStoppers((t) => ({ ...t, checks: [...t.checks, { name: "arch check", units: [real1, real1] }] })).code).toBe(0);
+    expect(withStoppers((t) => ({ ...t, checks: [...t.checks, { name: "unit-control-check", units: [real1, real1] }] })).code).toBe(0);
   });
 });
 

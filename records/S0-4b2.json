@@ -267,6 +267,18 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "e5e30b0920a36f902f1b7cbee3fa7563c2770f58"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "82e277e2acad436e7ad0d689de74b781d0ab4709",
+   "config": [
+    "arch/v3/interfaces.md",
+    "tools/dist-check/src/__tests__/pkg-missing-target/tree/package.json",
+    "tools/dist-check/src/__tests__/pkg-ok/tree/package.json",
+    "tools/dist-check/src/__tests__/pkg-resolves-into-tree/tree/package.json"
+   ]
   }
  ]
 }

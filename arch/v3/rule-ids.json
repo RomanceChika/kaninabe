@@ -1,5 +1,5 @@
 {
- "rule": "Every id of the design log. Each id has a row in arch/v3/stoppers.md; a row may say that the rule is replaced by a later one or is a record of the plan.",
+ "rule": "Every id of the design log. Each id has a row in arch/v3/stoppers.json; a row may say that the rule is replaced by a later one or is a record of the plan.",
  "ids": [
   "P1",
   "P2",

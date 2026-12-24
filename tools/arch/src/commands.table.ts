@@ -25,4 +25,10 @@ export const commands = [
     when: ["hand"],
   },
   { name: "check-workflows", summary: "Names the tracked workflow files under .github/workflows/ that have the key continue-on-error in a job or a step, or that it cannot read to the end.", args: [], when: ["hand"] },
+  {
+    name: "stoppers",
+    summary: "Judges the stopper table against the list of ids, the table of units and the checks of the tools (every id has a row, every named check is real, every row in force has one of three marks).",
+    args: [],
+    when: ["hand"],
+  },
 ] as const satisfies readonly CommandRow[];

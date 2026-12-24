@@ -29,6 +29,10 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["with Stops that lists an event", edit("- none\n", "- a test would have to change\n")],
     ["with spaces and colons in the separator row", edit("|---|---|\n| a |", "| :--- | ---: |\n| a |")],
     ["with two rows", edit("| a | b |\n", "| a | b |\n| c | d |\n")],
+    ["with a table of three columns", edit(table, "| state | expected | note |\n|---|---|---|\n| a | b | c |\n")],
+    ["with empty cells in a row", edit("| a | b |", "|  ||")],
+    ["with an escaped bar in a cell", edit(table, "| state \\| input | expected |\n|---|---|\n| a \\| x | b |\n")],
+    ["with colons on both sides and spaces in the separator row", edit("|---|---|\n| a |", "| :---: |  :-:  |\n| a |")],
   ])("accepts a light brief %s", (_name, value) => expect(rules(value)).toEqual([]));
 
   it.each([
@@ -103,6 +107,23 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["an indented row", table + "  | c | d |\n"],
   ])("rejects a Done when that has %s as a conditions finding", (_name, body) =>
     expect(rules(edit(table, body))).toEqual(found("conditions")));
+
+  // A line number is given where one line alone breaks the table (the rows of the table are lines 27 to 29).
+  it.each<[string, string, number?]>([
+    ["a separator row of one column under a header of two", "| state | expected |\n|---|\n| a | b |\n"],
+    ["a row of three columns under a header of two", "| state | expected |\n|---|---|\n| a | b | c |\n", 29],
+    ["a row of one column under a header of two", "| state | expected |\n|---|---|\n| a |\n", 29],
+    ["a header that does not end with a bar", "| state | expected\n|---|---|\n| a | b |\n", 27],
+    ["a separator row that does not end with a bar", "| state | expected |\n|---|---\n| a | b |\n", 28],
+    ["a row that does not end with a bar", "| state | expected |\n|---|---|\n| a | b\n", 29],
+    ["one column only", "| state |\n|---|\n| a |\n"],
+  ])("rejects a table with %s as a conditions finding", (_name, body, line) => {
+    const value = edit(table, body);
+    expect(rules(value)).toEqual(found("conditions"));
+    if (line === undefined) return;
+    const out = briefForm(input({ kind: "stopper", unit: "ST-99", paths: [BRIEF], briefScope: { text: value, changes } }));
+    expect(out.map((f) => f.message)).toEqual([`line ${line}`]);
+  });
 
   it("still rejects the line Needs in a brief of the new form", () => {
     const newForm = edit("## 4. Scope", "## 2. Base\n\n- dev: 0123456789abcdef0123456789abcdef01234567\n- needs: none\n\n## 4. Scope")

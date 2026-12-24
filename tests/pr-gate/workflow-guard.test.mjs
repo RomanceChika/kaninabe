@@ -293,7 +293,7 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       }
     });
     it('a character outside the readable set (printable ASCII, LF, tab) is a finding in every workflow file and at every position', () => {
-      const chars = ['\u65e5\u672c', '\u00e9', '\u0001', '\u2003', '\ufeff'];
+      const chars = ['\u65e5\u672c', '\u00e9', '\u0001', '\u007f', '\u2003', '\ufeff'];
       const files = { 'extra.yml': WORKFLOW('pull_request', JOB('lint', null)), 'tag.yml': real('tag.yml'), 'ci.yml': ci, 'pr-gate.yml': gateWf };
       for (const [name, text] of Object.entries(files)) {
         const at = (n) => text.indexOf('\n', n) + 1;
@@ -335,8 +335,9 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       const text = `# \u65e5\u672c\u8a9e\n${WORKFLOW('push', JOB('a', null))}`;
       assert.throws(() => readWorkflow(text), /./);
       assert.throws(() => readWorkflow(text, { strictList: true }), /./);
-      const plain = WORKFLOW('push', JOB('a', null));
-      assert.deepEqual(readWorkflow(plain).events, ['push']);
+      const multiline = WORKFLOW('push', `${JOB('a', null)}  b:\n    runs-on: ubuntu-latest\n    if: >-\n      github.event_name == 'push'\n    steps:\n      - run: echo ok\n`);
+      assert.deepEqual(readWorkflow(multiline).events, ['push']);
+      assert.throws(() => readWorkflow(multiline, { strictList: true }), /./);
     });
     it('a value that does not end on its line, in the file of a required check, is a finding (a key after it is read as text by this reader and as code by a YAML reader)', () => {
       const hide = (extra) => edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${extra}`);

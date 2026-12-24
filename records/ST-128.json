@@ -194,6 +194,16 @@
    "config": [
     "docs/rules/process/common/development-flow.md"
    ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "d2f348ed026f4427b639ad21664bf590dc67a30c",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/313#issuecomment-8025722649"
   }
  ]
 }

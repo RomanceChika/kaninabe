@@ -1,0 +1,44 @@
+{
+  "kind": "stopper",
+  "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "head": "cccccccccccccccccccccccccccccccccccccccc",
+  "results": [
+    {
+      "workflow": ".github/workflows/ci.yml",
+      "job": "secrets",
+      "event": "pull_request",
+      "conclusion": "success",
+      "runId": 1001,
+      "attempt": 1,
+      "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "head": "cccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "workflow": ".github/workflows/ci.yml",
+      "job": "checks",
+      "event": "pull_request",
+      "conclusion": "neutral",
+      "runId": 1001,
+      "attempt": 1,
+      "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "head": "cccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "workflow": ".github/workflows/ci.yml",
+      "job": "db",
+      "event": "pull_request",
+      "conclusion": "success",
+      "runId": 1001,
+      "attempt": 1,
+      "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "head": "cccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "workflows": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "baseBlob": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "headBlob": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}

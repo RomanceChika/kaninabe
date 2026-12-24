@@ -8,7 +8,7 @@
     },
     {
       "id": "2",
-      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 `npm run arch -- check` green、`npm run v3:typecheck` ok(tsc -b)、`npm run v3:arch` ok、`npm run v3:test` 6967 件 passed・0 failed。arch check の plant は tools/arch/src/__tests__/check.test.ts にあり、各 check が自分の plant で red になりその名を挙げる。さらに、実際の木の写しに check ごとの違反を 1 つずつ当てた手の実行(行 17)で 22 本が全部その名で赤になった。数の照合: `tsc -b --dry --verbose` が通る project は 23(root の references。module の shell 22 本と、それをまとめる 1 本)。plant は check 22 本のそれぞれに 1 つ(plant の meta-test と、行 17 の手の実行)。一覧の文の「41 shells」「three plants」は、数えられる単位のどれとも合わない(module 22、unit の行 51、project 23、check 22)ので、この数は満たしたと言えない。文の数の直しは裁定に預ける。"
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 `npm run arch -- check` green、`npm run v3:typecheck` ok(tsc -b)、`npm run v3:arch` ok、`npm run v3:test` 6967 件 passed・0 failed。arch check の plant は tools/arch/src/__tests__/check.test.ts にあり、各 check が自分の plant で red になりその名を挙げる。さらに、実際の木の写しに check ごとの違反を 1 つずつ当てた手の実行(行 17)で 22 本が全部その名で赤になった。一覧の文の数の直しは Issue 207 comment 8044695649 の裁定による。名前の突き合わせ: arch/v3/module-tree.json の module 22 本の dir を、root tsconfig.json の references 23 本と比べた(jq で dir を取り sort して comm)。差は `tools` の 1 本だけ(module ではない、tools の project)で、module 22 本の全部が references にあり、各 dir に tsconfig.json がある(欠け 0)。`tsc -b --dry --verbose` が通る project は 23。plant: arch check の 22 本を、実際の木の写しに 1 つずつ当てて全部その名で赤になった(行 17 の一覧)。check ごとに plant が 1 つ以上ある。ただし commands-table-missing の場面は、出た名が commands-impl である。"
     },
     {
       "id": "3",

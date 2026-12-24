@@ -9,7 +9,7 @@
         },
         {
           "id": "2",
-          "must": "`tsc -b` green on the 41 shells; `arch check` green; its three plants red"
+          "must": "`tsc -b` green on every module shell of `arch/v3/module-tree.json`; `arch check` green; every check of `arch check` has a plant that goes red"
         },
         {
           "id": "3",

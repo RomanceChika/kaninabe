@@ -39,6 +39,12 @@ const MAX_PRINTED = 25;
 // ---------------------------------------------------------------------------------------------------------------------------
 // the reader
 
+/**
+ * Whether the reader (the call of {@link readWorkflow} in progress) holds the file to the closed list of the files that own a required check (printable ASCII, a flow entry without a quote or a `#`,
+ * and the `if:` / `needs:` of a job read and refused when they are not on one line). A file that owns none is read as it was before the check of the jobs.
+ */
+let strict = false;
+
 /** Throws (with a reason that never echoes the text) for what the reader cannot read. */
 function refuse(why) {
   throw new Error(why);
@@ -55,7 +61,7 @@ function codeLines(text) {
   // Only printable ASCII, LF and a tab. A YAML reader takes more characters than this one for a line break or a blank (U+0085, U+2028, U+2029,
   // U+00A0, U+3000, the control characters and the byte order mark ...), and what a comment that holds one hides here is code for it. Read as
   // the whole class, not as a list: the same rule as the subset of `tools/arch` (a comment in Japanese included).
-  if (/[^\x20-\x7e\n\t]/.test(text)) refuse('a character that is not printable ASCII, LF or a tab');
+  if (strict && /[^\x20-\x7e\n\t]/.test(text)) refuse('a character that is not printable ASCII, LF or a tab');
   const out = [];
   let blockKey = null;
   let seenContent = false;
@@ -175,7 +181,7 @@ function readFlow(text) {
     while (i < s.length && !stops(s[i], s[i + 1])) i += 1;
     const out = s.slice(start, i).trim();
     checkValueStart(out);
-    if (/["'#]/.test(out)) refuse('a quote or a # inside a plain flow entry (a YAML reader may pair the quote with the next one, or end the line at the #)');
+    if (strict && /["'#]/.test(out)) refuse('a quote or a # inside a plain flow entry (a YAML reader may pair the quote with the next one, or end the line at the #)');
     return out;
   };
   const isStop = (c, next) => c === ',' || c === ']' || c === '}' || (c === ':' && (next === undefined || /[\s,\]}]/.test(next)));
@@ -340,18 +346,18 @@ function readJobs(entry) {
     const seen = new Set();
     for (const key of keys) {
       checkKeyCase(key.key);
-      if (seen.has(key.key) && ['name', 'permissions', 'if', 'needs', 'continue-on-error'].includes(key.key)) refuse('a job key twice');
+      if (seen.has(key.key) && (strict ? ['name', 'permissions', 'if', 'needs', 'continue-on-error'] : ['name', 'permissions']).includes(key.key)) refuse('a job key twice');
       seen.add(key.key);
       if (key.key === 'name') {
         name = scalar(key.value);
         if (name === '' || name.includes('${{')) refuse('a job name that is not a plain text');
       } else if (key.key === 'permissions') writes = readWrites(key.value, key.body);
       else if (key.key === 'uses') uses = true;
-      else if (key.key === 'if') {
+      else if (key.key === 'if' && strict) {
         if (key.body.length > 0) refuse('a job if that is not on one line');
         condition = scalar(key.value);
         if (condition === '') refuse('a job if that is empty');
-      } else if (key.key === 'needs') needs = readNeeds(key);
+      } else if (key.key === 'needs' && strict) needs = readNeeds(key);
       else if (key.key === 'continue-on-error') continueOnError = true;
     }
     return { id: job.key, name, writes, uses, condition, needs, continueOnError };
@@ -363,9 +369,16 @@ function readJobs(entry) {
  * `permissions`), and the jobs (id, `name:`, write scopes or `null`). Refuses (throws) what it cannot read.
  *
  * @param {string} text the workflow file
+ * @param {{ strictList?: boolean }} [options] `strictList: true` holds a file that owns a required check to the closed list; the default reads as it was read before the check of the jobs
  * @returns {{ events: string[], topWrites: string[] | null, jobs: { id: string, name: string | null, writes: string[] | null, uses: boolean, condition: string | null, needs: string[] | null, continueOnError: boolean }[] }}
  */
-export function readWorkflow(text) {
+export function readWorkflow(text, { strictList = false } = {}) {
+  const before = strict;
+  strict = strictList;
+  try { return readWorkflowText(text); } finally { strict = before; }
+}
+
+function readWorkflowText(text) {
   const lines = codeLines(text);
   const entries = [];
   for (const line of lines) {
@@ -553,14 +566,14 @@ function listWorkflowFiles(head) {
 const safe = (path) => path.replace(/[^A-Za-z0-9._/-]/g, '?');
 
 /** Reads a file of the head: { path, workflow } or { path, problem }. */
-function readHeadFile(file) {
+function readHeadFile(file, owners) {
   if (file.mode !== '100644' && file.mode !== '100755') return { path: file.path, problem: 'is not a regular file (a link or a submodule is not read)' };
   let buffer;
   try { buffer = git(['cat-file', 'blob', file.sha], { binary: true }); } catch { return stop('a blob of the head cannot be read'); }
   if (buffer.length > MAX_BYTES) return { path: file.path, problem: 'is too large to be read' };
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { return { path: file.path, problem: 'is not text that can be read' }; }
-  try { return { path: file.path, text, workflow: readWorkflow(text) }; } catch { return { path: file.path, problem: 'is of a form that the reader does not read' }; }
+  try { return { path: file.path, text, workflow: readWorkflow(text, { strictList: owners.has(file.path) }) }; } catch { return { path: file.path, problem: 'is of a form that the reader does not read' }; }
 }
 
 /**
@@ -611,6 +624,12 @@ function valueEndsOnItsLine(value) {
  * the list is closed (a form is read as long as the list names it), not a list of known ways out.
  */
 function ownerShapeProblem(text) {
+  const before = strict;
+  strict = true;
+  try { return ownerLinesProblem(text); } finally { strict = before; }
+}
+
+function ownerLinesProblem(text) {
   return codeLines(text).some((line) => {
     if (shapeProblems(line.text).length > 0 || usesIndirection(line.text)) return true;
     const rest = line.text.replace(/^(?:-\s+)+/, '');
@@ -645,7 +664,8 @@ function shapeFindings(jobs, context, owner, shape) {
 /** The findings of one head: lines, none of which repeats what the head decides apart from a safe path. */
 export function judge(files, { contexts, privileged }) {
   const findings = [];
-  const read = files.map(readHeadFile);
+  const owners = new Set(contexts.map((c) => c.owner));
+  const read = files.map((f) => readHeadFile(f, owners));
   for (const f of read) if (f.problem !== undefined) findings.push(`${safe(f.path)} ${f.problem}`);
   const ok = read.filter((f) => f.workflow !== undefined);
   const norm = (name) => (name === null ? null : name.trim().toLowerCase());
@@ -656,7 +676,6 @@ export function judge(files, { contexts, privileged }) {
     if (own === undefined || !defines(own, context)) findings.push(`${owner} does not define the required check "${context}" (the file is missing, cannot be read, or has no such job)`);
     else findings.push(...shapeFindings(own.workflow.jobs.filter((j) => norm(j.id) === norm(context) || norm(j.name) === norm(context)), context, owner, shape));
   }
-  const owners = new Set(contexts.map((c) => c.owner));
   for (const f of ok) if (owners.has(f.path) && ownerShapeProblem(f.text)) findings.push(`${f.path} is written in a form that the scan does not read (a value that does not end on its line), so the jobs of the required checks cannot be judged`);
   for (const f of ok) {
     const row = privileged.find((r) => r.file === f.path);

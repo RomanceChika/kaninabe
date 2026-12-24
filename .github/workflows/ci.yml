@@ -418,6 +418,58 @@ jobs:
           process.exitCode = bad.length === 0 ? 0 : 1;
           '
 
+  # A pull request that changes a contract (its record is of kind `contract` and names the module M) is judged by `contract-minimal`: the base is built
+  # with only the change of M, and a changed file of a dependent of M that the build reports no diagnostic for is red (tools/contract-minimal). The base is
+  # the merge base of the pull request, and the head is the commit of the pull request itself, which is checked out here (the checkout of a pull request is
+  # a merge commit, and the tool asks for the commit that it is told). A record that is not exactly one, that is not read, whose kind is not read, or that
+  # is a contract with no module is red, never green. It runs on a pull request only, reads the repository with contents: read and holds no secret.
+  contract-minimal:
+    needs: plan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Check out the head commit of the pull request
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git checkout --detach "$HEAD_SHA"
+      - run: npm ci --ignore-scripts
+      - name: A contract change has no changed dependent file that needs no change of the contract
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        shell: bash
+        run: |
+          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"
+          mapfile -d '' -t added < "$RUNNER_TEMP/added-records"
+          if [ "${#added[@]}" -ne 1 ]; then
+            echo "contract-minimal: the pull request adds ${#added[@]} record files, and it must add exactly one"
+            exit 1
+          fi
+          kind=$(node -p 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); typeof r.kind === "string" ? r.kind : ""' "${added[0]}")
+          if [ -z "$kind" ]; then
+            echo "contract-minimal: the kind of ${added[0]} is not read"
+            exit 1
+          fi
+          if [ "$kind" != contract ]; then
+            echo "contract-minimal: the kind is $kind, so there is no contract to judge"
+            exit 0
+          fi
+          place=$(node -p 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); typeof r.place === "string" ? r.place : ""' "${added[0]}")
+          module=${place%%/*}
+          if [ -z "$module" ]; then
+            echo "contract-minimal: a contract record has no module (place) in ${added[0]}"
+            exit 1
+          fi
+          node tools/contract-minimal/src/cli.ts "$module" "$base" "$(git rev-parse HEAD)"
+
   # The real-database stage, in three steps that depend on the order:
   # (a) `supabase start` at the repository root: the demo product's migrations apply to an empty database in file-name order
   #     (the demo's real-database stage; a failure is red). The tools below only read a running stack, they do not start one.

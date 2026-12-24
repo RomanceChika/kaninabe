@@ -130,6 +130,26 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "220ad608f87de9b5bfe9ff8c2fd72847097b26b5"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "fc0405b21b109aec803ebf591bb79cce6256854a",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "496d3a7658d812c1bc32eb8681896b12733e93a8"
   }
  ]
 }

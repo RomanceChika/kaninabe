@@ -77,6 +77,59 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "db292265769272089e8b3a0dcffbc25e803c4037"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a7f4523d5cb96999404771103bf1880083d32d40"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 3
+   },
+   "commit": "a7f4523d5cb96999404771103bf1880083d32d40",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 2
+   },
+   "commit": "00910cbe71184c26ddee7936e2a38e102c3140dd"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "ad1591d893fb6fe446b001421d984ad7d2b000ac"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "8d872da01821e488d12294a3f4f6216f0b0c0e45"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "220ad608f87de9b5bfe9ff8c2fd72847097b26b5"
   }
  ]
 }

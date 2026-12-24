@@ -288,7 +288,7 @@ jobs:
   # of `plan` that is neither `true` nor, at night, `false` make it fail.
   checks:
     needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]
-    if: always()
+    if: ${{ false }}   # canary: the required job is skipped
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -219,3 +219,9 @@ service や model を分けても、書き手の作業の文脈を引き継げ�
 - この決まりは、宣言した担い手と、実際に動いた担い手のずれを見ない。それは別の unit が扱う([known-gaps.md](../../../known-gaps.md) の 76)。
 
 **追記(2026-12-24。planner の `given`)**。casts その 2 の「1 つの unit の brief と `given` を書き」を置き換える。`given` を書けるのは `Kind: contract` の brief だけで、文書と規約を作る unit では、planner は成果物を commit として作り、implementer がそれを運ぶ(適用開始の時刻と形は [brief-writing.md](../../process/common/standards/brief-writing.md) の「brief の位置づけ」が持つ)。役の数、`planner` が push しないこと、reviewer の独立は変わらない。
+
+**追記(2026-12-24。公開の前の読み手を CLI の前提から外す)**。casts その 6 を引き継ぎ(その model を `implementer` の service で指定する点は置き換え)、公開確認の読み手の独立を、起動の方法(CLI か)と model の違いのどちらにも置かない。cloud の環境で、service が持つ別 session(サブエージェントを含む)の読み手を使って、通常の `git push` で PR まで通せるようにするためである。
+
+- 独立は、(1) 実装者とは別の session、(2) 実装者の結論を渡さない、(3) 実際に push する差分と commit message を読み、その範囲に対して公開可否を答える、の 3 つである。セルフレビューは不可で、同じ model でもよい。範囲が変われば読み直し、実際の担当・経路・対象の範囲は、各 push の前に手元に記録して照合し、PR の `## Procedure` は要約の転記先とする。読み手か範囲を確認できなければ止まる。画面からの公開は使わず、既存の CLI の役を名乗らせて通すこともしない。
+- S3(`declared` は `start: "session"` のときだけ)を欠番にする。`guard_read_model` は任意の記録の値にし、読み手の model を名指す役目を外す。C5・C6・I 群と、commit・pre-push の hook、`local-pass`、語・秘密・個人情報の走査、commit の identity、範囲 id の照合、ready と merge の条件は変えない。
+- cloud の実装者を、cast を足さずに、service block `service-openai-cloud` と actor block `actor-codex-cloud` の 2 つだけで登録する。記録は役ごとの名指し(`implementer=codex-cloud`)で通す。値は宣言であり、実際の GitHub への push での確かめは、このあとの小さな実作業で行う。通らなければ行を外す。実装者が PR の題と本文を書いて出すので、`guard_texts` は `sender` である。`guard_read: "declared"` は、service が別の session の読み手を用意できるという宣言で、独立かどうかは毎回の読みが決める。

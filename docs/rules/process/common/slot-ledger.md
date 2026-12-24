@@ -141,8 +141,8 @@ repository の根に置き、commit する。top level の key は、次の 4 �
 | key | 値と、宣べること |
 |---|---|
 | `guard_scan`・`guard_words`・`guard_refuse` | `before` か `after`。secret の走査・語の検査・拒否が、公開の前に起きるか、後か |
-| `guard_read` | `confirmed`・`declared`・`unconfirmed`。公開の前の読み手の model が、platform の記録で確かめられている(`confirmed`)か、読み手を始める call の引数で固定されていて platform の記録は無い(`declared`)か、分からない(`unconfirmed`)か |
-| `guard_read_model` | 小文字の名前。その読み手の model。`guard_read` が `confirmed` か `declared` なら必須。`unconfirmed` なら無くてよい |
+| `guard_read` | `confirmed`・`declared`・`unconfirmed`。公開の前の読み手(書き手とは別の session で、書き手の結論を受け取らずに読む者)を、その service が用意できることが、platform の記録で確かめられている(`confirmed`)か、service の側の宣言である(`declared`。起動の方法は問わない。CLI で起動することも、別 model であることも求めない)か、分からない(`unconfirmed`)か。読み手が独立かどうかは、この値ではなく、毎回の運用が決める([push-and-merge.md](./standards/push-and-merge.md) の「push の前の関門(public)」) |
+| `guard_read_model` | 任意。小文字の名前。読み手の model を記録に残したいときの値で、独立の根拠ではない(同じ model でもよい)。書く場合は小文字の名前の形に合う |
 | `guard_texts` | `sender`・`none`。service が送る text を走査して読む(`sender`)か、text を送らない(`none`)か |
 | `git_identity` | `clone`・`platform`・`unconfirmed`。git の identity が clone の設定にある(`clone`)か、platform が設定して測れる(`platform`)か、分からない(`unconfirmed`)か |
 | `setup` | `environment`・`script`。環境の準備をどこでするか |
@@ -176,15 +176,16 @@ document の test(`tests/slot-ledger/`)が見る。各 rule に id がある。
 - C6: `state` が `active` の cast では、implementer の service block は `git_identity` が `unconfirmed` でなく、`guard_read` が `confirmed` か `declared` である。
 - C7: C3 が見る 4 つの役の別々の宣言に `planner` が入っていることの確認である。C7 だけの拒否条件は持たない。
 - S2: `guard_scan`・`guard_words`・`guard_refuse` の `after` は、`network: "off"` かつ `inputs: "public-only"` のときだけ。
-- S3: `guard_read: "declared"` は、どの cast のどの役の actor の service でも、`start: "session"` のときだけ。
+- S3: (欠番。`guard_read: "declared"` は `start` を問わない。公開の前の読み手の独立は、起動の方法でも model でもなく、別の session であること、書き手の結論を渡さないこと、実際に push する範囲を読んで答えたことで決まるからである。)
 - S5: どの actor も名指さない service block は error。2 つの service block が同じ `app` を持つのも error。
 - I1: block `identity` の key は、ちょうど 5 つ(`author_name`・`author_email`・`committer_name`・`committer_email`・`refused_keys`)である。
 - I2: `identity` の 4 つの文字列は、どれも整っている(上の(a)から(d))。
 - I3: `identity` の `refused_keys` は 1 つ以上の語の並びで、各語は形に合い、同じ語が 2 度無い。
 
-2 つの文:
+3 つの文:
 
-- **確かめられていないものは「満たした」ことにしない。** implementer の service の `guard_read` か `git_identity` が `unconfirmed` の cast は `candidate` である。`declared` は、読み手の model が実行で確かめられたという意味ではない。
+- **公開の前の読み手は、service の宣言からは決まらない。** `guard_read` が `declared` でも、毎回の読みが別の session で、書き手の結論を渡さず、実際に push する範囲に対して行われたことは、頼んだ側が確かめて記録する。確かめられなければ止まる。
+- **確かめられていないものは「満たした」ことにしない。** implementer の service の `guard_read` か `git_identity` が `unconfirmed` の cast は `candidate` である。`declared` は、読み手を用意できることが実行で確かめられたという意味ではない。
 - **値は宣言である。** test が証明するのは表のあいだの整合で、環境が宣言どおりであることではない。
 
 関門(`gate review-record`)は、base の `bindings.yaml` から、`cast-default` と、head の記録が名指す割り当て(それぞれの 4 つの役の actor と、その actor の service)を読む。割り当ては、cast の名前 1 つか、役ごとの名指しの 1 つの文字列 `planner=<actor>,implementer=<actor>,reviewer-a=<actor>,reviewer-b=<actor>` のどちらかである(`<actor>` は actor の名前の形で、4 つの役の全部をこの順に 1 度ずつ書く。役の欠け・同じ役の 2 度・別の順・ほかの形は、記録と brief の行の形の違反である)。名指しは、cast の block `cast-<名前>` を足さずに、`active` の cast と同じ条件で通る: 名指した 4 つの actor の block が base に在り、その service の block が整っていて、implementer の service が C6 を満たす。base に無い actor と、C6 を満たさない implementer の service は赤になる(`binding-cast`)。名指した actor が名指す service の block が無いときや、block の形が違うときも、通さずに赤になる(止まらない)。名前の cast と名指しは、同じ 4 つの actor を指していても別の値として比べる(PR の中での値の変更は赤)。名指しの actor を、どの cast の block も名指さなくてよい(A2 は無い)。cast の key が C1 の 5 つと違う場合、planner の actor かその service の block が整っていない場合も、cast が整っていないとする。planner の actor について読むのは、ほかの 3 つの役と同じく `service` と `model` だけである。planner の actor の service も、ほかの 3 つの役の actor の service と同じ決まりで見る。整っていない cast は、`candidate` であっても止まる(整っているかを、`active` かどうかより先に見る)。`cast-default` が整っていない(無い・形が違う・`active` でない)ときと、記録が名指す cast が整っていないとき(記録がその cast を PR の中で変えていれば、先にそちらが判定される)は止まる。base に無い cast、`candidate` の cast、PR の中の前の版の記録と違う cast を名指す記録は赤になる。`gate review-record` は base の file の block `identity` も読み、それが無いか整っていないときに止まる。`gate local-pass check` は head の file の同じ block を読む。

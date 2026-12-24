@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readBindings } from "../../../shared/src/bindings.ts";
 import { castOf, castOfNaming } from "../casts.ts";
@@ -168,7 +169,7 @@ const KEY_VALUES: Record<string, string> = {
 };
 
 describe("castOf: the public check on the implementer's service (ST-100)", () => {
-  it.each(["declared", "confirmed"])("accepts the same model and requires a valid name with %s", (mode) => {
+  it.each(["declared", "confirmed"])("accepts the same model, accepts no model, and requires a valid name when there is one with %s", (mode) => {
     const check = (model?: string) => cast((d) => {
       const svc = block(d, "service-svc-a");
       svc["guard_read"] = mode;
@@ -176,7 +177,7 @@ describe("castOf: the public check on the implementer's service (ST-100)", () =>
       else svc["guard_read_model"] = model;
     });
     expect(check("m-impl")).toMatchObject({ state: "active", roles: { implementer: { model: "m-impl" } } });
-    expect(check()).toBe("malformed");
+    expect(check()).toMatchObject({ state: "active" });
     expect(check("Bad")).toBe("malformed");
   });
 
@@ -207,9 +208,9 @@ describe("castOf: W3, the service blocks", () => {
     expect(cast((d) => { delete block(d, "service-svc-b")[key]; })).toBe("malformed");
   });
 
-  it("is malformed for a missing guard_read_model with confirmed and with declared, and for an extra key", () => {
-    expect(cast((d) => { delete block(d, "service-svc-b")["guard_read_model"]; })).toBe("malformed");
-    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; delete block(d, "service-svc-a")["guard_read_model"]; })).toBe("malformed");
+  it("is well formed for a missing guard_read_model with confirmed and with declared, and malformed for an extra key", () => {
+    expect(cast((d) => { delete block(d, "service-svc-b")["guard_read_model"]; })).not.toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; delete block(d, "service-svc-a")["guard_read_model"]; })).not.toBe("malformed");
     expect(cast((d) => { block(d, "service-svc-b")["extra"] = "x"; })).toBe("malformed");
   });
 
@@ -231,8 +232,9 @@ describe("castOf: W4, the means of a service", () => {
     expect(cast((d) => { block(d, "service-svc-b")[key] = "after"; block(d, "service-svc-b")["network"] = "off"; block(d, "service-svc-b")["inputs"] = "public-only"; })).not.toBe("malformed");
   });
 
-  it("is malformed for declared with start task", () => {
-    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; block(d, "service-svc-a")["start"] = "task"; })).toBe("malformed");
+  it("is well formed for declared with start task, and without guard_read_model (the reader is not named by a model)", () => {
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; block(d, "service-svc-a")["start"] = "task"; })).not.toBe("malformed");
+    expect(cast((d) => { block(d, "service-svc-a")["guard_read"] = "declared"; delete block(d, "service-svc-a")["guard_read_model"]; })).not.toBe("malformed");
   });
 });
 
@@ -296,9 +298,9 @@ describe("castOf: declared may stand on the service of any actor of any cast (ST
     expect(cast((d) => { other(d); declared(d, "service-svc-c"); declared(d, "service-svc-b"); declaredApart(d, "plan"); }, "other")).not.toBe("malformed");
   });
 
-  it("is malformed for declared with start task on any role's service, as before", () => {
-    expect(cast((d) => { declared(d, "service-svc-b"); block(d, "service-svc-b")["start"] = "task"; })).toBe("malformed");
-    expect(cast((d) => { other(d); declared(d, "service-svc-c"); block(d, "service-svc-c")["start"] = "task"; }, "other")).toBe("malformed");
+  it("is well formed for declared with start task on any role's service", () => {
+    expect(cast((d) => { declared(d, "service-svc-b"); block(d, "service-svc-b")["start"] = "task"; })).not.toBe("malformed");
+    expect(cast((d) => { other(d); declared(d, "service-svc-c"); block(d, "service-svc-c")["start"] = "task"; }, "other")).not.toBe("malformed");
   });
 
   it("judges a cast other than default on its own blocks, whether cast-default is readable and active or not", () => {
@@ -374,5 +376,19 @@ describe("namingOf: the form of a per-role naming", () => {
 
   it.each(["default", "a1", "", "planner=a", "planner=a,implementer=b,reviewer-a=c,reviewer-b=d,", "implementer=a,planner=b,reviewer-a=c,reviewer-b=d", "planner=A,implementer=b,reviewer-a=c,reviewer-b=d"])("gives nothing for %j", (value) => {
     expect(namingOf(value)).toBeUndefined();
+  });
+});
+
+describe("castOfNaming on the bindings of this repository: a cloud implementer named per role (ST-130)", () => {
+  const bindings = readBindings(readFileSync(new URL("../../../../bindings.yaml", import.meta.url), "utf8"));
+  const naming = (implementer: string): string => `planner=fable,implementer=${implementer},reviewer-a=opus,reviewer-b=codex`;
+
+  it("takes the actor of the cloud implementer as the implementer of an active cast, with the service that has no model of the reader", () => {
+    expect(castOfNaming(bindings, naming("codex-cloud"))).toMatchObject({ state: "active", roles: { implementer: { service: "openai-cloud", model: "codex" } } });
+  });
+
+  it("still takes the implementer on the CLI service, and refuses an actor that has no block", () => {
+    expect(castOfNaming(bindings, naming("astra-cli"))).toMatchObject({ state: "active" });
+    expect(castOfNaming(bindings, naming("nobody"))).toBe("malformed");
   });
 });

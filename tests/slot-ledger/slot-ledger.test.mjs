@@ -356,7 +356,7 @@ function checkCasts(blocks, hasRow, add) {
   return pass;
 }
 
-/** S1 to S3: the service blocks. Returns the names of the blocks that pass S1. */
+/** S1, S2: the service blocks. Returns the names of the blocks that pass S1. */
 function checkServices(blocks, add) {
   const pass = new Set();
   for (const [name, b] of blocks.services) {
@@ -370,13 +370,12 @@ function checkServices(blocks, add) {
     }
     if (!('app' in b)) fail('S1', 'app is missing');
     else if (!text(b.app) || !BINDING_NAME.test(b.app)) fail('S1', 'app must be a lower-case name');
-    if ('guard_read_model' in b ? !text(b.guard_read_model) || !BINDING_NAME.test(b.guard_read_model) : b.guard_read !== 'unconfirmed') {
-      fail('S1', 'guard_read_model must be a lower-case name (it may be absent only with guard_read unconfirmed)');
+    if ('guard_read_model' in b && (!text(b.guard_read_model) || !BINDING_NAME.test(b.guard_read_model))) {
+      fail('S1', 'guard_read_model must be a lower-case name when it is there');
     }
     if (bad) continue;
     pass.add(name);
     for (const k of GUARDS) if (b[k] === 'after' && !(b.network === 'off' && b.inputs === 'public-only')) fail('S2', `${k} after needs network off and inputs public-only`);
-    if (b.guard_read === 'declared' && b.start !== 'session') fail('S3', 'guard_read declared needs start session');
   }
   return pass;
 }
@@ -1004,7 +1003,7 @@ describe('the checks refuse broken input', () => {
     });
   });
 
-  describe('services (S1 to S3 and S5)', () => {
+  describe('services (S1, S2 and S5)', () => {
     it.each([
       ...Object.keys(SERVICE_WORDS).map((k) => [`a value of ${k} outside its set`, (b) => { b['service-svc-a'][k] = 'zzz'; }]),
       ...Object.keys(SERVICE_WORDS).map((k) => [`a missing ${k}`, (b) => { delete b['service-svc-a'][k]; }]),
@@ -1012,15 +1011,15 @@ describe('the checks refuse broken input', () => {
       ['a missing app', (b) => { delete b['service-svc-a'].app; }],
       ['an app with a capital', (b) => { b['service-svc-a'].app = 'App'; }],
       ['an app that is a flag', (b) => { b['service-svc-a'].app = true; }],
-      ['a missing guard_read_model with confirmed', (b) => { delete b['service-svc-a'].guard_read_model; }],
-      ['a missing guard_read_model with declared', (b) => { b['service-svc-i'].guard_read = 'declared'; delete b['service-svc-i'].guard_read_model; }],
       ['a guard_read_model with a capital', (b) => { b['service-svc-a'].guard_read_model = 'M'; }],
     ])('S1 refuses %s', (_name, patch) => {
       assert.ok(idsOf(patch).has('S1'));
     });
 
-    it('S1 accepts an absent guard_read_model with unconfirmed', () => {
+    it('S1 accepts an absent guard_read_model with any guard_read (the reader is not named by a model)', () => {
       assert.equal(bindingProblems((b) => { b['service-svc-b'].guard_read = 'unconfirmed'; delete b['service-svc-b'].guard_read_model; }), '');
+      assert.equal(bindingProblems((b) => { delete b['service-svc-a'].guard_read_model; }), '');
+      assert.equal(bindingProblems((b) => { b['service-svc-i'].guard_read = 'declared'; delete b['service-svc-i'].guard_read_model; }), '');
     });
 
     it.each(['guard_scan', 'guard_words', 'guard_refuse'])('S2 refuses %s after with network policy, and with inputs any, and accepts it with both set', (key) => {
@@ -1029,18 +1028,14 @@ describe('the checks refuse broken input', () => {
       assert.equal(bindingProblems((b) => { b['service-svc-b'][key] = 'after'; b['service-svc-b'].network = 'off'; b['service-svc-b'].inputs = 'public-only'; }), '');
     });
 
-    it('S2 and S3 are judged only on a service block that passes S1', () => {
+    it('S2 is judged only on a service block that passes S1', () => {
       assert.equal(idsOf((b) => { b['service-svc-b'].guard_scan = 'after'; delete b['service-svc-b'].app; }).has('S2'), false);
-      assert.equal(idsOf((b) => { b['service-svc-i'].start = 'task'; delete b['service-svc-i'].app; }).has('S3'), false);
     });
 
-    it('S3 refuses declared with start task', () => {
-      assert.match(bindingProblems((b) => { b['service-svc-i'].start = 'task'; }), /^\[S3\] "service-svc-i"/m);
-    });
-
-    it('S3 accepts declared with start session on the services of the planner and both reviewers', () => {
+    it('declared stands on a service with start task as well as start session (no S3)', () => {
+      assert.equal(bindingProblems((b) => { b['service-svc-i'].start = 'task'; }), '');
       assert.equal(bindingProblems((b) => {
-        for (const key of ['service-svc-p', 'service-svc-a', 'service-svc-b']) b[key].guard_read = 'declared';
+        for (const key of ['service-svc-p', 'service-svc-a', 'service-svc-b']) { b[key].guard_read = 'declared'; b[key].start = 'task'; }
       }), '');
     });
 

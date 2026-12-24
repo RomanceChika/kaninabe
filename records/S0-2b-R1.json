@@ -263,6 +263,18 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "4fe9f8e5fdf06d5f640aed48b1ad13251407789e"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "e50fa64835eaec47c2713c688bf003475647c1490c49c640849e49c408d12910"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a8bd392cc7556f36808971c415f0a39254cbe312"
   }
  ]
 }

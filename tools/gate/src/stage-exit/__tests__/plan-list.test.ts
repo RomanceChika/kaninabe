@@ -37,8 +37,16 @@ describe("the exit list of Stage 0 in plan/", () => {
     expect(named(r.out).findings).toEqual([`exit-missing 0/${id}`]);
   });
 
-  it.each(["1", "8", "19"])("has no item %s: the rows 1, 8 and 19 of the source table are not in the list", (id) => {
-    expect(IDS).not.toContain(id);
+  it("has no item 8: the row 8 of the source table is not in the list", () => {
+    expect(IDS).not.toContain("8");
+  });
+
+  it.each(["1", "19"])("has the item %s, in the form that the ruling of Stage 0 gave it", (id) => {
+    expect(IDS).toContain(id);
+  });
+
+  it("has no item 20: the guard of the product is the work of the cutover, not of Stage 0", () => {
+    expect(IDS).not.toContain("20");
   });
 
   it("has no control character in a stage name or an item name (a name is printed on one line)", () => {

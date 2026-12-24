@@ -39,6 +39,12 @@ const MAX_PRINTED = 25;
 // ---------------------------------------------------------------------------------------------------------------------------
 // the reader
 
+/**
+ * Whether the reader (the call of {@link readWorkflow} in progress) holds the file to the closed list of the files that own a required check (printable ASCII, a flow entry without a quote or a `#`,
+ * and the `if:` / `needs:` of a job read and refused when they are not on one line). A file that owns none is read as it was before the check of the jobs.
+ */
+let strict = false;
+
 /** Throws (with a reason that never echoes the text) for what the reader cannot read. */
 function refuse(why) {
   throw new Error(why);
@@ -52,6 +58,8 @@ function codeLines(text) {
   if (typeof text !== 'string' || text.trim() === '') refuse('empty');
   if (text.includes('\u0000')) refuse('NUL byte');
   if (text.includes('\r')) refuse('carriage return');
+  // The files of the required checks are read as printable ASCII, LF and a tab only (the same rule as the subset of `tools/arch`; a comment in Japanese is a finding there).
+  if (strict && /[^\x20-\x7e\n\t]/.test(text)) refuse('a character that is not printable ASCII, LF or a tab');
   const out = [];
   let blockKey = null;
   let seenContent = false;
@@ -65,7 +73,8 @@ function codeLines(text) {
     if (body === '' || body.startsWith('#')) return;
     if (/^ *\t/.test(line)) refuse('tab in the indentation');
     if (indent === 0 && /^(---|\.\.\.)(\s|$)/.test(body)) {
-      if (seenContent || body.startsWith('...')) refuse('second document');
+      // The rest of a `---` line is a value of the document (`--- {a: 1}`): only blanks and a comment may follow.
+      if (seenContent || body.startsWith('...') || !/^---[ \t]*(?:#.*)?$/.test(body)) refuse('second document, or a document that starts on the line of its marker');
       return;
     }
     seenContent = true;
@@ -100,7 +109,7 @@ function splitKey(content) {
 }
 
 /** The keys of a workflow that the checks read. A key that is one of them in other case is refused: a parser may fold the case, and the check would not. */
-const READ_KEYS = ['on', 'jobs', 'permissions', 'name', 'uses', 'run', 'with', 'env', 'steps'];
+const READ_KEYS = ['on', 'jobs', 'permissions', 'name', 'uses', 'run', 'with', 'env', 'steps', 'if', 'needs', 'continue-on-error'];
 function checkKeyCase(key) {
   const lower = key.toLowerCase();
   if (key !== lower && READ_KEYS.includes(lower)) refuse('a key that differs only in case from a key that is read');
@@ -170,6 +179,7 @@ function readFlow(text) {
     while (i < s.length && !stops(s[i], s[i + 1])) i += 1;
     const out = s.slice(start, i).trim();
     checkValueStart(out);
+    if (strict && /["'#]/.test(out)) refuse('a quote or a # inside a plain flow entry (a YAML reader may pair the quote with the next one, or end the line at the #)');
     return out;
   };
   const isStop = (c, next) => c === ',' || c === ']' || c === '}' || (c === ':' && (next === undefined || /[\s,\]}]/.test(next)));
@@ -274,6 +284,27 @@ function readWrites(valueText, body) {
   });
 }
 
+/** The ids of a job's `needs:` (a plain id, a flow list or a block list), sorted; refuses a form that holds anything but plain ids. */
+function readNeeds(key) {
+  const value = inline(key.value);
+  let ids;
+  if (value !== '') {
+    if (key.body.length > 0) refuse('needs: with a value and a body');
+    if (value[0] === '[') {
+      const flow = readFlow(value);
+      if (flow.list === undefined) refuse('needs: flow');
+      ids = flow.list.map((item) => (item.scalar === undefined ? refuse('needs: nested') : item.scalar));
+    } else ids = [scalar(value)];
+  } else {
+    if (key.body.length === 0) refuse('needs: empty');
+    const indent = Math.min(...key.body.map((l) => l.indent));
+    if (key.body.some((l) => l.indent !== indent || !/^-\s/.test(l.text))) refuse('needs: block list');
+    ids = key.body.map((l) => scalar(l.text.replace(/^-\s+/, '')));
+  }
+  if (ids.some((id) => id === '' || id.includes('${{'))) refuse('needs: an id that is not a plain text');
+  return [...new Set(ids)].sort();
+}
+
 /** Groups the lines at `indent` (and what follows each, deeper) into entries { key, value, body, indent }. */
 function entriesAt(lines, indent) {
   const out = [];
@@ -290,7 +321,10 @@ function entriesAt(lines, indent) {
   return out;
 }
 
-/** Reads the jobs: [{ id, name, writes, uses }] (`uses`: the job calls a reusable workflow). */
+/**
+ * Reads the jobs: [{ id, name, writes, uses, condition, needs, continueOnError }] (`uses`: the job calls a reusable workflow; `condition`: the
+ * text of the job's `if:` or `null`; `needs`: the sorted ids or `null`; `continueOnError`: the job has the key, whatever its value).
+ */
 function readJobs(entry) {
   if (inline(entry.value) !== '') refuse('jobs is not a block map');
   if (entry.body.length === 0) refuse('no jobs');
@@ -304,18 +338,27 @@ function readJobs(entry) {
     let name = null;
     let writes = null;
     let uses = false;
+    let condition = null;
+    let needs = null;
+    let continueOnError = false;
     const seen = new Set();
     for (const key of keys) {
       checkKeyCase(key.key);
-      if (seen.has(key.key) && (key.key === 'name' || key.key === 'permissions')) refuse('a job key twice');
+      if (seen.has(key.key) && (strict ? ['name', 'permissions', 'if', 'needs', 'continue-on-error'] : ['name', 'permissions']).includes(key.key)) refuse('a job key twice');
       seen.add(key.key);
       if (key.key === 'name') {
         name = scalar(key.value);
         if (name === '' || name.includes('${{')) refuse('a job name that is not a plain text');
       } else if (key.key === 'permissions') writes = readWrites(key.value, key.body);
       else if (key.key === 'uses') uses = true;
+      else if (key.key === 'if' && strict) {
+        if (key.body.length > 0) refuse('a job if that is not on one line');
+        condition = scalar(key.value);
+        if (condition === '') refuse('a job if that is empty');
+      } else if (key.key === 'needs' && strict) needs = readNeeds(key);
+      else if (key.key === 'continue-on-error') continueOnError = true;
     }
-    return { id: job.key, name, writes, uses };
+    return { id: job.key, name, writes, uses, condition, needs, continueOnError };
   });
 }
 
@@ -324,9 +367,16 @@ function readJobs(entry) {
  * `permissions`), and the jobs (id, `name:`, write scopes or `null`). Refuses (throws) what it cannot read.
  *
  * @param {string} text the workflow file
- * @returns {{ events: string[], topWrites: string[] | null, jobs: { id: string, name: string | null, writes: string[] | null, uses: boolean }[] }}
+ * @param {{ strictList?: boolean }} [options] `strictList: true` holds a file that owns a required check to the closed list; the default reads as it was read before the check of the jobs
+ * @returns {{ events: string[], topWrites: string[] | null, jobs: { id: string, name: string | null, writes: string[] | null, uses: boolean, condition: string | null, needs: string[] | null, continueOnError: boolean }[] }}
  */
-export function readWorkflow(text) {
+export function readWorkflow(text, { strictList = false } = {}) {
+  const before = strict;
+  strict = strictList;
+  try { return readWorkflowText(text); } finally { strict = before; }
+}
+
+function readWorkflowText(text) {
   const lines = codeLines(text);
   const entries = [];
   for (const line of lines) {
@@ -463,23 +513,28 @@ class CouldNotRun extends Error {}
 const stop = (why) => { throw new CouldNotRun(why); };
 
 /** Reads a tab-separated table of the given width; refuses what is missing, empty, CRLF, or of another shape. */
-function readTable(file, width, what) {
+function readTable(file, widths, what) {
   let text;
   try { text = readFileSync(file, 'utf8'); } catch { return stop(`the ${what} table cannot be read`); }
   if (text.includes('\r')) stop(`the ${what} table has a carriage return`);
   const rows = text.split('\n').filter((l) => l !== '' && !l.startsWith('#')).map((l) => l.split('\t'));
   if (rows.length === 0) stop(`the ${what} table has no row`);
   for (const row of rows) {
-    if (row.length !== width || row.some((c) => c === '')) stop(`a row of the ${what} table does not have ${width} columns`);
-    if (!/^\.github\/workflows\/[A-Za-z0-9._-]+\.ya?ml$/.test(row[width === 2 ? 1 : 0])) stop(`a row of the ${what} table names a path that is not a workflow file`);
+    if (!widths.includes(row.length) || row.some((c) => c === '')) stop(`a row of the ${what} table does not have ${widths.join(' or ')} columns`);
+    if (!/^\.github\/workflows\/[A-Za-z0-9._-]+\.ya?ml$/.test(row[widths[0] === 2 ? 1 : 0])) stop(`a row of the ${what} table names a path that is not a workflow file`);
   }
   return rows;
 }
 
 function readTables(contextsFile, privilegedFile) {
-  const contexts = readTable(contextsFile, 2, 'required contexts').map(([context, owner]) => ({ context, owner }));
+  const contexts = readTable(contextsFile, [2, 4], 'required contexts').map(([context, owner, condition, needs]) => {
+    if (condition === undefined) return { context, owner, shape: null };
+    if (condition !== '-' && /^\s|\s$/.test(condition)) stop('a row of the required contexts table has an if column with a space at an end');
+    if (needs !== '-' && !/^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$/.test(needs)) stop('a row of the required contexts table has a needs column that is not read');
+    return { context, owner, shape: { condition: condition === '-' ? null : condition, needs: needs === '-' ? null : [...new Set(needs.split(','))].sort() } };
+  });
   if (new Set(contexts.map((c) => c.context)).size !== contexts.length) stop('a context is in the table twice');
-  const privileged = readTable(privilegedFile, 3, 'privileged workflows').map(([file, event, write]) => ({ file, event: [...new Set(event.split(','))].sort(), write }));
+  const privileged = readTable(privilegedFile, [3], 'privileged workflows').map(([file, event, write]) => ({ file, event: [...new Set(event.split(','))].sort(), write }));
   for (const row of privileged) {
     if (!/^[a-z_]+(,[a-z_]+)*$/.test(row.event)) stop('a privileged workflow row has an event column that is not read');
     if (row.write !== 'none' && !/^[a-z-]+(,[a-z-]+)*$/.test(row.write)) stop('a privileged workflow row has a write column that is not read');
@@ -509,14 +564,14 @@ function listWorkflowFiles(head) {
 const safe = (path) => path.replace(/[^A-Za-z0-9._/-]/g, '?');
 
 /** Reads a file of the head: { path, workflow } or { path, problem }. */
-function readHeadFile(file) {
+function readHeadFile(file, owners) {
   if (file.mode !== '100644' && file.mode !== '100755') return { path: file.path, problem: 'is not a regular file (a link or a submodule is not read)' };
   let buffer;
   try { buffer = git(['cat-file', 'blob', file.sha], { binary: true }); } catch { return stop('a blob of the head cannot be read'); }
   if (buffer.length > MAX_BYTES) return { path: file.path, problem: 'is too large to be read' };
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { return { path: file.path, problem: 'is not text that can be read' }; }
-  try { return { path: file.path, text, workflow: readWorkflow(text) }; } catch { return { path: file.path, problem: 'is of a form that the reader does not read' }; }
+  try { return { path: file.path, text, workflow: readWorkflow(text, { strictList: owners.has(file.path) }) }; } catch { return { path: file.path, problem: 'is of a form that the reader does not read' }; }
 }
 
 /**
@@ -540,19 +595,86 @@ export function listedFindings(text, workflow, row) {
   return findings;
 }
 
+/** Whether a value written on one line is of a form that ends on that line (a quoted string closed and only a comment after it, a flow collection of whole entries). */
+function valueEndsOnItsLine(value) {
+  const v = value.trim();
+  if (v === '') return true;
+  if (v[0] === '"' || v[0] === "'") {
+    let i = 1;
+    for (; i < v.length; i += 1) {
+      if (v[i] === '\\' && v[0] === '"') i += 1;
+      else if (v[i] === v[0]) { if (v[0] === "'" && v[i + 1] === "'") i += 1; else break; }
+    }
+    return i < v.length && /^\s*(#.*)?$/.test(v.slice(i + 1));
+  }
+  if (v[0] === '[' || v[0] === '{') {
+    // Whole entries only: a plain entry that holds a quote is refused by the flow reader, and the flow must be read to its end.
+    try { readFlow(v); } catch { return false; }
+    return true;
+  }
+  return true;
+}
+
+/**
+ * Whether a workflow that defines a required check leaves the form that is read line by line the same way by this reader and by a YAML reader:
+ * every line is `key: value`, `- key: value` or `- value` with a plain key (`[A-Za-z0-9_-]+`), a value that ends on its line, no anchor, alias or tag,
+ * a block scalar only after `run` and only where a step is (`- run:` or deep in a job), a flow entry without a quote or a `#`, and no key-less line at the top. A form that is not on this list is not read, so it is a finding;
+ * the list is closed (a form is read as long as the list names it), not a list of known ways out.
+ */
+function ownerShapeProblem(text) {
+  const before = strict;
+  strict = true;
+  try { return ownerLinesProblem(text); } finally { strict = before; }
+}
+
+function ownerLinesProblem(text) {
+  return codeLines(text).some((line) => {
+    if (shapeProblems(line.text).length > 0 || usesIndirection(line.text)) return true;
+    const rest = line.text.replace(/^(?:-\s+)+/, '');
+    const key = /^([A-Za-z0-9_-]+):(?:\s+(.*))?$/.exec(rest);
+    if (line.indent === 0 && key === null) return true;
+    if (key !== null && key[1] === 'run' && BLOCK_HEADER.test((key[2] ?? '').trim()) && !(/^-\s/.test(line.text) || line.indent >= 8)) return true;
+    if (key === null) return /^\?(\s|$)|:(\s|$)/.test(rest) || !valueEndsOnItsLine(rest);
+    return !valueEndsOnItsLine(key[2] ?? '');
+  });
+}
+
+/**
+ * The findings of the job that defines a required check: GitHub counts a required check that was skipped as passed, and a job with
+ * `continue-on-error` passes after a failure, so such a job lets a pull request merge without the check. The job may not hold
+ * `continue-on-error` or call a reusable workflow; and when the row of the table gives a shape (the `if` and the `needs` columns),
+ * its `if:` and `needs:` are exactly the row's (`-` for none), because a changed `if:` or a `needs:` on a job that is skipped skips the check.
+ * A step's own `if:` is not read here.
+ */
+function shapeFindings(jobs, context, owner, shape) {
+  const findings = [];
+  const asked = JSON.stringify(shape === null ? null : shape.needs);
+  for (const job of jobs) {
+    if (job.continueOnError) findings.push(`${owner}: the job of the required check "${context}" has continue-on-error (a failure of it would pass)`);
+    if (job.uses) findings.push(`${owner}: the job of the required check "${context}" calls a reusable workflow`);
+    if (shape === null) continue;
+    if (job.condition !== shape.condition) findings.push(`${owner}: the if of the job of the required check "${context}" is not the one of the table (a condition that is false skips the check, and a skipped check passes)`);
+    if (JSON.stringify(job.needs) !== asked) findings.push(`${owner}: the needs of the job of the required check "${context}" are not the ones of the table (a job that is skipped or fails skips the check)`);
+  }
+  return findings;
+}
+
 /** The findings of one head: lines, none of which repeats what the head decides apart from a safe path. */
 export function judge(files, { contexts, privileged }) {
   const findings = [];
-  const read = files.map(readHeadFile);
+  const owners = new Set(contexts.map((c) => c.owner));
+  const read = files.map((f) => readHeadFile(f, owners));
   for (const f of read) if (f.problem !== undefined) findings.push(`${safe(f.path)} ${f.problem}`);
   const ok = read.filter((f) => f.workflow !== undefined);
   const norm = (name) => (name === null ? null : name.trim().toLowerCase());
   const defines = (f, context) => f.workflow.jobs.some((j) => norm(j.id) === norm(context) || norm(j.name) === norm(context));
-  for (const { context, owner } of contexts) {
+  for (const { context, owner, shape } of contexts) {
     for (const f of ok) if (f.path !== owner && defines(f, context)) findings.push(`${safe(f.path)} has a job with the id or name of the required check "${context}", which only ${owner} may define (a forged check)`);
     const own = ok.find((f) => f.path === owner);
     if (own === undefined || !defines(own, context)) findings.push(`${owner} does not define the required check "${context}" (the file is missing, cannot be read, or has no such job)`);
+    else findings.push(...shapeFindings(own.workflow.jobs.filter((j) => norm(j.id) === norm(context) || norm(j.name) === norm(context)), context, owner, shape));
   }
+  for (const f of ok) if (owners.has(f.path) && ownerShapeProblem(f.text)) findings.push(`${f.path} is written in a form that the scan does not read (a value that does not end on its line), so the jobs of the required checks cannot be judged`);
   for (const f of ok) {
     const row = privileged.find((r) => r.file === f.path);
     if (row === undefined) {

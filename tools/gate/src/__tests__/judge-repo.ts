@@ -78,8 +78,9 @@ interface Variant {
   /**
    * The `full` and the `intent` rounds of reviewer-b are on an earlier point (clear, or with findings), or name a commit that the chain does not have (a re-stack made them history).
    * `point-then-earlier`: findings on the reviewed point, then a clear round on an earlier point (the last round is not on the point, a round on the point is there).
+   * `point-clear-then-earlier`: clear rounds on the reviewed point, then clear rounds on an earlier point (a round on the point is there, so nothing waits; the last round is not clear on the point, so it is red).
    */
-  readonly roundsB?: "earlier" | "earlier-findings" | "unknown" | "point-then-earlier";
+  readonly roundsB?: "earlier" | "earlier-findings" | "unknown" | "point-then-earlier" | "point-clear-then-earlier";
   /** The record names this kind (a frozen-security-fix needs its reviewer lines from the scope and from the freeze). */
   readonly kind?: string;
   /** The brief rounds of reviewer-b: on an earlier version only (clear), on an earlier version only (findings), or none. The default is a clear round on the version of the brief. */
@@ -121,6 +122,9 @@ const roundsAt = (variant: Variant, implemented: string, earlier: string): { at:
 const finalRounds = (variant: Variant, implemented: string, earlier: string): object[] => {
   if (variant.roundsB === "point-then-earlier") {
     return [fullRound("reviewer-a", implemented), fullRound("reviewer-b", implemented, link(11), "findings"), intentRound(implemented, 12, "findings"), fullRound("reviewer-b", earlier, link(13)), intentRound(earlier, 14, "clear")];
+  }
+  if (variant.roundsB === "point-clear-then-earlier") {
+    return [fullRound("reviewer-a", implemented), fullRound("reviewer-b", implemented, link(11)), intentRound(implemented, 12, "clear"), fullRound("reviewer-b", earlier, link(13)), intentRound(earlier, 14, "clear")];
   }
   const { at, full, intent } = roundsAt(variant, implemented, earlier);
   return [

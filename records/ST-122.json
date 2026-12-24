@@ -1,0 +1,247 @@
+{
+ "record": 1,
+ "id": "ST-122",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-122",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 8
+   },
+   "brief": "8c714d299d8a905c951d3b39b147f0594b449abd3911df57788b9e87e3aa6b7a"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 3
+   },
+   "brief": "8c714d299d8a905c951d3b39b147f0594b449abd3911df57788b9e87e3aa6b7a",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/272#issuecomment-8032569678"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "9bd994baa795849891a807fa1f2361e7d5a32ef2e2aff7ccda17939c109d1974"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "9bd994baa795849891a807fa1f2361e7d5a32ef2e2aff7ccda17939c109d1974",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/272#issuecomment-8032825798"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "0933c143d8b350d97f8267bb8cb60408a7cf8c57fed96a6ea71f9c64367b2673"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "0933c143d8b350d97f8267bb8cb60408a7cf8c57fed96a6ea71f9c64367b2673",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/272#issuecomment-8032981464"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 2,
+    "implementation-defect": 4
+   },
+   "commit": "7af33065cf9fd5274ccd62b1c1efabe5a8c2cecb"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "a545cc3d6baabcb984f0375a36aeef50408fa8cc"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "db292265769272089e8b3a0dcffbc25e803c4037"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a7f4523d5cb96999404771103bf1880083d32d40"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 3
+   },
+   "commit": "a7f4523d5cb96999404771103bf1880083d32d40",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 2
+   },
+   "commit": "00910cbe71184c26ddee7936e2a38e102c3140dd"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "ad1591d893fb6fe446b001421d984ad7d2b000ac"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "8d872da01821e488d12294a3f4f6216f0b0c0e45"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "220ad608f87de9b5bfe9ff8c2fd72847097b26b5"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "fc0405b21b109aec803ebf591bb79cce6256854a",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "496d3a7658d812c1bc32eb8681896b12733e93a8"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "517f09dd1c1a14cc7b3019fd45fd655a130183a9",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "517f09dd1c1a14cc7b3019fd45fd655a130183a9",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/332#issuecomment-8038784833"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1,
+    "implementation-defect": 1
+   },
+   "commit": "bad656037bb7f9d242ce2b69c8a2833c8c211f87"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "a6a500f41b89ef0db19293fe08bc8b2a7bd95c7c"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "bf5e52a1cdb3bbeac8ce86024533113278b74210"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "92f4ed489356041815688153ad844bbfda4842f4"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "3e93fb06208fdef19da5f76bb426a814f3638789",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "517f09dd1c1a14cc7b3019fd45fd655a130183a9",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/332#issuecomment-8038791214"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "3e93fb06208fdef19da5f76bb426a814f3638789",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/332#issuecomment-8041146026",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "3e93fb06208fdef19da5f76bb426a814f3638789",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/332#issuecomment-8041149082"
+  }
+ ]
+}

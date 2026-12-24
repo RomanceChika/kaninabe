@@ -1,0 +1,3 @@
+# A brief version with added lines can pass the gate with no `brief` round of reviewer-b
+
+The rule asks both reviewers for a `brief` round on a version to which the planner added lines during the implementation ([brief-writing.md](../rules/process/common/standards/brief-writing.md), "軽い形"). `gate judge` still accepts, for reviewer-b only, a clear earlier `brief` round and a clear `intent` round when no `brief` round of reviewer-b names the committed version ([development-flow.md](../rules/process/common/development-flow.md), "framework: review の記録の file"). That path was made for a settled brief that does not change.

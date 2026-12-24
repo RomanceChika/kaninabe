@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { briefForm, readBrief } from "../brief-form.ts";
 import { briefScope } from "../brief-scope.ts";
+import { light } from "./brief-light-fixture.ts";
 import { BRIEF, briefText } from "./judge-repo.ts";
 import { tree } from "./brief-run-support.ts";
 import { input } from "./support.ts";
@@ -154,8 +155,9 @@ describe("the skeletons of brief-writing.md are accepted (ST-108)", () => {
   }).join("");
   const head = old.slice(0, old.indexOf("## 1."));
 
+  // The third skeleton is the one of the light form; brief-form-light.test.ts reads it (ST-122).
   it("has the skeleton of the new form first and the skeleton of the old form second", () => {
-    expect(blocks).toHaveLength(2);
+    expect(blocks).toHaveLength(3);
     expect(headingsOf(blocks[0] ?? "").map((h) => h.replace(/^## [0-9]+\. /, ""))).toEqual(required);
     expect(headingsOf(blocks[1] ?? "")).toHaveLength(12);
   });
@@ -170,5 +172,22 @@ describe("the skeletons of brief-writing.md are accepted (ST-108)", () => {
     const first = blocks[0] ?? "";
     expect(first).not.toContain("Commits");
     expect(first).not.toContain("Review points");
+  });
+});
+
+// ST-122: the title is `# Brief <unit>: <text>` with a text that is not empty, in every form (brief-writing.md, "brief の形は"), so a
+// line separator may start the text. The same inputs run on every form that is read.
+describe.each([
+  ["old", old],
+  ["new", noFacts],
+  ["light", light],
+])("a title of the %s form (ST-122)", (_form, value) => {
+  it.each([
+    ["U+2028", "\u2028"],
+    ["U+2029", "\u2029"],
+  ])("is accepted when its text starts with %s", (_name, separator) => {
+    const title = "# Brief ST-99: ";
+    expect(value.startsWith(title)).toBe(true);
+    expect(rules(value.replace(title, title + separator))).toEqual([]);
   });
 });

@@ -39,7 +39,7 @@ steps:
       - "その unit の cast がその役に名指す actor の request が pr-comment の reviewer の役の答えが、頼んでから 3 時間たっても無い(owner に知らせ、どうするかは owner が決める。自動で迂回しない)。ほかの request の役には、この時間の規則は掛からない"
   - id: sort
     by: "implementer"
-    do: "framework では「PR の状態だけの連絡。」に当たるものを分け、docs/rules/process/common/standards/push-and-merge.md の「PR の review と merge」に従って扱う。2 つの答えが出そろってから、docs/rules/process/common/standards/review-viewpoints.md の「指摘の仕分け」に照らして全部の指摘を 1 件ずつ仕分ける。重さは【重大】・【普通】・【細かい】である。【重大】と【普通】は、直すか、不採用の根拠に reviewer が同意するまで残る。"
+    do: "framework では「PR の状態だけの連絡。」に当たるものを分け、docs/rules/process/common/standards/push-and-merge.md の「PR の review と merge」に従って扱う。2 つの答えが出そろってから、docs/rules/process/common/standards/review-viewpoints.md の「指摘の仕分け」に照らして全部の指摘を 1 件ずつ仕分ける。答えは development-flow.md の「review」の「答えの種類。」の 3 種類に分かれる。直すもの(【重大】・【普通】)は、直すか、不採用の根拠に reviewer が同意するまで残る。確認質問には全部理由を返し、気づき(【細かい】)の採否は書き手が決める。"
     done_when:
       - artifact: "path:{指摘ごとの仕分けと根拠の一覧}"
   - id: fix
@@ -63,11 +63,11 @@ steps:
       - command: "git show --remerge-diff <取り込みの merge commit の sha>"
         expect: "dev を取り込んだとき: merge commit ごとに、出た差分(衝突の解消)が、PR の側の変更とは別に、2 つの役に渡した範囲に入っている。取り込んでいないときは、この確かめは当てはまらない"
     stop_if:
-      - "【重大】か【普通】の指摘が 3 往復しても残る(続けずに、PR を分けるか設計に戻る)"
+      - "直すもの(【重大】か【普通】)が残った往復が同じ役と 3 回あって、なお残る(4 回目を頼まずに strategist に報告する。development-flow.md の「review」の「収束しないとき。」)"
       - "基準の commit の記録が無い PR で、前回見てもらった head が道の上に無い(git merge-base --is-ancestor が exit 1)。再 review の範囲は出典に無いので、docs/rules/process/common/playbooks/no-procedure.md に従って止まり、報告する"
   - id: converge
     by: "implementer"
-    do: "収束を確かめる。収束とは、その head に対する 2 つの役の最後の答えが「指摘なし」であるか、残っているのが【細かい】だけで、その全部に採否と根拠を返してあることである。【細かい】を採って直したら head が動くので、その差分をもう一度見てもらう。"
+    do: "収束を確かめる。収束とは、development-flow.md の「review」の「収束の定義。」のとおり、その head に対する 2 つの役の最後の答えが clear(直すものが無い)で、確認質問の全部に理由を返してあることである。気づきを採って直したら head が動くので、その差分をもう一度見てもらう。"
     done_when:
       - command: "git rev-parse HEAD"
         expect: "出た sha が、2 つの役の最後の答えが見た head の sha と同じである"

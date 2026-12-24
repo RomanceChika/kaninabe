@@ -21,10 +21,10 @@ decisions: [ADR-0023]
 | 役 | 担うこと | 決めてよいこと | 決めずに渡すこと |
 |---|---|---|---|
 | owner | repository の持ち主。持ち主だけが出せる判断と承認を出す | 持ち主だけが出せる判断と承認 | — |
-| strategist | unit の list と優先順位、goal に関わる決まりを決め、unit ごとに goal・kind・順(`needs` と `after`)・しないこと・cast を決める。設計を固め、brief の確定時に目的からのずれと範囲の重なりを確かめる。[feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」に従い原因を調べ、owner に報告する | unit の切り方、cast、brief の項目 1・6・11・行 `Cast:`・行 `Kind:`・項目 2 の `needs:` | owner だけが出せる判断は owner へ |
+| strategist | unit の list と優先順位、goal に関わる決まりを決め、unit ごとに goal・kind・順(`needs` と `after`)・しないこと・cast を決める。設計を固め、brief の確定時に目的からのずれと範囲の重なりを確かめる。[feedback-loop.md](./feedback-loop.md) の「原因の報告とやり直し」に従い原因を調べ、owner に報告する | unit の切り方、cast、brief の項目 1・6・11・行 `Cast:`・行 `Kind:`・項目 2 の `needs:`(軽い形では Goal・行 `Cast:`・行 `Kind:`・行 `Needs:`) | owner だけが出せる判断は owner へ |
 | planner | 1 つの unit の brief を書き、brief の round を頼む。文書と規約を作る unit では、成果物(test を先に書く commit を含む)を commit として作る。commit を書いてよいが、push しない | brief のほかの項目の書き方、成果物の中身 | strategist が決めたことを変えたいとき、unit の切り方が合わないときは、変えずに止まって strategist へ |
-| implementer | brief の goal を、brief が与える範囲の中で満たす。planner の commit を変えずに push と PR で運び、変更を書き、review を頼み、指摘を裁き、記録を書く | brief の項目 10 に載る事柄。決めたことは PR の本文に書く | 穴に当たったら、埋めずに止まる(穴の定義と止まり方は [brief-writing.md](./brief-writing.md) の「brief の位置づけ」が持つ) |
-| reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、指摘か「指摘なし」を答える。書き込まない | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
+| implementer | brief の goal を、brief が与える範囲の中で満たす。planner の commit を変えずに push と PR で運び、変更を書き、review を頼み、指摘を裁き、記録を書く | brief の項目 10 に載る事柄(軽い形では、Goal と Scope を変えずに決められる事柄)。決めたことは PR の本文に書く | 穴に当たったら、埋めずに止まる(穴の定義と止まり方は [brief-writing.md](./brief-writing.md) の「brief の位置づけ」が、軽い形の育て方は同じ文書の「軽い形」が持つ) |
+| reviewer-a・reviewer-b | brief と変更を、brief に照らして読み、直すもの(指摘)・確認質問・気づきか「指摘なし」を答える(種類は [development-flow.md](../development-flow.md) の「review」)。書き込まない | 指摘の重さと、指摘の根拠 | 直すこと(implementer か planner が直す) |
 
 - 役の責務は、役を担う model に依らず同じである。
 - reviewer の 2 つの役を別々に宣言することは [slot-ledger.md](../slot-ledger.md) が、両方が答えるまで merge しないことは [development-flow.md](../development-flow.md) の「review」が持つ。
@@ -48,7 +48,7 @@ decisions: [ADR-0023]
 | strategist → planner | 重なりと先後の報告 | [playbook の台帳](../playbook-ledger.md)の「unit の list を決める」の行の段 `overlap` |
 | planner → implementer | 確定した brief、あれば planner が作った成果物の commit、版の sha256、引き渡す系列の brief の round の全部、重なりと先後の報告 | [playbook の台帳](../playbook-ledger.md)の「作業を計画する」の行の段 `hand-over` |
 | implementer → reviewer(PR の review) | 同じ review された点、差分、何を確かめてほしいか。渡すものと渡さないもの、頼む順、head の扱いは [development-flow.md](../development-flow.md) の「review」と「framework: review の記録の file」が持つ | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
-| reviewer → 頼んだ役 | 指摘(【重大】【普通】【細かい】、根拠、壊れる入力か手順)か「指摘なし」 | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
+| reviewer → 頼んだ役 | 指摘(【重大】【普通】、根拠、壊れる入力か手順)・確認質問・気づき(【細かい】)か「指摘なし」 | [playbook の台帳](../playbook-ledger.md)の「review を頼み、指摘を裁く」の行 |
 | implementer → planner | 穴に当たったときの止まりの報告 | [brief-writing.md](./brief-writing.md) の「brief の位置づけ」 |
 | implementer・planner → 作業を頼んだ者 | 手順が覆わないとき、段が行えないときの止まりの報告。報告先は台帳の行の手順が決める | [playbook の台帳](../playbook-ledger.md)の「どの手順も覆わない・段が書かれたとおりに行えない」の行 |
 

@@ -154,8 +154,9 @@ describe("the skeletons of brief-writing.md are accepted (ST-108)", () => {
   }).join("");
   const head = old.slice(0, old.indexOf("## 1."));
 
+  // The third skeleton is the one of the light form; brief-form-light.test.ts reads it (ST-122).
   it("has the skeleton of the new form first and the skeleton of the old form second", () => {
-    expect(blocks).toHaveLength(2);
+    expect(blocks).toHaveLength(3);
     expect(headingsOf(blocks[0] ?? "").map((h) => h.replace(/^## [0-9]+\. /, ""))).toEqual(required);
     expect(headingsOf(blocks[1] ?? "")).toHaveLength(12);
   });

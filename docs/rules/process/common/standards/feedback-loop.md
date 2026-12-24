@@ -19,7 +19,7 @@ unit ごとに何を測り、指摘の原因を次の unit の決まりや手順
 
 ### 測るものと目標
 
-- unit ごとに、review の往復と brief の内容を改めた版の数に別々の目標を置く。review は平均 1〜2 往復、多くて 3 往復、brief は初版を含めて平均 1〜2 版、多くて 3 版である。
+- unit ごとに、review の往復と brief の内容を改めた版の数に別々の目標を置く。review は平均 1〜2 往復、多くて 3 往復、brief は初版を含めて平均 1〜2 版、多くて 3 版である。`metrics` の `full-rounds` と `over-target` は `full` の round を全部数え、[development-flow.md](../development-flow.md) の「review」の「収束しないとき。」が止める 3 往復(直すものが残った往復だけを数える)とは別の数である。
 
 ### brief の版の数え方
 

@@ -26,7 +26,7 @@ steps:
       - "needs と after をあわせた先後が輪になる(unit の切り方を決め直す)"
   - id: rows
     by: "strategist"
-    do: "unit の作業が当たる事態を全部決め、playbook の台帳から、implementer が従う行を引く。引いた行の situation の文字列を、brief の項目 6 に書く list にする。"
+    do: "unit の作業が当たる事態を全部決め、playbook の台帳から、implementer が従う行を引く。引いた行の situation の文字列を list にする(項目 6 を持つ brief では、brief の項目 6 に書く。軽い形の brief には項目 6 が無い)。"
     done_when:
       - artifact: "path:{strategist の作業の記録。当たる事態と、引いた行の situation の文字列}"
     stop_if:

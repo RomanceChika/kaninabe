@@ -20,7 +20,7 @@ review で出た指摘の種類を 1 行ずつ載せる。同じ種類が 2 回�
 1. 指摘がどの決まりにも覆われておらず、同じ種類の行も無ければ、行を足し、`first` にその指摘が出た unit の id を書く。
 2. 同じ種類の行があり、`closed-by` が空で、指摘が出た unit が `first` の unit と違うなら、`second` にその unit の id を書く(すでに書いてあればそのまま)。`first` と同じ unit の指摘では、行を変えない。
 3. 指摘を覆う決まりがすでにあれば(行の `closed-by` が書いてある場合を含む)、行は足さず、変えない。決まりはあって、守られなかったのである。覆う決まりとは、architecture か process か meta の文書の 1 行、または機械の検査である。principle だけが覆う指摘は、覆われていないと数える。
-4. この手順を行うたびに、`second` があり `closed-by` が空の行が残っていないかを見る(まだ merge されていない先の brief の書き込みを当てたあとの台帳で見る)。残っている行は、いま書いている brief が `second` を書く行を除いて、いま書いている brief で閉じる: その brief が、その種類を止める architecture か process か meta の文書の 1 行か、機械の検査を入れ、同じ PR で `closed-by` に場所を書く。閉じることを載せた brief が merge されずに無くなれば、行は残ったままなので、次にこの手順を行う brief が閉じる。
+4. この手順を行うたびに、`second` があり `closed-by` が空の行が残っていないかを見る(まだ merge されていない先の brief の書き込みを当てたあとの台帳で見る)。残っている行は、いま書いている brief が `second` を書く行を除いて、いま書いている brief で閉じるか、strategist がその行を閉じる unit を決めていれば、planner がその unit を段 findings の報告に名指して進める。いま書いている brief で閉じるときは、その brief が、その種類を止める architecture か process か meta の文書の 1 行か、機械の検査を入れ、同じ PR で `closed-by` に場所を書く。閉じることを載せた brief が merge されずに無くなれば、行は残ったままなので、次にこの手順を行う brief が閉じる。
 5. 足す行と、`second` と `closed-by` の書き込みは、この手順を行った brief の unit の変更に入れ(planner が作る成果物の commit に入れるか、brief が名指す)、その brief に従う PR が行う。この文書が「brief が足す行」「brief の書き込み」と言うのは、その brief の unit の変更が足す行と、行う書き込みのことである。
 
 ## 関連ドキュメント
@@ -55,9 +55,10 @@ review で出た指摘の種類を 1 行ずつ載せる。同じ種類が 2 回�
 | brief の項目 7 の command が、一覧の取得に失敗したときを、該当するものが無いときとは別の終了コードにしていない | ST-69 | ST-76 | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
 | brief の項目 10 が、ほかの項目が固定した条件と停止を、implementer の裁量からどこまで除くかを書いていない | ST-92 | ST-94 | [brief-writing.md](./standards/brief-writing.md) の「項目の書き方」 |
 | review の依頼に添えた brief の sha256 が、公開した版の sha256 と一致しない | S0-4a | ST-112 |  |
-| brief の項目どうしが食い違い、ある項目のとおりに作ると別の項目に反する | ST-111 | ST-114 |  |
-| PR の本文が、変更の中身を、実際の差分と違うように述べている | S0-1b-A |  |  |
+| brief の項目どうしが食い違い、ある項目のとおりに作ると別の項目に反する | ST-111 | ST-114 | [brief-writing.md](./standards/brief-writing.md) の「軽い形」 |
+| PR の本文が、変更の中身を、実際の差分と違うように述べている | S0-1b-A | S0-2d-1 | [development-flow.md](./development-flow.md) の「review」 |
 | brief が載せる条件が、brief が implementer に任せた選び方のどれかで、正しい実装でも通らない | S0-2c-2a |  |  |
+| brief が記録の置き場にした場所が、その記録が要る時点にまだ無い | ST-130 |  |  |
 
 ### 台帳の決まり
 

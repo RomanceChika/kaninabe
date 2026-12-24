@@ -55,5 +55,6 @@ bindings.yaml	who takes each role, on which service, and how a review is asked
 docs/rules/process/common/standards/push-and-merge.md	the rules of the push and merge gates that an agent follows: the hook before a push, the required checks and the conditions to merge
 docs/rules/process/common/playbooks/pr-to-merge.md	the steps that carry a pull request to its merge, which an agent follows and which point to a standard for the rules of the gates
 docs/rules/process/common/playbooks/review.md	the steps that ask for the reviews and record the reviewers' clears that the gate reads
+docs/rules/process/common/playbooks/gate-broken.md	the steps for a broken gate or CI, which include the owner-only bypass of the default-branch ruleset
 docs/rules/process/common/development-flow.md	the rules of the push, review and merge gates, the review record and the conditions to merge
 tools/gate/ai-tool-config.tsv	this list

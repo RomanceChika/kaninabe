@@ -87,7 +87,7 @@ accepted (2026-12-04)
 - `interim` にできるのは、手順として書かれた文書だけである。product の release note は書かない。書くのは、実際にその文書がその事態の段取りを書いているときだけで、無い行は空にし、その playbook を先に書く。
 - standard や規則の文書と `interim` の文書が食い違えば、standard や規則の文書が勝つ。同じ行の 2 つの `interim` が食い違う、または `interim` が規則と食い違ってその段を書かれたとおりに行えないときは、no-procedure に従う。
 - `interim` は `exists` の行には書かない。リンクは実在する file を、節の名は実在する見出しを指す(document の test が見る)。
-- 「関門や CI が壊れている」の行の `interim` が覆うのは 2 つだけである: base の branch の proof が赤のとき([development-flow.md](../../process/common/development-flow.md)「いつ回すか」。原因の commit を revert する PR か、赤の検査の名前を名指して直す PR だけが merge できる)と、関門が動かせないときの持ち主の出口(同「基準の commit の記録」の bypass。持ち主だけが行う)。これ以外の関門や CI の故障で、書かれた回復手順が無いものは、その playbook ができるまで止まって報告する。
+- 「関門や CI が壊れている」の行の範囲は、その行の `scope` と playbook の `applies_when` が言い、書かれた出口がある場合は playbook に従う(base の branch の proof が赤のときは [development-flow.md](../../process/common/development-flow.md)「いつ回すか」、関門が動かせないときの持ち主の出口は同「基準の commit の記録」の bypass で、持ち主だけが行う)。これ以外の関門や CI の故障で、書かれた回復手順が無いものは、止まって報告する。
 - `interim` は、playbook ができた行から 1 行ずつ消える。**1.0 の時点で `interim` の列は全部空である。**
 
 ### 適用範囲

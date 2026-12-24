@@ -14,6 +14,7 @@ decisions: [ADR-0021, ADR-0022]
 - **目的:** product を期日までに、壊さずに出すこと。framework も CI も review もその手段である。この文書は cost・speed・security・quality の 4 つを、1 つの流れの中で同時に成り立たせる。どれか 1 つのために別の 1 つを黙って削らない。
 - **スコープ:** branch の切り方、PR の進め方、review、CI の段と起動の条件、tag、pin、release の関門。
 - **対象外:** production への deploy の手順と、production の secret の置き場(release の設計で別に決める。この文書は「何が緑なら release してよいか」と「release する commit をどう決めるか」までを決める)。
+- **日付の出どころ:** 期日・止める日・滞留の limit などの日付は `plan/dates.json` が持ち、日付の検査(`gate dates`)が読む。この文書は日付の値を写さない。
 
 ## 前提条件
 
@@ -457,6 +458,7 @@ framework では種類で検査を減らさないので、この表は product �
 ### speed
 
 - **待ちを作るのは CI よりも review の往復である。** 対策は上の手順と review の節にある(小さい PR、手元で緑、並行に頼む、1 回の push、3 往復で打ち切る)。
+- **PR の class と大きさ。** 予定と実際の差分は別の仕組みが見る。unit の表 `arch/v3/work-units.json` の予定の量は `arch work-units` の size の規則(指摘 `pr-size`)が、実際の PR の kind・範囲・大きさは `gate pr-scope`(指摘 `size`)が見る。上限の数は code の定数なので、ここに写さない。
 - **目標。** proof が出るまで、framework は push から 10 分以内、product は ready から 5 分以内(`light` のとき)。超えたら job の分け方か cache を直す。
 - **framework の直しを product に届ける経路**は、framework の PR(version を上げる変更を含む)→ tag → pin の PR の 2 本である。pin の PR の review は「生成物の差分の意味」に絞る。pin は必要が出たときにまとめて動かす。急ぎでも経路は同じにする(近道を作らない)。
 - **並行する作業。** branch ごとに独立に進める。

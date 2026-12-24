@@ -60,6 +60,7 @@ export const gateSchema = z.strictObject({
 export const architectureSchema = z.strictObject({ tree: treeSchema, gate: gateSchema });
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => new Date(d).toJSON()?.startsWith(d)).nullable();
+const instant = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/).refine((t) => new Date(t).toJSON()?.startsWith(t.slice(0, -1)));
 const count = z.number().int().positive();
 
 /** `plan/dates.json`: the only place a date is written. A date that is not set is `null`; every fixed key must be present (the rows of a record may be fewer). */
@@ -82,6 +83,7 @@ export const datesSchema = z.strictObject({
     maxIdleHours: z.number().positive(),
     maxOpen: z.record(z.string().regex(/^\d+$/), count),
   }),
+  givenRestrictedFrom: instant,
 });
 
 export type Tree = z.infer<typeof treeSchema>;

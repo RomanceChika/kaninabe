@@ -18,6 +18,7 @@ const dates = {
   completion: { target: "2027-01-31", committed: "2027-02-14" },
   stop: { checkpointBNotMetBy: "2026-12-27", forecastLaterThan: "2027-02-14", pointsStages0and1: 150, pointsPer1000LinesFirst10ModulePrs: 2.3, interfaceChange },
   wip: { maxOpenHours: { externalReview: 48, other: 24 }, maxIdleHours: 12, maxOpen: { "0": 10, "1": 12 } },
+  givenRestrictedFrom: "2026-12-25T00:00Z",
 };
 
 describe("architecture sources", () => {

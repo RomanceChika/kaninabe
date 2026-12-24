@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { readDates } from "../../shared/src/dates.ts";
 import { briefLines } from "./brief-text.ts";
 import type { BriefLine } from "./brief-text.ts";
 import { finding } from "./finding.ts";
@@ -19,6 +21,15 @@ const expectedHeadings = (found: readonly string[]): string[] =>
 
 type Lines = readonly BriefLine[];
 type Report = (rule: string, line: number) => void;
+
+/** The text of the table that holds the start of the limit on `given` (undefined: not readable). The table is data; no time is written here. */
+export type ReadTable = () => string | undefined;
+/** A table that cannot be read throws, so the check stops and the brief is not passed (brief-writing.md, item 10). */
+const readTable: ReadTable = () => readFileSync(new URL("../../../plan/dates.json", import.meta.url), "utf8");
+
+/** The kind that may carry a `given` (brief-writing.md, "brief の位置づけ"): the brief that puts in a type or an interface that another unit's merge relies on. */
+const GIVEN_KIND = "contract";
+const GIVEN_LINE = /^- given: ?(.*)$/;
 
 /** A missing line points to the heading (1 for the head or headings). A swap or an extra line points to the first mismatch. */
 const orderError = (lines: Lines, expected: readonly string[], missing: number): number | undefined => {
@@ -172,6 +183,31 @@ const readEntries = ({ heading, body }: Item, item: 7 | 8, report: Report): Brie
   return entries;
 };
 
+/** The first line of the item that gives something other than `none`. */
+const givenOf = (body: Lines): BriefLine | undefined =>
+  body.find((l) => {
+    const value = GIVEN_LINE.exec(l.text)?.[1];
+    return value !== undefined && value !== "none";
+  });
+
+/** The time of the Started line when it has the form of one. */
+const startedOf = (lines: Lines): string | undefined =>
+  lines.map((l) => /^Started: ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z)$/.exec(l.text)?.[1]).find((v) => v !== undefined);
+
+/**
+ * Rule 10: a `given` that is not `none` in a brief that was first written at or after the start of the limit, unless the kind of the brief may carry one.
+ * Without a well formed Started line or a known Kind line there is nothing to compare. A table that cannot be read is not a pass.
+ */
+const givenRule = (lines: Lines, read: Item, report: Report, table: ReadTable): void => {
+  const given = givenOf(read.body);
+  const started = startedOf(lines);
+  const { value: kind } = kindOf(lines);
+  if (!given || started === undefined || kind === undefined || kind === GIVEN_KIND) return;
+  const dates = readDates(table());
+  if (dates.kind === "refused") report("dates", given.number);
+  else if (started >= dates.dates.givenRestrictedFrom) report("given", given.number);
+};
+
 const itemError = (item: Item, n: number): number | undefined => {
   if (n === 2) return baseError(item);
   const first = item.body[0];
@@ -181,10 +217,17 @@ const itemError = (item: Item, n: number): number | undefined => {
   return undefined;
 };
 
+/** The form of an item other than 4, 7 and 8; the item 3 also carries rule 10. */
+const formOf = (lines: Lines, item: Item, n: number, report: Report, table?: ReadTable): void => {
+  const at = itemError(item, n);
+  if (at !== undefined) report(n === 2 ? "base" : "body", at);
+  if (n === 3) givenRule(lines, item, report, table ?? readTable);
+};
+
 type Heading = BriefLine & { readonly index: number };
 
 /** Reads each item that follows a heading: the entries of items 7 and 8, and the form of the others when there is a scope input. */
-const readItems = (lines: Lines, headings: readonly Heading[], report: Report, input?: ScopeInput): BriefEntry[] => {
+const readItems = (lines: Lines, headings: readonly Heading[], report: Report, input?: ScopeInput, table?: ReadTable): BriefEntry[] => {
   const entries: BriefEntry[] = [];
   for (const [index, line] of headings.entries()) {
     const n = Number(line.text.slice(3, line.text.indexOf("."))); // the heading is one of the accepted headings here
@@ -192,15 +235,14 @@ const readItems = (lines: Lines, headings: readonly Heading[], report: Report, i
     if (n === 7 || n === 8) {
       for (const entry of readEntries(item, n, report)) entries.push(entry);
     } else if (input && n !== 4) {
-      const at = itemError(item, n);
-      if (at !== undefined) report(n === 2 ? "base" : "body", at);
+      formOf(lines, item, n, report, table);
     }
   }
   return entries;
 };
 
 /** Without a scope input only the rules needed to run a brief apply (1, 3, 6, 7, 9). */
-export const readBrief = (text: string, report: Report, input?: ScopeInput): BriefEntry[] => {
+export const readBrief = (text: string, report: Report, input?: ScopeInput, table?: ReadTable): BriefEntry[] => {
   const lines = briefLines(text);
   if (typeof lines === "number") {
     report("file", lines);
@@ -214,11 +256,11 @@ export const readBrief = (text: string, report: Report, input?: ScopeInput): Bri
     report("headings", error);
     return [];
   }
-  return readItems(lines, headings, report, input);
+  return readItems(lines, headings, report, input, table);
 };
 
-/** brief-writing.md rules 1 to 7 and 9. Item 4 belongs to brief-scope. */
-export const briefForm = (input: ScopeInput): Finding[] => {
+/** brief-writing.md rules 1 to 7, 9 and 10. Item 4 belongs to brief-scope. `table` is for tests; the gate reads `plan/dates.json` itself. */
+export const briefForm = (input: ScopeInput, table?: ReadTable): Finding[] => {
   if (input.unit === undefined || input.briefScope === undefined) return [];
   const path = `docs/handoffs/${input.unit}.md`;
   const { text, changes } = input.briefScope;
@@ -230,6 +272,6 @@ export const briefForm = (input: ScopeInput): Finding[] => {
     if (rules.has(rule)) return;
     rules.add(rule);
     found.push(finding(`brief-form-${rule}`, path, `line ${line}`));
-  }, input);
+  }, input, table);
   return found;
 };

@@ -96,6 +96,12 @@ const cases: readonly Case[] = [
   ["docs/known-gaps/a/b.md", "frozen"],
   ["docs/known-gaps/a.txt", "frozen"],
   ["docs/known-gaps", "frozen"],
+  ["templates/workflows/ci.product.yml", "stopper"], // the product CI template, the one file of templates/ that is allowed (ST-127)
+  ["templates/workflows/pr-gate.product.yml", "frozen"],
+  ["templates/workflows/ci.product.yml.bak", "frozen"],
+  ["templates/workflows/sub/ci.product.yml", "frozen"],
+  ["templates/ci.product.yml", "frozen"],
+  ["templates", "frozen"],
   ["docs/intake/README.md", "stopper"], // the raw sources of rules (ST-85)
   ["docs/intake/2026-12-18-principles-draft-15.md", "stopper"],
   ["AGENTS.md", "stopper"],

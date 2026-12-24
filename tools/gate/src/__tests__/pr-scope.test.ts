@@ -397,6 +397,26 @@ const otherKindCases: readonly Case[] = [
     red: ["class-not-allowed"],
   },
   {
+    name: "a stopper PR may change the one product CI template (ST-127)",
+    given: input({ kind: "stopper", reviewerLines: 2, paths: ["templates/workflows/ci.product.yml"] }),
+    expected: [],
+    silentFor: ["class-not-allowed"],
+  },
+  {
+    name: "a stopper PR may not take the pr-gate template, a like name or a nested path of templates (ST-127)",
+    given: input({
+      kind: "stopper",
+      reviewerLines: 2,
+      paths: ["templates/workflows/pr-gate.product.yml", "templates/workflows/ci.product.yml.bak", "templates/workflows/sub/ci.product.yml"],
+    }),
+    expected: [
+      "class-not-allowed templates/workflows/pr-gate.product.yml",
+      "class-not-allowed templates/workflows/ci.product.yml.bak",
+      "class-not-allowed templates/workflows/sub/ci.product.yml",
+    ],
+    red: ["class-not-allowed"],
+  },
+  {
     name: "a folder that is not a unit of the module has no shell file",
     given: input({ kind: "stopper", reviewerLines: 2, paths: [src("compiler/base", "notaunit/index.ts")] }),
     expected: ["class-not-allowed compiler/base/src/notaunit/index.ts"],

@@ -26,6 +26,12 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));
   });
 
+  it("is silent on the one product CI template and red on the other paths of templates (ST-127)", () => {
+    expect(freeze(input({ kind: "stopper", paths: ["templates/workflows/ci.product.yml"] }), architecture)).toEqual([]);
+    const paths = ["templates/workflows/pr-gate.product.yml", "templates/workflows/ci.product.yml.bak", "templates/workflows/sub/ci.product.yml", "templates/ci.product.yml", "templates"];
+    expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));
+  });
+
   it("is silent on the document tests of the rule documents and on CLAUDE.md (brief ST-36, 4.3)", () => {
     const paths = ["tests/playbook-ledger/a", "tests/rule-hierarchy/a", "CLAUDE.md"];
     expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);

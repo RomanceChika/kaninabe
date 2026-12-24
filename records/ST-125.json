@@ -119,6 +119,16 @@
       "brief": "3090c64da313d48728314056be063a7ffd00cebc1e5b1f761eb6a4ed18a1e272",
       "from": "dd453908984a4114c01fd59266c6820b3a7658422e5110c9f35b5b7396d3c38c",
       "answer": "https://github.com/RomanceChika/kaninabe/issues/285#issuecomment-8020199520"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "b960b4de9d62dabf61a47ac719ade3389e5478fd",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "tools/gate/ai-tool-config.tsv"
+      ]
     }
   ]
 }

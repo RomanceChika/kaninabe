@@ -24,7 +24,7 @@ const REPO = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 const CROSS_SPAWN: readonly Row[] = [
   { advisory: 'GHSA-ghv9-86vm-4v8m', name: 'cross-spawn', spans: [['0.0.0', '6.0.7'], ['7.0.0', '7.1.0']] },
-  { advisory: 'GHSA-m6qr-m48x-3xhh', name: 'cross-spawn', spans: [['7.0.4', '7.1.0']] },
+  { advisory: 'GHSA-m6qr-m48x-3xhh', name: 'cross-spawn', spans: [['6.0.6', '6.0.7'], ['7.0.4', '7.1.0']] },
   { advisory: 'GHSA-w3gc-668g-rf8f', name: 'cross-spawn', spans: [['0.0.0', '6.0.8'], ['7.0.0', '7.1.1']] },
 ];
 
@@ -87,13 +87,20 @@ describe('比べ方', () => {
     expect(inRange(lock, CROSS_SPAWN[0] as Row)).toEqual(['7.0.6']);
   });
 
-  it.each<[string, Span]>([
-    ['5.4.0', ['4.0.0', '6.4.6']],
-    ['7.3.0', ['7.0.0', '7.3.8']],
-    ['6.4.5', ['4.0.0', '6.4.6']],
-  ])('別の major の写しも、範囲に入れば赤になる: vite %s', (version, span) => {
+  it.each([
+    ['5.4.21', true],
+    ['6.4.5', true],
+    ['7.3.0', true],
+    ['8.1.6', true],
+    ['3.2.0', false],
+    ['6.4.6', false],
+    ['7.3.8', false],
+    ['8.1.7', false],
+  ])('表の vite の行: %s は範囲に入る: %s(別の major の写しも見る)', (version, hit) => {
+    const row = Object.values(TABLES).flat().find((r) => r.name === 'vite');
+    expect(row).toBeDefined();
     const lock = JSON.stringify({ packages: { 'node_modules/vite': { version } } });
-    expect(inRange(lock, { advisory: 'a', name: 'vite', spans: [span] })).toEqual([version]);
+    expect(inRange(lock, row as Row).length > 0).toBe(hit);
   });
 
   it('修正版と、範囲の外の古い major の修正済みの写しは緑になる', () => {

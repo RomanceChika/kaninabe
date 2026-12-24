@@ -779,6 +779,31 @@ const FROZEN_STEP = L(
   'done',
   'exit "$status"',
 );
+const CONTRACT_MINIMAL_STEP = L(
+  'base=$(git merge-base "origin/$BASE_REF" HEAD)',
+  "git diff --no-renames --diff-filter=A --name-only -z \"$base\" HEAD -- ':(glob)records/*.json' > \"$RUNNER_TEMP/added-records\"",
+  "mapfile -d '' -t added < \"$RUNNER_TEMP/added-records\"",
+  'if [ "${#added[@]}" -ne 1 ]; then',
+  '  echo "contract-minimal: the pull request adds ${#added[@]} record files, and it must add exactly one"',
+  '  exit 1',
+  'fi',
+  "kind=$(node -p 'const r = JSON.parse(require(\"node:fs\").readFileSync(process.argv[1], \"utf8\")); typeof r.kind === \"string\" ? r.kind : \"\"' \"${added[0]}\")",
+  'if [ -z "$kind" ]; then',
+  '  echo "contract-minimal: the kind of ${added[0]} is not read"',
+  '  exit 1',
+  'fi',
+  'if [ "$kind" != contract ]; then',
+  '  echo "contract-minimal: the kind is $kind, so there is no contract to judge"',
+  '  exit 0',
+  'fi',
+  "place=$(node -p 'const r = JSON.parse(require(\"node:fs\").readFileSync(process.argv[1], \"utf8\")); typeof r.place === \"string\" ? r.place : \"\"' \"${added[0]}\")",
+  'module=${place%%/*}',
+  'if [ -z "$module" ]; then',
+  '  echo "contract-minimal: a contract record has no module (place) in ${added[0]}"',
+  '  exit 1',
+  'fi',
+  'node tools/contract-minimal/src/cli.ts "$module" "$base" "$(git rev-parse HEAD)"',
+);
 /**
  * ALLOWED_STEPS: every command of every job, in order: the allowed text of its body, its condition, its working directory and its shell. A command
  * that is changed, added, dropped, reordered or given an other condition is a finding. (The `uses` steps are in ALLOWED_USES below.)
@@ -920,13 +945,18 @@ const ALLOWED_STEPS = {
       "fi",
     ), null, null, null],
   ],
+  'contract-minimal': [
+    ['git checkout --detach "$HEAD_SHA"', null, null, null],
+    ['npm ci --ignore-scripts', null, null, null],
+    [CONTRACT_MINIMAL_STEP, null, null, 'bash'],
+  ],
   ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, split(id)])),
 };
 
 /** The keys that a job may have, by job (the deciding job alone holds a permission and outputs), and the keys of a step that runs and of a step that uses an action. */
-const ALLOWED_JOB_KEYS = Object.fromEntries(['plan', 'checks', 'full', 'finish', ...GATED_JOBS].map((id) => [id, id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps']]));
+const ALLOWED_JOB_KEYS = Object.fromEntries(['plan', 'checks', 'full', 'finish', 'contract-minimal', ...GATED_JOBS].map((id) => [id, id === 'plan' ? ['runs-on', 'timeout-minutes', 'steps', 'permissions', 'outputs'] : ['needs', 'if', 'runs-on', 'timeout-minutes', 'steps']]));
 /** The minutes a job may take, by job (a value that is shorter cuts a check that is running, a missing one is six hours, an expression is not a value). */
-const ALLOWED_TIMEOUTS = { plan: '10', secrets: '30', 'v3-tree': '15', checks: '5', finish: '5', full: '45', db: '45', ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, '45'])) };
+const ALLOWED_TIMEOUTS = { plan: '10', secrets: '30', 'v3-tree': '15', 'contract-minimal': '15', checks: '5', finish: '5', full: '45', db: '45', ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, '45'])) };
 /**
  * The action of each `uses` step as the whole text of its value, by job: the tag of the major version, or the commit that it was pinned to. A pin that is
  * moved (to a tag, or to an other commit) is a change of this table in the same pull request, the way a change of the text of a command is.
@@ -937,6 +967,7 @@ const ALLOWED_PINS = {
   plan: { checkout: CHECKOUT_PIN },
   secrets: { checkout: 'actions/checkout@v4' },
   'v3-tree': { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' },
+  'contract-minimal': { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
   db: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
   full: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
   ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' }])),
@@ -969,7 +1000,7 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   if (ci.name !== 'ci') bad('the name of the workflow is not ci');
 
   const J = ci.jobs ?? {};
-  const names = ['plan', 'checks', 'full', 'finish', ...GATED_JOBS];
+  const names = ['plan', 'checks', 'full', 'finish', 'contract-minimal', ...GATED_JOBS];
   if (!same(Object.keys(J).sort(), [...names].sort())) bad(`the jobs are ${Object.keys(J)}`);
   if (out.length > 0) return out;
 
@@ -1010,7 +1041,7 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   const CHECKOUT_WITH = { plain: { 'persist-credentials': 'false' }, deep: { 'fetch-depth': '0', 'persist-credentials': 'false' } };
   // the actions of each job, in order and before its first command: plan and secrets take a checkout of the whole history alone, v3-tree that and setup-node, the parts and db
   // and full a checkout and setup-node, checks and finish none
-  const ALLOWED_USES = Object.fromEntries(Object.keys(J).map((id) => [id, ['plan', 'secrets'].includes(id) ? [['checkout', 'deep']] : id === 'v3-tree' ? [['checkout', 'deep'], ['setup-node', null]] : ['checks', 'finish'].includes(id) ? [] : [['checkout', 'plain'], ['setup-node', null]]]));
+  const ALLOWED_USES = Object.fromEntries(Object.keys(J).map((id) => [id, ['plan', 'secrets'].includes(id) ? [['checkout', 'deep']] : ['v3-tree', 'contract-minimal'].includes(id) ? [['checkout', 'deep'], ['setup-node', null]] : ['checks', 'finish'].includes(id) ? [] : [['checkout', 'plain'], ['setup-node', null]]]));
   for (const [id, job] of Object.entries(J)) {
     if ('defaults' in job) bad(`${id} has defaults`);
     const steps = job.steps ?? [];
@@ -1030,7 +1061,7 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   }
   const shellsOf = (id) => (J[id]?.steps ?? []).filter((st) => st.shell !== undefined).map((st) => st.shell);
   for (const id of Object.keys(J)) {
-    const want = id === 'plan' ? ['bash'] : id === 'v3-tree' ? ['bash', 'bash', 'bash'] : [];
+    const want = id === 'plan' ? ['bash'] : id === 'v3-tree' ? ['bash', 'bash', 'bash'] : id === 'contract-minimal' ? ['bash'] : [];
     if (!same(shellsOf(id), want)) bad(`${id}: the shells of its steps are not ${want.length === 0 ? 'the default' : want}`);
   }
   // the env of every step that has one: the value too (the fork flag, the results that the two gathering jobs read, the base of the pull request)
@@ -1040,6 +1071,8 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
     ['secrets', { SCAN_WORDS: '${{ secrets.SCAN_WORDS }}' }],
     ['checks', { EVENT: '${{ github.event_name }}', PLAN: '${{ needs.plan.result }}', RUN: '${{ needs.plan.outputs.run }}', FRAMEWORK: '${{ needs.framework.result }}', SPEC_TOOLS_STATIC: '${{ needs.spec-tools-static.result }}', BIN: '${{ needs.bin.result }}', UNIT: '${{ needs.unit.result }}', SPEC_TOOLS_TEST: '${{ needs.spec-tools-test.result }}', SPEC_TOOLS_HEAVY: '${{ needs.spec-tools-heavy.result }}' }],
     ['v3-tree', { BASE_REF: '${{ github.base_ref }}' }],
+    ['contract-minimal', { HEAD_SHA: '${{ github.event.pull_request.head.sha }}' }],
+    ['contract-minimal', { BASE_REF: '${{ github.base_ref }}' }],
     ['finish', { PLAN: '${{ needs.plan.result }}', FULL: '${{ needs.plan.outputs.full }}', RESULT: '${{ needs.full.result }}' }],
   ];
   const envs = Object.entries(J).flatMap(([id, job]) => (job.steps ?? []).filter((st) => st.env !== undefined).map((st) => [id, st.env]));
@@ -1054,6 +1087,8 @@ function ciFindings(text, { behaviourOnly = false } = {}) {
   for (const id of GATED_JOBS) {
     if (J[id].needs !== 'plan' || J[id].if !== GATE_IF || 'continue-on-error' in J[id] || 'strategy' in J[id]) bad(`${id} is not gated by plan alone`);
   }
+  // contract-minimal runs on a pull request alone, after plan, and nothing else
+  if (J['contract-minimal'].needs !== 'plan' || J['contract-minimal'].if !== "github.event_name == 'pull_request'" || 'strategy' in J['contract-minimal']) bad('contract-minimal does not run on a pull request alone, after plan');
   // every command of every job is the one of the table, with its condition, working directory and shell (the one rule: what the table does not have is red)
   for (const id of Object.keys(J)) {
     const have = J[id].steps.filter((st) => st.run !== undefined).map((st) => [st.run.replace(/\n$/, ''), st.if ?? null, st['working-directory'] ?? null, st.shell ?? null]);
@@ -1228,6 +1263,19 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the v3 unit tests are allowed to fail': (t) => t.replace('      - run: npm run v3:test', '      - run: npm run v3:test\n        continue-on-error: true'),
     'the contract-change inputs of v3-tree are dropped': (t) => t.replace(/      - name: The two contract-change inputs[\s\S]*?(?=\n      # The night only|\n  # The real-database)/, ''),
     'the failing contract-change input of v3-tree is not asked to fail': (t) => t.replace('          test "$rc" = 1\n', ''),
+    'the job contract-minimal is dropped': (t) => t.replace(/  # A pull request that changes a contract[\s\S]*?(?=  # The real-database)/, ''),
+    'the call of contract-minimal is dropped': (t) => t.replace('          node tools/contract-minimal/src/cli.ts "$module" "$base" "$(git rev-parse HEAD)"\n', ''),
+    'contract-minimal also runs on a push': (t) => t.replace("  contract-minimal:\n    needs: plan\n    if: github.event_name == 'pull_request'\n", '  contract-minimal:\n    needs: plan\n'),
+    'contract-minimal gets a permission of its own': (t) => t.replace('  contract-minimal:\n    needs: plan\n', '  contract-minimal:\n    permissions:\n      contents: write\n    needs: plan\n'),
+    'contract-minimal reads a secret': (t) => t.replace('        env:\n          BASE_REF: ${{ github.base_ref }}\n        shell: bash\n        run: |\n          base=$(git merge-base "origin/$BASE_REF" HEAD)\n          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- \':(glob)records/*.json\' > "$RUNNER_TEMP/added-records"\n          mapfile -d \'\' -t added < "$RUNNER_TEMP/added-records"\n          if', '        env:\n          BASE_REF: ${{ github.base_ref }}\n          SCAN_WORDS: ${{ secrets.SCAN_WORDS }}\n        shell: bash\n        run: |\n          base=$(git merge-base "origin/$BASE_REF" HEAD)\n          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- \':(glob)records/*.json\' > "$RUNNER_TEMP/added-records"\n          mapfile -d \'\' -t added < "$RUNNER_TEMP/added-records"\n          if'),
+    'the checkout of contract-minimal keeps the credentials': (t) => t.replace(/(  contract-minimal:[\s\S]*?persist-credentials: )false/, '$1true'),
+    'contract-minimal does not check out the head commit of the pull request': (t) => t.replace('      - name: Check out the head commit of the pull request\n        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n        run: git checkout --detach "$HEAD_SHA"\n', ''),
+    'contract-minimal takes a record that it does not read for a green one': (t) => t.replace('            echo "contract-minimal: the kind of ${added[0]} is not read"\n            exit 1', '            echo "contract-minimal: the kind of ${added[0]} is not read"\n            exit 0'),
+    'contract-minimal counts every added file under records/ as a record': (t) => t.replace(/(  contract-minimal:[\s\S]*?HEAD -- )':\(glob\)records\/\*\.json'/, '$1records/'),
+    'the checkout of contract-minimal is a moving tag': (t) => t.replace(/(  contract-minimal:[\s\S]*?uses: actions\/checkout)@[0-9a-f]{40} # v4\.2\.2/, '$1@v4'),
+    'contract-minimal takes any number of records': (t) => t.replace('if [ "${#added[@]}" -ne 1 ]; then', 'if [ "${#added[@]}" -gt 1 ]; then'),
+    'contract-minimal judges against the tip of the base branch': (t) => t.replace(/(  contract-minimal:[\s\S]*?)base=\$\(git merge-base "origin\/\$BASE_REF" HEAD\)/, '$1base=$(git rev-parse "origin/$BASE_REF")'),
+    'contract-minimal runs its judging step in a shell that always succeeds': (t) => t.replace(/(  contract-minimal:[\s\S]*?)shell: bash\n/, '$1shell: bash -c "bash {0} || true"\n'),
     'the word scan ignores its exit status': (t) => t.replace('          SCAN_QUIET=1 sh scripts/scan-public.sh', '          SCAN_QUIET=1 sh scripts/scan-public.sh || true'),
     'the push gate, general mode, is allowed to fail': (t) => t.replace('        run: sh scripts/push-gate.sh --mode general --all', '        continue-on-error: true\n        run: sh scripts/push-gate.sh --mode general --all'),
     'the push gate, words mode, ignores its exit status': (t) => t.replace('          exit "$rc"', '          exit 0'),
@@ -1289,7 +1337,7 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     }
     return null;
   };
-  for (const id of ['plan', 'secrets', 'checks', 'v3-tree', 'db', 'full', 'finish', ...SPLIT_JOBS]) {
+  for (const id of ['plan', 'secrets', 'checks', 'v3-tree', 'contract-minimal', 'db', 'full', 'finish', ...SPLIT_JOBS]) {
     for (const [what, insert] of Object.entries(INSERTIONS)) {
       it(`a finding when: ${what} is put into any command of the job \`${id}\``, () => {
         const text = real('ci.yml');
@@ -1839,4 +1887,157 @@ describe('ci.yml: the night runs every red fixture of the gate through the gate 
       assert.equal(runStep(tree).status, 1, c);
     }
   });
+});
+
+// ---- the job contract-minimal, its two steps run in bash on a toy project of two modules (S0-2b-R2) ----
+
+/**
+ * The toy is made from strings in a directory of its own: module `m` is the place of the contract, module `d` depends on it, `d/src/use.ts` calls `size` of `m`.
+ * The real tool (`tools/`) and the real `node_modules` are linked into it, so the step runs the real `contract-minimal` on a real git history. The head
+ * of a case is a commit on the base; `moved` is a later commit of the base branch (a change of `d/src/other.ts`, which the pull request does not touch).
+ */
+describe('ci.yml: the job contract-minimal, run on a toy project', () => {
+  const compilerOptions = { module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2023', strict: true, allowImportingTsExtensions: true, skipLibCheck: true, composite: true, emitDeclarationOnly: true };
+  const project = (name, references) => JSON.stringify({ compilerOptions: { ...compilerOptions, outDir: `../.build/${name}`, tsBuildInfoFile: `../.build/${name}/tsconfig.tsbuildinfo` }, include: ['src'], references: references.map((p) => ({ path: `../${p}` })) });
+  const BASE = {
+    'architecture.json': JSON.stringify({ tree: { modules: [{ name: 'm', dir: 'm', imports: [] }, { name: 'd', dir: 'd', imports: ['m'] }] } }),
+    'tsconfig.json': JSON.stringify({ files: [], references: [{ path: 'm' }, { path: 'd' }] }),
+    'm/tsconfig.json': project('m', []),
+    'd/tsconfig.json': project('d', ['m']),
+    'm/src/index.ts': 'export const size = (text: string): number => text.length;\n',
+    'd/src/use.ts': 'import { size } from "../../m/src/index.ts";\nexport const used: number = size("abc");\n',
+    'd/src/other.ts': 'export const other = 1;\n',
+  };
+  const M_CHANGE = { 'm/src/index.ts': 'export const size = (text: string, pad: number): number => text.length + pad;\n' };
+  const USE_FOLLOWS = { 'd/src/use.ts': 'import { size } from "../../m/src/index.ts";\nexport const used: number = size("abc", 0);\n' };
+  const FREE_CHANGE = { 'd/src/other.ts': 'export const other = 2;\n' };
+  const MOVED = { 'd/src/other.ts': 'export const other = 3;\n' };
+  const record = (id, kind, place) => `${JSON.stringify({ record: 1, id, ...(kind === undefined ? {} : { kind }), ...(place === undefined ? {} : { place }), unit: id, rounds: [] })}\n`;
+  const CONTRACT = { 'records/S0-9.json': record('S0-9', 'contract', 'm') };
+  const GREEN = 'contract-minimal: green';
+
+  const stepBody = (name) => {
+    const lines = real('ci.yml').split('\n');
+    const at = lines.indexOf(`      - name: ${name}`);
+    assert.ok(at >= 0, `the step ${name} is not read`);
+    const from = lines.findIndex((l, i) => i > at && (l.startsWith('        run: |') || l.startsWith('        run: ')));
+    assert.ok(from >= 0, 'the step has no command');
+    if (!lines[from].startsWith('        run: |')) return lines[from].slice('        run: '.length);
+    const body = [];
+    for (const l of lines.slice(from + 1)) {
+      if (l !== '' && !l.startsWith('          ')) break;
+      body.push(l.slice(10));
+    }
+    return body.join('\n');
+  };
+  const DETACH = () => stepBody('Check out the head commit of the pull request');
+  const JUDGE = () => stepBody('A contract change has no changed dependent file that needs no change of the contract');
+
+  const cleanEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  /** A case: the files of the head commit over the base, the files of a later commit of the base branch (or none), the checkout at the start (the merge commit of the two, or the head). Returns [status of the two steps, output]. */
+  const run = ({ head, moved, merge = false }) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'cm-'));
+    try {
+      const repo = path.join(dir, 'r');
+      mkdirSync(repo);
+      const env = { ...cleanEnv, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't', RUNNER_TEMP: dir };
+      const sh = (cmd, args, more = {}) => {
+        const r = spawnSync(cmd, args, { cwd: repo, encoding: 'utf8', env: { ...env, ...more } });
+        if (r.error || r.status === null) throw r.error ?? new Error('signal');
+        return r;
+      };
+      const git = (...a) => {
+        const r = sh('git', a);
+        assert.equal(r.status, 0, `git ${a[0]}: ${r.stderr}`);
+        return r.stdout.trim();
+      };
+      const put = (files, msg) => {
+        for (const [p, text] of Object.entries(files)) {
+          mkdirSync(path.join(repo, path.dirname(p)), { recursive: true });
+          writeFileSync(path.join(repo, p), text);
+        }
+        git('add', '-A', '--', ...Object.keys(files));
+        git('-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', msg);
+        return git('rev-parse', 'HEAD');
+      };
+      git('init', '-q', '-b', 'base');
+      symlinkSync(path.join(repoRoot, 'tools'), path.join(repo, 'tools'));
+      symlinkSync(path.join(repoRoot, 'node_modules'), path.join(repo, 'node_modules'));
+      writeFileSync(path.join(repo, '.git', 'info', 'exclude'), 'tools\nnode_modules\n');
+      const base = put(BASE, 'base');
+      let tip = base;
+      git('checkout', '-q', '-b', 'topic');
+      const headSha = Object.keys(head).length === 0 ? base : put(head, 'head');
+      if (moved !== undefined) {
+        git('checkout', '-q', 'base');
+        tip = put(moved, 'moved');
+      }
+      git('update-ref', 'refs/remotes/origin/base', tip);
+      let start = headSha;
+      if (merge) {
+        git('checkout', '-q', '--detach', headSha);
+        git('-c', 'commit.gpgsign=false', 'merge', '-q', '--no-ff', '--no-edit', tip);
+        start = git('rev-parse', 'HEAD');
+      }
+      git('checkout', '-q', '--detach', start);
+      const envs = { BASE_REF: 'base', HEAD_SHA: headSha };
+      const d = sh('bash', ['--noprofile', '--norc', '-e', '-c', DETACH()], envs);
+      assert.equal(d.status, 0, `the checkout step: ${d.stderr}`);
+      assert.equal(git('rev-parse', 'HEAD'), headSha, 'the step checks out the head commit of the pull request');
+      const r = sh('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', JUDGE()], envs);
+      return [r.status, `${r.stdout}${r.stderr}`];
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  const greenHead = { ...M_CHANGE, ...USE_FOLLOWS, ...CONTRACT };
+  it('is green for a contract change whose dependent follows it', () => {
+    const [status, out] = run({ head: greenHead });
+    assert.equal(status, 0, out);
+    assert.ok(out.includes(GREEN), out);
+  });
+  it('is green when the module of the place is the part of a place before the slash', () => {
+    const [status, out] = run({ head: { ...M_CHANGE, ...USE_FOLLOWS, 'records/S0-9.json': record('S0-9', 'contract', 'm/unit') } });
+    assert.equal(status, 0, out);
+  });
+  it('is red, and names the file, for a changed dependent file that the build reports no diagnostic for', () => {
+    const [status, out] = run({ head: { ...greenHead, ...FREE_CHANGE } });
+    assert.equal(status, 1, out);
+    assert.ok(out.includes('dependent-compiles d/src/other.ts'), out);
+  });
+  it('is green for a pull request whose base branch moved on after it (the merge base is the base, not the tip)', () => {
+    const [status, out] = run({ head: greenHead, moved: MOVED });
+    assert.equal(status, 0, out);
+  });
+  it('is green when the checkout is the merge commit of the pull request (the step checks out the head commit)', () => {
+    const [status, out] = run({ head: greenHead, moved: MOVED, merge: true });
+    assert.equal(status, 0, out);
+  });
+  it('counts only the files `records/*.json` that the pull request adds (a file of another name and a file in a directory of records are not records)', () => {
+    const [status, out] = run({ head: { ...greenHead, 'records/NOTES.md': 'x\n', 'records/sub/other.json': record('S0-8', 'contract', 'm') } });
+    assert.equal(status, 0, out);
+    assert.ok(out.includes(GREEN), out);
+  });
+  it('does nothing, and is green, for a record of another kind', () => {
+    const [status, out] = run({ head: { ...M_CHANGE, ...USE_FOLLOWS, ...FREE_CHANGE, 'records/S0-9.json': record('S0-9', 'stopper', 'm') } });
+    assert.equal(status, 0, out);
+    assert.ok(out.includes('there is no contract to judge'), out);
+  });
+  const reds = {
+    'a pull request that adds no record': {},
+    'two added records': { ...CONTRACT, 'records/S0-8.json': record('S0-8', 'contract', 'm') },
+    'a record that is not JSON': { 'records/S0-9.json': '{' },
+    'a record with no kind': { 'records/S0-9.json': record('S0-9', undefined, 'm') },
+    'a contract record with no place': { 'records/S0-9.json': record('S0-9', 'contract') },
+    'a contract record whose place is a slash alone': { 'records/S0-9.json': record('S0-9', 'contract', '/x') },
+    'a contract record of a module that is not in the table': { 'records/S0-9.json': record('S0-9', 'contract', 'nothing') },
+  };
+  for (const [what, files] of Object.entries(reds)) {
+    it(`is red for ${what}`, () => {
+      const [status, out] = run({ head: { ...M_CHANGE, ...USE_FOLLOWS, ...files } });
+      assert.notEqual(status, 0, out);
+      assert.ok(!out.includes(GREEN), out);
+    });
+  }
 });

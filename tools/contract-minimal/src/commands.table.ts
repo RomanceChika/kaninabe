@@ -10,6 +10,6 @@ export const commands = [
       { name: "base", summary: "the full id of the base commit" },
       { name: "head", summary: "the full id of the head commit, the one that is checked out" },
     ],
-    when: ["hand"],
+    when: ["ci", "hand"],
   },
 ] as const satisfies readonly CommandRow[];

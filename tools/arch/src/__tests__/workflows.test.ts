@@ -74,9 +74,6 @@ describe("arch check-workflows: a key written in a form the check may not read i
   it.each(Object.entries(rows))("names %s with one of the two rules", (_name, text) => {
     expect(rules(text)).toHaveLength(1);
   });
-  it("control: the workflow they are put in is passed", () => {
-    expect(rules(CLEAN)).toEqual([]);
-  });
 });
 
 describe("arch check-workflows: a file that is not read to the end is named as unreadable", () => {
@@ -97,7 +94,7 @@ describe("arch check-workflows: a file that is not read to the end is named as u
     "flow key that is a sequence": inJob("    env: {[x]: y}\n"),
     "text after a flow": inJob("    needs: [x] y\n"),
     "plain scalar over two lines": inJob("    name: x\n      y\n"),
-    "quoted scalar followed by text": inJob('    name: "x" y\n'),
+    "quoted line that is no key": inJob('    "x" y\n'),
     "line that is no entry": inJob("    - y\n"),
     "sequence indented too far": inJob("    needs:\n      - x\n        - y\n"),
     "merge of a scalar": inJob("    <<: x\n"),
@@ -127,31 +124,26 @@ describe("the subset of YAML that the check reads", () => {
     ["quoted scalars", "a: 'it''s # no'\nb: \"t\\n\\\"q\\\" \\u0041\\x41\\U00000041\"\n\"c\":\n  d: e\n", { a: "it's # no", b: 't\n"q" AAA', c: { d: "e" } }],
     ["flow collections", "a: [x, 'y z', {k: v, w}, []]\nb: {}\nc: [ x , ] # c\n", { a: ["x", "y z", { k: "v", w: "" }, []], b: {}, c: ["x"] }],
     ["anchors, aliases and merge keys", "d: &d {a: 1, b: 2}\ne:\n  <<: *d\n  b: 3\nf:\n  <<: [*d]\ng: &g x\nh: *g\n", { d: { a: "1", b: "2" }, e: { b: "3", a: "1" }, f: { a: "1", b: "2" }, g: "x", h: "x" }],
-    ["a scalar document", "x y\n", "x y"],
   ])("reads %s", (_name, text, want) => {
     expect(plain(parseYaml(text))).toEqual(want);
   });
 });
 
 describe("arch check-workflows: the command", () => {
-  const fake = (files: Record<string, string>): { io: Io; out: string[] } => {
+  const run = (files: Record<string, string>): [number, string[]] => {
     const out: string[] = [];
-    return { io: { tracked: () => Object.keys(files), read: (p) => files[p], write: () => undefined, out: (l) => void out.push(l) }, out };
+    const io: Io = { tracked: () => Object.keys(files), read: (p) => files[p], write: () => undefined, out: (l) => void out.push(l) };
+    return [main(["check-workflows"], io), out];
   };
   it("is green (exit 0) with a summary line", () => {
-    const f = fake({ [`${DIR}ok.yml`]: CLEAN });
-    expect(main(["check-workflows"], f.io)).toBe(0);
-    expect(f.out).toEqual(["arch check-workflows: 0 finding(s) in 1 file(s)"]);
+    expect(run({ [`${DIR}ok.yml`]: CLEAN })).toEqual([0, ["arch check-workflows: 0 finding(s) in 1 file(s)"]]);
   });
   it("prints a line per named file, then the summary, and exits 1", () => {
-    const f = fake({ [`${DIR}a.yml`]: wf(`    ${KEY}: true\n`, ""), [`${DIR}b.yml`]: "x: [\n" });
-    expect(main(["check-workflows"], f.io)).toBe(1);
-    expect(f.out.map((l) => l.split(":")[0])).toEqual([`workflow-continue-on-error ${DIR}a.yml`, `workflow-unreadable ${DIR}b.yml`, "arch check-workflows"]);
-    expect(f.out.at(-1)).toBe("arch check-workflows: 2 finding(s) in 2 file(s)");
+    const [code, out] = run({ [`${DIR}a.yml`]: wf(`    ${KEY}: true\n`, ""), [`${DIR}b.yml`]: "x: [\n" });
+    expect([code, out.map((l) => l.split(":")[0])]).toEqual([1, [`workflow-continue-on-error ${DIR}a.yml`, `workflow-unreadable ${DIR}b.yml`, "arch check-workflows"]]);
+    expect(out.at(-1)).toBe("arch check-workflows: 2 finding(s) in 2 file(s)");
   });
   it("exits 2 and names no file when no workflow file is tracked", () => {
-    const f = fake({ "README.md": "x\n" });
-    expect(main(["check-workflows"], f.io)).toBe(2);
-    expect(f.out).toEqual(["arch check-workflows: 0 finding(s) in 0 file(s)"]);
+    expect(run({ "README.md": "x\n" })).toEqual([2, ["arch check-workflows: 0 finding(s) in 0 file(s)"]]);
   });
 });

@@ -48,16 +48,34 @@ export const isNeeds = (text: string): boolean => {
   return ids.every((id) => ID.test(id)) && (ids.length === 1 || !ids.includes("none"));
 };
 
-const SEPARATOR = /^\|([ \t]*:?-+:?[ \t]*\|)+$/;
+const SEPARATOR_CELL = /^[ \t]*:?-+:?[ \t]*$/;
+
+/** The cells of a row that starts and ends with `|`. Every `|` of a row separates, and `\` has no special meaning. */
+const cellsOf = (text: string): string[] => text.slice(1, -1).split("|");
+
+const isClosed = (l: BriefLine): boolean => l.text.startsWith("|") && l.text.endsWith("|");
 
 /**
- * The line that breaks the table of Done when: a header row, a separator row and one or more rows, each starting with `|`.
+ * The first row whose number of columns is below two or differs from the number that most rows have,
+ * so that the one row that differs is named even when it is the header.
+ */
+const columnError = (lines: readonly BriefLine[]): number | undefined => {
+  const counts = lines.map((l) => cellsOf(l.text).length);
+  const rowsWith = (count: number): number => counts.filter((c) => c === count).length;
+  const usual = counts.reduce((best, count) => (rowsWith(count) > rowsWith(best) ? count : best), 0);
+  return lines.find((_, i) => counts[i] !== usual || usual < 2)?.number;
+};
+
+/**
+ * The line that breaks the table of Done when: a header row, a separator row and one or more rows. Each row starts and ends
+ * with `|`, the cells of the separator row are hyphens with at most one `:` on each side, and all rows have the same number
+ * of columns, two or more. The names of the columns and the contents of the cells are not read.
  * `lines` are the nonempty lines of the item. A missing line points to the heading.
  */
 export const tableError = (lines: readonly BriefLine[], heading: number): number | undefined => {
-  const other = lines.find((l) => !l.text.startsWith("|"));
-  if (other) return other.number;
+  const open = lines.find((l) => !isClosed(l));
+  if (open) return open.number;
   const separator = lines[1];
-  if (separator && !SEPARATOR.test(separator.text)) return separator.number;
-  return lines.length < 3 ? heading : undefined;
+  if (separator && !cellsOf(separator.text).every((cell) => SEPARATOR_CELL.test(cell))) return separator.number;
+  return lines.length < 3 ? heading : columnError(lines);
 };

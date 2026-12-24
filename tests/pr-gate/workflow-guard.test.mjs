@@ -781,7 +781,7 @@ const FROZEN_STEP = L(
 );
 const CONTRACT_MINIMAL_STEP = L(
   'base=$(git merge-base "origin/$BASE_REF" HEAD)',
-  'git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"',
+  "git diff --no-renames --diff-filter=A --name-only -z \"$base\" HEAD -- ':(glob)records/*.json' > \"$RUNNER_TEMP/added-records\"",
   "mapfile -d '' -t added < \"$RUNNER_TEMP/added-records\"",
   'if [ "${#added[@]}" -ne 1 ]; then',
   '  echo "contract-minimal: the pull request adds ${#added[@]} record files, and it must add exactly one"',
@@ -967,7 +967,7 @@ const ALLOWED_PINS = {
   plan: { checkout: CHECKOUT_PIN },
   secrets: { checkout: 'actions/checkout@v4' },
   'v3-tree': { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' },
-  'contract-minimal': { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' },
+  'contract-minimal': { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
   db: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
   full: { checkout: CHECKOUT_PIN, 'setup-node': SETUP_NODE_PIN },
   ...Object.fromEntries(SPLIT_JOBS.map((id) => [id, { checkout: 'actions/checkout@v4', 'setup-node': 'actions/setup-node@v4' }])),
@@ -1267,10 +1267,12 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the call of contract-minimal is dropped': (t) => t.replace('          node tools/contract-minimal/src/cli.ts "$module" "$base" "$(git rev-parse HEAD)"\n', ''),
     'contract-minimal also runs on a push': (t) => t.replace("  contract-minimal:\n    needs: plan\n    if: github.event_name == 'pull_request'\n", '  contract-minimal:\n    needs: plan\n'),
     'contract-minimal gets a permission of its own': (t) => t.replace('  contract-minimal:\n    needs: plan\n', '  contract-minimal:\n    permissions:\n      contents: write\n    needs: plan\n'),
-    'contract-minimal reads a secret': (t) => t.replace('        env:\n          BASE_REF: ${{ github.base_ref }}\n        shell: bash\n        run: |\n          base=$(git merge-base "origin/$BASE_REF" HEAD)\n          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"\n          mapfile -d \'\' -t added < "$RUNNER_TEMP/added-records"\n          if', '        env:\n          BASE_REF: ${{ github.base_ref }}\n          SCAN_WORDS: ${{ secrets.SCAN_WORDS }}\n        shell: bash\n        run: |\n          base=$(git merge-base "origin/$BASE_REF" HEAD)\n          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"\n          mapfile -d \'\' -t added < "$RUNNER_TEMP/added-records"\n          if'),
+    'contract-minimal reads a secret': (t) => t.replace('        env:\n          BASE_REF: ${{ github.base_ref }}\n        shell: bash\n        run: |\n          base=$(git merge-base "origin/$BASE_REF" HEAD)\n          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- \':(glob)records/*.json\' > "$RUNNER_TEMP/added-records"\n          mapfile -d \'\' -t added < "$RUNNER_TEMP/added-records"\n          if', '        env:\n          BASE_REF: ${{ github.base_ref }}\n          SCAN_WORDS: ${{ secrets.SCAN_WORDS }}\n        shell: bash\n        run: |\n          base=$(git merge-base "origin/$BASE_REF" HEAD)\n          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- \':(glob)records/*.json\' > "$RUNNER_TEMP/added-records"\n          mapfile -d \'\' -t added < "$RUNNER_TEMP/added-records"\n          if'),
     'the checkout of contract-minimal keeps the credentials': (t) => t.replace(/(  contract-minimal:[\s\S]*?persist-credentials: )false/, '$1true'),
     'contract-minimal does not check out the head commit of the pull request': (t) => t.replace('      - name: Check out the head commit of the pull request\n        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n        run: git checkout --detach "$HEAD_SHA"\n', ''),
     'contract-minimal takes a record that it does not read for a green one': (t) => t.replace('            echo "contract-minimal: the kind of ${added[0]} is not read"\n            exit 1', '            echo "contract-minimal: the kind of ${added[0]} is not read"\n            exit 0'),
+    'contract-minimal counts every added file under records/ as a record': (t) => t.replace(/(  contract-minimal:[\s\S]*?HEAD -- )':\(glob\)records\/\*\.json'/, '$1records/'),
+    'the checkout of contract-minimal is a moving tag': (t) => t.replace(/(  contract-minimal:[\s\S]*?uses: actions\/checkout)@[0-9a-f]{40} # v4\.2\.2/, '$1@v4'),
     'contract-minimal takes any number of records': (t) => t.replace('if [ "${#added[@]}" -ne 1 ]; then', 'if [ "${#added[@]}" -gt 1 ]; then'),
     'contract-minimal judges against the tip of the base branch': (t) => t.replace(/(  contract-minimal:[\s\S]*?)base=\$\(git merge-base "origin\/\$BASE_REF" HEAD\)/, '$1base=$(git rev-parse "origin/$BASE_REF")'),
     'contract-minimal runs its judging step in a shell that always succeeds': (t) => t.replace(/(  contract-minimal:[\s\S]*?)shell: bash\n/, '$1shell: bash -c "bash {0} || true"\n'),
@@ -2011,6 +2013,11 @@ describe('ci.yml: the job contract-minimal, run on a toy project', () => {
   it('is green when the checkout is the merge commit of the pull request (the step checks out the head commit)', () => {
     const [status, out] = run({ head: greenHead, moved: MOVED, merge: true });
     assert.equal(status, 0, out);
+  });
+  it('counts only the files `records/*.json` that the pull request adds (a file of another name and a file in a directory of records are not records)', () => {
+    const [status, out] = run({ head: { ...greenHead, 'records/NOTES.md': 'x\n', 'records/sub/other.json': record('S0-8', 'contract', 'm') } });
+    assert.equal(status, 0, out);
+    assert.ok(out.includes(GREEN), out);
   });
   it('does nothing, and is green, for a record of another kind', () => {
     const [status, out] = run({ head: { ...M_CHANGE, ...USE_FOLLOWS, ...FREE_CHANGE, 'records/S0-9.json': record('S0-9', 'stopper', 'm') } });

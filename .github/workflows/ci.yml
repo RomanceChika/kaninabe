@@ -429,11 +429,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
       - name: Check out the head commit of the pull request
@@ -447,7 +447,7 @@ jobs:
         shell: bash
         run: |
           base=$(git merge-base "origin/$BASE_REF" HEAD)
-          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"
+          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- ':(glob)records/*.json' > "$RUNNER_TEMP/added-records"
           mapfile -d '' -t added < "$RUNNER_TEMP/added-records"
           if [ "${#added[@]}" -ne 1 ]; then
             echo "contract-minimal: the pull request adds ${#added[@]} record files, and it must add exactly one"

@@ -33,6 +33,9 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["with empty cells in a row", edit("| a | b |", "|  ||")],
     ["with an escaped bar in a cell", edit(table, "| state \\| input | expected |\n|---|---|\n| a \\| x | b |\n")],
     ["with colons on both sides and spaces in the separator row", edit("|---|---|\n| a |", "| :---: |  :-:  |\n| a |")],
+    ["with tabs around the cells of the separator row", edit("|---|---|\n| a |", "|\t---\t|\t:-:\t|\n| a |")],
+    ["with one hyphen in each cell of the separator row", edit("|---|---|\n| a |", "| - | - |\n| a |")],
+    ["with a bar after two backslashes in a cell", edit(table, "| state | expected |\n|---|---|\n| a \\\\| x | b |\n")],
   ])("accepts a light brief %s", (_name, value) => expect(rules(value)).toEqual([]));
 
   it.each([
@@ -108,9 +111,9 @@ describe("brief-form reads the light form (ST-122)", () => {
   ])("rejects a Done when that has %s as a conditions finding", (_name, body) =>
     expect(rules(edit(table, body))).toEqual(found("conditions")));
 
-  // A line number is given where one line alone breaks the table (the rows of the table are lines 27 to 29).
+  // A line number is given where one line alone breaks the table (the rows of the table are lines 27 to 29, and a second row of the body is line 30).
   it.each<[string, string, number?]>([
-    ["a separator row of one column under a header of two", "| state | expected |\n|---|\n| a | b |\n"],
+    ["a separator row of one column under a header of two", "| state | expected |\n|---|\n| a | b |\n", 28],
     ["a row of three columns under a header of two", "| state | expected |\n|---|---|\n| a | b | c |\n", 29],
     ["a row of one column under a header of two", "| state | expected |\n|---|---|\n| a |\n", 29],
     ["a header that does not end with a bar", "| state | expected\n|---|---|\n| a | b |\n", 27],
@@ -119,6 +122,9 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["one column only", "| state |\n|---|\n| a |\n"],
     ["a row that ends with an escaped bar", "| state | expected |\n|---|---|\n| a | b \\|\n", 29],
     ["a separator cell with two colons before its hyphens", "| state | expected |\n|::--|---|\n| a | b |\n", 28],
+    ["a separator cell with U+00A0 outside its hyphens", "| state | expected |\n|---\u00a0|---|\n| a | b |\n", 28],
+    ["a second row of one column", "| state | expected |\n|---|---|\n| a | b |\n| c |\n", 30],
+    ["a second row that does not end with a bar", "| state | expected |\n|---|---|\n| a | b |\n| c | d\n", 30],
   ])("rejects a table with %s as a conditions finding", (_name, body, line) => {
     const value = edit(table, body);
     expect(rules(value)).toEqual(found("conditions"));

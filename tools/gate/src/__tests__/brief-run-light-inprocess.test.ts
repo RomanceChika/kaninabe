@@ -70,6 +70,7 @@ describe("brief-run on the light form, in process (ST-122)", () => {
     ["the first line of Goal", edit("## 1. Goal\n\n- a", "## 1. Goal\n\na")],
     ["the table of Done when", edit("|---|---|\n| `touch", "| `touch")],
     ["number of columns in a row of Done when", edit("` | b |", "` | b | c |")],
+    ["second row of Done when, of one column", edit("` | b |\n", "` | b |\n| c |\n")],
     ["end of a row of Done when, with no bar", edit("` | b |", "` | b")],
     ["table of Done when of one column", edit("| state | expected |\n|---|---|\n| `touch ran` | b |", "| state |\n|---|\n| `touch ran` |")],
   ])("stops on a light brief with a broken %s as on a brief it cannot read", async (_name, source) => {

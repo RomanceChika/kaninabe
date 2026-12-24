@@ -99,6 +99,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "5f2037261c5e1b784b6d0143807322dc1f50450a"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "1e545df6392a9f1d55e8ff6d938a26a0fd7ee718",
+   "config": [
+    "scripts/required-contexts.tsv"
+   ]
   }
  ]
 }

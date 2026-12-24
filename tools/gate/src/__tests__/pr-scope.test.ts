@@ -18,7 +18,13 @@ interface Case {
 }
 
 const BOOK = "arch/v3/interfaces.md";
+const HASHES = "arch/v3/design-files.sha256";
 const src = (dir: string, rest: string): string => `${dir}/src/${rest}`;
+/** What git says of the paths of a PR (the brief's file changes): the status of each path, "M" by default. */
+const changes = (...rows: readonly (string | readonly [string, "A" | "M" | "D" | "T"])[]) => ({
+  text: "",
+  changes: rows.map((r) => (typeof r === "string" ? { path: r, status: "M" as const } : { path: r[0], status: r[1] })),
+});
 
 const moduleCases: readonly Case[] = [
   {
@@ -321,6 +327,205 @@ const contractCases: readonly Case[] = [
     given: input({ kind: "contract", place: "base", paths: [src("compiler/base", "findings/a.ts"), src("packages/runtime", "index.ts")] }),
     expected: ["outside-contract packages/runtime/src/index.ts"],
     red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that changes the book may change the design hash list with it (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes(BOOK, HASHES) }),
+    expected: [],
+    silentFor: ["outside-contract", "stopper-path"],
+  },
+  {
+    name: "a contract PR that does not change the book is red for the design hash list alone (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [src("compiler/base", "findings/a.ts"), HASHES], briefScope: changes(src("compiler/base", "findings/a.ts"), HASHES) }),
+    expected: ["outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that changes the book and the hash list is red for any other design file (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES, "arch/v3/work-units.json"], bookSections: [1], briefScope: changes(BOOK, HASHES, "arch/v3/work-units.json") }),
+    expected: ["outside-contract arch/v3/work-units.json"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a module PR that adds a mark to its own book section may change the design hash list with it: the rule is the cause, not the kind (ST-132)",
+    given: input({ kind: "module", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes(BOOK, HASHES) }),
+    expected: [],
+    silentFor: ["outside-scope", "design-hash-change"],
+  },
+  {
+    name: "a module PR that changes the book at the section of another module is red for the section and for the hash list (ST-132)",
+    given: input({ kind: "module", place: "base", paths: [BOOK, HASHES], bookSections: [22], briefScope: changes(BOOK, HASHES) }),
+    expected: ["book-section arch/v3/interfaces.md#22", "outside-scope arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a stopper PR that changes a table of the design and the hash list may change both (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes("arch/v3/work-units.json", HASHES) }),
+    expected: [],
+  },
+  {
+    name: "a stopper PR that changes the hash list and no design file is red: the list alone fixes nothing, in any kind (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: [HASHES, "tools/arch/src/a.ts"], briefScope: changes(HASHES, "tools/arch/src/a.ts") }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+    red: ["design-hash-change"],
+  },
+  {
+    name: "the order of the paths does not matter: the hash list before the book is as green (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [HASHES, BOOK], bookSections: [1], briefScope: changes(HASHES, BOOK) }),
+    expected: [],
+  },
+  {
+    name: "a path that only looks like the hash list is not admitted by the book change (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, "arch/v3/design-files.sha256.bak", "arch/v2/design-files.sha256"], bookSections: [1], briefScope: changes(BOOK, "arch/v3/design-files.sha256.bak", "arch/v2/design-files.sha256") }),
+    expected: ["outside-contract arch/v3/design-files.sha256.bak", "outside-contract arch/v2/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a path that looks like the book does not count as a change of the book (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: ["arch/v3/interfaces.md.bak", "arch/v2/interfaces.md", HASHES], briefScope: changes("arch/v3/interfaces.md.bak", "arch/v2/interfaces.md", HASHES) }),
+    expected: ["outside-contract arch/v3/interfaces.md.bak", "outside-contract arch/v2/interfaces.md", "outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that changes the book at a section of another unit is red for the section and for the hash list: no design file is fixed (ST-132)",
+    given: input({ kind: "contract", place: "base/findings", paths: [BOOK, HASHES], bookSections: [2], reviewerLines: 1, briefScope: changes(BOOK, HASHES) }),
+    expected: ["book-section arch/v3/interfaces.md#2", "outside-contract arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a gate hotfix that changes the book is judged on its own scope (ST-132)",
+    given: input({ kind: "gate-hotfix", paths: [BOOK, HASHES], reviewerLines: 2, briefScope: changes(BOOK, HASHES) }),
+    expected: ["not-gate-path arch/v3/interfaces.md", "not-gate-path arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a contract PR that deletes the design hash list with the book is red: only a change is admitted (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes(BOOK, [HASHES, "D"]) }),
+    expected: ["outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that adds the design hash list (a rename shows as a delete and an add) is red (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes(BOOK, [HASHES, "A"]) }),
+    expected: ["outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that swaps the design hash list for another kind of file (type change) is red (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes(BOOK, [HASHES, "T"]) }),
+    expected: ["outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that deletes the book is red, and the hash list with it, whatever the sections say (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes([BOOK, "D"], HASHES) }),
+    expected: ["outside-contract arch/v3/interfaces.md", "outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that adds the book is red, and the hash list with it (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes([BOOK, "A"], HASHES) }),
+    expected: ["outside-contract arch/v3/interfaces.md", "outside-contract arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a contract PR that swaps the book for another kind of file (type change) is red, and the hash list with it (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes([BOOK, "T"], HASHES) }),
+    expected: ["outside-contract arch/v3/interfaces.md", "outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR whose file changes miss the row of the hash list admits no hash list: a missing row is not a change (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes(BOOK) }),
+    expected: ["outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR whose file changes miss the row of the book admits no hash list either (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1], briefScope: changes(HASHES) }),
+    expected: ["outside-contract arch/v3/design-files.sha256"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that deletes the book with no hash list in it is red as well (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK], bookSections: [1], briefScope: changes([BOOK, "D"]) }),
+    expected: ["outside-contract arch/v3/interfaces.md"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a contract PR that swaps the book (type change) with no hash list in it is red as well (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK], bookSections: [1], briefScope: changes([BOOK, "T"]) }),
+    expected: ["outside-contract arch/v3/interfaces.md"],
+  },
+  {
+    name: "a contract PR that adds the book with no hash list in it is red as well (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK], bookSections: [1], briefScope: changes([BOOK, "A"]) }),
+    expected: ["outside-contract arch/v3/interfaces.md"],
+    red: ["outside-contract"],
+  },
+  {
+    name: "a module PR that deletes the book is judged as before: the status rule is the contract PR's alone (ST-132)",
+    given: input({ kind: "module", place: "base", paths: [BOOK], bookSections: [1], briefScope: changes([BOOK, "D"]) }),
+    expected: [],
+  },
+  {
+    name: "a stopper PR that deletes the hash list is red although its class allows the path (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes("arch/v3/work-units.json", [HASHES, "D"]) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+    red: ["design-hash-change"],
+  },
+  {
+    name: "a stopper PR that adds the hash list is red as well (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes("arch/v3/work-units.json", [HASHES, "A"]) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a stopper PR whose file changes do not name the hash list is red for it (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes("arch/v3/work-units.json") }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a stopper PR whose only design file is deleted fixes nothing: the hash list is red (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes(["arch/v3/work-units.json", "D"], HASHES) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a stopper PR with no file changes at all keeps the answer of its kind for the hash list: green, as before (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: [HASHES] }),
+    expected: [],
+    silentFor: ["design-hash-change"],
+  },
+  {
+    name: "a stopper PR whose only design file is added fixes nothing: the hash list is red (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes(["arch/v3/work-units.json", "A"], HASHES) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+    red: ["design-hash-change"],
+  },
+  {
+    name: "a stopper PR whose only design file is swapped (type change) fixes nothing: the hash list is red (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes(["arch/v3/work-units.json", "T"], HASHES) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a stopper PR that swaps the hash list (type change) is red (ST-132)",
+    given: input({ kind: "stopper", place: "tools/gate", unit: "S0-2a", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes("arch/v3/work-units.json", [HASHES, "T"]) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a module PR that deletes the book fixes nothing: the hash list is red with it (ST-132)",
+    given: input({ kind: "module", place: "base", reviewerLines: 2, paths: [BOOK, HASHES], bookSections: [1], briefScope: changes([BOOK, "D"], HASHES) }),
+    expected: ["outside-scope arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a carry PR that changes the hash list and no design file is red although its scope allows every path (ST-132)",
+    given: input({ kind: "carry", reviewerLines: 2, paths: [HASHES], briefScope: changes(HASHES) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a carry PR that deletes the hash list is red although its scope allows every path (ST-132)",
+    given: input({ kind: "carry", reviewerLines: 2, paths: ["arch/v3/work-units.json", HASHES], briefScope: changes("arch/v3/work-units.json", [HASHES, "D"]) }),
+    expected: ["design-hash-change arch/v3/design-files.sha256"],
+  },
+  {
+    name: "a contract PR whose file changes are not known admits no hash list: the book alone keeps its old rule (ST-132)",
+    given: input({ kind: "contract", place: "base", paths: [BOOK, HASHES], bookSections: [1] }),
+    expected: ["outside-contract arch/v3/design-files.sha256"],
   },
   {
     name: "a contract PR carries no stopper path",
@@ -704,5 +909,26 @@ describe("a frozen-security-fix PR and the brief of its own unit (ST-111, item 1
     expect(answer({ kind: "gate-hotfix" })).toEqual(["not-gate-path docs/handoffs/ST-900.md"]);
     expect(answer({ kind: "stopper" })).toEqual([]);
     expect(answer({ kind: "docs" })).toEqual(["kind-not-built (pr)"]);
+  });
+});
+
+describe("a PR of every kind that fixes a design file the scope of its kind allows may change the hash list with it (ST-132)", () => {
+  const TABLE = "arch/v3/work-units.json";
+  const refused = (rule: string): readonly string[] => [`${rule} ${TABLE}`, `${rule} ${HASHES}`];
+  /** The kind, the PR it declares, the paths it changes, and what `gate pr-scope` answers: green where the scope of the kind allows the file, otherwise the refusal of the file and of the list with it. */
+  const matrix: readonly (readonly [string, Parameters<typeof input>[0], readonly string[]])[] = [
+    ["stopper", { kind: "stopper", place: "tools/gate", unit: "S0-2a" }, []],
+    ["carry", { kind: "carry" }, []],
+    ["module", { kind: "module", place: "base" }, refused("outside-scope")],
+    ["contract", { kind: "contract", place: "base" }, refused("outside-contract")],
+    ["gate-hotfix", { kind: "gate-hotfix" }, refused("not-gate-path")],
+    ["frozen-security-fix", { kind: "frozen-security-fix" }, [...refused("fix-scope"), "security-fix-test (pr)"]],
+    ["wiring", { kind: "wiring" }, refused("wiring-path")],
+    ["sample", { kind: "sample" }, ["kind-not-built (pr)"]],
+    ["docs", { kind: "docs" }, ["kind-not-built (pr)"]],
+    ["legacy-removal", { kind: "legacy-removal" }, ["kind-not-built (pr)"]],
+  ];
+  it.each(matrix)("%s", (_kind, given, expected) => {
+    expect(brief(scope(input({ ...given, reviewerLines: 2, paths: [TABLE, HASHES], briefScope: changes(TABLE, HASHES) })))).toEqual(expected);
   });
 });

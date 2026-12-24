@@ -40,8 +40,8 @@ const MAX_PRINTED = 25;
 // the reader
 
 /**
- * Whether the reader (the call of {@link readWorkflow} in progress) holds the file to the closed list of the files that own a required check (printable ASCII, a flow entry without a quote or a `#`,
- * and the `if:` / `needs:` of a job read and refused when they are not on one line). A file that owns none is read as it was before the check of the jobs.
+ * Whether the reader (the call of {@link readWorkflow} in progress) holds the file to the closed list of the files that own a required check (a flow entry without a quote or a `#`,
+ * and the `if:` / `needs:` of a job read and refused when they are not on one line; the readable characters are held in every file). A file that owns none is read as it was before the check of the jobs.
  */
 let strict = false;
 
@@ -58,8 +58,8 @@ function codeLines(text) {
   if (typeof text !== 'string' || text.trim() === '') refuse('empty');
   if (text.includes('\u0000')) refuse('NUL byte');
   if (text.includes('\r')) refuse('carriage return');
-  // The files of the required checks are read as printable ASCII, LF and a tab only (the same rule as the subset of `tools/arch`; a comment in Japanese is a finding there).
-  if (strict && /[^\x20-\x7e\n\t]/.test(text)) refuse('a character that is not printable ASCII, LF or a tab');
+  // Every workflow file is read as printable ASCII, LF and a tab only (the same rule as the subset of `tools/arch`; a comment in Japanese is a finding).
+  if (/[^\x20-\x7e\n\t]/.test(text)) refuse('a character that is not printable ASCII, LF or a tab');
   const out = [];
   let blockKey = null;
   let seenContent = false;
@@ -570,7 +570,7 @@ function readHeadFile(file, owners) {
   try { buffer = git(['cat-file', 'blob', file.sha], { binary: true }); } catch { return stop('a blob of the head cannot be read'); }
   if (buffer.length > MAX_BYTES) return { path: file.path, problem: 'is too large to be read' };
   let text;
-  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { return { path: file.path, problem: 'is not text that can be read' }; }
+  try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer); } catch { return { path: file.path, problem: 'is not text that can be read' }; }
   try { return { path: file.path, text, workflow: readWorkflow(text, { strictList: owners.has(file.path) }) }; } catch { return { path: file.path, problem: 'is of a form that the reader does not read' }; }
 }
 

@@ -161,6 +161,50 @@
     "docs/rules/process/common/development-flow.md",
     "docs/rules/process/common/playbooks/review.md"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "517f09dd1c1a14cc7b3019fd45fd655a130183a9",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/332#issuecomment-8038784833"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1,
+    "implementation-defect": 1
+   },
+   "commit": "bad656037bb7f9d242ce2b69c8a2833c8c211f87"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "a6a500f41b89ef0db19293fe08bc8b2a7bd95c7c"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "bf5e52a1cdb3bbeac8ce86024533113278b74210"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "92f4ed489356041815688153ad844bbfda4842f4"
   }
  ]
 }

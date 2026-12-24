@@ -173,3 +173,17 @@ describe("the skeletons of brief-writing.md are accepted (ST-108)", () => {
     expect(first).not.toContain("Review points");
   });
 });
+
+// ST-122: the title of a brief of the new form and of the old form is read as before the light form came in: a line separator may start its text.
+describe("a title whose text starts with a line separator (ST-122)", () => {
+  it.each([
+    ["new", "U+2028", noFacts, "\u2028"],
+    ["new", "U+2029", noFacts, "\u2029"],
+    ["old", "U+2028", old, "\u2028"],
+    ["old", "U+2029", old, "\u2029"],
+  ])("is accepted in the %s form with %s", (_form, _name, value, separator) => {
+    const title = "# Brief ST-99: ";
+    expect(value.startsWith(title)).toBe(true);
+    expect(rules(value.replace(title, title + separator))).toEqual([]);
+  });
+});

@@ -24,4 +24,5 @@ export const commands = [
     args: [],
     when: ["hand"],
   },
+  { name: "check-workflows", summary: "Names the tracked workflow files under .github/workflows/ that have the key continue-on-error in a job or a step, or that it cannot read to the end.", args: [], when: ["hand"] },
 ] as const satisfies readonly CommandRow[];

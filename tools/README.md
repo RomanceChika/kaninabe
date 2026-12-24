@@ -24,6 +24,7 @@ When a tool starts:
 | `arch sync` | Writes the files that the design files and the tables of the tools generate. |  | hand |
 | `arch frozen [<path>...] [--record <path>]` | Fails when a given path is in a frozen tree, unless the one record that the PR added is of kind frozen-security-fix. The arguments are read from the start: one or more pairs `--record <path>` and then a lone `--` give the records, and every word after the `--` is a path; any other list has no option, and every word of it is a path. | `path` (optional) (repeats): a changed path (with records, only after the lone `--`; a path named `--record` or `--` is a path there)<br>`--record <path>`: a record file (records/<id>.json) that the PR added, read from the work tree; only in the pairs that start the list and are followed by a lone `--`; given exactly once and of kind frozen-security-fix, it lets the frozen paths pass (repeat the pair for each added record) | commit, ci, hand |
 | `arch work-units` | Judges the table of the units of work against the module tree and the riders of the gate data (cycles, missing deps, hosts and places, the size of a PR). |  | hand |
+| `arch check-workflows` | Names the tracked workflow files under .github/workflows/ that have the key continue-on-error in a job or a step, or that it cannot read to the end. |  | hand |
 
 ### coverage
 

@@ -1,0 +1,60 @@
+{
+ "record": 1,
+ "id": "ST-77",
+ "kind": "stopper",
+ "cast": "planner=sonnet,implementer=sonnet,reviewer-a=opus,reviewer-b=codex",
+ "unit": "ST-77",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 4,
+    "process": 1
+   },
+   "brief": "fefc975cdf470c2b7200a13c7f9e49831c0e354800cb0e569b0de6bf28a3ec9a"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "81131cc09cd15e9ed599386518b16ee031cdd1ea5101eba3eb0cf3dae90c94fc"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "81131cc09cd15e9ed599386518b16ee031cdd1ea5101eba3eb0cf3dae90c94fc",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/287#issuecomment-8014729831"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "f85a25c56f6143752239bef338351e51e5b3f51c78452274fe06912bc4d6a061"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "f85a25c56f6143752239bef338351e51e5b3f51c78452274fe06912bc4d6a061",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/287#issuecomment-8015007209"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "b2a9a5e10b8eb47fab182fef32fefba459528fa8"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "ab496e6be09dd14a45a5b57305b35d7108ba0d2d"
+  }
+ ]
+}

@@ -61,6 +61,16 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "730257af5a50465ba4262e731586fc14701e6bc8"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "d8b467d879eba0c2b71a3222e664a41f3893bede",
+   "config": [
+    "AGENTS.md",
+    "architecture.json"
+   ]
   }
  ]
 }

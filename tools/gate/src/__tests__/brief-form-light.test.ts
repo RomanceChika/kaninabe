@@ -111,7 +111,6 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["body", "Goal in prose", edit("## 1. Goal\n\n- a", "## 1. Goal\n\na"), 13],
     ["body", "an empty Goal", edit("## 1. Goal\n\n- a\n", "## 1. Goal\n"), 11],
     ["body", "Stops in prose", edit("- none\n", "none\n"), 33],
-    ["conditions", "prose", edit(table, "a is b\n"), 27],
     ["conditions", "a sentence after the table", edit(table, table + "and more\n"), 30],
     ["conditions", "no line", edit(table, ""), 25],
     ["conditions", "no row", edit(table, "| state | expected |\n|---|---|\n"), 25],

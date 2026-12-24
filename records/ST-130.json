@@ -118,6 +118,18 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "4c3aff8c6122f3a47366569d52aa4d831c6929e9"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "26f6650dc45cb5913cb015e11b79aaad7081fde3",
+   "config": [
+    "bindings.yaml",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
   }
  ]
 }

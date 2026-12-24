@@ -1,0 +1,28 @@
+{
+ "record": 1,
+ "id": "ST-132",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-132",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "666fc0df690759ba2b99a78ce027b2643a004ef8fa32e67da3b74fbfc8028e32"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "666fc0df690759ba2b99a78ce027b2643a004ef8fa32e67da3b74fbfc8028e32",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/324#issuecomment-8039571239"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "e066ac62c23ee0f4ffc36ce4cb3d356c5f078294"
+  }
+ ]
+}

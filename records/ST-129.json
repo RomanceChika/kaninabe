@@ -108,6 +108,30 @@
    "config": [
     "scripts/required-contexts.tsv"
    ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "c289b5aed1c9fd6f23dda5c8d806b6636920ccdd"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 2
+   },
+   "commit": "3695906a0176e2091dcfaae41ed91e2f457fa662"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "6ffdc71775b16a95b7e96dfc13b997eb028d6b09"
   }
  ]
 }

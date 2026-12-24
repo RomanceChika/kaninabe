@@ -12,7 +12,7 @@ brief(1 つの unit の変更の指示)の目的と、持つ項目と、確定�
 ## 目的・スコープ
 
 - **目的:** brief が伝えるものを、満たすべき goal と、implementer が持ってよい権限と責任の範囲の 2 つに限る。個別の手順は playbook が持ち、書き方は standard が持つ。brief が手順や file の中身を運ぶことは、層の混入であり、[PRIN-0011](../../../principles/common/PRIN-0011-document-layer-separation.md) に反する(同じ文を brief と成果物の 2 か所で review することになる)。
-- **スコープ:** この repository の unit の brief(`docs/handoffs/<unit>.md`)。**初版を書く時期で形が決まる。下の「軽い形」を定めた変更が `dev` に入ったあとに初版を書く brief は軽い形で書き、`given` を持つ `contract` の brief と、「planner だけが測る事実」が要る unit の brief は新形で書く。** それより前で、新形を定めた変更が `dev` に入ったあとに初版を書く brief は新形で書き始める brief、さらに前の brief は旧形である。新形と旧形の brief は、確定済みのものも実装中のものも書き直さない(検査は 3 つの形を読み続ける)。product の brief の形は、ここでは定めない。
+- **スコープ:** この repository の unit の brief(`docs/handoffs/<unit>.md`)。**初版を書く時期で形が決まる。下の「軽い形」を定めた変更が `dev` に入ったあとに初版を書く brief は軽い形で書き、`given` を持つ `contract` の brief は新形で書く。** それより前で、新形を定めた変更が `dev` に入ったあとに初版を書く brief は新形で書き始める brief、さらに前の brief は旧形である。新形と旧形の brief は、確定済みのものも実装中のものも書き直さない(検査は 3 つの形を読み続ける)。product の brief の形は、ここでは定めない。
 
 ## ルール
 
@@ -86,7 +86,7 @@ Kind: <kind>
 
 ### 軽い形
 
-軽い形は、brief の 3 つ目の形である。軽い形で書くのは「目的・スコープ」が言う brief で、`given` を持つ `contract` の brief は軽い形で書かない(軽い形には項目 3 が無いので、新形で書く)。planner だけが測る事実が要る unit は、軽い形で書かず、新形で書く。
+軽い形は、brief の 3 つ目の形である。軽い形で書くのは「目的・スコープ」が言う brief で、`given` を持つ `contract` の brief は軽い形で書かない(軽い形には項目 3 が無いので、新形で書く)。
 
 - **形。** 先頭(題、`Version`、`Cast:`(あるとき)、`Started:`、`Kind:`、`Needs:` の順に 1 行ずつ)と、見出し `## 1. Goal`、`## 4. Scope`、`## 8. Done when`、`## 12. Stops` のちょうど 4 つを、この順で持つ。行 `Needs:` の値は `none` か、前提の unit の id(英数字と `-`)を `, ` で区切った list である。
 
@@ -181,7 +181,7 @@ Needs: <none か unit の id>
 
 ### planner だけが測る事実
 
-この節は、新形と旧形の brief に当たる(「項目 2」と「項目 7」は、その 2 つの形の項目である)。
+この節は、3 つの形の brief に当たる。「項目 2」と「項目 7」を言う文は、新形と旧形の brief に当たる。軽い形では、Goal の list の 1 項に、測った値、証拠の file の path と SHA-256、planner だけが測ったことを書く。implementer は証拠の file の SHA-256 を手で照らし、結果を PR の本文に書く(違うか file が無ければ止まる)。項目 2 での `$EVIDENCE` の定めと、項目 7 の 2 件は、新形と旧形の brief だけに書く。
 
 - planner の login が要る測定では、planner は command、tool の版、結果を、repository の外の planner の引き渡し用 directory に公開できる証拠の file として置く。secret、個人情報、鍵を含めない。公開できなければ planner だけが測る事実にはできない。planner は止まって strategist に知らせる。
 - 項目 2 か初出の箇所で `$EVIDENCE` をこの file の path と定める。項目 7 には次の 2 件を書き、両方の `expected:` の S に file の実際の SHA-256 を書く。
@@ -215,7 +215,7 @@ ST-86 の merge より前に初版を書いた brief と、`contract` の brief 
 - brief の版は file の SHA-256 で名指す。brief の byte が変わるときだけ新しい版とし、版の段落の数を 1 つ上げる。`dev` が進んで期待値や実測値だけを書き換える場合も同じである。積み直しだけ、同じ版の読み直し、`given` だけの直しでは版を改めない。版の分類と系列は [feedback-loop.md](./feedback-loop.md) の「brief の版の数え方」に従う。
 - **説明だけを直した版**とは、直前の版と違うところが、版の段落、項目 7 の行 `measured:` の値、項目 8 の行 `fails when:` の値、(旧形の)項目 9 の list の各項だけに限られる版である。ほかのところは、行 `command:`・`expected:`・`when:` の全部も、項目 1 から 6 と 10 から 12 も、1 byte も違わない。ほかのところも直したら、新しい版を両方の reviewer が読む。
 - 説明だけを直したときで、かつ直前の版が、もう一方の reviewer について確定の条件(その役の、その版の最後の round が clear であること、または `from` の連なり)を満たしているときは、指摘を出した reviewer だけが新しい版を読み、その版に対する clear な `brief` の round の `from` に、直前の版の sha256 を書く。これは、説明だけを直したという申告である。`findings` の round には `from` を書かない。
-- brief が**確定**するのは、その版について、reviewer-a と reviewer-b の両方の clear な `brief` の round がそろったときである。その版を名指す round のほかに、説明だけを直した版では、指摘を出した reviewer の、その版を名指す最後の round が clear で `from` を持つときの、その `from` が名指す版に対する、もう一方の reviewer の、その版を名指す最後の round が clear であるものも数える。数えるのは、調べている役が、確定を調べる版(新しい版)を名指す round を 1 つも持たないときだけである。その役の、新しい版を名指す最後の round が `findings` なら、その版は数えない(`from` が名指す前の版に clear があっても、同じである)。説明だけの直しが続いたときは、版ごとに `from` をたどる。planner が brief を implementer に渡すのは、確定のあとであり、brief の round の確認質問の全部に理由を返したあとでもある。round の形は、[development-flow.md](../development-flow.md) の「framework: review の記録の file」の「round。」が持ち、版を改めた brief の PR が merge に要る round は、同じ節の「merge の条件(関門が見るもの)。」が持つ。
+- brief が**確定**するのは、その版について、reviewer-a と reviewer-b の両方の clear な `brief` の round がそろい、その round の確認質問の全部に理由を返したときである(関門が見るのは round だけである)。その版を名指す round のほかに、説明だけを直した版では、指摘を出した reviewer の、その版を名指す最後の round が clear で `from` を持つときの、その `from` が名指す版に対する、もう一方の reviewer の、その版を名指す最後の round が clear であるものも数える。数えるのは、調べている役が、確定を調べる版(新しい版)を名指す round を 1 つも持たないときだけである。その役の、新しい版を名指す最後の round が `findings` なら、その版は数えない(`from` が名指す前の版に clear があっても、同じである)。説明だけの直しが続いたときは、版ごとに `from` をたどる。planner が brief を implementer に渡すのは、確定のあとである。round の形は、[development-flow.md](../development-flow.md) の「framework: review の記録の file」の「round。」が持ち、版を改めた brief の PR が merge に要る round は、同じ節の「merge の条件(関門が見るもの)。」が持つ。
 - `from` のある版で説明だけを直したかの確かめは、[review-viewpoints.md](./review-viewpoints.md) の行「brief の goal と範囲に照らす」が持つ。brief には書かない。
 - brief の文と、brief の round を頼む文は公開される。語の一覧を渡した文の走査を通っていない文を、この repository の issue か PR の題、本文、comment として外に出さない。語を見ない走査(一覧を渡さない走査、効く行が 0 本の一覧を渡した走査)は、通ったことにしない。
 - implementer は作業の開始時と積み直しのたびに、実際の base で項目 7 の事実を(項目 7 を持つときは)すべて測り直す。例外は「planner だけが測る事実」の測定だけである。「項目の書き方」でいう項目 7 の事実が変わったときも、確かめられないときも、「実際の base と引き渡し」の「積み直しで事実だけが動いたとき。」の場合を除き、項目 12 に従って止まり、planner を通じて strategist に報告する。

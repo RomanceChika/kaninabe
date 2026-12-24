@@ -27,7 +27,7 @@ steps:
       - artifact: "report:{読んだ指摘の範囲(どの brief の Started から、どの unit の round と comment まで)、台帳に足す行と書き込み、載せなかった指摘の種類、strategist が閉じる unit を決めた行があればその unit の id}@reply"
   - id: write
     by: "planner"
-    do: "strategist の報告を [team-organisation.md](../standards/team-organisation.md) の「設計と merge の順」と照らす。brief は brief-writing.md の軽い形で書く(`given` を持つ `contract` の brief は新形で書き、書く事実があるときは項目 7 の Facts を持つ。同じ文書の「目的・スコープ」が新形か旧形のままでよいと言う brief の改版は、その形のまま直す)。初版を書く前に [brief-writing.md](../standards/brief-writing.md) の「項目の書き方」に沿って path と base を command で確かめる(変更する path の class、凍結の有無、AI tool の設定の list に当たるか、`docs/known-gaps.md` で割り当て済みの番号と、参照する番号の意味を含む)。証拠が要る unit は新形で書き、同じ文書の「planner だけが測る事実」に従って用意する。報告と実測から brief を書く。軽い形で、決まりを変える unit の探索の command と当たった file、新しい検査や tool が無いことを確かめた command は、この段の報告に置く。"
+    do: "strategist の報告を [team-organisation.md](../standards/team-organisation.md) の「設計と merge の順」と照らす。brief は brief-writing.md の軽い形で書く(`given` を持つ `contract` の brief は新形で書き、書く事実があるときは項目 7 の Facts を持つ。同じ文書の「目的・スコープ」が新形か旧形のままでよいと言う brief の改版は、その形のまま直す)。初版を書く前に [brief-writing.md](../standards/brief-writing.md) の「項目の書き方」に沿って path と base を command で確かめる(変更する path の class、凍結の有無、AI tool の設定の list に当たるか、`docs/known-gaps.md` で割り当て済みの番号と、参照する番号の意味を含む)。証拠が要るときは同じ文書の「planner だけが測る事実」に従って用意する。報告と実測から brief を書く。軽い形で、決まりを変える unit の探索の command と当たった file、新しい検査や tool が無いことを確かめた command は、この段の報告に置く。"
     done_when:
       - command: "grep '^## ' docs/handoffs/<unit>.md"
         expect: "出た行が、brief-writing.md の「軽い形」の骨組みの 4 つの見出しと、文字も順も同じである。新形で書く brief と新形のまま直す brief では新形の骨組みの項目の見出し(Facts を持つときは `## 7. Facts` も)と、旧形のまま直す brief では旧形の骨組みの 12 の見出しと同じである"
@@ -76,9 +76,9 @@ steps:
       - "feedback-loop.md の「原因の報告とやり直し」がやり直しを求める(round の記録で旧系列に abandoned の印を付けるときにその時刻を書き、教訓だけを渡す。新しい thread は findings から始める)"
   - id: hand-over
     by: "planner"
-    do: "確定を strategist に報告し、重なりの確認の結果を受け取る。開いている PR との差分の重なりを調べる。chain で確かめた列の全部(あれば成果物の commit)を、push せずに報告とともに implementer に渡す。渡すのは、brief の round の確認質問の全部に理由を返したあとである。証拠は brief-writing.md の「planner だけが測る事実」、報告は「実際の base と引き渡し」「版と確定」と feedback-loop.md の「原因の報告とやり直し」に従う。"
+    do: "確定を strategist に報告し、重なりの確認の結果を受け取る。開いている PR との差分の重なりを調べる。chain で確かめた列の全部(あれば成果物の commit)を、push せずに報告とともに implementer に渡す。証拠は brief-writing.md の「planner だけが測る事実」、報告は「実際の base と引き渡し」「版と確定」と feedback-loop.md の「原因の報告とやり直し」に従う。"
     done_when:
-      - artifact: "report:{strategist の報告と重なりの確認結果、引き渡す系列の count の結果と round の記録の場所、該当する場合は引き渡す系列の causes の報告と対処する unit の行、実際の base の完全な id、brief の file と sha256、成果物の commit の場所(あれば)、chain の照合値、軽い形では段 write と chain の報告のうち implementer が PR の本文に写すもの(決まりを変える unit の探索の command と当たった file、新しい検査や tool が無いことを確かめた command)、証拠、引き渡す系列の両役の全 round(各版の sha256、あれば from、verdict、答えの場所、findings の原因別件数)、下読みの回数、開いている PR との重なりと確認時刻、PR review に繰り延べた点}@reply"
+      - artifact: "report:{strategist の報告と重なりの確認結果、引き渡す系列の count の結果と round の記録の場所、該当する場合は引き渡す系列の causes の報告と対処する unit の行、実際の base の完全な id、brief の file と sha256、成果物の commit の場所(あれば)、chain の照合値、軽い形では段 write と chain の報告のうち implementer が PR の本文に写すもの(決まりを変える unit の探索の command と当たった file、新しい検査や tool が無いことを確かめた command)、証拠、引き渡す系列の両役の全 round(各版の sha256、あれば from、verdict、答えの場所、findings の原因別件数、確認質問と返した理由の場所)、下読みの回数、開いている PR との重なりと確認時刻、PR review に繰り延べた点}@reply"
     note: "報告は planner の返信に置く。implementer は、作業を頼まれるときに、この報告を受け取る。"
 stop_conditions:
   - "当たる事態の行が台帳に無い、または行が to-be-written で interim が空である(docs/rules/process/common/playbooks/no-procedure.md に従う)。"

@@ -150,6 +150,17 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "496d3a7658d812c1bc32eb8681896b12733e93a8"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "517f09dd1c1a14cc7b3019fd45fd655a130183a9",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
   }
  ]
 }

@@ -214,7 +214,7 @@ describe("each route is run on its own copy, so that a route cannot change the t
   });
 });
 
-describe("a link of the tree that points out of it gives no verdict", () => {
+describe("a link of the tree that points out of it is red (exit 1) and the route is not run", () => {
   const withLink = (make: (tree: string, outside: string) => void): { tree: string; outside: string; secret: string } => {
     const { tree, outside } = treeWith("console.error('ran');\n");
     make(tree, outside);

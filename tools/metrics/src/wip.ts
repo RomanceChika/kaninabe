@@ -4,7 +4,7 @@ import type { Dates } from "../../shared/src/schemas.ts";
 const TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|[+-](\d{2}):(\d{2}))$/;
 
 /** A real ISO 8601 instant with an offset (a day or hour that `Date` would carry over is refused), as milliseconds. */
-const instant = z.string().transform((text, ctx): number => {
+export const instant = z.string().transform((text, ctx): number => {
   const m = TIME.exec(text);
   const n = (i: number): number => Number(m?.[i] ?? 0);
   const real = m !== null && new Date(Date.UTC(n(1), n(2) - 1, n(3))).getUTCDate() === n(3) && n(4) <= 23 && n(5) <= 59 && n(6) <= 59 && n(7) <= 23 && n(8) <= 59;

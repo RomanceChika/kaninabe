@@ -6,6 +6,7 @@ import { matchCommand, splitArguments, usageLines } from "../../shared/src/comma
 import { commands } from "./commands.table.ts";
 import { readDates } from "../../shared/src/dates.ts";
 import { leadTimes, workTree } from "./history.ts";
+import { parseRecord, stopRows } from "./stop.ts";
 import { judge, parseList } from "./wip.ts";
 
 /** What `main` does to the outside world: the folder it was started in and the two streams. */
@@ -104,6 +105,29 @@ const wip = (words: readonly string[], io: Io): number => {
   return rows.length ? 1 : 0;
 };
 
+/** The text of a file that is strictly UTF-8, or nothing (the replacement character never stands in for a bad byte). */
+const readStrict = (file: string): string | undefined => {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(file));
+  } catch {
+    return undefined;
+  }
+};
+
+const stopCommand = (words: readonly string[], io: Io): number => {
+  const [file = ""] = words; // `matchCommand` has checked that there is one
+  const root = workTree(io.cwd);
+  if (!root) return stop(io, "cannot find the git work tree");
+  const dates = readDates(readText(path.join(root, "plan/dates.json")));
+  if (dates.kind === "refused") return stop(io, "cannot use plan/dates.json");
+  const text = readStrict(path.resolve(io.cwd, file));
+  const record = text === undefined ? undefined : parseRecord(text);
+  if (!record) return stop(io, "cannot read the record, or it is not of the agreed form");
+  const rows = stopRows(record, dates.dates);
+  io.out(`${[`stop: ${rows.length > 0}`, ...rows].join("\n")}\n`);
+  return rows.length ? 1 : 0;
+};
+
 const handlers = (io: Io): Handlers<typeof commands> => ({
   "": (words) => {
     const [unit, ...rest] = splitArguments(commands[0], words)?.options.get("--unit") ?? [];
@@ -120,9 +144,10 @@ const handlers = (io: Io): Handlers<typeof commands> => ({
     return report(root, ids, io);
   },
   wip: (words) => wip(words, io),
+  stop: (words) => stopCommand(words, io),
 });
 
-/** Runs the command and returns its exit code (`wip`: 1 when it names something, 0 when nothing, 2 when it cannot judge; the report prints, 2 with a reason). */
+/** Runs the command and returns its exit code (`wip` and `stop`: 1 when it names something, 0 when nothing, 2 when it cannot judge; the report prints, 2 with a reason). */
 export const main = (argv: readonly string[], io: Io): number => {
   const matched = matchCommand(commands, argv);
   if (matched === undefined) {

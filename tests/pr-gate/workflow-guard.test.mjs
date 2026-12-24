@@ -220,11 +220,11 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
     const jobStart = (id) => `\n  ${id}:\n`;
 
     it('the real jobs hold the shape of the table', () => {
-      const jobs = readWorkflow(ci).jobs;
+      const jobs = readWorkflow(ci, { strictList: true }).jobs;
       assert.equal(jobs.find((j) => j.id === 'checks').condition, 'always()');
       assert.deepEqual(jobs.find((j) => j.id === 'secrets').needs, ['plan']);
       assert.equal(jobs.find((j) => j.id === 'db').condition, COND);
-      assert.equal(readWorkflow(gateWf).jobs.find((j) => j.id === 'gate').condition, null);
+      assert.equal(readWorkflow(gateWf, { strictList: true }).jobs.find((j) => j.id === 'gate').condition, null);
     });
     for (const id of ['secrets', 'checks', 'db']) {
       it(`${id}: an \`if:\` that is false, changed, or removed is a finding (canary: the job of a required check made to skip)`, () => {
@@ -353,10 +353,10 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       assert.throws(() => readWorkflow(`--- {a: 1}\nname: t\non: push\njobs:\n  a:\n    steps: []\n`), /./);
     });
     it('the reader gives the `if`, the `needs` and `continue-on-error` of a job, and refuses the forms it cannot read', () => {
-      const w = readWorkflow(wf(' push', '  a:\n    if: x == "y" || z\n    needs:\n      - c\n      - b\n    continue-on-error: false\n    steps:\n      - run: x\n  b:\n    needs: [a]\n    steps:\n      - run: x\n  c:\n    needs: a\n    steps:\n      - run: x\n'));
+      const w = readWorkflow(wf(' push', '  a:\n    if: x == "y" || z\n    needs:\n      - c\n      - b\n    continue-on-error: false\n    steps:\n      - run: x\n  b:\n    needs: [a]\n    steps:\n      - run: x\n  c:\n    needs: a\n    steps:\n      - run: x\n'), { strictList: true });
       assert.deepEqual(w.jobs.map((j) => [j.id, j.condition, j.needs, j.continueOnError]), [['a', 'x == "y" || z', ['b', 'c'], true], ['b', null, ['a'], false], ['c', null, ['a'], false]]);
       for (const job of ['    if:\n    steps: []\n', '    if: a\n    if: b\n    steps: []\n', '    needs: [a, [b]]\n    steps: []\n', '    needs:\n    steps: []\n', '    needs: ${{ x }}\n    steps: []\n', '    needs: a\n    needs: b\n    steps: []\n', '    If: x\n    steps: []\n', '    Needs: a\n    steps: []\n']) {
-        assert.throws(() => readWorkflow(wf(' push', `  a:\n${job}`)), /./, job);
+        assert.throws(() => readWorkflow(wf(' push', `  a:\n${job}`), { strictList: true }), /./, job);
       }
     });
   });

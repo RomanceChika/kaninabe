@@ -4,8 +4,8 @@ const text = z.string().min(1);
 /** A name is printed on one line: no control character (C0, delete, C1). */
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 const name = z.string().min(1).refine((v) => !CONTROL.test(v), "has a control character");
-/** A name written twice is told quoted, so a control character is an escape in the line, not a line break. JSON.stringify leaves delete and the C1 controls as they are, so they are escaped here. */
-const shown = (n: string): string => JSON.stringify(n).replace(/[\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+/** A name written twice is told quoted (the command writes any control character of a reason as an escape, so the line stays one line). */
+const shown = (n: string): string => JSON.stringify(n);
 const dup = (names: readonly string[]): string | undefined => names.find((n, i) => names.indexOf(n) !== i);
 
 const listItem = z.object({ id: name, must: text }).strict();

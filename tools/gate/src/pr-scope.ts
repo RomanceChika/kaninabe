@@ -15,7 +15,7 @@ import { securityFixFindings } from "./security-fix.ts";
 /** Every rule id `gate pr-scope` can answer with. Each has a red and a silent case in the tests. */
 export const scopeRuleIds = [
   "outside-scope", "stopper-path", "registry-path", "outside-contract", "book-section", "class-not-allowed", "not-gate-path",
-  "fix-scope", "wiring-path", "wiring-step-row", "security-fix-test", "reviewers", "kind-not-built", "unreleased", "size",
+  "design-hash-change", "fix-scope", "wiring-path", "wiring-step-row", "security-fix-test", "reviewers", "kind-not-built", "unreleased", "size",
 ] as const;
 
 const SIZE_LIMIT = 1800;
@@ -64,11 +64,41 @@ const judgeOther = (path: string, run: Run): Judged => {
 /** A record file is judged by `gate review-record`: no scope rule, no rider and no release rule is asked for it (a wiring PR is the exception: its record must be its own). */
 const NOTHING: Judged = { found: [], rider: false };
 
+/** The list of the hashes of the design files, which holds one line per design file a PR may fix (ST-132). */
+const HASHES = "arch/v3/design-files.sha256";
+const DESIGN = "arch/v3/";
+
+/** The git status of a path of the PR, as the brief's file changes give it; `undefined` when they do not name it. */
+const statusOf = (input: ScopeInput, path: string): string | undefined => input.briefScope?.changes.find((c) => c.path === path)?.status;
+
+/** A contract PR may only change (status `M`) the book: a delete, an add, a type change and a rename (a delete and an add) of it are red. */
+const contractBookJudged = (path: string, input: ScopeInput): Judged | undefined => {
+  const status = statusOf(input, path);
+  return input.kind === "contract" && path === BOOK && status !== undefined && status !== "M"
+    ? { found: [finding("outside-contract", path, `${path} is ${status}, and a contract PR may only change the book`)], rider: false }
+    : undefined;
+};
+
 const judgePath = (path: string, run: Run): Judged => {
+  const book = contractBookJudged(path, run.input);
+  if (book !== undefined) return book;
   // a wiring PR names its own record only; every other kind leaves a record file to `gate review-record`
   if (classify(path, run.context.table).class === "record" && run.input.kind !== "wiring") return NOTHING;
   const judged = (path === BOOK ? judgeBook(run) : undefined) ?? judgeOther(path, run);
   return judged.found.length > 0 ? judged : { ...judged, found: unreleased(path, run.input, run.context) };
+};
+
+/**
+ * The hash list is admitted, whatever the kind, when the PR changes (status `M`, both) a design file that the scope of its kind allows (a path of
+ * `arch/v3/` other than the list that is judged without a finding): no design file changed, a changed one the scope refuses, and a delete, an add,
+ * a type change or an unknown status of the list itself, whatever the kind allows, are `design-hash-change` (ST-132). A PR that carries no file
+ * changes at all (no brief) keeps the answer of its kind: the list is not admitted by a rule it cannot check.
+ */
+const hashAdmitted = (input: ScopeInput, judged: readonly Judged[]): Judged[] => {
+  const fixed = input.paths.some((p, i) => p !== HASHES && p.startsWith(DESIGN) && statusOf(input, p) === "M" && judged[i]?.found.length === 0);
+  const refused = (j: Judged): Judged =>
+    j.found.length > 0 || input.briefScope === undefined ? j : { found: [finding("design-hash-change", HASHES, `${HASHES} may only be changed (status M) together with a design file that the scope allows`)], rider: false };
+  return judged.map((j, i) => (input.paths[i] !== HASHES ? j : statusOf(input, HASHES) === "M" && fixed ? NOTHING : refused(j)));
 };
 
 /** The reviewer lines that the kind of the PR asks for on its own: two for the kinds in `TWO_REVIEWERS`, none for the others. */
@@ -108,6 +138,6 @@ export const prScope = (input: ScopeInput, architecture: Architecture, headings:
     globs: rows.flatMap((r) => r.paths),
     ...(place === undefined ? {} : { book: { place, riderPlaces } }),
   };
-  const judged = input.paths.map((p) => judgePath(p, run));
+  const judged = hashAdmitted(input, input.paths.map((p) => judgePath(p, run)));
   return [...judged.flatMap((j) => j.found), ...wholePr(input, Math.max(askedByKind(input), askedByRiders(judged)))];
 };

@@ -117,6 +117,8 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["a separator row that does not end with a bar", "| state | expected |\n|---|---\n| a | b |\n", 28],
     ["a row that does not end with a bar", "| state | expected |\n|---|---|\n| a | b\n", 29],
     ["one column only", "| state |\n|---|\n| a |\n"],
+    ["a row that ends with an escaped bar", "| state | expected |\n|---|---|\n| a | b \\|\n", 29],
+    ["a separator cell with two colons before its hyphens", "| state | expected |\n|::--|---|\n| a | b |\n", 28],
   ])("rejects a table with %s as a conditions finding", (_name, body, line) => {
     const value = edit(table, body);
     expect(rules(value)).toEqual(found("conditions"));

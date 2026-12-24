@@ -181,7 +181,7 @@ Needs: <none か unit の id>
 
 ### planner だけが測る事実
 
-この節は、3 つの形の brief に当たる。「項目 2」と「項目 7」を言う文は、新形と旧形の brief に当たる。軽い形では、Goal の list の 1 項に、測った値、証拠の file の SHA-256、planner だけが測ったことを書く。file の場所は「planner の引き渡し用 directory」とだけ書き、実際の path は書かない。実際の path は、review の依頼と引き渡しの報告で伝える。implementer は証拠の file の SHA-256 を手で照らし、結果を PR の本文に書く(違うか file が無ければ止まる)。項目 2 での `$EVIDENCE` の定めと、項目 7 の 2 件は、新形と旧形の brief だけに書く。
+この節は、3 つの形の brief に当たる。「項目 2」と「項目 7」を言う文は、新形と旧形の brief に当たる。軽い形では、Goal の list の 1 項に、測った値、証拠の file の SHA-256、planner だけが測ったことを書く。file の場所は「planner の引き渡し用 directory」とだけ書き、実際の path は書かない。実際の path は、手元の file を読める役への review の依頼と、引き渡しの報告だけで伝える(`pr-comment` の役への依頼には書かず、下の項のとおり中身を載せる)。implementer は証拠の file の SHA-256 を手で照らし、一致したかと SHA-256 だけを PR の本文に書く(path は書かない。違うか file が無ければ止まる)。項目 2 での `$EVIDENCE` の定めと、項目 7 の 2 件は、新形と旧形の brief だけに書く。
 
 - planner の login が要る測定では、planner は command、tool の版、結果を、repository の外の planner の引き渡し用 directory に公開できる証拠の file として置く。secret、個人情報、鍵を含めない。公開できなければ planner だけが測る事実にはできない。planner は止まって strategist に知らせる。
 - 項目 2 か初出の箇所で `$EVIDENCE` をこの file の path と定める。項目 7 には次の 2 件を書き、両方の `expected:` の S に file の実際の SHA-256 を書く。

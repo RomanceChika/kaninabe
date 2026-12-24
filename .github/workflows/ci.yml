@@ -326,8 +326,8 @@ jobs:
           exit "$bad"
 
   # The tree of the v3 design (brief S0-1a): the tree file is sound, the new code type-checks, its unit tests run at 100% coverage,
-  # `arch check` is green on the tracked files, and a pull request changes no path of a frozen tree (the merge-base diff is only
-  # handed to `arch frozen`, which decides).
+  # `arch check` is green on the tracked files, and a pull request changes no path of a frozen tree (`arch frozen` decides: it
+  # is handed the paths of the merge-base diff and the records that the pull request added).
   v3-tree:
     needs: plan
     if: github.event_name != 'schedule' || needs.plan.outputs.run == 'true'
@@ -354,7 +354,18 @@ jobs:
         shell: bash
         run: |
           base=$(git merge-base "origin/$BASE_REF" HEAD)
-          git diff --no-renames --name-only -z "$base" HEAD | xargs -0 -r node tools/arch/src/cli.ts frozen
+          git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"
+          git diff --no-renames --name-only -z "$base" HEAD > "$RUNNER_TEMP/changed-paths"
+          mapfile -d '' -t added < "$RUNNER_TEMP/added-records"
+          mapfile -d '' -t changed < "$RUNNER_TEMP/changed-paths"
+          options=()
+          for record in "${added[@]}"; do options+=(--record "$record"); done
+          if [ "${#options[@]}" -gt 0 ]; then options+=(--); fi
+          status=0
+          for ((from = 0; from < ${#changed[@]}; from += 1000)); do
+            node tools/arch/src/cli.ts frozen "${options[@]}" "${changed[@]:from:1000}" || status=1
+          done
+          exit "$status"
       - name: The two contract-change inputs through the gate command line
         shell: bash
         run: |

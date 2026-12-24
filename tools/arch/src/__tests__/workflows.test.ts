@@ -49,8 +49,6 @@ describe("arch check-workflows: other ways of writing the key", () => {
     "a tab after the colon": step(`        ${KEY}:\ttrue\n`),
     "extra spaces after the dash": step(`      -   ${KEY}: true\n          run: echo\n`),
     quoted: step(`        "${KEY}": true\n`),
-    flow: step(`      - {run: echo, ${KEY}: true}\n`),
-    "flow with a hash in a quoted value": step(`      - {name: 'a # b', ${KEY}: true, run: echo}\n`),
     escape: step('        "continue-on\\u002derror": true\n'),
     alias: `on: push\ndefs:\n  x:\n    - &s\n      run: echo\n      ${KEY}: true\njobs:\n  a:\n    steps:\n      - *s\n`,
     "a job that calls a workflow": jobs(`  a:\n    uses: ./x.yml\n    ${KEY}: true\n`),
@@ -69,6 +67,15 @@ describe("arch check-workflows: a key written in a form the check may not read i
     "an anchor before the key": step(`        &k ${KEY}: true\n`),
     "a tag before the key": step(`        !!str ${KEY}: true\n`),
     "an explicit key": step(`        ? ${KEY}\n        : true\n`),
+    "a flow step": step(`      - {run: echo, ${KEY}: true}\n`),
+    "a flow step with a hash in a quoted value": step(`      - {name: 'a # b', ${KEY}: true, run: echo}\n`),
+    "an explicit key in a flow step": step(`      - {run: echo, ? ${KEY} : true}\n`),
+    "a tag before the key in a flow step": step(`      - {run: echo, !!str ${KEY}: true}\n`),
+    "an anchor before the key in a flow step": step(`      - {run: echo, &k ${KEY}: true}\n`),
+    "a flow job": jobs(`  a: {runs-on: x, ? ${KEY} : true}\n`),
+    "a flow jobs": `on: push\njobs: {a: {runs-on: x, &k ${KEY}: true}}\n`,
+    "a flow sequence of steps": jobs(`  a:\n    steps: [{run: echo, &k ${KEY}: true}]\n`),
+    "a line break that YAML 1.1 reads": step(`        name: x # y\u0085        ${KEY}: true\n`),
     "a lone CR as the line break": step(`# c\r        ${KEY}: true\n`),
     "a second document with the key in a job": `${CLEAN}---\n${wf(`    ${KEY}: true\n`, "")}`,
     "a second document with the key in a step": `${CLEAN}---\n${wf("", `        ${KEY}: true\n`)}`,
@@ -85,6 +92,38 @@ describe("arch check-workflows: a file that is not read to the end is named as u
     "unterminated quote": inJob('    name: "x\n'),
     "colon in a plain value": inJob("    name: a: b\n"),
     "tab in the indentation": inJob("\tname: x\n"),
+    "flow mapping": inJob("    env: {k: v}\n"),
+    "flow mapping with an unquoted colon": inJob("    env: {a: http://x}\n"),
+    "flow mapping with an explicit key": inJob("    env: {? k : v}\n"),
+    "flow mapping with an indicator as a value": inJob("    env: {a: @x}\n"),
+    "flow job": jobs("  a: {runs-on: x}\n"),
+    "flow sequence of mappings": inJob("    needs: [{a: b}]\n"),
+    "flow sequence in a flow sequence": inJob("    needs: [[x]]\n"),
+    "flow sequence with a pair": inJob("    needs: [a: b]\n"),
+    "flow sequence with a colon": inJob("    needs: [http://x]\n"),
+    "flow sequence with a hash": inJob("    needs: [a#b]\n"),
+    "flow sequence with an empty element": inJob("    needs: [,]\n"),
+    "flow sequence with two commas": inJob("    needs: [x,,y]\n"),
+    "flow sequence with an anchor": inJob("    needs: [&a x]\n"),
+    "flow sequence with an alias": inJob("    needs: [*a]\n"),
+    "flow sequence with a question mark": inJob("    needs: [?x]\n"),
+    "plain value that is a closing bracket": inJob("    name: ]\n"),
+    "plain value that starts with a comma": inJob("    name: , x\n"),
+    "plain value that starts with an alias and goes on": inJob("    name: *s foo\n"),
+    "plain value with two anchors": inJob("    name: &a &b x\n"),
+    "plain value that starts with a question mark": inJob("    name: ?x\n"),
+    "plain value that starts with an at sign": inJob("    name: @x\n"),
+    "plain value that starts with a backtick": inJob("    name: `x\n"),
+    "key that starts with an at sign": inJob("    @b: 1\n"),
+    "key that starts with a backtick": inJob("    `x: 1\n"),
+    "key that starts with a closing bracket": inJob("    ]x: 1\n"),
+    "block scalar body shallower than its first line": inJob("    name: |\n        x\n      y\n"),
+    "NEL in a comment": inJob(`    name: x # y\u0085    ${KEY}: true\n`),
+    "line separator": inJob("    name: x\u2028y\n"),
+    "paragraph separator": inJob("    name: x\u2029y\n"),
+    "BOM in the middle": inJob("    name: x\uFEFFy\n"),
+    "BOM at the start": `\uFEFF${CLEAN}`,
+    "document end marker": `${CLEAN}...\n`,
     tag: inJob("    name: !!str x\n"),
     "complex key": inJob("    ? a\n    : b\n"),
     "anchor with a key": inJob("    &a b: c\n"),
@@ -93,7 +132,6 @@ describe("arch check-workflows: a file that is not read to the end is named as u
     "bad alias in a flow": inJob("    needs: [*]\n"),
     "unknown escape": inJob('    name: "\\q"\n'),
     "flow over two lines": inJob("    needs: [x,\n      y]\n"),
-    "flow key that is a sequence": inJob("    env: {[x]: y}\n"),
     "text after a flow": inJob("    needs: [x] y\n"),
     "plain scalar over two lines": inJob("    name: x\n      y\n"),
     "quoted line that is no key": inJob('    "x" y\n'),
@@ -112,8 +150,13 @@ describe("arch check-workflows: a file that is not read to the end is named as u
     expect(rules(text)).toEqual(["workflow-unreadable"]);
   });
   it("control: the passing workflow, a job with only `uses:`, and the valid forms of the lines above are passed", () => {
-    const valid = ['name: "x"', 'name: "a: b"', "name: x y", "needs: [x, y]", "env: {k: v}", "needs:\n      - x"];
+    const valid = ['name: "x"', 'name: "a: b"', "name: x y", "needs: [x, 'y z',]", "needs: [dev]", "needs: []", "env: {}", "needs:\n      - x", "name: |\n      x\n        y\n"];
     expect([CLEAN, jobs("  a:\n    uses: ./x.yml\n"), ...valid.map((v) => inJob(`    ${v}\n`))].flatMap(rules)).toEqual([]);
+  });
+  it("says why, and does not hide a failure or print a line break", () => {
+    const why = (text: string): string => judgeWorkflows([`${DIR}a.yml`], () => text).findings[0]?.message ?? "";
+    expect(why(inJob("    name: x\u2028y\n"))).toMatch(/line break/);
+    expect(why(inJob('    "a\\nb": 1\n    "a\\nb": 2\n'))).toMatch(/duplicate key "a\\nb"\)$/);
   });
   it("names a tracked file that is not on disk, and still reads the others", () => {
     expect(judge({ [`${DIR}ok.yml`]: CLEAN }, [`${DIR}gone.yml`])).toEqual([`workflow-unreadable ${DIR}gone.yml`]);
@@ -126,8 +169,8 @@ describe("the subset of YAML that the check reads", () => {
     ["block scalars (only where they end)", "a: |\n  x\n\n  # y\nb: >-\n  z\nc: d\n", { a: expect.any(String), b: expect.any(String), c: "d" }],
     ["a sequence at the key's indentation", "a:\n- x\n- - y\n  - z\nb:\n  -\n  - # n\n", { a: ["x", ["y", "z"]], b: ["", ""] }],
     ["quoted scalars", "a: 'it''s # no'\nb: \"t\\n\\\"q\\\" \\u0041\\x41\\U00000041\"\n\"c\":\n  d: e\n", { a: "it's # no", b: 't\n"q" AAA', c: { d: "e" } }],
-    ["flow collections", "a: [x, 'y z', {k: v, w}, []]\nb: {}\nc: [ x , ] # c\n", { a: ["x", "y z", { k: "v", w: "" }, []], b: {}, c: ["x"] }],
-    ["anchors, aliases and merge keys", "d: &d {a: 1, b: 2}\ne:\n  <<: *d\n  b: 3\nf:\n  <<: [*d]\ng: &g x\nh: *g\n", { d: { a: "1", b: "2" }, e: { b: "3", a: "1" }, f: { a: "1", b: "2" }, g: "x", h: "x" }],
+    ["flow collections", "a: [x, 'y z', b c]\nb: {}\nc: [ x , ] # c\nd: []\n", { a: ["x", "y z", "b c"], b: {}, c: ["x"], d: [] }],
+    ["anchors, aliases and merge keys", "d: &d\n  a: 1\n  b: 2\ne:\n  <<: *d\n  b: 3\nf:\n  <<:\n    - *d\ng: &g x\nh: *g\n", { d: { a: "1", b: "2" }, e: { b: "3", a: "1" }, f: { a: "1", b: "2" }, g: "x", h: "x" }],
   ])("reads %s", (_name, text, want) => {
     expect(plain(parseYaml(text))).toEqual(want);
   });

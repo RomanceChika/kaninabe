@@ -1,6 +1,6 @@
 {
 "rule": "One row per unit of work. A row with host lands in the PR of its host; a PR is a row without host together with the rows it hosts. The size rule (no PR above 1,800 changed code and test lines) holds for release 3.0 rows of size class normal; a row with splitDue is split in that brief PR before it starts. Rows of release 3.1 are not yet cut to PR size.",
-"otherPlaces": [".github","bin","docs/handoffs","docs/rules","labs","legacy-removal","root","root demo","samples","the product (CI)","the product (app)","the product (generated)","the product (report)","the product (specs)","tools/arch","tools/book","tools/checks","tools/closed-surface","tools/codemods","tools/coverage","tools/fixtures","tools/gate","tools/lint","tools/metrics","tools/mutation","tools/product-ci","tools/promises","tools/quiet","tools/select","tools/shared","tools/tickets","tools/types-scan","ui (v3.1 package)"],
+"otherPlaces": [".github","bin","docs/handoffs","docs/rules","labs","legacy-removal","root","root demo","samples","the product (CI)","the product (app)","the product (generated)","the product (report)","the product (specs)","tools/arch","tools/book","tools/checks","tools/closed-surface","tools/codemods","tools/coverage","tools/dist-check","tools/fixtures","tools/gate","tools/lint","tools/metrics","tools/mutation","tools/product-ci","tools/promises","tools/quiet","tools/select","tools/shared","tools/tickets","tools/types-scan","ui (v3.1 package)"],
 "units": [
 {"id":"S0-0","release":"3.0","stage":0,"kind":"stopper","place":"root","code":0,"tests":30,"carried":0,"docs":0,"deps":[],"sizeClass":"normal"},
 {"id":"S0-1a","release":"3.0","stage":0,"kind":"stopper","place":"tools/arch","code":820,"tests":700,"carried":0,"docs":0,"deps":["S0-0"],"sizeClass":"normal"},
@@ -52,7 +52,7 @@
 {"id":"ST-16","release":"3.0","stage":0,"kind":"stopper","place":"tools/metrics","code":0,"tests":0,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"S0-2d"},
 {"id":"S0-4a","release":"3.0","stage":0,"kind":"stopper","place":"tools/fixtures","code":0,"tests":470,"carried":0,"docs":0,"deps":["S0-1a","S0-1b-B"],"sizeClass":"normal"},
 {"id":"ST-28a","release":"3.0","stage":0,"kind":"stopper","place":"tools/product-ci","code":283,"tests":762,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
-{"id":"S0-4b","release":"3.0","stage":0,"kind":"stopper","place":"tools/coverage","code":350,"tests":620,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
+{"id":"S0-4b2","release":"3.0","stage":0,"kind":"stopper","place":"tools/dist-check","code":358,"tests":939,"carried":0,"docs":12,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"ST-27","release":"3.0","stage":0,"kind":"stopper","place":"tools/quiet","code":220,"tests":260,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"ST-28","release":"3.0","stage":0,"kind":"stopper","place":"tools/product-ci","code":250,"tests":350,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"S0-P","release":"3.0","stage":0,"kind":"product","place":"the product (CI)","code":100,"tests":80,"carried":0,"docs":0,"deps":["ST-28"],"sizeClass":"normal"},

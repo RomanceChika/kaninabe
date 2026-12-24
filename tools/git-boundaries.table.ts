@@ -5,6 +5,7 @@
 export const gitBoundaryRows = [
   { path: "tools/arch/src/node-io.ts", kind: "boundary" },
   { path: "tools/contract-minimal/src/node-io.ts", kind: "boundary" },
+  { path: "tools/dist-check/src/node-io.ts", kind: "boundary" },
   { path: "tools/gate/src/brief-run/runner.ts", kind: "boundary" },
   { path: "tools/gate/src/collect/sys.ts", kind: "boundary" },
   { path: "tools/gate/src/local-pass/local.ts", kind: "boundary" },

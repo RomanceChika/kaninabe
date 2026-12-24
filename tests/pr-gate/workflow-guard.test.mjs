@@ -292,16 +292,21 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
         found(guard(fixture({ '.github/workflows/pr-gate.yml': edit(gateWf, `${jobStart('gate')}`, `${jobStart('gate')}    # note${ch}    if: false\n`) })), `pr-gate.yml ${ch.codePointAt(0)}`);
       }
     });
-    it('a character that is not printable ASCII in a workflow that owns no required check (a comment in Japanese) is read as before: only the files of the required checks are held to the closed list', () => {
-      const note = '# \u65e5\u672c\u8a9e\u306e\u30b3\u30e1\u30f3\u30c8\n';
-      const extra = `${note}${WORKFLOW('pull_request', JOB('lint', null))}`;
-      const r = guard(fixture({ '.github/workflows/extra.yml': extra }));
-      assert.equal(r.status, 0, r.out);
-      const tag = guard(fixture({ '.github/workflows/tag.yml': `${note}${real('tag.yml')}` }));
-      assert.equal(tag.status, 0, tag.out);
-      found(guard(fixture({ '.github/workflows/ci.yml': `${note}${ci}` })), 'the same comment in ci.yml, which owns required checks');
+    it('a character outside the readable set (printable ASCII, LF, tab) is a finding in every workflow file and at every position', () => {
+      const chars = ['\u65e5\u672c', '\u00e9', '\u0001', '\u2003', '\ufeff'];
+      const files = { 'extra.yml': WORKFLOW('pull_request', JOB('lint', null)), 'tag.yml': real('tag.yml'), 'ci.yml': ci, 'pr-gate.yml': gateWf };
+      for (const [name, text] of Object.entries(files)) {
+        const at = (n) => text.indexOf('\n', n) + 1;
+        const positions = { start: (c) => `${c}${text}`, 'after the first line': (c) => `${text.slice(0, at(0))}# ${c}\n${text.slice(at(0))}`, middle: (c) => `${text.slice(0, at(text.length >> 1))}# ${c}\n${text.slice(at(text.length >> 1))}`, end: (c) => `${text}# ${c}\n` };
+        for (const [where, put] of Object.entries(positions)) {
+          for (const c of chars) {
+            const r = guard(fixture({ [`.github/workflows/${name}`]: put(c) }));
+            found(r, `${name} ${where} ${c.codePointAt(0)}`);
+          }
+        }
+      }
     });
-    it('the other forms that only the files of the required checks are held to (a job `if:` or `needs:` over lines, a flow entry with a `#` or a quote, a Japanese `name:`) are read as before in a workflow that owns none, and are findings in a file that owns one', () => {
+    it('the other forms that only the files of the required checks are held to (a job `if:` or `needs:` over lines, a flow entry with a `#` or a quote) are read as before in a workflow that owns none, and are findings in a file that owns one', () => {
       const forms = {
         'an if of a block scalar': '    if: >-\n      github.event_name == \'push\'\n',
         'an if that continues on the next line': '    if: github.event_name\n      == \'push\'\n',
@@ -325,13 +330,13 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
         found(g, `a flow entry ${entry} in pr-gate.yml`);
         assert.ok(/does not read/.test(g.out), `a flow entry ${entry} in pr-gate.yml: ${g.out}`);
       }
-      const named = guard(fixture({ '.github/workflows/extra.yml': WORKFLOW('pull_request', JOB('lint', '\u65e5\u672c\u8a9e')).replace('name: extra', 'name: \u65e5\u672c\u8a9e') }));
-      assert.equal(named.status, 0, named.out);
     });
-    it('the reader reads a text as it was read before the check of the jobs unless it is asked for the closed list', () => {
+    it('the reader refuses a character outside the readable set whatever the list it is asked for, and reads the other forms as before unless it is asked for the closed list', () => {
       const text = `# \u65e5\u672c\u8a9e\n${WORKFLOW('push', JOB('a', null))}`;
-      assert.deepEqual(readWorkflow(text).events, ['push']);
+      assert.throws(() => readWorkflow(text), /./);
       assert.throws(() => readWorkflow(text, { strictList: true }), /./);
+      const plain = WORKFLOW('push', JOB('a', null));
+      assert.deepEqual(readWorkflow(plain).events, ['push']);
     });
     it('a value that does not end on its line, in the file of a required check, is a finding (a key after it is read as text by this reader and as code by a YAML reader)', () => {
       const hide = (extra) => edit(ci, `${jobStart('db')}    needs: plan\n`, `${jobStart('db')}    needs: plan\n${extra}`);

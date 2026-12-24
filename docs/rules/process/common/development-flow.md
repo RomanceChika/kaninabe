@@ -383,7 +383,7 @@ framework では種類で検査を減らさないので、この表は product �
 
 - **表と、それを読む script は framework が持つ形にし、product は表の中身だけを 1 つの file に書く。** script は framework の test で確かめる。「表の file・workflow・script が変わったら `full`」は表の行ではなく script に直接書く(表を書き換えて自分を軽い種類にすることを防ぐ)。
 - **判定は base 側の表で行う。** PR では base の commit にある表を読む。差分は `git diff --no-renames --name-only`(rename を新しい path だけで分類しない。消された path も数える)で、base との merge-base から head までを取る。この表は product のもので、framework の CI は読まない。
-- **回した段を最後に照合する。** CI の最後の step が「base 側の表が指した段」と「この run で実際に成功した段」を比べ、足りなければ赤にする。merge-check が見るのは、その head に対する**最新の** run のこの step である(同じ head の古い success や、step を飛ばした success を拾わない)。framework の CI には、この step も merge-check もまだ無い(`checks` の job は、決まった job の結果を集めるだけである)。
+- **回した段を最後に照合する。** CI の最後の step が「base 側の表が指した段」と「この run で実際に成功した段」を比べ、足りなければ赤にする。merge-check が見るのは、その head に対する**最新の** run のこの step である(同じ head の古い success や、step を飛ばした success を拾わない)。framework の CI には、この step も merge-check もまだ無い(`checks` の job は決まった job の結果を集めるだけで、`finish` の job は `full` が要るときに走ったかを見るだけである。どちらも base 側の表は読まない)。
 - **基準と実装を混ぜない。** 表は、行ごとに「基準」か「実装」かの印を持つ。1 本の PR が両方に触れているときは、PR の本文に基準の commit の記録が要り、その commit のあとに基準の file が変わっていてはならない。照合は pr-gate が行う(「仕様・test・実装の関係」)。
 - **`.github/**` の変更は機械では守りきれない。** 扱いは「何から守るか」の節のとおりである。
 - **pin の検査。** `.gitmodules` の url が決めた値であること。submodule の commit が framework の tag の commit と一致し、その commit が framework の `dev` の first-parent にあり、その sha に、`dev` の定義で起動された tag の workflow と `full` の success の run があること(tag の作り手では判定しない。作り手は偽れる)。当たらない commit や別のリポジトリを pin した PR は赤になる。

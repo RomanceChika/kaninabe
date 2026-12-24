@@ -2,11 +2,16 @@
 export type Node = string | Node[] | Map<string, Node>;
 interface Row { indent: number; text: string }
 interface Ctx { rows: Row[]; at: number; anchors: Map<string, Node> }
-interface Cur { s: string; i: number; c: Ctx }
 const COMMENT = /^\s*(#.*)?$/;
-const BLOCK = /^[|>][+-]?\d?[+-]?$/;
-const BAD_PLAIN = /^[@`%!?|>]|^[-:](\s|$)|:(\s|$)/;
-const FLOW_PLAIN = /[^\s,[\]{}:#]+(?:\s+[^\s,[\]{}:#]+)*/y;
+const BLOCK = /^[|>](?:[+-][1-9]?|[1-9][+-]?)?$/;
+/** What the check reads, and nothing else: a plain value and a flow item start with VALUE_START, a key with KEY_START (or a quote). */
+const ALLOWED = /^[\x20-\x7E\n]*$/;
+const VALUE_START = /^[A-Za-z0-9_./$]/;
+const KEY_START = /^(?:[A-Za-z0-9_]|<<)/;
+const BAD_PLAIN = /:(\s|$)/;
+const ITEM = /\s*(?:('(?:[^']|'')*'|"(?:[^"\\]|\\.)*")|([A-Za-z0-9_./$](?:[^,[\]{}:#?!&*]*[^\s,[\]{}:#?!&*])?))\s*(?:,\s*|(?=\]))/y;
+const END = /\s*\]\s*(#.*)?$/y;
+const isEnd = (s: string, at: number): boolean => ((END.lastIndex = at), END.test(s));
 const QUOTED: Record<string, RegExp> = { "'": /'((?:[^']|'')*)'/y, '"': /"((?:[^"\\]|\\.)*)"/y };
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", "0": "\0", " ": " ", '"': '"', "/": "/", "\\": "\\" };
 const ESCAPE = /\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|(.))/gs;
@@ -31,7 +36,7 @@ const quoted = (s: string, from: number): [string, number] => {
 const mapOf = (entries: [string, Node][]): Map<string, Node> => {
   const map = new Map<string, Node>();
   for (const [k, v] of entries.filter(([k]) => k !== "<<")) {
-    if (map.has(k)) fail(`duplicate key ${k}`);
+    if (map.has(k)) fail(`duplicate key ${JSON.stringify(k)}`);
     map.set(k, v);
   }
   for (const [, v] of entries.filter(([k]) => k === "<<")) {
@@ -43,63 +48,14 @@ const mapOf = (entries: [string, Node][]): Map<string, Node> => {
   return map;
 };
 const aliasOf = (c: Ctx, name: string): Node => c.anchors.get(name) ?? fail(`unknown alias ${name}`);
-const skip = (cur: Cur): void => {
-  cur.i = cur.s.length - cur.s.slice(cur.i).trimStart().length;
-};
-const flowItems = (cur: Cur, close: string, item: () => void): void => {
-  cur.i++;
-  skip(cur);
-  while (cur.s[cur.i] !== close) {
-    item();
-    skip(cur);
-    if (cur.s[cur.i] === ",") cur.i++;
-    else if (cur.s[cur.i] !== close) fail("bad flow collection");
-    skip(cur);
-  }
-  cur.i++;
-};
-const flowSeq = (cur: Cur): Node[] => {
+const flowSeq = (s: string): Node[] => {
   const items: Node[] = [];
-  flowItems(cur, "]", () => items.push(flowNode(cur)));
-  return items;
-};
-const flowMap = (cur: Cur): Map<string, Node> => {
-  const entries: [string, Node][] = [];
-  flowItems(cur, "}", () => {
-    const key = flowNode(cur);
-    if (typeof key !== "string") return fail("a flow key that is not a scalar");
-    skip(cur);
-    const colon = cur.s[cur.i] === ":";
-    cur.i += colon ? 1 : 0;
-    entries.push([key, colon ? flowNode(cur) : ""]);
-  });
-  return mapOf(entries);
-};
-const flowNode = (cur: Cur): Node => {
-  skip(cur);
-  switch (cur.s[cur.i]) {
-    case "[":
-      return flowSeq(cur);
-    case "{":
-      return flowMap(cur);
-    case '"':
-    case "'": {
-      const [v, next] = quoted(cur.s, cur.i);
-      cur.i = next;
-      return v;
-    }
-    case "*": {
-      const name = /^\*([^\s,[\]{}]+)/.exec(cur.s.slice(cur.i)) ?? fail("bad alias");
-      cur.i += name[0].length;
-      return aliasOf(cur.c, name[1] as string);
-    }
-    default: {
-      FLOW_PLAIN.lastIndex = cur.i;
-      const m = FLOW_PLAIN.exec(cur.s);
-      cur.i += m?.[0].length ?? 0;
-      return m?.[0] ?? "";
-    }
+  for (let at = 1; !isEnd(s, at); at = ITEM.lastIndex) {
+    ITEM.lastIndex = at;
+    const m = ITEM.exec(s) ?? fail("a flow sequence item that is not read");
+    items.push(m[1] === undefined ? (m[2] as string) : quoted(m[1], 0)[0]);
   }
+  return items;
 };
 const peek = (c: Ctx): Row | undefined => {
   let row = c.rows[c.at];
@@ -108,23 +64,25 @@ const peek = (c: Ctx): Row | undefined => {
   return row;
 };
 const splitKey = (text: string): [string, string] | undefined => {
-  if (isDash(text) || /^[[{]/.test(text)) return undefined;
-  if (/^[?&*!]/.test(text)) return /:(\s|$)/.test(text) ? fail("a key form that is not read") : undefined;
   if (/^["']/.test(text)) {
     const [key, next] = quoted(text, 0);
     const m = /^\s*:(?:\s+(.*))?$/.exec(text.slice(next));
     return m ? [key, m[1] ?? ""] : undefined;
   }
-  const m = /^(.+?)(?::\s+|:$)(.*)$/.exec(text);
+  const m = KEY_START.test(text) ? /^(.+?)(?::\s+|:$)(.*)$/.exec(text) : null;
   return m && !/(^|\s)#/.test(m[1] as string) ? [(m[1] as string).trimEnd(), m[2] as string] : undefined;
 };
+const misplaced = (r: Row, first: number, blank: number): boolean => (r.text !== "" && r.indent < first) || (first >= 0 && blank > first);
 const blockScalar = (c: Ctx, owner: number): string => {
-  const lines: string[] = [];
+  let first = -1;
+  let blank = 0;
   for (let r = c.rows[c.at]; r !== undefined && (r.text === "" || r.indent > owner); r = c.rows[c.at]) {
-    lines.push(r.text);
+    if (r.text === "") blank = first < 0 ? Math.max(blank, r.indent) : blank;
+    else if (first < 0) first = r.indent;
+    if (misplaced(r, first, blank)) fail("a block scalar body shallower than its first line, or a blank line deeper than it");
     c.at++;
   }
-  return lines.join("\n");
+  return "";
 };
 const nested = (c: Ctx, owner: number, dashFloor: number): Node => {
   const r = peek(c);
@@ -136,12 +94,13 @@ const bare = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => {
   const alias = /^\*(\S+)$/.exec(text);
   if (alias) return aliasOf(c, alias[1] as string);
   if (BLOCK.test(text)) return blockScalar(c, owner);
-  if (/^[[{"']/.test(rest)) {
-    const cur: Cur = { s: rest, i: 0, c };
-    const node = flowNode(cur);
-    return COMMENT.test(rest.slice(cur.i)) ? node : fail("text after a flow or quoted value");
+  if (/^\{\s*\}\s*(#.*)?$/.test(rest)) return new Map();
+  if (rest.startsWith("[")) return flowSeq(rest);
+  if (/^["']/.test(rest)) {
+    const [v, next] = quoted(rest, 0);
+    return COMMENT.test(rest.slice(next)) ? v : fail("text after a quoted value");
   }
-  return BAD_PLAIN.test(text) ? fail(`a plain scalar that is not read: ${text}`) : text;
+  return BAD_PLAIN.test(text) || !VALUE_START.test(text) ? fail(`a plain scalar that is not read: ${text}`) : text;
 };
 const valueOf = (c: Ctx, rest: string, owner: number, dashFloor: number): Node => {
   const trimmed = rest.trim();
@@ -184,10 +143,13 @@ const block = (c: Ctx, owner: number): Node => {
 };
 
 export const parseYaml = (text: string): Node => {
-  const rows = text.split(/\r\n|\r|\n/).map((line) => {
-    const m = /^( *)(.*)$/.exec(line) as RegExpExecArray;
+  const lf = text.replaceAll("\r\n", "\n");
+  if (!ALLOWED.test(lf)) fail("a character other than printable ASCII, a line feed or a CRLF, which readers read in different ways");
+  const rows = lf.split("\n").map((line) => {
+    const m = /^( *)(.*)$/.exec(line) ?? fail("a line that is not read");
     return { indent: (m[1] as string).length, text: (m[2] as string).trimEnd() };
   });
+  if (rows.some((r) => r.indent === 0 && r.text === "...")) fail("a document end marker");
   const c: Ctx = { rows, at: 0, anchors: new Map() };
   if (peek(c)?.text === "---") c.at++;
   const node = peek(c) === undefined ? "" : block(c, -1);

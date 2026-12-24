@@ -8,6 +8,7 @@ import { named, recordOf, run } from "./support.ts";
 
 // Brief S0-2c-2a, items 1 and 8: the exit list of Stage 0 that `plan/` holds is of the form of the code, and the command is a row of the table.
 // The cases do not write how many items the list has: they read the items from the file.
+// The rows 1, 19 and 20 follow the brief ST-131, item 1: the rows 1 and 19 are in the list, and the row 20 is not.
 
 const PATH = "plan/stage-exit.json";
 const TEXT = readRoot(PATH);
@@ -37,8 +38,16 @@ describe("the exit list of Stage 0 in plan/", () => {
     expect(named(r.out).findings).toEqual([`exit-missing 0/${id}`]);
   });
 
-  it.each(["1", "8", "19"])("has no item %s: the rows 1, 8 and 19 of the source table are not in the list", (id) => {
-    expect(IDS).not.toContain(id);
+  it("has no item 8: the row 8 of the source table is not in the list", () => {
+    expect(IDS).not.toContain("8");
+  });
+
+  it.each(["1", "19"])("has the item %s: the row of the source table is in the list (its sentence is read in the review)", (id) => {
+    expect(IDS).toContain(id);
+  });
+
+  it("has no item 20: the guard of the product is the work of the cutover, not of Stage 0", () => {
+    expect(IDS).not.toContain("20");
   });
 
   it("has no control character in a stage name or an item name (a name is printed on one line)", () => {

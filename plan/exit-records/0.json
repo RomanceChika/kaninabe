@@ -1,0 +1,82 @@
+{
+  "stage": "0",
+  "commit": "e00f3dbdbbcab536db03283b5db292b39d4c2700",
+  "items": [
+    {
+      "id": "1",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 行 1(取り下げた unit と、切り替えの作業に回した unit を除く)。除いた unit: ST-24(取り下げ。Issue 207 comment 8022897718。PR 265 は merge せず閉じた)、S0-P・ST-127・ST-28b-1・ST-28b-2(切り替えの作業へ。comment 8024653873)。行 20(product の側の guard)は一覧から外した(comment 8024698192。known gap docs/known-gaps/product-guard-absent.md)。計画の表の ST-24 の行はこの PR で消えた。Stage 1 へ送った unit: S0-1b-M(comment 8013901411)、ST-113(Issue 235 comment 8020227897 が merge を終わりの検査の後と決め、Issue 207 comment 8035861294 が行 1 から除くと決めた)。作らない unit: BR-1a・BR-1b・BR-1c(comment 8015730197)。通常の unit の PR(unit:PR 番号、dev の squash merge): S0-0:75, S0-1a:76, S0-1b-A:225, ST-94:226, ST-108:232, ST-107:239, S0-2d-1:240, S0-2d-2:304, GT-1:242, ST-109b:248, S0-1b-B0:214, S0-4b1:218, S0-2c-1:224, S0-1b-B:260, S0-1b-C:249, ST-114:250, ST-111:257, S0-1b-D:281, ST-124:282, ST-112:288, ST-77:293, ST-86:292, S0-1b-E:267, S0-1b-F:261, S0-1b-G:310, S0-1b-L:274, S0-2a:77, ST-29:78, S0-2b1:80, S0-2b2:81, S0-2b3a:82, S0-2b3b:83, S0-2b4a:84, S0-2b4b:85, S0-2b4c:86, ST-26a:88, ST-26b:89, S0-2c-2b:301, S0-4a:268, ST-28a:269, S0-4b2:306, ST-27:79, ST-30:90, ST-31:91, ST-32:92, ST-33:93, ST-36:94, ST-37:95, ST-38:96, ST-39:97, ST-40:99, ST-42:101, ST-41:103, ST-43:105, ST-47:106, ST-44:107, ST-48:109, ST-49:111, ST-50:113, ST-51:115, ST-52:117, ST-54:119, ST-55:121, ST-56:123, ST-57:125, ST-59:130, ST-61:132, ST-65:136, ST-60:141, ST-63:142, ST-45:143, ST-68:144, ST-74:147, ST-75:149, ST-72:150, ST-70:152, ST-73:153, ST-79:155, ST-76:160, ST-62:161, ST-88:165, ST-85:172, ST-90:174, ST-92:177, ST-97:180, ST-93:181, ST-100:185, ST-96:186, ST-98:188, ST-95:194。S0-0 の PR 75 は、題名にも記録にも id が無く、PR 77 の本文が S0-0 の merge commit として名指すものである(読み)。Stage 0 のあいだに足した、計画の表に行の無い unit の PR(unit:PR 番号、dev の squash merge): ST-115:263, ST-109a:294, ST-125:300, ST-116:305(題名に id は無く、足した記録 records/ST-116.json と PR の本文で決めた), ST-118:309, ST-128:313, ST-130:317, ST-129:331, ST-122:332, ST-132:334。 分ける前の元の行は数えない(comment 8029560937): S0-2b=S0-2b1:80, S0-2b2:81, S0-2b3a:82, S0-2b3b:83, S0-2b4a:84, S0-2b4b:85, S0-2b4c:86, S0-2b-R1:283, S0-2b-R2:312(表に行の無い、あとから足した unit); ST-26=ST-26a:88, ST-26b:89; S0-2c=S0-2c-1:224, S0-2c-2a:262, S0-2c-2b:301; S0-2d=S0-2d-1:240, S0-2d-2:304, S0-2d-3 は作らない(comment 8029668467); ST-28=ST-28a:269、ST-28b-1 と ST-28b-2 は切り替えの作業へ(comment 8024653873)。host を名指す行は数えず、仕事の PR と残りの行き先を書く: ST-22=S0-2a の PR 77(contract-legal・contract-illegal の fixture、残り無し); ST-17=S0-1b-A(PR 225)・S0-1b-E(PR 267)・S0-1b-G(PR 310)が済み、残り(check-workflows に設計の記録が求める残りと、名前の似た 2 つの検査をまとめること)は Stage 1 の早い時期の unit へ送る(comment 8029668467)。必須の job の skip の部分は PR 331(ST-129)が先に持った; ST-15=gate stage:PR 301、stage-exit の一覧の検査:PR 262、日付の表:PR 224、gate carry:PR 242、残りの gate contract-window は Stage 1 の配線の unit へ(comment 8015730197)、gate authors と gate brief は作らない(comment 8015778506、8015730197); ST-16=metrics と履歴:PR 125、metrics wip:PR 240、metrics stop:PR 304、残り(implementer ごとの round、bypass の数、外の review の待ち時間、実 DB の CI の処理量、forecastLaterThan と pointsPer1000LinesFirst10ModulePrs の判定)は Stage 1 の metrics の forecast の unit 1 つへ(comment 8029668467); ST-23=brief-scope:PR 119、brief-form:PR 121、brief-run:PR 123、review-record:PR 80(brief-round は PR 113・305 も触れた)、外れた 2 つは「別の model・別の service の reviewer」(owner の 2026-12-18 の決定、PR 177 と comment 8027259747、PR 317)と「unit ごとの Issue を表から作って閉じる」(ST-24 の取り下げ、comment 8022897718)。元の行と host の行は、表の行が未決のままであり、持ち主の unit は Stage 1 の最初の並びの「merge された行の値を記録から導く」unit である(Issue 207 comment 8023945264、docs/known-gaps/work-units-stage-0-rows.md の 2 番)。S0-3 は行 18 の evidence を指す。どれにも入らない行、行き先の無い残り、言い切っていない残りは無かった。"
+    },
+    {
+      "id": "2",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 `npm run arch -- check` green、`npm run v3:typecheck` ok(tsc -b)、`npm run v3:arch` ok、`npm run v3:test` 6967 件 passed・0 failed。arch check の plant は tools/arch/src/__tests__/check.test.ts にあり、各 check が自分の plant で red になりその名を挙げる。さらに、実際の木の写しに check ごとの違反を 1 つずつ当てた手の実行(行 17)で 22 本が全部その名で赤になった。一覧の文の数の直しは Issue 207 comment 8044695649 の裁定による。名前の突き合わせ: arch/v3/module-tree.json の module 22 本の dir を、root tsconfig.json の references 23 本と比べた(jq で dir を取り sort して comm)。差は `tools` の 1 本だけ(module ではない、tools の project)で、module 22 本の全部が references にあり、各 dir に tsconfig.json がある(欠け 0)。`tsc -b --dry --verbose` が通る project は 23。plant: arch check の 22 本を、実際の木の写しに 1 つずつ当てて全部その名で赤になった(行 17 の一覧)。check ごとに plant が 1 つ以上ある。"
+    },
+    {
+      "id": "3",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 `npm run v3:lint` ok。limits は tools/lint-limits.table.ts の境界の対を limits.test.ts が見て、v3-lint-step.test.mjs が木に違反を植えて赤にする。carry の記録 carry-run.json は commit 済み。弱い点: carry-run.json の中身を読む test は無い(存在だけ)。"
+    },
+    {
+      "id": "4",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 `arch stoppers`: 156 行のうち 48 が検査名つき、108 が pair 未確認(unsure。docs/known-gaps/stoppers-pairs-unread.md)。`arch work-units` green(size の規則を含む)。`arch check-workflows` は 3 file で 0 finding(PR 267 の check)。3 つとも plant に赤と静かの対がある。読み合わせ(comment 8047954355 の裁定の形): 読んだのは実装の agent で、機械の検査ではない(`arch stoppers` が裁定の文書の文を読まないことは known gap docs/known-gaps/stoppers-pairs-unread.md)。読んだ文書は、リポジトリの外の設計文書 rulings-v3.md・rulings-sorting.md・stoppers.md。読んだ id は R75, R76, R77, R78, R79, R80, R81, R82, R84 の 9 つ。id ごとの結果(合う、の基準: id が 3 か所(stoppers.md、stoppers.json、rule-ids.json)にあり、stoppers.json で in-force で、rulings-sorting.md で取り下げ・置き換えでない。検査の名の組は判定していない。合わない id は 0。R79 の検査の名は stoppers.md の行 141 では `gate authors`、stoppers.json では `gate review-record` で、この違いは comment 8027259747 の裁定による): R75・R80 は stoppers.md の行 140、R76・R79 は行 141、R77 は行 142、R78 は行 143、R81・R84 は行 144、R82 は行 145 にあり、9 つとも `arch/v3/stoppers.json` と `arch/v3/rule-ids.json` に 1 行ずつあり、rulings-sorting.md で取り下げ・置き換えではない。R81 の訂正は rulings-v3.md の R84(R81 を 2 つの層で読む)で、stoppers.md の行 144 が、R81 の項目のうち型つきの行の登録(compile fixture)について、同じ 2 つの層(Stage 0 の fixture と Stage 1 の実物)で載せる(R81 のほかの項目は行 144 には無い)。stoppers.json で pair 未確認(unsure)なのは、9 つのうち R77・R81・R84 の 3 つ。弱い点: stoppers は rule-ids.json などの JSON を測り、rulings-*.md と stoppers.md の文は読まない。R81 の訂正を個別に見る test は無い。"
+    },
+    {
+      "id": "5",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 tools/__tests__/checks-table.test.ts が実際の表で、全 row が赤と静かの plant か fixture を持つこと、欠けると赤になることを見る。v3:test の中で green。"
+    },
+    {
+      "id": "6",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 gate freeze と gate pr-scope: fixture の赤と静かの対(freeze.test、pr-scope.test、riders.test、main-fixtures.test)が v3:test で green。ST-22: tools/gate/fixtures の contract-legal は通り、contract-illegal は path を挙げて赤。rider fixture も赤と静かの対がある。"
+    },
+    {
+      "id": "7",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 gate results: 7 つの provenance fixture が赤、完全な 1 組が通る。review-record は 4 つの役の別々の宣言と active な cast を赤と静かの対で見る(同じ model は赤にしない。書き手と別の session で読むことは、機械では見ず、決まりと review で守る。comment 8027259747)。basis(basis と tip)は赤と静かの対。contract-minimal は toy project で赤。arch/v3/stoppers.json の R79 は、実在する gate review-record を名指すように直した。"
+    },
+    {
+      "id": "9",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 plan/dates.json は gate dates で valid。「他の場所に書いた日付」の plant は赤。gate stage と metrics stop が表を読むことは test で示される(v3:test)。夜の実行が gate stage と metrics stop を呼ぶ配線は無く、known gap docs/known-gaps/stage0-nightly-wiring.md に書いた(Stage 1 の最初の unit の前の小さな直しの束で入れる。comment 8027259747)。"
+    },
+    {
+      "id": "10",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 tools/metrics: 記録した set の手計算の数値の再現、metrics wip の fixture(49 h・13 h idle・件数超過が赤、47 h・11 h が静か)、metrics stop の fixture が赤、がいずれも v3:test で green。弱い点: 「記録した set」は test の中で組んだものである。"
+    },
+    {
+      "id": "11",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 登録の fixture は型検査を通って実行でき、型の control は全部その code で失敗する。cast の plant は test(AST で cast を数える)で赤。lint の規則(S0-1b-L、PR 274)は dev にあるが、plant を lint に戻す S0-1b-M は Stage 1 へ送った(comment 8013901411、8002128672)。本の節 3・20・21.1 の ts の block と fixture の api.ts を、tools/fixtures/src/registration/__tests__/registration.ts の bookCompared が比べ、食い違いは 0。比べるのは 14 の名前(TupleOnly, SliceProviders, defineCheck, defineEmitter, defineHandPoint, defineSlice, Check, EmitterRow, HandPointRow, SliceRow, RegisteredCheck, RegisteredEmitter, RegisteredHandPoint, ProvidedSlice)で、型の別名と関数は空白を畳んだ型の文、interface は欄 needs・key・queries・run・emit・points・compute・restrict の文。この 8 欄より外の interface の欄と、注釈と、14 の名前より外の宣言は比べていない。「等しい」は比べた範囲の言い方である。"
+    },
+    {
+      "id": "12",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 固定 runner の fixture: toy で green、planted の誤った resolution で赤、expected の値を変えるとその case だけ赤(v3:test の中)。"
+    },
+    {
+      "id": "13",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 tools/coverage: 欠けた case・空の list・無い file で赤、同じ list で静か(v3:test の中)。"
+    },
+    {
+      "id": "14",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 tools/dist-check(PR 306): fixture の pkg-ok が green、壊れた pkg-missing-target と pkg-resolves-into-tree が赤。routes の行は本の節 26 の route の行と等しく、突合の test がある。Stage 0 のうちに期限に達した本物の route は 1 行も無い(since 4 が 2 行。comment 8005909464)。"
+    },
+    {
+      "id": "15",
+      "evidence": "最後の測りの dev e00f3dbd の gate judge(行 15 の改めた文。comment 8031315365 と 8031504128)を、Stage 0 の unit の PR 102 本(PR 76〜334 のうち PR 75 を除く)に、base と head を merge の時点のものにして手で当てた(replay。fixing はしていない)。緑 63、赤 39。表に行の無い unit の記録(stopper)の PR を対象に入れた(13 本。うち ST-109a の PR 294 の kind は frozen-security-fix で、stopper は 12 本。comment 8031504128)。PR 75 は unit の id も記録も無く対象の外(題「Enter the v3 trees in the path classification list」)。PR 1〜73 は旧い版の作業で対象の外(表には残す)。赤 39 本の finding: (a) 後からできた決まり(決まりごとに、入った commit と当たった PR): record-count・record-malformed は 688d19e3(PR 80)で PR 76〜79; basis-round は 21b47a0a(PR 81)で PR 76〜80・82; brief-unreadable は 88ca93e2(PR 119)で PR 84〜86・88〜97・99・101・103・105〜107・117; brief-form-file・-head・-headings・-facts・-cast は 3a6e0fd7(PR 121)で PR 84〜86・88〜97・99・101・103・105〜107・117・119; brief-form-command は 68081746(PR 123)で PR 109・111・113・117・119・121; config-round は 1a0dcfe6(PR 142)で PR 85・86・89〜95・97・99・101・103・105〜107・109・111・113・117・119・121・125・132; design-hash-change は de91520b(PR 334)で PR 261・282。(b) 1 本ずつ読んだ理由: PR 80〜83 は記録の file を足していない(gate judge を pr-gate に配線した PR 85 より前で、当時の merge の条件は旧い review の検査だった); PR 84 は記録が brief の round だけで、作業の review は本文に旧い形で書かれ、本文がこの赤を予告している; PR 142 は config-round の規則を入れた PR 自身で、base に list も code も無かった; PR 300 の config-round は、replay が dev の先頭の list を読むので、PR 300 自身が list に足した行が効いたため(PR 300 の base の list で手で数え直すと、記録の config と過不足なく一致する。回し直してはいない)。merge の時点の決まりに反していた PR は 0 本(PR 80〜84 の旧い検査の結果そのものは読んでいない)。PR 71(対象外)の commit-identity は、規則が PR 93 で入り PR 71 の merge より後で、author と committer は noreply の形だった(今の bindings の値とは数字の接頭辞の有無だけが違う)。"
+    },
+    {
+      "id": "16",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 PR 331(ST-129、squash 917d894d)が dev に入ったあとの dev で、pr-gate が base から回す scripts/check-workflows.mjs を、必須の job の定義を壊す 2 種の差分(必須の job を skip にする差分、必須の check の名を別の workflow が名乗る差分)に手元の作業用の写しで当てた(push せず)。結果は 2 つとも exit 1 で、check の名前を挙げて赤。dev 自身は exit 0。step の所在: pr-gate.yml の step「The workflows of the head keep the required check names and the list of privileged workflows」(207 行目。command は 215 行目)。live の PR は出していない(comment 8027021215)。"
+    },
+    {
+      "id": "17",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 夜間の ci.yml の step「Every red fixture of the gate through the gate command line, on the real configuration」の script を、字を変えずに取り出し(ci.yml の、step の名前から `run: |` の次の行を、字下げ 10 字を除いて取り出す。取り出した script の sha256 の頭 16 字は b39531c3c054d543)、Node 24.24.0(.nvmrc は 24)で dev e00f3dbd の作業用の写しで回した: 「23 red fixtures, 0 failures」、exit 0。schedule の event での初回の実行は、記録の時点でまだ出ていない。直前の夜間の run(51460200888、head 7639801e)は、この step が入った PR 309 より前なので、この step を一度も走らせていない。ci.yml に手動の起動は無い。一覧の「(時計がまだ来ていなければ、手で始める)」の形として、最後の測りの dev の先頭でこの step の script を手で回すことを、Issue 207 comment 8044640586(行 17 と夜間の遅れの裁定。comment 8023311941 の「夜間に全部通っています」を直した文を含む)が行 17 を満たす形とした。schedule での実行(`if` の条件と runner の上)は手の実行では示せない。次に出た夜間の run を、ST-131 の thread が Issue 207 に run の番号と step の結果で 1 行足す。\narch check の red plant(22 本。取り直せる形: dev e00f3dbd の作業用の写し(commit しない)に、check ごとに入力を 1 つ変えて `node tools/arch/src/cli.ts check` を回す。変えない写しは exit 0。check の数 22 は `tools/checks.table.ts` の表の行の数と同じで、22 本の plant の名と 1 対 1 で合う)。どれも exit 1 で、その check の名で赤になった。入力の分類: 依存の向き(import-not-in-table, unit-name-not-in-table, unit-import-not-in-table, unit-ban, library-unit-import, tools-import-module, relative-escape, require-used)、工具の境界(tools-git-boundary, commands-impl, commands-table-missing, outside-table, tools-readme-drift, v3-script-direct)、木の置き場(dir-missing, dir-outside-table, unit-folder-missing, unit-index-missing, spec-missing)、生成物と設計の file の食い違い(generated-drift, book-table-drift, design-hash)。全部の plant を夜間に当てる仕組みは ST-119(Stage 1)。"
+    },
+    {
+      "id": "18",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 S0-3 の項目(comment 8029829072 の表)。ある: playbook add-module.md(PR 144)、review.md(PR 63)、gate-broken.md(PR 300)。台帳 docs/rules/process/common/playbook-ledger.md の 3 行(add-module・review・gate-broken、3 行とも exists)。brief の型 docs/rules/process/common/standards/brief-writing.md(PR 109。軽い形は PR 332)。development-flow.md の文: base の gate と PR の CI の分け(R72。35 行と 318 行。規則の id が文に付いていないので読み)、PR の class と大きさ(R78。463 行の「PR の class と大きさ」)、日付は plan/dates.json から読む(R80。17 行の「日付の出どころ」)。R79 はのちの決定で変わった(comment 8027259747)。除く 3 つ: contract-change(Stage 1 の最初の contract の PR の前)、frozen-security-fix(Stage 1 の最初の unit の前の小さな直しの束)、product-switch(切り替えの作業へ)。この 3 つは dev に無いことを確かめた(comment 8029753847、8029829072)。"
+    },
+    {
+      "id": "19",
+      "evidence": "`dev` の先頭 e00f3dbd(ST-122 の merge)で測った。木の測り(型・lint・test)は、この commit に、この PR の変更を重ねた木で回した。 brief は unit の直前に 1 本ずつ書く(R138)。この PR の unit ST-131 の brief は docs/handoffs/ST-131.md の 1 本で、Stage 1 の unit の skeleton の一式は作っていない。BR-1a・BR-1b・BR-1c は作らない(comment 8015730197)。"
+    },
+    {
+      "id": "21",
+      "evidence": "forecast file plan/forecasts/0.md を、この PR の差分で足した(2026-12-24 付、記録と同じ日)。この行は記録の commit ではなく、この PR の差分で成り立つ。points used と、module PR の 1,000 行あたりの points は測れなかったので「未測定」と書いた(Stage 0 に module PR は無い)。merge した PR 102 本(行 15 と同じ集合)の行数、unit ごとの round と brief の版、brief の依頼への外の reviewer の答えまでの時間(ST-131 の分だけ)は tools/metrics と API の数値から書いた。"
+    }
+  ]
+}

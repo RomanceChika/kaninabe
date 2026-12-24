@@ -482,7 +482,6 @@
 {"id":"DS-7r","release":"3.0","stage":1,"kind":"module","place":"cli/registry","code":40,"tests":60,"carried":0,"docs":0,"deps":["AS-01","DS-7"],"sizeClass":"normal"},
 {"id":"LW-1","release":"3.0","stage":5,"kind":"module","place":"lint-config","code":150,"tests":260,"carried":0,"docs":0,"deps":[],"sizeClass":"normal"},
 {"id":"HB-3q","release":"3.0","stage":5,"kind":"module","place":"emit/docs","code":880,"tests":630,"carried":0,"docs":0,"deps":["HB-3"],"sizeClass":"normal"},
-{"id":"ST-24","release":"3.0","stage":0,"kind":"stopper","place":"tools/tickets","code":200,"tests":300,"carried":0,"docs":0,"deps":["S0-1a","S0-1b-A"],"sizeClass":"normal"},
 {"id":"ST-30","release":"3.0","stage":0,"kind":"stopper","place":"root","code":4,"tests":10,"carried":0,"docs":0,"deps":[],"sizeClass":"normal"},
 {"id":"ST-31","release":"3.0","stage":0,"kind":"stopper","place":"root","code":99,"tests":1051,"carried":0,"docs":117,"deps":[],"sizeClass":"normal"},
 {"id":"ST-32","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":57,"tests":342,"carried":0,"docs":33,"deps":[],"sizeClass":"normal"},

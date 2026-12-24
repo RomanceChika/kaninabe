@@ -239,3 +239,13 @@ describe("something that is not an Error is thrown", () => {
     expect(report).toMatchObject({ code: 2, out: "", err: "dist-check: not an Error\n", started: [] });
   });
 });
+
+describe("a route that was not started is not served", () => {
+  it("is red, with the reason of the Io, for a route that is due, and is not a finding for a route that is not yet due", () => {
+    const report = check({ outcome: () => ({ kind: "not-started", why: "its bin x is not a file of the tree" }) });
+    expect(report.out).toBe(
+      "dist-check: route verify (target cli, since 1) is not served at stage 1: its bin x is not a file of the tree\ndist-check: route generate (target cli, since 1) is not served at stage 1: its bin x is not a file of the tree\ndist-check: 2 finding(s)\n",
+    );
+    expect(report.code).toBe(1);
+  });
+});

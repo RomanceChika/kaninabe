@@ -369,6 +369,64 @@ describe("a route that does not end", () => {
   });
 });
 
+describe("a bin that is not a file inside the copy is not started, and the route is not served", () => {
+  /** A tree with a `package.json` whose bin is `bin`, and an `outside/secret.mjs` that writes `outside/marker` when it is run. */
+  const withBin = (bin: string, make: (tree: string, outside: string) => void = () => undefined): { tree: string; marker: string } => {
+    const { tree, outside } = treeWith("process.exit(0);\n");
+    const marker = path.join(outside, "marker");
+    writeFileSync(path.join(outside, "secret.mjs"), `import fs from "node:fs";fs.writeFileSync(${JSON.stringify(marker)},"ran");\n`);
+    mkdirSync(path.join(tree, "compiler/cli"), { recursive: true });
+    writeFileSync(path.join(tree, "package.json"), JSON.stringify({ bin: { kaninabe: bin } }));
+    make(tree, outside);
+    return { tree, marker };
+  };
+
+  /** Runs `body` with TMPDIR set to the folder that holds the tree, so the copy is `<that folder>/dist-check-XXXX/tree` and `../../outside/secret.mjs` from it is the file `outside/secret.mjs` that exists. */
+  const copiesNextTo = (tree: string, body: () => void): void => {
+    const saved = process.env["TMPDIR"];
+    process.env["TMPDIR"] = path.dirname(tree);
+    try {
+      body();
+    } finally {
+      if (saved === undefined) delete process.env["TMPDIR"];
+      else process.env["TMPDIR"] = saved;
+    }
+  };
+
+  it.each([
+    ["a relative path that leaves the copy (to a file that exists)", "../../outside/secret.mjs", () => undefined],
+    ["an absolute path (of a file that exists)", "<outside>", () => undefined],
+    ["a folder of the copy", "bin", () => undefined],
+    ["a file that is not in the copy", "bin/none.mjs", () => undefined],
+    ["a link to a folder of the copy", "alias", (tree: string) => symlinkSync("bin", path.join(tree, "alias"))],
+  ])("does not start the route, and says that it is not served, for a bin that is %s", (_name, bin, make) => {
+    const { tree, marker } = withBin("", make);
+    const given = bin === "<outside>" ? path.join(path.dirname(tree), "outside/secret.mjs") : bin;
+    copiesNextTo(tree, () => expect(runRoute(tree, given, "verify", 30)).toEqual({ kind: "not-started", why: `its bin ${given} is not a file of the tree` }));
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("serves the route for a bin that is a link to a file of the copy (control)", () => {
+    const { tree } = withBin("alias.mjs", (t) => symlinkSync("bin/route.mjs", path.join(t, "alias.mjs")));
+    expect(runRoute(tree, "alias.mjs", "verify", 30)).toEqual({ kind: "done", code: 0, stderr: "" });
+  });
+
+  it.each(["../../outside/secret.mjs", "bin/none.mjs"])("makes the program exit 1 and name the bin %s for each route that is due, and starts no route", (bin) => {
+    const { tree, marker } = withBin(bin);
+    let out = "";
+    let err = "";
+    let code = -1;
+    copiesNextTo(tree, () => {
+      code = main(argsOf(tree), { ...nodeIo(), out: (t) => void (out += t), err: (t) => void (err += t) });
+    });
+    expect({ code, err }).toEqual({ code: 1, err: "" });
+    expect(out).toBe(
+      `dist-check: route verify (target cli, since 1) is not served at stage 1: its bin ${bin} is not a file of the tree\ndist-check: route generate (target cli, since 1) is not served at stage 1: its bin ${bin} is not a file of the tree\ndist-check: 2 finding(s)\n`,
+    );
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
 describe("the real Io", () => {
   it("reads a file from disk, throws for a file that is not there, runs a route and writes to the two streams", () => {
     const io = nodeIo();

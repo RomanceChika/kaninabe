@@ -32,6 +32,7 @@ export const checkRows = [
   { id: "tools-readme-drift", summary: "`tools/README.md` differs from what `arch sync` writes from the tables of the tools", red: "readme-row-edited", silent: "tools-notes-added" },
   { id: "outside-table", summary: "a tool of `scripts/`, `.githooks/`, `bin/` or the root scripts without a row of `tools/outside.table.ts` (or a row without its tool, or a `wraps` that is no program), over all tracked paths", red: "script-without-row", silent: "script-list-added" },
   { id: "commands-table-missing", summary: "a directory of `tools/` with `src/cli.ts` and no `src/commands.table.ts`", red: "table-removed", silent: "table-edited" },
+  { id: "design-hash", summary: "a line of `arch/v3/design-files.sha256` whose hash is not the sha256 of its file, that is not `<64 hex digits>  <file name>`, that names a path (`/` or `..`) or a file that is not tracked, a file named twice, or a file whose text holds U+FFFD", red: "design-hash-stale", silent: "design-hash-current" },
 ] as const;
 
 export type CheckId = (typeof checkRows)[number]["id"];

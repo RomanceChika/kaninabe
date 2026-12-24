@@ -4,6 +4,7 @@ import type { PathTable } from "../../shared/src/path-class.ts";
 import { printModuleTable } from "../../shared/src/print-table.ts";
 import { architectureSchema } from "../../shared/src/schemas.ts";
 import type { Architecture } from "../../shared/src/schemas.ts";
+import { designHashFindings } from "./design-hash.ts";
 import { importFindings } from "./edges.ts";
 import type { Context } from "./edges.ts";
 import { finding } from "./finding.ts";
@@ -92,6 +93,7 @@ export const check = (files: Snapshot, paths: readonly string[]): Finding[] => {
     ...bookDrift(files, architecture),
     ...scriptDirect(files),
     ...toolFindings(files, paths, tables),
+    ...designHashFindings(files, paths),
   ];
   return found.sort((a, b) => a.path.localeCompare(b.path) || a.check.localeCompare(b.check));
 };

@@ -279,6 +279,26 @@
     "tools/dist-check/src/__tests__/pkg-ok/tree/package.json",
     "tools/dist-check/src/__tests__/pkg-resolves-into-tree/tree/package.json"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "82e277e2acad436e7ad0d689de74b781d0ab4709",
+   "config": [
+    "arch/v3/interfaces.md",
+    "tools/dist-check/src/__tests__/pkg-missing-target/tree/package.json",
+    "tools/dist-check/src/__tests__/pkg-ok/tree/package.json",
+    "tools/dist-check/src/__tests__/pkg-resolves-into-tree/tree/package.json"
+   ],
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/306#issuecomment-8028118495"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "82e277e2acad436e7ad0d689de74b781d0ab4709",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/306#issuecomment-8028120325"
   }
  ]
 }

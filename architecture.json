@@ -660,6 +660,7 @@
         "scripts/required-contexts.tsv",
         "scripts/privileged-workflows.tsv",
         "docs/known-gaps.md",
+        "docs/known-gaps/*.md",
         "docs/intake/**",
         ".claude/skills/**"
       ],

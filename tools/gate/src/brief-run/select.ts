@@ -1,4 +1,5 @@
 import { readBrief } from "../brief-form.ts";
+import { isLightBrief } from "../brief-light.ts";
 import { NAME } from "./arguments.ts";
 import type { RunOptions } from "./arguments.ts";
 
@@ -6,6 +7,7 @@ export const select = (text: string, { item, when, only, variables }: RunOptions
   const entries = readBrief(text, (rule, line) => {
     throw new Error(`brief-form-${rule} line ${line}`);
   });
+  if (isLightBrief(text)) throw new Error("a brief of the light form has no command to run");
   const selected = entries.filter((entry) =>
     (!item || String(entry.item) === item) &&
     (!only || String(entry.number) === only) &&

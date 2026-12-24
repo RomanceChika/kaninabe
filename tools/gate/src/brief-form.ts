@@ -1,23 +1,13 @@
 import { readFileSync } from "node:fs";
 import { readDates } from "../../shared/src/dates.ts";
+import { expectedHeadings, formOfHeadings, headingLines, isNeeds, tableError } from "./brief-light.ts";
+import type { Form } from "./brief-light.ts";
 import { briefLines } from "./brief-text.ts";
 import type { BriefLine } from "./brief-text.ts";
 import { finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import { castSchema, KINDS } from "./input.ts";
 import type { ScopeInput } from "./input.ts";
-
-/** The old form has all twelve items. The new form keeps their numbers, has nine of them and may have Facts (brief-writing.md, "形"). */
-const OLD = [
-  "Goal", "Base", "Read", "Scope", "Commits", "Procedure", "Facts", "Done when",
-  "Review points", "Left to the implementer", "Not in this unit", "Stops",
-].map((title, i) => `## ${i + 1}. ${title}`);
-const OLD_ONLY = new Set(["## 5. Commits", "## 9. Review points"]);
-const FACTS = "## 7. Facts";
-
-/** An old-only heading decides the old form. Otherwise the new form applies, with Facts only when the brief has its heading. */
-const expectedHeadings = (found: readonly string[]): string[] =>
-  found.some((text) => OLD_ONLY.has(text)) ? OLD : OLD.filter((text) => !OLD_ONLY.has(text) && (text !== FACTS || found.includes(FACTS)));
 
 type Lines = readonly BriefLine[];
 type Report = (rule: string, line: number) => void;
@@ -55,14 +45,15 @@ const castOf = (lines: Lines): CastLine => {
   return { cast, name, count: casts.length, valid: cast === undefined || (cast.text.startsWith("Cast: ") && castSchema.safeParse(name).success) };
 };
 
-/** Each line of the head reduced to the key it plays (title, Version, Cast, Started, Kind), or to an empty text when it plays none. */
-const headKeys = (lines: Lines, title: string, { cast, valid }: CastLine, { kind, value }: KindLine): BriefLine[] =>
+/** Each line of the head reduced to the key it plays (title, Version, Cast, Started, Kind, Needs), or to an empty text when it plays none. */
+const headKeys = (lines: Lines, title: RegExp, { cast, valid }: CastLine, { kind, value }: KindLine, form: Form): BriefLine[] =>
   lines.map((line) => {
     const { text } = line;
-    if (text.startsWith(title) && text.length > title.length) return { ...line, text: "title" };
+    if (title.test(text)) return { ...line, text: "title" };
     if (/^Version [0-9]+\.$/.test(text)) return { ...line, text: "Version" };
     if (line === cast && valid) return { ...line, text: "Cast" };
     if (/^Started: [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z$/.test(text)) return { ...line, text: "Started" };
+    if (form === "light" && isNeeds(text)) return { ...line, text: "Needs" };
     return { ...line, text: line === kind && value ? "Kind" : "" };
   });
 
@@ -81,12 +72,18 @@ const castMismatch = ({ cast, name, count, valid }: CastLine, input: ScopeInput)
 const kindMismatch = ({ kind, value, only }: KindLine, input: ScopeInput): number | undefined =>
   kind && only && value && value !== input.kind ? kind.number : undefined;
 
-const headOf = (lines: Lines, input: ScopeInput, report: Report): void => {
+/** The title of the unit of the input; without an input, which names no unit, the title of any unit. */
+const titleOf = (input?: ScopeInput): RegExp =>
+  new RegExp(`^# Brief ${input ? String(input.unit).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "[A-Za-z0-9-]+"}: .`);
+
+/** The form of the head, and with a scope input the comparison of its Kind and Cast with the input. */
+const headOf = (lines: Lines, form: Form, report: Report, input?: ScopeInput): void => {
   const castLine = castOf(lines);
   const kindLine = kindOf(lines);
-  const expected = ["title", "Version", ...(castLine.cast ? ["Cast"] : []), "Started", "Kind"];
-  const error = orderError(headKeys(lines, `# Brief ${input.unit}: `, castLine, kindLine), expected, 1);
+  const expected = ["title", "Version", ...(castLine.cast ? ["Cast"] : []), "Started", "Kind", ...(form === "light" ? ["Needs"] : [])];
+  const error = orderError(headKeys(lines, titleOf(input), castLine, kindLine, form), expected, 1);
   if (error !== undefined) report("head", error);
+  if (!input) return;
   const kind = kindMismatch(kindLine, input);
   if (kind !== undefined) report("kind", kind);
   const cast = castMismatch(castLine, input);
@@ -226,40 +223,56 @@ const formOf = (lines: Lines, item: Item, n: number, report: Report, table?: Rea
 
 type Heading = BriefLine & { readonly index: number };
 
-/** Reads each item that follows a heading: the entries of items 7 and 8, and the form of the others when there is a scope input. */
-const readItems = (lines: Lines, headings: readonly Heading[], report: Report, input?: ScopeInput, table?: ReadTable): BriefEntry[] => {
-  const entries: BriefEntry[] = [];
-  for (const [index, line] of headings.entries()) {
-    const n = Number(line.text.slice(3, line.text.indexOf("."))); // the heading is one of the accepted headings here
-    const item = { heading: line.number, body: lines.slice(line.index + 1, headings[index + 1]?.index) };
-    if (n === 7 || n === 8) {
-      for (const entry of readEntries(item, n, report)) entries.push(entry);
-    } else if (input && n !== 4) {
-      formOf(lines, item, n, report, table);
-    }
+interface Reading {
+  readonly lines: Lines;
+  readonly form: Form;
+  readonly report: Report;
+  readonly input: ScopeInput | undefined;
+  readonly table: ReadTable | undefined;
+}
+
+/**
+ * Reads the item `n`: the entries of items 7 and 8, and the form of the others when there is a scope input.
+ * The light form has a table as its item 8 and no entry, and the form of its other items is read with or without a scope input.
+ */
+const readItem = ({ lines, form, report, input, table }: Reading, item: Item, n: number): BriefEntry[] => {
+  if (form === "light" && n === 8) {
+    const at = tableError(item.body, item.heading);
+    if (at !== undefined) report("conditions", at);
+    return [];
   }
-  return entries;
+  if (n === 7 || n === 8) return readEntries(item, n, report);
+  if (n !== 4 && (input || form === "light")) formOf(lines, item, n, report, table);
+  return [];
 };
 
-/** Without a scope input only the rules needed to run a brief apply (1, 3, 6, 7, 9). */
+/** Reads each item that follows a heading. */
+const readItems = (reading: Reading, headings: readonly Heading[]): BriefEntry[] =>
+  headings.flatMap((line, index) => {
+    const n = Number(line.text.slice(3, line.text.indexOf("."))); // the heading is one of the accepted headings here
+    return readItem(reading, { heading: line.number, body: reading.lines.slice(line.index + 1, headings[index + 1]?.index) }, n);
+  });
+
+/** Without a scope input only the rules needed to run a brief apply (1, 3, 6, 7, 9), and all the rules of the form of a light brief. */
 export const readBrief = (text: string, report: Report, input?: ScopeInput, table?: ReadTable): BriefEntry[] => {
   const lines = briefLines(text);
   if (typeof lines === "number") {
     report("file", lines);
     return [];
   }
-  const headings = lines.flatMap((line, index) =>
-    line.text === "##" || line.text.startsWith("## ") ? [{ ...line, index }] : []);
-  if (input) headOf(lines.slice(0, headings[0]?.index), input, report);
-  const error = orderError(headings, expectedHeadings(headings.map((h) => h.text)), 1);
+  const headings = headingLines(lines);
+  const texts = headings.map((h) => h.text);
+  const form = formOfHeadings(texts);
+  if (input || form === "light") headOf(lines.slice(0, headings[0]?.index), form, report, input);
+  const error = orderError(headings, expectedHeadings(texts), 1);
   if (error !== undefined) {
     report("headings", error);
     return [];
   }
-  return readItems(lines, headings, report, input, table);
+  return readItems({ lines, form, report, input, table }, headings);
 };
 
-/** brief-writing.md rules 1 to 7, 9 and 10. Item 4 belongs to brief-scope. `table` is for tests; the gate reads `plan/dates.json` itself. */
+/** brief-writing.md rules 1 to 7, 9 and 10, and the light form. Item 4 belongs to brief-scope. `table` is for tests; the gate reads `plan/dates.json` itself. */
 export const briefForm = (input: ScopeInput, table?: ReadTable): Finding[] => {
   if (input.unit === undefined || input.briefScope === undefined) return [];
   const path = `docs/handoffs/${input.unit}.md`;

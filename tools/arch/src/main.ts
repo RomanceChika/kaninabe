@@ -10,6 +10,7 @@ import { readme } from "./readme.ts";
 import { sync } from "./sync.ts";
 import { tables } from "./tables.ts";
 import { judgeWorkUnits, workUnitsSchema } from "./work-units.ts";
+import { judgeWorkflows } from "./workflows.ts";
 
 /** Everything `arch` does to the outside world; the tests pass a fake. */
 export interface Io {
@@ -123,12 +124,21 @@ const runWorkUnits = (io: Io): number => {
   return findings.length === 0 ? 0 : 1;
 };
 
+/** `arch check-workflows`: a line per tracked workflow file that has the key `continue-on-error` in a job or a step, or that is not read to the end. Exit 2 when no workflow file is tracked. */
+const runCheckWorkflows = (io: Io): number => {
+  const { files, findings } = judgeWorkflows(io.tracked(), (path) => io.read(path));
+  for (const f of findings) io.out(`${f.rule} ${f.path}: ${f.message}`);
+  io.out(`arch check-workflows: ${findings.length} finding(s) in ${files} file(s)`);
+  return files === 0 ? 2 : Number(findings.length > 0);
+};
+
 /** One handler per row of `commands`: the table and this object cannot differ. */
 const handlersOf = (io: Io): Handlers<typeof commands> => ({
   check: () => runCheck(io),
   sync: () => runSync(io),
   frozen: (paths) => runFrozen(io, paths),
   "work-units": () => runWorkUnits(io),
+  "check-workflows": () => runCheckWorkflows(io),
 });
 
 /** The exit code of `arch <command>`: 0 green, 1 findings, 2 could not run. */

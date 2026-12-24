@@ -86,11 +86,39 @@ describe("brief-form reads the light form (ST-122)", () => {
     ["no Goal", edit("## 1. Goal\n\n- a\n\n", "")],
     ["no Stops", edit("## 12. Stops\n\n- none\n", "")],
     ["a heading of no form", light + "\n## 13. Extra\n\n- a\n"],
-    ["the heading of item 2", edit("## 4. Scope", "## 2. Base\n\n- needs: none\n\n## 4. Scope")],
-    ["the heading of item 6", edit("## 8. Done when", "## 6. Procedure\n\n- a\n\n## 8. Done when")],
     ["a second Goal", light + "\n## 1. Goal\n\n- a\n"],
     ["the items out of order", edit("## 1. Goal\n\n- a\n\n", "") + "\n## 1. Goal\n\n- a\n"],
   ])("rejects %s as a headings finding", (_name, value) => expect(rules(value)).toEqual(found("headings")));
+
+  // A heading that only the new form has makes the brief a new form one, so its line Needs is a second finding.
+  it.each([
+    ["2. Base", "## 4. Scope"],
+    ["3. Read", "## 4. Scope"],
+    ["6. Procedure", "## 8. Done when"],
+    ["7. Facts", "## 8. Done when"],
+    ["10. Left to the implementer", "## 12. Stops"],
+    ["11. Not in this unit", "## 12. Stops"],
+  ])("rejects the heading of item %s as a head and a headings finding", (heading, next) =>
+    expect(rules(edit(next, `## ${heading}\n\n- none\n\n${next}`)).sort()).toEqual([...found("head"), ...found("headings")]));
+
+  // With one broken place the finding names its line; a missing line of an item names the heading of the item,
+  // and a missing line of the head or a missing heading names line 1 (brief-writing.md, "brief の形は").
+  it.each([
+    ["head", "a value in prose", edit("Needs: none", "Needs: the gate unit."), 9],
+    ["head", "no line Needs", edit("Needs: none\n\n", ""), 1],
+    ["headings", "a heading of no form", light + "\n## 13. Extra\n\n- a\n", 35],
+    ["headings", "no Stops", edit("## 12. Stops\n\n- none\n", ""), 1],
+    ["body", "Goal in prose", edit("## 1. Goal\n\n- a", "## 1. Goal\n\na"), 13],
+    ["body", "an empty Goal", edit("## 1. Goal\n\n- a\n", "## 1. Goal\n"), 11],
+    ["body", "Stops in prose", edit("- none\n", "none\n"), 33],
+    ["conditions", "prose", edit(table, "a is b\n"), 27],
+    ["conditions", "a sentence after the table", edit(table, table + "and more\n"), 30],
+    ["conditions", "no line", edit(table, ""), 25],
+    ["conditions", "no row", edit(table, "| state | expected |\n|---|---|\n"), 25],
+  ])("names the line of a %s finding: %s", (rule, _name, value, line) => {
+    const out = briefForm(input({ kind: "stopper", unit: "ST-99", paths: [BRIEF], briefScope: { text: value, changes } }));
+    expect(out.map((f) => `${f.rule} ${f.message}`)).toEqual([`brief-form-${rule} line ${line}`]);
+  });
 
   it.each([
     ["Goal in prose", edit("## 1. Goal\n\n- a", "## 1. Goal\n\na")],

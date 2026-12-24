@@ -112,6 +112,12 @@
     "docs/rules/process/common/playbooks/review.md",
     "docs/rules/process/common/standards/push-and-merge.md"
    ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "4c3aff8c6122f3a47366569d52aa4d831c6929e9"
   }
  ]
 }

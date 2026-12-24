@@ -66,14 +66,20 @@ const GATE_FILES = [
 /** The raw sources of rules (ST-85): outside the hierarchy of `docs/rules`, never a norm. The prefix keeps the bare folder and `docs/intakex/` frozen, like the glob `docs/intake/**`. */
 const INTAKE = "docs/intake/";
 
+/** New known gaps, one file each (ST-77): a `.md` file directly in the folder; a nested path, another extension, the bare folder and `docs/known-gaps.md.bak` stay frozen. */
+const GAPS = "docs/known-gaps/";
+
 /** The skills may be reduced to pointers to the playbooks (ST-75); the prefix keeps the bare folder and `.claude/skillsx/` frozen, like the glob `.claude/skills/**`. */
 const SKILLS = ".claude/skills/";
+
+const isGapFile = (path: string): boolean => path.startsWith(GAPS) && path.endsWith(".md") && !path.slice(GAPS.length).includes("/");
 
 const isStopper = (path: string, table: PathTable): boolean =>
   under(path, "tools") ||
   under(path, ".github") ||
   path.startsWith(SKILLS) ||
   path.startsWith(INTAKE) ||
+  isGapFile(path) ||
   path === "architecture.json" ||
   table.allowRootFiles.includes(path) ||
   GATE_DIRS.some((dir) => under(path, dir)) ||

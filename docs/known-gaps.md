@@ -2,6 +2,8 @@
 
 kaninabe is at 0.x and not stable. The tree was carved from a larger private repository, so some things are missing or rough. Each item is meant to be closed by its own change.
 
+A new gap is not added below. It is one file, `docs/known-gaps/<slug>.md` (`<slug>` is lowercase letters, digits and `-`), whose first line is `# <title>`; two changes that each add a gap then touch different files. A gap is named by its path, and the change that closes it deletes its file; no index file is kept. The numbered items below stay as they are until a later change moves them.
+
 1. **The demo product has no implementation tree.** `product.md` points at `app/`, but the repository carries only the specs and the generated `supabase/migrations`. Root `verify` is green; `generate:check` is not run at the root. Generator behaviour is checked by `test:spec-tools` on the samples.
 2. **No sample covers some real-world checks.** A product-bound test of a real `config.toml` against an OAuth auth spec was removed; no sample has an auth flow with a callback and a `supabase/config.toml`, so that end-to-end check is untested here. Two scans (`session-alive`, `session-lifecycle`) run with lower thresholds until a sample covers them.
 3. **Formal models (`formal/`, `check:formal`) are not included yet.** Their `SOURCE` pins name files that do not exist here and must be re-pointed first.

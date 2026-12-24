@@ -92,6 +92,10 @@ const cases: readonly Case[] = [
   ["scripts/required-contexts.tsv", "stopper"],
   ["scripts/privileged-workflows.tsv", "stopper"],
   ["docs/known-gaps.md", "stopper"],
+  ["docs/known-gaps/a-gap.md", "stopper"], // one file per new known gap (ST-77)
+  ["docs/known-gaps/a/b.md", "frozen"],
+  ["docs/known-gaps/a.txt", "frozen"],
+  ["docs/known-gaps", "frozen"],
   ["docs/intake/README.md", "stopper"], // the raw sources of rules (ST-85)
   ["docs/intake/2026-12-18-principles-draft-15.md", "stopper"],
   ["AGENTS.md", "stopper"],

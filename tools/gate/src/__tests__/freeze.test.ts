@@ -20,6 +20,12 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));
   });
 
+  it("is silent on one file of docs/known-gaps and red on what is not a file directly in it (ST-77)", () => {
+    expect(freeze(input({ kind: "stopper", paths: ["docs/known-gaps.md", "docs/known-gaps/a-gap.md"] }), architecture)).toEqual([]);
+    const paths = ["docs/known-gaps/a/b.md", "docs/known-gaps/a.txt", "docs/known-gaps"];
+    expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `frozen-path ${p}`));
+  });
+
   it("is silent on the document tests of the rule documents and on CLAUDE.md (brief ST-36, 4.3)", () => {
     const paths = ["tests/playbook-ledger/a", "tests/rule-hierarchy/a", "CLAUDE.md"];
     expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);

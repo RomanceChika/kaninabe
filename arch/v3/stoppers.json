@@ -93,7 +93,7 @@
 {"id":"R76","state":"in-force","checks":["gate authors"]},
 {"id":"R77","state":"in-force","unsure":true},
 {"id":"R78","state":"in-force","checks":["gate stage"]},
-{"id":"R79","state":"in-force","checks":["gate authors"]},
+{"id":"R79","state":"in-force","checks":["gate review-record"]},
 {"id":"R80","state":"in-force","checks":["arch stoppers","gate stage"]},
 {"id":"R81","state":"in-force","unsure":true},
 {"id":"R82","state":"in-force","checks":["arch stoppers"]},

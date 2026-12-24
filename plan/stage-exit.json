@@ -4,6 +4,10 @@
       "stage": "0",
       "items": [
         {
+          "id": "1",
+          "must": "the framework PRs of the Stage 0 units are on `dev`, excluding the withdrawn unit and the units moved to the cutover work (the ids and the rulings are in the exit record)"
+        },
+        {
           "id": "2",
           "must": "`tsc -b` green on the 41 shells; `arch check` green; its three plants red"
         },
@@ -25,11 +29,11 @@
         },
         {
           "id": "7",
-          "must": "`gate results`: the seven provenance fixtures red, the complete set passes; `review-record` (R79 cases), `basis` (basis and tip): pairs red and silent; `contract-minimal` red on the toy project"
+          "must": "`gate results`: the seven provenance fixtures red, the complete set passes; `review-record` reads the four roles' separate declarations and an active cast as pairs, red and silent (the same model is not red; reading in a separate session is kept by rule and review, not by a machine); `basis` (basis and tip): pairs red and silent; `contract-minimal` red on the toy project"
         },
         {
           "id": "9",
-          "must": "`plan/dates.json` valid; the plant \"a date written elsewhere\" red; `gate stage`, `metrics stop` and the nightly read it"
+          "must": "`plan/dates.json` valid; the plant \"a date written elsewhere\" red; `gate stage` and `metrics stop` read the table (shown by tests)"
         },
         {
           "id": "10",
@@ -37,7 +41,7 @@
         },
         {
           "id": "11",
-          "must": "registration fixture: compiles and runs; every type control fails with its code; the cast plant is red; book sections 3, 20, 21.1 equal the fixture"
+          "must": "registration fixture: compiles and runs; every type control fails with its code; the cast plant is red (by a test, until a lint rule against casts is in); book sections 3, 20, 21.1 equal the fixture"
         },
         {
           "id": "12",
@@ -49,27 +53,27 @@
         },
         {
           "id": "14",
-          "must": "`tools/dist-check`: `pkg-ok` green, the two broken packages red; `routes` rows equal the route row of book section 26; no real route is due yet (`since` 1 and 2)"
+          "must": "`tools/dist-check`: `pkg-ok` green, the two broken packages red; `routes` rows equal the route row of book section 26; no real route came due during Stage 0"
         },
         {
           "id": "15",
-          "must": "replay: the PR, review and result records of every Stage 0 PR pass every gate"
+          "must": "replay: the present gates are applied to the PRs of the Stage 0 units; every PR is green, or each red finding is written as a rule that came later (the commit that put it in) or with a reason read one by one; no PR that was against the rules of its merge time, or it is in a known gap"
         },
         {
           "id": "16",
-          "must": "two canary PRs (skipped required job; same job name from another workflow) were refused by `pr-gate` and closed unmerged; their numbers are in the exit record"
+          "must": "the check run by `pr-gate` from the base names a diff that skips a required job, and a diff in which another workflow claims the same job name; after the fixing unit is merged, the same command run by hand on the two diffs on `dev`, its results and the place of its step are in the exit record"
         },
         {
           "id": "17",
-          "must": "the nightly ran once on `dev` with every red plant against the real configuration (started by hand if the clock has not reached it)"
+          "must": "the nightly ran once on `dev` with every red fixture of the gate against the real configuration (started by hand if the clock has not reached it); `arch check` was applied by hand, one plant for each group of inputs, to a copy of the real tree and was red under the name of its rule (running every plant in the nightly is ST-119, of Stage 1)"
         },
         {
           "id": "18",
-          "must": "six playbooks, the ledger rows, the brief template and `development-flow.md` are on `dev`"
+          "must": "of the items of S0-3, the rows that the table of Issue 207 comment 8029829072 marks as present are on `dev`; the three playbooks it marks as removed are removed with their destinations"
         },
         {
-          "id": "20",
-          "must": "the product guard refused its two fixtures (a feature PR; a deploy workflow) in the product repository's CI"
+          "id": "19",
+          "must": "the complete brief of each unit is written just before its implementation, one at a time (R138); no set of skeletons is an exit condition"
         },
         {
           "id": "21",

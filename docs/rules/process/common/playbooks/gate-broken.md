@@ -51,7 +51,7 @@ steps:
     by: "owner"
     do: "場合 (1) で、list に持ち主の actor がいるとき、2 つの review が済んだあとで、持ち主がその bypass で PR を merge する。PR の head が、段 reviews が報告した最後の head の sha と同じであることを確かめてから、その sha を渡して merge する(違えば merge しない)。merge は、push-and-merge.md の squash の決まりのうち、squash する、head の完全な sha を渡す、merge の直前に読み直した title と body を渡す、の 3 つに従う。ruleset は変えない。bypass を決めて操作するのは持ち主だけで、ほかの役は行わない。bypass の使い道は、この場合の直す PR の merge だけである。"
     done_when:
-      - command: "gh api repos/<owner>/<repo>/pulls/<番号> --jq '{merged,head: .head.sha}'"
+      - command: "gh api repos/<owner>/<repo>/pulls/<番号> --jq '{merged,merged_at,head: .head.sha}'"
         expect: "merged が true になる。または merge が成功しなかったと確かめられ、その結果を報告している"
     stop_if:
       - "bypass が、この場合の直す PR の merge のほかのために要るように見える(使わない。止まって報告する)"
@@ -59,12 +59,12 @@ steps:
       - "読み直した PR の本文の末尾に、書き込みの service が足す署名の block がある(push-and-merge.md と development-flow.md は、その block を squash の commit に持ち込まないと言うが、関門の step が動かせないとき、それを取り除く script を持つ base を指す `passed` の行は無い。merge しない。no-procedure.md に従う)"
   - id: first-run
     by: "implementer"
-    do: "場合 (1) のとき、merge が成功したときだけ、merge のあとの最初の関門の run を、path・event・head の sha で確かめる(development-flow.md の「基準の commit の記録」のとおり)。"
+    do: "場合 (1) のとき、merge が成功したときだけ、merge のあとに作られた最初の関門の run を、path・event・head の sha・作られた時刻(merge の時刻より後)・結果で確かめ、その結果が成功だと確かめるまで、復旧したとは言わない(development-flow.md の「基準の commit の記録」のとおり。merge の前の run や、まだ失敗している run は、復旧の証拠にしない)。"
     done_when:
-      - command: "gh api 'repos/<owner>/<repo>/actions/workflows/pr-gate.yml/runs?event=pull_request_target&per_page=100' --jq '.workflow_runs[] | [.id,.path,.event,.head_sha,.conclusion]'"
-        expect: "merge のあとの最初の run が、期待する path と event を持ち、head の sha が確かめたい PR の head と同じである"
+      - command: "gh api 'repos/<owner>/<repo>/actions/workflows/pr-gate.yml/runs?event=pull_request_target&per_page=100' --jq '.workflow_runs[] | [.id,.path,.event,.head_sha,.created_at,.conclusion]'"
+        expect: "merge のあとに作られた最初の run(created_at が merge の時刻より後)が、期待する path と event を持ち、head の sha が確かめたい PR の head と同じで、conclusion が success である"
     stop_if:
-      - "最初の run の path・event・head の sha のどれかが合わない、または run が動かせないまま終わる(持ち主に知らせる)"
+      - "最初の run の path・event・head の sha のどれかが合わない、run が動かせないまま終わる、または conclusion が success でない(復旧したとは言わず、持ち主に知らせる)"
   - id: record
     by: "implementer"
     do: "場合 (1) のとき、持ち主が bypass を使ったときは、merge が成功したかどうかにかかわらず、その PR の本文に記録を残す。"

@@ -45,6 +45,7 @@
 {"id":"ST-26a","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":442,"tests":923,"carried":0,"docs":0,"deps":[],"sizeClass":"normal"},
 {"id":"ST-26b","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":213,"tests":760,"carried":0,"docs":1,"deps":[],"sizeClass":"normal"},
 {"id":"S0-2c","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":330,"tests":520,"carried":0,"docs":40,"deps":["S0-1a"],"sizeClass":"normal"},
+{"id":"S0-2c-2b","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":138,"tests":354,"carried":0,"docs":3,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"ST-15","release":"3.0","stage":0,"kind":"stopper","place":"tools/gate","code":0,"tests":0,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"S0-2c"},
 {"id":"S0-2d","release":"3.0","stage":0,"kind":"stopper","place":"tools/metrics","code":260,"tests":320,"carried":0,"docs":0,"deps":["S0-1a"],"sizeClass":"normal"},
 {"id":"ST-16","release":"3.0","stage":0,"kind":"stopper","place":"tools/metrics","code":0,"tests":0,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"S0-2d"},

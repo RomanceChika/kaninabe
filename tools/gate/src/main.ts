@@ -19,6 +19,7 @@ import type { Hook } from "./pre-commit/hook.ts";
 import { preCommit } from "./pre-commit/run.ts";
 import { jsonOf } from "./read-json.ts";
 import { resultsFindings } from "./results/run.ts";
+import { stageRun } from "./stage/run.ts";
 import { stageExitRun } from "./stage-exit/run.ts";
 
 /** Everything `gate` does to the outside world; the tests pass a fake. Paths are relative to the root of the base checkout. */
@@ -63,6 +64,7 @@ const handlersOf = <T>(io: Io, sys: Sys | undefined, local: Local | undefined, h
       return local === undefined || !SHA.test(String(head)) || !absolute ? usage(io) : check(String(head), String(gitDir), String(workTree), ROWS, local, io);
     },
     dates: () => (sys === undefined ? usage(io) : datesRun(io, gitReader(sys))),
+    stage: ([file]) => stageRun(String(file), io),
     "stage exit": ([list, record]) => stageExitRun(String(list), String(record), io),
     "pre-commit": () => (hook === undefined ? usage(io) : preCommit(hook, io)),
     "commit-identity": ([id]) => (sys === undefined || !SHA.test(String(id)) ? usage(io) : commitIdentity(String(id), sys, io)),

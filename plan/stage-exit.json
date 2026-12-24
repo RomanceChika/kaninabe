@@ -17,7 +17,7 @@
         },
         {
           "id": "4",
-          "must": "`arch stoppers` green on the real `rulings-*.md` and `stoppers.md` (rows through R82 and the R81 correction); `arch work-units` green on the real unit data, size rule included; `check-workflows` green on every workflow; each of the three has its plant red"
+          "must": "`arch stoppers` green on the tables (`stoppers.json`, `rule-ids.json`), and the ids R75 to R82 and the R81 correction (R84) read against the real `rulings-*.md` and `stoppers.md` with no id that fails to match; `arch work-units` green on the real unit data, size rule included; `check-workflows` green on every workflow; each of the three has its plant red"
         },
         {
           "id": "5",

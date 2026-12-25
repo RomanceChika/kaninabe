@@ -10,10 +10,10 @@ describe("rider paths (brief S0-2a, 4.3)", () => {
   it("gives the rows whose host and place are the PR's, and nothing otherwise", () => {
     const rowsOf = (unit: string | undefined, place: string): string[] =>
       activeRiderRows(input({ kind: "module", unit, place }), architecture, riderPaths).map((r: { readonly row: string }) => r.row);
-    expect(rowsOf("A-03a", "spec/syntax")).toContain("ST-01");
-    expect(rowsOf("A-03a", "lower/schema")).toEqual([]);
-    expect(rowsOf("A-04", "spec/syntax")).toEqual([]);
-    expect(rowsOf(undefined, "spec/syntax")).toEqual([]);
+    expect(rowsOf("E-02", "targets/supabase")).toContain("SL-1p-artifact");
+    expect(rowsOf("E-02", "lower/schema")).toEqual([]);
+    expect(rowsOf("A-04", "targets/supabase")).toEqual([]);
+    expect(rowsOf(undefined, "targets/supabase")).toEqual([]);
   });
 
   it("stops when the paths file names a row that gate-data.json does not know", () => {

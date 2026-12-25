@@ -124,16 +124,6 @@
     "stage": 0
    },
    {
-    "row": "ST-01",
-    "host": "A-03a",
-    "stage": 1
-   },
-   {
-    "row": "ST-02",
-    "host": "F-13",
-    "stage": 1
-   },
-   {
     "row": "ST-03",
     "host": "C-21a",
     "stage": 1
@@ -174,33 +164,18 @@
     "stage": 1
    },
    {
-    "row": "A-01",
-    "host": "A-03a",
-    "stage": 1
-   },
-   {
     "row": "ST-22",
     "host": "S0-2a",
     "stage": 0
    },
    {
     "row": "A-02",
-    "host": "F-13",
-    "stage": 1
-   },
-   {
-    "row": "ST-12",
-    "host": "F-13",
+    "host": "A-01",
     "stage": 1
    },
    {
     "row": "B-01",
     "host": "E-02",
-    "stage": 1
-   },
-   {
-    "row": "D-01a",
-    "host": "D-04a",
     "stage": 1
    },
    {

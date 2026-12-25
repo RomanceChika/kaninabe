@@ -11,6 +11,13 @@ framework/runtime/src/operation/actor/**	the maker of an actor and of the identi
 framework/runtime/src/operation/_template/actor.ts	the resolution of the roles of an actor, in the runtime in use today
 framework/runtime/src/operation/_template/actor-roles.ts	the core of the resolution of the roles of an actor, in the runtime in use today
 framework/runtime/src/operation/_template/run-plan-args.ts	the arguments of a database function, the actor and its roles among them, in the runtime in use today
+framework/runtime/src/operation/_template/run-plan-decide-core.ts	the maker of the set of roles that goes to a database function, in the runtime in use today
+framework/runtime/src/operation/_template/run-plan-decide.ts	the step that hands on the set of roles that goes to a database function, in the runtime in use today
+framework/runtime/src/operation/_template/run-plan.ts	the runner that carries the actor and its roles to a database function, in the runtime in use today
+framework/runtime/src/operation/_template/transition.ts	the maker of the identity that goes to the database with a transition, in the runtime in use today
+framework/runtime/src/operation/_template/update.ts	the maker of the identity that goes to the database with an update, in the runtime in use today
+framework/runtime/src/operation/_template/update-fields.ts	the maker of the identity that goes to the database with an update of fields, in the runtime in use today
+framework/runtime/src/inbound/run-inbound.ts	the maker of the identity that goes to the database with an inbound event, in the runtime in use today
 framework/adapters/postgrest/src/**	the adapter in use today that carries the identity to the database functions
 framework/adapters/supabase-session/src/**	the adapter in use today that reads who is signed in from a session
 legacy/spec-tools/lib/sql/**	the generator in use today of the SQL: policies, grants, function bodies and locks

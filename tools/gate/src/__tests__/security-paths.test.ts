@@ -19,7 +19,7 @@ const lines = (result: Judged): string[] => result.out.filter((line) => line.sta
 const others = (result: Judged): string[] => result.out.filter((line) => !line.startsWith(PREFIX));
 
 /** The run on the pull request of `judge-repo.ts`, which changes `tools/gate/src/a.ts` and its test, with this table in the base. */
-const onPr = (table: string | null, variant: Parameters<typeof pr>[1] = {}): Judged => {
+const onPr = (table: string | Buffer | null, variant: Parameters<typeof pr>[1] = {}): Judged => {
   const repo = make();
   tables(repo, { [TABLE]: table });
   const [base, head] = pr(repo, variant);
@@ -32,6 +32,24 @@ const onDiff = (table: string, before: Files, change: Files): Judged => {
   tables(repo, { [TABLE]: table });
   const base = repo.commit({ "base.txt": "b\n", ...before });
   return judged(repo, base, repo.commit(change));
+};
+
+/** The run on a pull request that rewrites (or, with `null`, deletes) the table that its base tracks, and how git names that change. */
+const onTableChange = (inBase: string, inHead: string | null): { readonly result: Judged; readonly status: string } => {
+  const repo = make();
+  tables(repo, { [TABLE]: inBase });
+  appendFileSync(path.join(repo.gitDir, "info", "exclude"), `!${TABLE}\n`); // the table is a tracked file of the base and of this pull request
+  const [base, head] = pr(repo, { basis: { [TABLE]: inHead } });
+  tables(repo, { [TABLE]: inBase }); // the gate runs in a checkout of the base
+  return { result: judged(repo, base, head), status: repo.git("diff", "--name-status", base, head, "--", TABLE) };
+};
+
+/** The change of the table is configuration that no round of either reviewer names: red, and not "could not run". */
+const expectConfigRound = (result: Judged): void => {
+  expect(result.out).toContain(`ai-tool-config: ${TABLE}`);
+  for (const role of ["reviewer-a", "reviewer-b"]) expect(result.out).toContainEqual(expect.stringMatching(new RegExp(`^config-round ${role}: .*security-paths\\.tsv`)));
+  expect(result.out.at(-1)).toBe("gate judge: red");
+  expect(result.code).toBe(1);
 };
 
 const HIT = "tools/gate/src/a.ts\tcode of a gate\n";
@@ -97,6 +115,8 @@ describe("gate judge names the paths of the diff that the table of security path
     ["empty", "", ": expected LF-terminated rows without CR or NUL"],
     ["no final LF", "a\treason", ": expected LF-terminated rows without CR or NUL"],
     ["CR", "a\treason\r\n", ": expected LF-terminated rows without CR or NUL"],
+    ["NUL", "a\trea\0son\n", ": expected LF-terminated rows without CR or NUL"],
+    ["a byte that is not UTF-8", Buffer.from([0x61, 9, 0xff, 10]), " is missing or unreadable"],
     ["one field", "a\n", ": invalid or duplicate entry on line 1"],
     ["three fields", "a\tb\tc\n", ": invalid or duplicate entry on line 1"],
     ["an empty glob", "\treason\n", ": invalid or duplicate entry on line 1"],
@@ -114,16 +134,26 @@ describe("gate judge names the paths of the diff that the table of security path
     expect(lines(result)).toEqual([]);
   });
 
-  it("asks a rewrite of the table for a round that names it in config", () => {
-    const repo = make();
-    tables(repo, { [TABLE]: MISS });
-    appendFileSync(path.join(repo.gitDir, "info", "exclude"), `!${TABLE}\n`); // the table is a tracked file of this pull request
-    const [base, head] = pr(repo, { basis: { [TABLE]: "none\tnothing\n" } });
-    tables(repo, { [TABLE]: MISS });
-    const result = judged(repo, base, head);
-    expect(result.out).toContain(`ai-tool-config: ${TABLE}`);
-    for (const role of ["reviewer-a", "reviewer-b"]) expect(result.out).toContainEqual(expect.stringMatching(new RegExp(`^config-round ${role}: .*security-paths\\.tsv`)));
-    expect(result.code).toBe(1);
+  it("could not run, and is not red, when the table is not readable and another gate is red", () => {
+    const result = onPr(null, { without: "intent" });
+    expect(result.out.some((line) => line.startsWith("intent-"))).toBe(true);
+    expect(result.out.at(-1)).toBe("gate judge: could not run");
+    expect(result.code).toBe(2);
+  });
+
+  it("judges a rewrite of the table by the table of the base, and asks for a round that names it in config", () => {
+    const { result, status } = onTableChange("tools/gate/src/a.ts\ta row of the base\n", "none\tnothing\n");
+    expect(status).toBe(`M\t${TABLE}`);
+    expect(lines(result)).toEqual([`${PREFIX}tools/gate/src/a.ts: a row of the base`]);
+    expectConfigRound(result);
+  });
+
+  it("judges a diff that deletes the table by the table of the base, and asks for a round that names it in config", () => {
+    const { result, status } = onTableChange("tools/gate/**\ta row of the base\n", null);
+    expect(status).toBe(`D\t${TABLE}`);
+    expect(lines(result)).toContain(`${PREFIX}${TABLE}: a row of the base`);
+    expect(lines(result)).toContain(`${PREFIX}tools/gate/src/a.ts: a row of the base`);
+    expectConfigRound(result);
   });
 });
 
@@ -142,6 +172,13 @@ const ROWS = [
   ["identity", "framework/runtime/src/operation/_template/actor.ts", "framework/runtime/src/operation/_template/actor.ts"],
   ["identity", "framework/runtime/src/operation/_template/actor-roles.ts", "framework/runtime/src/operation/_template/actor-roles.ts"],
   ["identity", "framework/runtime/src/operation/_template/run-plan-args.ts", "framework/runtime/src/operation/_template/run-plan-args.ts"],
+  ["identity", "framework/runtime/src/operation/_template/run-plan-decide-core.ts", "framework/runtime/src/operation/_template/run-plan-decide-core.ts"],
+  ["identity", "framework/runtime/src/operation/_template/run-plan-decide.ts", "framework/runtime/src/operation/_template/run-plan-decide.ts"],
+  ["identity", "framework/runtime/src/operation/_template/run-plan.ts", "framework/runtime/src/operation/_template/run-plan.ts"],
+  ["identity", "framework/runtime/src/operation/_template/transition.ts", "framework/runtime/src/operation/_template/transition.ts"],
+  ["identity", "framework/runtime/src/operation/_template/update.ts", "framework/runtime/src/operation/_template/update.ts"],
+  ["identity", "framework/runtime/src/operation/_template/update-fields.ts", "framework/runtime/src/operation/_template/update-fields.ts"],
+  ["identity", "framework/runtime/src/inbound/run-inbound.ts", "framework/runtime/src/inbound/run-inbound.ts"],
   ["identity", "framework/adapters/postgrest/src/**", "framework/adapters/postgrest/src/rpc/identity-args.ts"],
   ["identity", "framework/adapters/supabase-session/src/**", "framework/adapters/supabase-session/src/session-client.ts"],
   ["sql", "legacy/spec-tools/lib/sql/**", "legacy/spec-tools/lib/sql/rls-predicate.ts"],

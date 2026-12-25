@@ -176,7 +176,7 @@ const TABLES: Readonly<Record<string, string>> = {
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
 };
 
-export const tables = (repo: Repo, over: Readonly<Record<string, string | null>> = {}): void => {
+export const tables = (repo: Repo, over: Readonly<Record<string, string | Buffer | null>> = {}): void => {
   appendFileSync(path.join(repo.gitDir, "info", "exclude"), "bindings.yaml\nbasis-paths.tsv\ntools/gate/ai-tool-config.tsv\ntools/gate/security-paths.tsv\narch/\n");
   for (const [name, text] of Object.entries({ ...TABLES, ...over })) {
     const target = path.join(repo.dir, name);

@@ -1,11 +1,12 @@
 import { briefLines } from "./brief-text.ts";
 import type { BriefLine } from "./brief-text.ts";
 
-/** The light form, or one of the two forms that have the items in full (the old and the new one). */
-export type Form = "light" | "full";
+/** The light form, the plan of an SBI, or one of the two forms that have the items in full (the old and the new one). */
+export type Form = "light" | "plan" | "full";
 
 // The headings of the three forms of a brief, and what only the light form has (brief-writing.md, "軽い形"):
-// the head with the line Needs, four items, and a table as its Done when.
+// the head with the line Needs, four items, and a table as its Done when. The plan of an SBI (work-item-forms.md, "SBI の plan")
+// has the head of the light form and headings of its own.
 
 /** The old form has all twelve items. The new form keeps their numbers, has nine of them and may have Facts (brief-writing.md, "形"). */
 const OLD = [
@@ -19,12 +20,26 @@ const FACTS = "## 7. Facts";
 const LIGHT = OLD.filter((text) => /^## (1|4|8|12)\. /.test(text));
 const NEW_ONLY = new Set(OLD.filter((text) => !OLD_ONLY.has(text) && !LIGHT.includes(text)));
 
-/** An old-only heading decides the old form, else a new-only one the new form, else the light form applies. */
-export const formOfHeadings = (found: readonly string[]): Form => (found.some((text) => OLD_ONLY.has(text) || NEW_ONLY.has(text)) ? "full" : "light");
+/** The headings of the plan of an SBI, in their order. The two optional ones are asked only when the plan has them. */
+const PLAN = ["## plan", "## 具体例", "## テストの場合", "## 完了条件"];
+const PLAN_OPTIONAL = new Set(["## 具体例", "## テストの場合"]);
+/** The number of an item, whatever follows it. One such heading keeps a text with the heading of the plan out of the form of the plan. */
+const ITEM_NUMBER = /^## (?:[1-9]|1[0-2])\./;
 
-/** The new form has Facts only when the brief has its heading. */
+/**
+ * The heading of the plan with no heading of an item decides the plan. Otherwise an old-only heading decides the old form,
+ * else a new-only one the new form, else the light form applies.
+ */
+export const formOfHeadings = (found: readonly string[]): Form => {
+  if (found.includes("## plan") && !found.some((text) => ITEM_NUMBER.test(text))) return "plan";
+  return found.some((text) => OLD_ONLY.has(text) || NEW_ONLY.has(text)) ? "full" : "light";
+};
+
+/** The new form has Facts, and a plan its optional headings, only when the brief has them. */
 export const expectedHeadings = (found: readonly string[]): string[] => {
-  if (formOfHeadings(found) === "light") return LIGHT;
+  const form = formOfHeadings(found);
+  if (form === "plan") return PLAN.filter((text) => !PLAN_OPTIONAL.has(text) || found.includes(text));
+  if (form === "light") return LIGHT;
   if (found.some((text) => OLD_ONLY.has(text))) return OLD;
   return OLD.filter((text) => !OLD_ONLY.has(text) && (text !== FACTS || found.includes(FACTS)));
 };
@@ -33,11 +48,17 @@ export const expectedHeadings = (found: readonly string[]): string[] => {
 export const headingLines = (lines: readonly BriefLine[]): (BriefLine & { readonly index: number })[] =>
   lines.flatMap((line, index) => (line.text === "##" || line.text.startsWith("## ") ? [{ ...line, index }] : []));
 
-/** Whether the text of a brief is one that is read as the light form. */
-export const isLightBrief = (text: string): boolean => {
+/** The form that the text of a brief is read as: undefined when the text cannot be read as a whole. */
+const formOfText = (text: string): Form | undefined => {
   const lines = briefLines(text);
-  return typeof lines !== "number" && formOfHeadings(headingLines(lines).map((h) => h.text)) === "light";
+  return typeof lines === "number" ? undefined : formOfHeadings(headingLines(lines).map((h) => h.text));
 };
+
+/** Whether the text of a brief is one that is read as the light form. */
+export const isLightBrief = (text: string): boolean => formOfText(text) === "light";
+
+/** Whether the text of a brief is one that is read as the plan of an SBI. */
+export const isPlanBrief = (text: string): boolean => formOfText(text) === "plan";
 
 const ID = /^[A-Za-z0-9-]+$/;
 

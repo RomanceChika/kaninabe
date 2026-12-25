@@ -32,10 +32,7 @@ test('adopted viewpoints keep their rows and targets', () => {
     for (const target of targets) assert.ok(row.includes(target), label + ' → ' + target);
   };
   pointsTo('検査器・生成器', '](./test-structure.md)', '](../tooling/standards/scripts-code-quality.md)');
-  pointsTo('SQL・権限・RLS', '穴がないかを見る。', 'アクセス規則',
-    '](../../backend/system/standards/conventions/enforcement/enforcement-matrix.md)',
-    '](../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md)',
-    '](../../backend/system/standards/conventions/server-actions.md)');
+  pointsTo('SQL・権限・RLS', '](./security-viewpoints.md)', '「権限・SQL・RLS を見るとき」', '「観点の一覧」');
   pointsTo('CI・開発の流れ・基準の path の一覧・走査から外す一覧',
     '](../development-flow.md)', '「検査の段」', '「merge の条件」', '「基準の commit の記録」', '「security」', '](./push-and-merge.md)');
   pointsTo('pin の移動', '「pin の PR は別の種類である」');
@@ -66,6 +63,27 @@ test('adopted viewpoints keep their rows and targets', () => {
   assert.match(findings, /team-organisation\.md/);
   assert.match(findings, /、採用、不採用とその根拠、別件としての起票/);
   assert.match(section('implementer の自己 review'), /採用済み・規範未整備.*`REVIEW\.md`/);
+});
+
+test('the security viewpoints standard keeps its sections and the targets moved from the row', () => {
+  const security = new URL('standards/security-viewpoints.md', common);
+  const body = read(security);
+  const headings = (source) => source.match(/^## .+$/gm);
+  assert.deepEqual(headings(body), headings(read('standards/template.md')));
+  for (const name of ['観点の一覧', '権限・SQL・RLS を見るとき', 'design book が持つ決まり', '足りない観点の候補']) {
+    assert.ok(body.includes('\n### ' + name + '\n'), name);
+  }
+  const section = body.split('\n### 権限・SQL・RLS を見るとき\n')[1]?.split('\n###')[0] ?? '';
+  for (const target of ['](../../backend/system/standards/conventions/enforcement/enforcement-matrix.md)',
+    '](../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md)',
+    '](../../backend/system/standards/conventions/server-actions.md)']) {
+    assert.ok(section.includes(target), target);
+  }
+  assert.ok(section.includes('アクセス規則'));
+  assert.equal((body.match(/^\d+\. \*\*/gm) ?? []).length, 11);
+  for (const [, path] of body.matchAll(/\]\((\.\.?\/[^)#]+)\)/g)) {
+    assert.ok(read(new URL(path, security)).length, path);
+  }
 });
 
 test('local links in the standard resolve to files', () => {

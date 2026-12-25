@@ -42,7 +42,7 @@ steps:
       - "gate が新しい plan の形を受け入れる前に、新しい形の plan を `docs/handoffs/` に置こうとしている"
   - id: plan-review
     by: "reviewer-a"
-    do: "plan を書いた担当とは別の session が、plan と親の brief を読む。分割で受け持つと決めた所に漏れが無いかと、後続の SBI が入らなくても既存の振る舞いが壊れないかを見る。事実の中身と `赤:` を抜き取って確かめる(受け入れまでの移行期間は、読む unit の brief に当たるものが無ければ見ない)。軽い SBI(work-item-forms.md の「軽い SBI」)は、この段を省く。plan を書いた担当とは別の session の reviewer-a だけに頼む(reviewer-b は、commit した brief の版を、台帳の行「作業を計画する」の brief の round で読む)。直すのは planner で、reviewer は直さない。"
+    do: "plan を書いた担当とは別の session が、plan と親の brief を読む。分割で受け持つと決めた所に漏れが無いかと、後続の SBI が入らなくても既存の振る舞いが壊れないかを見る。旧 code に同じ目的のものがあるのに見ずに作っていないか(行 `出典:` と最初の [事実])を見る。事実の中身と `赤:` を抜き取って確かめる(受け入れまでの移行期間は、読む unit の brief に当たるものが無ければ見ない)。軽い SBI(work-item-forms.md の「軽い SBI」)は、この段を省く。plan を書いた担当とは別の session の reviewer-a だけに頼む(reviewer-b は、commit した brief の版を、台帳の行「作業を計画する」の brief の round で読む)。直すのは planner で、reviewer は直さない。"
     done_when:
       - artifact: "by-request:reviewer-a:{plan review の clear な答え。軽い SBI は不要}"
     stop_if:
@@ -80,7 +80,7 @@ stop_conditions:
   - "軽い SBI(work-item-forms.md の「軽い SBI」)の条件のどれかが外れた、または PR review で重大が出た(普通の SBI に戻す)。"
 record_in_pr:
   - "## Procedure に、この playbook の名前(work-flow)と、段ごとの結果、plan review と PR review の round の数を書く。"
-note: "検査がまだ無い決まりは、work-item-forms.md の「検証方法」と、known gap(docs/known-gaps/)が持つ。この手順書の決まりは、この note ではなく上の各 key が持つ。"
+note: "この手順の前提(framework の出発点。規範ではなく、手順の向きを示す): (1) 出発点は、検証できる仕様である。正しいか分からない文章の上には、何も積まない。だから仕様は、矛盾や抜けを機械で確かめられる形(YAML)で持つ。YAML は AI が人の指示で書く。(2) code も SQL も test も、検証を通った仕様から導出する。(3) 同じ仕様を、人が読める形でも出す。人はそれで意図を確かめる。形は後から変えてよい。 検査がまだ無い決まりは、work-item-forms.md の「検証方法」と、known gap(docs/known-gaps/)が持つ。この手順書の決まりは、この note ではなく上の各 key が持つ。"
 ---
 
 # PBI から SBI の PR まで進める

@@ -15,6 +15,7 @@ read_first:
   - "docs/rules/process/common/development-flow.md の「framework: review の記録の file」"
   - "docs/rules/process/common/standards/push-and-merge.md の「push の前の関門(public)」"
   - "docs/rules/process/common/standards/review-viewpoints.md"
+  - "docs/rules/process/common/standards/security-viewpoints.md"
 steps:
   - id: prepare
     by: "implementer"

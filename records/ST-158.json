@@ -23,6 +23,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "229ff65baaddadda0ca1e99cafa5b35569b53702"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "b57031f5704f87c0685cd950bd25f1a2a51329fc",
+   "config": [
+    "docs/rules/process/common/playbooks/review.md"
+   ]
   }
  ]
 }

@@ -584,7 +584,7 @@ chosen: the kind table in the entry of `model`, built over the kind-independent 
 |---|---|---|
 | YAML value | `yes`, `no`, `on`, `off`, `y`, `n`, `True`; `null`, `~`; a number with a leading zero, a base prefix, `+`, `_` or an exponent, or one that JavaScript rounds; an unquoted date or time; tag, anchor, alias, `<<`; a `#` comment after a value on its line; a key that is not a string | `true` / `false`; no value is written as nothing; a number is `-`, digits and a fraction; a comment stands on a line of its own; the key `on` is the string key `on` |
 | text | a form other than NFC; a character that shows nothing | a name is lower-case letters, digits and `_` (a document id may also join parts with one `-` or `_`) |
-| operand of an expression | in a value place (the right side of a comparison, the list of `in`), an unquoted word that is no value of the enum and no `true` / `false`; a number with a leading zero or `+`; `== null`; `actor` without `.id`; `and` mixed with `or` without brackets; `not` not followed by `(`; a field compared with itself | text is `'…'`; a field on the left side, or after `contains`, is `field` or `entity.field`, and in a value place `entity.field`; absence is `is null` |
+| operand of an expression | in a value place (the right side of a comparison, the list of `in`), an unquoted word that is no value of the enum and no `true` / `false`; a number with a leading zero or `+`; `== null`; `actor` without `.id`; `and` mixed with `or` without brackets; `not` not followed by `(`; a field compared with itself | text is `'…'`; a field on the left side, or after `contains`, is `field` or `entity.field`, and in a value place `entity.field` (the list of `in` takes literals only, section 6); absence is `is null` |
 | name | a field named like its entity, a state, a value of an enum or a word of the expression language; a name written twice | the key that holds a name says its kind, so two things of different kinds may share a name |
 
 Text inside `'…'` and a label may hold full-width characters and spaces; a sort key without `asc` or `desc` is ascending.
@@ -629,7 +629,7 @@ export function printExpr(ast: Node<{ segments: readonly string[] }>): string;  
 export function mapPaths<P, Q>(ast: Node<P>, f: (path: P) => Q): Node<Q>;          // the only tree rewriter other modules may use
 ```
 
-**Normal form** (the only form that exists after `parseExpr`): `x not in […]` is `not(in)`; `x is not null` is `not(null)`; `and` / `or` are left-associated binary nodes, and the two are mixed only with brackets; no parenthesis node exists; a number token without a fraction is `number`, with a fraction is `decimal`; the operand before an operator, and the one after `contains`, is always a path, also when it is a bare word; in a value place a bare token is a path only when it contains a dot or is `actor` or `now`, and every other bare word is a `symbol`, which stands only for a value of an enum or for `true` / `false` (section 5). `not` is followed by `(`.
+**Normal form** (the only form that exists after `parseExpr`): `x not in […]` is `not(in)`; `x is not null` is `not(null)`; `and` / `or` are left-associated binary nodes, and the two are mixed only with brackets; no parenthesis node exists; a number token without a fraction is `number`, with a fraction is `decimal`; the operand before an operator, and the one after `contains`, is always a path, also when it is a bare word; in a value place a bare token is a path only when it contains a dot or is `actor` or `now`, and every other bare word is a `symbol`, which stands only for a value of an enum or for `true` / `false` (section 5). The list of `in` holds literals only (a number, a text in `'…'`, a value of an enum, `true` / `false`) and at least one; a path, `actor`, `now` or `null` there is an error. `not` is followed by `(`.
 
 ```ts
 export type ValueKind = 'boolean' | 'integer' | 'decimal' | 'datetime' | 'date' | 'text' | 'enum' | 'ref' | 'ref_set';
@@ -1108,6 +1108,8 @@ export interface QueryPlan { id: QueryId; fn: MadeFunction; aggregate: Aggregate
   orderBy: { column: Ident; direction: 'asc' | 'desc'; type: SqlScalarType }[];
   paging: { kind: 'none'; boundedBy: string } | { kind: 'cursor'; limit: number }; origin: SourceLoc }
 ```
+`paging: cursor` reads 50 rows at a time. The number is fixed: the spec has no key for it, and `lower/query` writes it into `paging.limit`.
+
 Findings: `PQ1` a role in `for` may read no row of the table; `PQ2` a query returns every row and does not say why they are few; `PQ3` the function of a list is declared in the document of another table; `PQ4` a function that reads a list is declared with another shape than `list`.
 
 ## 15. `lower/catalog` — `compiler/lower/catalog` (prefix PC). Layer: ops. Its plan types live in `plan`
@@ -1300,6 +1302,8 @@ chosen: screen-gate `precondition: GuardData` from `expr.toGuardData` (R7).
 
 ## 19. `evidence`; `rules` (`rules/domain`, `rules/access`, `rules/data`, `rules/ops`, `rules/ui`, `rules/trace`, `rules/docs`); `emit` (`emit/sql`, `emit/ts`, `emit/docs`, `emit/migrations`); `targets` (`targets/next`, `targets/plain`, `targets/supabase`, `targets/vercel`)
 
+**`EMITTERS`.** `emit/sql`, `emit/ts` and `emit/docs` each export their own `EMITTERS` (`emit/migrations` is a library unit and has none), and only `cli/registry` imports them. `EMITTERS` lands together with `./plan-rows` of `pipeline`, not with the first slice.
+
 ### 19.1 `evidence` — `compiler/evidence` (prefix EV). Facts from non-spec files. Never an input of generation
 
 ```ts
@@ -1379,6 +1383,8 @@ Fixed properties (promises in the SPEC): every function `set search_path = ''` a
 
 The functions of the framework, made for every product: `app.clock`, `app.refuse_operation(text, text, text)` (no role may call it) and `app.refuse_reader(text)`.
 
+**Isolation level (not yet run in the prototype).** An operation function refuses, at the head of its body, a transaction whose isolation level is not `read committed`. The rows a role rests on, the rows a guard reads over a hop, and the other tables inside a read rule are rows the function does not lock, and under `repeatable read` or `serializable` they are read from an old snapshot. Every operation function refuses: there is no case by function. The refusal is SQLSTATE `invalid_transaction_state`, its message holds only the identity of the operation, and it has no stage and no word (it is not a refusal of the domain). A refused call writes nothing. A list (a function that only reads) does not refuse. Inside `read committed`, the later of two calls on the same row at the same time is refused by its stage, as before. Condition of completion for the unit that lands the operation functions: every operation function, called under `repeatable read` and under `serializable`, is refused and writes nothing.
+
 The last migration compares the catalog with the plan and stops on any difference: privileges, signatures and attributes of functions, relations, policies, triggers, constraints. That the columns and functions named by each policy and function are those of the plan is checked over the catalog by a test. The functions in the exposed schema are the functions of the operations and lists that the spec declares, and no other (a closed list): any other function there makes the comparison with the catalog red.
 
 Limit of the guarantee: where the generator also gets the text of its own check wrong in the same way, only the conformance test of a sample, with expected values written by hand outside the generator, finds it.
@@ -1428,6 +1434,8 @@ Migration files are `FileArtifact` with role `'migration'`; the key is the decla
 **Names, order and existing objects.** Migration names are declared in the spec; the ones for the product (schemas and the closing privileges) are declared apart from those of each table. Declarations are unique, every dependency is made, and no file depends on a later one. Past files keep their name and SHA-256, a new one comes after the last kept one, and the closing privileges come last. A later file that makes the same object is a finding, and a change of the structure of a table is `unsupported`. Every migration starts with `check_function_bodies = on`, `standard_conforming_strings = on` and an empty `search_path`.
 
 On an existing database: a table, sequence, index or constraint is made with a plain `create`, so a taken name stops the migration. The closing migration drops the policies of the owner by their declared names and makes them again, and a policy that no plan declares stops it. A function and a trigger are `create or replace`. The helper of a role (`is_<role>`, which tells a person one thing about themselves) is in the base schema, not in the exposed one: the policies and the lists ask it, and no caller names it. `execute` on a helper is granted only to the role that the policy using it is addressed to.
+
+The read policies of a table are in the migration file of the structure of that table. A read rule is also in the body of each operation function that uses it. So a change of an applied read rule is a change of the file of the table and of the file of each function whose body holds the rule; the change of the file of the table stops as `unsupported`, like a change of the structure of the table (the file of a function asks for a new declared name).
 
 A tool that applies migrations runs all files in one transaction; if it commits file by file, no state between two files may leave a function executable by `public`.
 
@@ -1687,11 +1695,6 @@ export interface RunPlanCommand<I> { actor: Actor; input: I; idempotencyKey?: st
 export interface PlanResult { id: string; state: string | null }
 export interface StepAllowed { step: number; op: string; kind: OperationShape; permit: Permit; nextState: string | null; effects: string[]; fields: string[] | null }
 export interface Decided { identity: WireIdentity; decisions: StepAllowed[]; idempotencyKey: string }
-export type ManualPersist<I> = (ctx: { identity: WireIdentity; decisions: StepAllowed[]; input: I; idempotencyKey: string }) => Promise<CommitOutcome<RpcReturn>>;
-//   a manual operation receives decisions, never guard facts or a guard environment: no such parameter type exists (R21 as narrowed by R36)
-export type PlanExtensions<P extends RunPlan, I> =
-  { hooks: { [H in P['invariantHooks'][number]]: (input: I) => boolean }; computes: { [C in P['computes'][number]]: (input: I, facts: Readonly<Record<string, FactScalar>>) => Json } }
-  & (P['call'] extends { kind: 'manual' } ? { persist: ManualPersist<I> } : {});
 type Input = Readonly<Record<string, GuardValue>>;
 export interface Executor<S extends PlanSet> {
   runPlan<K extends keyof S['operations'] & string>(id: K): (deps: RunPlanDeps, command: RunPlanCommand<Input>) => Promise<ActionResult<PlanResult>>;
@@ -1701,7 +1704,7 @@ export interface Executor<S extends PlanSet> {
 //   without it is refused before any fact is read, table 4.3) → load facts → decide every step in plan order (`decideStep`; first refusal wins) → call (identity
 //   sealed from the actor; never in args) → refusal mapping. `decide` is the same code up to and including "decide every step".
 //   Not exercised by the skeleton, places unchanged: system-entry bound and MFA scope 'all' before load facts; MFA scope 'roles' after roles; empty-changes before
-//   decide; invariant hooks between decide and call.
+//   decide. Invariant hooks and computes are not run by the first slice: the executor refuses a plan that names one (below).
 
 // ---- ./permission — ONE signature
 export type Affordance = { operation: string; fields: readonly string[] | null } & { __affordance: never };
@@ -1744,12 +1747,14 @@ export function compareDecimal(a: string, b: string): -1 | 0 | 1;               
 export function renderMarkdown(source: string): { kind: 'html'; html: string } | { kind: 'plain'; text: string };   // allow-list sanitiser; never throws (R36, F13). Owner of the promise: runtime (no @kaninabe/ui in v3.0)
 ```
 
+**Extensions.** `runPlan` of the first slice takes no extensions. How hooks, computes and a manual persist reach the executor comes with the first module that runs them. The executor refuses a plan whose `invariantHooks` or `computes` is not empty: it does not ignore them.
+
 **Identity, who does what.** The adapter that verifies the session settles the id of the actor; the executor seals it; the adapter that sends to the database checks the seal; the database locks the actor's row and judges the grounds of the roles on that row. An executor accepts only an `Actor` object that the runtime itself made (for a person: the resolver); a copy or an altered copy is refused at run time. An `Actor` is valid within one request only: no code carries it to another request.
 
 chosen: `decideAffordance(set, operation, actor, facts)` (this book); rejected: D's `(set, planId, facts)` (no actor) and E's `(rule, roles, env)` (hand code could pass any roles).
 chosen: `rolesOf` in `runtime` `./actor` (review finding 13); it was missing in area D.
 chosen: `createExecutor(set).runPlan(id)` and `.decide(id)` (area D, R21); rejected: E's `runPlan(RUN_PLANS[op])`.
-chosen: `ManualPersist` receives decisions only, and manual operations stay in the decision comparison (R36, F7); rejected: "A14 is impossible, no comparison needed" (R21 as first written).
+chosen: a manual persist receives decisions only (never guard facts or a guard environment), and manual operations stay in the decision comparison (R36, F7); rejected: "A14 is impossible, no comparison needed" (R21 as first written).
 chosen: `RpcCaller.call(rpc, args, identity, options)`: identity is a separate sealed argument (area D); rejected: legacy `RunPlanCommand` with plain `actorId`.
 chosen: `humanAction` wrapper in `runtime` (this book); rejected: order "parse, then resolve" in the generated action (area E), which logging.md forbids.
 chosen: markdown sanitiser owned by `runtime` `./markdown` (R36 + R37); rejected: `@kaninabe/ui` as owner (area D/E) because `ui` is not in v3.0.

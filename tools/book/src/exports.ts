@@ -83,6 +83,11 @@ const exported = (statement: ts.Statement, locals: ReturnType<typeof localsOf>):
   return new Map([...locals].filter(([name]) => names.has(name)));
 };
 
+/** Adds what one `export *` brings: a name that an earlier one of the file brought too is ambiguous. */
+const bring = (stars: Nodes, found: Nodes): void => {
+  for (const [name, nodes] of found) stars.set(name, stars.has(name) && !name.startsWith("* from ") ? NOT_COMPARABLE : nodes);
+};
+
 const nodesOf = (path: string, context: Context): Nodes => {
   const file = parse(context.read(path), path);
   const next = { ...context, seen: new Set([...context.seen, path]) };
@@ -90,9 +95,9 @@ const nodesOf = (path: string, context: Context): Nodes => {
   const stars: Nodes = new Map();
   const own: Nodes = new Map();
   for (const statement of file.statements) {
-    const into = ts.isExportDeclaration(statement) && statement.exportClause === undefined ? stars : own;
     const found = ts.isExportDeclaration(statement) ? reExported(path, statement, next) : exported(statement, locals);
-    for (const [name, nodes] of found) into.set(name, nodes);
+    if (ts.isExportDeclaration(statement) && statement.exportClause === undefined) bring(stars, found);
+    else for (const [name, nodes] of found) own.set(name, nodes);
   }
   return new Map([...stars, ...own]); // what the file exports by name wins over `export *`
 };

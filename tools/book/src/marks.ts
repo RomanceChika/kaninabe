@@ -46,17 +46,15 @@ const refuseBeforeSections = (line: string): never => {
   throw new Stop(`this mark stands before the first section: ${line}`);
 };
 
-const checkMarks = (marks: readonly Mark[]): void => {
-  const seen = new Set<string>();
-  for (const { path } of marks) {
-    if (seen.has(path)) throw new Stop(`${path} is marked twice`);
-    seen.add(path);
-  }
-};
+const twice = <T>(all: readonly T[]): T | undefined => all.find((one, index) => all.indexOf(one) !== index);
 
-/** One section for each number: the blocks of two headings with the same number stand together, so none is dropped. */
-const byNumber = (sections: readonly SectionText[]): SectionText[] =>
-  [...new Set(sections.map((s) => s.number))].map((number) => ({ number, tsBlocks: sections.filter((s) => s.number === number).flatMap((s) => s.tsBlocks) }));
+/** A number names one section, and a path has one mark. */
+const refuseTwice = (sections: readonly SectionText[], marks: readonly Mark[]): void => {
+  const number = twice(sections.map((s) => s.number));
+  if (number !== undefined) throw new Stop(`two sections have the number ${number}`);
+  const path = twice(marks.map((m) => m.path));
+  if (path !== undefined) throw new Stop(`${path} is marked twice`);
+};
 
 const readOrStop = (text: string): Book => {
   try {
@@ -71,6 +69,6 @@ export const readBookText = (text: string): BookText => {
   const book = readOrStop(text);
   landedLines(book.preamble).forEach(refuseBeforeSections);
   const marks = book.sections.flatMap((s) => landedLines(s.lines).map((line) => markOf(s.number, line)));
-  checkMarks(marks);
-  return { sections: byNumber(book.sections), marks };
+  refuseTwice(book.sections, marks);
+  return { sections: book.sections, marks };
 };

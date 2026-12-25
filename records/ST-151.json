@@ -1,0 +1,40 @@
+{
+  "record": 1,
+  "id": "ST-151",
+  "kind": "stopper",
+  "cast": "default",
+  "unit": "ST-151",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 3
+      },
+      "brief": "109a9d36568c2211270e082c23d1edc61c393c2e2ce39681c279afa0bf9d6349"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "aae8a0ea71d6aa3ca32d2479f2bc10bf250bedc42c0c7427a6fb443d93fa8bda"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "4e5ce932be703e930f2e7bf06de59f5da4a58f35bf3326ef4bf806b177e9be1c"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "4e5ce932be703e930f2e7bf06de59f5da4a58f35bf3326ef4bf806b177e9be1c",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/371#issuecomment-8062986167"
+    }
+  ]
+}

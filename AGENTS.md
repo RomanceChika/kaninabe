@@ -50,6 +50,7 @@
 | unit の list を決める | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「unit の list を決める」の行([plan-units.md](docs/rules/process/common/playbooks/plan-units.md)) |
 | 作業を計画する・brief を書く | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「作業を計画する」の行 + [brief-writing.md](docs/rules/process/common/standards/brief-writing.md)(brief の目的と項目、確定の条件) |
 | PR を出す・review を頼む・CI の起動を変える・merge する | [development-flow.md](docs/rules/process/common/development-flow.md)(どの検査を・どこで・いつ回すか。merge の条件) |
+| セキュリティ review の観点と、攻撃の回 | [security-viewpoints.md](docs/rules/process/common/standards/security-viewpoints.md) + [review.md](docs/rules/process/common/playbooks/review.md) の段 `attack`(きつめの PR だけ。入力を作って実際に流す) |
 | 元ネタ(owner の言葉・原則の下書き)を `docs/intake/` に置く・決まりに仕分ける | [docs/intake/README.md](docs/intake/README.md) + [rule-generation-workflow.md](docs/rules/meta/playbooks/rule-generation-workflow.md) の段 `receive` と `triage`(元ネタは規範ではなく、どの層からも `norms` で引けない) |
 | ルール文書の追加・変更 | [how-to-create-rules.md](docs/rules/meta/playbooks/how-to-create-rules.md) + [placement_policy.md](docs/rules/meta/standards/placement_policy.md)(文書は上位の層を `norms` で名指す。名指しと参照の向きは `tests/rule-hierarchy/` が見る) |
 | 検証器・生成器(`legacy/spec-tools`)のコードを書く | [scripts-code-quality.md](docs/rules/process/common/tooling/standards/scripts-code-quality.md) |

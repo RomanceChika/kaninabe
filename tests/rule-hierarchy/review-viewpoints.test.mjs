@@ -32,10 +32,7 @@ test('adopted viewpoints keep their rows and targets', () => {
     for (const target of targets) assert.ok(row.includes(target), label + ' → ' + target);
   };
   pointsTo('検査器・生成器', '](./test-structure.md)', '](../tooling/standards/scripts-code-quality.md)');
-  pointsTo('SQL・権限・RLS', '穴がないかを見る。', 'アクセス規則',
-    '](../../backend/system/standards/conventions/enforcement/enforcement-matrix.md)',
-    '](../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md)',
-    '](../../backend/system/standards/conventions/server-actions.md)');
+  pointsTo('SQL・権限・RLS', '](./security-viewpoints.md)', '「権限・SQL・RLS を見るとき」', '「観点の一覧」');
   pointsTo('CI・開発の流れ・基準の path の一覧・走査から外す一覧',
     '](../development-flow.md)', '「検査の段」', '「merge の条件」', '「基準の commit の記録」', '「security」', '](./push-and-merge.md)');
   pointsTo('pin の移動', '「pin の PR は別の種類である」');

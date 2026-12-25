@@ -42,7 +42,7 @@ steps:
       - "gate が新しい plan の形を受け入れる前に、新しい形の plan を `docs/handoffs/` に置こうとしている"
   - id: plan-review
     by: "reviewer-a"
-    do: "plan を書いた担当とは別の session が、plan と親の brief を読む。分割で受け持つと決めた所に漏れが無いかと、後続の SBI が入らなくても既存の振る舞いが壊れないかを見る。事実の中身と `赤:` を抜き取って確かめる(受け入れまでの移行期間は、読む unit の brief に当たるものが無ければ見ない)。軽い SBI(work-item-forms.md の「軽い SBI」)は、この段を省く。plan を書いた担当とは別の session の reviewer-a だけに頼む(reviewer-b は、commit した brief の版を、台帳の行「作業を計画する」の brief の round で読む)。直すのは planner で、reviewer は直さない。"
+    do: "plan を書いた担当とは別の session が、plan と親の brief を読む。分割で受け持つと決めた所に漏れが無いかと、後続の SBI が入らなくても既存の振る舞いが壊れないかを見る。旧 code に同じ目的のものがあるのに見ずに作っていないか(行 `出典:` と最初の [事実])を見る。事実の中身と `赤:` を抜き取って確かめる(受け入れまでの移行期間は、読む unit の brief に当たるものが無ければ見ない)。軽い SBI(work-item-forms.md の「軽い SBI」)は、この段を省く。plan を書いた担当とは別の session の reviewer-a だけに頼む(reviewer-b は、commit した brief の版を、台帳の行「作業を計画する」の brief の round で読む)。直すのは planner で、reviewer は直さない。"
     done_when:
       - artifact: "by-request:reviewer-a:{plan review の clear な答え。軽い SBI は不要}"
     stop_if:

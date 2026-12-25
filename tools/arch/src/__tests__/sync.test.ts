@@ -101,13 +101,13 @@ describe("arch sync (brief S0-1a, 3 and 12)", () => {
     });
   });
 
-  it("maps every module name and every named unit to its entry, in tsconfig paths and in the alias map alike", () => {
+  it("maps every module name, every named unit and every entry to its index file, in tsconfig paths and in the alias map alike", () => {
     const expected: Record<string, string> = {};
     for (const m of modules) {
       expected[`@kaninabe/${m.name}`] = `${m.dir}/src/index.ts`;
-      for (const unit of m.units) expected[`@kaninabe/${m.name}/${unit}`] = `${m.dir}/src/${unit}/index.ts`;
+      for (const sub of [...m.units, ...(m.entries ?? [])]) expected[`@kaninabe/${m.name}/${sub}`] = `${m.dir}/src/${sub}/index.ts`;
     }
-    expect(Object.keys(expected)).toHaveLength(22 + 36);
+    expect(Object.keys(expected)).toHaveLength(22 + 36 + 39);
     expect(aliasesSchema.parse(JSON.parse(text("vitest.v3.aliases.json")))).toEqual(expected);
     const paths = tsconfig("tsconfig.base.json").compilerOptions?.paths ?? {};
     expect(Object.fromEntries(Object.entries(paths).map(([name, list]) => [name, list]))).toEqual(

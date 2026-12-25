@@ -1,11 +1,8 @@
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
-import { z } from "zod";
 import { pathTableOf } from "../../../shared/src/path-class.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { treeSchema } from "../../../shared/src/schemas.ts";
@@ -14,8 +11,8 @@ import { importFindings } from "../edges.ts";
 import type { Finding } from "../finding.ts";
 import { sync } from "../sync.ts";
 import { architecture, checkAll, greenSnapshot, withFile } from "./fixtures.ts";
+import { architectureWith, python, rawTree, treeRow, without } from "./table-readers.ts";
 
-const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const temp: string[] = [];
 const tempDir = (): string => {
   const dir = mkdtempSync(path.join(tmpdir(), "entries-"));
@@ -41,11 +38,11 @@ describe("the entries of the real table", () => {
   });
 });
 
-/** The real table with the entries of `contract` replaced. */
+/** The real table with the entries and the units of `contract` replaced; the units get their (empty) `unitImports` rows. */
 const treeWith = (entries: unknown, units: string[] = []): unknown => {
-  const tree: { modules: Record<string, unknown>[] } = z.looseObject({ modules: z.array(z.looseObject({})) }).parse(JSON.parse(readRoot("arch/v3/module-tree.json")));
-  const modules = tree.modules.map((m) => (m["name"] === "contract" ? { ...m, units, ...(entries === undefined ? {} : { entries }) } : m));
-  return { ...tree, modules };
+  const tree = treeRow("contract", (m) => ({ ...without(m, "entries"), units, ...(entries === undefined ? {} : { entries }) }));
+  const rows = units.length === 0 ? {} : { contract: Object.fromEntries(units.map((u) => [u, []])) };
+  return { ...tree, unitImports: { ...tree.unitImports, ...rows } };
 };
 
 /** `[label, entries, units of contract]`: each is one change away from a control below. */
@@ -56,6 +53,14 @@ const BAD: [string, unknown, string[]][] = [
   ["a leading slash", ["/plan"], []],
   ["a trailing slash", ["plan/"], []],
   ["an empty word between slashes", ["actor//wire"], []],
+  ["an empty word between one-letter words", ["a//b"], []],
+  ["an upper-case letter in a later word", ["actor/Wire"], []],
+  ["a relative step in a later word", ["actor/.."], []],
+  ["an underscore in a later word", ["actor/a_b"], []],
+  ["a name that ends in a newline", ["plan\n"], []],
+  ["a word that starts with -", ["-plan"], []],
+  ["a word that ends with -", ["plan-"], []],
+  ["a word that is only -", ["-"], []],
   ["a relative step", [".."], []],
   ["a name twice", ["plan", "plan"], []],
   ["the name of a unit of the module", ["plan"], ["plan"]],
@@ -65,16 +70,12 @@ const GOOD: [string, unknown, string[]][] = [
   ["no list", undefined, []],
   ["an empty list", [], []],
   ["words joined by - and /", ["test-data", "actor/wire", "v2"], []],
+  ["a word with - inside", ["test-data"], []],
+  ["a word with - inside, after /", ["navigation/client"], []],
+  ["words with digits", ["a1/b-2"], []],
+  ["two - in a row inside a word", ["a--b"], []],
   ["an entry and a unit of different names", ["plan"], ["other"]],
 ];
-
-/** Runs the real `module-tree-check.py` on a table; the lines that name an entry rule are what these tests are about. */
-const python = (tree: unknown): { status: number | null; out: string } => {
-  const file = path.join(tempDir(), "module-tree.json");
-  writeFileSync(file, JSON.stringify(tree));
-  const run = spawnSync("python3", ["arch/v3/module-tree-check.py", file], { cwd: ROOT, encoding: "utf8" });
-  return { status: run.status, out: run.stdout };
-};
 
 describe("the form of an entry name, in the schema of arch", () => {
   it.each(BAD)("is red on %s", (_label, entries, units) => {
@@ -93,17 +94,20 @@ describe("the form of an entry name, in module-tree-check.py", () => {
     expect(run.out).toMatch(/VIOLATION .*entry.* contract/);
   });
 
-  it.each(GOOD)("control: says nothing about entries for %s", (_label, entries, units) => {
-    expect(python(treeWith(entries, units)).out).not.toMatch(/VIOLATION .*entry/);
+  it.each(GOOD)("control: is green on %s", (_label, entries, units) => {
+    const run = python(treeWith(entries, units));
+    expect(run.out).not.toMatch(/VIOLATION/);
+    expect([run.status, run.err]).toEqual([0, ""]);
   });
 
   it("control: is green on the committed table", () => {
-    expect(python(JSON.parse(readRoot("arch/v3/module-tree.json"))).status).toBe(0);
+    const run = python(rawTree());
+    expect([run.status, run.err]).toEqual([0, ""]);
   });
 });
 
-const judge = (file: string, specifier: string, files: readonly string[]): Finding[] =>
-  importFindings(file, `import "${specifier}";\n`, { architecture, table: pathTableOf(architecture), files: new Set(files) });
+const judge = (file: string, specifier: string, files: readonly string[], a: Architecture = architecture): Finding[] =>
+  importFindings(file, `import "${specifier}";\n`, { architecture: a, table: pathTableOf(a), files: new Set(files) });
 const ENGINE = "packages/runtime/src/engine/index.ts";
 
 describe("an import of an entry", () => {
@@ -129,8 +133,34 @@ describe("an import of an entry", () => {
     expect(judge("packages/hosts/next/src/a.ts", "@kaninabe/runtime/actor/wire", ["packages/runtime/src/actor/wire/index.ts"])).toEqual([]);
   });
 
-  it("is judged by the module rules for a unit that bans the module, and by no rule between units", () => {
+  it("is judged by the module rules for a unit that bans the module", () => {
     expect(judge("compiler/emit/src/migrations/a.ts", "@kaninabe/contract/plan", ["packages/contract/src/plan/index.ts"]).map((f) => f.check)).toContain("unit-ban");
+  });
+});
+
+describe("an import of an entry inside its own module", () => {
+  const DOOR = "compiler/lower/src/door/index.ts";
+  /** `lower` with its units and, beside them, one entry. */
+  const withDoor = (): Architecture => architectureWith(treeRow("lower", (m) => ({ ...m, entries: ["door"] })));
+
+  it("is silent from a unit of the module, with no unitImports row for the entry", () => {
+    const a = withDoor();
+    const lower = a.tree.modules.find((m) => m.name === "lower");
+    expect(lower?.units).toContain("schema");
+    expect(Object.keys(a.tree.unitImports["lower"] ?? {})).not.toContain("door");
+    expect(judge("compiler/lower/src/schema/a.ts", "@kaninabe/lower/door", [DOOR], a)).toEqual([]);
+  });
+
+  it("control: the same file importing a unit that unitImports does not list is red", () => {
+    expect(judge("compiler/lower/src/schema/a.ts", "@kaninabe/lower/query", [DOOR], withDoor()).map((f) => f.check)).toEqual(["unit-import-not-in-table"]);
+  });
+
+  it("is red when the file of the entry is missing", () => {
+    expect(judge("packages/runtime/src/a.ts", "@kaninabe/runtime/engine", []).map((f) => f.check)).toEqual(["entry-file-missing"]);
+  });
+
+  it("control: is silent with the file", () => {
+    expect(judge("packages/runtime/src/a.ts", "@kaninabe/runtime/engine", [ENGINE])).toEqual([]);
   });
 });
 

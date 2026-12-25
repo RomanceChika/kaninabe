@@ -41,6 +41,8 @@ export const plants: Readonly<Record<string, Plant>> = {
   "entry-imported-with-file": quiet((s) =>
     withFile(withFile(s, "packages/runtime/src/engine/index.ts", "export {};\n"), "packages/hosts/next/src/uses-engine.ts", 'import "@kaninabe/runtime/engine";\n'),
   ),
+  "rootless-module-imported": unitFile("packages/runtime/src/uses-contract.ts", "@kaninabe/contract"),
+  "rooted-module-imported": quiet((s) => withFile(s, "packages/hosts/next/src/uses-runtime.ts", 'import "@kaninabe/runtime";\n')),
   "schema-imports-query": addFile("compiler/lower/src/schema/uses-query.ts", 'import "../query/index.ts";\n'),
   "query-imports-access": quiet((s) => withFile(s, "compiler/lower/src/query/uses-access.ts", 'import "../access/index.ts";\n')),
   "locks-imports-spec": unitFile("compiler/lower/src/locks/uses-spec.ts", "@kaninabe/spec"),

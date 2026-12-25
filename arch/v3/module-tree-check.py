@@ -1,5 +1,5 @@
 """Read-only check of module-tree.json (R90, R91). Usage: python3 module-tree-check.py [path]. Exit 1 on any violation."""
-import json,sys,os
+import json,sys,os,re
 path=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'module-tree.json')
 t=json.load(open(path)); M={m["name"]:m for m in t["modules"]}; err=[]
 def bad(*a): err.append(' '.join(map(str,a)))
@@ -29,6 +29,12 @@ for n,m in M.items():
             if grp=="adapter" and any(M.get(x,{}).get("group") for x in m["imports"]): bad("adapter imports host or adapter",n)
             if grp=="host" and any(M.get(x,{}).get("group")=="host" for x in m["imports"]): bad("host imports host",n)
     if n!="conformance" and any(M.get(x,{}).get("group")=="host" for x in m["imports"]): bad("host imported by",n)
+for n,m in M.items():
+    if "root" in m and m["root"] is not False: bad("root is not false",n)
+    es=m.get("entries",[])
+    if not isinstance(es,list) or not all(isinstance(e,str) and re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(/[a-z0-9]([a-z0-9-]*[a-z0-9])?)*",e) for e in es): bad("form of entry names",n); continue
+    if len(set(es))!=len(es): bad("duplicate entry",n)
+    if set(es)&set(m["units"]): bad("entry with the name of a unit",n)
 if M["reference"]["imports"]!=["spec","expr","contract"]: bad("reference imports")
 chain=acyclic({n:m["imports"] for n,m in M.items()},"modules")
 for mod,g in t["unitImports"].items():

@@ -1,0 +1,3 @@
+# The entry lists of the module table are not compared with the book
+
+`arch/v3/module-tree.json` holds the entries (public doors that are no unit) of the modules for which the book (`arch/v3/interfaces.md`) defines them. No machine compares the lists with the text of the book, because each section of the book writes its entries in its own form (a line of names, a table, comments inside a code block). A list that drifts from the book is found by review only. Two names of the book are left out on purpose: the `./screen` entry of `testkit`, which the book has not decided, and `conformance/fixed`, which is a folder and no entry.

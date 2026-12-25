@@ -44,8 +44,10 @@ describe("LC-012 an ignore directive of a tool", () => {
     expect(comment("the eslint configuration is generated")).toEqual(SILENT);
   });
 
-  it.each(["eslint-disable-next-line no-console", "@ts-ignore", "@ts-nocheck", "istanbul ignore next", "c8 ignore next", "v8 ignore next", "prettier-ignore", "biome-ignore lint: x", "jscpd:ignore-start"])("is an error for: %s", (text) => {
+  it.each(["eslint-disable-next-line no-console", "@ts-ignore", "@ts-nocheck", "istanbul ignore next", "c8 ignore next", "v8 ignore next", "prettier-ignore", "biome-ignore lint: x", "jscpd:ignore-start"])("is an error for: %s, also in a block comment and in a JSDoc comment", (text) => {
     expect(comment(text).length).toBe(1);
+    expect(block(text).length).toBe(1);
+    expect(lint("no-history-comment", `/**\n * ${text}\n */\nexport const a = 1;\n`).length).toBe(1);
   });
 });
 

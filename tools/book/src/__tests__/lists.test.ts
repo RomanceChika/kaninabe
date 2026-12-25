@@ -158,7 +158,7 @@ describe("a section with marks with and without a list", () => {
   const mixed = (extra: string, expr: string, names: readonly string[] = ["B"]) => two(block, [EXTRA, listed(EXPR, ...names)], extra, expr);
   const where = at(3, EXTRA, EXPR);
 
-  it("asks every declaration of the union of the exports of all its entries", () => {
+  it("asks every declaration of the union of the exports that the marks of the section cover", () => {
     expect(mixed(A, B)).toEqual(GREEN);
     expect(two(block, [listed(EXPR, "B"), EXTRA], A, B)).toEqual(GREEN);
     expect(mixed(EMPTY, B)).toEqual(red(bookOnly(where, "A")));
@@ -209,6 +209,16 @@ describe("a section with marks with and without a list", () => {
     const files: Record<string, string> = { "book.md": book, [`tree/${FINDINGS}`]: EMPTY, [`tree/${EXTRA}`]: EMPTY, [`tree/${EXPR}`]: B, [`tree/${ARTIFACT}`]: C };
     files[`tree/${over}`] += A;
     expect(check({ files })).toEqual(red(notListed(over, "A")));
+  });
+
+  it.each([
+    ["the list of the name first", [EXTRA, listed(EXPR, "B"), listed(ARTIFACT, "C")]],
+    ["the list of the name last", [listed(ARTIFACT, "C"), listed(EXPR, "B"), EXTRA]],
+  ])("does not say so beside the export that no list has, although the entry that lists the name does not export it: %s", (_what, entries) => {
+    const C = "export type C = boolean;\n";
+    const book = bookOf(SECTION_1, SECTION_2, `${block}${C}`, { 3: entries });
+    const files = { "book.md": book, [`tree/${FINDINGS}`]: EMPTY, [`tree/${EXTRA}`]: A, [`tree/${EXPR}`]: EMPTY, [`tree/${ARTIFACT}`]: `${C}${B}` };
+    expect(check({ files })).toEqual(red(notListed(ARTIFACT, "B")));
   });
 
   it("says that a name is in the book only beside an export that no list has, of an entry that the section does not mark", () => {

@@ -44,7 +44,11 @@ The definition below is the source of this check. K1 is a convention of the book
 - A name of a frame line is an identifier of ASCII letters, digits, `_` and `$` that does not start with a digit.
 - Only the frame lines of a section with a mark are read. A frame line of a section without a mark is not read, whether it has the form or not: it declares nothing and owns nothing.
 - A name of a frame line is a name that its section declares. It has no text: what the code exports under it is not compared.
-- The name of a frame is resolved as any other name is, through the re-exports of the module, its renames and its `import` followed by `export { }`; only its text is not compared. With or without a list, it is red when that does not reach a declaration inside the module: it leaves the module at any depth (by `export … from` or by `import`), it comes to a name that two or more `export *` of one file bring, or it finds no declaration of the name. The finding is the one that any other name gets: `re-exported from`, or `not written in a form that can be compared`.
+- The name of a frame is resolved as any other name is, through the re-exports of the module (`export * from`, `export { a } from`, renaming ones too); only its text is not compared. Imports are never followed: no file is read because of an `import`, and an `import` that is not exported is not judged. So a tree without frames behaves as in ST-12b.
+- With or without a list, the name of a frame is red in three cases. One: its export ends in another module, also through `export * from` or `export { a } from` of another module in a file of the module that is followed. Two: its export comes to a name that two or more `export *` of one file bring. Three: the file that exports it binds it by an `import` of any kind (named, default, `* as`, `= require`, `import a = B.c`) and exports it, by `export { a }`, `export { a as b }` or `export import`; where the `import` comes from is not looked at, so another module, a file of the module and a missing file are the same.
+- The finding is the one that any other name gets: `re-exported from` when the entry itself takes the name from outside the module by `export … from`, and `not written in a form that can be compared` otherwise.
+- A frame name is brought from another file of the module by `export { a } from`.
+- Limit: nothing is promised for a frame name that a re-export takes from a file of the module that does not export it.
 - An entry marked without a list may export the name of a frame of its section, and is not asked to export it.
 - Limit: a frame that no list names may be missing from the code and the check stays green.
 - A list may name a frame of its section. The entry must export the name: a type or a value, by any statement, when it reaches a declaration inside the module as above.
@@ -52,7 +56,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - In a `ts` block of a section with a mark, a line that starts with `// [frame]`, after any white space or none, and does not have the form of a frame line is red. So an indented frame line is red, and so are a line without `:` at its end, text after `:`, a name that is not an identifier, and a line with no name.
 - The names of such a line are not declared.
 - A `[frame]` anywhere else (a comment after a statement, `/** [frame] … */`) is not a frame line.
-- Limit: nothing is promised for a name that a section gives both in a frame line and as an export declaration, nor for a frame line that goes on to a second line, nor for a name repeated in one frame line (`// [frame] Aa, Aa:`), nor for an alias by `import x = A.b`.
+- Limit: nothing is promised for a name that a section gives both in a frame line and as an export declaration, nor for a frame line that goes on to a second line, nor for a name repeated in one frame line (`// [frame] Aa, Aa:`).
 
 ## Classes
 
@@ -177,7 +181,7 @@ Each finding is a line `book: <finding>`. `<at>` is `section <n> (<marked entrie
 - A line outside fences starts with `Landed:` and does not have the form of a mark, also before the first `## N.` heading.
 - A mark, in its correct form, stands before the first `## N.` heading.
 - A `ts` block of any section does not parse, also of a section without a mark.
-- The file that a relative re-export inside the module names is missing, or that a relative `import` names whose name the file exports by `export { }`.
+- The file that a relative re-export inside the module names is missing.
 - The same path is marked twice in one section, or in two sections when one of its marks has no list.
 - A name is listed twice for one path, in one list or in two.
 - The file of a marked path is missing.

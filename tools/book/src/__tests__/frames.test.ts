@@ -104,35 +104,85 @@ describe("a frame name that reaches the entry from another module", () => {
 
   const through = 'export { Catalog } from "./x.ts";\n';
   const renamed = 'export { Q as Catalog } from "./x.ts";\n';
-  const local = (from: string) => `${from}\nexport { Catalog };\n`;
+  const fromStars = 'export { Q as Catalog } from "./z.ts";\n';
 
-  const cases: readonly (readonly [string, string, Readonly<Record<string, string>>, Readonly<Record<string, string>>, string])[] = [
-    ["a name that a file only hopes to get from export * from outside", through, beside("x", 'export * from "zod";\n'), beside("x", `${DECLARED}export * from "zod";\n`), through],
-    ["a renaming of a re-export from outside", renamed, beside("x", 'export { Q } from "zod";\n'), beside("x", Q), renamed],
-    ["a renaming of a name that two export * bring", 'export { Q as Catalog } from "./z.ts";\n', two(Q, Q), two(Q, "export {};\n"), 'export { Q as Catalog } from "./z.ts";\n'],
-    ["a local export of an import from outside", local('import { Catalog } from "zod";'), {}, beside("x", DECLARED), local('import "zod";\nimport { Catalog } from "./x.ts";')],
-    ["a local export of an import whose target takes it from outside", local('import { Catalog } from "./x.ts";'), beside("x", 'export * from "zod";\n'), beside("x", DECLARED), local('import { Catalog } from "./x.ts";')],
-    ["a local export of an import with another name", local('import { Q as Catalog } from "zod";'), {}, beside("x", Q), local('import { Q as Catalog } from "./x.ts";')],
-    ["a local export of a default import beside named ones", local('import Catalog, { Q } from "zod";'), {}, beside("x", `export default 1;\n${Q}`), local('import Catalog, { Q } from "./x.ts";')],
-    ["a local export of a renaming import from outside", 'import { Q } from "zod";\nexport { Q as Catalog };\n', {}, beside("x", Q), 'import { Q } from "./x.ts";\nexport { Q as Catalog };\n'],
-    ["a local export of a default import from outside", local('import Catalog from "zod";'), {}, beside("x", "export default 1;\n"), local('import Catalog from "./x.ts";')],
-    ["a local export of a namespace import from outside", local('import * as Catalog from "zod";'), {}, beside("x", Q), local('import * as Catalog from "./x.ts";')],
-    ["a local export of an import = require from outside", local('import Catalog = require("zod");'), {}, {}, local('import Catalog = require("./x.ts");')],
-    ["an export import = require from outside", 'export import Catalog = require("zod");\n', {}, {}, 'export import Catalog = require("./x.ts");\n'],
+  const cases: readonly (readonly [string, string, Readonly<Record<string, string>>, Readonly<Record<string, string>>])[] = [
+    ["a name that a file only hopes to get from export * from outside", through, beside("x", 'export * from "zod";\n'), beside("x", `${DECLARED}export * from "zod";\n`)],
+    ["a renaming of a re-export from outside", renamed, beside("x", 'export { Q } from "zod";\n'), beside("x", Q)],
+    ["a renaming of a name that two export * bring", fromStars, two(Q, Q), two(Q, "export {};\n")],
   ];
+
+  const local = (statement: string): string => `${statement}\nexport { Catalog };\n`;
+  const imports: readonly (readonly [string, (from: string) => string])[] = [
+    ["a named import", (from) => local(`import { Catalog } from "${from}";`)],
+    ["an import with another name", (from) => local(`import { Q as Catalog } from "${from}";`)],
+    ["a default import beside named ones", (from) => local(`import Catalog, { Q } from "${from}";`)],
+    ["a default import", (from) => local(`import Catalog from "${from}";`)],
+    ["a namespace import", (from) => local(`import * as Catalog from "${from}";`)],
+    ["an import = require", (from) => local(`import Catalog = require("${from}");`)],
+    ["a renaming export of an import", (from) => `import { Q } from "${from}";\nexport { Q as Catalog };\n`],
+    ["an export import = require", (from) => `export import Catalog = require("${from}");\n`],
+    ["an import of a name of a namespace", (from) => local(`import * as Ns from "${from}";\nimport Catalog = Ns.Q;`)],
+    ["an export import of a name of a namespace", (from) => `import * as Ns from "${from}";\nexport import Catalog = Ns.Q;\n`],
+  ];
+  const sources = [
+    ["another module", "zod"],
+    ["a file of the module", "./x.ts"],
+    ["a missing file", "./gone.ts"],
+  ] as const;
 
   describe.each(each)("with %s", (_mark, entry) => {
     it.each(cases)("is red for %s", (_what, code, outside) => {
       expect(three([FRAME], code, [entry], outside)).toEqual(unfit);
     });
 
-    it.each(cases)("is green for the same shape inside the module: %s", (_what, _code, _outside, inside, code) => {
+    it.each(cases)("is green for the same shape inside the module: %s", (_what, code, _outside, inside) => {
       expect(three([FRAME], code, [entry], inside)).toEqual(GREEN);
+    });
+
+    describe.each(sources)("and an import from %s", (_source, from) => {
+      it.each(imports)("is red for %s that is exported", (_what, code) => {
+        expect(three([FRAME], code(from), [entry], beside("x", `export default 1;\nexport type Catalog = 1;\n${Q}`))).toEqual(unfit);
+      });
+    });
+
+    it("is green for export { a } from a file of the module", () => {
+      expect(three([FRAME], through, [entry], beside("x", DECLARED))).toEqual(GREEN);
     });
   });
 
-  it("is red for a local export of a default import of a module that has no default", () => {
-    expect(three([FRAME], local('import Catalog from "./x.ts";'), [EXPR], beside("x", Q))).toEqual(unfit);
+  it("is red for a file of the module that exports its own import", () => {
+    expect(three([FRAME], through, [EXPR], beside("x", local('import { Catalog } from "./y.ts";')))).toEqual(unfit);
+    expect(three([FRAME], 'export * from "./x.ts";\n', [EXPR], beside("x", local('import * as Catalog from "./gone.ts";')))).toEqual(unfit);
+  });
+
+  it("is red for an import that comes back to the file that is being read", () => {
+    const code = 'export type Q = 1;\nexport type { Catalog } from "./x.ts";\n';
+    const x = 'import type { Q } from "./index.ts";\nexport type { Q as Catalog };\n';
+    expect(three([FRAME, "export type Q = 1;"], code, [EXPR], beside("x", x))).toEqual(unfit);
+  });
+
+  it.each([
+    ["the frame is declared beyond the cycle", ["export type B = 1;"], "export type B = 1;\n", 'export * from "./index.ts";\nexport type Catalog = 1;\n'],
+    ["the frame is declared at the entry", ["export type B = 1;"], "export type B = 1;\nexport type Catalog = 1;\n", 'export * from "./index.ts";\n'],
+    ["a renaming comes back", ["export type B = 1;"], "export type B = 1;\n", 'export { B as Catalog } from "./index.ts";\n'],
+    ["a plain re-export comes back", ["export type B = 1;"], "export type B = 1;\n", 'export { B } from "./index.ts";\nexport type Catalog = 1;\n'],
+  ])("is green for an export * cycle in which %s", (_what, lines, code, x) => {
+    expect(three([FRAME, ...lines], `export * from "./x.ts";\n${code}`, [EXPR], beside("x", x))).toEqual(GREEN);
+  });
+
+  it("does not judge an import that is not exported", () => {
+    expect(three(["export type B = 1;"], 'import zz = require("zod");\nexport type B = 1;\n')).toEqual(GREEN);
+  });
+
+  it("reads no file for an import, also beside export { }", () => {
+    const code = 'import "./gone.ts";\nimport { Q } from "./away.ts";\nconst x = 1;\nexport { x as Catalog };\n';
+    expect(three([FRAME], code)).toEqual(GREEN);
+  });
+
+  it("keeps the finding of ST-12b for an export of an import of a missing file, without frames", () => {
+    const code = 'import { B } from "./gone.ts";\nexport { B };\n';
+    expect(three(["export type B = 1;"], code)).toEqual(red(`${THREE}: B is not written in a form that can be compared`));
   });
 
   it("is green for export * as inside the module", () => {

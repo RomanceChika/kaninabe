@@ -63,6 +63,16 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "brief": "eed1b8ec785e5a53a35298f52544dc695f0003a38f4b7e701a65fdcee0360e13"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "9f5afdf788156d632ea277531843c20dc699d6e6",
+      "config": [
+        "arch/v3/rider-paths.json",
+        "architecture.json"
+      ]
     }
   ]
 }

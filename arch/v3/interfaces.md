@@ -195,7 +195,7 @@ chosen: `KNOWN_LIMITS` rows typed here, the table owned by `rules` and by each t
 
 ## 4. `contract` — `packages/contract` (prefix CT). Shipped. Two entries, two versions (R40)
 
-There is no root entry. `@kaninabe/contract/plan` is run-time data (checked by the executor). `@kaninabe/contract/test-data` is test data (checked by the testkit). The package has no import statement and no dependency. Every exported value is deeply frozen.
+There is no root entry. `@kaninabe/contract/plan` is run-time data (checked by the executor). `@kaninabe/contract/test-data` is test data (checked by the testkit). The package has no dependency and imports nothing from outside itself: its only import statement is the relative `import type` by which `./test-data` names types of `./plan` (4.2). Every exported value is deeply frozen.
 
 ### 4.1 `./plan`
 
@@ -249,11 +249,14 @@ export const FORMATS: Record<'url' | 'email' | 'slug', { pattern: string }>;    
 // ---- guard data: the serialized form of a run-time expression ----
 export type GuardValue = string | number | boolean | null;
 export type GuardEnv = Readonly<Record<string, GuardValue>>;
-export type GuardData =                                                            // [data] exactly the six node kinds of legacy GuardExprData
+export type GuardData =                                                            // [data] exactly the six node kinds of legacy GuardExprData; `as` is the one addition
   | { kind: 'and'; left: GuardData; right: GuardData } | { kind: 'or'; left: GuardData; right: GuardData } | { kind: 'not'; operand: GuardData }
-  | { kind: 'compare'; path: string; op: '==' | '!=' | '<' | '<=' | '>' | '>='; rhs: { kind: 'literal'; value: string | number } | { kind: 'path'; path: string } }
-  | { kind: 'in'; path: string; values: (string | number)[] }
+  | { kind: 'compare'; path: string; op: '==' | '!=' | '<' | '<=' | '>' | '>='; rhs: { kind: 'literal'; value: string | number } | { kind: 'path'; path: string }; as?: GuardValueKind }
+  | { kind: 'in'; path: string; values: (string | number)[]; as?: GuardValueKind }
   | { kind: 'contains'; path: string; ref: string };
+export type GuardValueKind = 'decimal' | 'datetime';                               // how the values of a node are compared when not as number, boolean or text. Absent = number, boolean or text.
+//   With `as: 'decimal'` every literal of the node is decimal text (a string), also one written without a fraction; a path value is decimal text or an integer number,
+//   which counts as its decimal text. The run time never tells the kind from the shape of a string (legacy did, for datetime, in `compare` only).
 
 // ---- engine tables (table types only; contexts and decisions stay in the runtime) ----
 export interface TransitionDef { event: string; from: string[]; to: string; by: string[]; guard?: GuardData; guardSource?: string; otherwiseForbidden?: string; effects: string[] }
@@ -339,11 +342,19 @@ export interface BrowserDefenseData {
   originCheck: 'same-origin-on-unsafe-methods'; cors: 'none';
 }
 export const DEFENSE_FLOOR: {                                                      // minimum values and banned sources; data, read by the floor check and by host-next at start
-  hstsMinMaxAge: 31536000; hstsIncludeSubDomains: true; requiredHeaders: string[]; strictReferrer: string[]; frameOptions: string[];
+  hstsMinMaxAge: 31536000; hstsIncludeSubDomains: true; requiredHeaders: string[]; contentTypeOptions: 'nosniff'; strictReferrer: string[]; frameOptions: string[];
   forbiddenStaticHeader: string;                                                   // regex source: content-security-policy | access-control-*
   csp: Record<string, { allowed: string[]; required: string[]; relaxable: boolean; banned: string[] }>;
   productionBanned: Record<string, string[]>;
+  nonceRequired: string[];                                                         // directives that must be in `csp.nonceDirectives`: script-src
+  noStore: { name: 'cache-control'; directive: 'no-store' };                       // `BrowserDefenseData.noStore` has this name, and its value contains this directive
+  clearSiteData: { name: 'clear-site-data'; kinds: string[] };                     // every kind must be in `BrowserDefenseData.clearSiteData`: "cache", "cookies", "storage"
+  gatePrefix: string;                                                              // regex source: the spelling a `gateExcludedPrefixes` entry must have
 };
+// Every value above is the legacy floor's (legacy browser-defense.ts). The floor's rules that have no value are not fields; `defenseFloorProblems` (section 10) judges them:
+//   one header per name; no line break in a header name or value; one CSP directive per name; no line break, `;` or empty value in a directive; every name in
+//   `nonceDirectives` is a directive of the CSP; a relaxation has a reason, names a directive the floor marks relaxable, and its source is written in the production CSP;
+//   a development source has a reason, names a directive of the production CSP that the floor does not mark unrelaxable, and is not in that directive's `banned` list.
 
 // ---- catalogs ----
 export type RouteClass = 'public' | 'session' | 'machine';
@@ -537,12 +548,12 @@ export interface ExprProblem { code: 'syntax' | 'path' | 'ambiguous_path' | 'lit
 export function typeExpr<R>(source: string, env: TypeEnv<R>, position: PositionName): { ok: true; expr: Expr<R> } | { ok: false; problems: ExprProblem[] };   // reports all problems, not only the first
 
 export type Truth = 'true' | 'false' | 'unknown';
-export type Value = string | number | boolean | null | string[] | undefined;       // undefined = not supplied. decimal and datetime travel as strings
+export type Value = string | number | boolean | null | string[] | undefined;       // undefined = not supplied. decimal and datetime travel as strings; where a decimal is compared (a node that gets `as: 'decimal'`), a value is well typed when it is decimal text or an integer number, whatever the kind of its path; the number counts as its decimal text
 export type Valuation = (key: string) => Value;
 export function evaluate<R>(expr: Expr<R>, valuation: Valuation): Truth;           // the reference meaning: Kleene three-valued; a null or missing or mistyped value makes a comparison atom unknown; `null` atoms are total
 export function holds<R>(expr: Expr<R>, valuation: Valuation): boolean;            // unknown → false, once, at the top
 export function pathsOf<R>(expr: Expr<R>): TypedPath<R>[];
-export function toGuardData<R>(expr: Expr<R>): GuardData;                          // from @kaninabe/contract/plan. throws unless POSITIONS[expr.position].runtime. Loses nothing: evaluating the data by the contract rules equals `evaluate`
+export function toGuardData<R>(expr: Expr<R>): GuardData;                          // from @kaninabe/contract/plan. throws unless POSITIONS[expr.position].runtime. Sets `as` on a `compare` or `in` node when a path of the node has `PathType.kind` decimal or a literal of the node is `decimal` (then 'decimal', and every literal of the node becomes decimal text), or when a path has kind datetime. Loses nothing: evaluating the data by the contract rules equals `evaluate`
 export function compareDecimal(a: string, b: string): -1 | 0 | 1;                  // exact, scale-aware; the runtime carries the same function and passes the same cases
 
 // ---- the case kit every back end must pass ----
@@ -554,7 +565,7 @@ export interface ExprBackend { id: 'sql' | 'guard-data' | 'smt' | 'enumerator' |
 export function runCaseKit(backend: ExprBackend, cases: readonly SemanticCase[]): Promise<{ ran: number; failed: { id: string; got: Truth; expected: Truth }[] }>;
 ```
 
-Named semantics every back end must match: datetime compares by instant after ISO 8601 normalisation; text order is code-unit order (SQL printer adds `collate "C"`); `decimal` compares by `compareDecimal` (never as a JS number); `date` and `datetime` are not comparable (operator problem).
+Named semantics every back end must match: datetime compares by instant after ISO 8601 normalisation; text order is code-unit order (SQL printer adds `collate "C"`); `decimal` compares by `compareDecimal` (never as a JS number); `date` and `datetime` are not comparable (operator problem). Equality (`==`, `!=`, `in`) follows the same rule as order: two decimals are equal when `compareDecimal` gives 0. At run time the kind comes from `GuardData` (`as`, section 4.1), not from the value.
 
 chosen: `toGuardData` here (area A, R7); rejected: "the access unit's guard lowering" (area E) and lowering null tests in `lower/operation` (area D) — one lowering exists.
 chosen: `TypedPath.key` join rule and decimal as text (this book, review findings 22 and 28); rejected: unstated key rule and JS-number decimals.
@@ -1410,7 +1421,7 @@ export function canFire(table: MachineTable, event: string, ctx: DecisionContext
 export function canCreate(table: CreateTable, ctx: DecisionContext): CreateDecision;
 export function canDelete(table: DeleteTable, ctx: DecisionContext): DeleteDecision;
 export function canWrite(table: WriteTable, ctx: DecisionContext & { field: string }): WriteDecision;
-export function evaluateGuard(guard: GuardData, env: GuardEnv): { value: 'true' } | { value: 'false' } | { value: 'unknown'; unresolvedPaths: string[] };   // Kleene; passes expr's case kit
+export function evaluateGuard(guard: GuardData, env: GuardEnv): { value: 'true' } | { value: 'false' } | { value: 'unknown'; unresolvedPaths: string[] };   // Kleene; passes expr's case kit. A node with `as` compares by that kind (decimal: compareDecimal; datetime: instant), order and equality alike; a value that is not of that kind (decimal: section 4.1; datetime: an ISO 8601 string) makes the atom unknown
 export function assertValidTable(table: MachineTable): void;                       // throws on an unreachable state, a dead end, a non-deterministic pair
 
 // ---- ./actor — identity by construction (P11). Brand symbols are not exported

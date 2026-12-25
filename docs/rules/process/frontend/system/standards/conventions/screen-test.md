@@ -27,7 +27,7 @@ decisions: [ADR-0006]
 ## 方式
 
 - **RSC は「依存を引数で受ける async 関数」にする。** 画面の本体は `app/src/app/_screens/{screen-name}.tsx` に置き、`page.tsx` は既定の依存を渡して呼ぶだけにする（分岐を持たない）。screenTest はその関数を偽の依存で呼び、返る要素木を検証する。
-- **注入する依存が無い画面は `page.tsx` のままでよい。** 読むデータもセッションの解決も持たない画面（`home` / `login`）を `_screens/` へ出しても、渡す依存が空で `page.tsx` が 1 行増えるだけである。screenTest は `page.tsx` の default export を直接呼ぶ。**分ける理由は「テストから依存を差し替えられるようにする」ことだけ**であり、差し替えるものが無ければ分けない。
+- **注入する依存が無い画面も、本体は `_screens/` に置く。** `page.tsx` は書かない層で、本体を持たない([test-layers.md](../../../../common/standards/test-layers.md))。渡す依存が空でも `page.tsx` は既定の依存(空でもよい)を渡して呼ぶだけにし、screenTest は `_screens/` の関数を呼ぶ。
 - **依存に渡すのは「読むもの」と「実行者は誰か」だけ**である。未ログインの行き先（`redirect('/login')`）は実装の `requireSession()` が持ち、テストから注入しない。注入できてしまうと、`requires_auth` の宣言と突き合わせる相手が消える。
 - 要素木は `react-dom/server` の `renderToStaticMarkup` でマークアップにし、`data-testid` と `href` を取り出す。**DOM API を 1 つも使わない**ので、Node 環境のユニットテスト（`npm run test`）としてそのまま走る。
 - 期待値は**生成物から引く**。宣言した部品の一覧は `screenRoutes[{画面名}].components`、遷移先の一覧は `.navigations` にあり、テストがその 2 つを手で並べることはしない。仕様に部品や遷移を足したらテストが落ちる、という向きの結び付きはここで成立する。

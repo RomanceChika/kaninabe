@@ -21,6 +21,7 @@ scope に閉じない作業(計画・実装・review・merge)の standard を置
 | [review-viewpoints.md](./review-viewpoints.md) | 変更の種類から、review で照らす規範を引く表 |
 | [team-organisation.md](./team-organisation.md) | チーム編成(組織図)。役と責務と受け渡し、独立、並行の上限。model・service の名前は書かない |
 | [test-structure.md](./test-structure.md) | 仕組み自身の test の置き場と、段ごとに確かめること |
+| [test-layers.md](./test-layers.md) | 全 path を「test を書く層」か「書かない層」に割り当てる表と、書かない層に置けないもの |
 | [template.md](./template.md) | この階層で新規文書を作るときの見出し構成。4 節すべてが必須 |
 
 ## ここに置かないもの

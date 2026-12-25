@@ -27,8 +27,8 @@ UI 側(`app/src/app` と `app/src/components`)で、どの種類のファイル�
 
 | 種類 | 置き場 | 名前 | 手で書くか |
 |---|---|---|---|
-| route の入口 | `app/src/app/{route}/page.tsx` | `page.tsx`(Next.js の規約) | 書く。既定の依存を渡して画面の関数を呼ぶだけ(注入する依存が無い画面は、本体もここに置いてよい。FE-2) |
-| 画面の本体 | `app/src/app/_screens/{screen-name}.tsx` | `{screen-name}` は `screen_spec` の `name` をハイフン区切りにしたもの | 書く(注入する依存が無い画面は `page.tsx` のままでもよい) |
+| route の入口 | `app/src/app/{route}/page.tsx` | `page.tsx`(Next.js の規約) | 書く。既定の依存を渡して画面の関数を呼ぶだけ。本体は置かない(書かない層。分岐・計算・test の file を置けない) |
+| 画面の本体 | `app/src/app/_screens/{screen-name}.tsx` | `{screen-name}` は `screen_spec` の `name` をハイフン区切りにしたもの | 書く。注入する依存が無い画面も、本体はここに置く(`page.tsx` に置かない) |
 | 製品の語・route・状態のどれかを手で持ち、1 つの route の画面だけに属する部品 | `app/src/app/{route}/_components/{part-name}.tsx` | kebab-case | 書く |
 | 製品の語・route・状態のどれかを手で持ち、複数の route の画面が同じ問いをしうる部品 | `app/src/app/_components/{part-name}.tsx` | kebab-case | 書く |
 | 再利用部品(製品の語・route・状態を手で持たず、props と ARCH-FE-0001 の FE-6 が許す依存だけで動く。生成物を名前で引くのは持つに数えない) | `app/src/components/{part-name}.tsx`、まとまりは `app/src/components/{group}/` | kebab-case。hook は `use-{name}.ts` または `use-{name}.tsx`〔出典: action-runner.md〕〔出典: wording.md〕〔NEW DECISION: PRIN-0002: ファイル名の先頭で hook を見分けられるようにする〕 | 書く |
@@ -45,24 +45,24 @@ UI 側(`app/src/app` と `app/src/components`)で、どの種類のファイル�
 | testid・画面の配線表・トークン | `app/src/domain/generated/` | 生成器が決める | 書かない(生成) |
 
 - 画面をまたぐ形と画面固有の形を分け、`ui.module.css` に画面固有のクラスを足さない。〔出典: styling.md〕
-- 1 つのファイルが複数の種類に当たるときは、種類ごとに分ける。注入する依存が無く `page.tsx` 1 ファイルに収まる画面は除く。〔FE-2〕〔NEW DECISION: PRIN-0002: 種類が 2 つあると置き場が 1 つに決まらない〕
+- 1 つのファイルが複数の種類に当たるときは、種類ごとに分ける。例外は無い(注入する依存が無い画面も、`page.tsx` と `_screens/` に分ける)。〔FE-2〕〔NEW DECISION: PRIN-0002: 種類が 2 つあると置き場が 1 つに決まらない〕
 - 1 ファイル 300 行を超えるときの宣言は ARCH-BE-0001 の E8 に従う。〔出典: ARCH-BE-0001-app-layer-structure.md〕
 - 別の route の画面が、その部品と同じ問いを持つと分かったら(たとえば、1 つの route の語だけを知る部品が、複数の route の画面が扱う語を扱うようになったら)、FE-9 の置き場へ移し、元の場所には残さない。使う route の数そのものは基準にしない。置き場の誤りを直すのも、移すことに当たる。〔FE-9〕
 
 ## 名前
 
 - ファイルと folder は kebab-case にする。例外は、仕様の id から生成器が決める名前(snake_case を含む)、手書き(`runner: manual`)の Server Action のファイル名(server-actions.md「配置と命名」に従う snake_case の `{event}.ts`)、手書きのセッションハーネスのテスト名(操作名を snake_case のまま使う `{aggregate}/{event}.test.ts`)、Next.js の規約の名前(`page.tsx` `layout.tsx` `[param]` `(name)`)、private とテストの folder 名だけである。〔FE-11〕〔出典: server-actions.md〕〔出典: integration.md〕〔NEW DECISION: PRIN-0002: route の外も同じ綴りに揃え、置き場ごとに名前を選び直さずに済むようにする〕
-- 画面の関数は `render{Pascal(name)}Screen`、その依存の型は `{Pascal(name)}ScreenDeps` にする。`name` は `screen_spec` の `name`、`Pascal` は区切りを除いて各語の頭を大文字にする。FE-2 に従って本体を `page.tsx` に置いた場合は、その default export が画面の関数を兼ね、この名前も依存の型も持たない。〔FE-10〕
+- 画面の関数は `render{Pascal(name)}Screen`、その依存の型は `{Pascal(name)}ScreenDeps` にする。`name` は `screen_spec` の `name`、`Pascal` は区切りを除いて各語の頭を大文字にする。本体は `page.tsx` に置かないので、画面の関数と依存の型は、依存が空でも必ずこの名前を持つ。〔FE-10〕
 - `_` で始まる folder は route にならない private な folder、`__` で始まる folder はテストの folder である。〔FE-11〕
 - folder 名に使える記号は、kebab-case の `-`、private・テストの印と生成器が決める snake_case の `_`、動的セグメント `[param]` の角括弧、ルートグループ `(name)` の丸括弧に限る。〔FE-11〕〔出典: screen-spec-writing.md〕〔NEW DECISION: PRIN-0002: 記号を見て private とテストの folder を見分けられるようにする〕
 - スタイルは CSS Modules(`*.module.css`)と、素の要素の既定を書く `globals.css` だけにする。`style` 属性は書かない(styling.md)。〔出典: styling.md〕
 
 ## 画面の関数の形
 
-- `_screens` の関数(FE-2 に従って本体を `page.tsx` に置いた場合は対象外)は async で、依存は 1 つの引数にまとめて `{Pascal(name)}ScreenDeps` で受ける。route のパラメータと依存の並び順は、固定しない(検査なし。known-gaps)。〔FE-2〕〔出典: screen-test.md〕〔FE-10〕〔NEW DECISION: PRIN-0003: テストから依存を差し替えるとき、引数の順を覚えずに済む〕
+- `_screens` の関数は async で、依存は 1 つの引数にまとめて `{Pascal(name)}ScreenDeps` で受ける。route のパラメータと依存の並び順は、固定しない(検査なし。known-gaps)。〔FE-2〕〔出典: screen-test.md〕〔FE-10〕〔NEW DECISION: PRIN-0003: テストから依存を差し替えるとき、引数の順を覚えずに済む〕
 - 依存に入れるのは、読むもの(composition のクエリ関数)と、実行者を解く関数だけ(FE-3)。`requires_auth: true` の画面は `requireSession()` を関数の中で呼び、注入しない。ログインを要しない画面は呼ばない。〔FE-3〕〔出典: screen-spec-writing.md〕
 - 関数は要素木を返す。`data-testid` は生成物 `testids.ts` から引き、文字列を直書きしない(screen-spec-writing.md、screen-test.md)。〔出典: screen-spec-writing.md〕〔出典: screen-test.md〕
-- テストから依存を差し替えるために画面の本体を分ける。分けた場合に `page.tsx` に書くのは、既定の依存を作って渡すことだけにする(注入する依存が無い画面は、本体もここに置いてよい。FE-2)。`page.tsx` の中に分岐・権限の判定・状態の判定を書かない。〔FE-2〕〔FE-15〕〔FE-16〕
+- 画面の本体は、注入する依存が有っても無くても `_screens/` に置く。`page.tsx` に書くのは、既定の依存を作って渡すことだけにする。`page.tsx` は書かない層で、分岐・計算・権限の判定・状態の判定・test の file を置かない(定義と層の表は [test-layers.md](../../../../common/standards/test-layers.md))。〔FE-2〕〔FE-15〕〔FE-16〕
 - 読み取りの失敗・0 件・見つからないときの表示は、宣言した `states.requires` に合わせる。状態表示がある部品の代わりに出る場合だけ、その部品の名前空間の `.error` / `.empty` / `.not_found` に置く(screen-test.md)。〔出典: screen-test.md〕
 
 ## 部品の決まり
@@ -102,7 +102,7 @@ screenTest の書き方は screen-test.md、可視性は統合テスト(実 RLS)
 | 人間ロールが実行でき、`unexposed` に無い操作を全画面の `actions` から消す(重ね表示も含む) | verify:S10 |
 | 実装の木がある製品で、仕様に無い route の `page.tsx` を足す、または宣言した route の唯一の `page.tsx` を消す | verify:S7(両方向) |
 
-- `app/src/app/**` は行カバレッジの計測対象外にする。〔出典: route-handlers.md〕
+- `app/src/app/**` のうち書かない層(`page.tsx`、`layout.tsx`、`route.ts`、`_screens/`、`_actions/`)は、coverage の対象外にする。書く層の `_lib/` と `_components/` は、test の層の表のとおり 100% を求める(test-layers.md)。〔出典: route-handlers.md〕
 - 除外の理由を製品の `app/vitest.config.mts`のコメントに記録する。〔NEW DECISION: PRIN-0004: 表示の分岐を行数で追わない理由を、設定を見直すときに辿れるようにする〕
 - 製品の `screens/README.md` の `unexposed` を更新したら、`verify` で S10 のエラーと警告が残っていないことを確認する。キーの綴りを誤ると、まだ画面から起こせない操作の理由を読み取れない。〔出典: screen-spec-writing.md〕
 

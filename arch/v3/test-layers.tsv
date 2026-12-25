@@ -1,0 +1,73 @@
+framework	legacy/*	write	code	legacy/spec-tools/__tests__/*	migration-pending	old verifier and generator; frozen; reported as not measured until the tree is deleted
+framework	framework/*	write	code	framework/*/src/__tests__/*	migration-pending	old runtime packages and lint config; frozen; their coverage has named exclusions (known-gaps 11), reported as not measured until the tree is deleted
+framework	.github/*	no-write	config	scripts/check-workflows.mjs and tests/pr-gate/*	active	workflows may only call fixed commands; a decision in a workflow condition is a defect
+framework	templates/*	no-write	config	tools/product-ci/src/__tests__/*	active	workflow templates copied to products; frozen
+framework	supabase/*	no-write	generated	tests/ci-db/* and tests/local-stack/*	active	demo migrations generated from the demo spec; frozen; checked against a real database
+framework	*/__tests__/*	write	test	-	active	test code and the data beside it; never counted in a coverage denominator
+framework	*.test.ts	write	test	-	active	test code
+framework	*.test.mjs	write	test	-	active	test code
+framework	*/fixtures/*	write	test	-	active	test fixtures and test helpers
+framework	tests/*	write	test	-	active	tests of scripts, workflows, hooks and documents; the place where the tests of scripts live
+framework	*.md	no-write	doc	-	active	documents hold no code
+framework	*.json	no-write	data	-	active	data
+framework	*.tsv	no-write	data	-	active	data
+framework	*.yaml	no-write	data	-	active	data
+framework	*.yml	no-write	data	-	active	data
+framework	*.toml	no-write	data	-	active	data
+framework	*.sha256	no-write	data	-	active	data
+framework	*.gitignore	no-write	config	-	active	git configuration
+framework	.gitleaksignore	no-write	config	-	active	secret scan configuration
+framework	.nvmrc	no-write	config	-	active	Node.js version
+framework	LICENSE	no-write	doc	-	active	licence text
+framework	vitest*.mts	no-write	config	-	active	test runner configuration; a decision in a configuration is moved to a module by the unit that enforces the table
+framework	.githooks/*	write	code	tests/push-gate/* and tests/bin/*	migration-pending	shell hooks that hold decisions; reported as not measured until the decisions are in a module that can be measured
+framework	scripts/*.sh	write	code	tests/*	migration-pending	shell scripts that hold decisions; reported as not measured until the decisions are in a module that can be measured
+framework	scripts/*	write	code	tests/*	active	scripts in Node.js; measured including the child processes the tests start
+framework	*.py	write	code	-	migration-pending	python check script of the module tree; no test and no coverage today
+framework	bin/*	write	code	tests/bin/*	active	chooses the root and the command, so it holds decisions
+framework	docs/.vitepress/*	write	code	-	migration-pending	site code of the documents; no coverage today
+framework	tools/*	write	code	tools/*/src/__tests__/*	active	programs of the development tools and their definition tables
+framework	compiler/*	write	code	compiler/*/src/__tests__/*	active	default for a module whose layer is not decided; a module with no executable code yet is recorded as such and is measured from its first code
+framework	packages/*	write	code	packages/*/src/__tests__/*	active	default for a module whose layer is not decided; measured from its first code
+framework	conformance/*	write	code	conformance/src/__tests__/*	active	suite and reference implementation
+framework	samples/*	no-write	generated	conformance/*	active	expected outputs of the sample products; not present yet
+framework	labs/*	write	code	-	active	experiments; not present yet
+product	kaninabe/*	no-write	vendored	-	active	pinned copy of the framework; its layers are in the table of the framework repository
+product	kaninabe	no-write	vendored	-	active	the submodule entry itself
+product	docs/book/*	no-write	generated	generate --check	active	handbook generated from the spec
+product	supabase/migrations/*	no-write	generated	generator tests and the checks against a real database	active	SQL is generated from the spec; a hand-written migration is allowed only for an internal table that has no column in the spec
+product	app/src/domain/generated/*	no-write	generated	generator tests, the comparison with the spec and generate --check	active	generated; nobody writes a decision here
+product	app/src/app/_lib/*.test.ts	write	test	-	active	test code beside the small functions
+product	app/src/app/_components/*.test.tsx	write	test	-	active	test code beside the components
+product	app/src/app/*/_components/*.test.tsx	write	test	-	active	test code beside the components
+product	app/src/app/_lib/*	write	code	app/src/app/_lib/*.test.ts	active	small functions for formatting
+product	app/src/app/_components/*	write	code	app/src/app/_components/*.test.tsx	active	client components
+product	app/src/app/*/_components/*	write	code	app/src/app/*/_components/*.test.tsx	active	client components of one route
+product	app/src/app/_actions/*	no-write	generated	generator tests and integration tests	active	binding to the fixed wrapper of the runtime; a hand-written one (runner: manual) is allowed but is a no-write file, so its decisions move to the operation layer
+product	app/src/app/_screens/generated/*	no-write	generated	generator tests, rendering tests and browser tests	active	generated screen bodies
+product	app/src/app/_screens/*	no-write	code	rendering tests and browser tests	active	a hand-written container places generated parts; no branch, no computation, no test file
+product	app/src/app/api/*	no-write	code	integration tests	active	route entries declared in the spec; no decision of its own
+product	app/src/composition/*	no-write	code	integration tests	active	builds the dependencies; decisions belong to the runtime, the host and the operations
+product	app/src/proxy.ts	no-write	code	integration tests	active	request entry that delegates
+product	app/src/app/*	no-write	code	rendering tests and browser tests	active	page.tsx, layout.tsx and the other entries of a route: they call generated or fixed parts and hold no body
+product	*/__tests__/*	write	test	-	active	test code and the data beside it
+product	*.test.ts	write	test	-	active	test code
+product	*.test.tsx	write	test	-	active	test code
+product	app/e2e/*	write	test	-	active	browser tests
+product	*.md	no-write	doc	-	active	documents hold no code
+product	*.json	no-write	data	-	active	data
+product	*.tsv	no-write	data	-	active	data
+product	*.yaml	no-write	data	-	active	data
+product	*.yml	no-write	data	-	active	data
+product	*.toml	no-write	data	-	active	data
+product	*.gitignore	no-write	config	-	active	git configuration
+product	.gitmodules	no-write	config	-	active	git configuration
+product	*.env.example	no-write	config	-	active	names of environment variables, no values
+product	app/.npmrc	no-write	config	-	active	package manager configuration
+product	*.mts	no-write	config	-	active	configuration files
+product	app/*.config.ts	no-write	config	-	active	configuration files
+product	app/*.config.mjs	no-write	config	-	active	configuration files
+product	app/src/domain/*	write	code	app/src/domain/__tests__/*	active	hand-written domain functions
+product	app/src/operation/*	write	code	app/src/operation/__tests__/*	active	hand-written operations (runner: manual) and hooks
+product	app/src/infrastructure/*	write	code	app/src/infrastructure/__tests__/*	active	adapters written by hand; unit tests and tests against a real database together
+product	app/src/components/*	write	code	app/src/components/__tests__/*	active	client components

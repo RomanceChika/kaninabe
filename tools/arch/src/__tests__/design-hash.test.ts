@@ -82,6 +82,12 @@ describe("design hash", () => {
     }
   });
 
+  it("is red on a wrong line and on an unlisted .py file together", () => {
+    const base = { ...files, "arch/v3/c.py": "x = 1\n" };
+    const list = `${line("a.json", "other")}\n${line("b.md", files["arch/v3/b.md"])}\n`;
+    expect(messages(list, Object.keys(base), base)).toEqual(["a.json has another sha256 than the list says", "c.py has no line in the list"]);
+  });
+
   it("is red on a file that is not tracked, whatever its hash", () => {
     expect(messages(`${right}${line("c.json", "c")}\n`)).toEqual(["c.json is not a tracked file of arch/v3"]);
     expect(messages(right, ["arch/v3/a.json"])).toEqual(["b.md is not a tracked file of arch/v3"]);
@@ -142,6 +148,10 @@ describe("design hash of the book: the mark lines are left out", () => {
     expect(onBook(book, one.replace(`${mark()}\n`, ""))).toEqual([]);
   });
 
+  it("is green for a mark with three names", () => {
+    expect(onBook(under(book, "## 1. One", `${mark(": `a`, `b`, `c`")}\n`))).toEqual([]);
+  });
+
   it("is red when only the mark line is taken out of empty, mark, empty", () => {
     expect(onBook(one.replace(mark(), ""))).toEqual(STALE);
   });
@@ -154,8 +164,13 @@ describe("design hash of the book: the mark lines are left out", () => {
     for (const after of ["first words\n", "| - | - |\n"]) expect(onBook(insert(book, after, `${mark()}\n`))).toEqual([]);
   });
 
+  it("keeps a line of spaces after a mark", () => {
+    expect(onBook(under(book, "## 1. One", `${mark()} \n`))).toEqual(STALE);
+  });
+
   it("takes a mark at the end of the book, and only the mark, when no empty line follows it", () => {
     expect(onBook(`${book}${mark()}`)).toEqual([]);
+    expect(onBook(`${book}${mark().trimEnd()}`)).toEqual([]);
     expect(onBook(`${book}\n${mark()}`)).toEqual(STALE);
   });
 
@@ -173,8 +188,47 @@ describe("design hash of the book: the mark lines are left out", () => {
     ["a mark in a code fence", insert(book, "export type A = string;\n", `${mark()}\n`)],
     ["a mark in a code fence, with no empty line", insert(book, "export type A = string;\n", mark())],
     ["a mark between a heading and its empty line", insert(book, "## 1. One\n", `${mark()}`)],
+    ["a mark with free text between two names", under(book, "## 1. One", `${mark(": `a` and `b`")}\n`)],
+    ["a mark with an empty path", under(book, "## 1. One", "Landed: ``\n\n")],
+    ["a mark with an empty name", under(book, "## 1. One", `${mark(": ``")}\n`)],
+    ["a mark with a space in a name", under(book, "## 1. One", `${mark(": `a b`")}\n`)],
+    ["a mark with a trailing comma", under(book, "## 1. One", `${mark(": `a`,")}\n`)],
+    ["a mark whose names are separated by a comma without a space", under(book, "## 1. One", `${mark(": `a`,`b`")}\n`)],
+    ["a mark with a colon and no name", under(book, "## 1. One", `${mark(": ")}\n`)],
+    ["a mark with a tab in the path", under(book, "## 1. One", "Landed: `a\tb`\n\n")],
+    ["a mark with a no-break space in the path", under(book, "## 1. One", "Landed: `a\u00A0b`\n\n")],
+    ["a mark with a tab in a name", under(book, "## 1. One", `${mark(": `a\tb`")}\n`)],
+    ["a mark with a no-break space in a name", under(book, "## 1. One", `${mark(": `a\u00A0b`")}\n`)],
+    ["a mark with a tab after the colon", under(book, "## 1. One", "Landed:\t`a`\n\n")],
+    ["a mark with a no-break space after the colon", under(book, "## 1. One", "Landed:\u00A0`a`\n\n")],
+    ["a mark with a lower case word", under(book, "## 1. One", "landed: `a`\n\n")],
+    ["a mark without a space after the colon", under(book, "## 1. One", "Landed:`a`\n\n")],
   ])("is red on %s, the list unchanged", (_name, text) => {
     expect(onBook(text)).toEqual(STALE);
+  });
+
+  it.each([
+    ["after a line with three backticks in its middle", (added: string) => insert(book, "export type A = string;\n\n", `x \`\`\` y\n${added}`)],
+    ["after a ```ts line in a fence", (added: string) => insert(book, "export type A = string;\n\n", `\`\`\`ts\n${added}`)],
+    ["in a fence without a language name", (added: string) => `${book}\n\`\`\`\n${added}\`\`\`\n`],
+    ["in a fence that is not closed", (added: string) => `${book}\n\`\`\`\nx\n${added}`],
+  ])("hashes a mark %s", (_name, withAdded) => {
+    expect(onBook(withAdded(""), withAdded(""))).toEqual([]);
+    expect(onBook(withAdded(mark()), withAdded(""))).toEqual(STALE);
+  });
+
+  it.each([
+    ["an indented fence", "  ```"],
+    ["a ~~~ fence", "~~~"],
+  ])("does not count %s as a fence: a mark in it is left out", (_name, fence) => {
+    const block = (added: string): string => `${book}\n${fence}\n${added}${fence}\n`;
+    expect(onBook(block(mark()), block(""))).toEqual([]);
+    expect(onBook(block(mark()), block(mark()))).toEqual(STALE);
+  });
+
+  it("is red on a book whose text holds U+FFFD, though the list has the sha256 of that text", () => {
+    const text = `${book}\uFFFD\n`;
+    expect(onBook(text, text)).toEqual(["interfaces.md holds U+FFFD or bytes that are not UTF-8, so its sha256 cannot be checked from the snapshot"]);
   });
 
   it("is green for the value without the marks and red for the value of the file, when the book has a mark", () => {

@@ -11,7 +11,8 @@ const MARKERS: readonly RegExp[] = [
   /\bPR \d+/,
   /#\d+/,
   /\b(previously|formerly|used to|no longer|todo|fixme|hack)\b/i,
-  /eslint-disable|@ts-ignore|@ts-nocheck|istanbul ignore|c8 ignore|v8 ignore|prettier-ignore|biome-ignore|jscpd:ignore/,
+  /eslint-disable|@ts-ignore|(?:istanbul|[cv]8|node:coverage)\s+ignore|prettier-ignore|biome-ignore|jscpd:ignore/,
+  /@ts-nocheck/i,
 ];
 const EXPECTED_ERROR = /@ts-expect-error/;
 const TYPE_CONTROL = /\.type-control\./;

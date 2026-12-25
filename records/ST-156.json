@@ -26,6 +26,32 @@
    "config": [
     "AGENTS.md"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 2
+   },
+   "commit": "98367e412a98432215b9ec5566c0e24090042c36",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/374#issuecomment-8064173278"
+  },
+  {
+   "scope": "diff",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "dc7de214d4edf7241e38faf50834c5279ee6aecb",
+   "since": "98367e412a98432215b9ec5566c0e24090042c36"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "dc7de214d4edf7241e38faf50834c5279ee6aecb",
+   "config": [
+    "AGENTS.md"
+   ]
   }
  ]
 }

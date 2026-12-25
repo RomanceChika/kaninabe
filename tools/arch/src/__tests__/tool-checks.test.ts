@@ -9,6 +9,7 @@ import { commands as gateCommands } from "../../../gate/src/commands.table.ts";
 import { commands as metricsCommands } from "../../../metrics/src/commands.table.ts";
 import { outside } from "../../../outside.table.ts";
 import { commands as productCiCommands } from "../../../product-ci/src/commands.table.ts";
+import { commands as promisesCommands } from "../../../promises/src/commands.table.ts";
 import { commands as quietCommands } from "../../../quiet/src/commands.table.ts";
 import { commands as archCommands } from "../commands.table.ts";
 import { readme } from "../readme.ts";
@@ -33,7 +34,7 @@ describe("the tables of the tools: the values and the files agree", () => {
   });
 
   it("lists every program under its own name with its own table, and the table of the tools outside", () => {
-    expect(tables.programs).toEqual({ arch: archCommands, book: bookCommands, "contract-minimal": contractMinimalCommands, coverage: coverageCommands, "dist-check": distCheckCommands, gate: gateCommands, metrics: metricsCommands, "product-ci": productCiCommands, quiet: quietCommands });
+    expect(tables.programs).toEqual({ arch: archCommands, book: bookCommands, "contract-minimal": contractMinimalCommands, coverage: coverageCommands, "dist-check": distCheckCommands, gate: gateCommands, metrics: metricsCommands, "product-ci": productCiCommands, promises: promisesCommands, quiet: quietCommands });
     expect(tables.programs["arch"]).toBe(archCommands);
     expect(tables.programs["book"]).toBe(bookCommands);
     expect(tables.programs["contract-minimal"]).toBe(contractMinimalCommands);
@@ -42,6 +43,7 @@ describe("the tables of the tools: the values and the files agree", () => {
     expect(tables.programs["gate"]).toBe(gateCommands);
     expect(tables.programs["metrics"]).toBe(metricsCommands);
     expect(tables.programs["product-ci"]).toBe(productCiCommands);
+    expect(tables.programs["promises"]).toBe(promisesCommands);
     expect(tables.programs["quiet"]).toBe(quietCommands);
     expect(tables.outside).toBe(outside);
   });

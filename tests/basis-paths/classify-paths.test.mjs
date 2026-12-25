@@ -956,6 +956,7 @@ const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions
   'framework/guarantees.md', 'scripts/push-gate.gitleaks.toml', 'scripts/scan-exclusions.tsv', 'scripts/required-contexts.tsv', 'scripts/privileged-workflows.tsv', '.github/pull_request_template.md',
   'architecture.json', 'tsconfig.base.json', 'tsconfig.json', 'vitest.v3.aliases.json', 'vitest.v3.config.mts', 'tools/checks.table.ts', 'tools/package.json', 'tools/package-lock.json', 'tools/tsconfig.json',
   'tools/lint/SPEC.md', // the prose of the lint plugin, like a module spec
+  'tools/promises/SPEC.md', // the definition of a check, a basis document
   'tools/gate/ai-tool-config.tsv', // the list of paths that the review gate reads as data
   'tools/book/SPEC.md', // the definition of the check `book`: prose, the source of its tests
 ];

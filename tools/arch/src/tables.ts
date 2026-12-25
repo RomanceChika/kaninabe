@@ -8,6 +8,7 @@ import { commands as distCheck } from "../../dist-check/src/commands.table.ts";
 import { commands as gate } from "../../gate/src/commands.table.ts";
 import { commands as metrics } from "../../metrics/src/commands.table.ts";
 import { commands as productCi } from "../../product-ci/src/commands.table.ts";
+import { commands as promises } from "../../promises/src/commands.table.ts";
 import { commands as quiet } from "../../quiet/src/commands.table.ts";
 
 /** The tables of the interfaces of the tools: the tables of the programs by program name, and the table of the tools outside `tools/`. */
@@ -20,4 +21,4 @@ export interface Tables {
  * The values of the tables, imported (a tool of `tools/` may import another: only `@kaninabe/*` and modules are barred). A program of `tools/` that is
  * not listed here is found by the check `commands-impl`, so that the list cannot fall behind the directories.
  */
-export const tables: Tables = { programs: { arch, book, "contract-minimal": contractMinimal, coverage, "dist-check": distCheck, gate, metrics, "product-ci": productCi, quiet }, outside };
+export const tables: Tables = { programs: { arch, book, "contract-minimal": contractMinimal, coverage, "dist-check": distCheck, gate, metrics, "product-ci": productCi, promises, quiet }, outside };

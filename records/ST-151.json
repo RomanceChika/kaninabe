@@ -35,6 +35,16 @@
       "verdict": "clear",
       "brief": "4e5ce932be703e930f2e7bf06de59f5da4a58f35bf3326ef4bf806b177e9be1c",
       "answer": "https://github.com/RomanceChika/kaninabe/issues/371#issuecomment-8062986167"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "0057f805d134cccb5433a44e3bf35fa144a51de4",
+      "config": [
+        "arch/v3/rider-paths.json",
+        "architecture.json"
+      ]
     }
   ]
 }

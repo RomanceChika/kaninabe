@@ -206,9 +206,9 @@ chosen: `KNOWN_LIMITS` rows typed here, the table owned by `rules` and by each t
 
 ---
 
-## 4. `contract` — `packages/contract` (prefix CT). Shipped. Two entries, two versions (R40)
+## 4. `contract` — `packages/contract` (prefix CT). Shipped. Three entries, three versions (R40; `./ui` of skeleton 2)
 
-There is no root entry. `@kaninabe/contract/plan` is run-time data (checked by the executor). `@kaninabe/contract/test-data` is test data (checked by the testkit). The package has no dependency and imports nothing from outside itself: its only import statement is the relative `import type` by which `./test-data` names types of `./plan` (4.2). Every exported value is deeply frozen.
+There is no root entry. `@kaninabe/contract/plan` is run-time data (checked by the executor). `@kaninabe/contract/test-data` is test data (checked by the testkit). `@kaninabe/contract/ui` is the data of the screens (read by `@kaninabe/ui`; section 4.4). The package has no dependency and imports nothing from outside itself: its only import statement is the relative `import type` by which `./test-data` names types of `./plan` (4.2). Every exported value is deeply frozen.
 
 ### 4.1 `./plan`
 
@@ -455,7 +455,7 @@ export function assertAdmitted(world: World, shape: WorldShape): void;
 export function admitRequest(asked: OperationRequest): OperationRequest;
 export function admitTransition(given: { world: World; shape: WorldShape; table: string; stateColumn: string }, request: OperationRequest): { target: Target; expected: string; actor: WorldActor };
 ```
-chosen: `./plan` and `./test-data` with separate versions, no `UiData`, no mirror of compiler IR (R40); rejected: one `PLAN_VERSION` over five files (area D, R22) and `UiData` (R37).
+chosen: `./plan` and `./test-data` with separate versions, no mirror of compiler IR (R40); rejected: one `PLAN_VERSION` over five files (area D, R22). `UiData` has its own entry `./ui` and its own version (section 4.4): it is read by `@kaninabe/ui`, which neither the executor nor the testkit is.
 chosen: `lower/worlds` builds `TestData` directly; world ids are plain strings (review finding 6); rejected: a compiler-side `Worlds` over `QName`/`Ident` plus a contract mirror (area C + D).
 chosen: explicit cells with `expected: Answer` (this book); rejected: C's `axes + ExpectRule` computed by the runner, because the reference interpreter, the engine and the SQL must be asked the same enumerated request, and a runner that expands axes is a fourth implementation.
 chosen: `RoleTables.authenticated: { role, condition } | null`, held only by an actor with a row (R36); rejected: D's `authenticatedWhen: RowCondition | null`, which can express "authenticated without a row".
@@ -495,6 +495,45 @@ The words a stage may carry. A word of another stage, or a stage whose kind is n
 | `race` | `stale` |
 | `post` | none, or a declared detail word |
 
+
+### 4.4 `./ui` (skeleton 2; the screens, as data)
+
+`@kaninabe/contract/ui` is the one thing `@kaninabe/ui` reads: what each screen is, as plain data. Ids are plain strings; the contract holds no compiler brand and no function. A change of a member is a change of `UI_DATA_VERSION`. Section 28 says how it is made (28.4) and how it is read (28.5). **Ran:** the whole entry (skeleton 2, the type checks of every package that imports it, 558 tests of the `ui` suite).
+
+```ts
+export const UI_DATA_VERSION: 1;
+export const SIGN_IN_PATH: '/sign-in';
+export type LabelTable = 'field' | 'event' | 'screen' | 'part' | 'state';
+export interface LabelRef { table: LabelTable; key: string }
+export type LabelTables = Record<LabelTable, Record<string, string>>;     // the words of the product; a name of the spec is never shown in place of a missing word
+// how a value is shown. A value of a state is shown by its label: key `{machine}.{value}` in the table `state`
+export type CellData = { cell: 'text' } | { cell: 'datetime' } | { cell: 'state'; machine: string };
+export type CellKind = CellData['cell'];
+export type ColumnData = { field: string; label: LabelRef } & CellData;
+export interface ButtonData {
+  op: string; label: LabelRef; leaf: string;
+  roles: string[];                // the roles that the operation names
+  expectedField: string;          // the key of the input that carries the state that was seen: the name the plan of the operation has (`expectedKeyOf`, section 9)
+  expectedState: string;          // the one state the operation starts from
+}
+export interface TablePartData {
+  kind: 'table'; stateColumn: string | null; id: string; testId: string; label: LabelRef; read: string;
+  columns: ColumnData[]; buttons: ButtonData[]; paging: 'cursor' | 'none';
+}
+export type PartData = TablePartData;
+export interface LinkData { id: string; to: string; toPath: string; testId: string; label: LabelRef; visibleTo: string[] }   // visibleTo: the roles that may open the target; empty: everybody
+export interface LandingData { op: string; navigation: string | null; screen: string | null; refresh: boolean }
+export interface ScreenData {
+  id: string; name: string; path: string; testId: string; title: LabelRef;
+  requiresAuth: boolean; roles: string[]; container: 'generated' | 'hand';
+  slots: { header: string[]; center: string[]; footer: string[] };       // parts are placed in `center` only: a part in `header` or `footer` is a finding (SYN7); the two lists are always empty
+  parts: Record<string, PartData>; links: LinkData[]; landings: LandingData[]; states: 'empty'[];
+}
+export interface NavData { screen: string; path: string; testId: string; label: LabelRef; visibleTo: string[] }
+export interface UiData { version: typeof UI_DATA_VERSION; signInPath: string; screens: Record<string, ScreenData>; nav: NavData[]; tables: LabelTables }
+```
+
+The entry screen (28.3) is **decided, not run**: `UiData` gets a member `entry: string` (the `name` of a screen) in order 2 (`contract/ui`); `lower/screens` fills it in order 3b. A product that has no screens has no `UiData`. The type above is the one that ran.
 
 ---
 
@@ -574,6 +613,8 @@ export type RawDoc<K extends keyof typeof KINDS> = Infer<(typeof KINDS)[K]['body
 export function parseDoc<K extends keyof typeof KINDS>(kind: K, text: string, file: string): Result<RawDoc<K>>;      // parseWith over the `body` of KINDS[kind]
 export function keysOf(kind: keyof typeof KINDS): KeyInfo[];                       // keysOfSchema over the `body` of KINDS[kind]
 ```
+
+`UI_KINDS` is the closed range of `screen_spec` of section 28.1: a key that it does not read is a finding of the reader (`SYN7`, `SYN3`, `P5`, `P0`; section 28.1 names each), never read as nothing.
 
 chosen: the kind table in the entry of `model`, built over the kind-independent functions of `syntax` (`parseWith`, `keysOfSchema`); rejected: `KINDS` in the entry of `syntax`, because `syntax` may import no layer unit, and `{ [K in KindId]: KindSchema<K> }` as its type, because it widens every `body`, so that `RawDoc<K>` would be `unknown`.
 
@@ -759,8 +800,18 @@ export interface TableDecl { aggregate: Ref<Aggregate> | null; table: string; fr
 export interface TestCase { id: string; implementation: string; byRole: Ref<Role> | null; type: 'unit' | 'integration' | 'e2e'; covers: string[]; specIds: string[]; planned: boolean; owner: SubjectRef; origin: Origin }
 export interface Acceptance { check: CheckId; subject: SubjectRef; reason: string; origin: Origin }       // the spec's own "accepted with reason" node
 export interface IndexDecl { name: string; on: Ref<Field>[]; unique: boolean; where: SpecExpr | null; origin: Origin }
-// [frame] ExclusionDecl, TriggerDecl, NotificationDecl, JobDecl, ConfigDecl, AuthFlowDecl, GuaranteeDecl, ExternalDecl, SurfaceDecl, ScreenCatalog, Usecase, UxPrinciples, DesignTokens:
-//   ScreenCatalog holds screens, chromes, guide data. Rule of construction, the same for all:
+// screens (skeleton 2, section 28.1): the range that the reader accepts; a key outside it never reaches these types
+export interface ScreenRead { id: string; query: Ref<Query>; origin: Origin }
+export interface ScreenPart { id: string; kind: 'table'; label: string; read: ScreenRead; columns: Ref<Field>[];
+  rowActions: { event: Ref<Event>; origin: Origin }[]; origin: Origin }
+export interface ScreenNav { id: string; on: { kind: 'link' } | { kind: 'success'; event: string }; to: string; origin: Origin }
+export interface ScreenDecl { id: string; name: string; label: string; path: string; container: 'generated' | 'hand';
+  gate: { requiresAuth: boolean; roles: Ref<Role>[] }; reads: ScreenRead[]; parts: ScreenPart[]; layout: { center: string[] };
+  navigations: ScreenNav[]; states: 'empty'[]; origin: Origin }
+export interface ScreenCatalogDecl { screens: ScreenDecl[] }
+export type ScreenCatalog = ScreenCatalogDecl;
+// [frame] ExclusionDecl, TriggerDecl, NotificationDecl, JobDecl, ConfigDecl, AuthFlowDecl, GuaranteeDecl, ExternalDecl, SurfaceDecl, Usecase, UxPrinciples, DesignTokens:
+//   Rule of construction, the same for all:
 //   every key of the kind's schema appears once; a `s.name` key becomes Ref<…>; a `s.expr` key becomes SpecExpr; lists keep document order; every node ends with `origin`.
 
 // inScope lives in base/findings (section 1), beside Scope and SubjectRef: lower/worlds may not import spec and still restricts by scope
@@ -836,6 +887,7 @@ export type FunctionKey = string & { __fn: never };                             
 export function functionKey(name: QName, args: readonly PgType[]): FunctionKey;
 export interface MadeFunction { key: FunctionKey; name: QName; args: PgType[]; executors: PlatformRoleSlot[] }
 export function madeFunction(name: QName, args: readonly PgType[], executors: readonly PlatformRoleSlot[]): MadeFunction;
+export function expectedKeyOf(stateColumn: string): string;                           // `expected_{stateColumn}`: the key of the input that carries the state a person saw; operations and screens both take the name from here (section 28.4)
 
 // id brands: names of spec items. Plans hold these, never Ref<…> (R31)
 export type AggregateName = string & { __agg: never };   export type RoleId = string & { __role: never };
@@ -1268,34 +1320,22 @@ export function planTags(input: { access: AccessPlan; operations: OperationPlans
 ```
 `expected` in each cell is the lowered plan's own expectation: computed from the plan's stage truths through `SHAPE_ORDER` with `expr.evaluate`-equivalent evaluation of `Cond` over the world. It is one of the three parties compared with the reference interpreter (R32). It takes no `CompleteSpec`: the reference interpreter is the party that reads the Spec.
 
-### 18.2 `lower/screens` — `compiler/lower/screens` (prefix PN). Layer: ui. What screen checks and test ids need (R37)
+### 18.2 `lower/screens` — `compiler/lower/screens` (prefix PN). Layer: ui. What the screens, their checks and their test ids need (R37; skeleton 2)
 
 ```ts
 // entry: .
 export function planScreens(spec: CompleteSpec, operations: OperationPlans, access: AccessPlan, queries: QueryPlans): Lowered<ScreenPlans>;
 export function restrict(plan: ScreenPlans, scope: Scope): ScreenPlans;
 export function empty(): ScreenPlans;
-export function testIdOf(owner: string, path: string): TestId;                     // the one test-id rule
-// ---- the types below live in module `plan`; the functions above live in this lower unit ----
-export type TestId = string & { __testid: never };
-export interface RoutePattern { source: string; segments: ({ kind: 'static'; text: string } | { kind: 'param'; name: string })[] }
-export interface ScreenPlans { screens: ScreenPlan[]; nav: NavEdge[]; reach: { entryPoints: ScreenId[]; unreachable: ScreenId[]; unexposedOps: { op: OperationId; roles: RoleId[] }[] } }
-export interface ScreenPlan { id: ScreenId; label: string | null; route: RoutePattern; chrome: string | null;
-  gate: { requiresAuth: boolean; roles: RoleId[]; subject: { aggregate: AggregateName; param: string; read: QueryId | null } | null;
-          precondition: GuardData | null; onFail: { kind: 'redirect'; to: ScreenId } | { kind: 'not_found' } | null;
-          order: ['session', 'role', 'subject', 'precondition'] };
-  reads: { query: QueryId; params: { name: string; from: { kind: 'route'; param: string } | { kind: 'actor' } | { kind: 'search'; name: string } }[] }[];
-  operations: { op: OperationId; landing: ScreenId | null; slot: string | null }[];
-  slots: { path: string; testId: TestId; parts: { name: string; testId: TestId; kind: 'hand' }[] }[];     // every part is hand-written in v3.0
-  overlays: { id: string; testId: TestId; ops: OperationId[] }[];
-  states: ('loading' | 'empty' | 'error' | 'not_found')[];
-  testIds: { key: string; id: TestId; class: 'slot' | 'part' | 'overlay' | 'nav' }[]; origin: SourceLoc }
-export interface NavEdge { from: ScreenId | { chrome: string }; on: string; to: ScreenId; testId: TestId | null; visibleTo: RoleId[] }
+export function testIdOf(...path: string[]): string;                               // the one test-id rule (section 28.9): the parts joined with `.`
+export function buttonLeaf(op: string): string;                                    // the operation with `.` replaced by `-`
+export function actionExportOf(op: string): string;                                // `act_` and the operation with `.` replaced by `_`; two operations of one screen may not share it (UI5)
+// ---- the type below lives in module `plan`; the functions above live in this lower unit ----
+export interface ScreenPlans { ui: UiData }                                        // `UiData` is the contract type of section 4.4: plain data, no compiler brand
 ```
-No part kinds, controls, forms, confirm plans, `UiData`, wiring or `@kaninabe/ui` exist in v3.0. A screen spec that declares a generated part kind gets the finding "not supported" (class `unsupported`, feature `ui_parts`).
+`CatalogPlan.unsupported` keeps the feature `ui_parts` (section 15); the screens' own refusals are the findings of section 28.1. `planScreens` returns the problems `UI2` to `UI5` (section 28.4) or the plan; with a problem there is no plan. `emit/ts` prints the `ui` it carries and reads nothing else of the screens. What skeleton 2 does not run is not declared here: the table of reach (entry points, unreachable screens, operations that no screen offers), overlays, a screen's own states beyond `empty`, and every part kind but the table. A screen spec that declares one of them gets the finding of section 28.1.
 
-chosen: a reduced module `lower/screens` (this book); rejected: keeping the name `plan-ui` with most of its surface empty, because R37 moves `plan-ui` to v3.1 and a v3.0 module by that name would be read as the interpreted-UI plan.
-chosen: screen-gate `precondition: GuardData` from `expr.toGuardData` (R7).
+chosen: a reduced module `lower/screens` (this book), whose plan carries `UiData` (skeleton 2); rejected: keeping the name `plan-ui` with most of its surface empty, because R37 moves `plan-ui` to v3.1 and a v3.0 module by that name would be read as the interpreted-UI plan.
 
 
 ---
@@ -1454,7 +1494,7 @@ export const supabaseTarget: PlatformTarget;
 export const vercelTarget: HostTarget;
 // unit targets/plain: no export in v3.0
 ```
-`targets/next` v3.0 emitters: server action, composition root, inbound and job HTTP entries, request-gate data, defense config, host-config tests. No page, no screen entry, no part binding (R37). Its checks include: route closed world (file half), page-gate order for hand pages, the origin guard on auth `start` / `logout` (first statement is the origin refusal and its result is returned; no GET/HEAD export), the browser-defense floor (`defenseFloorProblems`).
+`targets/next` emitters: server action, composition root, inbound and job HTTP entries, request-gate data, defense config, host-config tests, and (skeleton 2) the files of a screen: `page.tsx`, `actions.ts`, `layout.tsx`, `ui-data.ts`, `plan-set.ts` and the files of the request entrance (section 28.7). A generated file only connects; the judgement of the entrance lives in a tested package. Its checks include: route closed world (file half), page-gate order for hand pages, the origin guard on auth `start` / `logout` (first statement is the origin refusal and its result is returned; no GET/HEAD export), the browser-defense floor (`defenseFloorProblems`).
 
 ---
 
@@ -1646,6 +1686,8 @@ export const forgeActor: { human(id: string, claims: Record<string, GuardValue> 
 export function sealIdentity(opened: OpenedIdentity): WireIdentity;
 
 // ---- ./ports — the ports of the hexagon. Adapters implement them; the core never names a platform
+// the connection that an app and the testkit share (decided, not run: the prototype stubs it; the PR of order 4 adds it)
+export interface DbConnection { url: string; exec(sql: string, params?: readonly unknown[]): Promise<{ rows: Record<string, unknown>[] }>; as(role: string, claims: Record<string, unknown>): Promise<{ exec: DbConnection['exec']; close(): Promise<void> }> }
 export interface Clock { now(): Date }
 export type FactScalar = string | number | boolean | null;
 export interface FactReader { readFields(view: string, id: string, fields: readonly string[]): Promise<Readonly<Record<string, FactScalar>> | null> }    // null = not visible (never "not found")
@@ -1708,11 +1750,14 @@ export interface Executor<S extends PlanSet> {
 
 // ---- ./permission — ONE signature
 export type Affordance = { operation: string; fields: readonly string[] | null } & { __affordance: never };
-export interface AffordanceFacts { row: Readonly<Record<string, GuardValue>> | null; state: string | null; now: string }
-export type AffordanceDecision = { allowed: true; affordance: Affordance } | { allowed: false; kind: RefusalKind | 'mfa'; stage: Stage | null; reason: string };
+// what a screen holds: the values its read shows (`row: null` when it read no row) and no time unless it says so. `state` is not a fact: the state of the row is among the values of `row`
+export interface AffordanceFacts { row: Readonly<Record<string, GuardValue>> | null; now: string | null }
+// `settled` says whether the facts that were given settle the refusal; where it is false, a fact that is missing could have changed it (`@kaninabe/ui` shows `unknown`, section 28.5)
+export type AffordanceDecision = { allowed: true; affordance: Affordance } | { allowed: false; kind: RefusalKind | 'mfa'; stage: Stage | null; reason: string; settled: boolean };
 export function decideAffordance(set: PlanSet, operation: string, actor: Actor, facts: AffordanceFacts): AffordanceDecision;
 //   same internal decideStep as the executor: for the same facts the two never disagree
-export interface StepFacts { row: Readonly<Record<string, GuardValue>> | null; expected: Readonly<Record<string, GuardValue>> | null; now: string; actorId: string | null }
+// `now: null` is for a screen, which decides nothing by the time: a condition on the time is then unknown, and an unknown condition never permits. The executor always has a time
+export interface StepFacts { row: Readonly<Record<string, GuardValue>> | null; expected: Readonly<Record<string, GuardValue>> | null; now: string | null; actorId: string | null }
 export type StepDecision =
   | { allowed: true; permit: Permit; nextState: string; effects: string[] }
   | { allowed: false; kind: RefusalKind; stage: Stage; reason: string; roles: string[] };
@@ -1741,10 +1786,10 @@ export function textInput(): unknown;  /* zod schema start for every text field 
 export function toFieldIssues(error: { issues: readonly { path: readonly (string | number)[]; code: string; message: string }[] }): FieldIssue[];   // zod error → issues
 export function hasAnyChange(input: Readonly<Record<string, unknown>>): boolean;  export function changedFields<K extends string>(before: Readonly<Record<K, unknown>>, after: Readonly<Record<K, unknown>>): K[];
 export function intentKeyOf(intent: unknown): string | undefined;  export function temporaryFailureOf(cause: unknown): Extract<ActionError, { kind: 'temporarily_unavailable' }> | null;
-//   the four lines above are the hand-screen helpers the product imports today (form, form-changes, intent); they live in ./input. The form-refresh helpers go to v3.1 with @kaninabe/ui (no product import)
+//   the four lines above are the hand-screen helpers the product imports today (form, form-changes, intent); they live in ./input. The form-refresh helpers go to v3.1 with the forms of `@kaninabe/ui` (no product import)
 export function safeReturnPath(raw: string | null, fallback: string): string;      export function safeHttpUrl(raw: string, schemes: readonly string[]): URL | null;
 export function compareDecimal(a: string, b: string): -1 | 0 | 1;                  // same cases as expr.compareDecimal
-export function renderMarkdown(source: string): { kind: 'html'; html: string } | { kind: 'plain'; text: string };   // allow-list sanitiser; never throws (R36, F13). Owner of the promise: runtime (no @kaninabe/ui in v3.0)
+export function renderMarkdown(source: string): { kind: 'html'; html: string } | { kind: 'plain'; text: string };   // allow-list sanitiser; never throws (R36, F13). Owner of the promise: runtime
 ```
 
 **Extensions.** `runPlan` of the first slice takes no extensions. How hooks, computes and a manual persist reach the executor comes with the first module that runs them. The executor refuses a plan whose `invariantHooks` or `computes` is not empty: it does not ignore them.
@@ -1757,7 +1802,7 @@ chosen: `createExecutor(set).runPlan(id)` and `.decide(id)` (area D, R21); rejec
 chosen: a manual persist receives decisions only (never guard facts or a guard environment), and manual operations stay in the decision comparison (R36, F7); rejected: "A14 is impossible, no comparison needed" (R21 as first written).
 chosen: `RpcCaller.call(rpc, args, identity, options)`: identity is a separate sealed argument (area D); rejected: legacy `RunPlanCommand` with plain `actorId`.
 chosen: `humanAction` wrapper in `runtime` (this book); rejected: order "parse, then resolve" in the generated action (area E), which logging.md forbids.
-chosen: markdown sanitiser owned by `runtime` `./markdown` (R36 + R37); rejected: `@kaninabe/ui` as owner (area D/E) because `ui` is not in v3.0.
+chosen: markdown sanitiser owned by `runtime` `./markdown` (R36); rejected: `@kaninabe/ui` as owner (area D/E) because the sanitiser is a runtime promise that no screen part owns.
 
 
 ## 23. Hosts (driving side: `host-next`), adapters (driven side: `adapter-postgrest`, `adapter-supabase-session`, `adapter-log-axiom`), `lint-config` (R97)
@@ -1813,6 +1858,7 @@ export const POLICIES: { id: string; kind: 'syntax' | 'boundary' | 'sdk-home' | 
 
 ```ts
 // ./db — a disposable database on stock PostgreSQL
+// `DisposableDb` is a `DbConnection` (`runtime` `./ports`, section 22) that can also be dropped: an app imports the small type and not the testkit (skeleton 2 had to stub it)
 export interface DisposableDb { url: string; exec(sql: string, params?: readonly unknown[]): Promise<{ rows: Record<string, unknown>[] }>; as(role: string, claims: Record<string, unknown>): Promise<DbSession>; drop(): Promise<void> }
 export interface DbSession { exec: DisposableDb['exec']; close(): Promise<void> }
 export function createDisposableDb(d: { adminUrl: string; bootstrapSql: string; migrations: { name: string; sql: string }[] }): Promise<DisposableDb>;   // bootstrap = PlatformProfile.testBootstrap; migrations applied in file order on an empty database
@@ -1853,8 +1899,8 @@ export const suites: {
 };
 // ./contract-suites — one suite per port; every adapter of the port and the fake must pass it (T5)
 export const portSuites: { factReader(make: () => Promise<FactReader>): void; rpcCaller(make: () => Promise<RpcCaller>): void; sessionReader(make: () => Promise<SessionReader>): void; logSink(make: () => Promise<LogSink>): void };
-// ./screen — what screen tests need in v3.0
-export function renderToMarkup(element: unknown): string;       // static markup; no DOM emulation
+// ./screen — what screen tests need
+export function renderToMarkup(element: unknown): string;       // static markup; no DOM emulation. The caller gives the router context that a Server Component and `next/navigation` need (section 28.8)
 export function testIdsIn(markup: string): string[];
 // ./http, ./vitest-preset
 export function requestContext(init: { cookies?: Record<string, string>; headers?: Record<string, string> }): { run<T>(f: () => Promise<T>): Promise<T>; setCookies(): string[]; redirects(): string[] };
@@ -1977,14 +2023,14 @@ Decisions no ruling covered (each is fixed above; listed here so they can be con
 4. `SubjectRef`, `Scope` and `inScope` live in `base/findings` (R10; `inScope` moved from `spec` in the rewrite, decision 38).
 5. (superseded by R90: see decision 35 and N2.)
 6. `lower/locks` returns `Lowered<LockPlan>` but exports no `restrict` (it is not a slice). (`PlanModule` is removed by R90.)
-7. A reduced `lower/screens` module replaces `plan-ui` for v3.0 (gates, reach, test ids).
+7. A reduced `lower/screens` module replaces `plan-ui` for v3.0; its plan carries `UiData` (section 18.2, 28.4).
 8. `contract` has no root entry; vocabulary, guard data, engine tables, run plan and catalogs are all in `./plan`.
 9. `lower/worlds` builds the contract `TestData` directly, with explicit cells and `expected: Answer`; world ids are plain strings.
 10. The reference interpreter reaches the suites as an `Oracle` parameter of the testkit; the testkit imports no compiler module. R62's "the oracle is shipped in `testkit`" is read as: the reference side enumerates its own cells from the Spec and writes them with its answers as `OracleData`; `testkit ./oracle` ships the oracle over that data and `bin oracle` writes it for a product. If the ruling meant the interpreter's code inside the shipped package, the layer rule "no shipped package imports a compiler module" changes through the `contract-change` playbook.
 11. `rolesOf` is a `runtime` function (`./actor`); the contract holds the `RoleTables` type only.
 12. `decideAffordance(set, operation, actor, facts)` is the one signature.
 13. `humanAction` (resolve, parse, run, log) is a `runtime` entry wrapper, so the order is by construction and the generated server action is one call.
-14. The markdown sanitiser is a `runtime` entry (`./markdown`) because `@kaninabe/ui` is not in v3.0.
+14. The markdown sanitiser is a `runtime` entry (`./markdown`): it is a runtime promise, not a part of the screens.
 15. `BrowserDefenseData` and `DEFENSE_FLOOR` are declared once in `contract/plan`; `plan` re-exports them for the compiler side (section 9), and `host-next` reads them from `contract`.
 16. `OutputRole` is a closed union without UI roles; `PlacementLayout.templates` is data with one interpreter `place`.
 17. `PlanSet.functions` (signature table with `identity`) is how the adapter knows which functions take identity.
@@ -2013,3 +2059,177 @@ Decisions no ruling covered (each is fixed above; listed here so they can be con
 37. Open, not decided here: (a) the layer of the access rules that sit inside an `Aggregate` node (they are read by `rules/access` through `'spec.aggregates'`; whether a separate `'spec.access'` slice is needed is decided when section 7 is re-read against the six layer units); (b) the table "which kind may name which kind" (R92) is still to be produced from the 22 schemas of section 5; (c) the `./screen` entry of `testkit` (R98; the unit `rules/docs` is decided, see 39) have no text yet, because their owner decisions (rows 23, 29) are open.
 38. From the internal review of the rewrite (2026-12-06): `inScope` moves to `base/findings`; `TupleOnly` and the lint against explicit type arguments close the widened-`needs` bypass; `defineSlice` is the only constructor of a slice provider; keys marked `'all'` in `SLICE_LAYER` are closed to `rules/<layer>` rows; the entry rule of `pipeline` binds importers outside it and is per file inside `targets` units; `LabelTables`, `TokenTables` and `LintFacts` (section 15) have no text in this book (older than the rewrite) and get it in the contract batch of the stage that lowers them (K8).
 39. From the external review of the rewrite and the internal review of the re-keyed plan (2026-12-06, R106). (a) `WorkingMigrations` is declared in `base/artifact`: `pipeline` names it in `Slices` and has no edge to `emit`. (b) Document blocks are defined with `defineDocBlock`, which infers the tuple of each row; `DOC_BLOCKS` holds erased rows. (c) What the layer rule guarantees: a row of `rules/<layer>` is red when the highest layer among its declared `spec.*` inputs differs from its folder (both directions). The guarantee is over declared inputs; a node of one layer that carries a reference into another (`Aggregate` holds access rules and `Ref<Role>`) is not projected away, so item 37(a) stays open and `stoppers.md` says "declared inputs". (d) A printer of a `targets` unit importing `evidence` directly is a negative case next to the `./plan-rows` closure. (e) `rules/docs` (R105) reads the slice `'evidence.docs'`: `DocumentScanFacts` (a name of its own; `plan` already has `DocFacts` for generated blocks, section 15) = the documents of a root with their front matter, ids, `norms` and `decisions` edges, ledger rows and the word list, plus the ids of `checks.table.ts`; produced by `scanDocs(tree, roots)` in `evidence` for docs/rules of the verified tree and docs/knowledge of a product root. `Check.layer` has the value `'docs'`. `SLICE_LAYER` stays a table of `spec.*` keys only; the document slice has its own permission table, `DOC_SLICE_UNITS = ['rules/docs', 'rules/trace']`: a row of any other unit that names `'evidence.docs'` is red (negative case), and a row filed in `rules/docs` that names a `spec.*` key of a layer is red unless it is a knowledge-to-spec check listed in that table with the keys it may read. `VerifyRequest.layers` accepts `'docs'`; a verify narrowed to spec layers does not run document rows, and a verify with no narrowing runs them. The exact text of `DocumentScanFacts` is written with unit DS-0. (f) Pages built from hand-written documents (the reference graph, the side-by-side page of knowledge and specs) are reports of `cli/main` commands, not outputs of `generate`: R53 stays whole. (g) Cross-layer resolution stays in `spec/model`; the layer units of `spec` hold schemas and node types only (their sibling imports allow nothing else).
+
+---
+
+## 28. Screens: `spec/ui`, `lower/screens`, `@kaninabe/ui` and the generated app of `targets/next` (skeleton 2)
+
+This section is written from skeleton 2 (a prototype outside this repository, version `b7a1436`: a library sample, a real PostgreSQL, a built Next app, a browser). Every row says which kind it is:
+
+- **ran** — the prototype ran it; a test or a control that is named shows it.
+- **decided, not run** — a ruling decided it and the prototype does not run it; the PR that checks it is named (the PRs of skeleton 2, section 28.10).
+- **stopped** — the spec reader or the lowering stops on it with a finding (the id is given). Where a control exists its name is given; where none exists the row says so and names the PR that makes it.
+
+What no row says is not decided. A prototype type is declared here when a module of the PRs of 28.10 exports it; the names that no unit outside the module uses stay inside it.
+
+### 28.1 The range of `screen_spec` (`spec/ui`) — ran, except where the row says otherwise
+
+The reader accepts these keys: `scope`, `id`, `name`, `label`, `path` (a route without a parameter), `container` (`generated` or `hand`), `gate.requires_auth`, `gate.roles`, `reads` (`id`, `query`), `layout.body.center` (a list of part ids), `parts` (`id`, `kind: table`, `label`, `read`, `columns`, `row_actions`), `navigations` (`id`, `on`: `link` or `{operation}.success`, `to`), `states` (`empty`). `gate.requires_auth` has no default: a screen without it is an error (section 5).
+
+What is not accepted, and how it stops:
+
+| not accepted | finding | control |
+|---|---|---|
+| `variants`, `detail`, `overlays`, a part's `edit` and `shows`, layout `left` and `right`, `header` and `footer` | `SYN7` | `closed-screens.test.ts` (`header`, `footer`); the other keys: none yet, made by order 1a |
+| a part of `kind: form` or `kind: actions`; `loading`, `error`, `not_found` in `states`; a screen with two lists that have a cursor; a route with a parameter; a screen that needs a session and names no role; a read on a screen without a session; a label that nothing shows | `P5` | `closed-screens.test.ts` for the two lists, the read without a session and the labels; `ambiguity-screens.test.ts` has a row each for `loading`, a route with a parameter and `roles: []`, which does not look at the id; `form`, `actions`, `error`, `not_found`: none yet, made by order 1a |
+| a screen without a session that names roles | `P4` | none yet, made by order 1b |
+| a path that is reserved (`/sign-in`, `/`, a part that starts with `_`, `/api`); a read that no part shows; a landing that somebody who may do the operation cannot open; the name `constructor` or another name every JavaScript object has; the screen name `nav` | `P4` | `closed-screens.test.ts` |
+| the same `{operation}.success` twice | `P6` | `closed-screens.test.ts` |
+| a part that is a table and a screen without `empty` | `P7` | `closed-screens.test.ts` |
+| `row_link`, sort, filter and a confirm dialog on a part | `SYN3` (a key that is not known) | none yet, made by order 1a |
+| a real sign-in (`auth_spec`) | `P0` (this place does not read the kind) | none yet, made by order 1a |
+| `requires_auth: false` on a screen with no read and no role | **no finding.** The prototype's generator stops with a `throw`. The finding is made by order 1b; until then the sentence of section 5 ("an `unsupported` finding in this version") is not yet true for this one case. This is **decided, not run** | none for the finding; `generate-app.test.ts` has a test that the generator stops |
+
+The list is the range of the prototype, not a list of every possible stop: the lowering stops too (28.4).
+
+A landing is let through when the role of the screen it leaves, or the roles that may do the operation, are contained in the roles of the target (an `authenticated_default` role in the target admits everybody). A link is not a finding: the generator shows the link to whoever may open the target and shows nothing to the others.
+
+### 28.2 The values of a screen that read two ways (`spec/model`) — ran (`ambiguity-screens.test.ts`, 112 cases)
+
+A name of a screen, a read, a part or a navigation has the one form of section 5 (`After_return` and `after-return` are errors). A route with `//` is an error. A list that holds the same value twice (`roles`, `row_actions`, `states`) is an error. A value that reads two ways is an error and never a choice of the reader. `ScreenDecl`, `ScreenPart`, `ScreenRead`, `ScreenNav` and `ScreenCatalogDecl` are declared in section 7.
+
+### 28.3 The entry screen — decided, not run
+
+A product that has screens declares its entry screen once, in `product_roots` (the key is `entry`, the value the `name` of a screen; its schema is in `spec/product` and the findings below are made in `spec/model`, order 1b). It is where a person goes after the sign-in and from `/`. Its `gate.roles` is exactly one role, and that role is the one of kind `authenticated_default` (the role everybody has who has a row of the actor entity). Findings: an entry whose roles are not that (a finding), a product without an `authenticated_default` role that declares an entry (a finding), a product that has screens and declares no entry (a finding; the file-name order of the screens is not a default). `P5` ("a screen that needs a session and names no role") is not changed. A person who has signed in and has no row of the actor entity reaches the entry and gets the same 404 as for a screen that does not exist; where such a person goes is decided by the SBI of the real sign-in, and a known gap says so.
+
+### 28.4 `lower/screens` and the plan — ran for `UiData`; the `ScreenPlans` shape is decided, not run
+
+The prototype's `lowerScreens(spec)` returns `UiData` (section 4.4) or problems; with a problem there is no `UiData` at all, so nobody can generate an app and leave a problem behind. The book's shape: `planScreens(spec, operations, access, queries)` returns `Lowered<ScreenPlans>`; `ScreenPlans` is declared in `plan` (section 18.2) and carries the `UiData` as plain data; `empty()` and `restrict()` exist as in every lower unit. `emit/ts` prints the `UiData` that the plan carries and no other reading of the spec exists. The compiler's brands do not enter `contract/ui`.
+
+Problems of the lowering (class in brackets; **ran**, controls in `closed-screens.test.ts` unless a row says otherwise):
+
+| id | what |
+|---|---|
+| `UI2` | a column or a button has no label; a projection shows a state and the state has no label |
+| `UI3` (`unsupported`) | the operation of a button can start from more than one state (no control yet, made by order 3b); a query that neither keeps to the start state nor shows the state of each row, behind a button (`closed-screens.test.ts`, two rows) |
+| `UI4` (`unsupported`) | a column of a boolean, an enum, a date, or a value that may be empty: nothing says how it is written for a person |
+| `UI5` | two operations of one screen have the same action export name (`actionExportOf`) |
+
+Rules of the lowering that ran: the test id is made by `testIdOf` only (28.9). A label is read from the tables; a label that nothing shows is a finding (`P5`). A state column is shown by the label of `{machine}.{value}`. `expectedKeyOf(stateColumn)` is `expected_{stateColumn}`, the one function that the operations and the screens both use (section 9); the screens and the plan of the operation must agree on it or no action is made. A navigation's `.success` id is kept in `LandingData.navigation`.
+
+### 28.5 `@kaninabe/ui` — ran, unless a row says otherwise
+
+`@kaninabe/ui` interprets `UiData`: a part is whatever the data says it is. It has entries `.`, `./container`, `./wiring` (begins with `import 'server-only'`), `./client` (begins with `'use client'`, imports no `server-only` file) and `styles.css`. It is to be distributed as built JavaScript (28.7; **decided, not run**).
+
+```ts
+// entry: .
+export interface UiKit {
+  Screen(p: { screen: string; children: ReactNode }): ReactElement;
+  TablePart(p: { screen: string; part: string; wiring: TableWiring; rows: Row[]; nextHref: string | null }): ReactElement;
+  Link(p: { screen: string; link: string }): ReactElement;
+  NavBar(p: { wiring: NavWiring }): ReactElement;
+}
+export type Row = Record<string, string | number | boolean | null>;
+export function createUiKit(data: UiData, text?: UiText): UiKit;
+export interface UiText { saved: string; loading: string; next: string; signIn: string; signInHelp: string; signOut: string;
+  empty(subject: string): string; refusal: Record<ActionError['kind'], string> }          // the words of the framework: every kind of refusal has one
+export const DEFAULT_UI_TEXT: UiText;
+export function labelOf(tables: LabelTables, ref: LabelRef): string;                       // throws on a word that is missing: a fault of the compiler
+// entry: ./container
+export interface ScreenElements { parts: Record<string, ReactElement>; links: Record<string, ReactElement>; chrome: ReactNode;
+  Frame(p: { children: ReactNode }): ReactElement }                                        // the screen's own element (its test id and title): placed once, around everything
+export type HandContainer = (p: ScreenElements) => ReactElement;
+export function elementsOf(kit: UiKit, ui: UiData, name: string, entered: Extract<Entered, { kind: 'render' }>, hrefOf: (next: string) => string): ScreenElements;
+export function DefaultContainer(p: { kit: UiKit; ui: UiData; screen: string; elements: ScreenElements }): ReactElement;
+// entry: ./wiring
+export interface ScreenDeps { planSet: PlanSet; resolveActor(): Promise<Actor>;
+  readList(query: string, actor: Actor, after: string | null): Promise<ActionResult<ListPart>>;
+  run(operation: string, actor: Actor, input: Record<string, unknown>): Promise<ActionResult<unknown>> }
+export interface ScreenHost { redirect(path: string): never; revalidate(path: string): void; notFound(): never }
+export type Entered =
+  | { kind: 'redirect'; to: string } | { kind: 'not_found' }
+  | { kind: 'unavailable' }                                                             // the database could not answer: an error response and an internal record, never a 404
+  | { kind: 'render'; parts: Record<string, { rows: ListPart['rows']; next: string | null; wiring: TableWiring }>; links: string[]; nav: NavWiring };
+export function enterScreen(ui: UiData, deps: ScreenDeps, action: (screen: string, op: string) => ServerActionRef, name: string, request: { after: string | null }): Promise<Entered>;
+export function screenAction(ui: UiData, deps: ScreenDeps, host: ScreenHost, name: string, operation: string): ServerActionRef;
+export type Shown = { kind: 'allowed' } | { kind: 'unknown' } | { kind: 'denied' };      // not the permission (`Affordance`): nothing here can make an operation run
+export function shownOf(decision: AffordanceDecision): Shown;
+export const FORM_KEYS: { id: 'id' };
+export function targetIn(form: unknown): string | null;
+export function viewOf(result: ActionResult<unknown>): FormState;
+export interface FormState { result: ActionResultView | null }
+export type ActionResultView = { kind: 'saved' } | { kind: 'refused'; word: ActionError['kind'] };
+export type ServerActionRef = (state: FormState, input: FormData) => Promise<FormState>;
+export interface ButtonWire { op: string; leaf: string; action: ServerActionRef; shown: Shown }
+export type TableWiring = { rows: Record<string, ButtonWire[]> } & { __table: never };   // only `tableWiring` makes one
+export interface NavWiring { visible: string[] }
+export function tableWiring(rows: Record<string, ButtonWire[]>): TableWiring;
+export function navWiring(visible: string[]): NavWiring;
+export function isVisibleTo(visibleTo: string[], roles: string[]): boolean;            // no role listed: everybody
+// entry: ./client
+export interface ClientText { saved: string; refusal: Record<string, string> }
+export function RowActionForm(p: { action: ServerActionRef; id: string; testId: string; label: string; text: ClientText }): ReactElement;
+```
+
+Rules that ran (test names in brackets):
+
+- **The order of `enterScreen`** is the gate, then the reads, then the decision of every row's button; a gate that fails reads nothing. A person with no session is redirected to `signInPath`; a person who holds none of the screen's roles gets `not_found`; a read that fails with `temporarily_unavailable` gives `unavailable`, any other failure gives `not_found`. (`gate-cells`, `state-read`.)
+- **`shownOf`** is one rule: a refusal that the facts of the screen settle is `denied` (zero buttons); one that a missing fact could have changed is `unknown` (the button **is** shown and the server refuses visibly). The decision says which, through `AffordanceDecision.settled` (section 22). A state column's value, or a projection that shows the state, is a fact; whether a read rule's condition is settled follows the same field. No time is a fact on a screen. (`shown.test.tsx`, `state-read`.)
+- **A button submits** the key `id` and, from React itself, the keys `$ACTION_REF_n`, `$ACTION_n:0`, `$ACTION_n:1` and `$ACTION_KEY` (seen with Next 16.4.2 and Chromium when JavaScript runs; without it only `id` arrives; seen once by hand, no test). `targetIn` accepts exactly these: another key, a key that comes twice, a file or no `FormData` gives `invalid_input` and runs nothing. `$ACTION_ID_*` is refused. (`action-input`, `inject.mjs`.)
+- **Names of actions.** `actionRefOf(op)` (section 19) stays the one naming function of the server actions of operations; a screen's own action is exported from the screen's `actions.ts` under `actionExportOf(op)` (section 18.2), and `UI5` checks that two operations of one screen do not share it (**decided, not run**: how `actionRefOf` calls `actionExportOf`, order 6).
+- **After the operation** the screen refreshes (`revalidate`) when its landing is the screen itself, and redirects when the landing is another screen. A refusal is shown beside the button as a sentence (`DEFAULT_UI_TEXT.refusal`), never as silence. The input carries `expected_{stateColumn}` with the one state the button starts from. (`e2e flow`.)
+- **A list pages by cursor** through `?after=` (the page size is written in section 14). The cursor is neither a secret nor an authority: it holds values the list's projection shows and the row id, belongs to one query, and the database decides on every read. A broken cursor, an empty `after=`, an `after` given twice or a cursor that is too long is a 404. (`gate-cells.test.tsx`, `page-entry.test.ts` and `entry.mjs` for the broken cursor, the empty and the double `after`; `paging.mjs` for the pages. **Decided, not run**, order 4: the length limit, the binding to one query, and the finding for a list whose sort column is not in the projection.)
+- **A double submit** is covered only for an operation that changes the state (the second submit meets a stale state). A row action that stays in the same state is a finding (**decided, not run**, order 3b).
+- **Dates** are shown in Asia/Tokyo, named in the call. A label is read through `labelOf` only.
+
+### 28.6 The checks of the container and of `'use client'` — ran, unless a row says otherwise
+
+A product's own container is hand-written (`container: hand`), static, and **places only**. The check admits a closed list of forms and refuses everything else. It lives in an independent entry of `packages/lint-config` (a check that a product runs belongs to a package, not to `tools`), not in `@kaninabe/ui`. (The prototype's file is `packages/ui/src/check/hand-container.ts`, with `checkHandContainer` and `HandFinding`; they are not declared here and are not exported by `@kaninabe/ui`: the move and the declaration are order 5.)
+
+- The file has one type import, `ScreenElements` from `@kaninabe/ui/container`, and one `export default function Name(e: ScreenElements)`; it is not `async`, has no type parameter, no return type, no second parameter, no default value and no destructuring.
+- The body is one `return` of one JSX tree whose root is `<e.Frame>`. Inside it: wrappers without attributes (`div`, `section`, `aside`, `nav`, `header`, `footer`; `main` is not allowed because `Frame` makes it), `{e.chrome}`, `{e.parts['id']}` and `{e.links['id']}`. No local variable, no call, no imported value, no `hidden`, no `data-testid`, no `style`, no `className`, no text of its own, no lowercase component, no fragment, no `@jsx…` or `@ts-…` comment.
+- The chrome, each declared part and each declared link are placed exactly once; the **count** is of the places in the returned tree, not of references. A part belongs to exactly one slot; a `<header>` or `<footer>` directly under `Frame` is read as the slot of the same name; links are placed after the parts in the declared order, like the default container.
+- Ids: `HC0` (the data of the screen cannot be checked) to `HC12` (slot and order). The 13 rows of the Codex review and 15 earlier forms are controls (`hand-container.test.ts`, 83 cases). The check is today called only from tests; that a red check stops the generation of the app and the build is **decided, not run** (orders 5 and 6).
+- `'use client'`: `CL1` (a file that uses a browser-only API and does not begin with `'use client'`), `CL2` (a `'use client'` file imports a `server-only` file, the prototype looks at the text of the imports; **decided, not run**, order 5: the check follows resolved imports, with controls for a re-export, a barrel, a dynamic import and `import type`), `CL3` (an installed `@kaninabe/*` package is a symbolic link: the build would compile the source tree). `CL1` is also to be applied to the built output of every package that has the directive in its source (**decided, not run**, orders 4 and 7). What ran is the copy install of a stand-in package whose files are `.tsx` source, built with `transpilePackages` (`use-client`, `copy-install`). That a client file importing `ui-data` or `plan-set` stops the build is **decided, not run** (order 6).
+
+### 28.7 What `emit/ts` and `targets/next` write, and how packages are shipped
+
+**Ran (the prototype's `printApp`):** a Next app of 18 files for the sample of two screens: `next.config.ts`, `package.json`, `tsconfig.json`, `layout.tsx`, the root `page.tsx` (a redirect), the sign-in `page.tsx` and `actions.ts`, one `page.tsx` per screen, one `actions.ts` for each screen that has a button, `proxy.ts`, `gate.ts`, `session.ts`, `start.ts`, `instrumentation.ts` and `generated/{plan-set,runtime,ui-data}.ts`. A hand container is a file of the product and is not printed. In the prototype the printer is in `labs/`. In the book `emit/ts` prints the data (`ui-data.ts` and `plan-set.ts`, of the `DataRow` of section 19) and `targets/next` prints the files of the app (`nextTarget`, section 19); the output role of each is a change of the contract that order 6 makes. The files that decide anything are **not generated**: the gate (`gate.ts`), the comparison of the origin, the answer 404 and the choice of what to redirect live in `host-next`, which already declares `refuseCrossOrigin`, `createRequestGate` and `gatePage` (section 23), and a generated file only connects (the table of layers says the same: a generated file holds no hand-written judgement). In the prototype `gate.ts` and the origin comparison are printed into the app and are reached only by the e2e, not by a unit test; moving them into `host-next` is order 6 (**decided, not run**).
+
+Rules that ran:
+
+- `next.config.ts`: browser and server source maps off, `x-powered-by` off, no `transpilePackages`; a coverage run copies the app to the same depth and replaces only `next.config.ts` with source maps on, so that the shipped files hold no door for it. `ui-data.ts` and `plan-set.ts` begin with `import 'server-only'`. `next build` rewrites `tsconfig.json` (`allowJs`, `.next/dev/types`): the printer writes the form that `next build` leaves; `lib` has `dom.iterable`. `instrumentation` makes a missing session key stop the process with `process.exit(1)` (a throw does not stop Next).
+- **The request entrance.** A person with no session gets the same 303 to `/sign-in` for every path except `/_next/static/` (and `/sign-in` itself) (a path that does not exist included). The proxy runs in the Node runtime and returns an absolute `Location`. A person with a session whose role does not fit gets, for a path that exists, the same answer as for a path that does not: the proxy looks at the role and rewrites both to `/_not-found`, so status, body and every header except `date` agree (GET, HEAD, RSC, prefetch and POST). What does not agree: `/` at the end and `//` get a 308 from Next before the proxy, the same for every path; Next turns `location` into `x-nextjs-redirect` below `/_next/data/`; **the time an answer takes is not promised** (the PR of order 6 adds a known gap). A read that is refused is a 404; a database that cannot answer is a 500 with an internal record (`screen_failed`, or `gate_unavailable` for the proxy's read of the person's own row), never a 404.
+- **The origin.** An unsafe method (anything but GET, HEAD, OPTIONS) from another origin, with no `Origin`, with `null`, from another port, or with `Sec-Fetch-Site` of `cross-site` or `same-site`, is refused with 403 and the record `origin_refused`. The comparison is of the host only (a proxy that ends TLS hides the own scheme; **not run** behind one).
+- **A temporary session** is outside the book: the prototype's signed cookie lives in `labs/` and ships nothing; the book states only the port that makes an `Actor` from a session (`resolveActor`) and the types of the database ports. The real sign-in and `adapter-postgrest` are SBIs of a later stage.
+
+The output role of the files of a screen (section 2: `OutputRole` has no UI role today) is a change of the contract that order 6 makes; it is not decided here.
+
+**Packages are shipped as built JavaScript** (**decided, not run**; a ruling of 2026-12-25; the stand-in package of skeleton 2 was source with `transpilePackages`, the opposite): the build changes file by file and does not bundle, so `'use client'` stays at the top of a file, and a file whose source has the directive has it in the output (`CL1` applies to the output). The same applies to every package the generated app imports (`@kaninabe/ui`, `runtime` and `contract` included), because Node does not read TypeScript under `node_modules`. A generated app has no `transpilePackages`; one that has it is a finding. Today a package of `packages/*` has `SPEC.md` and `tsconfig.json` only (declaration output, dependencies by alias); the SBI that gives them `package.json`, `exports`, a build and a freshness check precedes the PR of `targets/next` (**decided, not run**; the PR that adds it adds a known gap). The test that packs the real packages, installs them by copy into a generated app and runs `next build` and the e2e flow is in the last PR and in the nightly run (**decided, not run**; if order 6 is merged before it, that PR adds a known gap).
+
+### 28.8 Tests, the reference and coverage — ran
+
+- **A test goes through the path that ships.** `app-under-test.ts` imports the generated `page.tsx`, `actions.ts` and the hand container and calls them; only `@/generated/runtime` (and `next/navigation`) is replaced, by a fake database whose lists answer by the function's name, the cursor and the person. A control that breaks the shipped files (15 cases, `controls-shipped.mjs`) is red in this path; in the earlier path 15 of them stayed green. The printer's output equals the files that are placed (a file-by-file test).
+- **The reference is independent.** It reads the spec file's front matter only (one dependency, the YAML reader), and derives the slots, the `empty` declaration, the links shown and the role difference (a librarian and a plain member of staff) by itself. Test ids are compared as an **ordered** sequence, not as a set; 49 rows lost, a row twice and a reversed order are red.
+- **`renderToMarkup`** (testkit `./screen`) is **decided, not run**: the prototype has `markupOf` in `labs/ui/render.ts`. The testkit's function gives the router context that a Server Component and `next/navigation` need, from the caller (section 24).
+- **Coverage** has three sources (unit, server and browser) and merges raw V8 data into one table of places taken from the AST of the sources in the table of layers. The denominator comes from that table of sources, not from the files that were collected (a file that was not collected is a finding). An **anchor** says that a named branch was taken through the intended source (`exact` also says "it ran but did not pass it" is red); a merge never drops two statements on one line. Known limits: V8 may count a statement as run that did not run (Node 24.24.0); a bundled source map can point at another module.
+- **The HTTP entrance is attacked** with the same ten kinds of value against the content of a row, the cursor, the URL, the form, the sign-in and the cookie (`inject.mjs`, 81 checks, and `entry.mjs`, 112; the flow and the paging scripts end red on a mismatch, with a database that differs from the one the app uses detected by `pg_stat_activity`).
+- **Not run:** another browser, a narrow screen, `next dev`, Vercel, a proxy that ends TLS, JavaScript turned off for a submit (tried by hand once, no test), accessibility, PostgreSQL 17 (skeleton 2 ran 16; the PRs run 17 and 16).
+
+### 28.9 The test id rule — ran
+
+`testIdOf(...path)` joins its parts with `.` and builds the ids of the data: a screen's id is its `name`; a part's is `{screen}.body.center.{part}` (the slot is in the id); a link's is `{screen}.nav.{link id}`; an entry of the navigation bar is `nav.{screen}`. `@kaninabe/ui` appends only a leaf to a part id: `.row` (a row), `.empty`, `.next`, the button's `leaf` (the operation with `.` replaced by `-`), and `.form`, `.result` of that button. Three ids are written in a file and not built by `testIdOf`: the bar `nav` (in `@kaninabe/ui`) and the sign-in screen's `sign-in`, `sign-in.form`, `sign-in.staff`, `sign-in.submit`, `sign-out.form`, `sign-out.submit` (in the printer of the prototype; the real sign-in is not in skeleton 2). A hand container has no id of its own (`data-testid` is refused, 28.6). The reference derives these ids itself and compares them as an ordered sequence (28.8).
+
+### 28.10 The PRs of skeleton 2 and what each carries
+
+Order (from the ruling of 2026-12-25): 0 this section; 1a `spec/ui` (28.1, the entry of 28.3); 1b `spec/model` (28.2, the finding of `requires_auth: false`); 2 `contract/ui` (4.4); 3a `plan` (the `ScreenPlans` type, `expectedKeyOf`); 3b `lower/screens` (28.4); 4 `@kaninabe/ui` (28.5); 5 the checks of the container and of `'use client'` (28.6); (the SBI for the built packages and the CI step); 6 `emit/ts` and `targets/next` (28.7); 7 reference, conformance and `labs` (28.8). The `ui` rows of the table of modules (section 26) and of `module-tree.json` are added by orders 2 and 4. Each PR carries its own refusal examples, its normal examples and its controls; none leaves a check to the last PR.
+
+### 28.11 Not run, and what stops it
+
+- **Stop at a finding (28.1):** row link, sort and filter, a form, a confirm dialog, overlays, a detail screen, the screens `loading`, `error` and `not_found`, a real sign-in. They have no more text here.
+- **Not stopped at all (nothing in the prototype refuses them; each is a later SBI):** a screen without a session that has no read and no role (28.1, 28.3), `adapter-postgrest`, a built `@kaninabe/ui` installed by copy, another browser, the narrow screen. The chrome and guide data of the former `ScreenCatalog`, the table of reach (screens that nobody can reach, operations that no screen offers) and the check of `rules/ui` that would have read it are of a later stage; no declaration is kept for them here.
+- **After the session ends or a role is lost, a button is pressed — decided, not run (order 6):** a person with no session who submits an action gets, for every path, the same answer and goes to the sign-in screen; a person who has lost a role gets, for every path, the same refusal text. Next has to be able to give this; the e2e of order 6 checks that the answer is the same for a path that exists and one that does not. If Next cannot, the error page of Next stays (nothing changes in the database) and a known gap says so. Today (ran) the person sees Next's own error page.
+
+chosen: the entry screen declared in `product_roots`, one `authenticated_default` role (the ruling of 2026-12-26); rejected: the first screen by file name, because a person who cannot enter it would be sent there, and a gate without a role, because `P5` stops a screen without a role.
+chosen: built JavaScript for every shipped package; rejected: `transpilePackages` in the product, because the product would then have to set it right.
+chosen: judgement in a tested package and a generated file that only connects; rejected: the judgement printed into the app, because the unit tests do not reach it.

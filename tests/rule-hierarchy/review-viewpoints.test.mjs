@@ -65,6 +65,26 @@ test('adopted viewpoints keep their rows and targets', () => {
   assert.match(section('implementer の自己 review'), /採用済み・規範未整備.*`REVIEW\.md`/);
 });
 
+test('the security viewpoints standard keeps its sections and the targets moved from the row', () => {
+  const security = new URL('standards/security-viewpoints.md', common);
+  const body = read(security);
+  const headings = (source) => source.match(/^## .+$/gm);
+  assert.deepEqual(headings(body), headings(read('standards/template.md')));
+  for (const name of ['観点の一覧', '権限・SQL・RLS を見るとき', 'design book が持つ決まり', '足りない観点の候補']) {
+    assert.ok(body.includes('\n### ' + name + '\n'), name);
+  }
+  const section = body.split('\n### 権限・SQL・RLS を見るとき\n')[1]?.split('\n###')[0] ?? '';
+  for (const target of ['](../../backend/system/standards/conventions/enforcement/enforcement-matrix.md)',
+    '](../../../architecture/specification/backend/ARCH-SP-BE-0001-backend-spec-structure.md)',
+    '](../../backend/system/standards/conventions/server-actions.md)']) {
+    assert.ok(section.includes(target), target);
+  }
+  assert.equal((body.match(/^\d+\. \*\*/gm) ?? []).length, 11);
+  for (const [, path] of body.matchAll(/\]\((\.\.?\/[^)#]+)\)/g)) {
+    assert.ok(read(new URL(path, security)).length, path);
+  }
+});
+
 test('local links in the standard resolve to files', () => {
   for (const [, path] of text.matchAll(/\]\((\.\.?\/[^)#]+)\)/g)) {
     assert.ok(read(new URL(path, standard)).length, path);

@@ -148,6 +148,13 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "0b0d47377714f87b124d372cc90aed2dfb03c003",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/368#issuecomment-8061721348"
   }
  ]
 }

@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -32,10 +32,14 @@ const withComplexity = (branches) =>
 const steps = lintSteps(readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8'));
 let copy = '';
 
-/** Runs the step in the copy, with `plant` (a path and a text) written for the run and removed after it. */
+/** Runs the step in the copy, with `plants` (a list of a path and a text) written for the run and removed after it. A single pair is one plant. */
 const run = (plant) => {
   assert.equal(steps.length, 1, 'the job v3-tree has no single lint step to run');
-  if (plant) writeFileSync(path.join(copy, plant[0]), plant[1]);
+  const plants = plant === undefined ? [] : Array.isArray(plant[0]) ? plant : [plant];
+  for (const [file, text] of plants) {
+    mkdirSync(path.dirname(path.join(copy, file)), { recursive: true });
+    writeFileSync(path.join(copy, file), text);
+  }
   try {
     const r = spawnSync('sh', ['-e', '-c', steps[0]], { cwd: copy, encoding: 'utf8' });
     assert.equal(r.error, undefined, 'sh could not be started');
@@ -43,7 +47,7 @@ const run = (plant) => {
     assert.ok(r.status < 126, `sh did not run the step (exit ${r.status})`);
     return { ok: r.status === 0, output: r.stdout + r.stderr };
   } finally {
-    if (plant) rmSync(path.join(copy, plant[0]), { force: true });
+    for (const [file] of plants) rmSync(path.join(copy, file), { force: true });
   }
 };
 
@@ -51,7 +55,7 @@ describe('the lint step of the job v3-tree, run on a copy of the tree (S0-1b-D)'
   before(() => {
     if (steps.length !== 1) return;
     copy = mkdtempSync(path.join(tmpdir(), 'v3-lint-step-'));
-    for (const dir of ['tools', 'compiler', 'packages', 'conformance'])
+    for (const dir of ['tools', 'compiler', 'packages', 'conformance', 'framework'])
       if (existsSync(path.join(repoRoot, dir))) cpSync(path.join(repoRoot, dir), path.join(copy, dir), { recursive: true, filter: (from) => !/(^|\/)(node_modules|coverage)$/.test(from) });
     for (const file of ['package.json', 'tsconfig.base.json', 'tsconfig.json'])
       if (existsSync(path.join(repoRoot, file))) cpSync(path.join(repoRoot, file), path.join(copy, file));
@@ -79,5 +83,23 @@ describe('the lint step of the job v3-tree, run on a copy of the tree (S0-1b-D)'
     const r = run(['packages/s01bd-plant.ts', 'export const f = (on: boolean): number => (on ? 1 : 0);\n']);
     assert.equal(r.ok, false);
     assert.ok(r.output.includes('packages/s01bd-plant.ts'), r.output);
+  });
+  // ST-144: a file carried byte for byte from the source of a part of tools/gate/fixtures/carry-moves.json is not read (the source is copied too).
+  const sourceFile = 'framework/adapters/postgrest/s144-plant.ts';
+  const carriedFile = 'packages/adapters/postgrest/s144-plant.ts';
+  const violating = 'export const f = (on: boolean): number => (on ? 1 : 0);\n';
+  it('succeeds on a tree where a violating file at the destination is the same as its source', { timeout: 300000 }, () => {
+    const r = run([[sourceFile, violating], [carriedFile, violating]]);
+    assert.ok(r.ok, r.output);
+  });
+  it('fails, naming the file, when the file at the destination differs from its source by one byte', { timeout: 300000 }, () => {
+    const r = run([[sourceFile, violating], [carriedFile, `${violating}\n`]]);
+    assert.equal(r.ok, false);
+    assert.ok(r.output.includes(carriedFile), r.output);
+  });
+  it('fails, naming the file, when a violating file at the destination has no source', { timeout: 300000 }, () => {
+    const r = run([[carriedFile, violating]]);
+    assert.equal(r.ok, false);
+    assert.ok(r.output.includes(carriedFile), r.output);
   });
 });

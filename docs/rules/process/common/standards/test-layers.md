@@ -43,7 +43,7 @@ decisions: [ADR-0026]
 - `layer` は `write` か `no-write`。`role` は `code`、`test`、`generated`、`config`、`data`、`doc`、`vendored` のどれかである。
 - `role: test` の行は test code と test の資材で、coverage の分母に入れない。test の置き場として書く層に数えるが、書かない層の中にある test の file は、書かない層の規則で赤にする(行の順で、書かない層の行を先に置く)。
 - `role: generated` の行は、人も AI も手で書かない。中の判断は、生成器の code(書く層)の 100% と、生成物を仕様や実際の DB と突き合わせる検査(`guard` の列)で守る。判断を持つ生成 SQL をどう測るかは決まっていない(known-gaps)。 [出典: ruling 2026-12-25 14:05 JST の 8] [未検査: known-gaps]
-- `guard` は、この行の対象を守る test や検査の置き場である。書く層では test の置き場、書かない層では守る別の検査である。`-` は、守る test も検査も要らない行(data、doc、test の資材)に使う。
+- `guard` は、この行の対象を守る test や検査の置き場である。書く層では test の置き場、書かない層では守る別の検査である。`-` は、守る test も検査も要らない行(data、doc、test の資材)と、守る test がまだ無い行(`migration-pending` と、中身がまだ無い行)に使う。
 - `status` は `active` か `migration-pending`。`migration-pending` の行は、検査のたびに「未計測」と名指しで出し、成功に数えない。期限は、`legacy/` と旧 `framework/` は削除まで、shell は判断を測れる module へ移すまで(「業務で使える」の終わりまで)、python の check とサイトの code は測れる形に直すまで。 [出典: ruling 2026-12-25 14:05 JST の 9] [未検査: known-gaps]
 - 凍結(`arch/v3/gate-data.json` の `freeze`)は変更の可否で、層とは別の属性である。凍結された path も、表には載る。 [出典: ARCH-0003] [検査: tools/gate/src/__tests__/freeze.test.ts]
 - 製品の表は例外なしにする。仕組み自身の表は、新しい code は例外なし、`migration-pending` の行だけが例外である。例外を足す行は書けない(行を足すのは、新しい path の層を決める PR だけである)。

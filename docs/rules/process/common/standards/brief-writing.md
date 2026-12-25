@@ -12,7 +12,7 @@ brief(1 つの unit の変更の指示)の目的と、持つ項目と、確定�
 ## 目的・スコープ
 
 - **目的:** brief が伝えるものを、満たすべき goal と、implementer が持ってよい権限と責任の範囲の 2 つに限る。個別の手順は playbook が持ち、書き方は standard が持つ。brief が手順や file の中身を運ぶことは、層の混入であり、[PRIN-0011](../../../principles/common/PRIN-0011-document-layer-separation.md) に反する(同じ文を brief と成果物の 2 か所で review することになる)。
-- **スコープ:** この repository の unit の brief(`docs/handoffs/<unit>.md`)。**初版を書く時期で形が決まる。下の「軽い形」を定めた変更が `dev` に入ったあとに初版を書く brief は軽い形で書き、`given` を持つ `contract` の brief は新形で書く。** それより前で、新形を定めた変更が `dev` に入ったあとに初版を書く brief は新形で書き始める brief、さらに前の brief は旧形である。新形と旧形の brief は、確定済みのものも実装中のものも書き直さない(検査は 3 つの形を読み続ける)。product の brief の形は、ここでは定めない。
+- **スコープ:** この repository の unit の brief(`docs/handoffs/<unit>.md`)。**初版を書く時期で形が決まる。下の「軽い形」を定めた変更が `dev` に入ったあとに初版を書く brief は軽い形で書き、`given` を持つ `contract` の brief は新形で書く。** それより前で、新形を定めた変更が `dev` に入ったあとに初版を書く brief は新形で書き始める brief、さらに前の brief は旧形である。新形と旧形の brief は、確定済みのものも実装中のものも書き直さない(検査は 3 つの形を読み続ける)。product の brief の形は、ここでは定めない。PBI の brief(Issue の本文)と SBI の plan の形は、[work-item-forms.md](./work-item-forms.md) が持つ。
 
 ## ルール
 
@@ -249,3 +249,4 @@ ST-86 の merge より前に初版を書いた brief と、`contract` の brief 
 - [development-flow.md](../development-flow.md) — review の記録の file、基準の commit、round
 - [finding-ledger.md](../finding-ledger.md) — brief を書くときに行う、指摘の台帳の手順
 - [playbook の台帳](../playbook-ledger.md) — unit の list を決める事態と、作業を計画する事態の手順は、ここから引く
+- [work-item-forms.md](./work-item-forms.md) — PBI の brief と SBI の plan の形

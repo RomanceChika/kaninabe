@@ -53,7 +53,7 @@ const headKeys = (lines: Lines, title: RegExp, { cast, valid }: CastLine, { kind
     if (/^Version [0-9]+\.$/.test(text)) return { ...line, text: "Version" };
     if (line === cast && valid) return { ...line, text: "Cast" };
     if (/^Started: [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z$/.test(text)) return { ...line, text: "Started" };
-    if (form === "light" && isNeeds(text)) return { ...line, text: "Needs" };
+    if (form !== "full" && isNeeds(text)) return { ...line, text: "Needs" };
     return { ...line, text: line === kind && value ? "Kind" : "" };
   });
 
@@ -80,7 +80,7 @@ const titleOf = (input?: ScopeInput): RegExp =>
 const headOf = (lines: Lines, form: Form, report: Report, input?: ScopeInput): void => {
   const castLine = castOf(lines);
   const kindLine = kindOf(lines);
-  const expected = ["title", "Version", ...(castLine.cast ? ["Cast"] : []), "Started", "Kind", ...(form === "light" ? ["Needs"] : [])];
+  const expected = ["title", "Version", ...(castLine.cast ? ["Cast"] : []), "Started", "Kind", ...(form !== "full" ? ["Needs"] : [])];
   const error = orderError(headKeys(lines, titleOf(input), castLine, kindLine, form), expected, 1);
   if (error !== undefined) report("head", error);
   if (!input) return;
@@ -253,7 +253,7 @@ const readItems = (reading: Reading, headings: readonly Heading[]): BriefEntry[]
     return readItem(reading, { heading: line.number, body: reading.lines.slice(line.index + 1, headings[index + 1]?.index) }, n);
   });
 
-/** Without a scope input only the rules needed to run a brief apply (1, 3, 6, 7, 9), and all the rules of the form of a light brief. */
+/** Without a scope input only the rules needed to run a brief apply (1, 3, 6, 7, 9), and all the rules of the form of a light brief and of a plan. */
 export const readBrief = (text: string, report: Report, input?: ScopeInput, table?: ReadTable): BriefEntry[] => {
   const lines = briefLines(text);
   if (typeof lines === "number") {
@@ -263,16 +263,17 @@ export const readBrief = (text: string, report: Report, input?: ScopeInput, tabl
   const headings = headingLines(lines);
   const texts = headings.map((h) => h.text);
   const form = formOfHeadings(texts);
-  if (input || form === "light") headOf(lines.slice(0, headings[0]?.index), form, report, input);
+  if (input || form !== "full") headOf(lines.slice(0, headings[0]?.index), form, report, input);
   const error = orderError(headings, expectedHeadings(texts), 1);
   if (error !== undefined) {
     report("headings", error);
     return [];
   }
-  return readItems({ lines, form, report, input, table }, headings);
+  // What stands under the headings of a plan is not read here (docs/known-gaps/work-flow-checks-not-built.md).
+  return form === "plan" ? [] : readItems({ lines, form, report, input, table }, headings);
 };
 
-/** brief-writing.md rules 1 to 7, 9 and 10, and the light form. Item 4 belongs to brief-scope. `table` is for tests; the gate reads `plan/dates.json` itself. */
+/** brief-writing.md rules 1 to 7, 9 and 10, the light form, and the head and the headings of the plan of an SBI. Item 4 belongs to brief-scope. `table` is for tests; the gate reads `plan/dates.json` itself. */
 export const briefForm = (input: ScopeInput, table?: ReadTable): Finding[] => {
   if (input.unit === undefined || input.briefScope === undefined) return [];
   const path = `docs/handoffs/${input.unit}.md`;

@@ -1,3 +1,4 @@
+import { isPlanBrief } from "./brief-light.ts";
 import { briefLines } from "./brief-text.ts";
 import { finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
@@ -86,10 +87,14 @@ const outsideFindings = (scope: Scope, changes: readonly { path: string }[]): Fi
 const actualChanges = (changes: readonly { path: string; status: string }[]): Map<string, Change> =>
   new Map(changes.map(({ path, status }): [string, Change] => [path, status === "A" ? "add" : status === "D" ? "delete" : "edit"]));
 
-/** Compare the entire merge-base diff with item 4 of the head brief (ST-54). Only paths may appear in findings. */
+/**
+ * Compare the entire merge-base diff with item 4 of the head brief (ST-54). Only paths may appear in findings.
+ * The plan of an SBI has no item 4, and its list of files is not compared yet (docs/known-gaps/work-flow-checks-not-built.md).
+ */
 export const briefScope = (input: ScopeInput): Finding[] => {
   if (input.unit === undefined || input.briefScope === undefined) return [];
   const { text, changes } = input.briefScope;
+  if (isPlanBrief(text)) return [];
   const scope = scopeOf(text);
   if (!scope) return [finding("brief-unreadable", `docs/handoffs/${input.unit}.md`, "cannot read item 4 of the brief")];
 

@@ -45,8 +45,21 @@ The definition below is the source of this check. K1 is a convention of the book
 - Only the frame lines of a section with a mark are read. A frame line of a section without a mark is not read, whether it has the form or not: it declares nothing and owns nothing.
 - A name of a frame line is a name that its section declares. It has no text: what the code exports under it is not compared.
 - The name of a frame is resolved as any other name is, through the re-exports of the module (`export * from`, `export { a } from`, renaming ones too); only its text is not compared. Imports are never followed: no file is read because of an `import`, and an `import` that is not exported is not judged. So a tree without frames behaves as in ST-12b.
-- With or without a list, the name of a frame is red in three cases. One: its export ends in another module, also through `export * from` or `export { a } from` of another module in a file of the module that is followed. Two: its export comes to a name that two or more `export *` of one file bring. Three: the file that exports it binds it by an `import` of any kind (named, default, `* as`, `= require`, `import a = B.c`) and exports it, by `export { a }`, `export { a as b }` or `export import`; where the `import` comes from is not looked at, so another module, a file of the module and a missing file are the same.
-- The finding is the one that any other name gets: `re-exported from` when the entry itself takes the name from outside the module by `export … from`, and `not written in a form that can be compared` otherwise.
+- With or without a list, the name of a frame is red in three cases. One: its export ends in another module, also through `export * from` or `export { a } from` of another module in a file of the module that is followed. Two: its export comes to a name that two or more `export *` of one file bring. Three: the file that exports it binds it by an `import` of any kind (named, default, `* as`, `= require`, `import a = B.c`) and exports it, by `export { a }`, `export { a as b }`, `export default a` or `export import`; where the `import` comes from is not looked at, so another module, a file of the module and a missing file are the same.
+- The finding is the one that any other name gets. It is `re-exported from` when an `export … from` that names another module gives the name, at the entry or in a followed file, and every statement between it and the entry keeps the name (`export * from`, `export { a } from` without `as`). Every other red case is `not written in a form that can be compared`.
+- Where the export of the name of a frame ends, the verdict is:
+
+| the export ends in | verdict |
+|---|---|
+| a declaration in the module: `type`, `interface`, `const`, `function`, `class`, `enum`, `namespace`, `export default` of a declaration or of an expression (the three cases above apart), also by a local `export { }` or `export * as` of a file of the module | green |
+| an `export … from` that names another module and gives the name (`export { a }`, `export { a as b }`, `export * as`), with only statements that keep the name above it | red: `re-exported from` |
+| the same, with an `export { a as b } from` of a file of the module above it | red: `not written in a form that can be compared` |
+| an `export * from` another module, when an `export { a } from` asks a file of the module for the name | red: `not written in a form that can be compared` |
+| an `export * from` another module, reached by `export * from` only | red: `*` gets the finding of any `export * from` another module; the name itself is not exported, so a list asks for it |
+| two `export *` of one file | red: `not written in a form that can be compared` |
+| a binding of an `import` of any kind (named, default, `* as`, `= require`, `import a = B.c`, type only), exported by `export { a }`, `export { a as b }`, `export default a` or `export import` | red: `not written in a form that can be compared` |
+| no declaration that is found | not promised (the Limit below) |
+
 - A frame name is brought from another file of the module by `export { a } from`.
 - Limit: nothing is promised for a frame name that a re-export takes from a file of the module that does not export it.
 - An entry marked without a list may export the name of a frame of its section, and is not asked to export it.

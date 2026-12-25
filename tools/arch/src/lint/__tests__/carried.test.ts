@@ -1,7 +1,6 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { carriedFiles } from "../carried.ts";
 
@@ -147,8 +146,61 @@ describe("carriedFiles: the destination files that the lint does not read (ST-14
     expect(carriedFiles(root)).toEqual([]);
   });
 
-  it("names nothing on the tree as it is: the skeleton files of the destinations differ from the sources", () => {
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    expect(carriedFiles(path.resolve(here, "../../../../.."))).toEqual([]);
+  it("does not name the skeleton files of a destination whose content differs from the source (the tree as it is, built in a temporary directory)", () => {
+    one([{ from: "framework/adapters/postgrest", to: "packages/adapters/postgrest" }]);
+    put("framework/adapters/postgrest/src/index.ts", BODY);
+    put("packages/adapters/postgrest/src/index.ts", "export {};\n");
+    put("framework/adapters/postgrest/tsconfig.json", '{ "extends": "../../tsconfig.json" }\n');
+    put("packages/adapters/postgrest/tsconfig.json", "{}\n");
+    const named = carriedFiles(root);
+    expect(named).not.toContain("packages/adapters/postgrest/src/index.ts");
+    expect(named).not.toContain("packages/adapters/postgrest/tsconfig.json");
+  });
+
+  it("does not name a file that two parts with the same `to` reach when one source is equal and the other differs", () => {
+    table([
+      { id: "KR-A", parts: [{ from: "framework/x", to: "packages/x" }] },
+      { id: "KR-B", parts: [{ from: "framework/y", to: "packages/x" }] },
+    ]);
+    put("framework/x/a.ts", BODY);
+    put("framework/y/a.ts", `${BODY}// other\n`);
+    put("packages/x/a.ts", BODY);
+    expect(carriedFiles(root)).toEqual([]);
+  });
+
+  it("does not name a file that two parts with the same `to` reach when the other source is missing", () => {
+    table([
+      { id: "KR-A", parts: [{ from: "framework/x", to: "packages/x" }] },
+      { id: "KR-B", parts: [{ from: "framework/y", to: "packages/x" }] },
+    ]);
+    put("framework/x/a.ts", BODY);
+    put("packages/x/a.ts", BODY);
+    expect(carriedFiles(root)).toEqual([]);
+  });
+
+  it("reads nothing when a correct part is listed beside a part of another shape (no `to`): the whole table is unreadable", () => {
+    put(
+      "tools/gate/fixtures/carry-moves.json",
+      JSON.stringify({ rule: "r", moves: [{ id: "KR-A", parts: [tree] }, { id: "KR-B", parts: [{ from: "framework/y" }] }] }),
+    );
+    put("framework/x/a.ts", BODY);
+    put("packages/x/a.ts", BODY);
+    expect(carriedFiles(root)).toEqual([]);
+  });
+
+  it("does not name files that differ only in bytes that are not valid UTF-8", () => {
+    one([tree]);
+    put("framework/x/a.bin", "");
+    put("packages/x/a.bin", "");
+    writeFileSync(path.join(root, "framework/x/a.bin"), Buffer.from([0xff]));
+    writeFileSync(path.join(root, "packages/x/a.bin"), Buffer.from([0xfe]));
+    expect(carriedFiles(root)).toEqual([]);
+  });
+
+  it("does not name, and does not throw for, a part whose source is a directory and whose destination is a file", () => {
+    one([{ from: "framework/d", to: "tools/f.mts" }]);
+    put("framework/d/f.mts", BODY);
+    put("tools/f.mts", BODY);
+    expect(carriedFiles(root)).toEqual([]);
   });
 });

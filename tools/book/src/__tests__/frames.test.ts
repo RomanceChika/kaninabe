@@ -54,6 +54,42 @@ describe("a frame line names declarations of its section, by name only", () => {
   });
 });
 
+describe("a frame name that two export * bring", () => {
+  const STARS = 'export * from "./one.ts";\nexport * from "./two.ts";\n';
+  const beside = (two: string) => ({ "tree/compiler/expr/src/one.ts": "export type Catalog = string;\n", "tree/compiler/expr/src/two.ts": two });
+  const unfit = red(`${THREE}: Catalog is not written in a form that can be compared`);
+
+  it.each([
+    ["a mark without a list", EXPR],
+    ["a list", listed(EXPR, "Catalog", "Term")],
+  ])("is red with %s", (_what, entry) => {
+    expect(three([FRAME], STARS, [entry], beside("export type Catalog = string;\n"))).toEqual(unfit);
+    expect(three([FRAME], STARS, [entry], beside("export type Catalog = number;\n"))).toEqual(unfit);
+    expect(three([FRAME], STARS, [entry], beside("export {};\n"))).toEqual(GREEN);
+  });
+
+  it("is green when the entry exports the name by itself too", () => {
+    expect(three([FRAME], `export type Catalog = string;\n${STARS}`, [EXPR], beside("export type Catalog = number;\n"))).toEqual(GREEN);
+  });
+});
+
+describe("a frame name in a section with two marks", () => {
+  const DECLARED = "export type Catalog = string;\n";
+  const OUTER = 'export type { Catalog } from "p";\n';
+  const outer = (first: string, second: string) => red(`${at(3, first, second)}: Catalog is re-exported from p, which is outside the module`);
+  const two = (extra: Marks[number][number], code: string, other: string) =>
+    three([FRAME], code, [extra, EXPR], { [`tree/${EXTRA}`]: other });
+
+  it.each([
+    ["two marks without a list", EXTRA],
+    ["one mark with a list and one without", listed(EXTRA, "Catalog")],
+  ])("is red when one entry declares it and the other re-exports it from outside, with %s", (_what, extra) => {
+    expect(two(extra, DECLARED, OUTER)).toEqual(outer(EXTRA, EXPR));
+    expect(two(extra, OUTER, DECLARED)).toEqual(outer(EXTRA, EXPR));
+    expect(two(extra, DECLARED, DECLARED)).toEqual(GREEN);
+  });
+});
+
 describe("a list that names a frame", () => {
   const one = (code: string) => three([FRAME], code, [listed(EXPR, "Catalog", "Term")]);
 
@@ -96,6 +132,13 @@ describe("a list that names a frame", () => {
   it("asks each listed frame of the entry that lists it, also when an entry without a list exports it", () => {
     const report = three([FRAME], "", [EXTRA, listed(EXPR, "Catalog")], { [`tree/${EXTRA}`]: "export type Catalog = string;\n", [`tree/${EXPR}`]: EMPTY });
     expect(report).toEqual(red(bookOnly(at(3, EXTRA, EXPR), "Catalog"), bookOnly(at(3, EXTRA, EXPR), "Term")));
+  });
+
+  it("does not say that it is in the book only beside an entry whose list does not have it", () => {
+    const report = three([FRAME], "", [listed(EXPR, "Catalog", "Term"), listed(EXTRA, "Table")], {
+      [`tree/${EXTRA}`]: "export type Catalog = string;\nexport type Table = string;\n",
+    });
+    expect(report).toEqual(red(`${EXTRA} exports Catalog, but no mark of it lists the name`));
   });
 
   it("is red for a listed name that neither a frame line nor a declaration gives", () => {
@@ -142,6 +185,12 @@ describe("a section without a mark", () => {
   it("owns nothing by a frame line", () => {
     const report = unread([FRAME], { [`tree/${BASE_INDEX}`]: "export type Catalog = string;\n" });
     expect(report).toEqual(red(unmarked(BASE_INDEX, "Catalog")));
+  });
+
+  it("does not own a frame that a marked section declares too", () => {
+    const book = bookOf(SECTION_1, `${SECTION_2}\n${FRAME}`, framed(FRAME), { 1: [FINDINGS], 3: [EXPR] });
+    const report = check({ files: { "book.md": book, [`tree/${ARTIFACT}`]: EMPTY, [`tree/${EXPR}`]: TERM, [`tree/${BASE_INDEX}`]: "export type Catalog = string;\n" } });
+    expect(report).toEqual(red(notOwner(THREE, "Catalog", BASE_INDEX), unmarked(BASE_INDEX, "Catalog")));
   });
 });
 

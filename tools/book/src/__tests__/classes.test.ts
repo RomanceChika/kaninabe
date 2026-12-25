@@ -81,6 +81,12 @@ describe("red: classes that differ", () => {
     expect(run(BOOK, code)).toEqual(red(differs("DbError")));
   });
 
+  it("names another type argument of extends", () => {
+    const of = (type: string): string => `export class E extends B<${type}> {}`;
+    expect(run(of("string"), of("number"))).toEqual(red(differs("E")));
+    expect(run(of("string"), of("string"))).toEqual(GREEN);
+  });
+
   it("names an extends that the book does not have", () => {
     expect(run("export class E {}", "export class E extends Error {}")).toEqual(red(differs("E")));
   });

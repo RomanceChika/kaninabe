@@ -44,6 +44,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - A name of a frame line is an identifier of ASCII letters, digits, `_` and `$` that does not start with a digit.
 - Only the frame lines of a section with a mark are read. A frame line of a section without a mark is not read, whether it has the form or not: it declares nothing and owns nothing.
 - A name of a frame line is a name that its section declares. It has no text: what the code exports under it is not compared.
+- A name that two or more `export *` of one file bring (see "What is compared") is red for the name of a frame as for any other name, with or without a list: the finding says that it is not written in a form that can be compared.
 - An entry marked without a list may export the name of a frame of its section, and is not asked to export it.
 - Limit: a frame that no list names may be missing from the code and the check stays green.
 - A list may name a frame of its section. The entry must export the name: a type or a value, by any statement. A re-export across modules is red as for any name.
@@ -61,6 +62,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - A class of the book is not in the comparable form when it has a constructor, a method, a `static` or `private` or `#` member, `abstract`, `implements` or a type parameter.
 - A class of the code is not in the comparable form when the type of a property is not written, or when it has a public method, a `static` member or an accessor, or is `abstract` or generic, or has `implements`. The finding names the class.
 - Limit: nothing is promised for the `private`, `protected` and `#` members of a class of the code, the parameter properties with `private` or `protected` included.
+- Limit: nothing is promised for a `protected` member or an accessor of a class of the book, for an index signature of a class of the code, or for the public parameter properties of a `private` constructor.
 
 ## Marks
 

@@ -79,9 +79,24 @@ const contractBookJudged = (path: string, input: ScopeInput): Judged | undefined
     : undefined;
 };
 
+const GAPS = "docs/known-gaps/";
+
+/**
+ * A module or contract PR carries the brief of its own unit (`docs/handoffs/<unit>.md`, the unit of its record) and a new known gap
+ * (a `.md` file directly in `docs/known-gaps/`, which is a stopper path); only an add (status `A`) counts, and a PR with no file
+ * changes keeps the answer of its kind (ST-142).
+ */
+const ownPaper = (path: string, run: Run): boolean => {
+  const { input } = run;
+  if ((input.kind !== "module" && input.kind !== "contract") || statusOf(input, path) !== "A") return false;
+  const brief = input.unit !== undefined && path === `docs/handoffs/${input.unit}.md`;
+  return brief || (path.startsWith(GAPS) && classify(path, run.context.table).class === "stopper");
+};
+
 const judgePath = (path: string, run: Run): Judged => {
   const book = contractBookJudged(path, run.input);
   if (book !== undefined) return book;
+  if (ownPaper(path, run)) return NOTHING;
   // a wiring PR names its own record only; every other kind leaves a record file to `gate review-record`
   if (classify(path, run.context.table).class === "record" && run.input.kind !== "wiring") return NOTHING;
   const judged = (path === BOOK ? judgeBook(run) : undefined) ?? judgeOther(path, run);

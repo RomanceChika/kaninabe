@@ -1,0 +1,22 @@
+{
+ "record": 1,
+ "id": "BK-3",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "BK-3",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "4b12a77c933ba3f0f4e1a22a2f373ce24969b00a0c31cc6502da40ff2acbc07e"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "4b12a77c933ba3f0f4e1a22a2f373ce24969b00a0c31cc6502da40ff2acbc07e",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/346#issuecomment-8051451196"
+  }
+ ]
+}

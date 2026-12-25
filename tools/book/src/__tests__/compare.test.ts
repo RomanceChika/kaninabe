@@ -295,4 +295,9 @@ describe("what a ts block exports is not passed over", () => {
   it("is red for a class of the book that the entry does not export", () => {
     expect(form("export class E extends Error {}", "")).toEqual(missing("E"));
   });
+
+  it("is red for export default in the book", () => {
+    expect(form("export default 1;", "")).toEqual(missing("default"));
+    expect(form("export default function f(): void;", "export function f(): void {}")).toEqual(red(`${ONE}: f is not written in a form that can be compared`));
+  });
 });

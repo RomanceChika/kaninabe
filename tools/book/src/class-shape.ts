@@ -18,7 +18,7 @@ const property = (from: ts.PropertyDeclaration | ts.ParameterDeclaration, name: 
 /** The parameters that are properties; `undefined` when one has no written type. */
 const fromConstructor = (node: ts.ConstructorDeclaration): (ts.PropertyDeclaration | undefined)[] =>
   node.parameters
-    .filter((p) => !hidden(p) && (has(p, ts.SyntaxKind.ReadonlyKeyword) || has(p, ts.SyntaxKind.PublicKeyword)))
+    .filter((p) => !hidden(p) && ts.isParameterPropertyDeclaration(p, node))
     .map((p) => (p.type === undefined || !ts.isIdentifier(p.name) ? undefined : property(p, p.name, p.type)));
 
 const fromMember = (node: ts.ClassElement, side: Side): (ts.PropertyDeclaration | undefined)[] => {

@@ -28,7 +28,7 @@ interface Checked {
 
 /** The promises of one module with a test and a control in its folder, and what is missing. The test files of the folder, but not those under the folder of a module of the list that is nested in it, are the targets of a report when the module has a promise. */
 const checkModule = (io: Io, tree: string, files: readonly string[], module: Module, modules: readonly Module[]): Checked => {
-  if (!io.has(tree, module.dir)) throw new Error(`the module ${module.name} has a folder that is not in the tree: ${module.dir}`);
+  if (!io.has(tree, module.dir) || !files.some((name) => name.startsWith(`${module.dir}/`))) throw new Error(`the module ${module.name} has a folder that is not in the tree: ${module.dir}`);
   const spec = `${module.dir}/SPEC.md`;
   const { promises, findings } = files.includes(spec) ? promisesOf(module, spec, io.read(`${tree}/${spec}`)) : { promises: [], findings: [] };
   const nested = modules.filter((other) => other.dir.startsWith(`${module.dir}/`)).map((other) => `${other.dir}/`);

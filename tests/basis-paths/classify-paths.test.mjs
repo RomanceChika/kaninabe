@@ -958,6 +958,7 @@ const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions
   'tools/lint/SPEC.md', // the prose of the lint plugin, like a module spec
   'tools/promises/SPEC.md', // the definition of a check, a basis document
   'tools/gate/ai-tool-config.tsv', // the list of paths that the review gate reads as data
+  'tools/gate/security-paths.tsv', // the table of the paths that make a pull request strict, which the gate judge reads as data
   'tools/book/SPEC.md', // the definition of the check `book`: prose, the source of its tests
 ];
 // supabase/ is here on purpose: its migrations are trusted as generated only once CI proves them fresh (known-gaps), and its config.toml and .gitignore are written by hand

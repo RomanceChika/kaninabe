@@ -1,0 +1,48 @@
+compiler/emit/src/sql/**	the printer of the SQL that a product runs, with its grants and policies
+compiler/emit/src/migrations/**	the maker of the migrations that a product applies to its database
+compiler/spec/src/access/**	the reader of the access declarations: a declaration that it drops is a permission nobody checks
+compiler/lower/src/access/**	the step that turns the access declarations into the plan of roles, policies and grants
+compiler/rules/src/access/**	the checks that refuse a wrong access declaration
+packages/runtime/src/actor/**	the only maker of an actor, and the form in which an identity goes to the database
+packages/runtime/src/permission/**	the permission decision of the runtime
+packages/adapters/postgrest/src/**	the adapter that carries the identity to the database functions
+packages/adapters/supabase-session/src/**	the adapter that reads who is signed in from a session
+framework/runtime/src/operation/actor/**	the maker of an actor and of the identity that goes to the database, in the runtime in use today
+framework/runtime/src/operation/_template/actor.ts	the resolution of the roles of an actor, in the runtime in use today
+framework/runtime/src/operation/_template/actor-roles.ts	the core of the resolution of the roles of an actor, in the runtime in use today
+framework/runtime/src/operation/_template/run-plan-args.ts	the arguments of a database function, the actor and its roles among them, in the runtime in use today
+framework/adapters/postgrest/src/**	the adapter in use today that carries the identity to the database functions
+framework/adapters/supabase-session/src/**	the adapter in use today that reads who is signed in from a session
+legacy/spec-tools/lib/sql/**	the generator in use today of the SQL: policies, grants, function bodies and locks
+legacy/spec-tools/lib/generate/render/code-api-base.ts	the generator in use today of the migration of the base of the exposed schema
+legacy/spec-tools/lib/generate/render/code-api-views.ts	the generator in use today of the migration of the views of the exposed schema
+legacy/spec-tools/lib/generate/render/code-ddl.ts	the generator in use today of the migration of the tables
+legacy/spec-tools/lib/generate/render/code-grants.ts	the generator in use today of the migration of the grants
+legacy/spec-tools/lib/generate/render/code-inbound-rpc.ts	the generator in use today of the migration of the function that records an inbound event
+legacy/spec-tools/lib/generate/render/code-rls-policies.ts	the generator in use today of the migration of the policies
+legacy/spec-tools/lib/generate/render/code-rpc-bodies.ts	the generator in use today of the migration of the bodies of the functions
+legacy/spec-tools/lib/generate/render/code-usecase-rpc.ts	the generator in use today of the migration of the composite functions
+legacy/spec-tools/lib/generate/render/usecase-rpc-resend.ts	the generator in use today of the SQL of the resend branch of the composite functions
+legacy/spec-tools/lib/generate/render/usecase-sql.ts	the generator in use today of the SQL of the steps of the composite functions
+supabase/migrations/**	the migrations that are applied to a database
+scripts/scan-*	the scans for secrets and private words, and the paths that they leave out
+.gitleaks*	the settings of the secret scan and the findings that it leaves out
+scripts/push-*	the gate before a push: its checks, its range and the settings of its secret scan
+scripts/range-id.sh	the id of a push range, which the gate before a push compares with the one that was read
+scripts/repo-context.sh	the part of the gate before a push that chooses the repository that is scanned
+scripts/neutral-git.sh	the part of the gate before a push that keeps git settings from hiding content from the scans
+scripts/check-workflows.mjs	the check of the workflows, which pr-gate runs from the base
+scripts/privileged-workflows.tsv	the privileged workflows and their writes that pr-gate reads
+scripts/required-contexts.tsv	the required checks and their owning workflows that pr-gate reads
+scripts/classify-paths.sh	the sorting of paths into basis and implementation, which a gate runs
+scripts/check-basis-record.sh	the check of the order of the commits against the record of the basis
+scripts/check-review-record.sh	the check of the review record against the head
+scripts/strip-pr-signature.sh	the change of a description before the gate reads it
+basis-paths.tsv	the classes of paths that the hook before a commit and the gate basis read
+architecture.json	the module table that the gate reads for freeze, basis and pr-scope
+arch/v3/rider-paths.json	the paths that the gate pr-scope lets a pull request change
+tools/shared/**	the code that the gates share: the classes of paths, the schemas and the readers
+.github/**	the workflows that run on their own, with the permissions that they are given
+tools/gate/**	the gates, and the data that they read, this table among it
+.githooks/**	the git hooks that run on every commit and push
+bindings.yaml	who takes each role, on which service, and how a review is asked

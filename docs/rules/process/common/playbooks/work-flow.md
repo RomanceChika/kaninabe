@@ -34,8 +34,8 @@ steps:
     do: "SBI の着手の直前に、実物を調べて `docs/handoffs/<SBI>.md` の `## plan` を work-item-forms.md の形で書く。タグ・具体例・テストの場合の 13 項目・`赤:`・公開の書き方は、work-item-forms.md の形に従う。質問は、調べれば出る・一般論・実装者の裁量なら担当が決めて裁量の 1 行を書き、他の module や順番に響く・interface を変える・brief の範囲を超えるなら strategist、目的・製品の振る舞い・公開・本番・費用・secret なら strategist を通して owner に聞く(planner は owner に直接聞かない)。迷ったら後から安く変えられるかで見る。gate が新しい plan の形を受け入れるまで(別の PR)は、unit の brief を台帳の行「作業を計画する」に従って書き、新しい形の `## plan` を `docs/handoffs/` に置かない(今の gate が赤にする)。置くのは受け入れの後である。受け入れまでは、plan review とポスト planning は、plan の代わりに、確定した unit の brief(`docs/handoffs/<unit>.md`)を読む。"
     done_when:
       - artifact: "report:{gate が新しい plan の形を受け入れるまでの、確定した unit の brief の path と sha256、2 つの役の clear な答えの場所}@reply"
-      - command: "grep -c '^## plan$\\|^## テストの場合$\\|^## 完了条件$' docs/handoffs/<SBI>.md"
-        expect: "3 が出る(gate が新しい形を受け入れた後のもの。軽い SBI は `## テストの場合` を省くので 2。手元の確認で、検査が入るまでのもの)"
+      - command: "for h in '## plan' '## テストの場合' '## 完了条件'; do grep -cx -- \"$h\" docs/handoffs/<SBI>.md; done"
+        expect: "1 1 1 と出る(見出しごとに 1 回ずつ。gate が新しい形を受け入れた後のもの。軽い SBI は `## テストの場合` が 0 でよい。手元の確認で、検査が入るまでのもの)"
       - command: "grep -c '^\\[未確認\\]\\|^\\[質問\\]' docs/handoffs/<SBI>.md"
         expect: "0 が出る(行頭のタグだけを数える。答えの済んだ質問は、[決定] の行に角括弧なしで写す。手元の確認で、検査が入るまでのもの)"
     stop_if:
@@ -60,7 +60,7 @@ steps:
       - artifact: "report:{完了条件ごとの、対応する差分か検査の結果。plan に無い変更の有無。軽い SBI は完了条件ごとの照らし合わせを省き、reviewer-a の `full` の round の答えだけ}@reply"
   - id: pr
     by: "implementer"
-    do: "work-item-forms.md の PR 本文の形で、PR を作る(触った file の一覧は差分から作る。AI が書くのは意図だけ)。CI を回し、review は台帳の行「review を頼み、指摘を裁く」「framework の PR を、記録の file を読む関門で review する」に従って頼み、merge は行「PR を merge まで運ぶ」に従う。往復の数え方と止まり方は development-flow.md の「収束しないとき。」が持つ。この手順書が足す狭める条件は 1 つだけ: reviewer-a の `full` の round で残った重大と普通の件数が、前の round より減らない round が 1 回あれば、3 往復を待たずに止めて strategist に戻す。PR review の後で直したら、ポスト planning をやり直す。PR の前後は、公開 repository の安全の手順・merge の条件・reviewer の人数と独立が、push-and-merge.md と development-flow.md の規則で先に効く。この手順書は置き換えない。"
+    do: "gate が新しい plan の形を受け入れるまでは、PR 本文は今の形(development-flow.md の「書かれた手順に従う」の `## Procedure` を含む)で書き、受け入れた後は work-item-forms.md の PR 本文の形で、PR を作る(触った file の一覧は差分から作る。AI が書くのは意図だけ)。CI を回し、review は台帳の行「review を頼み、指摘を裁く」「framework の PR を、記録の file を読む関門で review する」に従って頼み、merge は行「PR を merge まで運ぶ」に従う。往復の数え方と止まり方は development-flow.md の「収束しないとき。」が持つ。この手順書が足す狭める条件は 1 つだけ: reviewer-a の `full` の round で残った重大と普通の件数が、前の round より減らない round が 1 回あれば、3 往復を待たずに止めて strategist に戻す。PR review の後で直したら、ポスト planning をやり直す。PR の前後は、公開 repository の安全の手順・merge の条件・reviewer の人数と独立が、push-and-merge.md と development-flow.md の規則で先に効く。この手順書は置き換えない。"
     done_when:
       - artifact: "pr-section:## Procedure"
       - artifact: "by-request:reviewer-a:{PR review の clear な答え}"

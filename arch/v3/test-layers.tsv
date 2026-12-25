@@ -38,7 +38,13 @@ product	kaninabe	no-write	vendored	-	active	the submodule entry itself
 product	docs/book/*	no-write	generated	generate --check	active	handbook generated from the spec
 product	supabase/migrations/*	no-write	generated	generator tests and the checks against a real database	active	SQL is generated from the spec; a hand-written migration is allowed only for an internal table that has no column in the spec
 product	app/src/domain/generated/*	no-write	generated	generator tests, the comparison with the spec and generate --check	active	generated; nobody writes a decision here
-product	app/src/app/_screens/_components/*	no-write	code	rendering tests and browser tests	active	a component under the screens: same as the screens
+product	*.css	no-write	data	-	active	style sheets hold no code
+product	app/src/app/_actions/*	no-write	generated	generator tests and integration tests	active	binding to the fixed wrapper of the runtime; a hand-written one (runner: manual) is allowed but is a no-write file, so its decisions move to the operation layer
+product	app/src/app/_screens/generated/*	no-write	generated	generator tests, rendering tests and browser tests	active	generated screen bodies
+product	app/src/app/_screens/*	no-write	code	rendering tests and browser tests	active	a hand-written container places generated parts; no branch, no computation, no test file
+product	app/src/app/api/*	no-write	code	integration tests	active	route entries declared in the spec; no decision of its own
+product	app/src/composition/*	no-write	code	integration tests	active	builds the dependencies; decisions belong to the runtime, the host and the operations
+product	app/src/proxy.ts	no-write	code	integration tests	active	request entry that delegates
 product	app/src/app/_lib/*.test.*	write	test	-	active	test code beside the small functions
 product	app/src/app/_lib/__tests__/*	write	test	-	active	test code and helpers of the small functions
 product	app/src/app/_components/*.test.*	write	test	-	active	test code beside the components
@@ -48,18 +54,11 @@ product	app/src/app/*/_components/__tests__/*	write	test	-	active	test code and 
 product	app/src/app/_lib/*	write	code	app/src/app/_lib/*.test.*	active	small functions for formatting
 product	app/src/app/_components/*	write	code	app/src/app/_components/*.test.*	active	client components
 product	app/src/app/*/_components/*	write	code	app/src/app/*/_components/*.test.*	active	client components of one route
-product	app/src/app/_actions/*	no-write	generated	generator tests and integration tests	active	binding to the fixed wrapper of the runtime; a hand-written one (runner: manual) is allowed but is a no-write file, so its decisions move to the operation layer
-product	app/src/app/_screens/generated/*	no-write	generated	generator tests, rendering tests and browser tests	active	generated screen bodies
-product	app/src/app/_screens/*	no-write	code	rendering tests and browser tests	active	a hand-written container places generated parts; no branch, no computation, no test file
-product	app/src/app/api/*	no-write	code	integration tests	active	route entries declared in the spec; no decision of its own
-product	app/src/composition/*	no-write	code	integration tests	active	builds the dependencies; decisions belong to the runtime, the host and the operations
-product	app/src/proxy.ts	no-write	code	integration tests	active	request entry that delegates
 product	app/src/app/*	no-write	code	rendering tests and browser tests	active	page.tsx, layout.tsx and the other entries of a route: they call generated or fixed parts and hold no body
 product	*/__tests__/*	write	test	-	active	test code and the data beside it
 product	*.test.ts	write	test	-	active	test code
 product	*.test.tsx	write	test	-	active	test code
 product	app/e2e/*	write	test	-	active	browser tests
-product	*.css	no-write	data	-	active	style sheets hold no code
 product	*.md	no-write	doc	-	active	documents hold no code
 product	*.json	no-write	data	-	active	data
 product	*.tsv	no-write	data	-	active	data

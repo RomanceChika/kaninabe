@@ -88,7 +88,7 @@ UI 側(`app/src/app` の画面と `app/src/components`)の**中の構造**を 1 
 | FE-16 | MUST NOT | `page.tsx` に分岐・権限の判定・状態の判定を置かない。画面の関数にも、先読みの線引きを守らない判定は置かない | screen-test.md, screen-spec-writing.md 先読みの線引き | 検査なし(分岐・判定の置き場) |
 | FE-17 | MUST NOT | 部品に可視性や操作の可否について独自の業務判断を書かない。宣言した `actions` と生成された遷移表の交差を取ること、予約 ID について先読みの 3 条件を満たして生成表のガードを評価することは、独自の判断に当たらない | screen-test.md, screen-spec-writing.md 先読みの線引き | 検査なし(screenTest が比較するのは予約 ID を除く遷移ボタンの集合) |
 | FE-18 | MUST | 外へ送る口は宣言された置き場だけにする | enforcement-matrix.md | matrix:S3(ESLint の `layer/no-external-network`) |
-| FE-24 | MUST | `screen_spec` の `name` をハイフン区切りにしたものを `screen-name` とし、本体は `_screens/{screen-name}.tsx`(FE-2 の例外を除く)、画面テストは `__screens__/{screen-name}.test.tsx` に置く | screen-test.md 配置・命名, ARCH-BE-0001 実装配置 | 検査なし(名前) |
+| FE-24 | MUST | `screen_spec` の `name` をハイフン区切りにしたものを `screen-name` とし、本体は `_screens/{screen-name}.tsx`、画面テストは `__screens__/{screen-name}.test.tsx` に置く | screen-test.md 配置・命名, ARCH-BE-0001 実装配置 | 検査なし(名前) |
 | FE-25 | MUST | 画面をまたぐ部品の形は `app/src/app/_styles/ui.module.css` に置く。画面固有の形はその画面の隣、`src/components` の部品のスタイルはその部品の隣に置く | styling.md | 検査なし(置き場) |
 | FE-26 | MUST | v3.0 で関門のある page の最初の `await` は `gatePage` にする | DECIDED (v3 design, R97), arch/v3/interfaces.md §23 | 検査なし(未実装。設計上は `targets/next` が手書きの page の順を検査) |
 | FE-27 | MUST | v3.0 の画面と部品は手書きにする。page・画面の入口・部品の結線を生成せず、生成する部品の種類を画面仕様に宣言しない | DECIDED (v3 design, R37) | 検査なし(未実装。設計上は `lower/screens` が生成部品の宣言を `unsupported` (`ui_parts`) として報告) |

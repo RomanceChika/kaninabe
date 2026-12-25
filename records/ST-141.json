@@ -113,6 +113,21 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "67af2c534c0e76fa39aad830ae5002e9093ea622"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a0509243cd54d590998fa55321fd42233caa2ea2"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a0509243cd54d590998fa55321fd42233caa2ea2",
+   "config": [
+    "architecture.json"
+   ]
   }
  ]
 }

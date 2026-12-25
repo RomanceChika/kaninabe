@@ -45,6 +45,27 @@
       "verdict": "clear",
       "brief": "ac3d31f2b6f187da97ce4dc32faa131d798767bb80ffc944f2ab8dc3e966e8e0",
       "answer": "https://github.com/RomanceChika/kaninabe/issues/383#issuecomment-8069967131"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 1
+      },
+      "commit": "7c99dd8210ed0997a9cf203265de156e6160c655",
+      "config": [
+        "arch/v3/interfaces.md"
+      ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "fbe3bc6dee4aa64a758518b348cdab7b696be210",
+      "config": [
+        "arch/v3/interfaces.md"
+      ]
     }
   ]
 }

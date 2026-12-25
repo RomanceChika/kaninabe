@@ -203,6 +203,11 @@ describe("design hash of the book: the mark lines are left out", () => {
     ["a mark with a no-break space after the colon", under(book, "## 1. One", "Landed:\u00A0`a`\n\n")],
     ["a mark with a lower case word", under(book, "## 1. One", "landed: `a`\n\n")],
     ["a mark without a space after the colon", under(book, "## 1. One", "Landed:`a`\n\n")],
+    ["a mark with an empty second name", under(book, "## 1. One", `${mark(": `a`, ``")}\n`)],
+    ["a mark with a space in a second name", under(book, "## 1. One", `${mark(": `a`, `b c`")}\n`)],
+    ["a mark with a tab after the colon of the path", under(book, "## 1. One", `${mark(":\t`a`")}\n`)],
+    ["a mark with no space after the colon of the path", under(book, "## 1. One", `${mark(":`a`")}\n`)],
+    ["a mark with a tab after a comma", under(book, "## 1. One", `${mark(": `a`,\t`b`")}\n`)],
   ])("is red on %s, the list unchanged", (_name, text) => {
     expect(onBook(text)).toEqual(STALE);
   });

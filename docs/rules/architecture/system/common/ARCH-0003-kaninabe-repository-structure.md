@@ -49,7 +49,7 @@ decisions: [ADR-0026]
 | `scripts/` | 関門などの script と表 | 許された file だけ | [出典: `tools/outside.table.ts`、`gate-data.json`] [検査: outside-table] [未検査: known-gaps] |
 | `.githooks/` | commit と push の hook | 木全体 | [出典: `tools/README.md`] [検査: outside-table] [未検査: known-gaps] |
 | `bin/` | 製品の根を決める起動用の script | 凍結 | [出典: `interfaces.md` §21.4、`tools/README.md`] [検査: outside-table] [未検査: known-gaps] |
-| `arch/` | 木と interface と関門の入力 | `v3/` | [出典: ARCH-0002] [未検査: known-gaps] |
+| `arch/` | 木と interface と関門の入力と、test を書く層と書かない層の表(`v3/test-layers.tsv`) | `v3/` | [出典: ARCH-0002、[test-layers.md](../../../process/common/standards/test-layers.md)] [未検査: known-gaps] |
 | `docs/` | `rules/` に決まり、`handoffs/` に brief、`intake/` に決まりになる前の元ネタ(規範ではない)、`specs/` に根の `product.md` が宣言するデモの仕様 | `rules/`、`handoffs/`、`intake/`、`known-gaps.md`、`known-gaps/*.md` | [出典: ARCH-0002、`product.md`、NEW DECISION(元ネタを階層の外に置くため。PRIN-0011: 決まりを持つ層の外に、決まりでないものを置く)] [検査: tools/gate/src/__tests__/freeze.test.ts] [検査: tools/shared/src/__tests__/path-class.test.ts] [検査: tests/rule-hierarchy/intake.test.mjs] [未検査: known-gaps] |
 | `plan/` | 日付の表(日付を書いてよい唯一の file)と、stage を終える前に `dev` で成り立つべきことの一覧と、その記録と、stage の予測 | `dates.json`、`stage-exit.json`、`exit-records/<stage>.json`(stage を終えた記録)、`forecasts/<stage>.md`(stage の予測の file) | [出典: ARCH-0002、`tools/shared/src/schemas.ts`、DECIDED (v3 design, Stage 0 の計画の節 5)] [検査: tools/gate/src/stage-exit/__tests__/plan-list.test.ts] [未検査: known-gaps] |
 | `records/` | PR ごとの review の記録 | 当該 PR の記録 | [出典: ARCH-0002、`basis-paths.tsv`] [未検査: known-gaps] |
@@ -67,7 +67,7 @@ decisions: [ADR-0026]
 
 - **MUST** 根に directory を足す PR は、同じ PR で「根の directory」の表に行を足す。 [出典: PRIN-0007、NEW DECISION] [検査: tests/rule-hierarchy/arch-0003.test.mjs]
 - **MUST** 変更する path は、base の `gate-data.json` の `freeze` から生成した許可の一覧で決める。凍結した path の例外は `frozen-security-fix` の判定に従う。 [出典: DECIDED (v3 design, R46)、`tools/gate/src/freeze.ts`] [検査: tools/gate/src/__tests__/freeze.test.ts]
-- **MUST** 新しい実装は v3 の木に置く。製品の切り替えを終えた Stage 7 で `legacy/` と `framework/` を削除する。 [出典: DECIDED (v3 design, R45)、削除の段は NEW DECISION] [未検査: known-gaps]
+- **MUST** 新しい実装は v3 の木に置く。製品が v3 に切り替わり、旧 tree を比較の相手にする検査が 1 つも残っていなくなったあと、ステージ 4「本番で使える」の最後で `legacy/` と `framework/` を削除する。 [出典: DECIDED (v3 design, R45)、削除の段は NEW DECISION] [未検査: known-gaps]
 - **MUST** module の実装は 1 PR で 1 unit を扱う。分けた module では変更する unit まで名指す。 [出典: DECIDED (v3 design, P13)、DECIDED (v3 design, R90)] [未検査: known-gaps]
 - **MUST** 指した場所の外の変更は、PR の種類と、関門がその PR に認めた追加の path に限る。契約を変えるときは `contract` の判定で、持ち主と直接の利用側を review の範囲に入れる。 [出典: DECIDED (v3 design, P13)、DECIDED (v3 design, R122)、`tools/gate/src/judges.ts`・`pr-scope.ts`] [検査: tools/gate/src/__tests__/pr-scope.test.ts] [未検査: known-gaps]
 - **MUST NOT** 同じ語の意味を使い手ごとに決めない。境界を渡る語は `contract` に、compiler の中で共有する診断と生成物の語は `base` に置く。 [出典: DECIDED (v3 design, P9)、`interfaces.md` §1・§2・§4] [未検査: known-gaps]

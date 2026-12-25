@@ -137,7 +137,7 @@ repo/
 - pattern: 読み取りは `src/composition/{aggregate}/queries.ts` の `{camelCase(name)}Query`（配線）と `src/infrastructure/{aggregate}/queries.ts` の `select{PascalCase(name)}`（写像）。いずれも `query_spec` の `name` から導く（ARCH-BE-0016）
 - pattern: 生成物は `src/domain/generated/{entity}.schema.ts` / `{machine}.transitions.ts`（ADR-0004）
 - pattern: 画面まわりの生成物は `src/domain/generated/testids.ts`（testid の骨格）と `src/domain/generated/screens.ts`（画面ごとの部品と遷移の一覧。screenTest が引く）。どちらも正は `screen_spec` である（screen-spec-writing.md）
-- pattern: 画面の本体は `src/app/_screens/{screen-name}.tsx` の「依存を引数で受ける関数」、`page.tsx` は既定の依存を渡すだけ。**注入する依存が無い画面（データもセッションも読まない）は `page.tsx` のままでよい**（分ける理由はテストから差し替えられるようにすることだけで、差し替えるものが無ければ分けない）。画面テストは `src/app/__screens__/{screen-name}.test.tsx`（screen-test.md）
+- pattern: 画面の本体は `src/app/_screens/{screen-name}.tsx` の「依存を引数で受ける関数」、`page.tsx` は既定の依存を渡すだけ。**注入する依存が無い画面（データもセッションも読まない）も、本体は `_screens/` に置く**（`page.tsx` は書かない層で、本体・分岐・計算・test の file を置けない。[test-layers.md](../../../process/common/standards/test-layers.md)）。画面テストは `src/app/__screens__/{screen-name}.test.tsx`（screen-test.md）
 
 ---
 

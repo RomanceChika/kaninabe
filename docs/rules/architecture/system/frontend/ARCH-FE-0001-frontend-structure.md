@@ -18,7 +18,7 @@ UI 側(`app/src/app` の画面と `app/src/components`)の**中の構造**を 1 
 
 - **層は既存の 6 層である。** 層と依存方向の全体は、`app/` 全体の 1 つの依存グラフを扱う [ARCH-BE-0001](../backend/ARCH-BE-0001-app-layer-structure.md) が正である。この文書が持つのは、`src/app` と `src/components` の**内側**の置き場、client 境界、画面仕様からファイルへの対応、v3 での置き場である。
 - **画面は仕様から導く。** 画面の構造と配線は `screen_spec` が正で、実装はその写像である(PRIN-0001)。見た目だけが実装の自由地帯で、色と余白はトークンから引く。
-- **画面の本体は「依存を引数で受ける関数」**で、`page.tsx` は既定の依存を渡す入口である(注入する依存が無い画面は、分けずに本体も `page.tsx` に置いてよい。FE-2)。データは RSC で取り、画面と部品からの書き込みは Server Action だけで行う。
+- **画面の本体は「依存を引数で受ける関数」**で、`page.tsx` は既定の依存を渡す入口である(注入する依存が無い画面も、本体は `_screens/` に置く。FE-2)。データは RSC で取り、画面と部品からの書き込みは Server Action だけで行う。
 - **client 境界は 3 か所にある**(FE-8)。部品の置き場は、部品が何を知っているかで 3 段に決まる(FE-9)。
 - 細かい決まり(名前・どの種類のファイルをどこへ)は [frontend-file-layout.md](../../../process/frontend/system/standards/conventions/frontend-file-layout.md) が持ち、手順は [add-screen.md](../../../process/frontend/system/playbooks/add-screen.md) が持つ。
 
@@ -37,7 +37,7 @@ UI 側(`app/src/app` の画面と `app/src/components`)の**中の構造**を 1 
 
 | 置き場 | 持つもの | 生成 / 手書き |
 |---|---|---|
-| `app/src/app/{route}/page.tsx` | route の入口。既定の依存を渡して画面の関数を呼ぶだけ(分岐を持たない)。注入する依存が無い画面は本体もここに置いてよい | 手書き(`route` の実在は verify:S7 が両方向に見る) |
+| `app/src/app/{route}/page.tsx` | route の入口。既定の依存を渡して画面の関数を呼ぶだけ。書かない層で、分岐・計算・本体・test の file を持たない | 手書き(`route` の実在は verify:S7 が両方向に見る) |
 | `app/src/app/_screens/{screen-name}.tsx` | 画面の本体。依存を引数で受ける async 関数 | 手書き |
 | `app/src/app/_screens/generated/` | 仕様から生成した画面の部品(legacy の生成器の製品だけ。v3.0 では出さない) | 生成 |
 | `app/src/app/{route}/_components/` | 製品の語・route・状態のどれかを手で持ち、その route の画面だけに属する部品(client を含む) | 手書き |
@@ -61,7 +61,7 @@ UI 側(`app/src/app` の画面と `app/src/components`)の**中の構造**を 1 
 
 1. `screen_spec`(`docs/specs/frontend/screens/`)が構造と配線を宣言する。
 2. `generate` が `testids.ts` と `screens.ts`(部品・遷移・操作の一覧)を書く。
-3. `page.tsx` が既定の依存を渡して `_screens/{screen-name}.tsx` の関数を呼ぶ(注入する依存が無い画面は、`page.tsx` の中で完結してよい)。関数は読み取りのクエリ関数(composition)を呼んで要素木を返す。
+3. `page.tsx` が既定の依存を渡して `_screens/{screen-name}.tsx` の関数を呼ぶ(注入する依存が無い画面も同じ)。関数は読み取りのクエリ関数(composition)を呼んで要素木を返す。
 4. 操作は部品(client)が `action-runner` を通して Server Action を呼び、結果の拒否を表示し、成功したあとの遷移と再取得は action-runner.md が決める(宣言した遷移の有無だけでは決まらない)。
 5. screenTest が、宣言(`screens.ts`)と描画結果(`data-testid` と `href`)を突き合わせる。
 
@@ -76,7 +76,7 @@ UI 側(`app/src/app` の画面と `app/src/components`)の**中の構造**を 1 
 | # | 段 | 決まり | 出典 | 検査 |
 |---|---|---|---|---|
 | FE-1 | MUST | 画面の構造と配線(読むもの・起こす操作・遷移・配置・排他・重ね表示)は `screen_spec` に宣言し、実装は宣言から導く。宣言と実装を二重に持たない | PRIN-0001, PRIN-0007, screen-spec-writing.md | verify S 群、screenTest |
-| FE-2 | MUST / MAY | 依存を注入する画面の本体は `_screens/{screen-name}.tsx` の「依存を引数で受ける関数」で、`page.tsx` は既定の依存を渡すだけにする。注入する依存が無い画面は分けず `page.tsx` のままにしてよい(分ける理由は、テストから依存を差し替えることだけ) | ARCH-BE-0001 実装配置, screen-test.md | 一部は検査なし: 関数の形。screenTest は描画結果を見る |
+| FE-2 | MUST | 画面の本体は `_screens/{screen-name}.tsx` の「依存を引数で受ける関数」で、`page.tsx` は既定の依存を渡すだけにする。注入する依存が無い画面も分ける(`page.tsx` は書かない層で、本体を置けない) | ARCH-BE-0001 実装配置, screen-test.md | 一部は検査なし: 関数の形。screenTest は描画結果を見る |
 | FE-3 | MUST | 注入する依存は「読むもの」と「実行者は誰か」だけにする。未セッションの行き先(`requireSession()`)は注入しない | screen-test.md | 検査なし(screenTest が `requires_auth` の宣言との突合で間接に見る) |
 | FE-4 | MUST NOT | `useEffect` の中でデータを取らない | ARCH-BE-0013, enforcement-matrix.md | 一部は検査なし: matrix:S3 の `no-restricted-syntax` が見るのは `fetch` だけ |
 | FE-5 | MUST | 画面と部品からの書き込みは Server Action だけで行い(route-handlers.md が宣言する 6 種類の口 — ジョブ・受信 Webhook・認証の `callback` / `start` / `logout`・外部連携の `endpoints` — は別である。逐次配信の口は応答の形だけの例外で、状態を変える操作を移さない)、`src/app/**` は Server Action を `action-runner` の部品を通してだけ呼ぶ。拒否の表示はその部品の `.error` に置く。生成部品は生成された葉の表に従い、`kind: table` の行の保存拒否は `row_error`、ボタンの拒否は `error` を使う | ARCH-BE-0013, action-runner.md, screen-test.md, route-handlers.md | 一部は検査なし: 拒否の葉の使い分け。直接呼びの禁止は matrix:S4 |
@@ -84,11 +84,11 @@ UI 側(`app/src/app` の画面と `app/src/components`)の**中の構造**を 1 
 | FE-7 | MUST NOT | 生成物(`app/src/domain/generated/`、`generated/` の下)を手で編集しない。色・余白・時間の生値を CSS に書かない。JSX に `style` 属性を書かない | ADR-0006, styling.md | 生成物は `generate:check`、CSS の生値は matrix:G1、JSX の `style` 属性は matrix:G4 |
 | FE-13 | MUST | `src/app/**/page.tsx` と `_screens/{screen-name}.tsx` から他の層への依存は `src/composition`、`src/domain`、`src/components` に限る。`src/operation` と `src/infrastructure` は直接参照しない | ARCH-BE-0001 依存方向 | matrix:B1、matrix:B7 |
 | FE-14 | MUST NOT | `src/components/**` からは FE-6 に挙げたものに加え、`src/app/**` も import しない | ARCH-BE-0001 依存方向 | matrix:B8 |
-| FE-15 | MUST | `page.tsx` には既定の依存を渡して画面の関数を呼ぶところを置く(注入する依存が無いときは FE-2) | ARCH-BE-0001 実装配置, screen-test.md | 検査なし(入口の責務) |
+| FE-15 | MUST | `page.tsx` には既定の依存を渡して画面の関数を呼ぶところを置く(注入する依存が無いときも同じ。FE-2) | ARCH-BE-0001 実装配置, screen-test.md | 検査なし(入口の責務) |
 | FE-16 | MUST NOT | `page.tsx` に分岐・権限の判定・状態の判定を置かない。画面の関数にも、先読みの線引きを守らない判定は置かない | screen-test.md, screen-spec-writing.md 先読みの線引き | 検査なし(分岐・判定の置き場) |
 | FE-17 | MUST NOT | 部品に可視性や操作の可否について独自の業務判断を書かない。宣言した `actions` と生成された遷移表の交差を取ること、予約 ID について先読みの 3 条件を満たして生成表のガードを評価することは、独自の判断に当たらない | screen-test.md, screen-spec-writing.md 先読みの線引き | 検査なし(screenTest が比較するのは予約 ID を除く遷移ボタンの集合) |
 | FE-18 | MUST | 外へ送る口は宣言された置き場だけにする | enforcement-matrix.md | matrix:S3(ESLint の `layer/no-external-network`) |
-| FE-24 | MUST | `screen_spec` の `name` をハイフン区切りにしたものを `screen-name` とし、本体は `_screens/{screen-name}.tsx`(FE-2 の例外を除く)、画面テストは `__screens__/{screen-name}.test.tsx` に置く | screen-test.md 配置・命名, ARCH-BE-0001 実装配置 | 検査なし(名前) |
+| FE-24 | MUST | `screen_spec` の `name` をハイフン区切りにしたものを `screen-name` とし、本体は `_screens/{screen-name}.tsx`、画面テストは `__screens__/{screen-name}.test.tsx` に置く | screen-test.md 配置・命名, ARCH-BE-0001 実装配置 | 検査なし(名前) |
 | FE-25 | MUST | 画面をまたぐ部品の形は `app/src/app/_styles/ui.module.css` に置く。画面固有の形はその画面の隣、`src/components` の部品のスタイルはその部品の隣に置く | styling.md | 検査なし(置き場) |
 | FE-26 | MUST | v3.0 で関門のある page の最初の `await` は `gatePage` にする | DECIDED (v3 design, R97), arch/v3/interfaces.md §23 | 検査なし(未実装。設計上は `targets/next` が手書きの page の順を検査) |
 | FE-27 | MUST | v3.0 の画面と部品は手書きにする。page・画面の入口・部品の結線を生成せず、生成する部品の種類を画面仕様に宣言しない | DECIDED (v3 design, R37) | 検査なし(未実装。設計上は `lower/screens` が生成部品の宣言を `unsupported` (`ui_parts`) として報告) |
@@ -106,7 +106,7 @@ FE-6 は、文書・lint・実物が揃っていない。ARCH-BE-0001 は「型�
 |---|---|---|---|---|---|
 | FE-8 | MUST | `'use client'` を書いてよいのは次の 3 か所だけにする: `src/components/**`、`src/app/**/_components/**`(`src/app/_components` を含む)、生成物の置き場(`src/app/_screens/generated/**`、`src/components/**/generated/**`)。`page.tsx`・`layout.tsx`・`_screens/{screen-name}.tsx`・`_actions`・`_lib` には書かない | PRIN-0003, PRIN-0009 | 画面の本体が client になると、サーバー専用の依存と認可の判定点が client に混ざる。実物の directive はこの 3 か所の内側にある(製品の木の survey。repository の外で、known-gaps に載る) | 検査なし(known-gaps) |
 | FE-9 | MUST | 部品は、使う者の数ではなく、その部品が何を知っているかで置き場を決める。「知っている」とは、製品の語・route・状態を手で書いて持つことで、生成物(`screenRoutes`、`screens.ts` など)を名前で引くだけの部品(navigation.md の `NavLink`、`action-runner/` の部品)は、知っていることに数えない。(1) この製品の語・route・状態を知らず、props と FE-6 が許す依存だけで動く部品は `src/components/`(置き場は部品が知っていることだけで決まり、domain の値を import してよいかという FE-6 の未決には依らない)。(2) 製品の語・route・状態のどれかを手で持ち、その route の画面だけが持つ問い(その route の語と状態)に属する部品は、その route の `_components/`。(3) 製品の語・route・状態のどれかを手で持ち、複数の route の画面が同じ問いをしうる部品は `src/app/_components/`。迷ったら「別の route の画面が、同じ問いを部品にしうるか」で決め、しうるなら (3) か (1)。別の route の画面が同じ問いを持つと分かったとき、または置き場の誤りに気づいたときだけ移し、元の場所には残さない。同じ部品を 2 か所に置かない | PRIN-0007, PRIN-0002 | 同じ概念が 2 か所に生えると、直しが片方にだけ入る。使う者の数で置くと、使い手が 1 人増えるたびに部品が動く。概念で決めれば、置き場は部品の中身から決まる | 検査なし(known-gaps。既存の構造テストは生成部品の二重実装だけ) |
-| FE-10 | MUST | 画面の関数は `render{Pascal(name)}Screen`、その依存の型は `{Pascal(name)}ScreenDeps` と名づける(`name` は `screen_spec` の `name`。FE-2 に従って本体を `page.tsx` に置いた場合は、その default export が画面の関数を兼ね、この名前を持たない) | PRIN-0002, PRIN-0007 | 仕様の名前から機械的に導ければ、名前を選ぶ作業が無くなる。実物の画面の関数はこの名前に従っている(製品の木の survey。repository の外で、known-gaps に載る) | 検査なし(known-gaps) |
+| FE-10 | MUST | 画面の関数は `render{Pascal(name)}Screen`、その依存の型は `{Pascal(name)}ScreenDeps` と名づける(`name` は `screen_spec` の `name`) | PRIN-0002, PRIN-0007 | 仕様の名前から機械的に導ければ、名前を選ぶ作業が無くなる。実物の画面の関数はこの名前に従っている(製品の木の survey。repository の外で、known-gaps に載る) | 検査なし(known-gaps) |
 | FE-11 | MUST | route の folder とファイルは kebab-case(生成器が仕様の id から決める名前、server-actions.md「配置と命名」に従う手書きの Server Action のファイル名、integration.md に従う手書きのセッションハーネスの `{event}.test.ts`、Next.js の規約の名前を除く)、動的セグメントは `[param]`、ルートグループは `(name)`。route にならない private な folder は `_` で始める(`_screens` `_components` `_lib` `_styles` `_actions`)、テストの folder は `__` で始める | PRIN-0002 | Next.js の規約に合わせ、private な folder とルートグループを名前で見分けられるようにする | 一部は検査なし: 名前。verify:S7 は `page.tsx` と `route` の一致を見る |
 | FE-12 | MUST | 部品の単体テストはその部品の隣(`{name}.test.ts` か `{name}.test.tsx`)、screenTest は `src/app/__screens__/`、Server Action 自体のセッション処理などを確かめる通しテストは `src/app/__tests__/` に置き、混ぜない。一般の通しテストは integration.md に従って `src/composition/__tests__/` に置き、FE-12 の対象から外す | PRIN-0003, PRIN-0002 | 走るコマンドが違うテストを同じ folder に置くと、どれが何で走るか分からなくなる | 検査なし(screen-test.md が `__screens__` と `__tests__` の線を文で持つ) |
 | FE-19 | MUST | 画面(`page.tsx` と `_screens/{screen-name}.tsx`)が `src/app` の中で使う部品と小さな関数の置き場は `src/app/**/_components` と `src/app/_lib` にする。`_lib` は整形・エラーの写像など UI 専用の関数に限り、業務判断を置かない | PRIN-0002 | 画面の本体を開いたとき、表示を担う部品と整形などの関数をそれぞれ同じ場所から辿れるようにする | 検査なし(UI 専用の関数と部品の置き場) |

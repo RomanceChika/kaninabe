@@ -1,0 +1,46 @@
+{
+ "record": 1,
+ "id": "BK-5",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "BK-5",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "416ed2931a8b24fa113229ff175ce0d1b4bdb3734ecbe8b1caa96365308d5c09"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "416ed2931a8b24fa113229ff175ce0d1b4bdb3734ecbe8b1caa96365308d5c09",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/384#issuecomment-8071767470"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 9
+   },
+   "commit": "d9d3fe356eed861ff6f2c6169f39187d4a43b16b"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 4
+   },
+   "commit": "8b5246b787c19b700895ac80013af8c6447e7675"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "9ef5095982295300a3aecbc1308a4f477f1235fb"
+  }
+ ]
+}

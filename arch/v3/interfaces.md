@@ -453,9 +453,17 @@ A situation not in this table is a `contract-change`. A row of this table is quo
 
 ---
 
-## 5. `spec`, unit `syntax` and the six layer units — `compiler/spec` (prefix SY)
+## 5. `spec`, unit `syntax`, the layer units `spec/product`, `spec/domain`, `spec/access`, `spec/data`, `spec/ops`, `spec/ui`, and the kind table of unit `model` — `compiler/spec` (prefix SY; unit `model`: SM)
 
 Text of one document → `RawDoc<K>` plus syntax findings. Knows no other document, no entity name, no expression grammar (expressions are strings here), no directory.
+
+The names of this section are exported from eight unit entries, as the unit rules of `module-tree.json` require: `syntax` imports no sibling, each layer unit imports `syntax` only, `model` imports all seven. 5.1 is the entry of `syntax`, 5.2 the entries of the six layer units, 5.3 the part of the entry of `model` that needs every layer (the rest of that entry is section 7). Promises of 5.1 and 5.2 have the prefix SY; promises of 5.3 have the prefix of `model` (SM).
+
+Finding ids owned by this section (all are given by `syntax`): `SYN1` no front matter or unreadable YAML, `SYN2` unknown `doc_type`, `SYN3` unknown key, `SYN4` missing required key, `SYN5` mistyped value, `SYN6` relation violated, `SYN7` key not supported in v3.0.
+
+### 5.1 Unit `syntax` — `compiler/spec/syntax`
+
+Everything here is independent of the 22 schemas: the unit holds the schema language and applies a schema it is handed. It never holds the schema of a kind.
 
 ```ts
 export type KindId = 'product_roots' | 'directory_guide' | 'role_spec' | 'entity_spec' | 'state_spec' | 'access_spec'
@@ -490,17 +498,36 @@ export type Relation<K extends string> =                                        
 
 export interface KindSchema<K extends KindId> { id: K; docType: string; body: Schema<unknown>; standard: string }      // standard: path of the writing standard under docs/rules
 export function defineKind<const K extends KindId, B extends Schema<unknown>>(def: { id: K; docType: string; standard: string; body: B }): KindSchema<K> & { body: B };
-export const KINDS: { [K in KindId]: KindSchema<K> };                              // the one table: parsing, allowed keys and the key reference docs come from it (R11)
-export type RawDoc<K extends KindId> = Infer<(typeof KINDS)[K]['body']>;
 
 export function sniffKind(text: string, file: string): Result<KindId | null>;      // reads doc_type only; null = no front matter
-export function parseDoc<K extends KindId>(kind: K, text: string, file: string): Result<RawDoc<K>>;      // unknown, missing, mistyped or unsupported key = finding SYN1..SYN7
+export function parseWith<B extends Schema<unknown>>(body: B, text: string, file: string): Result<Infer<B>>;      // the front matter of `text` against `body`: the top-level key `doc_type` belongs to no `body` and is skipped; unknown, missing, mistyped or unsupported key = finding SYN1, SYN3..SYN7
 export interface KeyInfo { path: string; type: string; required: boolean; doc: string; when?: string; expr?: ExprPositionName; unsupported?: 'v3.1' }
-export function keysOf(kind: KindId): KeyInfo[];
+export function keysOfSchema(body: Schema<unknown>): KeyInfo[];                    // every key path of `body`, in declaration order
 export function at(node: { $at: string }, key?: string, index?: number): string;   // pointer of a child
 ```
 
-Finding ids owned here: `SYN1` no front matter or unreadable YAML, `SYN2` unknown `doc_type`, `SYN3` unknown key, `SYN4` missing required key, `SYN5` mistyped value, `SYN6` relation violated, `SYN7` key not supported in v3.0.
+### 5.2 The six layer units — `compiler/spec/product`, `domain`, `access`, `data`, `ops`, `ui`
+
+```ts
+// [frame] PRODUCT_KINDS, DOMAIN_KINDS, ACCESS_KINDS, DATA_KINDS, OPS_KINDS, UI_KINDS: one const per layer unit, and the only name of this section that its entry exports.
+//   Rule of construction, the same for all six: an object whose keys are kinds of that layer (`module-tree.json`, `layers`) and whose value at key K is
+//   the result of `defineKind` with `id: K`; the declared type keeps each `body` (it is not widened to `KindSchema<K>`). A key enters with the unit that
+//   lands the schema of that kind; before the first one the const is the empty object, and after the last one the keys are exactly the kinds of the layer.
+//   The member text of a `body` is its schema file (R41); unlike the other frames (K8), it never enters this book.
+```
+
+### 5.3 The kind table — `compiler/spec/model`
+
+Exported from the entry of the unit `model`, together with the names of section 7.
+
+```ts
+export const KINDS: typeof PRODUCT_KINDS & typeof DOMAIN_KINDS & typeof ACCESS_KINDS & typeof DATA_KINDS & typeof OPS_KINDS & typeof UI_KINDS;   // the one table: parsing, allowed keys and the key reference docs come from it (R11)
+export type RawDoc<K extends keyof typeof KINDS> = Infer<(typeof KINDS)[K]['body']>;
+export function parseDoc<K extends keyof typeof KINDS>(kind: K, text: string, file: string): Result<RawDoc<K>>;      // parseWith over the `body` of KINDS[kind]
+export function keysOf(kind: keyof typeof KINDS): KeyInfo[];                       // keysOfSchema over the `body` of KINDS[kind]
+```
+
+chosen: the kind table in the entry of `model`, built over the kind-independent functions of `syntax` (`parseWith`, `keysOfSchema`); rejected: `KINDS` in the entry of `syntax`, because `syntax` may import no layer unit, and `{ [K in KindId]: KindSchema<K> }` as its type, because it widens every `body`, so that `RawDoc<K>` would be `unknown`.
 
 
 ---
@@ -1668,7 +1695,7 @@ export const SAMPLE_GATES: { sample: string; stage: number; expectUnsupported: S
 export const EXPR_BACKENDS: ExprBackend[];                                         // sql (real PostgreSQL), guard-data (runtime.evaluateGuard), smt (real Z3), enumerator, reference
 export interface DifferentialRow { sample: string; cell: string; legacy: Answer | { visible: boolean }; v3: Answer | { visible: boolean }; class: 'intended' | 'legacy_defect'; ref: string }   // ref: ruling or defect id (R34)
 export const DIFFERENTIAL_LEDGER: DifferentialRow[];                               // a behavioural difference between legacy SQL and v3 SQL that is not a row here is red
-export function generateKeyDocs(): { file: string; text: string }[];               // R11: key tables of the *-spec-writing standards from spec/syntax KINDS; a test fails when stale
+export function generateKeyDocs(): { file: string; text: string }[];               // R11: key tables of the *-spec-writing standards from spec/model KINDS; a test fails when stale
 export function runSamplesDb(sample: string): Promise<0 | 1>;                      // R26
 export function writeOracle(root: string): Promise<0 | 1>;                         // R62: `bin oracle` — reference.enumerate over the product's spec, written as OracleData
 // suites: golden (T3), db-security (X1–X5, X7, X8 with oracleFor), db-concurrency (X6, nightly), acceptance (R33, R63: hand-written cases as data files, one per behaviour promise),

@@ -111,3 +111,53 @@ describe("an import of the root name of a module without a root entry", () => {
     expect(judge(a, "compiler/base/src/a.ts", "@kaninabe/runtime").map((f) => f.check)).toEqual(["import-not-in-table"]);
   });
 });
+
+/** The real table with one module given `root: false`, or no `root`. */
+const moduleAs = (module: string, root: "none" | "rootless"): Architecture =>
+  architectureWith(treeRow(module, (m) => ({ ...without(m, "root"), ...(root === "rootless" ? { root: false } : {}) })));
+
+describe("root: false on a module other than contract", () => {
+  const INDEX = "packages/runtime/src/index.ts";
+  const importOfRoot = (a: Architecture): Finding[] =>
+    importFindings("packages/hosts/next/src/a.ts", 'import "@kaninabe/runtime";\n', { architecture: a, table: pathTableOf(a), files: new Set([INDEX]) });
+
+  it("writes no row for its root name", () => {
+    const { aliases, paths } = namesOf(moduleAs("runtime", "rootless"));
+    expect(Object.keys(aliases)).not.toContain("@kaninabe/runtime");
+    expect(Object.keys(paths)).not.toContain("@kaninabe/runtime");
+  });
+
+  it("control: writes the row when the module has its root", () => {
+    const { aliases, paths } = namesOf(moduleAs("runtime", "none"));
+    expect([aliases["@kaninabe/runtime"], paths["@kaninabe/runtime"]]).toEqual([INDEX, [INDEX]]);
+  });
+
+  it("is red on an import of its root name", () => {
+    expect(importOfRoot(moduleAs("runtime", "rootless")).map((f) => f.check)).toEqual(["module-root-not-in-table"]);
+  });
+
+  it("control: the same import is silent when the module has its root", () => {
+    expect(importOfRoot(moduleAs("runtime", "none"))).toEqual([]);
+  });
+});
+
+describe("root: false on a module with units", () => {
+  const unitRows = (a: Architecture): [string[], string[]] => {
+    const { aliases, paths } = namesOf(a);
+    const names = (rows: object): string[] => Object.keys(rows).filter((n) => n.startsWith("@kaninabe/lower/"));
+    return [names(aliases), names(paths)];
+  };
+
+  it("still writes the alias row and the paths row of every unit, and no root row", () => {
+    const a = moduleAs("lower", "rootless");
+    const units = a.tree.modules.find((m) => m.name === "lower")?.units ?? [];
+    expect(units).toContain("schema");
+    const expected = units.map((u) => `@kaninabe/lower/${u}`);
+    expect(unitRows(a)).toEqual([expected, expected]);
+    expect(Object.keys(namesOf(a).aliases)).not.toContain("@kaninabe/lower");
+  });
+
+  it("control: the unit rows are the same as with its root", () => {
+    expect(unitRows(moduleAs("lower", "rootless"))).toEqual(unitRows(moduleAs("lower", "none")));
+  });
+});

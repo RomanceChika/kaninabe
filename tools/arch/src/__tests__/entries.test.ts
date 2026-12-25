@@ -61,10 +61,15 @@ const BAD: [string, unknown, string[]][] = [
   ["a word that starts with -", ["-plan"], []],
   ["a word that ends with -", ["plan-"], []],
   ["a word that is only -", ["-"], []],
+  ["a later word that starts with -", ["actor/-wire"], []],
+  ["a later word that ends with -", ["actor/wire-"], []],
+  ["a later word that is only -", ["actor/-"], []],
+  ["a full-width digit", ["plan２"], []],
   ["a relative step", [".."], []],
   ["a name twice", ["plan", "plan"], []],
   ["the name of a unit of the module", ["plan"], ["plan"]],
-  ["no list", "plan", []],
+  ["a string instead of a list", "plan", []],
+  ["null instead of a list", null, []],
 ];
 const GOOD: [string, unknown, string[]][] = [
   ["no list", undefined, []],

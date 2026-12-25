@@ -352,7 +352,8 @@ export const DEFENSE_FLOOR: {                                                   
   gatePrefix: string;                                                              // regex source: the spelling a `gateExcludedPrefixes` entry must have
 };
 // Every value above is the legacy floor's (legacy browser-defense.ts). The floor's rules that have no value are not fields; `defenseFloorProblems` (section 10) judges them:
-//   one header per name; no line break in a header name or value; one CSP directive per name; no line break, `;` or empty value in a directive; every name in
+//   header names are matched without regard to case; one header per name; no line break in a header name or value; one CSP directive per name;
+//   every directive named in `csp` is in the CSP; a source outside its `allowed` list needs a relaxation; no line break, `;` or empty value in a directive; every name in
 //   `nonceDirectives` is a directive of the CSP; a relaxation has a reason, names a directive the floor marks relaxable, and its source is written in the production CSP;
 //   a development source has a reason, names a directive of the production CSP that the floor does not mark unrelaxable, and is not in that directive's `banned` list.
 
@@ -553,7 +554,7 @@ export type Valuation = (key: string) => Value;
 export function evaluate<R>(expr: Expr<R>, valuation: Valuation): Truth;           // the reference meaning: Kleene three-valued; a null or missing or mistyped value makes a comparison atom unknown; `null` atoms are total
 export function holds<R>(expr: Expr<R>, valuation: Valuation): boolean;            // unknown → false, once, at the top
 export function pathsOf<R>(expr: Expr<R>): TypedPath<R>[];
-export function toGuardData<R>(expr: Expr<R>): GuardData;                          // from @kaninabe/contract/plan. throws unless POSITIONS[expr.position].runtime. Sets `as` on a `compare` or `in` node when a path of the node has `PathType.kind` decimal or a literal of the node is `decimal` (then 'decimal', and every literal of the node becomes decimal text), or when a path has kind datetime. Loses nothing: evaluating the data by the contract rules equals `evaluate`
+export function toGuardData<R>(expr: Expr<R>): GuardData;                          // from @kaninabe/contract/plan. throws unless POSITIONS[expr.position].runtime. Sets `as` on a `compare` or `in` node when a path of the node has `PathType.kind` decimal or a literal of the node is `decimal` (then 'decimal', and every literal of the node becomes decimal text), or when a path has kind datetime (then 'datetime'). Loses nothing: evaluating the data by the contract rules equals `evaluate`
 export function compareDecimal(a: string, b: string): -1 | 0 | 1;                  // exact, scale-aware; the runtime carries the same function and passes the same cases
 
 // ---- the case kit every back end must pass ----

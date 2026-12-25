@@ -110,6 +110,12 @@ describe("one name with two texts in a section, listed by an entry", () => {
     expect(two(BOTH[0] ?? "", both, EMPTY, AS_NUMBER)).toEqual(red(bookOnly(at(3, EXTRA, EXPR), "T")));
   });
 
+  it("is not comparable when one of the listing entries writes a form that cannot be compared", () => {
+    const finding = red(unfit(at(3, EXTRA, EXPR), "T"));
+    expect(two(AS_NUMBER, both, "export class T {}\n", AS_NUMBER)).toEqual(finding);
+    expect(two(AS_NUMBER, both, AS_NUMBER, "export class T {}\n")).toEqual(finding);
+  });
+
   it("stays not comparable for a mark without a list", () => {
     expect(two(BOTH[0] ?? "", [EXTRA], AS_NUMBER, EMPTY)).toEqual(red(unfit(at(3, EXTRA), "T")));
   });
@@ -191,6 +197,12 @@ describe("two paths whose lists have one name", () => {
   it("compares each with its own section", () => {
     expect(paths(SEVERITY, NUMBER)).toEqual(GREEN);
     expect(paths(NUMBER, SEVERITY)).toEqual(red(differs(ONE, "Severity"), differs(at(2, ARTIFACT), "Severity")));
+  });
+
+  it("does not compare with a section of lists the export of an entry that lists the name in another section", () => {
+    const location = "export interface SourceLoc { readonly file: string; readonly line?: number }\n";
+    const book = bookOf(SECTION_1, SECTION_2, block, { 1: [listed(FINDINGS, "Severity"), listed(EXPR, "SourceLoc")], 3: [listed(EXPR, "Severity")] });
+    expect(check({ files: { "book.md": book, [`tree/${FINDINGS}`]: SEVERITY, [`tree/${EXPR}`]: `${location}${NUMBER}`, [`tree/${ARTIFACT}`]: EMPTY } })).toEqual(GREEN);
   });
 });
 

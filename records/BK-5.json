@@ -41,6 +41,24 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "9ef5095982295300a3aecbc1308a4f477f1235fb"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "c61992f5007cbba42bd60905f55dd13d62de0bce"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "c61992f5007cbba42bd60905f55dd13d62de0bce",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

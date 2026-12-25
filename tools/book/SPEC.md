@@ -14,6 +14,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - The contract file of a section is the union of the declarations exported from all the entries that the marks of the section name.
 - Only marked entries are compared. A marked entry is compared in full: every declaration it exports.
 - A relative re-export inside the same module (`export * from`, `export { a } from`) is followed.
+- A name that two or more `export *` of one file bring, and that the file does not export by name itself, is ambiguous. It is not in the comparable form, whether the texts are the same or differ, and the finding names it.
 - They are compared, in declaration form, with all the exported declarations in the `ts` blocks of that section.
 - One name that the `ts` blocks of a section export with two different texts is not in the comparable form; the same text twice (comments aside) counts once.
 - An `export … from` in a `ts` block is not passed over: what it names is in the book.
@@ -54,6 +55,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - A section that declares a type name or a function name owns it. A name that two sections declare has an owner in each.
 - The module of each declaring section may export the name.
 - A module with no section that declares the name, and that exports it, is red.
+- That finding is given only when every section that declares the name has a mark. While one of them has no mark, such an entry is red by the comparison with its section, or by the rule for an entry that no mark names.
 
 ## Red
 
@@ -92,10 +94,12 @@ Each finding is a line `book: <finding>`. `<at>` is `section <n> (<marked entrie
 | verdict, last line of standard output | `book: green` or `book: <count> finding(s)` |
 | arguments that do not fit, standard output | `usage: book <book> <modules> <tree>` |
 | no verdict, standard error | `book: cannot read the book` (or `the module tree`, or the path of an entry file) |
+| two headings with one number, standard error | `book: two sections have the number <n>` |
 
 ## Cannot judge
 
 - The book, the module tree or an entry file is missing, unreadable or malformed (for example a fence left open).
+- Two `## N.` headings of the book have the same number.
 - A line outside fences starts with `Landed:` and does not have the form of a mark, also before the first `## N.` heading.
 - A mark, in its correct form, stands before the first `## N.` heading.
 - A `ts` block of any section does not parse, also of a section without a mark.

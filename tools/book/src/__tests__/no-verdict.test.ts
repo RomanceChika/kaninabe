@@ -42,6 +42,13 @@ describe("no verdict: a file is malformed", () => {
   });
 });
 
+describe("no verdict: two headings of the book have the same number", () => {
+  it("exits 2 and names the number", () => {
+    const report = check({ files: { "book.md": `${bookOf()}\n## 3. section 3 again\n` } });
+    expect(report).toEqual({ code: 2, out: "", err: "book: two sections have the number 3\n" });
+  });
+});
+
 describe("the arguments", () => {
   it("exits 2 with the usage made from the table when they do not fit, and reads nothing", () => {
     let out = "";

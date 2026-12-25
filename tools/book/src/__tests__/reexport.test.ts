@@ -32,6 +32,16 @@ describe("re-exports inside the module are followed", () => {
     expect(through(ALL, { "types.ts": 'export * from "./nope.ts";\n' }).code).toBe(2); // a file further down is missing
   });
 
+  it.each([
+    ["the same text", "export type Severity = 'error' | 'warning';\n"],
+    ["another text", "export type Severity = 'error' | 'info';\n"],
+  ])("is red for a name that two export * bring, with %s, unless the file exports it by name", (_what, more) => {
+    const two = `${ALL}export * from "./more.ts";\n`;
+    const beside = { "types.ts": CODE_1, "more.ts": more };
+    expect(through(two, beside)).toEqual(red(`${ONE}: Severity is not written in a form that can be compared`));
+    expect(through(`export type Severity = 'error' | 'warning';\n${two}`, beside)).toEqual(GREEN);
+  });
+
   it("asks for a name that export { } leaves out", () => {
     expect(through(edit(NAMED, "SourceLoc, Severity", "SourceLoc"), { "types.ts": CODE_1 })).toEqual(red(`${ONE}: Severity is in the book but not exported by the code`));
   });

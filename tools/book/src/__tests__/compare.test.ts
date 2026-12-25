@@ -167,6 +167,13 @@ describe("a function name has its owner too", () => {
   });
 });
 
+describe("the owner of a name is named only when every declaring section has a mark", () => {
+  it("is red by the comparison, not by the owner, for a name that only a section without a mark declares", () => {
+    const report = check({ files: { [`tree/${FINDINGS}`]: `${CODE_1}export type Term = { readonly op: string };\n` } });
+    expect(report).toEqual(red(`${at(1, FINDINGS)}: Term is exported by the code but not by the book`));
+  });
+});
+
 describe("the contract file of a section is the union of its marked entries", () => {
   const BLOCK = "export type A = string;\nexport type B = number;";
   const A = "export type A = string;\n";

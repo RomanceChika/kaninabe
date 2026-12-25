@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 const cli = fileURLToPath(new URL("../cli.ts", import.meta.url));
-const USAGE = "usage: book <book> <modules> <tree>\n";
+const USAGE = "usage: book <book> <modules> <tree> [<base book>]\n";
 
 describe("the command line", () => {
   it("exits 2 with the usage when there are no arguments", () => {

@@ -30,3 +30,9 @@ export const worldOf = (book: BookText, modules: readonly Module[], read: (file:
   );
   return { marks: book.marks, sections, entries };
 };
+
+/** The names of the lists of the marks of `path`; `undefined` when one of its marks has no list, so it covers every name. */
+export const listedNames = (marks: readonly Mark[], path: string): ReadonlySet<string> | undefined => {
+  const lists = marks.filter((m) => m.path === path).map((m) => m.names);
+  return lists.every((names) => names !== undefined) ? new Set(lists.flat()) : undefined;
+};

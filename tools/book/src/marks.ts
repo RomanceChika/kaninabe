@@ -1,10 +1,11 @@
 import { readBook, type Book } from "../../shared/src/book-reader.ts";
 import { Stop } from "./stop.ts";
 
-/** One mark: the number of its section and the path of the entry that it names. */
+/** One mark: the number of its section, the path of the entry that it names, and the names of its list, if it has one. */
 export interface Mark {
   readonly section: number;
   readonly path: string;
+  readonly names?: readonly string[];
 }
 
 export interface SectionText {
@@ -17,7 +18,8 @@ export interface BookText {
   readonly marks: readonly Mark[];
 }
 
-const MARK = /^Landed: `([^`]+)`$/;
+const NAME = "`[A-Za-z_$][A-Za-z0-9_$]*`";
+const MARK = new RegExp(`^Landed: \`([^\`]+)\`(?:: (${NAME}(?:, ${NAME})*))?$`);
 
 /** The lines that are not in a fence, read as the book reader reads fences. */
 const outsideFences = (lines: readonly string[]): string[] => {
@@ -35,9 +37,9 @@ const outsideFences = (lines: readonly string[]): string[] => {
 const landedLines = (lines: readonly string[]): string[] => outsideFences(lines).filter((line) => line.startsWith("Landed:"));
 
 const markOf = (section: number, line: string): Mark => {
-  const path = MARK.exec(line)?.[1];
+  const [, path, list] = MARK.exec(line) ?? [];
   if (path === undefined) throw new Stop(`this line is not a mark: ${line}`);
-  return { section, path };
+  return list === undefined ? { section, path } : { section, path, names: list.split(", ").map((name) => name.slice(1, -1)) };
 };
 
 /** A mark stands inside a section: before the first one, a line is either no mark or a mark in the wrong place. */
@@ -48,12 +50,19 @@ const refuseBeforeSections = (line: string): never => {
 
 const twice = <T>(all: readonly T[]): T | undefined => all.find((one, index) => all.indexOf(one) !== index);
 
-/** A number names one section, and a path has one mark. */
+/** Several marks of one path stand only in different sections, each with a list, and no name is listed twice for it. */
+const refusePath = (path: string, marks: readonly Mark[]): void => {
+  const wholeAmongSeveral = marks.length > 1 && marks.some((m) => m.names === undefined);
+  if (wholeAmongSeveral || twice(marks.map((m) => m.section)) !== undefined) throw new Stop(`${path} is marked twice`);
+  const name = twice(marks.flatMap((m) => m.names ?? []));
+  if (name !== undefined) throw new Stop(`${path} lists ${name} twice`);
+};
+
+/** A number names one section, and the marks of each path can stand together. */
 const refuseTwice = (sections: readonly SectionText[], marks: readonly Mark[]): void => {
   const number = twice(sections.map((s) => s.number));
   if (number !== undefined) throw new Stop(`two sections have the number ${number}`);
-  const path = twice(marks.map((m) => m.path));
-  if (path !== undefined) throw new Stop(`${path} is marked twice`);
+  for (const path of new Set(marks.map((m) => m.path))) refusePath(path, marks.filter((m) => m.path === path));
 };
 
 const readOrStop = (text: string): Book => {

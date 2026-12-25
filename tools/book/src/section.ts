@@ -8,6 +8,8 @@ import { declared, has, isOwned, parse, type Named } from "./source.ts";
 export interface Declared {
   /** The exported declarations in the comparable form (`null`: the book's own form cannot be compared). */
   readonly texts: ReadonlyMap<string, string | null>;
+  /** The same declarations one by one: an entry that lists a name may export any one of its texts. */
+  readonly each: ReadonlyMap<string, readonly (string | null)[]>;
   /** The names of the types and functions, which this section owns. */
   readonly owned: ReadonlySet<string>;
 }
@@ -30,5 +32,9 @@ export const readSection = ({ number, tsBlocks }: SectionText): Declared => {
   const nodes = new Map<string, (ts.Node | undefined)[]>();
   for (const [name, node] of statements.flatMap(exportedBy)) nodes.set(name, [...(nodes.get(name) ?? []), node]);
   const owned = [...nodes].filter(([, list]) => list.some((node) => node !== undefined && isOwned(node))).map(([name]) => name);
-  return { texts: new Map([...nodes].map(([name, list]) => [name, bookForm(list)])), owned: new Set(owned) };
+  return {
+    texts: new Map([...nodes].map(([name, list]) => [name, bookForm(list)])),
+    each: new Map([...nodes].map(([name, list]) => [name, list.map((node) => bookForm([node]))])),
+    owned: new Set(owned),
+  };
 };

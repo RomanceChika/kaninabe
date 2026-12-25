@@ -4,6 +4,13 @@ Status: text after rulings v1 (R1–R29), v2 (R30–R57) and v3 (R58–R102), re
 
 ## 0. How to read this book
 
+**The premise of the framework (everything below follows from it):**
+
+1. The starting point is a spec that a machine can verify. Nothing is built on text of which nobody can tell whether it is right. So a spec is held in a form (YAML) in which contradictions and gaps can be checked by a machine.
+2. Code, SQL and tests are all derived from a spec that has passed verification.
+3. The same spec is also printed in a form a person can read. A person confirms the intent with it. That form may change later.
+4. What is not written is forbidden. What is written is what was loosened on purpose. A key that is left out falls to the strict side (section 5).
+
 **Conventions (they are part of the text):**
 
 - K1 *Readonly.* Every property, array, tuple, map and set in this book is `readonly`. The keyword is omitted here for width; the contract PR adds it mechanically, and the lint rule `arch/ir-plain` fails on a member that is not `readonly`.
@@ -63,6 +70,8 @@ export function inScope(scope: Scope, subject: SubjectRef): boolean;            
 ```
 
 `Result<T>` of this section and `Result<T, E>` of `runtime ./result` (section 22) are two different types: the compiler modules use this one, and `runtime` and the modules that import its results use the one of section 22.
+
+**The wording of a finding.** The standard for the text of a verification error is that an AI reading it can fix the spec in one pass: it says the place, the form that is accepted, and the fix.
 
 Classification inputs (what the pipeline needs to classify, and what it must not find on a `Finding`): `check`, `subject`, `absent`, `severity`. Basis, deferral, accepted / limit / unclassified are computed in `pipeline` (section 20).
 
@@ -542,6 +551,8 @@ export function keysOfSchema(body: Schema<unknown>): KeyInfo[];                 
 export function at(node: { $at: string }, key?: string, index?: number): string;   // pointer of a child
 ```
 
+**A key that may be left out declares what its omission means.** A schema that lets a key be left out says the meaning of the omission as one of two values: `strict` (forbidden, empty, or bounded) or `neutral` (the key touches neither safety, authority nor quantity). There is no value `loose`. A closed list names the keys that touch safety, authority or quantity, and a key of that list declared `neutral` is red. The list starts with the four keys whose omission is an error (`guard` of an event, `when` of a read rule, `max_length` of a text field, `requires_auth` of a `gate`), the keys that already fall to the strict side (`by` of an event, the role rows of `reads`, `paging` of a query, `roles` of a `gate`, `session` of a field), and `creates[].when`, `writes[].when`, `deletes[].when`, which no schema accepts yet: they are listed by name first, so that the PR that adds them cannot declare them `neutral`. Where the list lives, and which member of the schema language carries the declaration, is not fixed in this book yet: the PR that lands the schema language fixes both.
+
 ### 5.2 The six layer units — `compiler/spec/product`, `domain`, `access`, `data`, `ops`, `ui`
 
 ```ts
@@ -577,6 +588,24 @@ chosen: the kind table in the entry of `model`, built over the kind-independent 
 | name | a field named like its entity, a state, a value of an enum or a word of the expression language; a name written twice | the key that holds a name says its kind, so two things of different kinds may share a name |
 
 Text inside `'…'` and a label may hold full-width characters and spaces; a sort key without `asc` or `desc` is ascending.
+
+**A key that is left out falls to the strict side.** The yardstick: a key whose omission would widen *who*, *which rows* or *how much* makes its omission an error, and the spec must write the loosening. Every other key may have a default, and the default is a fixed rule. *Who* is the roles and actors that reach an operation or a row; *which rows* is the rows that can be seen and written; *how much* is the number of rows one call can take and the length of one text value. Whether a value is present (`required`) and the range of a value (`min`, `max`) widen none of the three, so they are on the default side: this is the result of the yardstick, not an exception to it.
+
+| key | when left out | to loosen, write |
+|---|---|---|
+| `guard` of an event | error | `guard: true` (no condition) |
+| `when` of a read rule | error | `when: true` (the role sees every row) |
+| `max_length` of a text field | error | `max_length`, or `unbounded: <reason>` |
+| `requires_auth` of the `gate` of a screen | error: it has no default | `requires_auth: false` is an `unsupported` finding in this version |
+| `required` of a field | default: `null` is allowed | |
+| `min`, `max` of a field | default: the range of the type | |
+| `filters` of a query (`Query.where`; not the `filters` of a read rule) | default: no narrowing. It narrows what is shown; authority is held by the role, `when` and the database | |
+| `unique` of an index | default: the index states no uniqueness. Uniqueness comes from the declaration of an invariant | |
+| `personal` of a field | always left out in this version: writing it is an error (`unsupported`). The unit that handles personal data makes it required | |
+
+`true` here adds no grammar: the only words written without quotes stay the values of an enum and `true` / `false`. The `true` of `guard` and `when` is not an expression: it is accepted only when it is the whole value. The value in `spec/model` is then `null` (`Event.guard` and `ReadRule.when` as declared), and `null` means "written as no condition". An omission is a finding and never reaches `spec/model`. A whole value of `false`, and a quoted `"true"`, are findings. The plan of `guard: true` or `when: true` is the plan of no condition. Only `unbounded` asks for a reason: the reason is not empty, and it is printed neither into SQL nor into a comment of SQL.
+
+`creates[].when`, `writes[].when` and `deletes[].when` are treated like the `when` of a read rule from the moment these keys are accepted (an omission is a finding; with no condition, write `when: true`). The schema of the first skeleton does not have the three keys, so writing one is an error.
 
 ---
 
@@ -1350,7 +1379,7 @@ Fixed properties (promises in the SPEC): every function `set search_path = ''` a
 
 The functions of the framework, made for every product: `app.clock`, `app.refuse_operation(text, text, text)` (no role may call it) and `app.refuse_reader(text)`.
 
-The last migration compares the catalog with the plan and stops on any difference: privileges, signatures and attributes of functions, relations, policies, triggers, constraints. That the columns and functions named by each policy and function are those of the plan is checked over the catalog by a test.
+The last migration compares the catalog with the plan and stops on any difference: privileges, signatures and attributes of functions, relations, policies, triggers, constraints. That the columns and functions named by each policy and function are those of the plan is checked over the catalog by a test. The functions in the exposed schema are the functions of the operations and lists that the spec declares, and no other (a closed list): any other function there makes the comparison with the catalog red.
 
 Limit of the guarantee: where the generator also gets the text of its own check wrong in the same way, only the conformance test of a sample, with expected values written by hand outside the generator, finds it.
 
@@ -1398,7 +1427,7 @@ Findings: `MG1` name shape or missing declared name; `MG2` order or collision wi
 Migration files are `FileArtifact` with role `'migration'`; the key is the declared file name.
 **Names, order and existing objects.** Migration names are declared in the spec; the ones for the product (schemas and the closing privileges) are declared apart from those of each table. Declarations are unique, every dependency is made, and no file depends on a later one. Past files keep their name and SHA-256, a new one comes after the last kept one, and the closing privileges come last. A later file that makes the same object is a finding, and a change of the structure of a table is `unsupported`. Every migration starts with `check_function_bodies = on`, `standard_conforming_strings = on` and an empty `search_path`.
 
-On an existing database: a table, sequence, index or constraint is made with a plain `create`, so a taken name stops the migration. The closing migration drops the policies of the owner by their declared names and makes them again, and a policy that no plan declares stops it. A function and a trigger are `create or replace`. The helper of a role (`is_<role>`, which tells a person one thing about themselves) is in the base schema, not in the exposed one: the policies and the lists ask it, and no caller names it.
+On an existing database: a table, sequence, index or constraint is made with a plain `create`, so a taken name stops the migration. The closing migration drops the policies of the owner by their declared names and makes them again, and a policy that no plan declares stops it. A function and a trigger are `create or replace`. The helper of a role (`is_<role>`, which tells a person one thing about themselves) is in the base schema, not in the exposed one: the policies and the lists ask it, and no caller names it. `execute` on a helper is granted only to the role that the policy using it is addressed to.
 
 A tool that applies migrations runs all files in one transaction; if it commits file by file, no state between two files may leave a function executable by `public`.
 

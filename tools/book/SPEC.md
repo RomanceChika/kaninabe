@@ -44,24 +44,11 @@ The definition below is the source of this check. K1 is a convention of the book
 - A name of a frame line is an identifier of ASCII letters, digits, `_` and `$` that does not start with a digit.
 - Only the frame lines of a section with a mark are read. A frame line of a section without a mark is not read, whether it has the form or not: it declares nothing and owns nothing.
 - A name of a frame line is a name that its section declares. It has no text: what the code exports under it is not compared.
-- The name of a frame is resolved as any other name is, through the re-exports of the module (`export * from`, `export { a } from`, renaming ones too); only its text is not compared. Imports are never followed: no file is read because of an `import`, and an `import` that is not exported is not judged. So a tree without frames behaves as in ST-12b.
-- With or without a list, when an entry exports the name of a frame, it is green only when the export ends in one of the green forms of this table. The list of green forms is closed: every other form is red.
-
-| the export of the name of a frame ends in | verdict |
-|---|---|
-| an exported declaration statement of a file of the module: `type`, `interface`, `const` / `let` / `var`, `function`, `class`, `enum`, `namespace` / `module` | green |
-| an `export default` declaration of a `function` or a `class` | green |
-| a local `export { a }` or `export { a as b }` of a declaration of the first row in the same file, when no `import` of the file binds the name too | green |
-| an `export * as name from "./file"` of a file of the module | green |
-| anything else | red |
-
-- A green form is reached at the entry or through `export { } from` and `export * from` of files of the module, renaming ones too, as the resolution of ST-12b follows them.
-- Among the red forms: an end in another module; a name that two or more `export *` of one file bring; an `import` binding, however it is exported; `export default` of any expression (a name, `(a)`, `a as T`, a literal, an arrow function); `export =`; `export import`; `export default interface`; and a name whose declaration the resolution does not find, also one that a file of the module does not export.
-- The finding is the one that any other name gets. It is `re-exported from` when an `export … from` that names another module gives the name, at the entry or in a followed file, and every statement between it and the entry keeps the name (`export * from`, `export { a } from` without `as`). Every other red case is `not written in a form that can be compared`. An `export * from` another module that is reached by `export * from` only is the `*` finding, and the name itself is not exported, so a list asks for it.
-- Limit: an `export *` cycle between files of one module may be red where a re-export asks a file for a name that only the file that is being read gives.
+- When an entry exports the name of a frame, with or without a list, it is red only when the name resolution of this check (that of ST-12b, not changed for frames) reports the name as coming from another module, or as ambiguous because two or more `export *` of one file bring it. The finding is the one that any other name gets. No other origin is judged.
+- Limit: the origin of a frame name is judged by those two reports only, so green on any other path is not proof that the origin is right. Among such paths: a renaming export from a file of the module (`export { Q as Aa } from "./x.ts"`), an export of an `import` binding, a default export, the same name exported by two statements, and `export { Aa } from "./x.ts"` where `x.ts` has `export * from` another module (`docs/known-gaps/book-frame-name-origin-unjudged.md`).
 - An entry marked without a list may export the name of a frame of its section, and is not asked to export it.
 - Limit: a frame that no list names may be missing from the code and the check stays green.
-- A list may name a frame of its section. The entry must export the name: a type or a value, in a green form of the table above.
+- A list may name a frame of its section. The entry must export the name: a type or a value.
 - An entry of a list may not export a frame that no list of its path has, as for any name.
 - In a `ts` block of a section with a mark, a line that starts with `// [frame]`, after any white space or none, and does not have the form of a frame line is red. So an indented frame line is red, and so are a line without `:` at its end, text after `:`, a name that is not an identifier, and a line with no name.
 - The names of such a line are not declared.

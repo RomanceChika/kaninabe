@@ -1,0 +1,3 @@
+# `book` does not judge every origin of a frame name
+
+A frame is a declaration of which the book fixes the name only. `book` reds an export of a frame name only when its name resolution reports the name as coming from another module, or as ambiguous through two or more `export *`. It judges no other origin, so green there is not proof that the origin is right. Among such paths: a renaming export from a file of the module (`export { Q as Aa } from "./x.ts"`), an export of an `import` binding, a default export, the same name exported by two statements, and `export { Aa } from "./x.ts"` where `x.ts` has `export * from` another module. The limit is stated in `tools/book/SPEC.md`.

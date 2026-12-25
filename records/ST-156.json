@@ -4,5 +4,28 @@
  "kind": "stopper",
  "cast": "default",
  "unit": "ST-156",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "968d2faecb47d34e7c2029b0ca1b6e23d13938db076af4cf575b635e3a7b78fd"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "968d2faecb47d34e7c2029b0ca1b6e23d13938db076af4cf575b635e3a7b78fd",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/372#issuecomment-8063578464"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "98367e412a98432215b9ec5566c0e24090042c36",
+   "config": [
+    "AGENTS.md"
+   ]
+  }
+ ]
 }

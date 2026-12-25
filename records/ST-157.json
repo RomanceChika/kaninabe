@@ -52,6 +52,22 @@
     "docs/rules/process/common/playbooks/pr-to-merge.md",
     "docs/rules/process/common/playbooks/review.md"
    ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "0b33688072995ece62b2b3df60f8eef5a4e107ce32196f1cad151428a362a2bc"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "bc2a38cc6879ef2b3ac586754ddb9badaa8b3635",
+   "config": [
+    "AGENTS.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
   }
  ]
 }

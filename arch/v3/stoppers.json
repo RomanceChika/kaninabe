@@ -230,7 +230,6 @@
 {"name":"conformance key-usage","units":["F-15b"]},
 {"name":"conformance keydocs","units":["A-23a"]},
 {"name":"conformance e2e","units":["CF-2"]},
-{"name":"carry limits","units":["KR-2"]},
 {"name":"select","units":["ST-11"]},
 {"name":"checkMigrations base-side","units":["C-21b"]},
 {"name":"codemods","units":["D-46"]},

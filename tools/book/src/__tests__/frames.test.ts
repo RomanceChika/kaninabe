@@ -90,7 +90,7 @@ describe("a frame name in a section with two marks", () => {
   });
 });
 
-/** `ends`: what the export of `Catalog` ends in, as the table of SPEC has it. */
+/** `ends`: the finding that the export of `Catalog` gets by the table of SPEC; `green` is a form of the closed list. */
 type Ends = "green" | "outside" | "unfit";
 
 describe("a frame name that reaches the entry from another module", () => {
@@ -117,23 +117,45 @@ describe("a frame name that reaches the entry from another module", () => {
     `import * as Ns from "${from}";\nimport Catalog = Ns.Q;\nexport { Catalog };`,
     `import * as Ns from "${from}";\nexport import Catalog = Ns.Q;`,
   ];
-  /** What a file that gives `Catalog` says, and what its export ends in. */
+  /** A file that gives `Catalog` itself: a green row of the table, or a form of another row. */
   const named: readonly (readonly [string, Ends])[] = [
     ...[
+      // an exported declaration statement
       DECLARED,
       "export interface Catalog {}",
       "export const Catalog = 1;",
+      "export let Catalog = 1;",
+      "export var Catalog = 1;",
+      "export const { Catalog } = { Catalog: 1 };",
       "export function Catalog() {}",
       "export class Catalog {}",
       "export enum Catalog {}",
       "export namespace Catalog {}",
+      "export module Catalog {}",
+      // a local export of such a declaration
       "type Catalog = 1;\nexport type { Catalog };",
+      "interface Catalog {}\nexport { Catalog };",
+      "const Catalog = 1;\nexport { Catalog };",
       "const Q = 1;\nexport { Q as Catalog };",
+      "function Q() {}\nexport { Q as Catalog };",
+      "class Q {}\nexport { Q as Catalog };",
+      "enum Q {}\nexport { Q as Catalog };",
+      "namespace Q {}\nexport { Q as Catalog };",
+      // export * as
       'export * as Catalog from "./one.ts";',
     ].map((code) => [code, "green"] as const),
     ...['export { Catalog } from "zod";', 'export { Q as Catalog } from "zod";', 'export * as Catalog from "zod";'].map((code) => [code, "outside"] as const),
     ...["zod", "./y.ts", "./gone.ts"].flatMap(imported).map((code) => [code, "unfit"] as const),
-    [stars, "unfit"],
+    ...[
+      stars,
+      // nothing that the resolution finds
+      "export { Catalog };",
+      'export { Catalog } from "./y.ts";',
+      'export { Catalog as Catalog } from "./y.ts";',
+      'export { Math as Catalog };',
+      // a declaration that an import of the file binds too
+      'import { Catalog } from "zod";\nconst Catalog = 1;\nexport { Catalog };',
+    ].map((code) => [code, "unfit"] as const),
   ];
   /** How the entry takes `Catalog` from `x.ts` while it keeps the name; the first is the file as the entry itself. */
   const keeping = [undefined, 'export * from "./x.ts";\n', 'export { Catalog } from "./x.ts";\n'];
@@ -141,29 +163,38 @@ describe("a frame name that reaches the entry from another module", () => {
   /** A renaming at the entry over what `x.ts` gives as `Q` or as `default`. */
   const renamings: readonly (readonly ["Q" | "default", string, Ends])[] = [
     ["Q", "export type Q = 1;", "green"],
+    ["Q", 'export { Catalog as Q } from "./one.ts";', "green"],
+    ["Q", 'export * as Q from "./one.ts";', "green"],
+    ["default", "export default class {}", "green"],
+    ["default", "export default class Q {}", "green"],
+    ["default", "export default abstract class {}", "green"],
+    ["default", "export default function () {}", "green"],
+    ["default", "export default async function Q() {}", "green"],
+    ["default", "const Q = 1;\nexport { Q as default };", "green"],
     ["Q", 'export { Q } from "zod";', "unfit"],
     ["Q", 'export * from "zod";', "unfit"],
     ["Q", 'export * as Q from "zod";', "unfit"],
-    ["Q", 'export { Catalog as Q } from "./one.ts";', "green"],
     ["Q", 'export * from "./y.ts";\nexport * from "./z.ts";', "unfit"],
     ["Q", 'import { Q } from "zod";\nexport { Q };', "unfit"],
-    ["default", "export default class {}", "green"],
-    ["default", "export default function () {}", "green"],
-    ["default", "export default 1;", "green"],
-    ["default", "const Q = 1;\nexport default Q;", "green"],
-    ["default", 'import { R } from "zod";\nexport default (R);', "green"],
+    ["Q", "export type Other = 1;", "unfit"],
+    ["default", "export default 1;", "unfit"],
+    ["default", "export default () => 1;", "unfit"],
+    ["default", "const Q = 1;\nexport default Q;", "unfit"],
+    ["default", "const Q = 1;\nexport default (Q);", "unfit"],
+    ["default", "const Q = 1;\nexport default Q as number;", "unfit"],
     ["default", 'import Q from "zod";\nexport default Q;', "unfit"],
     ["default", 'import { Q } from "./gone.ts";\nexport default Q;', "unfit"],
     ["default", 'import * as Q from "zod";\nexport default Q;', "unfit"],
-    ["default", 'import Q = require("zod");\nexport default Q;', "unfit"],
-    ["default", 'import type { Q } from "zod";\nexport default Q;', "unfit"],
     ["default", 'import { Q } from "zod";\nexport { Q as default };', "unfit"],
+    ["default", "const Q = 1;\nexport = Q;", "unfit"],
     ["default", 'export { default } from "zod";', "unfit"],
+    // a form that is not in the table is red (control)
+    ["default", "export default interface Q {}", "unfit"],
   ];
 
   describe.each(each)("with %s", (_mark, entry) => {
     it.each(named)("ends as the table says, at the entry and through re-exports that keep the name: %j", (code, ends) => {
-      const files = { ...both, ...beside("x", code) };
+      const files = { ...both, ...beside("x", code), ...beside("y", "export type Q = 1;") };
       for (const taken of keeping) expect(three([FRAME], taken ?? `${code}\n`, [entry], files), taken).toEqual(verdict[ends]);
     });
 
@@ -191,7 +222,6 @@ describe("a frame name that reaches the entry from another module", () => {
   it.each([
     ["the frame is declared beyond the cycle", ["export type B = 1;"], "export type B = 1;\n", 'export * from "./index.ts";\nexport type Catalog = 1;\n'],
     ["the frame is declared at the entry", ["export type B = 1;"], "export type B = 1;\nexport type Catalog = 1;\n", 'export * from "./index.ts";\n'],
-    ["a renaming comes back", ["export type B = 1;"], "export type B = 1;\n", 'export { B as Catalog } from "./index.ts";\n'],
     ["a plain re-export comes back", ["export type B = 1;"], "export type B = 1;\n", 'export { B } from "./index.ts";\nexport type Catalog = 1;\n'],
   ])("is green for an export * cycle in which %s", (_what, lines, code, x) => {
     expect(three([FRAME, ...lines], `export * from "./x.ts";\n${code}`, [EXPR], beside("x", x))).toEqual(GREEN);

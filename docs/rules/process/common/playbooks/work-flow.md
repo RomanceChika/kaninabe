@@ -80,13 +80,7 @@ stop_conditions:
   - "軽い SBI(work-item-forms.md の「軽い SBI」)の条件のどれかが外れた、または PR review で重大が出た(普通の SBI に戻す)。"
 record_in_pr:
   - "## Procedure に、この playbook の名前(work-flow)と、段ごとの結果、plan review と PR review の round の数を書く。"
-note: "検査がまだ無い決まりは、work-item-forms.md の「検証方法」と、known gap(docs/known-gaps/)が持つ。この手順書の決まりは、この note ではなく上の各 key が持つ。"
+note: "この手順の前提(framework の出発点。規範ではなく、手順の向きを示す): (1) 出発点は、検証できる仕様である。正しいか分からない文章の上には、何も積まない。だから仕様は、矛盾や抜けを機械で確かめられる形(YAML)で持つ。YAML は AI が人の指示で書く。(2) code も SQL も test も、検証を通った仕様から導出する。(3) 同じ仕様を、人が読める形でも出す。人はそれで意図を確かめる。形は後から変えてよい。 検査がまだ無い決まりは、work-item-forms.md の「検証方法」と、known gap(docs/known-gaps/)が持つ。この手順書の決まりは、この note ではなく上の各 key が持つ。"
 ---
 
 # PBI から SBI の PR まで進める
-
-この手順の前提(framework の出発点):
-
-1. 出発点は、検証できる仕様である。正しいか分からない文章の上には、何も積まない。だから仕様は、矛盾や抜けを機械で確かめられる形(YAML)で持つ。YAML は AI が人の指示で書く。
-2. code も SQL も test も、検証を通った仕様から導出する。
-3. 同じ仕様を、人が読める形でも出す。人はそれで意図を確かめる。形は後から変えてよい。

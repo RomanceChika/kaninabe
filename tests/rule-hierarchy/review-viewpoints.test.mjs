@@ -79,6 +79,7 @@ test('the security viewpoints standard keeps its sections and the targets moved 
     '](../../backend/system/standards/conventions/server-actions.md)']) {
     assert.ok(section.includes(target), target);
   }
+  assert.ok(section.includes('アクセス規則'));
   assert.equal((body.match(/^\d+\. \*\*/gm) ?? []).length, 11);
   for (const [, path] of body.matchAll(/\]\((\.\.?\/[^)#]+)\)/g)) {
     assert.ok(read(new URL(path, security)).length, path);

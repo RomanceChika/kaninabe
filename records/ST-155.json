@@ -102,6 +102,12 @@
         "process": 1
       },
       "commit": "270dd416a34be2a5a60e685890ada2b54a3458d7"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "0792c03da4ece3cfda1929b195a47c9416f2783b"
     }
   ]
 }

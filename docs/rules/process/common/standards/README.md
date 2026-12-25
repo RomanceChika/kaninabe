@@ -19,7 +19,7 @@ scope に閉じない作業(計画・実装・review・merge)の standard を置
 | [module-structure.md](./module-structure.md) | module と unit の名前、表の行、file の分け方 |
 | [push-and-merge.md](./push-and-merge.md) | commit・push の関門と、PR の review と merge の条件。この repository の作業だけ |
 | [review-viewpoints.md](./review-viewpoints.md) | 変更の種類から、review で照らす規範を引く表 |
-| [security-viewpoints.md](./security-viewpoints.md) | セキュリティの観点の一覧と、権限・SQL・RLS を見るときの指し先。攻撃の回は review.md の段 `attack` |
+| [security-viewpoints.md](./security-viewpoints.md) | セキュリティの観点の一覧と、権限・SQL・RLS を見るときの指し先 |
 | [team-organisation.md](./team-organisation.md) | チーム編成(組織図)。役と責務と受け渡し、独立、並行の上限。model・service の名前は書かない |
 | [test-structure.md](./test-structure.md) | 仕組み自身の test の置き場と、段ごとに確かめること |
 | [test-layers.md](./test-layers.md) | 全 path を「test を書く層」か「書かない層」に割り当てる表と、書かない層に置けないもの |

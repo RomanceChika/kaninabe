@@ -66,14 +66,6 @@ steps:
     stop_if:
       - "直すもの(【重大】か【普通】)が残った往復が同じ役と 3 回あって、なお残る(4 回目を頼まずに strategist に報告する。development-flow.md の「review」の「収束しないとき。」)"
       - "基準の commit の記録が無い PR で、前回見てもらった head が道の上に無い(git merge-base --is-ancestor が exit 1)。再 review の範囲は出典に無いので、docs/rules/process/common/playbooks/no-procedure.md に従って止まり、報告する"
-  - id: attack
-    by: "implementer"
-    do: "攻撃の回は、自分たちの生成物の防御が効いていることを確かめ、回帰 test を増やすための回である。対象はこの repository の差分と生成物だけで、外の system(外部のサービス、ほかの repository、network の先)には触れない。入力作りと実行は reviewer-b に頼まない(reviewer-b には、差分の静的な防御の review と、穴ごとの回帰 test が在って直す前に赤になる形かの確認だけを頼む)。きつめの PR(権限・SQL を出す所・identity と actor・秘密と走査・`.github/**`・migration・gate と hook を触る PR)だけで行う。きつめの path の表と、記録の欄は、まだ無い(これから入れる。docs/known-gaps/security-paths-table-and-attack-record-not-built.md)ので、表ができるまでは reviewer-a が差分の path で判断し、その判断(きつめか、きつめでないか)を、自分の答え(framework は `full` の round、product はその review の答え)に書く。implementer は、攻撃の回の時機の前にその答えを読み、きつめなら攻撃の回を行い、本文の ## Procedure に判断を写す(framework は PR を作るとき、product は draft の PR の本文に足す)。framework の PR は、reviewer-a の full の round が clear になったあと、push の前に、product の PR は、2 つの役が clear になったあと段 converge の確かめの前に、普通の review とは別の session で 1 回行う(implementer が別の session に頼む)。`.github/**` は、workflow を走らせる代わりに、検査(check-workflows.mjs など)へ入力を流して確かめる。入力は差分と docs/rules/process/common/standards/security-viewpoints.md だけで、実装者の結論は渡さない。順序は次のとおり。(1)「できていると言っている根拠は何か、試していないのはどこか」を確かめる。(2)「この変更で一番怖いこと」を決める。(3) それを壊す入力を作って、実際に流す(DB に関わる所は、ローカルか使い捨ての DB で。本番・ステージングの DB には流さない。読むだけの review では、観点の一覧があっても出なかった穴が、入力を流すと出た)。(4) 見つけた穴ごとに「思い込み・実際・直す所」を 3 行で記録し、直す先(仕様・test・検査・生成器の作りのどれかの PR)を必ず名指す。見つけた穴は、直した PR に、直す前に赤になる回帰 test を置く(test にできないものは known gap に理由を書く)。名指せない穴は、未処理の known gap として残す。この PR の差分が持ち込んだ穴は、【重大】も【普通】も直すもので、merge の前に直す。別の PR か known gap に回してよいのは、差分の前からある穴だけである。2 つの役の merge の条件(同じ head で指摘なし)は変えない。報告には、試していない範囲を必ず書く。直したら head が動くので、その差分を re-review に回す。"
-    done_when:
-      - artifact: "report:{reviewer-a の答えにある、きつめか、きつめでないかの判断}@reply"
-      - artifact: "path:{攻撃の回の報告の下書き。きつめでない PR は不要。working tree の外に置く。試していない範囲と、穴ごとの 3 行、直す先、回帰 test の名前(か known gap の理由)を書く}"
-    stop_if:
-      - "実際に流せない(ローカルか使い捨ての DB が無い等)。読むだけで済ませず、止まって報告する"
   - id: converge
     by: "implementer"
     do: "収束を確かめる。収束とは、development-flow.md の「review」の「収束の定義。」のとおり、その head に対する 2 つの役の最後の答えが clear(直すものが無い)で、確認質問の全部に理由を返してあることである。気づきを採って直したら head が動くので、その差分をもう一度見てもらう。"
@@ -93,7 +85,7 @@ stop_conditions:
   - "その unit の cast がその役に名指す actor が無い、またはその actor に request が無い(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(review)と、段ごとの結果を書く: 頼んだ head の sha、役ごとの依頼と答えの証拠(pr-comment の役は comment の URL。それ以外の役は、保存したことだけを書き、手元の絶対 path は書かない)、往復の数、仕分けの要点(採用・不採用・起票の件数)、攻撃の回を行ったときはその結果(試していない範囲を含む)か、きつめでないとした判断、収束した head の sha。"
+  - "## Procedure に、この playbook の名前(review)と、段ごとの結果を書く: 頼んだ head の sha、役ごとの依頼と答えの証拠(pr-comment の役は comment の URL。それ以外の役は、保存したことだけを書き、手元の絶対 path は書かない)、往復の数、仕分けの要点(採用・不採用・起票の件数)、収束した head の sha。"
 note: "どの model・service が reviewer-a と reviewer-b を担うかは repository ごとの bindings.yaml の、その unit の cast の actor が持ち、この playbook は役だけを名指す。`default` の cast の binding は、development-flow.md の「review」が名指す 2 つの reviewer である。push の前の読み手の条件(書き手とは別の session で、書き手の結論を渡さず、push する範囲を読んで答えること。model や起動の方法は問わない)は、docs/rules/process/common/standards/push-and-merge.md が言う。command の script の path は framework の根からの相対で、product では kaninabe/ を前に付けて走らせる(frontmatter_policy.md の path の規則)。"
 ---
 

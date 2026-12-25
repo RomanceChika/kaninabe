@@ -812,11 +812,6 @@
           "stage": 1
         },
         {
-          "row": "C-01",
-          "host": "C-16a",
-          "stage": 1
-        },
-        {
           "row": "ST-13",
           "host": "C-06a",
           "stage": 1
@@ -834,11 +829,6 @@
         {
           "row": "SL-1p-pipeline",
           "host": "E-02",
-          "stage": 1
-        },
-        {
-          "row": "A-10a",
-          "host": "A-11a",
           "stage": 1
         },
         {

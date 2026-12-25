@@ -589,12 +589,12 @@ chosen: the kind table in the entry of `model`, built over the kind-independent 
 
 Text inside `'…'` and a label may hold full-width characters and spaces; a sort key without `asc` or `desc` is ascending.
 
-**A key that is left out falls to the strict side.** The yardstick: a key whose omission would widen *who*, *which rows* or *how much* makes its omission an error, and the spec must write the loosening. Every other key may have a default, and the default is a fixed rule. *Who* is the roles and actors that reach an operation or a row; *which rows* is the rows that can be seen and written; *how much* is the number of rows one call can take and the length of one text value. Whether a value is present (`required`) and the range of a value (`min`, `max`) widen none of the three, so they are on the default side: this is the result of the yardstick, not an exception to it.
+**A key that is left out falls to the strict side.** The yardstick: a key whose omission would widen *who*, *which rows* or *how much* makes its omission an error, and the spec must write the loosening. Every other key may have a default, and the default is a fixed rule. *Who* is the roles and actors that reach an operation or a row; *which rows* is the rows that can be seen and written; *how much* is the number of rows one call can take and the size of one value (for a text, its length). Whether a value is present (`required`) and the range of a value (`min`, `max`) widen none of the three, so they are on the default side: this is the result of the yardstick, not an exception to it.
 
 | key | when left out | to loosen, write |
 |---|---|---|
 | `guard` of an event | error | `guard: true` (no condition) |
-| `when` of a read rule | error | `when: true` (the role sees every row) |
+| `when` of a read rule | error | `when: true` (no condition; `scope` and `filters` still apply) |
 | `max_length` of a text field | error | `max_length`, or `unbounded: <reason>` |
 | `requires_auth` of the `gate` of a screen | error: it has no default | `requires_auth: false` is an `unsupported` finding in this version |
 | `required` of a field | default: `null` is allowed | |
@@ -603,7 +603,7 @@ Text inside `'…'` and a label may hold full-width characters and spaces; a sor
 | `unique` of an index | default: the index states no uniqueness. Uniqueness comes from the declaration of an invariant | |
 | `personal` of a field | always left out in this version: writing it is an error (`unsupported`). The unit that handles personal data makes it required | |
 
-`true` here adds no grammar: the only words written without quotes stay the values of an enum and `true` / `false`. The `true` of `guard` and `when` is not an expression: it is accepted only when it is the whole value. The value in `spec/model` is then `null` (`Event.guard` and `ReadRule.when` as declared), and `null` means "written as no condition". An omission is a finding and never reaches `spec/model`. A whole value of `false`, and a quoted `"true"`, are findings. The plan of `guard: true` or `when: true` is the plan of no condition. Only `unbounded` asks for a reason: the reason is not empty, and it is printed neither into SQL nor into a comment of SQL.
+`true` here adds no grammar: in a value place, the only words written without quotes stay the values of an enum and `true` / `false`. The `true` of `guard` and `when` is not an expression: it is accepted only when it is the whole value. The value in `spec/model` is then `null` (`Event.guard` and `ReadRule.when` as declared), and `null` means "written as no condition". An omission is a finding and never reaches `spec/model`. A whole value of `false`, and a quoted `"true"`, are findings. The plan of `guard: true` or `when: true` is the plan of no condition. Only `unbounded` asks for a reason: the reason is not empty, and it is printed neither into SQL nor into a comment of SQL.
 
 `creates[].when`, `writes[].when` and `deletes[].when` are treated like the `when` of a read rule from the moment these keys are accepted (an omission is a finding; with no condition, write `when: true`). The schema of the first skeleton does not have the three keys, so writing one is an error.
 

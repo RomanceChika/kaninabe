@@ -55,7 +55,7 @@ steps:
         expect: "全部の step が通る"
   - id: post-planning
     by: "reviewer-a"
-    do: "reviewer-a の `full` の round として、PR を作る前に、implementer とは別の session が読む: plan の全部の完了条件に、対応する差分か検査の結果がある / plan に無い変更が無い / PR 本文の下書きが差分と一致し、決定と裁量を写している / base が動いたなら事実を取り直した。差し戻しは planner が受ける。きつめの PR は、push の前に review.md の段 `attack` を行う。"
+    do: "reviewer-a の `full` の round として、PR を作る前に、implementer とは別の session が読む: plan の全部の完了条件に、対応する差分か検査の結果がある / plan に無い変更が無い / PR 本文の下書きが差分と一致し、決定と裁量を写している / base が動いたなら事実を取り直した。差し戻しは planner が受ける。きつめの PR は、implementer が、最初の push の前に review.md の段 `attack` を行う。"
     done_when:
       - artifact: "report:{完了条件ごとの、対応する差分か検査の結果。plan に無い変更の有無。軽い SBI は完了条件ごとの照らし合わせを省き、reviewer-a の `full` の round の答えだけ}@reply"
   - id: pr

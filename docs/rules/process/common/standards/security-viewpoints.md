@@ -57,7 +57,7 @@ ASVS 5.0.0 のレベル 2 との対応を取ると、この一覧に無い観点
 ## 検証方法
 
 - 機械で確かめるもの: この文書の節の構成と相対 link は `node --test tests/rule-hierarchy/*.test.mjs` で確かめる。review-viewpoints.md の行「SQL・権限・RLS」がこの文書を指すことは、`tests/rule-hierarchy/review-viewpoints.test.mjs` で確かめる。
-- 機械で確かめないもの: 観点ごとに入力を作って確かめたか、確かめていない所を書いたかは、review で読む。観点の一覧が実際に穴を出すかを測る検査は、まだ無い(これから入れる)。攻撃の回を行った記録の欄も、まだ無い([known gap](../../../../known-gaps/security-paths-table-and-attack-record-not-built.md))。
+- 機械で確かめないもの: 観点ごとに入力を作って確かめたか、確かめていない所を書いたかは、review で読む。観点の一覧が実際に穴を出すかを測る検査は、まだ無い([known gap](../../../../known-gaps/security-viewpoints-not-measured.md))。攻撃の回を行った記録の欄も、まだ無い([known gap](../../../../known-gaps/security-paths-table-and-attack-record-not-built.md))。
 
 ## 関連ドキュメント
 

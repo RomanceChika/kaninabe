@@ -17,7 +17,7 @@ Status: text after rulings v1 (R1–R29), v2 (R30–R57) and v3 (R58–R102), re
 - K8 *Staged text (R38, R48).* Types of kinds that Stage 1 does not lower are fixed here as a frame (name, owner, place, rule of construction). Their member text enters this book in the contract batch at the start of the stage that lowers them. A frame is marked **[frame]**. The mark is also used for a name whose text never enters this book (the name is fixed, its value is not); the place that uses it says so.
 - K9 *Test layers.* Every path is in a layer where tests are written (coverage 100%; rows marked `migration-pending` are not measured yet) or in a layer where no decision may be placed and no test file is written. The table is `arch/v3/test-layers.tsv`; the definition is `docs/rules/process/common/standards/test-layers.md`.
 
-**Decided once: `FileTree` is synchronous.** The compiler core is pure (P2). A pure function over an `async` reader is not pure in practice: every caller becomes a promise, reads interleave, and a test must fake timing. So the shell (`cli/node`) reads the wanted files once into an immutable snapshot, and everything else reads that value synchronously. The only asynchronous interfaces are the three ports the shell drives: `TreeSource.snapshot`, `SolverPort.solve`, `WritePort.commit` (plus `HistoryPort` for the base revision). They are called by `cli/registry`'s two drivers and by nothing else.
+**Decided once: `FileTree` is synchronous.** The compiler core is pure (principle P2). A pure function over an `async` reader is not pure in practice: every caller becomes a promise, reads interleave, and a test must fake timing. So the shell (`cli/node`) reads the wanted files once into an immutable snapshot, and everything else reads that value synchronously. The only asynchronous interfaces are the three ports the shell drives: `TreeSource.snapshot`, `SolverPort.solve`, `WritePort.commit` (plus `HistoryPort` for the base revision). They are called by `cli/registry`'s two drivers and by nothing else.
 
 ---
 
@@ -42,7 +42,7 @@ export interface Finding {                                                      
   subject: SubjectRef;                   // required. Scope deferral and acceptance matching read it
   reason?: string;                       // one of the check row's declared `reasons`, when the check has several causes
   absent?: true;                         // "the counterpart the spec names does not exist yet" (set only by `missing`)
-  example?: Record<string, string>;      // counterexample, printed as a table
+  example?: Readonly<Record<string, string>>;      // counterexample, printed as a table
 }
 export type FindingInput = Omit<Finding, 'check' | 'severity' | 'absent'>;
 export interface FindingFactory {                                                  // bound to one check id
@@ -61,6 +61,8 @@ export function toCanonicalJson(value: unknown): string;                        
 export type Scope = { all: true } | { all: false; subjects: SubjectRef[] };        // [data]
 export function inScope(scope: Scope, subject: SubjectRef): boolean;               // the one scope function (R10): used for plan restriction (lower units) and for deferring findings (pipeline)
 ```
+
+`Result<T>` of this section and `Result<T, E>` of `runtime ./result` (section 22) are two different types: the compiler modules use this one, and `runtime` and the modules that import its results use the one of section 22.
 
 Classification inputs (what the pipeline needs to classify, and what it must not find on a `Finding`): `check`, `subject`, `absent`, `severity`. Basis, deferral, accepted / limit / unclassified are computed in `pipeline` (section 20).
 
@@ -84,6 +86,7 @@ export interface FileTree {                                                     
   unreadable: { path: RelPath; reason: string }[];                                 // a directory or file the shell could not read: consumers must report it, never treat it as empty
 }
 export function treeOf(files: Readonly<Record<string, string>>): FileTree;         // the in-memory tree for tests and for spec
+export function sha256Of(text: string): string;
 
 // ---- ports the shell implements (async; called only by the drivers of cli/registry) ----
 export interface TreeSource { snapshot(globs: readonly string[]): Promise<FileTree> }
@@ -91,7 +94,7 @@ export interface PlannedWrite { path: RelPath; content: string | null }         
 export type WriteRefusalReason = 'outside_writable_tree' | 'applied_migration' | 'hand_file' | 'symlink' | 'not_generated_header';
 export interface WriteRefusal { path: RelPath; reason: WriteRefusalReason }        // [data]
 export interface WritePort { commit(writes: readonly PlannedWrite[], writableTrees: readonly RelPath[]): Promise<{ written: RelPath[]; refused: WriteRefusal[] }> }
-export interface WorkingMigrations { files: { name: string; generated: boolean; sha256: string }[] }   // [data] the migration directory of the working tree; here (not in emit/migrations) because `pipeline` names it in `Slices` and may not import `emit`; cli/registry maps evidence.RepoFacts.migrations into it
+export interface WorkingMigrations { files: { name: string; generated: boolean; sha256: string; objects: string[] }[] }   // [data] the migration directory of the working tree; here (not in emit/migrations) because `pipeline` names it in `Slices` and may not import `emit`; cli/registry maps evidence.RepoFacts.migrations into it
 export type BaseRevision =                                                         // [data] the migration directory at the merge base (R36, F15)
   | { state: 'available'; ref: string; files: { name: string; sha256: string }[] }
   | { state: 'unavailable'; reason: string };                                      // an error for `check:migrations`, never a skip
@@ -215,13 +218,13 @@ export type EngineReason = (typeof REFUSALS)[RefusalKind]['engineReasons'][numbe
 export function refusalKindOfReason(reason: EngineReason): RefusalKind;
 export function refusalKindOfCode(code: string): RefusalKind | undefined;
 
-/** Stages of a decision. The refusal order of v3.0 is state, role, guard (R35). One table; the engine, the SQL classifier, lower/worlds and the reference interpreter all read it. */
+/** Stages of a decision. The refusal order of v3.0 is role, premise, state, guard (table 4.3). One table; the engine, the SQL classifier, lower/worlds and the reference interpreter all read it. */
 export type Stage = 'premise' | 'state' | 'role' | 'resend' | 'guard' | 'race' | 'post';
 export type OperationShape = 'create' | 'update' | 'delete' | 'transition';
 export const SHAPE_ORDER = {
-  transition: ['premise', 'state', 'role', 'guard', 'race', 'post'],
-  update:     ['premise', 'role', 'guard', 'race', 'post'],
-  delete:     ['premise', 'role', 'guard', 'race', 'post'],
+  transition: ['role', 'premise', 'state', 'guard', 'race', 'post'],
+  update:     ['role', 'premise', 'guard', 'race', 'post'],
+  delete:     ['role', 'premise', 'guard', 'race', 'post'],
   create:     ['role', 'resend', 'guard', 'post'],
 } as const satisfies Record<OperationShape, readonly Stage[]>;
 export const STAGE_KIND = { premise: 'conflict', state: 'conflict', role: 'forbidden', resend: 'conflict', guard: 'guard', race: 'conflict', post: 'conflict' } as const satisfies Record<Stage, RefusalKind>;
@@ -240,12 +243,17 @@ export function triggerRefusalPrefix(trigger: string, invariantId: string): stri
 export function parseEdgeDetail(detail: string): { trigger: string; invariantId: string; count: number } | undefined;
 export const RETRY_HINT = { sqlFormat: 'YYYY-MM-DD"T"HH24:MI:SS"Z"' } as const;
 export function parseRetryHint(hint: string | null | undefined): string | null;
-export const PARAMS = { prefix: 'p_', id: 'p_id', actorId: 'p_actor_id', actorRoles: 'p_actor_roles', expected: 'p_expected', input: 'p_input', onBehalfOf: 'p_on_behalf_of' } as const;
+export interface Refusal { kind: RefusalKind; stage: Stage; word: string | null }
+export function refusalDetail(stage: Stage, word: string | null): string;
+export function readRefusal(sqlstate: string, detail: string | null): Refusal | undefined;
+export const PARAMS = { prefix: 'p_', id: 'p_id', actorId: 'p_actor_id', expected: 'p_expected', input: 'p_input', onBehalfOf: 'p_on_behalf_of' } as const;
 export const SESSION_SETTINGS = { resentId: 'st.resent_id' } as const;
 export const SYSTEM_ROLE = 'system';
 export const FRAMEWORK_TABLE_SURFACE: { jobs: FrameworkTable; domainEvents: FrameworkTable; resendDigests: FrameworkTable };   // values copied from legacy sql/framework-tables.ts at PR entry
-export interface FrameworkTable { table: string; columns: Record<string, string>; insertOrder: string[]; statuses?: string[]; claimFunction?: string }
-export const FORMATS: Record<'url' | 'email' | 'slug', { pattern: string }>;       // one regex text for DDL CHECK, zod and the run-time test
+export interface FrameworkTable { table: string; columns: Readonly<Record<string, FrameworkColumn>>; insertOrder: string[]; statuses?: string[]; claimFunction?: string }
+export type SqlScalarType = 'uuid' | 'text' | 'boolean' | 'integer' | 'bigint' | 'numeric' | 'timestamp with time zone' | 'date' | 'jsonb';
+export interface FrameworkColumn { type: SqlScalarType; nullable: boolean; default: 'sequence' | 'now' | 'uuid' | { literal: string | number } | null }
+export const FORMATS: Readonly<Record<'url' | 'email' | 'slug', { pattern: string }>>;       // one regex text for DDL CHECK, zod and the run-time test
 
 // ---- guard data: the serialized form of a run-time expression ----
 export type GuardValue = string | number | boolean | null;
@@ -275,9 +283,9 @@ export type StepRules =
 // ---- role tables ----
 export interface RowCondition { field: string; values?: string[] }                 // values absent = boolean field must be true
 export interface RoleTables {
-  implications: Record<string, string[]>;                                          // reflexive transitive closure of `implies`
-  gates: Record<string, RowCondition[]>;                                           // ADR-0018: claims of implied roles, AND-ed
-  authenticatedWhen: { actorRow: 'required'; condition: RowCondition | null };     // the default login role requires an actor row (R36, F3)
+  implications: Readonly<Record<string, string[]>>;                                       // reflexive transitive closure of `implies`
+  gates: Readonly<Record<string, RowCondition[]>>;                                        // ADR-0018: claims of implied roles, AND-ed
+  authenticated: { role: string; condition: RowCondition | null } | null;
   claims: { role: string; condition: RowCondition }[];
 }
 
@@ -290,7 +298,7 @@ export type FactSource =
 export interface GuardFact { variable: string; source: FactSource }
 export interface RoleFact { role: string; source: FactSource }
 export interface ClaimFact extends RowCondition { role: string }
-export interface RunRead { entity: string; table: string; idFrom: ReadIdSource; fields: string[] }
+export interface RunRead { entity: string; table: string; idFrom: ReadIdSource; fields: string[]; types: Readonly<Record<string, SqlScalarType>> }
 export interface RunResultPlan { entity: string; idFrom: ResultIdSource; state: string | null }
 export type RunParamSource =                                                       // 13 kinds. Identity never travels as a parameter: the adapter writes it
   | { kind: 'idempotency_key' } | { kind: 'expected_state'; ref: string } | { kind: 'next_state'; state: string }
@@ -301,9 +309,11 @@ export type RunParamSource =                                                    
   | { kind: 'on_behalf_of' };                                                      // the user a system entry acts for; SQL may only record it (R36, F6)
 export interface RunParam { name: string; source: RunParamSource }
 export type RunCall = { kind: 'composite' } | { kind: 'named'; params: RunParam[] } | { kind: 'manual' };
+export interface VisibilityRule { by: string[]; when: GuardData | null }
 export interface RunStep {
   op: string; alias: string; label: string; aggregate: string; repeat: boolean; self: boolean;
   rules: StepRules;
+  visibleTo: VisibilityRule[];
   guardFacts: GuardFact[]; roleFacts: RoleFact[]; claimFacts: ClaimFact[];
   unresolvableRoles: string[]; inputKeys: string[];
 }
@@ -317,13 +327,15 @@ export interface RunPlan {
   result: RunResultPlan;
   attributes: { destructive: boolean; bulk: boolean };
 }
-export interface FunctionSignature { identity: boolean; onBehalfOf: boolean; params: string[] }           // identity: the function declares p_actor_id and p_actor_roles
+export interface FunctionSignature { identity: boolean; onBehalfOf: boolean; params: string[] }           // identity: the function declares p_actor_id
 export interface SystemEntry { id: string; kind: 'scan' | 'job' | 'inbound' | 'sign_in'; operations: string[] }
 export interface ActorPolicy { actorTable: string; keyColumn: string; sessionFields: string[]; erased: { column: string; value: string } | null }
+export interface ListPlan { id: string; rpc: string; forRoles: string[]; cursor: SqlScalarType[] }
 export interface PlanSet {
+  queries: Readonly<Record<string, ListPlan>>;
   version: typeof PLAN_VERSION;
-  operations: Record<string, RunPlan>;
-  functions: Record<string, FunctionSignature>;                                    // every generated and declared hand function the product may call
+  operations: Readonly<Record<string, RunPlan>>;
+  functions: Readonly<Record<string, FunctionSignature>>;                                 // every generated and declared hand function the product may call
   roles: RoleTables;
   mfa: { scope: 'all' } | { scope: 'roles'; roles: string[] } | null;
   systemEntries: SystemEntry[];
@@ -374,20 +386,16 @@ export const TESTDATA_VERSION = 1 as const;
 import type { RefusalKind, Stage } from './plan';                                  // relative import inside the package; the package has no external import
 
 export type Scalar = string | number | boolean | null;
-export interface WorldRow { aggregate: string; table: string; key: string; values: Record<string, Scalar> }          // column name = field name (PS-001)
-export type ActorPosition = 'holder' | 'no_role_same_tenant' | 'no_role_other_tenant' | 'no_row' | 'anonymous'
-  | 'system_null_actor' | 'system_with_user_id' | 'gate_unmet' | 'session_ended';
-export type RoleArrayName = 'resolved' | 'empty' | 'stale' | 'system';
+export interface WorldRow { aggregate: string; table: string; key: string; values: Readonly<Record<string, Scalar>> }          // column name = field name (PS-001)
+export type ActorPosition = 'holder' | 'row_without_claim' | 'no_row' | 'anonymous';
 export interface WorldActor { key: string; position: ActorPosition; role: string | null; row: string | null;        // row = key of the actor's own WorldRow
-  userId: string | null; assurance: 'single' | 'multi'; roleArrays: { name: RoleArrayName; roles: string[] }[] }
-export interface World { id: string; now: string; rows: WorldRow[]; actors: WorldActor[]; fkCycles: string[][] }    // now: ISO 8601 instant; fkCycles: row keys to insert in one statement
+  userId: string | null; assurance: 'single' | 'multi' }
+export interface World { id: string; now: string; rows: WorldRow[]; actors: WorldActor[] }    // now: ISO 8601 instant
 
 export interface OperationRequest {
-  operation: string; actor: string; roleArray: RoleArrayName;
+  operation: string; actor: string;
   target: string | null;                 // row key; null for create
-  input: Record<string, Scalar>; expected: Record<string, string | null>;
-  resend: 'fresh' | 'same_key_same_input' | 'same_key_other_input' | 'same_key_other_actor' | 'recreated';
-  onBehalfOf: string | null;
+  input: Readonly<Record<string, Scalar>>; expected: Readonly<Record<string, string | null>>;
 }
 /** The answer every party gives for one request: reference interpreter, runtime engine, generated SQL, and the plan's own expectation (R32). */
 export type Answer = { outcome: 'permit' } | { outcome: 'refuse'; kind: RefusalKind; stage: Stage; word: string | null };
@@ -423,33 +431,60 @@ export interface TestData {
   grants: GrantExpectation[]; functions: FunctionExpectation[]; locks: LockExpectation[];
   cases: GeneratedCase[];
 }
+
+// ---- what a world must satisfy ----
+export class WorldError extends Error {}
+export type ColumnKind = 'uuid' | 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | 'datetime';
+export interface ColumnShape { kind: ColumnKind; nullable: boolean; values?: string[]; min?: number; max?: number; maxLength?: number }
+type Values = WorldRow['values'];
+export interface UniqueShape { name: string; columns: string[]; where: { source: string; holds: (values: Values) => boolean } | null }
+export interface TableShape { table: string; aggregate: string; columns: [name: string, shape: ColumnShape][]; uniques: UniqueShape[] }
+export interface WorldShape { spec: string; tables: TableShape[]; actorTable: string | null; roles: { id: string; claim: string | null }[] }
+export interface Target { id: string; row: WorldRow | null }
+export function admitWorld(given: World, shape: WorldShape): World;
+export function assertAdmitted(world: World, shape: WorldShape): void;
+export function admitRequest(asked: OperationRequest): OperationRequest;
+export function admitTransition(given: { world: World; shape: WorldShape; table: string; stateColumn: string }, request: OperationRequest): { target: Target; expected: string; actor: WorldActor };
 ```
 chosen: `./plan` and `./test-data` with separate versions, no `UiData`, no mirror of compiler IR (R40); rejected: one `PLAN_VERSION` over five files (area D, R22) and `UiData` (R37).
 chosen: `lower/worlds` builds `TestData` directly; world ids are plain strings (review finding 6); rejected: a compiler-side `Worlds` over `QName`/`Ident` plus a contract mirror (area C + D).
 chosen: explicit cells with `expected: Answer` (this book); rejected: C's `axes + ExpectRule` computed by the runner, because the reference interpreter, the engine and the SQL must be asked the same enumerated request, and a runner that expands axes is a fourth implementation.
-chosen: `RoleTables.authenticatedWhen.actorRow: 'required'` (R36); rejected: D's `authenticatedWhen: RowCondition | null`, which can express "authenticated without a row".
+chosen: `RoleTables.authenticated: { role, condition } | null`, held only by an actor with a row (R36); rejected: D's `authenticatedWhen: RowCondition | null`, which can express "authenticated without a row".
 chosen: the three resend words `resend_input_mismatch`, `resend_expired`, `resend_target_deleted` are kind `guard` (UC412) as legacy raises them (R35: no behaviour change); rejected: the earlier text of this book, which had them as `conflict`.
-chosen: `SHAPE_ORDER` as contract data in the legacy order state, role, guard (R35); rejected: authorization first (R16, withdrawn) and C's order keyed by policy (no `refusal_policy` key exists).
+chosen: `SHAPE_ORDER` as contract data with the role first (table 4.3); rejected: the legacy order state, role, guard, which told a caller without the role the state of the target, and C's order keyed by policy (no `refusal_policy` key exists).
 chosen: `rolesOf` is a `runtime` function over `RoleTables` (section 22); the contract holds only the table type.
 
 ### 4.3 Refusal decision table (R64)
 
-One row per situation. The refusal order stays state, role, guard (R35); the stage sequence of a shape is `SHAPE_ORDER`. `kind`, `code` and `prefix` are the rows of `REFUSALS`; the wire text of a database refusal is `<prefix><operation id>` with the detail word (when one exists) in the SQLSTATE detail. The table adds no behaviour: it lists what `REFUSALS`, `SHAPE_ORDER`, `STAGE_KIND`, `FRAMEWORK_DETAIL_WORDS` and `runtime ./result` already fix, and the differential job (R34) is the proof against legacy. The generated SQL, the runtime engine, `lower/worlds` and the reference interpreter read these tables and no other.
+One row per situation. A request is refused in this order: the shape of the input and the operation, then role, premise, state, guard, race, post. The stage sequence of a shape is `SHAPE_ORDER`. `kind`, `code` and `prefix` are the rows of `REFUSALS`; in a database refusal the SQLSTATE says the kind, the detail is `{"stage":…,"word":…}` and the message is `<prefix><operation id>` and nothing else. The table adds no behaviour: it lists what `REFUSALS`, `SHAPE_ORDER`, `STAGE_KIND`, `FRAMEWORK_DETAIL_WORDS` and `runtime ./result` already fix, and the differential job (R34) is the proof against legacy. The generated SQL, the runtime engine, `lower/worlds` and the reference interpreter read these tables and no other.
 
 | situation | decided at stage | refusal kind | SQLSTATE or code | wire word (prefix; detail word) | `ActionError` the caller sees |
 |---|---|---|---|---|---|
-| missing row (the target does not exist or is not visible to the function) | `premise` | `conflict` | `UC409` | `usecase_conflict:`; no word | `guard_unsatisfied`, `blockedBy: 'state'` |
-| wrong state (no transition from the current state; engine reasons `invalid_from`, `unknown_event`) | `state` | `conflict` | `UC409` | `usecase_conflict:`; no word | `guard_unsatisfied`, `blockedBy: 'state'` |
+| the actor may not see the target: no read rule of a role the actor holds covers it, or a rule with a condition does not hold for it, also when the row does not exist | `role` | `forbidden` | `UC403` | `usecase_forbidden:`; no word | `forbidden` |
+| the target does not exist, asked by an actor who may see the target | `premise` | `conflict` | `UC409` | `usecase_conflict:`; `target_missing` | `guard_unsatisfied`, `blockedBy: 'state'` |
+| wrong state (no transition from the current state; engine reasons `invalid_from`, `unknown_event`) | `state` | `conflict` | `UC409` | `usecase_conflict:`; the engine reason | `guard_unsatisfied`, `blockedBy: 'state'` |
 | missing role (the actor holds no role that may run the operation; engine reason `role_forbidden`) | `role` | `forbidden` | `UC403` | `usecase_forbidden:`; no word | `forbidden` |
 | tenant mismatch (the actor holds the role for another tenant; the role does not resolve on this row) | `role` | `forbidden` | `UC403` | `usecase_forbidden:`; no word; not distinguishable from a missing role on the wire | `forbidden` |
-| guard false (engine reasons `guard_unsatisfied`, `guard_unknown`) | `guard` | `guard` | `UC412` | `usecase_guard:`; no word; retry hint when the guard has a deadline | `guard_unsatisfied`, `blockedBy: 'guard'` |
-| stale version (an expected value in `p_expected` no longer holds) | `premise` when seen before the write; `race` when the write matches zero rows | `conflict` | `UC409` | `usecase_conflict:`; no word | `guard_unsatisfied`, `blockedBy: 'state'` |
+| guard false (engine reasons `guard_unsatisfied`, `guard_unknown`) | `guard` | `guard` | `UC412` | `usecase_guard:`; `guard_unsatisfied` (`guard_unknown` closes to the same word); retry hint when the guard has a deadline | `guard_unsatisfied`, `blockedBy: 'guard'` |
+| stale version (an expected value in `p_expected` no longer holds) | `premise` when seen before the write; `race` when the write matches zero rows | `conflict` | `UC409` | `usecase_conflict:`; `stale` | `guard_unsatisfied`, `blockedBy: 'state'` |
 | duplicate key on create, resend with the same key | `resend` | `conflict` for `resend_already_saved`; `guard` for `resend_input_mismatch`, `resend_expired`, `resend_target_deleted` | `UC409`; `UC412` for the three | prefix of the kind; the detail word | `guard_unsatisfied` |
 | duplicate key, declared uniqueness or exclusion violated | `post` (constraint) | `conflict` | PostgreSQL class 23 (`23505`, `23P01`), mapped through `invariantMessages` | constraint name → invariant id | `invariant_violated` |
 | input invalid | before any database call (`humanAction` step parse; `validate` of the function for a system entry) | none (not a refusal kind) | no SQLSTATE; code `invalid_input` (`CONSTRAINT_VIOLATION` = `check_violation` when only the DDL CHECK catches it) | `invalid_input` | `invalid_input` with `issues` |
-| system failure (transport, timeout, unknown SQLSTATE, serialization failure) | none | none | any other SQLSTATE or transport error; never mapped to a refusal kind | `temporarily_unavailable` | `temporarily_unavailable` with `commit` `not_committed` or `unknown` |
+| system failure (transport, timeout, unknown SQLSTATE, serialization failure) | none | none | any other SQLSTATE or transport error, and a refusal code whose detail cannot be read or whose message names another operation; never mapped to a refusal kind | `temporarily_unavailable` | `temporarily_unavailable` with `commit` `not_committed` or `unknown` |
 
 A situation not in this table is a `contract-change`. A row of this table is quoted in the brief of every unit that implements a decision (R68).
+
+The words a stage may carry. A word of another stage, or a stage whose kind is not the SQLSTATE's, is no refusal. The runtime and the database give the same word for the same event, so the `ActionError` is the same whichever finds it.
+
+| stage | word |
+|---|---|
+| `role` | none |
+| `premise` | `target_missing` or `stale` |
+| `state` | `invalid_from` or `unknown_event` |
+| `guard` | none, `guard_unsatisfied`, a declared detail word, or a framework word that a trigger raises |
+| `resend` | a framework word of the resend (required) |
+| `race` | `stale` |
+| `post` | none, or a declared detail word |
 
 
 ---
@@ -487,7 +522,7 @@ export const s: {
   map<T>(value: Schema<T>, doc?: string): Schema<Record<string, T>>;
   object<F extends Record<string, Schema<unknown> | Optional<unknown>>>(fields: F, relations?: readonly Relation<keyof F & string>[]): Schema<ObjectOf<F>>;
   opt<T>(schema: Schema<T>): Optional<T>;
-  unsupported(doc: string, since: 'v3.1'): Optional<never>;                         // key is known but gets the finding "not supported" (R37, P7)
+  unsupported(doc: string, since: 'v3.1'): Optional<never>;                         // key is known but gets the finding "not supported" (R37, principle P7)
 };
 export interface Optional<T> { __opt?: T }
 export type ObjectOf<F> = { [K in keyof F as F[K] extends Optional<unknown> ? never : K]: Infer<F[K]> }
@@ -510,7 +545,8 @@ export function at(node: { $at: string }, key?: string, index?: number): string;
 ### 5.2 The six layer units — `compiler/spec/product`, `domain`, `access`, `data`, `ops`, `ui`
 
 ```ts
-// [frame] PRODUCT_KINDS, DOMAIN_KINDS, ACCESS_KINDS, DATA_KINDS, OPS_KINDS, UI_KINDS: one const per layer unit, and the only name of this section that its entry exports.
+// [frame] PRODUCT_KINDS, DOMAIN_KINDS, ACCESS_KINDS, DATA_KINDS, OPS_KINDS, UI_KINDS:
+//   one const per layer unit, and the only name of this section that its entry exports.
 //   Rule of construction, the same for all six: an object whose keys are kinds of that layer (`module-tree.json`, `layers`) and whose value at key K is
 //   the result of `defineKind` with `id: K`; the declared type keeps each `body` (it is not widened to `KindSchema<K>`). A key enters with the unit that
 //   lands the schema of that kind; before the first one the const is the empty object, and after the last one the keys are exactly the kinds of the layer.
@@ -531,13 +567,24 @@ export function keysOf(kind: keyof typeof KINDS): KeyInfo[];                    
 chosen: the kind table in the entry of `model`, built over the kind-independent functions of `syntax` (`parseWith`, `keysOfSchema`); rejected: `KINDS` in the entry of `syntax`, because `syntax` may import no layer unit, and `{ [K in KindId]: KindSchema<K> }` as its type, because it widens every `body`, so that `RawDoc<K>` would be `unknown`.
 
 
+**A value reads one way only.** A value of a spec must be readable in one way by how it is written. What can be read in two ways is an error, not a choice; a spelling whose meaning changes with what else is declared is not accepted. `expr` and the resolution of `spec/model` follow this table, and a test holds every "two ways" example of it.
+
+| place of a value | error | the one reading |
+|---|---|---|
+| YAML value | `yes`, `no`, `on`, `off`, `y`, `n`, `True`; `null`, `~`; a number with a leading zero, a base prefix, `+`, `_` or an exponent, or one that JavaScript rounds; an unquoted date or time; tag, anchor, alias, `<<`; a `#` comment after a value on its line; a key that is not a string | `true` / `false`; no value is written as nothing; a number is `-`, digits and a fraction; a comment stands on a line of its own; the key `on` is the string key `on` |
+| text | a form other than NFC; a character that shows nothing | a name is lower-case letters, digits and `_` (a document id may also join parts with one `-` or `_`) |
+| operand of an expression | in a value place (the right side of a comparison, the list of `in`), an unquoted word that is no value of the enum and no `true` / `false`; a number with a leading zero or `+`; `== null`; `actor` without `.id`; `and` mixed with `or` without brackets; `not` not followed by `(`; a field compared with itself | text is `'…'`; a field on the left side, or after `contains`, is `field` or `entity.field`, and in a value place `entity.field`; absence is `is null` |
+| name | a field named like its entity, a state, a value of an enum or a word of the expression language; a name written twice | the key that holds a name says its kind, so two things of different kinds may share a name |
+
+Text inside `'…'` and a label may hold full-width characters and spaces; a sort key without `asc` or `desc` is ascending.
+
 ---
 
 ## 6. `expr` — `compiler/expr` (prefix XP)
 
 ```ts
 export type CompareOp = '==' | '!=' | '<' | '<=' | '>' | '>=';
-export type Literal = { kind: 'number'; value: number } | { kind: 'symbol'; value: string } | { kind: 'decimal'; text: string };   // decimal: digits with a fixed scale, kept as text
+export type Literal = { kind: 'number'; value: number } | { kind: 'symbol'; value: string } | { kind: 'text'; value: string } | { kind: 'decimal'; text: string };   // decimal: digits with a fixed scale, kept as text
 export interface Span { offset: number; length: number }
 /** The one AST. P is what a path position holds: RawPath after parsing, TypedPath<R> after typing, a bind key (string) inside a plan Cond. */
 export type Node<P> =
@@ -553,7 +600,7 @@ export function printExpr(ast: Node<{ segments: readonly string[] }>): string;  
 export function mapPaths<P, Q>(ast: Node<P>, f: (path: P) => Q): Node<Q>;          // the only tree rewriter other modules may use
 ```
 
-**Normal form** (the only form that exists after `parseExpr`): `x not in […]` is `not(in)`; `x is not null` is `not(null)`; `and` / `or` are left-associated binary nodes with precedence `not > and > or`; no parenthesis node exists; a number token without a fraction is `number`, with a fraction is `decimal`; every other bare token is a `symbol`; a bare token is a path only when it contains a dot or is `actor` or `now`.
+**Normal form** (the only form that exists after `parseExpr`): `x not in […]` is `not(in)`; `x is not null` is `not(null)`; `and` / `or` are left-associated binary nodes, and the two are mixed only with brackets; no parenthesis node exists; a number token without a fraction is `number`, with a fraction is `decimal`; the operand before an operator, and the one after `contains`, is always a path, also when it is a bare word; in a value place a bare token is a path only when it contains a dot or is `actor` or `now`, and every other bare word is a `symbol`, which stands only for a value of an enum or for `true` / `false` (section 5). `not` is followed by `(`.
 
 ```ts
 export type ValueKind = 'boolean' | 'integer' | 'decimal' | 'datetime' | 'date' | 'text' | 'enum' | 'ref' | 'ref_set';
@@ -565,7 +612,7 @@ export const POSITIONS: { [K in PositionName]: PositionRule };
 //                 nullTest  actorAttributes  now    runtime
 // guard            false     true            true   true
 // when             false     true            true   true
-// reads_when       false     false           false  false      (RLS predicate: SQL only)
+// reads_when       false     false           false  true
 // binding          false     false           false  true
 // precondition     false     true            true   true
 // query_filter     false     true            true   false      (SQL only)
@@ -587,7 +634,7 @@ export function compareDecimal(a: string, b: string): -1 | 0 | 1;               
 
 // ---- the case kit every back end must pass ----
 export interface SemanticCase { id: string; source: string; position: PositionName;
-  types: Record<string, { kind: ValueKind; values?: string[]; nullable: boolean }>; valuation: Record<string, Value>; expected: Truth }
+  types: Readonly<Record<string, { kind: ValueKind; values?: string[]; nullable: boolean }>>; valuation: Readonly<Record<string, Value>>; expected: Truth }
 export const SEMANTIC_CASES: SemanticCase[];                                       // every cell: node kind × operator × value kind × {value, null, not supplied, wrong type}, plus named counterexamples
 export function seededCases(seed: number, count: number): SemanticCase[];          // deterministic; expected from `evaluate`
 export interface ExprBackend { id: 'sql' | 'guard-data' | 'smt' | 'enumerator' | 'reference'; decide(c: SemanticCase): Promise<Truth> | Truth }
@@ -610,7 +657,11 @@ export type KindGroup = 'actions' | 'queries' | 'data_tables' | 'notifications' 
 export interface Placement { group: KindGroup | 'domain' | 'product'; kinds: KindId[]; shape: 'file' | 'dir'; paths: string[];
   guide: 'none' | 'data' | 'prose'; resolveAfter: (KindGroup | 'domain')[] }
 export const PLACEMENTS: Placement[];                                              // the one table that names "backend/actions"
-export interface ProductDecl { name: string; roots: Record<'specs' | 'generated' | 'migrations' | 'app' | 'tests', string | null>; uses: KindGroup[]; implemented: string[] | null; targets: string[]; $at: string }
+export interface ProductDecl { id: string; name: string | null; roots: Readonly<Record<'specs' | 'generated' | 'migrations' | 'app' | 'tests', string | null>>; uses: KindGroup[]; implemented: string[] | null; targets: string[];
+  summary: string | null; migrations: SystemMigrations | null; $at: string; at: { id: string; implemented: string; uses: string[] } }
+export interface SystemMigrations { opening: MigrationFile; closing: MigrationFile }
+export interface MigrationFile { file: string; origin: Origin }
+export interface TableMigration extends MigrationFile { of: { kind: 'table' } | { kind: 'function'; name: string; shape: 'transition' | 'list' } }
 export function readProduct(text: string): Result<ProductDecl>;
 export function wantedGlobs(product: ProductDecl): string[];                       // what the shell must put in the snapshot for readSpec
 export function readSpec(product: ProductDecl, tree: FileTree): ReadResult;        // parses each file once; no other module parses front matter
@@ -619,14 +670,14 @@ export interface ReadResult {
   spec: Spec | null;                     // for checks. null only when product.md or the domain is unusable (R6)
   complete: CompleteSpec | null;         // non-null exactly when no error finding exists. The only input of lowering and of the reference interpreter (emitters read plans only, sections 19 and 20)
   findings: Finding[];                   // SYN* (owned by section 5), and the resolve findings P0..P16, FR1.. (front-resolve) owned here
-  groups: Record<KindGroup | 'domain', GroupStatus>;
+  groups: Readonly<Record<KindGroup | 'domain', GroupStatus>>;
 }
 export type GroupStatus = { state: 'unselected' } | { state: 'loaded'; documents: number } | Blocked;
 export interface Blocked { state: 'blocked'; reason: 'missing' | 'invalid' | 'depends'; on?: KindGroup | 'domain' }
 export type Slot<T, B = Blocked> = { state: 'unselected' } | { state: 'loaded'; value: T } | B;
 
 export interface Origin { file: string; pointer: string }
-export interface Ref<T> { name: string; target: T; origin: Origin }                // target is never null. Names are resolved once (P3)
+export interface Ref<T> { target: T; origin: Origin }                // target is never null. Names are resolved once (principle P3)
 export type ResolvedPath =
   | { root: 'actor'; field: 'id' | Field } | { root: 'now' }
   | { root: 'row'; hops: Hop[]; field: Field };                                    // hops.length ≤ 2
@@ -636,7 +687,7 @@ export interface Held<T> { value: T; origin: Origin }
 
 export interface Spec<B = Blocked> {
   product: Product;
-  roles: Role[];                         // arrays in document order; no name-keyed map is exposed (P3 stopper)
+  roles: Role[];                         // arrays in document order; no name-keyed map is exposed (principle P3 stopper)
   aggregates: Aggregate[];
   actions: Slot<Action[], B>;            queries: Slot<Query[], B>;
   dataTables: Slot<TableDecl[], B>;      notifications: Slot<NotificationDecl[], B>;
@@ -651,18 +702,18 @@ export interface Spec<B = Blocked> {
 }
 export type CompleteSpec = Spec<never>;
 
-export interface Product { name: string; uses: KindGroup[]; targets: string[]; roots: ProductDecl['roots']; origin: Origin }
-export interface Role { id: string; kind: 'global' | 'contextual' | 'system' | 'anonymous' | 'authenticated_default';
+export interface Product { name: string | null; uses: KindGroup[]; targets: string[]; roots: ProductDecl['roots']; summary: string | null; migrations: SystemMigrations | null; origin: Origin }
+export interface Role { id: string; label: string | null; kind: 'global' | 'contextual' | 'system' | 'anonymous' | 'authenticated_default';
   implies: Ref<Role>[]; claim: { aggregate: Ref<Aggregate>; field: Ref<Field>; values: string[] | null } | null; binding: Held<string> | null; origin: Origin }
-export interface Aggregate { name: string; table: string; entity: Entity; access: Access; machines: Machine[]; invariants: Invariant[];
+export interface Aggregate { name: string; label: string | null; table: string; entity: Entity; access: Access; machines: Machine[]; invariants: Invariant[];
   bindings: { role: Ref<Role>; expr: SpecExpr }[]; isActor: boolean; origin: Origin }
 export interface Entity { name: string; fields: Field[]; context: { field: Ref<Field>; to: string }[]; origin: Origin }      // to: aggregate name (no object cycle)
-export interface Field { name: string; type: FieldType; required: boolean; auto: boolean; session: boolean; personal: boolean; label: string | null;
+export interface Field { name: string; type: FieldType; required: boolean; auto: boolean; session: boolean; personal: boolean | null; label: string | null;
   limits: { maxLength?: number; min?: number; max?: number; format?: 'url' | 'email' | 'slug' | 'markdown' }; onDelete: 'restrict' | 'cascade' | 'set_null' | null; origin: Origin }
 export type FieldType = { kind: 'scalar'; value: ValueKind } | { kind: 'enum'; values: string[] } | { kind: 'state'; machine: string } | { kind: 'ref'; to: string } | { kind: 'ref_set'; to: string };
-export interface State { name: string; origin: Origin }
+export interface State { name: string; label: string | null; origin: Origin }
 export interface Machine { name: string; field: Field; states: State[]; initial: State; final: State[]; events: Event[]; origin: Origin }
-export interface Event { id: string; from: State[]; to: State; by: Ref<Role>[]; guard: SpecExpr | null; otherwiseForbidden: string | null;
+export interface Event { id: string; label: string | null; from: State[]; to: State; by: Ref<Role>[]; guard: SpecExpr | null; otherwiseForbidden: string | null;
   recordsActor: Ref<Field>[]; recordsTime: Ref<Field>[]; clears: Ref<Field>[]; effects: string[]; boundaries: BoundaryRow[]; origin: Origin }
 export interface BoundaryRow { left: string; right: string; before: boolean | 'out_of_range'; at: boolean | 'out_of_range'; after: boolean | 'out_of_range'; note: string }
 export interface AccessRule { id: string; by: Ref<Role>[]; when: SpecExpr | null; fields: Ref<Field>[] | null; effects: string[]; boundaries: BoundaryRow[]; origin: Origin }
@@ -674,12 +725,13 @@ export interface Action { id: string; label: string; aggregate: Ref<Aggregate>; 
   resend: 'own' | 'recorded' | 'conflict' | null; scans: string[]; ux: Acceptance[]; origin: Origin }
 export interface ActionInput { name: string; field: Ref<Field> | null; source: 'user' | 'server' | 'route' | 'expected_state' | 'computed'; required: boolean; origin: Origin }
 export interface Query { id: string; aggregate: Ref<Aggregate>; returns: 'one' | 'many'; for: Ref<Role>[]; via: 'rls' | 'privileged'; params: { name: string; kind: ValueKind }[];
-  where: SpecExpr[]; scopeCondition: SpecExpr | null; columns: Ref<Field>[]; includes: { name: string; hop: Hop; columns: Ref<Field>[] }[]; paging: 'none' | 'cursor'; boundedBy: string | null; origin: Origin }
-export interface TableDecl { aggregate: Ref<Aggregate> | null; table: string; migrations: Record<string, string>; indexes: IndexDecl[]; exclusions: ExclusionDecl[]; triggers: TriggerDecl[]; handWritten: boolean; origin: Origin }
-export interface TestCase { id: string; type: 'unit' | 'integration' | 'e2e'; covers: string[]; specIds: string[]; planned: boolean; owner: SubjectRef; origin: Origin }
+  where: SpecExpr[]; scopeCondition: SpecExpr | null; columns: Ref<Field>[]; includes: { name: string; hop: Hop; columns: Ref<Field>[] }[]; sort: { field: Ref<Field>; direction: 'asc' | 'desc' }[]; paging: 'none' | 'cursor'; boundedBy: string | null; origin: Origin }
+export interface TableDecl { aggregate: Ref<Aggregate> | null; table: string; framework: 'domain_events' | null; migrations: TableMigration[]; indexes: IndexDecl[]; exclusions: ExclusionDecl[]; triggers: TriggerDecl[]; handWritten: boolean; origin: Origin }
+export interface TestCase { id: string; implementation: string; byRole: Ref<Role> | null; type: 'unit' | 'integration' | 'e2e'; covers: string[]; specIds: string[]; planned: boolean; owner: SubjectRef; origin: Origin }
 export interface Acceptance { check: CheckId; subject: SubjectRef; reason: string; origin: Origin }       // the spec's own "accepted with reason" node
-// [frame] IndexDecl, ExclusionDecl, TriggerDecl, NotificationDecl, JobDecl, ConfigDecl, AuthFlowDecl, GuaranteeDecl, ExternalDecl, SurfaceDecl,
-//   ScreenCatalog (screens, chromes, guide data), Usecase, UxPrinciples, DesignTokens. Rule of construction, the same for all:
+export interface IndexDecl { name: string; on: Ref<Field>[]; unique: boolean; where: SpecExpr | null; origin: Origin }
+// [frame] ExclusionDecl, TriggerDecl, NotificationDecl, JobDecl, ConfigDecl, AuthFlowDecl, GuaranteeDecl, ExternalDecl, SurfaceDecl, ScreenCatalog, Usecase, UxPrinciples, DesignTokens:
+//   ScreenCatalog holds screens, chromes, guide data. Rule of construction, the same for all:
 //   every key of the kind's schema appears once; a `s.name` key becomes Ref<…>; a `s.expr` key becomes SpecExpr; lists keep document order; every node ends with `origin`.
 
 // inScope lives in base/findings (section 1), beside Scope and SubjectRef: lower/worlds may not import spec and still restricts by scope
@@ -689,11 +741,13 @@ export function tableNameOf(entityName: string, override: string | undefined): s
 export function subjectOf(node: { origin: Origin }, kind: SubjectKind, id: string): SubjectRef;
 ```
 
+Resolve findings: `P0` a document in a wrong place; `P3` a name that does not resolve; `P4` a value that is wrong; `P5` a legal text that this version does not support; `P6` a second declaration of one name; `P7` something that must be there and is not, or cannot be read.
+
 Slot rules: `unselected` = `uses` does not list the group; `blocked/missing` = listed, no document; `blocked/invalid` = a document of the group has an error finding; `blocked/depends` = a group it resolves into is blocked (no further finding); `loaded` includes an empty catalog. One broken document blocks its own group only, so unrelated checks still run (R6).
 
 chosen: three-state slots and `complete: CompleteSpec | null` (area A, R6); rejected: "spec is null iff a front-end error; no check runs" (area B).
 chosen: `inScope(scope, subject)` (R10); rejected: `inScope(spec, owner)` (area A) and "one inScope in pipeline" (area B).
-chosen: arrays plus `Ref` (review finding 20 on P3, finding 27); rejected: `ReadonlyMap<string, …>` catalogs (area A) because a public name-keyed map invites lookups by name and is not JSON-plain.
+chosen: arrays plus `Ref` (review finding 20 on principle P3, finding 27); rejected: `ReadonlyMap<string, …>` catalogs (area A) because a public name-keyed map invites lookups by name and is not JSON-plain.
 chosen: `FileTree` as the input of `readSpec` (this book); rejected: `SpecTree = ReadonlyMap` (area A): one tree type exists.
 chosen: `Role.kind` includes `'authenticated_default'` and `'anonymous'` as resolved facts (this book, F3); rejected: deriving the default login role from absence of `kind` in each consumer.
 
@@ -747,10 +801,12 @@ export function ident(text: string, at: SourceLoc): Ident | LoweringProblem;    
 export type SchemaSlot = 'base' | 'exposed' | 'platform_auth';                     // the profile maps slots to names
 export type PlatformRoleSlot = 'anonymous' | 'authenticated' | 'privileged' | 'api_connector';
 export interface QName { schema: SchemaSlot; name: Ident }
-export type PgType = 'uuid' | 'text' | 'boolean' | 'integer' | 'bigint' | 'numeric' | 'timestamp with time zone' | 'date' | 'jsonb'
+export type PgType = SqlScalarType
   | { array: PgType } | { rowOf: QName } | { range: 'tstzrange' | 'daterange' };
 export type FunctionKey = string & { __fn: never };                                // 'exposed.create_loan(uuid,jsonb)': QName + canonical argument types
 export function functionKey(name: QName, args: readonly PgType[]): FunctionKey;
+export interface MadeFunction { key: FunctionKey; name: QName; args: PgType[]; executors: PlatformRoleSlot[] }
+export function madeFunction(name: QName, args: readonly PgType[], executors: readonly PlatformRoleSlot[]): MadeFunction;
 
 // id brands: names of spec items. Plans hold these, never Ref<…> (R31)
 export type AggregateName = string & { __agg: never };   export type RoleId = string & { __role: never };
@@ -772,21 +828,28 @@ export type Operand =
   | { k: 'literal'; value: string | number | boolean | null; type: PgType }
   | { k: 'actor_id' } | { k: 'now' };
 export interface Cond { ast: Node<string>;                                         // expr AST whose path positions are keys of `bind`
-  bind: Record<string, Operand>; kinds: Record<string, ValueKind>; source: string } // source: the spec text, for comments and messages only
+  bind: Readonly<Record<string, Operand>>; kinds: Readonly<Record<string, ValueKind>>; source: string } // source: the spec text, for comments and messages only
 export type CondOrConst = { c: 'always' } | { c: 'never' } | { c: 'cond'; cond: Cond };
 
 export interface LoweringProblem {                                                 // [data] what a plan function reports instead of a Finding; always an error
   id: CheckId; message: string; at: SourceLoc; fix: string; subject: SubjectRef;
-  class: 'invalid' | 'unsupported';      // unsupported: the spec is legal but v3.0 does not lower it ("not supported", R37, P7)
+  class: 'invalid' | 'unsupported';      // unsupported: the spec is legal but v3.0 does not lower it ("not supported", R37, principle P7)
   legacy?: string;                       // the legacy check id this problem replaces (R20)
 }
 export interface Lowered<P> { plan: P; problems: LoweringProblem[] }               // the result of every plan function (R12)
+export function fixedIdent(text: string): Ident;
+export function namer(problems: LoweringProblem[]): (text: string, at: SourceLoc) => Ident;
+export function primaryKeyOf({ name }: { name: QName }): string;
+export function recordOf<T>(entries: Iterable<[string, T]>): Readonly<Record<string, T>>;
+export function condOf<R>(expr: Expr<R>, operandOf: (path: TypedPath<R>) => Operand): Cond;
 ```
 
 chosen: these types in `plan` (R5); rejected: `lower/schema/names.ts` (area C).
 chosen: `Cond.ast: Node<string>` over `expr`'s AST type (this book); rejected: `Cond.expr: ExprAst` carrying resolved Spec paths (area C) because resolved paths hold `spec` nodes (R31).
 chosen: no `session` operand (R36); rejected: `{ k: 'session'; field }` (area C).
 chosen: `Lowered<P> = { plan, problems }` (R12); rejected: `{ plan, findings }` (area C).
+
+Findings of the constructors of this module: `PK1` a text cannot be a database name; `PG1` two plans make one function, or one name with two argument lists.
 
 
 ---
@@ -805,17 +868,21 @@ Where each type of this section lives (the text of the types is unchanged):
 
 ```ts
 export interface SqlFragment { sql: string }                                       // platform-supplied expression; every name inside is schema-qualified (target promise)
+export interface ActorIdSource { setting: string; claim: string }
 export type FunctionCreator = { role: string; handling: 'migration' } | { role: string; handling: 'external'; reason: string };
 export interface PlatformProfile {                                                 // [data] no optional bag: every field is required
   id: string;
-  schemas: Record<SchemaSlot, string>;
-  roles: Record<PlatformRoleSlot, string>;
-  actorIdExpr: SqlFragment;              // current actor id inside RLS
-  sessionAliveExpr: SqlFragment;         // true while the login session is alive (restrictive policy)
+  schemas: Readonly<Record<SchemaSlot, string>>;
+  roles: Readonly<Record<PlatformRoleSlot, string>>;
+  objectOwner: string;
+  roleMembers: { member: string; of: string; reason: string }[];
+  privilegedBypassesRowSecurity: boolean;
+  actorId: ActorIdSource;
+  sessionAliveExpr: SqlFragment | null;  // true while the login session is alive (restrictive policy)
   sessionClaimsPath: string[];
   exposure: { kind: 'sql-is-api'; schemasSetting: string; reloadStatements: string[]; otherApiExtensions: string[] } | { kind: 'unsupported'; reason: string };
   functionCreators: FunctionCreator[];
-  privilegedGrants: ['select', 'insert', 'update', 'delete'];                      // the whole set; TRUNCATE, REFERENCES, TRIGGER, MAINTAIN are revoked (R36, F16)
+  privilegedGrants: ['select'];                                                    // the whole set; TRUNCATE, REFERENCES, TRIGGER, MAINTAIN are revoked (R36, F16)
   sessionToken: { format: string; issuer: string; algorithm: string; scope: string } | null;
   testBootstrap: SqlFragment;            // roles and auth stand-ins for a stock PostgreSQL (testkit DisposableDb); includes a session_alive stand-in read from a request setting
 }
@@ -896,12 +963,12 @@ export interface TablePlan {
   provenance: SourceLoc[];
 }
 export interface ColumnPlan { name: Ident; field: string | null; type: PgType; nullable: boolean; default: DefaultPlan | null;
-  suppliedBy: 'input' | 'db' | 'system' | 'copy' | 'derive'; personal: boolean; hiddenBy: RuleId[]; comment: string | null }
+  suppliedBy: 'input' | 'db' | 'system' | 'copy' | 'derive'; personal: boolean | null; hiddenBy: RuleId[]; comment: string | null }
 export type DefaultPlan = { d: 'literal'; value: string | number | boolean } | { d: 'now' } | { d: 'gen_uuid' } | { d: 'initial_state'; value: string } | { d: 'nextval'; sequence: QName };
 export type FormatId = 'url' | 'email' | 'slug';                                   // regex text lives once, in contract FORMATS
 export type ConstraintPlan = { name: Ident; invariant: InvariantId | null } & (     // one vocabulary: CHECK (emit/sql) and zod (emit/ts). TS may be stricter, never looser
   | { c: 'max_length'; column: Ident; max: number } | { c: 'range'; column: Ident; min: number | null; max: number | null }
-  | { c: 'enum'; column: Ident; values: string[] } | { c: 'pattern'; column: Ident; format: FormatId } | { c: 'row'; cond: Cond });
+  | { c: 'enum'; column: Ident; values: string[] } | { c: 'calendar'; column: Ident; type: 'date' | 'timestamp with time zone' } | { c: 'finite'; column: Ident } | { c: 'pattern'; column: Ident; format: FormatId } | { c: 'row'; cond: Cond });
 export type IndexReason = 'declared' | 'uniqueness' | 'foreign_key' | 'query' | 'dedupe';
 export interface IndexPlan { name: Ident; columns: Ident[]; unique: boolean; where: Cond | null; reason: IndexReason[] }
 export interface ForeignKeyPlan { name: Ident; column: Ident; references: QName; onDelete: 'restrict' | 'cascade' | 'set_null' | 'set_default' | 'no_action';
@@ -909,7 +976,7 @@ export interface ForeignKeyPlan { name: Ident; column: Ident; references: QName;
 export interface ExclusionPlan { name: Ident; keys: Ident[]; range: [Ident, Ident]; where: Cond | null; invariant: InvariantId | null }     // half-open, gist
 export interface SequencePlan { name: QName; ownedBy: { table: QName; column: Ident } | null; start: number | null }
 export interface TriggerLock { table: QName; via: Ident; mode: 'share' | 'update' }
-export type TriggerPlan = { name: Ident; fn: QName; table: QName; timing: 'before' | 'after' | 'constraint_deferred';
+export type TriggerPlan = { name: Ident; fn: MadeFunction; table: QName; timing: 'before' | 'after' | 'constraint_deferred';
     events: ('insert' | 'update' | 'delete' | 'truncate')[]; ofColumns: Ident[]; when: Cond | null; invariant: InvariantId | null;
     locks: TriggerLock[]; alsoWrites: { table: QName; write: 'update' | 'delete' | 'scrub'; rows: RowSelector }[] } & (
   | { family: 'check'; cond: Cond }
@@ -923,9 +990,12 @@ export type TriggerPlan = { name: Ident; fn: QName; table: QName; timing: 'befor
 export type RowSelector = { by: 'id'; value: Operand } | { by: 'fk'; column: Ident; pointsAt: Operand } | { by: 'path'; steps: ReachStep[]; pointsAt: Operand };
 export interface ApiViewPlan { name: QName; over: QName; columns: { name: Ident; mask: CondOrConst }[]; securityInvoker: true;
   maskPredicates: { fn: QName; security: 'invoker' }[] }                           // mask predicates are never definer (F20)
-export interface MigrationNameTable { byGroup: Record<string, string> }            // key: `${objectKind}:${group}` → declared file name
+export interface MigrationName { key: string; file: string; explicit: boolean; at: SourceLoc }
+export interface MigrationNameTable { names: MigrationName[] }            // key: `${objectKind}:${group}` → declared file name
 ```
 `alsoWrites[].rows` (new against area C) gives `lower/locks` the rows a trigger writes, not only the tables (review finding 22).
+
+Finding `PS1`: one name is given to two things of a schema (tables, views, sequences, indexes, constraints; triggers per table).
 
 
 ## 13. `lower/access` — `compiler/lower/access` (prefix PA). Layer: access. Security core. Its plan types live in `plan`
@@ -936,14 +1006,16 @@ export function planAccess(spec: CompleteSpec, profile: PlatformProfile): Lowere
 export function restrict(plan: AccessPlan, scope: Scope): AccessPlan;              // identity for roles, grants and policies (access is never partially installed); kept so that every slice-producing unit has the same shape (SliceRow.restrict)
 export function empty(): AccessPlan;
 export function splitActorTerms(cond: Cond): { actor: Cond | null; rest: Cond | null };   // conjuncts whose every path binds to the actor row | the others. Used by tenancy checks (V20, V26) only
+type Name = ReturnType<typeof namer>;
+export function operandOf(path: ResolvedPath, name: Name, at: SourceLoc): Operand;
 
 // ---- the types below live in module `plan`; the functions above live in this lower unit ----
-export interface AccessPlan { roles: RolePlan[]; closure: Record<RoleId, RoleId[]>;        // reflexive transitive `implies`
-  callerTrusted: RoleId[];                 // plain roles (no kind, claim or binding); listed in verify output; the list may only shrink
-  tables: TableAccess[]; grants: GrantsPlan; roleTables: RoleTables }             // roleTables: the contract value the runtime reads (R13)
+export interface AccessPlan { roles: RolePlan[]; closure: Readonly<Record<RoleId, RoleId[]>>;        // reflexive transitive `implies`
+  helpers: HelperPlan[];
+  tables: TableAccess[]; grants: AccessGrants; roleTables: RoleTables }             // roleTables: the contract value the runtime reads (R13)
 export interface RolePlan { id: RoleId; ground: RoleGround; gates: ClaimGround[] }
 export type RoleGround =
-  | { g: 'session'; kind: 'anonymous' | 'system' | 'plain' }                       // system under 'rpc' also requires a null actor id
+  | { g: 'session'; kind: 'anonymous' | 'system' }                       // system under 'rpc' also requires a null actor id
   | { g: 'actor_row'; actorTable: QName; claim: ClaimGround | null }               // the default login role: the actor's row must exist (R36, F3)
   | ClaimGround
   | { g: 'binding'; table: QName; column: Ident; hops: ReachStep[] };              // row column == actor id, 0..2 hops from the target
@@ -954,18 +1026,34 @@ export interface LoweredRule { id: RuleId; index: number;                       
 export interface TableAccess { table: QName; aggregate: AggregateName;
   creates: LoweredRule[]; writes: LoweredRule[]; deletes: LoweredRule[];
   transitions: { event: EventId; machine: string; stateColumn: Ident; from: string[]; to: string; rule: LoweredRule }[];
-  reads: ReadVisibility[]; policies: PolicyPlan[]; helpers: HelperPlan[]; sessionAlive: boolean }
-export interface ReadVisibility { rule: RuleId; role: RoleId; scope: 'all' | 'own' | 'context'; filters: Cond[]; when: CondOrConst; hidden: Ident[] }
+  reads: ReadVisibility[]; policies: PolicyPlan[]; sessionAlive: boolean }
+export interface ReadVisibility { rule: RuleId; role: RoleId; scope: 'all' | 'own' | 'context'; filters: Cond[]; when: CondOrConst; guard: GuardData | null; hidden: Ident[] }
 export interface PolicyPlan { name: Ident; table: QName; to: PlatformRoleSlot; permissive: boolean; command: 'select';
   using: { role: RoleId; visibility: RuleId } | { sessionAlive: true }; fromRule: RuleId | 'session_alive' }
-export interface HelperPlan { name: QName; role: RoleId; returns: 'boolean' | { actorField: Ident }; security: 'definer'; reads: 'actor_own_row' }
-export interface GrantsPlan {                                                      // closed world: everything not listed is revoked
-  tables: { table: QName; surface: { role: Exclude<PlatformRoleSlot, 'privileged'>; grants: ['select'] | [] }[]; privileged: ['select', 'insert', 'update', 'delete'] }[];
-  functions: { fn: FunctionKey; executors: PlatformRoleSlot[]; handWritten: boolean }[];
-  sweep: { schemas: SchemaSlot[]; declared: FunctionKey[] };                        // the permission sweep: every undeclared function in these schemas loses EXECUTE (R36, F4)
+export interface HelperPlan { fn: MadeFunction; role: RoleId; returns: 'boolean' | { actorField: Ident }; security: 'definer'; reads: 'actor_own_row' }
+export interface AccessGrants {
+  tables: { table: QName; surface: { role: Exclude<PlatformRoleSlot, 'privileged'>; grants: ['select'] | [] }[]; privileged: ['select'] | [] }[];
+  sweep: { schemas: SchemaSlot[] };
   sequences: 'none_for_surface_roles'; schemaCreate: 'none_for_surface_roles'; temp: 'none_for_surface_roles_and_public';
   exposure: { exposedSchemas: ['exposed']; otherApis: 'dropped'; publicationTables: 'none' } }
+export interface FunctionGrant extends MadeFunction { handWritten: boolean }
+export interface OwnerAccess { table: QName; does: ('select' | 'lock' | 'update' | 'insert')[] }
+export interface GrantsPlan extends Omit<AccessGrants, 'sweep'> {                   // closed world: everything not listed is revoked
+  functions: FunctionGrant[];
+  owner: OwnerAccess[];
+  sweep: AccessGrants['sweep'] & { declared: FunctionKey[] } }                      // the permission sweep: every undeclared function in these schemas loses EXECUTE (R36, F4)
+export const CLOCK: MadeFunction;
+export const REFUSE_OPERATION: MadeFunction;
+export const REFUSE_READER: MadeFunction;
+interface Plans { schema: SchemaPlan; access: AccessPlan; queries: QueryPlans; operations: Pick<OperationPlans, 'functions'> }
+export function finalGrants(plans: Plans, handWritten?: readonly MadeFunction[]): Lowered<GrantsPlan>;
 ```
+
+Finding `PA1`: the platform can end a login session and no policy asks for that yet (`unsupported`).
+
+**Authority model.** The grounds of a role are a closed list: `global` (a claim in the actor's row), `authenticated_default` (the actor's row exists, and its condition), `contextual` (a binding of the target row and the actor), `anonymous`, `system`. A declaration of a role without a ground is an error, used or not. The caller never names a role: no argument, test input or adapter carries roles, and there is no role that is trusted because the caller says so. The first vertical slice (the skeleton) lowers `global` and `authenticated_default` only: `anonymous`, `system`, `contextual` and `implies` stop at the spec stage with an `unsupported` finding. A machine declares each event once; transitions of one event with different `by` stop at the spec stage with a finding.
+
+The privileged role gets `execute` on the operation functions, `select` on the tables of the aggregates and `usage` on the schemas of both; it gets no `insert`, `update` or `delete`.
 
 chosen: role tables and `QueryPlan`'s owner split as R13 and R39 say: `roleTables` here, `QueryPlan` in `lower/query`; rejected: role tables in `lower/catalog` (area D).
 chosen: `LoweredRule` carries both `when: CondOrConst` (SQL) and `guard: GuardData` (run time) from one expression (this book, review finding 7); rejected: a separate "affordance" lowering in the UI area (area E).
@@ -977,19 +1065,21 @@ chosen: grants typed so that a surface role can only hold `select` and the privi
 
 ```ts
 // entry: .
-export function planQueries(spec: CompleteSpec, access: AccessPlan): Lowered<QueryPlans>;
+export function planQueries(spec: CompleteSpec, access: AccessPlan, schema: SchemaPlan): Lowered<QueryPlans>;
 export function restrict(plan: QueryPlans, scope: Scope): QueryPlans;
 export function empty(): QueryPlans;
 // ---- the types below live in module `plan`; the functions above live in this lower unit ----
 export interface QueryPlans { queries: QueryPlan[] }
-export interface QueryPlan { id: QueryId; aggregate: AggregateName; source: QName;        // the API view (via 'rls') or the base table (via 'privileged')
+export interface QueryPlan { id: QueryId; fn: MadeFunction; aggregate: AggregateName; source: QName;        // the API view (via 'rls') or the base table (via 'privileged')
   via: 'rls' | 'privileged'; returns: 'one' | 'many'; forRoles: RoleId[];
   params: { name: string; kind: ValueKind; from: 'caller' | 'actor' }[];
   where: Cond[]; scopeCondition: Cond | null;                                       // required when via is 'privileged' (two-layer model); absence is a lowering problem
   columns: { path: string; column: Ident; field: string; nullable: boolean; kind: ValueKind; machine: string | null }[];
   includes: { name: string; steps: ReachStep[]; columns: Ident[] }[];
-  paging: { kind: 'none'; boundedBy: string } | { kind: 'cursor'; orderBy: Ident[]; limit: number }; origin: SourceLoc }
+  orderBy: { column: Ident; direction: 'asc' | 'desc'; type: SqlScalarType }[];
+  paging: { kind: 'none'; boundedBy: string } | { kind: 'cursor'; limit: number }; origin: SourceLoc }
 ```
+Findings: `PQ1` a role in `for` may read no row of the table; `PQ2` a query returns every row and does not say why they are few; `PQ3` the function of a list is declared in the document of another table; `PQ4` a function that reads a list is declared with another shape than `list`.
 
 ## 15. `lower/catalog` — `compiler/lower/catalog` (prefix PC). Layer: ops. Its plan types live in `plan`
 
@@ -1000,13 +1090,12 @@ export function restrict(plan: CatalogPlan, scope: Scope): CatalogPlan;
 export function empty(): CatalogPlan;
 // ---- the types below live in module `plan`; the functions above live in this lower unit ----   (catalog value types are the contract's own: no mirror, R40)
 export interface CatalogPlan {
-  jobs: JobCatalog; notifications: NotificationCatalog; config: ConfigCatalog; auth: AuthFlow | null; external: ExternalCatalog;   // contract [frame] types
   routeClasses: RouteClasses; httpEntries: HttpEntry[];                             // every declared HTTP entry: job endpoints, inbound, auth callback / start / logout
-  inbound: InboundDecl[]; labels: LabelTables; tokens: TokenTables; lintFacts: LintFacts;
+  inbound: InboundDecl[];
   docs: DocFacts;                                                                   // R53: what emit/docs prints that no other plan holds
   unsupported: { subject: SubjectRef; feature: 'user_sync' | 'jobs_worker' | 'send_limit' | 'ui_parts' }[];     // each also a LoweringProblem class 'unsupported' (R37)
 }
-/** [frame] R53. Document facts: per spec document, the rows of its generated blocks that come from the Spec alone (entity field tables, state diagrams and
+/** R53. Document facts: per spec document, the rows of its generated blocks that come from the Spec alone (entity field tables, state diagrams and
  *  transition tables, role lists, summaries), as plain data keyed by document path (relative to the product root, a plain string) and block marker, with ids from plan and SourceLoc. No spec symbol.
  *  Member text enters with the unit that lowers each block (K8). */
 export interface DocFacts { documents: { path: string; blocks: { marker: string; facts: DocFact[] }[] }[] }
@@ -1032,17 +1121,21 @@ export interface WriteShape { fn: FunctionKey; table: QName; kind: 'insert' | 'u
   createKey: Operand | null; captures: boolean; at: SourceLoc }
 export type LockReason = 'target' | 'actor' | 'occ_parent' | 'guard_parent' | 'create_key' | 'closure_trigger' | 'closure_cascade' | 'trigger_decl' | 'copy_source' | 'ref_anchor' | 'erased_link' | 'frozen_owner';
 export interface LockStatement { table: QName; mode: 'share' | 'update'; rows: RowSelector[]; orderById: boolean; why: LockReason[] }
-export interface LockPlan { statements: LockStatement[] }                           // ordered by qualified table name in byte order; one statement per table; strongest mode wins
+export interface LockPlan { statements: LockStatement[] }                           // the actor row first, then by qualified table name in byte order; one statement per table; strongest mode wins
 ```
 No `restrict`: a lock plan is a part of a `FunctionPlan`, not a slice.
+
+The actor row is locked first. A role that does not depend on the target (`global`, `authenticated_default`) is judged on that lock, and only a caller who holds it goes on to lock the target, so a caller without the role never waits for the target. An operation that also reads the actor's own row from the table it writes is `unsupported` (finding `PL2`): the decision judges the very row that its lock returned, two rows of one table come back together, and nothing tells them apart yet.
 
 ## 17. `lower/operation` — `compiler/lower/operation` (prefix PO). Join unit: domain, access, data, ops. Security core. Its plan types live in `plan`
 
 ```ts
 // entry: .
-export function planOperations(input: { spec: CompleteSpec; schema: SchemaPlan; access: AccessPlan; catalog: CatalogPlan; profile: PlatformProfile }): Lowered<OperationPlans>;
+export function planOperations(input: { spec: CompleteSpec; schema: SchemaPlan; access: AccessPlan; queries: QueryPlans; profile: PlatformProfile }): Lowered<OperationPlans>;
 export function restrict(plan: OperationPlans, scope: Scope): OperationPlans;      // drops out-of-scope operations, their functions' arms, and their PlanSet entries
 export function empty(): OperationPlans;
+export interface Closed { spec: CompleteSpec; schema: SchemaPlan; access: AccessPlan; queries: QueryPlans; operations: OperationPlans; grants: GrantsPlan }
+export function checkClosed(plans: Closed): LoweringProblem[];
 
 // ---- the types below live in module `plan`; the functions above live in this lower unit ----
 export interface OperationPlans {
@@ -1073,8 +1166,7 @@ export interface AffordanceRule { rule: RuleId; roles: RoleId[]; guard: GuardDat
 export type EntryPlan = { e: 'action'; action: string } | { e: 'save'; usecase: string; save: string } | { e: 'system'; origins: SystemOrigin[] };
 export type SystemOrigin = { o: 'job_fires'; job: JobId } | { o: 'sign_in_runs'; branch: string } | { o: 'inbound_emits'; integration: string } | { o: 'effect_snapshot'; event: EventId } | { o: 'scan'; route: string };
 export interface AuthzPlan { state: { event: EventId; from: string[]; to: string }[] | null;                                    // null = stage absent, not "true"
-  role: { rule: RuleId; roles: RoleId[]; bound: { column: Ident; value: Operand }[] }[];
-  guard: { rule: RuleId; when: Cond }[] | null }                                    // printed as OR over (role-of-rule AND when): role and condition stay paired
+  rules: { rule: RuleId; roles: RoleId[]; bound: { column: Ident; value: Operand }[]; when: Cond | null }[] }
 export interface ResendPlan { policy: { p: 'own'; creator: Ident } | { p: 'recorded' } | { p: 'conflict' };
   compared: { column: Ident; value: Operand }[]; digest: { table: QName; ttl: 'short' } | null }
 
@@ -1083,7 +1175,7 @@ export interface FunctionPlan { key: FunctionKey; name: QName; kind: 'single' | 
   arms: OperationId[];                     // closed list; an event not listed is refused as conflict
   body: BodyPlan; security: 'definer'; searchPath: ''; executors: ['privileged'] }
 export interface ParamPlan { name: ParamName; type: PgType; role: ParamRole; source: RunParamSource | { kind: 'identity' } }      // identity: written by the adapter, never by the plan
-export type ParamRole = { r: 'idempotency_key' } | { r: 'target_id' } | { r: 'actor' } | { r: 'actor_roles' } | { r: 'on_behalf_of' }   // on_behalf_of: record only; never inside AuthzPlan (F6)
+export type ParamRole = { r: 'idempotency_key' } | { r: 'target_id' } | { r: 'actor' } | { r: 'on_behalf_of' }   // on_behalf_of: record only; never inside AuthzPlan (F6)
   | { r: 'expected_self'; column: Ident } | { r: 'expected_other'; table: QName; column: Ident; anchor: Operand }
   | { r: 'next_state' } | { r: 'event_id' } | { r: 'values'; fields: Ident[] } | { r: 'changes'; fields: Ident[] }
   | { r: 'column'; column: Ident; origin: 'input' | 'computed' | 'records_actor' | 'records_time' } | { r: 'effects' } | { r: 'input' };
@@ -1094,7 +1186,7 @@ export interface BodyPlan {                // fields are stages; emit/sql prints
   captures: { name: 'before'; columns: Ident[]; of: 'target' }[];                  // always after the locks
   preWrite: PreWrite[];
   write: WritePlan;
-  classify: { stage: Stage; test: 'premises' | 'state_pairs' | 'role' | 'guard' | 'resend' | 'race' }[];    // zero-row classification; sequence = OperationPlan.order
+  classify: { stage: Stage; test: 'premises' | 'state_pairs' | 'role' | 'visible' | 'guard' | 'resend' | 'race' }[];    // classification of the refusal; sequence = OperationPlan.order
   postChecks: PostCheck[];                 // erased link, frozen owner, recreated-after-delete: after role and guard classification
   audit: AuditPlan; calls: CallPlan[]; effects: { source: 'param' | 'none'; gate: Ident[] | null };
   inbound: { eventIdTable: QName; onConflict: 'ignore' | 'refuse' } | null;         // kind 'inbound': record and transition in this one function (one transaction)
@@ -1117,11 +1209,15 @@ export interface ManualOperation { id: OperationId; derivable: boolean;         
   handCreateResend: { fn: FunctionKey; policy: ResendPlan['policy'] } | null }      // hand create functions keep the resend test
 ```
 
+**The plans are checked together** by `lower/operation`, after the last one and before any SQL: every function asks for a role first; every policy has the condition of the spec, and one that is always true stands only where the spec gives the role every row; a write names its row and the state it was seen in (its `where` is never empty); every table has its line in the privileges. Every table has row level security enabled and forced (checked in the catalog). The findings, all a fault of the compiler and no fault of a spec: `PC1` a role or event is judged otherwise than the spec says; `PC2` a condition or a list differs from the spec; `PC3` a write or lock is incomplete; `PC4` the privileges miss a table, name one that does not exist, or give more than is used; `PC5` a function is open to others than its caller.
+
+Other findings of this unit: `PO1` an operation writes a record and no data table declares the record table; `PO2` a function is declared in the document of another table than it writes; `PO3` a function that changes a state is declared with another shape than `transition`.
+
 chosen: `OperationPlan` merges the fields areas B, D, E rely on — `inputs`, `label`, `attributes.destructive / bulk / touchesPersonal`, `computes`, `hooks`, `rules: AffordanceRule[]` (review finding 7); rejected: C's `params`-only plan.
 chosen: `planSet`, system entries and actor policy assembled here (R13); rejected: `lower/catalog` as owner (area D) and a separate `runPlansOf` projection re-deriving the run plan (area C): the `RunPlan` is built once, during lowering.
 chosen: `aggregate: AggregateName`, `transition.machine: string` (R31); rejected: `Ref<Aggregate>`, `Ref<Machine>` (area C).
 chosen: no `send_limit` (R36) and `external: null` (R37); rejected: C's `SendLimitPlan`, `ExternalWritePlan`.
-chosen: order `state, role, guard` copied from `contract.SHAPE_ORDER` (R35); rejected: `order: ShapeOrderId` keyed by policy (area C) and authorization first (R16, withdrawn).
+chosen: the order is copied from `contract.SHAPE_ORDER`, the role first (table 4.3); rejected: `order: ShapeOrderId` keyed by policy (area C) and the legacy order state, role, guard.
 chosen: `ParamPlan.source: RunParamSource | { kind: 'identity' }` (review finding 13); rejected: `actor` / `actor_roles` as `RunParamSource` kinds.
 chosen: lock planning in `lower/locks` (R39); rejected: locks inside `lower/operation` (area C).
 
@@ -1229,7 +1325,7 @@ export function transitionSystemOf(aggregates: readonly Aggregate[]): Transition
 ### 19.3 `emit/sql` — `compiler/emit/sql` (prefix EP). Security core
 
 ```ts
-export interface SqlPlans { schema: SchemaPlan; access: AccessPlan; operations: OperationPlans; catalog: Pick<CatalogPlan, 'inbound'> }
+export interface SqlPlans { schema: SchemaPlan; access: AccessPlan; queries: QueryPlans; operations: OperationPlans; grants: GrantsPlan; catalog: Pick<CatalogPlan, 'inbound'> }
 export function emitSchema(plans: SqlPlans, profile: PlatformProfile): SchemaObject[];         // R15. Deterministic: same input, byte-equal output
 export interface Probe { id: string; role: string; sql: string; params: string[]; mode: 'rpc' | 'rls' }
 export function emitProbes(access: AccessPlan, profile: PlatformProfile): Probe[];             // R15. Test-only SQL: each role term under both forms (X4)
@@ -1237,6 +1333,26 @@ export function emitPredicate(cond: Cond, profile: PlatformProfile): string;    
 export const EMITTERS: RegisteredEmitter[];                                         // rows need: plan.schema, plan.access, plan.operations, plan.catalog, target.profile
 ```
 Fixed properties (promises in the SPEC): every function `set search_path = ''` and every name qualified; one frame renderer; one raise renderer; one predicate printer; no `execute` / `format(` in any function body. The one dynamic statement allowed is the permission sweep, an object of kind `acl_sweep`, a `do` block inside a migration and never inside a `security definer` body (R36, F4). `Operand` has no session variant, so a session read cannot be printed (F5).
+
+**SQL rules.** Each rule has a control that turns red when it is broken. That these cannot be written by mistake is shown by tests with code that must not compile and by lint controls.
+
+| rule | how it holds |
+|---|---|
+| a piece of SQL | a type that does not mix with `string`; one file can make one |
+| a statement | a closed list of forms, one constructor each; no way takes free text |
+| names | every name is written with its schema; every function and every migration starts from an empty `search_path` |
+| values | runtime, adapter and testkit send values as parameters; a constant of a spec is written by the one literal constructor only |
+| types and numbers | `PgType`, numbers and decimals come from a closed set or a checked value type |
+| path → `Operand` | an exhaustive case split over types divided by the root of the path; no default "column" |
+| `security definer` | the owner is a role without a login; `execute` is revoked from `public` in the file that makes the function |
+| generated SQL | never edited by hand |
+| operation function | one form of body (`begin atomic`); PL/pgSQL only in a closed list: the refusing functions and the trigger functions of the record table |
+
+The functions of the framework, made for every product: `app.clock`, `app.refuse_operation(text, text, text)` (no role may call it) and `app.refuse_reader(text)`.
+
+The last migration compares the catalog with the plan and stops on any difference: privileges, signatures and attributes of functions, relations, policies, triggers, constraints. That the columns and functions named by each policy and function are those of the plan is checked over the catalog by a test.
+
+Limit of the guarantee: where the generator also gets the text of its own check wrong in the same way, only the conformance test of a sample, with expected values written by hand outside the generator, finds it.
 
 ### 19.4 `emit/ts` — `compiler/emit/ts` (prefix ET)
 
@@ -1271,14 +1387,22 @@ export function emitDocs(inputs: DocsSlices): BlockArtifact[];                  
 ### 19.6 `emit/migrations` — `compiler/emit/migrations` (prefix MI). Library unit: imports `base` only
 
 ```ts
-export interface NamingStrategy { kind: 'declared'; names: Record<string, string> }                 // [data] key `${objectKind}:${group}` → file name. The minter (later) is another `kind`
-export function declaredNames(table: { byGroup: Record<string, string> }): NamingStrategy;
+interface DeclaredName { key: string; file: string; explicit: boolean; at: SourceLoc }
+export interface NamingStrategy { kind: 'declared'; names: DeclaredName[] }                 // [data] key `${objectKind}:${group}` → file name. The minter (later) is another `kind`
+export function declaredNames(table: { names: DeclaredName[] }): NamingStrategy;
+export function objectsOf(text: string): string[];
 export function toMigrations(objects: readonly SchemaObject[], strategy: NamingStrategy, working: WorkingMigrations): { files: FileArtifact[]; findings: Finding[] };
 export function checkHistory(working: WorkingMigrations, base: BaseRevision): Finding[];              // base-side check (R36, F15)
 ```
-Findings: `MG1` name shape or missing declared name; `MG2` order or collision with a hand-written name; `MG3` a generated body differs from the committed file of the same name (a changed object needs a new name); `MG4` a migration present at the base revision is changed, deleted or renamed; `MG5` the base revision is unavailable (an error, never a skip).
+Findings: `MG1` name shape or missing declared name; `MG2` order or collision with a hand-written name; `MG3` a generated body differs from the committed file of the same name (a changed object needs a new name); `MG4` a migration present at the base revision is changed, deleted or renamed; `MG5` the base revision is unavailable (an error, never a skip); `MG6` one key is given a second name; `MG7` an object depends on one that nothing makes; `MG8` a name is declared for something that is not made; `MG9` a schema, table, sequence, index or constraint of a kept file is made under another name, or a kept object other than a function is made by nothing any more; `MG10` a later kept file makes the same object again.
 Migration files are `FileArtifact` with role `'migration'`; the key is the declared file name.
-chosen: finding ids `MG1..MG5`, promise prefix `MI` (R17, correction 31); rejected: promise ids `MG-01..07` (area C).
+**Names, order and existing objects.** Migration names are declared in the spec; the ones for the product (schemas and the closing privileges) are declared apart from those of each table. Declarations are unique, every dependency is made, and no file depends on a later one. Past files keep their name and SHA-256, a new one comes after the last kept one, and the closing privileges come last. A later file that makes the same object is a finding, and a change of the structure of a table is `unsupported`. Every migration starts with `check_function_bodies = on`, `standard_conforming_strings = on` and an empty `search_path`.
+
+On an existing database: a table, sequence, index or constraint is made with a plain `create`, so a taken name stops the migration. The closing migration drops the policies of the owner by their declared names and makes them again, and a policy that no plan declares stops it. A function and a trigger are `create or replace`.
+
+A tool that applies migrations runs all files in one transaction; if it commits file by file, no state between two files may leave a function executable by `public`.
+
+chosen: finding ids `MG1..MG10`, promise prefix `MI` (R17, correction 31); rejected: promise ids `MG-01..07` (area C).
 chosen: `migrations` takes `WorkingMigrations` and `BaseRevision` (both declared in `base/artifact`) and does not import `evidence` (the unit table, section 1); rejected: `AppliedFacts` built from the working tree only (area C), which cannot see an edit to an applied file.
 
 ### 19.7 `targets` — `compiler/targets`. Units `next`, `plain`, `supabase`, `vercel`
@@ -1324,7 +1448,7 @@ export type TupleOnly<N extends readonly unknown[]> = number extends N['length']
 export interface EmitterRow<N extends readonly PlanKey[]> {
   id: string; group: string;
   scoped: boolean;                       // true: receives plans already restricted to the implemented scope
-  needs: N;                              // the row receives exactly Pick<PlanSlices, N[number]> (P6)
+  needs: N;                              // the row receives exactly Pick<PlanSlices, N[number]> (principle P6)
   claims: OutputClaim[];                 // OutputClaim: base/artifact (section 2)
   emit(inputs: Readonly<Pick<PlanSlices, N[number]>>): Artifact[];
 }
@@ -1385,7 +1509,7 @@ export function planGenerate(phase: Phase, verify: VerifyResult, request: Genera
   place: { layout: PlacementLayout | null; roots: Record<string, string | null>; existing: FileTree }): GenerateResult;   // single pass; no fixpoint (R25). Returns no writes when verify.blocksGenerate
 export function closedWorld(placed: { path: RelPath; emitter: string }[], points: HandPoint[], layout: PlacementLayout, files: RelPath[]): Finding[];
 // a file under a generated folder that no emitter row claims, a hand file no extension point declares, a required hand file that is missing, two artifacts on one path
-export function recordingInputs<M>(inputs: Partial<M>): { proxy: Partial<M>; read(): string[] };   // P6 control: which keys a row actually read
+export function recordingInputs<M>(inputs: Partial<M>): { proxy: Partial<M>; read(): string[] };   // principle P6 control: which keys a row actually read
 ```
 
 chosen: one `Slices` map here, split into `PlanSlices` (what printers may see) and the rest (R90, R91); rejected: per-module maps reconciled in a composition module.
@@ -1444,7 +1568,7 @@ Sibling units: `registry`, `node`.
 Entries: `./engine`, `./actor`, `./actor/wire`, `./actor/forge`, `./executor`, `./entry`, `./permission`, `./refusal`, `./result`, `./ports`, `./log`, `./route`, `./input`, `./url`, `./datetime`, `./markdown`. No root entry. No jobs worker in v3.0 (R37).
 
 ```ts
-// ---- ./engine — pure, table-driven, deny by default. Order of reasons is fixed: unknown_event, invalid_from (state), role_forbidden (role), guard_unknown | guard_unsatisfied (guard) (R35)
+// ---- ./engine — pure, table-driven, deny by default. Order of reasons is fixed: unknown_event, role_forbidden (no transition of the event is open to the actor), invalid_from (state), guard_unknown | guard_unsatisfied (guard) (table 4.3)
 export interface DecisionContext { actorRoles: readonly string[]; env: GuardEnv }
 export type Rejected = { allowed: false; reason: EngineReason; stage: Stage; detail: { expectedFrom?: string[]; allowedRoles?: string[]; guardSource?: string; unresolvedPaths?: string[]; otherwiseForbidden?: string } };
 export type FireDecision = { allowed: true; transition: TransitionDef; permit: Permit } | Rejected;
@@ -1458,23 +1582,28 @@ export function canDelete(table: DeleteTable, ctx: DecisionContext): DeleteDecis
 export function canWrite(table: WriteTable, ctx: DecisionContext & { field: string }): WriteDecision;
 export function evaluateGuard(guard: GuardData, env: GuardEnv): { value: 'true' } | { value: 'false' } | { value: 'unknown'; unresolvedPaths: string[] };   // Kleene; passes expr's case kit. A node with `as` compares by that kind (decimal: compareDecimal; datetime: instant), order and equality alike; a value that is not of that kind (decimal: section 4.1; datetime: an ISO 8601 string) makes the atom unknown
 export function assertValidTable(table: MachineTable): void;                       // throws on an unreachable state, a dead end, a non-deterministic pair
+export function refusedRole(table: MachineTable, event: string, actorRoles: readonly string[]): Rejected | null;
 
-// ---- ./actor — identity by construction (P11). Brand symbols are not exported
+// ---- ./actor — identity by construction (principle P11). Brand symbols are not exported
 export type Assurance = 'single' | 'multi';
-export type Actor =                                                                // branded
+export type Claims = Readonly<Record<string, GuardValue>>;
+export type ActorShape =
   | { kind: 'anonymous' }
-  | { kind: 'human'; id: string; claims: Readonly<Record<string, GuardValue>> | null; assurance: Assurance }
+  | { kind: 'human'; id: string; claims: Claims | null; assurance: Assurance }
   | { kind: 'system'; entry: SystemEntry; onBehalfOf: string | null };
+declare const actorBrand: unique symbol;
+export type Actor = ActorShape & { [actorBrand]: true };                           // branded
 export function createActorResolver(d: { session: SessionReader; row: ActorRowReader; policy: ActorPolicy }): { resolve(): Promise<Actor> };   // the only source of a human Actor
 export type ResolvedRoles = { roles: readonly string[] } & { __resolved: never };  // closed by implications; a role is held only when all its gates hold
 export function rolesOf(set: Pick<PlanSet, 'roles'>, actor: Actor, subject?: { operation: RunPlan; row: Readonly<Record<string, GuardValue>> | null }): ResolvedRoles;
 //   without subject: global roles from the actor. with subject: plus contextual roles the plan's roleFacts / claimFacts show on that row.
-//   anonymous → ['anonymous']. system → ['system']. A human with claims === null (no actor row) holds no role, not even the default login role (R36)
+//   anonymous and system → no role (an empty list). A human with claims === null (no actor row) holds no role, not even the default login role (R36)
 export type WireIdentity = { __wire: never };                                      // opaque, sealed (private fields, frozen); JSON.stringify gives {}
 // ./actor/wire — importable only by @kaninabe/adapter-postgrest (lint + package exports condition)
-export interface OpenedIdentity { actorId: string | null; roles: readonly string[]; assurance: Assurance | null }
+export interface OpenedIdentity { actorId: string | null; assurance: Assurance | null }
 export function openIdentity(identity: WireIdentity): OpenedIdentity;              // throws on anything not sealed by this module
-//   a system actor is ALWAYS { actorId: null, roles: ['system'] } on the wire; onBehalfOf never becomes the actor id (R36, F6)
+//   a system actor is ALWAYS { actorId: null } on the wire; onBehalfOf never becomes the actor id (R36, F6)
+export function wireArguments(functions: PlanSet['functions'], rpc: string, args: Readonly<Record<string, unknown>>, identity: WireIdentity | null): Readonly<Record<string, unknown>>;
 // ./actor/forge — resolves only under the export condition "kaninabe-test"; the default condition is a module that throws
 export const forgeActor: { human(id: string, claims: Record<string, GuardValue> | null, assurance?: Assurance): Actor; anonymous(): Actor; system(entry: SystemEntry, onBehalfOf?: string): Actor };
 export function sealIdentity(opened: OpenedIdentity): WireIdentity;
@@ -1491,6 +1620,7 @@ export interface DbFailure { sqlstate: string; message: string; detail: string |
 export interface RpcCallOptions { tracksEffects?: boolean }
 export interface RpcCaller { call(rpc: string, args: Readonly<Record<string, unknown>>, identity: WireIdentity | null, options?: RpcCallOptions): Promise<CommitOutcome<RpcReturn>> }
 //   identity null is legal only for a function whose FunctionSignature.identity is false; the adapter refuses otherwise
+export interface ListCaller { list(rpc: string, after: readonly string[] | null, identity: WireIdentity): Promise<CommitOutcome<Json>> }
 export interface SessionReader { read(): Promise<{ userId: string | null; assurance: Assurance; profile: unknown }> }    // throws when the provider is silent
 export interface ActorRowReader { claimsOf(userId: string, policy: ActorPolicy): Promise<Readonly<Record<string, GuardValue>> | null> }     // null = no row or erased
 export interface SecretSource { current(): string | null; previous(): string | null }
@@ -1517,7 +1647,13 @@ export type ActionResult<T> = Result<T, ActionError>;
 // ---- ./executor — one executor
 export class PlanVersionError extends Error {}
 export function createExecutor<S extends PlanSet>(set: S): Executor<S>;            // throws PlanVersionError when set.version !== PLAN_VERSION
-export interface RunPlanDeps { facts: FactReader; rpc: RpcCaller; clock: Clock; log: Logger }
+export class FactError extends Error {}
+export type Cursor = string;
+export type ListRow = Readonly<Record<string, Json>>;
+export interface ListPart { rows: ListRow[]; next: Cursor | null }
+export interface ListReader<S extends PlanSet> { read<K extends keyof S['queries'] & string>(id: K): (deps: { list: ListCaller }, command: { actor: Actor; after: Cursor | null }) => Promise<ActionResult<ListPart>> }
+export function createListReader<S extends PlanSet>(set: S): ListReader<S>;
+export interface RunPlanDeps { facts: FactReader; rpc: RpcCaller; clock: Clock }
 export interface RunPlanCommand<I> { actor: Actor; input: I; idempotencyKey?: string }
 export interface PlanResult { id: string; state: string | null }
 export interface StepAllowed { step: number; op: string; kind: OperationShape; permit: Permit; nextState: string | null; effects: string[]; fields: string[] | null }
@@ -1527,12 +1663,16 @@ export type ManualPersist<I> = (ctx: { identity: WireIdentity; decisions: StepAl
 export type PlanExtensions<P extends RunPlan, I> =
   { hooks: { [H in P['invariantHooks'][number]]: (input: I) => boolean }; computes: { [C in P['computes'][number]]: (input: I, facts: Readonly<Record<string, FactScalar>>) => Json } }
   & (P['call'] extends { kind: 'manual' } ? { persist: ManualPersist<I> } : {});
+type Input = Readonly<Record<string, GuardValue>>;
 export interface Executor<S extends PlanSet> {
-  runPlan<K extends keyof S['operations'] & string, I>(id: K, ext: PlanExtensions<S['operations'][K], I>): (deps: RunPlanDeps, command: RunPlanCommand<I>) => Promise<ActionResult<PlanResult>>;
-  decide<K extends keyof S['operations'] & string, I>(id: K): (deps: Pick<RunPlanDeps, 'facts' | 'clock'>, command: RunPlanCommand<I>) => Promise<ActionResult<Decided>>;
+  runPlan<K extends keyof S['operations'] & string>(id: K): (deps: RunPlanDeps, command: RunPlanCommand<Input>) => Promise<ActionResult<PlanResult>>;
+  decide<K extends keyof S['operations'] & string>(id: K): (deps: Pick<RunPlanDeps, 'facts' | 'clock'>, command: RunPlanCommand<Input>) => Promise<ActionResult<Decided>>;
 }
-// fixed order inside runPlan: system-entry bound → MFA scope 'all' → load facts → roles → MFA scope 'roles' → empty-changes → decide every step in plan order (first refusal wins)
-//   → invariant hooks → call (identity sealed from the resolved roles; never in args) → refusal mapping. `decide` is the same code up to and including "decide every step".
+// fixed order inside runPlan: the shape of the input → roles (a role that needs no row of the target, `global` or `authenticated_default`, is judged first: a caller
+//   without it is refused before any fact is read, table 4.3) → load facts → decide every step in plan order (`decideStep`; first refusal wins) → call (identity
+//   sealed from the actor; never in args) → refusal mapping. `decide` is the same code up to and including "decide every step".
+//   Not exercised by the skeleton, places unchanged: system-entry bound and MFA scope 'all' before load facts; MFA scope 'roles' after roles; empty-changes before
+//   decide; invariant hooks between decide and call.
 
 // ---- ./permission — ONE signature
 export type Affordance = { operation: string; fields: readonly string[] | null } & { __affordance: never };
@@ -1540,6 +1680,11 @@ export interface AffordanceFacts { row: Readonly<Record<string, GuardValue>> | n
 export type AffordanceDecision = { allowed: true; affordance: Affordance } | { allowed: false; kind: RefusalKind | 'mfa'; stage: Stage | null; reason: string };
 export function decideAffordance(set: PlanSet, operation: string, actor: Actor, facts: AffordanceFacts): AffordanceDecision;
 //   same internal decideStep as the executor: for the same facts the two never disagree
+export interface StepFacts { row: Readonly<Record<string, GuardValue>> | null; expected: Readonly<Record<string, GuardValue>> | null; now: string; actorId: string | null }
+export type StepDecision =
+  | { allowed: true; permit: Permit; nextState: string; effects: string[] }
+  | { allowed: false; kind: RefusalKind; stage: Stage; reason: string; roles: string[] };
+export function decideStep(plan: Pick<RunPlan, 'expectedKeys'>, step: RunStep, roles: ResolvedRoles, facts: StepFacts): StepDecision;
 
 // ---- ./entry — the only code that builds a system Actor, and the one wrapper for human entries
 export function humanAction<I, R>(d: { operation: string; resolve(): Promise<Actor>; parse(raw: unknown): Result<I, FieldIssue[]>;
@@ -1553,7 +1698,7 @@ export function signInEntry(d: { session: SessionReader; set: PlanSet }, branch:
 export function isCronAuthorized(header: string | null, secret: SecretSource): boolean;                     // constant time; refuses a secret under the minimum length
 
 // ---- ./refusal, ./log, ./route, ./input, ./url, ./datetime, ./markdown
-export function classifyDbFailure(f: DbFailure, set: Pick<PlanSet, 'invariantMessages'>): { kind: RefusalKind; word: string | null } | { kind: 'invariant'; invariant: string; edge?: { trigger: string; count: number } } | undefined;
+export function classifyDbFailure(f: DbFailure, set: Pick<PlanSet, 'invariantMessages'>, event: string): { kind: RefusalKind; stage: Stage; word: string | null } | { kind: 'invariant'; invariant: string; edge?: { trigger: string; count: number } } | undefined;
 export function commitOfDbError(sqlstate: string): 'not_committed' | 'unknown';
 export const frameworkRefusalText: Record<FrameworkDetailWord, string>;
 export type SecurityEventId = 'forbidden' | 'mfa_required' | 'invalid_input' | 'state_refused' | 'guard_refused' | 'invariant_refused' | 'auth_start' | 'auth_callback' | 'auth_logout' | 'origin_refused';
@@ -1570,9 +1715,11 @@ export function compareDecimal(a: string, b: string): -1 | 0 | 1;               
 export function renderMarkdown(source: string): { kind: 'html'; html: string } | { kind: 'plain'; text: string };   // allow-list sanitiser; never throws (R36, F13). Owner of the promise: runtime (no @kaninabe/ui in v3.0)
 ```
 
+**Identity, who does what.** The adapter that verifies the session settles the id of the actor; the executor seals it; the adapter that sends to the database checks the seal; the database locks the actor's row and judges the grounds of the roles on that row. An executor accepts only an `Actor` object that the runtime itself made (for a person: the resolver); a copy or an altered copy is refused at run time. An `Actor` is valid within one request only: no code carries it to another request.
+
 chosen: `decideAffordance(set, operation, actor, facts)` (this book); rejected: D's `(set, planId, facts)` (no actor) and E's `(rule, roles, env)` (hand code could pass any roles).
 chosen: `rolesOf` in `runtime` `./actor` (review finding 13); it was missing in area D.
-chosen: `createExecutor(set).runPlan(id, ext)` and `.decide(id)` (area D, R21); rejected: E's `runPlan(RUN_PLANS[op])`.
+chosen: `createExecutor(set).runPlan(id)` and `.decide(id)` (area D, R21); rejected: E's `runPlan(RUN_PLANS[op])`.
 chosen: `ManualPersist` receives decisions only, and manual operations stay in the decision comparison (R36, F7); rejected: "A14 is impossible, no comparison needed" (R21 as first written).
 chosen: `RpcCaller.call(rpc, args, identity, options)`: identity is a separate sealed argument (area D); rejected: legacy `RunPlanCommand` with plain `actorId`.
 chosen: `humanAction` wrapper in `runtime` (this book); rejected: order "parse, then resolve" in the generated action (area E), which logging.md forbids.
@@ -1582,15 +1729,15 @@ chosen: markdown sanitiser owned by `runtime` `./markdown` (R36 + R37); rejected
 ## 23. Hosts (driving side: `host-next`), adapters (driven side: `adapter-postgrest`, `adapter-supabase-session`, `adapter-log-axiom`), `lint-config` (R97)
 
 ```ts
-// packages/adapters/postgrest (prefix AP) — the only opener of WireIdentity, the only writer of p_actor_id / p_actor_roles
+// packages/adapters/postgrest (prefix AP) — the only opener of WireIdentity, the only writer of p_actor_id
 export interface PostgrestLike { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>; from(view: string): unknown }   // structural; the vendor client satisfies it
-export type ParamsWithoutIdentity = Readonly<Record<string, Json>> & { p_actor_id?: never; p_actor_roles?: never };
+export type ParamsWithoutIdentity = Readonly<Record<string, Json>> & { p_actor_id?: never };
 export interface PostgrestPorts { facts: FactReader; rpc: RpcCaller; actorRows: ActorRowReader;
   callWithIdentity(fn: string, params: ParamsWithoutIdentity, identity: WireIdentity, options?: RpcCallOptions): Promise<CommitOutcome<RpcReturn>>;
   callWithIdentityOrThrow(fn: string, params: ParamsWithoutIdentity, identity: WireIdentity, options?: RpcCallOptions): Promise<RpcReturn> }
 export function createPostgrestPorts(d: { client: PostgrestLike; signatures: PlanSet['functions'] }): PostgrestPorts;
 // refuses before sending, as a rejected promise: a function not in `signatures`; a caller-written p_actor_*; an identity argument the signature lacks;
-//   an empty roles array; an unsealed identity; identity null for a function whose signature has identity. The sent object is built from one copy of the caller's own enumerable fields.
+//   an unsealed identity; identity null for a function whose signature has identity. The sent object is built from one copy of the caller's own enumerable fields.
 //   A rollback with a retryable SQLSTATE is retried at most ROLLBACK_ATTEMPT_LIMIT times; nothing else is retried.
 
 // packages/adapters/supabase-session (prefix AU)
@@ -1641,8 +1788,10 @@ export function ensureStack(root: string): Promise<{ url: string; anonKey: strin
 export function fakePorts(seed?: { rows?: Record<string, Record<string, FactScalar>>; now?: string }): RunPlanDeps & { calls: { rpc: string; args: unknown; identity: OpenedIdentity | null }[] };
 export { forgeActor, sealIdentity } from '@kaninabe/runtime/actor/forge';
 // ./suites — fixed suite bodies; a generated instance file is ten lines: import data, import harness, call the suite
-export interface Harness { db: DisposableDb; set: PlanSet; data: TestData; insertWorld(world: World): Promise<void>; call(request: OperationRequest, world: World): Promise<Answer>;   // SQL party: call inside a transaction, map SQLSTATE through contract, roll back
-  engine(request: OperationRequest, world: World): Answer;                         // runtime party: decideStep over facts read from the world
+export interface Harness { db: DisposableDb; set: PlanSet; insertWorld(world: World): Promise<void>; inWorld<T>(world: World, run: () => Promise<T>): Promise<T>;
+  call(request: OperationRequest, world: World): Promise<Answer>;                  // SQL party: call inside a transaction, map SQLSTATE through contract, roll back
+  actorIn(world: World, key: string): Actor;
+  engine(request: OperationRequest, world: World): Answer;                         // runtime party: decideStep over facts read from the world, with the roles from the shipped rolesOf
   visible(actor: string, world: World, table: string): Promise<{ row: string; nulls: string[] }[]> }
 export interface Oracle {                                                          // the independent party (R32). conformance passes conformance/reference; a product passes the shipped oracle over its OracleData (R62)
   decide(world: World, request: OperationRequest): Answer;
@@ -1652,7 +1801,10 @@ export interface Oracle {                                                       
 }
 // ./oracle — the oracle shipped in testkit (R62): an Oracle over data the reference side wrote. No compiler import.
 export function oracleFromData(data: OracleData): Oracle;                          // decide / visibleRows / writableFields answer for the enumerated cells; a request outside them throws (never a guessed answer)
-export function createHarness(d: { db: DisposableDb; set: PlanSet; data: TestData }): Harness;                // throws on another PLAN_VERSION or TESTDATA_VERSION
+export interface DbNames { base: string; exposed: string; privileged: string; anonymous: string; authenticated: string }
+export function createHarness(d: { db: DisposableDb; set: PlanSet; shape: WorldShape; data: Pick<TestData, 'version'>; names: DbNames }): Harness;                // throws on another PLAN_VERSION or TESTDATA_VERSION
+// The test data that these suites read (`data.operations`, `data.locks`, `data.grants`, `data.functions` below) is not in `Harness`, which has no `data` member:
+//   the PR that lands `./suites` decides how `Harness` carries it.
 export const suites: {
   x1Differential(h: Harness, oracle: Oracle | null): void;      // per plan cell: SQL = engine = plan expectation (= oracle when given): outcome, kind, stage; per oracle cell (oracle.cells()): SQL = engine = oracle.
                                                                 //   an oracle cell with no plan cell of the same world and request is reported by name (a missing generated case). null only in testkit's own tests
@@ -1688,8 +1840,9 @@ export function decide(spec: CompleteSpec, world: World, request: OperationReque
 export function visibleRows(spec: CompleteSpec, world: World, actor: string, aggregate: string): { row: string; hidden: string[] }[];
 export function writableFields(spec: CompleteSpec, world: World, actor: string, row: string): string[];
 export function enumerate(spec: CompleteSpec, limit: number): OracleData;         // R62: worlds and requests enumerated by the reference side from the Spec alone (per operation: each stage of its shape passed and failed once,
-                                                                                   //   each role holder and non-holder, each tenant position; per read: each actor position × row), with its own answers. Never reads a plan or TestData
+                                                                                   //   each role holder and non-holder, each `ActorPosition`; per read: each actor position × row), with its own answers. Never reads a plan or TestData
 export function oracleFor(spec: CompleteSpec): Oracle;                             // structural: the testkit's Oracle shape (cells() = enumerate), without importing testkit (table → aggregate through Aggregate.table)
+export function shapeOf(spec: CompleteSpec): WorldShape;
 ```
 
 A project-reference stopper forbids every `plan-*`, `emit-*`, `runtime`, `testkit`. Its author is not the author of `lower/access` / `lower/operation` / `emit/sql` (R43).
@@ -1718,6 +1871,8 @@ export interface FixedCase {                                                    
 export const FIXED_REQUIRED: readonly ['permission_boundary', 'rls_boundary_rows', 'effective_privileges', 'definer_function_attributes', 'identity_provenance_db_role', 'negative_control'];
 export function runFixed(c: FixedCase, db: DisposableDb): Promise<void>;           // verify + generate the case's spec, install in a real PostgreSQL, run the request through the generated SQL and through the runtime, compare with `expected`. Fails on its own
 ```
+
+`DIFFERENTIAL_LEDGER` holds, with class `intended`: the role is judged before the state of the target (legacy told a caller without the role that state); the roles named by the caller are no longer an argument; a caller without the role does not wait for the lock of the target.
 `conformance/fixed` covers at least (R71): permit and refusal at the boundary for permissions; RLS at the boundary as observed rows and null-masked fields; effective privileges and function attributes for definer functions and ACL (read from the catalog of the installed database); identity provenance down to the database role (the role and claims the session runs under, observed inside the database). The negative control: with a planted wrong front-end resolution (a role reference resolved to another role) and, separately, with one generated case removed, at least one fixed case is red. A fixed case never imports `plan` types and never calls `oracleFor`.
 
 

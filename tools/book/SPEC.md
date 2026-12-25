@@ -55,7 +55,7 @@ The definition below is the source of this check. K1 is a convention of the book
 
 ## Marks with a list of names
 
-- Each name of a list is compared with the `ts` blocks of the section that the mark stands in. The other declarations of the section are not compared with that entry and are not asked of it.
+- Each name of a list is compared with the `ts` blocks of the section that the mark stands in. In a section whose marks all have lists, the other declarations of the section are not compared with that entry and are not asked of it.
 - A name of a list that the `ts` blocks of its section do not export is red, whether the entry exports it or not.
 - A name of a list that its entry does not export is red, also when another entry of the section exports it.
 - When the `ts` blocks of a section export one name with two or more texts, the export of an entry that lists the name agrees when it is the same as any one of them. An entry of that section that is marked without a list is compared as before: the name is not in the comparable form.

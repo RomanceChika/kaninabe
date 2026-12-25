@@ -60,6 +60,19 @@ describe("a name of a list of the base book", () => {
   });
 });
 
+describe("a path that two sections of the base book mark with lists", () => {
+  const both: Marks = { 1: [listed(FINDINGS, "Severity")], 3: [listed(FINDINGS, "Term")] };
+
+  it("keeps what both lists say", () => {
+    expect(run(both, { 3: [listed(FINDINGS, "Term")] }, { [`tree/${FINDINGS}`]: TERM })).toEqual(red(goneName(FINDINGS, "Severity")));
+    expect(run(both, list("Severity"), SEVERITY_ONLY)).toEqual(red(goneName(FINDINGS, "Term")));
+  });
+
+  it("is green while the book keeps both", () => {
+    expect(run(both, both, { [`tree/${FINDINGS}`]: `${SEVERITY}${TERM}` })).toEqual(GREEN);
+  });
+});
+
 describe("a mark without a list in the base book that is a list now", () => {
   it("is one finding that names the path, even when the lists have every name", () => {
     expect(run({ 1: [FINDINGS] }, list("SourceLoc", "Severity", "hasError"), { [`tree/${FINDINGS}`]: CODE_1 })).toEqual(red(narrowed(FINDINGS)));

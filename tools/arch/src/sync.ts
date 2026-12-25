@@ -18,12 +18,12 @@ const BASE_OPTIONS = {
   baseUrl: ".",
 };
 
-/** Name → entry of every module and every named unit, relative to the repository root. */
+/** Name → index file of every module that has a root entry, every named unit and every entry, relative to the repository root. */
 const entries = (modules: readonly ModuleRow[]): Record<string, string> => {
   const map: Record<string, string> = {};
   for (const m of modules) {
-    map[`@kaninabe/${m.name}`] = `${m.dir}/src/index.ts`;
-    for (const unit of m.units) map[`@kaninabe/${m.name}/${unit}`] = `${m.dir}/src/${unit}/index.ts`;
+    if (m.root !== false) map[`@kaninabe/${m.name}`] = `${m.dir}/src/index.ts`;
+    for (const sub of [...m.units, ...(m.entries ?? [])]) map[`@kaninabe/${m.name}/${sub}`] = `${m.dir}/src/${sub}/index.ts`;
   }
   return map;
 };

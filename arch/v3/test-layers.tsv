@@ -36,7 +36,7 @@ framework	labs/*	write	code	-	active	experiments; not present yet
 product	kaninabe/*	no-write	vendored	-	active	pinned copy of the framework; its layers are in the table of the framework repository
 product	kaninabe	no-write	vendored	-	active	the submodule entry itself
 product	docs/book/*	no-write	generated	generate --check	active	handbook generated from the spec
-product	supabase/migrations/*	no-write	generated	generator tests and the checks against a real database	active	SQL is generated from the spec; a hand-written migration for an internal table that has no column in the spec also matches this row, and its layer is not decided (known gap)
+product	supabase/migrations/*	no-write	generated	generator tests and the checks against a real database	active	SQL is generated from the spec; any hand-written migration (an internal table, a hand_written_base, a handwritten function body, a change of an existing column) also matches this row, and its layer is not decided (known gap)
 product	app/src/domain/generated/*	no-write	generated	generator tests, the comparison with the spec and generate --check	active	generated; nobody writes a decision here
 product	*.css	no-write	data	-	active	style sheets hold no code
 product	app/src/app/_actions/*	no-write	generated	generator tests and integration tests	active	binding to the fixed wrapper of the runtime; a hand-written one (runner: manual) is allowed but is a no-write file, so its decisions move to the operation layer

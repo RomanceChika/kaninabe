@@ -153,3 +153,21 @@ describe("no verdict: the base book", () => {
     expect(check({ base })).toEqual(none(`book: the base book: ${reason}\n`));
   });
 });
+
+describe("a base book with no section", () => {
+  it("is not one with a single section and no mark (control)", () => {
+    expect(check({ base: "## 1. section 1\n" })).toEqual(GREEN);
+  });
+
+  it.each([
+    ["is empty", ""],
+    ["has only text", "# a small book\n\nNothing yet.\n"],
+    ["has its heading inside a fence", "```text\n## 1. section 1\n```\n"],
+  ])("is no verdict when it %s", (_what, base) => {
+    expect(check({ base })).toEqual({ code: 2, out: "", err: "book: the base book: it has no section\n" });
+  });
+
+  it("is asked of the base book only: an empty book is read, and the export of an entry is red", () => {
+    expect(check({ files: { "book.md": "", [`tree/${ARTIFACT}`]: EMPTY, [`tree/${FINDINGS}`]: SEVERITY } })).toEqual(red(unmarked(FINDINGS, "Severity")));
+  });
+});

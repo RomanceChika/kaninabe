@@ -11,7 +11,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - A section is a `## N.` section of the book. A `###` heading does not start a section.
 - What stands below a `###` heading belongs to its `## N.` section.
 - A section may have several `ts` blocks, and all of them are read.
-- The contract file of a section is the union of the declarations exported from all the entries that the marks of the section name. A mark with a list brings only the names of its list (see "Marks with a list of names").
+- The contract file of a section is the union of what the marks of the section cover: every declaration that the entry of a mark without a list exports, and, for a mark with a list, only the names of that list (see "Marks with a list of names").
 - Only marked entries are compared. An entry that is marked without a list is compared in full: every declaration it exports.
 - A relative re-export inside the same module (`export * from`, `export { a } from`) is followed.
 - A name that two or more `export *` of one file bring, and that the file does not export by name itself, is ambiguous. It is not in the comparable form, whether the texts are the same or differ, and the finding names it.
@@ -61,12 +61,14 @@ The definition below is the source of this check. K1 is a convention of the book
 - When the `ts` blocks of a section export one name with two or more texts, the export of an entry that lists the name agrees when it is the same as any one of them. An entry of that section that is marked without a list is compared as before: the name is not in the comparable form.
 - Limit: which of those texts belongs to which entry is not told apart. Two entries that have each other's text stay green.
 - An entry that exports a name that no list of its path has is red, even when a section that marks it declares the name. It is one finding for each name, of no section, and that export is not compared with a section. Only the finding of the owner (see "Owners") may be given besides it.
-- A section that has marks with and without a list asks every declaration that its `ts` blocks export of the union of the exports of all the entries that its marks name. An entry with a list may still export only the names of the lists of its path.
+- A section that has marks with and without a list asks every declaration that its `ts` blocks export of the union of what its marks cover. A mark without a list covers every export of its entry. A mark with a list covers the names of its own list only: a name that only a list of the path in another section has is not compared here with that entry.
+- An entry with a list may still export only the names of the lists of its path. For a name that such an entry of the section exports and no list of its path has, "in the book only" is not said in that section beside the finding for the export.
 
 ## Removed marks
 
 - The fourth argument, the text of the book at the base, is optional. Without it, removed marks are not checked, and nothing is said about them.
 - Only the marks of the base book are read: its `ts` blocks are not parsed, and no file of an entry is read for it.
+- A base book with no `## N.` section, an empty file included, is no verdict. A base book that has sections and no mark is a normal book.
 - A path that a mark of the base book names and no mark of the book names is red: one finding that names the path, and none for each name.
 - A path that is marked without a list in the base book and only with lists in the book is red: one finding that names the path.
 - A name that a list of the base book has for a path, and that the marks of that path in the book do not cover, is red: the finding names the path and the name. A mark without a list covers every name.
@@ -84,7 +86,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - A member or declaration is in the code only.
 - A member or declaration is in the book only.
 - The same name has a different text, also when only one of the marked entries of a section has the other text.
-- A name of the book is exported by no marked entry of a section that has a mark without a list, whatever its form (a `class` or a re-export included).
+- A name of the book is exported, in a section that has a mark without a list, by no export that a mark of the section covers, whatever its form (a `class` or a re-export included). The exception is in "Marks with a list of names".
 - A name of a list is not exported by the `ts` blocks of its section, or not by its entry.
 - An entry exports a name that no list of its path has, when all its marks have a list.
 - A mark of the base book says something that the book no longer says.
@@ -130,10 +132,12 @@ Each finding is a line `book: <finding>`. `<at>` is `section <n> (<marked entrie
 | a path marked twice, standard error | `book: <entry> is marked twice` |
 | a name listed twice for a path, standard error | `book: <entry> lists <name> twice` |
 | the base book is malformed, standard error | `book: the base book: <what would be said of the book>` |
+| the base book has no section, standard error | `book: the base book: it has no section` |
 
 ## Cannot judge
 
 - The book, the base book (when given), the module tree or an entry file is missing, unreadable or malformed (for example a fence left open).
+- The base book has no `## N.` section.
 - Two `## N.` headings of the book have the same number.
 - A line outside fences starts with `Landed:` and does not have the form of a mark, also before the first `## N.` heading.
 - A mark, in its correct form, stands before the first `## N.` heading.

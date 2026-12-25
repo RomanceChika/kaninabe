@@ -1,0 +1,102 @@
+import { posix } from "node:path";
+import ts from "typescript";
+import { codeForm, type Form } from "./form.ts";
+import { declared, has, parse } from "./source.ts";
+
+/** A name that is re-exported from outside the module, with what `from` names. */
+export interface Outside {
+  readonly from: string;
+}
+
+/** The exports of an entry: what each name is. */
+export type Exports = ReadonlyMap<string, Form | Outside>;
+
+/** The nodes of each name (`undefined` among them for a form that is not a declaration), or where it comes from outside. */
+type Nodes = Map<string, readonly (ts.Node | undefined)[] | Outside>;
+
+interface Context {
+  readonly read: (file: string) => string;
+  readonly dir: string;
+  readonly seen: ReadonlySet<string>;
+}
+
+const NOT_COMPARABLE: readonly undefined[] = [undefined];
+
+const localsOf = (file: ts.SourceFile): Map<string, readonly (ts.Node | undefined)[]> => {
+  const locals = new Map<string, readonly (ts.Node | undefined)[]>();
+  for (const statement of file.statements) {
+    for (const [name, node] of declared(statement)) locals.set(name, [...(locals.get(name) ?? []), node]);
+  }
+  return locals;
+};
+
+/** The file that a relative specifier of `from` names, when it is in the same module; none otherwise. */
+const targetsOf = (from: string, specifier: string, dir: string): string[] =>
+  [specifier]
+    .filter((s) => s.startsWith("."))
+    .map((s) => posix.join(posix.dirname(from), s))
+    .filter((target) => target.startsWith(`${dir}/`));
+
+/** The specifier of `export … from`, or the empty string without `from`. */
+export const specifierOf = (statement: ts.ExportDeclaration): string => statement.moduleSpecifier?.getText().slice(1, -1) ?? "";
+
+/** What the targets export; a file that is already being read brings nothing. */
+const followed = (targets: readonly string[], context: Context): Nodes =>
+  new Map(targets.filter((target) => !context.seen.has(target)).flatMap((target) => [...nodesOf(target, context)]));
+
+/** `export * from`: what the target exports, without its default. */
+const star = (targets: readonly string[], context: Context): Nodes => new Map([...followed(targets, context)].filter(([name]) => name !== "default"));
+
+/** What `export { … }` or `export * as` brings. Only `export { a } from` inside the module is comparable: a renaming export, a local one and a namespace are not. */
+const named = (targets: readonly string[], clause: ts.NamedExportBindings, context: Context): Nodes => {
+  const from = followed(targets, context);
+  const bindings = [...[clause].filter(ts.isNamespaceExport), ...[clause].filter(ts.isNamedExports).flatMap((c) => [...c.elements])];
+  return new Map(
+    bindings.map((binding) => {
+      const plain = ts.isExportSpecifier(binding) && binding.propertyName === undefined;
+      return [binding.name.text, (plain ? from.get(binding.name.text) : undefined) ?? NOT_COMPARABLE];
+    }),
+  );
+};
+
+/** The names of an `export … from` that leaves the module; `export *` is kept under its specifier, as several may stand. */
+export const outside = (specifier: string, clause: ts.NamedExportBindings | undefined): Nodes => {
+  if (clause === undefined) return new Map([[`* from ${specifier}`, { from: specifier }]]);
+  const bindings = ts.isNamedExports(clause) ? [...clause.elements] : [clause];
+  return new Map(bindings.map((binding) => [binding.name.text, { from: specifier }]));
+};
+
+const reExported = (path: string, statement: ts.ExportDeclaration, context: Context): Nodes => {
+  const specifier = specifierOf(statement);
+  const targets = targetsOf(path, specifier, context.dir);
+  const clause = statement.exportClause;
+  if (specifier !== "" && targets.length === 0) return outside(specifier, clause);
+  return clause === undefined ? star(targets, context) : named(targets, clause, context);
+};
+
+/** What a statement that is not `export … from` or `export { }` exports. */
+const exported = (statement: ts.Statement, locals: ReturnType<typeof localsOf>): Nodes => {
+  if (ts.isExportAssignment(statement)) return new Map([["default", NOT_COMPARABLE]]);
+  if (!has(statement, ts.SyntaxKind.ExportKeyword)) return new Map();
+  if (has(statement, ts.SyntaxKind.DefaultKeyword)) return new Map([["default", NOT_COMPARABLE]]);
+  const names = new Set(declared(statement).map(([name]) => name));
+  return new Map([...locals].filter(([name]) => names.has(name)));
+};
+
+const nodesOf = (path: string, context: Context): Nodes => {
+  const file = parse(context.read(path), path);
+  const next = { ...context, seen: new Set([...context.seen, path]) };
+  const locals = localsOf(file);
+  const stars: Nodes = new Map();
+  const own: Nodes = new Map();
+  for (const statement of file.statements) {
+    const into = ts.isExportDeclaration(statement) && statement.exportClause === undefined ? stars : own;
+    const found = ts.isExportDeclaration(statement) ? reExported(path, statement, next) : exported(statement, locals);
+    for (const [name, nodes] of found) into.set(name, nodes);
+  }
+  return new Map([...stars, ...own]); // what the file exports by name wins over `export *`
+};
+
+/** The exports of the entry at `path`, a file of the module in `dir`. */
+export const exportsOf = (path: string, dir: string, read: (file: string) => string): Exports =>
+  new Map([...nodesOf(path, { read, dir, seen: new Set() })].map(([name, nodes]) => [name, "from" in nodes ? nodes : codeForm(nodes)]));

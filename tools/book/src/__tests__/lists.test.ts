@@ -238,6 +238,13 @@ describe("a section with marks with and without a list", () => {
     expect(mixed("export type A = number;\n", `${B}${A}`)).toEqual(red(differs(where, "A"), notListed(EXPR, "A")));
   });
 
+  it("still compares the export of another entry although the entry that lists the name does not export it", () => {
+    const C = "export type C = boolean;\n";
+    const book = bookOf(SECTION_1, SECTION_2, `${block}${C}`, { 3: [EXTRA, listed(EXPR, "B"), listed(ARTIFACT, "C")] });
+    const files = { "book.md": book, [`tree/${FINDINGS}`]: EMPTY, [`tree/${EXTRA}`]: `${A}export type B = string;\n`, [`tree/${EXPR}`]: EMPTY, [`tree/${ARTIFACT}`]: `${C}${B}` };
+    expect(check({ files })).toEqual(red(differs(at(3, EXTRA, EXPR, ARTIFACT), "B"), notListed(ARTIFACT, "B")));
+  });
+
   it("does not take a name that the entry lists in another section as a name of the code only", () => {
     const book = bookOf(SECTION_1, SECTION_2, block, { 1: [listed(FINDINGS, "Severity")], 2: [ARTIFACT], 3: [EXPR, listed(FINDINGS, "B")] });
     expect(check({ files: { "book.md": book, [`tree/${FINDINGS}`]: `${SEVERITY}${B}`, [`tree/${EXPR}`]: A } })).toEqual(GREEN);

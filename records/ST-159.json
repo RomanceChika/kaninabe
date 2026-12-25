@@ -23,6 +23,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "5c5f1919471c3243843bff965598dae262d96323"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "76fa3ecf59f5b8f290c8b04f2b4c79921022d7df",
+   "config": [
+    "tools/gate/ai-tool-config.tsv"
+   ]
   }
  ]
 }

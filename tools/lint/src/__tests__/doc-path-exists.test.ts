@@ -49,12 +49,27 @@ describe("LC-022 and LC-023 the end of the token", () => {
   });
 });
 
+describe("LC-021 the form of the comment", () => {
+  it("judges a path in a block comment and in a JSDoc comment", () => {
+    expect(names(lint("doc-path-exists", "/* see docs/missing.md */\nexport const a = 1;\n", "src/example.ts", [{ tree: TREE }]), "docs/missing.md")).toBe(true);
+    expect(names(lint("doc-path-exists", "/**\n * see docs/missing.md\n */\nexport const a = 1;\n", "src/example.ts", [{ tree: TREE }]), "docs/missing.md")).toBe(true);
+  });
+});
+
+describe("LC-023 a URL and a path in one comment", () => {
+  it("judges the path and not the URL", () => {
+    expect(doc("see https://example.com/docs/a.md and docs/b.md")).toHaveLength(1);
+    expect(names(doc("see https://example.com/docs/a.md and docs/b.md"), "docs/b.md")).toBe(true);
+  });
+});
+
 describe("LC-020 the option", () => {
   const source = "// see docs/rules/process/standard.md\nexport const a = 1;\n";
 
   it("refuses to run without the option, with a list that is not strings, and with an unknown key", () => {
     expect(() => lint("doc-path-exists", source)).toThrow();
     expect(() => lint("doc-path-exists", source, "src/example.ts", [{ tree: [1] }])).toThrow();
+    expect(() => lint("doc-path-exists", source, "src/example.ts", [{}])).toThrow();
     expect(() => lint("doc-path-exists", source, "src/example.ts", [{ tree: TREE, extra: true }])).toThrow();
   });
 

@@ -20,6 +20,19 @@ describe("LC-010 a history marker in a comment", () => {
   });
 });
 
+describe("LC-010 the form of the comment", () => {
+  it.each(["added on 2026-12-24", "see PR 12", "see #34", "TODO later", "no longer a list"])("is an error in a block comment and in a JSDoc comment for: %s", (text) => {
+    expect(block(text).length).toBe(1);
+    expect(lint("no-history-comment", `/**\n * ${text}\n */\nexport const a = 1;\n`).length).toBe(1);
+  });
+
+  it("names the other marks too", () => {
+    expect(names(comment("see #34"), "#34")).toBe(true);
+    expect(names(comment("no longer a list"), "no longer")).toBe(true);
+    expect(names(comment("TODO later"), "TODO")).toBe(true);
+  });
+});
+
 describe("LC-011 only comments are judged", () => {
   it("is silent for the markers in a string, a template and an identifier (control)", () => {
     expect(lint("no-history-comment", 'export const a = "TODO 2026-12-24 PR 12";\nexport const b = `review round #3`;\nexport const todo = 1;\n')).toEqual(SILENT);
@@ -37,6 +50,11 @@ describe("LC-012 an ignore directive of a tool", () => {
 });
 
 describe("LC-013 @ts-expect-error", () => {
+  it("is an error in a block comment, and silent in one of a .type-control file (control)", () => {
+    expect(lint("no-history-comment", "/* @ts-expect-error x */\nexport const a = 1;\n").length).toBe(1);
+    expect(lint("no-history-comment", "/* @ts-expect-error x */\nexport const a = 1;\n", "src/a.type-control.ts")).toEqual(SILENT);
+  });
+
   it("is an error in an ordinary file", () => {
     expect(comment("@ts-expect-error the type is wrong", "src/foo.ts").length).toBe(1);
   });
@@ -67,6 +85,10 @@ describe("LC-014 a block of comment lines above 10 lines", () => {
   it("is silent for 11 comments that trail code on their own lines (control)", () => {
     const trailing = Array.from({ length: 11 }, (_, index) => `export const a${index} = ${index}; // note`).join("\n");
     expect(lint("no-history-comment", `${trailing}\n`)).toEqual(SILENT);
+  });
+
+  it("is silent for two runs of 6 lines that a blank line separates (control)", () => {
+    expect(lint("no-history-comment", `${lines(6)}\n\n${lines(6)}\nexport const a = 1;\n`)).toEqual(SILENT);
   });
 
   it("is silent for two blocks of 6 lines that code separates (control)", () => {

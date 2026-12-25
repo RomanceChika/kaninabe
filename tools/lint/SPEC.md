@@ -13,7 +13,7 @@ The local ESLint rules of the cleanliness limits of the v3 tree that the limits 
 - The entry is `src/index.ts`. Its default export is `{ rules }` with exactly four rules: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`.
 - The plugin is used under the name `arch`, so the rules are `arch/file-name`, `arch/file-class`, `arch/no-history-comment`, `arch/doc-path-exists`.
 - The package only holds the rules and their tests. Running them on the tree (rows of the limits table, the configuration, the repair of the files that then turn red) is a later unit.
-- The boolean parameter is not a rule of this package: it is the row `boolean-parameter` of the limits table and is already in force (see the open points).
+- The boolean parameter is not a rule of this package: it is the row `boolean-parameter` of the limits table and is already in force.
 
 ## Promises
 
@@ -21,7 +21,7 @@ The local ESLint rules of the cleanliness limits of the v3 tree that the limits 
 
 - LC-001: the file name is lowercase kebab-case. Dots may separate parts, each part kebab-case (`commands.table.ts`, `eslint.cautions.config.mjs`). A capital letter, `_` or any other character is an error. The folders of the path are not checked.
 - LC-002: the part of the name before the first dot ends in none of `-parts`, `-rest`, `-misc`, `-utils`, `-helpers`, `-common`.
-- LC-003: the part of the name before the first dot does not end in `-<digits>`, and does not end in a letter followed directly by digits (`foo2` and `foo-2` are errors), unless its last `-` segment is a word of the closed list `sha1`, `sha256`, `sha512`, `utf8`, `base64` (`sha256.ts`, `hash-sha256.ts` are silent). A name that is only digits (`404.ts`) is an error too. A digit inside the name (`st114-record`) and a segment that ends in a letter (`s0-1b`) are not errors. A word is added to the list only by a change of this SPEC.
+- LC-003: the part of the name before the first dot does not end in `-<digits>`, and does not end in a letter followed directly by digits (`foo2` and `foo-2` are errors), unless its last `-` segment is a word of the closed list `sha1`, `sha256`, `sha512`, `utf8`, `base64` (`sha256.ts`, `hash-sha256.ts` are silent). A name that is only digits (`404.ts`) is an error too. A digit inside the name (`st114-record`) and a segment that ends in a letter (`s0-1b`) are not errors. A word is added to the list only by a change of this SPEC. The list is a departure from the plan, which says only "trailing number": the name of a hash or of an encoding ends in digits and is not a count of copies, and the plan's rule would turn such a name red for no reason.
 - LC-005: a name whose part before the first dot is only `utils`, `helpers`, `common` or `misc` is an error (`utils.ts`, `utils.test.ts`).
 - LC-004: `index.ts` and a name with a `.test`, `.table`, `.schema`, `.type-control` or `.config` part are judged by the same rules (no exemption).
 

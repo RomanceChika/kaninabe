@@ -4,11 +4,11 @@ import { SILENT, lint, names } from "./support.ts";
 const name = (file: string): string[] => lint("file-name", "export const a = 1;\n", file);
 
 describe("LC-001 the file name is lowercase kebab-case", () => {
-  it.each(["src/foo-bar.ts", "src/index.ts", "src/commands.table.ts", "tools/arch/src/eslint.cautions.config.mjs", "src/foo.test.ts", "src/foo.type-control.ts", "src/st114-record-rounds.test.ts", "src/x.mts"])("is silent for %s (control)", (file) => {
+  it.each(["src/foo-bar.ts", "src/index.ts", "src/commands.table.ts", "tools/arch/src/eslint.cautions.config.mjs", "src/foo.test.ts", "src/foo.type-control.ts", "src/st114-record-rounds.test.ts", "src/x.mts", "src/foo.bar-baz.ts"])("is silent for %s (control)", (file) => {
     expect(name(file)).toEqual(SILENT);
   });
 
-  it.each(["src/FooBar.ts", "src/fooBar.ts", "src/foo_bar.ts", "src/Foo.ts", "src/foo bar.ts"])("is an error for %s, and names the file", (file) => {
+  it.each(["src/FooBar.ts", "src/fooBar.ts", "src/foo_bar.ts", "src/Foo.ts", "src/foo bar.ts", "src/foo.Bar.ts", "src/foo.bar_baz.ts"])("is an error for %s, and names the file", (file) => {
     expect(names(name(file), file.slice(file.lastIndexOf("/") + 1))).toBe(true);
   });
 
@@ -33,7 +33,7 @@ describe("LC-003 a name that ends in a number", () => {
     expect(names(name(file), file.slice(file.lastIndexOf("/") + 1))).toBe(true);
   });
 
-  it.each(["src/st114-record.ts", "src/s0-1b.ts", "src/sha256.ts", "src/hash-sha256.test.ts", "src/utf8.ts", "src/base64.ts"])("is silent for %s (control: a digit inside, a segment that ends in a letter, a word of the closed list)", (file) => {
+  it.each(["src/st114-record.ts", "src/s0-1b.ts", "src/sha1.ts", "src/sha256.ts", "src/sha512.ts", "src/hash-sha256.test.ts", "src/utf8.ts", "src/base64.ts"])("is silent for %s (control: a digit inside, a segment that ends in a letter, a word of the closed list)", (file) => {
     expect(name(file)).toEqual(SILENT);
   });
 

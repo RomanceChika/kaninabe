@@ -23,6 +23,7 @@ describe("LC-030 a typed data-row file holds only data", () => {
     ["var", "export var a = 1;\n"],
     ["an expression statement", "console.log(1);\n"],
     ["a list of names exported", "const a = 1;\nexport { a };\n"],
+    ["a default export", "export default 1;\n"],
   ])("is an error for %s", (_, code) => {
     expect(table(code).length).toBe(1);
   });
@@ -74,7 +75,7 @@ describe("LC-031 a function value in a data-row file", () => {
     ["an arrow function as the value", "export const f = (): number => 1;\n"],
     ["a function expression as the value", "export const f = function (): number { return 1; };\n"],
     ["an arrow function inside an object", "export const rows = [{ id: \"a\", run: (): number => 1 }];\n"],
-    ["an arrow function as an argument of a call", "export const rows = list((x: number) => x);\ndeclare const list: (f: (x: number) => number) => number;\n"],
+    ["an arrow function as an argument of a call", "export const rows = list((x: number) => x);\n"],
   ])("is an error for %s", (_, code) => {
     expect(table(code).length).toBeGreaterThan(0);
   });

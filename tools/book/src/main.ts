@@ -2,7 +2,7 @@ import { posix } from "node:path";
 import { matchCommand, usageLines } from "../../shared/src/commands.ts";
 import { commands } from "./commands.table.ts";
 import { judge } from "./judge.ts";
-import { readBookText } from "./marks.ts";
+import { readBookText, type BookText } from "./marks.ts";
 import { Stop } from "./stop.ts";
 import { readTree } from "./tree.ts";
 
@@ -21,11 +21,22 @@ const need = (io: Io, file: string, what: string): string => {
   }
 };
 
+/** The base book is read as the book is; a reason why it cannot be read says that it is the base book. */
+const baseText = (io: Io, file: string): BookText => {
+  const text = need(io, file, "the base book");
+  try {
+    return readBookText(text);
+  } catch (error) {
+    throw new Stop(`the base book: ${String(error)}`);
+  }
+};
+
 const findingsOf = (io: Io, words: readonly string[]): string[] => {
-  const [bookFile = "", modulesFile = "", root = ""] = words; // `matchCommand` has checked that there are three
+  const [bookFile = "", modulesFile = "", root = "", baseFile] = words; // `matchCommand` has checked that there are three or four
   const book = readBookText(need(io, bookFile, "the book"));
+  const base = baseFile === undefined ? undefined : baseText(io, baseFile);
   const modules = readTree(need(io, modulesFile, "the module tree"));
-  return judge({ book, modules, read: (file) => need(io, posix.join(root, file), file) });
+  return judge({ book, base, modules, read: (file) => need(io, posix.join(root, file), file) });
 };
 
 /** Compares the book with the code and returns the exit code (0 green, 1 findings, 2 no verdict). */

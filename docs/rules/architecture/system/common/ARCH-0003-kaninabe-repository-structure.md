@@ -67,7 +67,7 @@ decisions: [ADR-0026]
 
 - **MUST** 根に directory を足す PR は、同じ PR で「根の directory」の表に行を足す。 [出典: PRIN-0007、NEW DECISION] [検査: tests/rule-hierarchy/arch-0003.test.mjs]
 - **MUST** 変更する path は、base の `gate-data.json` の `freeze` から生成した許可の一覧で決める。凍結した path の例外は `frozen-security-fix` の判定に従う。 [出典: DECIDED (v3 design, R46)、`tools/gate/src/freeze.ts`] [検査: tools/gate/src/__tests__/freeze.test.ts]
-- **MUST** 新しい実装は v3 の木に置く。製品の切り替えを終えた Stage 7 で `legacy/` と `framework/` を削除する。 [出典: DECIDED (v3 design, R45)、削除の段は NEW DECISION] [未検査: known-gaps]
+- **MUST** 新しい実装は v3 の木に置く。製品が v3 に切り替わり、旧 tree を比較の相手にする検査が 1 つも残っていなくなったあと、ステージ 4「本番で使える」の最後で `legacy/` と `framework/` を削除する。 [出典: DECIDED (v3 design, R45)、削除の段は NEW DECISION] [未検査: known-gaps]
 - **MUST** module の実装は 1 PR で 1 unit を扱う。分けた module では変更する unit まで名指す。 [出典: DECIDED (v3 design, P13)、DECIDED (v3 design, R90)] [未検査: known-gaps]
 - **MUST** 指した場所の外の変更は、PR の種類と、関門がその PR に認めた追加の path に限る。契約を変えるときは `contract` の判定で、持ち主と直接の利用側を review の範囲に入れる。 [出典: DECIDED (v3 design, P13)、DECIDED (v3 design, R122)、`tools/gate/src/judges.ts`・`pr-scope.ts`] [検査: tools/gate/src/__tests__/pr-scope.test.ts] [未検査: known-gaps]
 - **MUST NOT** 同じ語の意味を使い手ごとに決めない。境界を渡る語は `contract` に、compiler の中で共有する診断と生成物の語は `base` に置く。 [出典: DECIDED (v3 design, P9)、`interfaces.md` §1・§2・§4] [未検査: known-gaps]

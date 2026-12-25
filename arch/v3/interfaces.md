@@ -474,7 +474,7 @@ One row per situation. A request is refused in this order: the shape of the inpu
 
 A situation not in this table is a `contract-change`. A row of this table is quoted in the brief of every unit that implements a decision (R68).
 
-The words a stage may carry. A word of another stage, or a stage whose kind is not the SQLSTATE's, is no refusal. The runtime and the database give the same word for the same event, so the `ActionError` is the same whichever finds it.
+The words a stage may carry. A word of another stage, or a stage whose kind is not the SQLSTATE's, is no refusal. The one exception is the `resend` stage: its kind is `conflict`, and a refusal there that carries one of the three words `resend_input_mismatch`, `resend_expired`, `resend_target_deleted` takes the kind `guard` of that word (`UC412`), as section 4.1 and the table above say. The runtime and the database give the same word for the same event, so the `ActionError` is the same whichever finds it.
 
 | stage | word |
 |---|---|
@@ -1398,7 +1398,7 @@ Findings: `MG1` name shape or missing declared name; `MG2` order or collision wi
 Migration files are `FileArtifact` with role `'migration'`; the key is the declared file name.
 **Names, order and existing objects.** Migration names are declared in the spec; the ones for the product (schemas and the closing privileges) are declared apart from those of each table. Declarations are unique, every dependency is made, and no file depends on a later one. Past files keep their name and SHA-256, a new one comes after the last kept one, and the closing privileges come last. A later file that makes the same object is a finding, and a change of the structure of a table is `unsupported`. Every migration starts with `check_function_bodies = on`, `standard_conforming_strings = on` and an empty `search_path`.
 
-On an existing database: a table, sequence, index or constraint is made with a plain `create`, so a taken name stops the migration. The closing migration drops the policies of the owner by their declared names and makes them again, and a policy that no plan declares stops it. A function and a trigger are `create or replace`.
+On an existing database: a table, sequence, index or constraint is made with a plain `create`, so a taken name stops the migration. The closing migration drops the policies of the owner by their declared names and makes them again, and a policy that no plan declares stops it. A function and a trigger are `create or replace`. The helper of a role (`is_<role>`, which tells a person one thing about themselves) is in the base schema, not in the exposed one: the policies and the lists ask it, and no caller names it.
 
 A tool that applies migrations runs all files in one transaction; if it commits file by file, no state between two files may leave a function executable by `public`.
 

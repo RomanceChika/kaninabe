@@ -101,6 +101,15 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "c7e4f30a5ad80126ec7fd8079e4231a0baf49347"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "06345bf282c845e30013e6d514a333f4f83dcbd4"
     }
   ]
 }

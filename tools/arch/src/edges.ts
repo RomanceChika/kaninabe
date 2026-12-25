@@ -10,14 +10,20 @@ import type { ImportRef } from "./imports.ts";
 export interface Context {
   readonly architecture: Architecture;
   readonly table: PathTable;
+  /** The paths of the snapshot: an imported entry must have its file among them. */
+  readonly files: ReadonlySet<string>;
 }
 
 /** Where an import points: a module, and the unit of that module when the specifier or path names one. */
 interface Target {
   readonly module: string;
   readonly unit?: string;
-  /** Set only for a specifier `@kaninabe/<module>/<name>` where `<name>` is no unit of the module. */
+  /** Set only for a specifier that names an entry of the module: the file that the entry must have. */
+  readonly entryFile?: string;
+  /** Set only for a specifier `@kaninabe/<module>/<name>` where `<name>` is no unit and no entry of the module. */
   readonly unknownUnit?: true;
+  /** Set only for the specifier `@kaninabe/<module>` of a module that has no root entry. */
+  readonly noRoot?: true;
 }
 
 const PREFIX = "@kaninabe/";
@@ -29,8 +35,9 @@ const named = (specifier: string, ctx: Context): Target | undefined => {
   const unit = slash < 0 ? undefined : rest.slice(slash + 1);
   const row = ctx.architecture.tree.modules.find((m) => m.name === module);
   if (row === undefined) return undefined;
-  if (unit === undefined) return { module };
-  return row.units.includes(unit) ? { module, unit } : { module, unknownUnit: true };
+  if (unit === undefined) return row.root === false ? { module, noRoot: true } : { module };
+  if (row.units.includes(unit)) return { module, unit };
+  return row.entries?.includes(unit) === true ? { module, entryFile: `${row.dir}/src/${unit}/index.ts` } : { module, unknownUnit: true };
 };
 
 const relative = (file: string, specifier: string, ctx: Context): Target | undefined => {
@@ -84,12 +91,18 @@ const checkEdge = (file: string, from: Target, to: Target, ctx: Context): Findin
   ...checkLibrary(file, from, to, ctx),
 ];
 
+const checkEntryFile = (file: string, specifier: string, to: Target, ctx: Context): Finding[] => {
+  if (to.entryFile === undefined || ctx.files.has(to.entryFile)) return [];
+  return [finding("entry-file-missing", file, `${specifier} is an entry, but ${to.entryFile} does not exist`)];
+};
+
 const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): Finding[] => {
   if (ref.specifier.startsWith(PREFIX)) {
     const to = named(ref.specifier, ctx);
     if (to === undefined) return [finding("import-not-in-table", file, `${ref.specifier} is not a module of the table`)];
-    if (to.unknownUnit) return [finding("unit-name-not-in-table", file, `${ref.specifier} names no unit of ${to.module}`)];
-    return checkEdge(file, from, to, ctx);
+    if (to.noRoot) return [finding("module-root-not-in-table", file, `${ref.specifier}: ${to.module} has no root entry`)];
+    if (to.unknownUnit) return [finding("unit-name-not-in-table", file, `${ref.specifier} names no unit or entry of ${to.module}`)];
+    return [...checkEdge(file, from, to, ctx), ...checkEntryFile(file, ref.specifier, to, ctx)];
   }
   if (!ref.specifier.startsWith(".")) return [];
   const to = relative(file, ref.specifier, ctx);

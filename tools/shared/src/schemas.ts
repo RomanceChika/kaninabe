@@ -3,6 +3,12 @@ import { z } from "zod";
 const name = z.string().min(1);
 const nameList = z.array(name);
 
+/**
+ * An entry of a module (a public door that is no unit): words joined by `/`. A word holds lower-case ASCII letters, digits and `-`,
+ * and starts and ends with a letter or a digit.
+ */
+const entryName = z.string().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\/[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/);
+
 const moduleRow = z.strictObject({
   name,
   division: z.enum(["contract", "compiler", "runtime", "conformance"]),
@@ -13,8 +19,17 @@ const moduleRow = z.strictObject({
   visibility: z.enum(["public", "library", "internal"]),
   imports: nameList,
   units: nameList,
+  entries: z.array(entryName).optional(),
+  /** `false`: the module has no root entry, so `@kaninabe/<name>` names nothing. */
+  root: z.literal(false).optional(),
   pattern: name.optional(),
   why_independent: name.optional(),
+}).superRefine((row, ctx) => {
+  const seen = new Set<string>(row.units);
+  for (const [i, entry] of (row.entries ?? []).entries()) {
+    if (seen.has(entry)) ctx.addIssue({ code: "custom", path: ["entries", i], message: `${entry} is already a unit or an entry of ${row.name}` });
+    seen.add(entry);
+  }
 });
 
 /** `arch/v3/module-tree.json`: the tree, as written for this repository. */

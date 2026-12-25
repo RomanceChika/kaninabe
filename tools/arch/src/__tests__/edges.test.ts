@@ -5,7 +5,7 @@ import { importFindings } from "../edges.ts";
 import type { Context } from "../edges.ts";
 import { architecture } from "./fixtures.ts";
 
-const contextOf = (a: Architecture): Context => ({ architecture: a, table: pathTableOf(a) });
+const contextOf = (a: Architecture, files: readonly string[] = []): Context => ({ architecture: a, table: pathTableOf(a), files: new Set(files) });
 const real = contextOf(architecture);
 const checks = (file: string, source: string, ctx: Context = real): string[] => importFindings(file, source, ctx).map((f) => f.check);
 

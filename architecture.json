@@ -10,6 +10,11 @@
         "visibility": "public",
         "imports": [],
         "units": [],
+        "entries": [
+          "plan",
+          "test-data"
+        ],
+        "root": false,
         "pattern": "published language"
       },
       {
@@ -79,6 +84,12 @@
           "solver"
         ],
         "units": [],
+        "entries": [
+          "plan-rows",
+          "check-rows",
+          "targets",
+          "engine"
+        ],
         "pattern": "pass manager and plugin row types"
       },
       {
@@ -247,6 +258,24 @@
           "contract"
         ],
         "units": [],
+        "entries": [
+          "engine",
+          "actor",
+          "actor/wire",
+          "actor/forge",
+          "executor",
+          "entry",
+          "permission",
+          "refusal",
+          "result",
+          "ports",
+          "log",
+          "route",
+          "input",
+          "url",
+          "datetime",
+          "markdown"
+        ],
         "why_independent": "Framework-free, platform-free core; its engine entry is usable alone."
       },
       {
@@ -308,6 +337,17 @@
           "contract"
         ],
         "units": [],
+        "entries": [
+          "defense",
+          "gate",
+          "navigation",
+          "navigation/client",
+          "response",
+          "redirect",
+          "fetch",
+          "session",
+          "cron"
+        ],
         "pattern": "ports and adapters (driving adapter: the outside calls into the core)",
         "why_independent": "The only package that names next."
       },
@@ -322,6 +362,16 @@
           "contract"
         ],
         "units": [],
+        "entries": [
+          "db",
+          "stack",
+          "fakes",
+          "suites",
+          "oracle",
+          "contract-suites",
+          "http",
+          "vitest-preset"
+        ],
         "why_independent": "Never imported by production code."
       },
       {

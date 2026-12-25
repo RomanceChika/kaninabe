@@ -83,7 +83,7 @@ const bookDrift = (files: Snapshot, architecture: Architecture): Finding[] => {
  */
 export const check = (files: Snapshot, paths: readonly string[]): Finding[] => {
   const architecture = architectureOf(files);
-  const ctx: Context = { architecture, table: pathTableOf(architecture) };
+  const ctx: Context = { architecture, table: pathTableOf(architecture), files: new Set(Object.keys(files)) };
   const found = [
     ...moduleStructure(files, ctx),
     ...outsideTable(files, ctx.table),

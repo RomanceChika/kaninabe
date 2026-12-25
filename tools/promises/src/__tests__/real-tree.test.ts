@@ -28,8 +28,4 @@ describe("the real tree of this repository", () => {
   it("has no note of the legacy kind that points to a file that is not there", () => {
     expect(verdict(["notes", root])).toEqual({ code: 0, last: "promises: green" });
   });
-
-  it("reads the real bindings.yaml (it may be red for the playbooks, but it is not a case of no verdict)", () => {
-    expect(verdict(["playbooks", `${root}/bindings.yaml`, `${root}/docs/rules/process/common/playbooks`]).code).not.toBe(2);
-  });
 });

@@ -24,7 +24,7 @@ The definition below is the source of this check. The stoppers P12 (a promise ha
 - Each target file must have an entry, the entry must have the status `passed`, it must have one or more tests, and all its tests must be `passed`. A file that has no entry, or an entry with no test (a file that failed to load), or a test that is `skipped`, `pending`, `todo`, `disabled` or `failed` (even a test that is not of a promise), is red, naming the module and the file.
 - The test and the control of each promise (the titles that are found in the `*.test.ts` files of its module, as above) must be among the tests of the entries of the target files of that module; any target file of the module is fine. A title that is only in a file of another module, or in a file that is not a target, is not found.
 - A test of the report with the status `skipped`, `pending`, `todo` or `disabled` is red anywhere in the report, whether or not the file is a target. A `failed` test is looked at only in a target file.
-- An entry with a `name` that is not an absolute path (a relative path, or empty), or two entries with the same `name`, cannot be judged.
+- An entry with a `name` that is not a canonical absolute path (a relative path, empty, or with a `.` or `..` segment, an empty segment or a trailing `/`), or two entries with the same `name`, cannot be judged.
 
 ### `promises playbooks <bindings> <dir>`
 
@@ -56,7 +56,7 @@ The definition below is the source of this check. The stoppers P12 (a promise ha
 ## Cannot judge
 
 - An argument is missing or unknown, or a file is missing, unreadable or malformed (the module tree, the report, the bindings), a module folder of the module tree is not in the tree (a folder that holds no file counts as not there, as does a file in its place), the module tree has no module or a `dir` that is not a canonical relative path, `bindings` holds no word or a value that cannot be read, or the folder of `playbooks` has no `*.md`. This is neither green nor red: the program exits 2.
-- A `report` that is not JSON, or whose entries are not in the form of `name`, `status` and `assertionResults`; an entry whose `name` is not an absolute path; two entries with the same `name`.
+- A `report` that is not JSON, or whose entries are not in the form of `name`, `status` and `assertionResults`; an entry whose `name` is not a canonical absolute path; two entries with the same `name`.
 
 ## Result
 

@@ -155,7 +155,6 @@ describe("the report of vitest: the file of an entry is the path from the tree, 
     ["a path with a suffix", `${treeRoot}/base/a.test.ts.map`],
     ["a path from a tree that has this one as a prefix", `${treeRoot}x/base/a.test.ts`],
     ["a path with a folder in front of the tree", `/work${treeRoot}/base/a.test.ts`],
-    ["a path with a dot-dot", `${treeRoot}/sub/../base/a.test.ts`],
     ["the tree of another place", "/elsewhere/tree/base/a.test.ts"],
   ])("does not match an entry that is %s (control: the path under the tree is matched)", (_name, name) => {
     expectRed(withReport(reportNamed([name, passed])), null, "base/a.test.ts");
@@ -184,13 +183,14 @@ describe("the report of vitest: the file of an entry is the path from the tree, 
     });
   });
 
-  it.each(["base/a.test.ts", "", "./base/a.test.ts"])("gives no verdict for an entry named by the relative path or the empty path: %j (control: the absolute path is green)", (name) => {
+  it.each(["base/a.test.ts", "", "./base/a.test.ts", `${treeRoot}/./base/a.test.ts`, `${treeRoot}/base/../base/a.test.ts`, `${treeRoot}//base/a.test.ts`, `${treeRoot}/base/a.test.ts/`])("gives no verdict for an entry named by a relative path, the empty path or an absolute path that is not canonical: %j (control: the absolute path is green)", (name) => {
     expectNoVerdict(withReport(reportNamed([name, passed])));
     expectGreen(withReport(reportNamed([`${treeRoot}/base/a.test.ts`, passed])));
   });
 
   it("gives no verdict for a relative name of an entry that is not a target (control: absolute is green)", () => {
     expectNoVerdict(withReport(reportNamed([`${treeRoot}/base/a.test.ts`, passed], ["other.test.ts", rows("x")])));
+    expectNoVerdict(withReport(reportNamed([`${treeRoot}/base/a.test.ts`, passed], ["/elsewhere/./other.test.ts", rows("x")])));
     expectGreen(withReport(reportNamed([`${treeRoot}/base/a.test.ts`, passed], ["/elsewhere/other.test.ts", rows("x")])));
   });
 

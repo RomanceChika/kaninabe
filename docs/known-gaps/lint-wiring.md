@@ -1,0 +1,7 @@
+# The cleanliness rules of `tools/lint` are not run on the tree
+
+`tools/lint` holds four ESLint rules (`arch/file-name`, `arch/file-class`, `arch/no-history-comment`, `arch/doc-path-exists`) and their tests, but nothing runs them on the v3 tree. The limits table (`tools/lint-limits.table.ts`) has no row for them, `tools/arch/src/eslint.config.mjs` does not load the plugin, and the list of files that `arch/doc-path-exists` takes as its option is not made by any command. Until a unit wires them, a file name, a data-row file, a comment or a doc path that these rules would turn red passes. Some files of the tree would turn red when they are run (the data-row files that hold a function, the comments that hold one of the marks); a comment that writes the name of a rule with the prefix of a folder of the tree (`arch/…`) is read as a path by `arch/doc-path-exists`; the unit that wires the rules repairs them, and stops if a repair meets a rule of `tools/` (the form of a definition table) instead of weakening a rule.
+
+The closing unit follows ST-02 at once: a row in the limits table for each rule, the configuration reading the plugin, the list of files made from the same source that `arch check` already uses (one source, not two), and the repair of the files that then turn red. The change that closes the gap deletes this file.
+
+The wiring must also let `arch/file-name` see a file whose extension is not in lower case (`foo.TS`): a `files` pattern that only lists `*.ts` never runs the rule on it.

@@ -46,6 +46,7 @@
 | ログを出す | [logging.md](docs/rules/process/backend/system/standards/conventions/logging.md) |
 | どのサービスに何を載せるか | [ARCH-0001](docs/rules/architecture/system/common/ARCH-0001-compute-placement.md) |
 | 造語を足す・綴りを改める | [term-ledger-writing.md](docs/rules/process/common/specification/standards/term-ledger-writing.md)(造語は台帳に載せてから使う) |
+| PBI を切って SBI を進める(PBI の brief・SBI の plan・PR) | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「PBI を切って SBI を進める」の行([work-flow.md](docs/rules/process/common/playbooks/work-flow.md))+ [work-item-forms.md](docs/rules/process/common/standards/work-item-forms.md)(PBI の brief・SBI の plan・PR 本文の形) |
 | unit の list を決める | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「unit の list を決める」の行([plan-units.md](docs/rules/process/common/playbooks/plan-units.md)) |
 | 作業を計画する・brief を書く | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「作業を計画する」の行 + [brief-writing.md](docs/rules/process/common/standards/brief-writing.md)(brief の目的と項目、確定の条件) |
 | PR を出す・review を頼む・CI の起動を変える・merge する | [development-flow.md](docs/rules/process/common/development-flow.md)(どの検査を・どこで・いつ回すか。merge の条件) |

@@ -164,6 +164,33 @@
     "AGENTS.md",
     "docs/rules/process/common/playbooks/review.md"
    ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "0b33688072995ece62b2b3df60f8eef5a4e107ce32196f1cad151428a362a2bc",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/376#issuecomment-8071768331"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "commit": "bc2a38cc6879ef2b3ac586754ddb9badaa8b3635",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/382#issuecomment-8071771065"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "83f394fa6d684b6bbcf479bcc3a0ba322bfd1a2c",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/382#issuecomment-8072359061"
   }
  ]
 }

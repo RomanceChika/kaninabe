@@ -12,8 +12,15 @@ export interface Declared {
   readonly owned: ReadonlySet<string>;
 }
 
-/** What a statement of a block exports; a name of `export { }` or `export … from` has no node: it cannot be compared. */
+/** `export default` is not in the comparable form: what it declares keeps its name, without a node; an expression is `default`. */
+const defaulted = (statement: ts.Statement): Named[] => {
+  const names = declared(statement).map(([name]) => name);
+  return (names.length === 0 ? ["default"] : names).map((name) => [name, undefined]);
+};
+
+/** What a statement of a block exports; a name of `export { }`, `export … from` or `export default` has no node: it cannot be compared. */
 const exportedBy = (statement: ts.Statement): Named[] => {
+  if (ts.isExportAssignment(statement) || has(statement, ts.SyntaxKind.DefaultKeyword)) return defaulted(statement);
   if (ts.isExportDeclaration(statement)) return [...outside(specifierOf(statement), statement.exportClause).keys()].map((name) => [name, undefined]);
   return has(statement, ts.SyntaxKind.ExportKeyword) ? declared(statement) : [];
 };

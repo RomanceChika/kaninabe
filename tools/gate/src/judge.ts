@@ -6,8 +6,10 @@ import type { Sys } from "./collect/sys.ts";
 import { findingsOf, reasonOf, report } from "./commands.ts";
 import type { FindingCommand } from "./commands.ts";
 import type { Finding } from "./finding.ts";
+import { loadFacts } from "./load-facts.ts";
 import type { Io } from "./main.ts";
 import { reviewRecordWaiting } from "./review-input.ts";
+import { securityPaths } from "./security-paths.ts";
 
 /** What one gate came to: no finding, a finding, could not run, or was not asked for. */
 export type Step = "green" | "red" | "could-not-run" | "not-run";
@@ -132,15 +134,27 @@ const gates = (made: Made, io: Io): Outcomes & { readonly held: number } => {
   };
 };
 
+/** Names each path of the diff that makes the pull request strict, with the reasons. These lines change no verdict; only a table that cannot be read does. Answers whether it could be read. */
+const nameSecurityPaths = (made: Made, io: Io): boolean => {
+  try {
+    const paths = securityPaths(io, loadFacts(path.join(made.dir, "facts.json"), io).netDiff);
+    for (const [name, reasons] of paths) io.out(`security-path: ${name}: ${reasons.join("; ")}`);
+    return true;
+  } catch (error) {
+    io.out(`gate security-paths: could not run (${reasonOf(error)})`);
+    return false;
+  }
+};
+
 /**
  * `gate judge <request.json>`: `collect`, then the gates on what it wrote, in one process (brief S0-2b4a, 4.6).
- * Nothing runs after a failed `collect`; the scope gates need the scope.
+ * Nothing runs after a failed `collect`; the scope gates need the scope. The security paths of the diff are named after the gates.
  */
 export const judge = (file: string, io: Io, sys: Sys, architecture: () => Architecture): number => {
   const say = quiet(io);
   const made = collected(file, say, sys, architecture);
   const ran = made === undefined ? { ...FAILED, held: 0 } : gates(made, say);
-  const verdict = verdictOf(ran);
+  const verdict = made === undefined || nameSecurityPaths(made, say) ? verdictOf(ran) : COULD_NOT_RUN;
   if (verdict.code === 0 && ran.held > 0) say.out(`gate judge: waiting for the reviewer-b rounds of a draft pull request (${ran.held} finding(s) held back; this green is not a pass to merge)`);
   say.out(verdict.line);
   return verdict.code;

@@ -13,36 +13,37 @@ export const configRuleIds = ["config-round", "config-link"] as const;
 type ConfigRuleId = (typeof configRuleIds)[number];
 const configFinding = (rule: ConfigRuleId, path: string, message: string): Finding => finding(rule, path, message);
 
-/** The glob of a row of the list when the row is one glob and one reason, the glob is made of safe parts, and the glob is not already in the list. */
-const validGlob = (fields: readonly string[], globs: ReadonlySet<string>): string | undefined => {
+/** The glob and the reason of a row when the row is these two fields, the glob is made of safe parts, and the glob is not already in the list. */
+const validRow = (fields: readonly string[], rows: ReadonlyMap<string, string>): readonly [glob: string, reason: string] | undefined => {
   const [glob, reason] = fields;
-  const valid = fields.length === 2 && !!glob && !!reason && /^[A-Za-z0-9._*/-]+$/.test(glob) &&
-    !glob.split("/").some((part) => part === "" || part === "." || part === "..") && !globs.has(glob);
-  return valid ? glob : undefined;
+  if (fields.length !== 2 || !glob || !reason || !/^[A-Za-z0-9._*/-]+$/.test(glob)) return undefined;
+  return glob.split("/").some((part) => part === "" || part === "." || part === "..") || rows.has(glob) ? undefined : [glob, reason];
 };
 
-/** The globs of a list's text. Keep a literal replacement character in a reason, but refuse invalid bytes (the caller decodes). */
-export const parseGlobs = (text: string | undefined): Set<string> => {
-  if (text === undefined) return stop(`${CONFIG_LIST} is missing or unreadable`);
-  if (!text.endsWith("\n") || /[\0\r]/.test(text)) return stop(`${CONFIG_LIST}: expected LF-terminated rows without CR or NUL`);
-  const globs = new Set<string>();
+/** The reason of each glob of a list's text, in the order of the rows. Keep a literal replacement character in a reason, but refuse invalid bytes (the caller decodes). */
+export const parseRows = (text: string | undefined, list: string): Map<string, string> => {
+  if (text === undefined) return stop(`${list} is missing or unreadable`);
+  if (!text.endsWith("\n") || /[\0\r]/.test(text)) return stop(`${list}: expected LF-terminated rows without CR or NUL`);
+  const rows = new Map<string, string>();
   for (const [index, line] of text.slice(0, -1).split("\n").entries()) {
-    const fields = line.split("\t");
-    const glob = validGlob(fields, globs);
-    if (glob === undefined) return stop(`${CONFIG_LIST}: invalid or duplicate entry on line ${index + 1}`);
-    globs.add(glob);
+    const row = validRow(line.split("\t"), rows);
+    if (row === undefined) return stop(`${list}: invalid or duplicate entry on line ${index + 1}`);
+    rows.set(...row);
   }
-  return globs;
+  return rows;
 };
 
-/** The paths of a net diff that the globs list. A file can replace the directory of a trailing /**. */
+/** The globs of the text of the configuration list. */
+export const parseGlobs = (text: string | undefined): Set<string> => new Set(parseRows(text, CONFIG_LIST).keys());
+
+/** Whether a glob lists a path. A file can replace the directory of a trailing /**. */
+export const globLists = (glob: string, path: string): boolean =>
+  globMatches(glob, path) || (glob.endsWith("/**") && globMatches(glob.slice(0, -3), path));
+
+/** The paths of a net diff that the globs list. */
 export const listedPaths = (globs: Iterable<string>, diff: Facts["netDiff"]): Set<string> => {
   const list = [...globs];
-  const paths = new Set<string>();
-  for (const { path } of diff) {
-    if (list.some((glob) => globMatches(glob, path) || (glob.endsWith("/**") && globMatches(glob.slice(0, -3), path)))) paths.add(path);
-  }
-  return paths;
+  return new Set(diff.map(({ path }) => path).filter((path) => list.some((glob) => globLists(glob, path))));
 };
 
 /** Report every listed path even without a readable record. */

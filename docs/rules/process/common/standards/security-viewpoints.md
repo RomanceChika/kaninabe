@@ -16,6 +16,8 @@ security を見る review で、変更ごとに確かめる観点の一覧と、
 
 ## ルール
 
+きつめに見る PR(きつめの PR)とは、PR の差分に、base の側の表 `tools/gate/security-paths.tsv` に当たる path が 1 つ以上ある PR である。表の 1 行は path の glob と理由で、行の形と path の当たり方は [ai-tool-config.md](./ai-tool-config.md) の「list」と同じである。どの path がきつめかは表が正で、手順の文は表を名指し、glob を写さない。`gate judge` が、差分の path だけからこれを決め、当たった path と理由を出力に出す(PR の本文や brief の申告は見ない)。出力は判定の結果を変えず、この表のことで `gate judge` が止まるのは、表が読めないときだけである。きつめの PR に何を要求するかは、まだ gate に入っていない([known gap](../../../../known-gaps/attack-record-not-required-yet.md))。
+
 ### 観点の一覧
 
 変更を読むとき、各観点について「この変更でそれが起こりうるか」を確かめる。差分を読んで確かめ、確かめていない所は、確かめていないと書く。

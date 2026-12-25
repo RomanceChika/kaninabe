@@ -57,4 +57,5 @@ docs/rules/process/common/playbooks/pr-to-merge.md	the steps that carry a pull r
 docs/rules/process/common/playbooks/review.md	the steps that ask for the reviews and record the reviewers' clears that the gate reads
 docs/rules/process/common/playbooks/gate-broken.md	the steps for a broken gate or CI, which include the owner-only bypass of the default-branch ruleset
 docs/rules/process/common/development-flow.md	the rules of the push, review and merge gates, the review record and the conditions to merge
+tools/gate/security-paths.tsv	the paths that make a pull request strict, which the gate judge reads
 tools/gate/ai-tool-config.tsv	this list

@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { Stop } from "./stop.ts";
 
-const schema = z.object({ modules: z.array(z.object({ name: z.string(), dir: z.string(), units: z.array(z.string()) })) });
+const schema = z.object({ modules: z.array(z.object({ name: z.string(), dir: z.string(), units: z.array(z.string()), entries: z.array(z.string()).optional() })) });
 
 /** A module of the module tree: the path of each of its entries. */
 export interface Module {
   readonly entries: readonly string[];
+  /** The entry points that only `entries` gives, whose file may be absent. */
+  readonly optional: readonly string[];
 }
 
 const parsed = (text: string): unknown => {
@@ -18,8 +20,10 @@ const parsed = (text: string): unknown => {
 
 export const readTree = (text: string): readonly Module[] => {
   const tree = schema.safeParse(parsed(text));
-  if (!tree.success) throw new Stop("the module tree does not have a list of modules with a name, a dir and units");
-  return tree.data.modules.map(({ dir, units }) => ({
-    entries: [`${dir}/src/index.ts`, ...units.map((unit) => `${dir}/src/${unit}/index.ts`)],
-  }));
+  if (!tree.success) throw new Stop("the module tree does not have a list of modules with a name, a dir, units and, if any, entries");
+  return tree.data.modules.map(({ dir, units, entries = [] }) => {
+    const path = (name: string): string => `${dir}/src/${name}/index.ts`;
+    const required = [`${dir}/src/index.ts`, ...units.map(path)];
+    return { entries: required, optional: entries.map(path).filter((p) => !required.includes(p)) };
+  });
 };

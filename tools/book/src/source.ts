@@ -4,6 +4,9 @@ import { Stop } from "./stop.ts";
 /** A name and the node that declares it; no node when the form is not a declaration that can be compared. */
 export type Named = readonly [string, ts.Node | undefined];
 
+/** The pattern of the name of a mark's list and of a frame line. */
+export const IDENTIFIER = "[A-Za-z_$][A-Za-z0-9_$]*";
+
 export const parse = (text: string, what: string): ts.SourceFile => {
   const { diagnostics = [] } = ts.transpileModule(text, { reportDiagnostics: true });
   if (diagnostics.length > 0) throw new Stop(`${what} does not parse`);

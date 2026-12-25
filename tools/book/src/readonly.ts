@@ -17,6 +17,12 @@ const property = (node: ts.PropertySignature): ts.PropertySignature => {
   return factory.updatePropertySignature(node, [factory.createModifier(ts.SyntaxKind.ReadonlyKeyword), ...now], node.name, node.questionToken, node.type);
 };
 
+const classProperty = (node: ts.PropertyDeclaration): ts.PropertyDeclaration => {
+  const now = [...(ts.getModifiers(node) ?? [])];
+  if (now.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword)) return node;
+  return factory.updatePropertyDeclaration(node, [...now, factory.createModifier(ts.SyntaxKind.ReadonlyKeyword)], node.name, node.questionToken, node.type, node.initializer);
+};
+
 const reference = (node: ts.TypeReferenceNode): ts.TypeReferenceNode => {
   const twin = TWINS.get(node.typeName.getText());
   return twin === undefined ? node : factory.updateTypeReferenceNode(node, factory.createIdentifier(twin), node.typeArguments);
@@ -24,6 +30,7 @@ const reference = (node: ts.TypeReferenceNode): ts.TypeReferenceNode => {
 
 /** The node with K1 applied to itself; its children are already done. */
 const own = (node: ts.Node): ts.Node => {
+  if (ts.isPropertyDeclaration(node)) return classProperty(node);
   if (ts.isArrayTypeNode(node) || ts.isTupleTypeNode(node)) return factory.createTypeOperatorNode(ts.SyntaxKind.ReadonlyKeyword, node);
   if (ts.isPropertySignature(node)) return property(node);
   return ts.isTypeReferenceNode(node) ? reference(node) : node;

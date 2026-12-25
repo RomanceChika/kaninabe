@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { classShape, type Side } from "./class-shape.ts";
 import { addReadonly } from "./readonly.ts";
 
 const { factory } = ts;
@@ -32,7 +33,8 @@ const typeDeclaration = (node: ts.Node): ts.Node | undefined =>
   ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node) ? node : undefined;
 
 /** The declaration without what is not compared (bodies, and initialisers unless asked for); `undefined` when it cannot be compared. */
-const bare = (node: ts.Node, part: Initialiser): ts.Node | undefined => {
+const bare = (node: ts.Node, part: Initialiser, side: Side): ts.Node | undefined => {
+  if (ts.isClassDeclaration(node)) return classShape(node, side);
   if (ts.isFunctionDeclaration(node)) return signature(node);
   return ts.isVariableDeclaration(node) ? variable(node, part) : typeDeclaration(node);
 };
@@ -51,15 +53,15 @@ const tokens = (node: ts.Node): string[] => {
 /** The text token by token: the printer keeps some lines of an initialiser, and spacing does not count. */
 const spaced = (text: string): string => tokens(ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true)).join(" ");
 
-const textOf = (node: ts.Node, transformers: ts.TransformerFactory<ts.Node>[], part: Initialiser): string | undefined => {
-  const shaped = bare(node, part);
+const textOf = (node: ts.Node, transformers: ts.TransformerFactory<ts.Node>[], part: Initialiser, side: Side): string | undefined => {
+  const shaped = bare(node, part, side);
   if (shaped === undefined) return undefined;
   const [done = shaped] = ts.transform(shaped, transformers).transformed;
   return spaced(printer.printNode(ts.EmitHint.Unspecified, done, node.getSourceFile()).replace(DROPPED, ""));
 };
 
-const joined = (nodes: readonly (ts.Node | undefined)[], transformers: ts.TransformerFactory<ts.Node>[], part: Initialiser): string | null => {
-  const texts = nodes.map((node) => (node === undefined ? undefined : textOf(node, transformers, part)));
+const joined = (nodes: readonly (ts.Node | undefined)[], transformers: ts.TransformerFactory<ts.Node>[], part: Initialiser, side: Side): string | null => {
+  const texts = nodes.map((node) => (node === undefined ? undefined : textOf(node, transformers, part, side)));
   return texts.every((text) => text !== undefined) ? texts.join("\n") : null;
 };
 
@@ -73,14 +75,14 @@ export interface Form {
 
 /** A name as the code declares it. */
 export const codeForm = (nodes: readonly (ts.Node | undefined)[]): Form => {
-  const typed = joined(nodes, [oneQuote], "without initialiser");
-  const texts = [typed, joined(nodes, [oneQuote], "with initialiser")].filter((text) => text !== null);
+  const typed = joined(nodes, [oneQuote], "without initialiser", "code");
+  const texts = [typed, joined(nodes, [oneQuote], "with initialiser", "code")].filter((text) => text !== null);
   return { texts, fit: typed !== null };
 };
 
 /** The one text of a name as the book writes it, which omits `readonly` (K1); `null` when it cannot be compared, or when two texts differ. */
 export const bookForm = (nodes: readonly (ts.Node | undefined)[]): string | null => {
-  const texts = new Set(nodes.map((node) => joined([node], [addReadonly, oneQuote], "with initialiser")));
+  const texts = new Set(nodes.map((node) => joined([node], [addReadonly, oneQuote], "with initialiser", "book")));
   const [first = null] = texts;
   return texts.size === 1 ? first : null;
 };

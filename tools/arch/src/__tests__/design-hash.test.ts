@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { designHashFindings } from "../design-hash.ts";
+import { checkAll, greenSnapshot, withDesignList, withFile } from "./fixtures.ts";
 
 const LIST = "arch/v3/design-files.sha256";
 const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
@@ -22,8 +23,35 @@ describe("design hash", () => {
     expect(run(right)).toEqual([]);
   });
 
-  it("says nothing when the list is not in the snapshot", () => {
-    expect(run(undefined)).toEqual([]);
+  it("is red once when a design file is tracked and there is no list", () => {
+    expect(run(undefined)).toEqual([{ check: "design-hash", path: LIST, message: "there is no list, and arch/v3 has a tracked file" }]);
+  });
+
+  it("says nothing without a list when no file is directly under arch/v3 (control)", () => {
+    expect(run(undefined, [], {})).toEqual([]);
+    expect(run(undefined, ["arch/v3/sub/x.json"], { "arch/v3/sub/x.json": "{}\n" })).toEqual([]);
+  });
+
+  it("is red once when the list is tracked and its text cannot be read, with or without another file of arch/v3", () => {
+    const found = [{ check: "design-hash", path: LIST, message: "the list is tracked and its text cannot be read" }];
+    expect(designHashFindings(files, [...paths, LIST])).toEqual(found);
+    expect(designHashFindings({}, [LIST])).toEqual(found);
+  });
+
+  it("says nothing of an unreadable list when it is read, or when it is not tracked and no design file is (control)", () => {
+    expect(run(right)).toEqual([]);
+    expect(designHashFindings({}, [])).toEqual([]);
+  });
+
+  it("is red on each tracked file that has no line, and names it", () => {
+    const base = { ...files, "arch/v3/c.json": "{}\n" };
+    const list = `${line("a.json", files["arch/v3/a.json"])}\n`;
+    expect(messages(list, Object.keys(base), base)).toEqual(["b.md has no line in the list", "c.json has no line in the list"]);
+  });
+
+  it("needs no line for a file of a directory under arch/v3 (control)", () => {
+    const base = { ...files, "arch/v3/sub/x.json": "{}\n" };
+    expect(messages(right, Object.keys(base), base)).toEqual([]);
   });
 
   it("reads a list without a final line feed", () => {
@@ -47,11 +75,11 @@ describe("design hash", () => {
   });
 
   it("is red on a file name that is a path or goes up", () => {
-    const base = { ...files, "arch/v3/sub/x.json": "{}\n", "arch/v3/a..b": "x\n" };
+    const base = { ...files, "arch/v3/sub/x.json": "{}\n" };
     const tracked = Object.keys(base);
-    expect(messages(`${line("sub/x.json", "{}\n")}\n`, tracked, base)).toEqual(["sub/x.json is a path, not a file name of arch/v3"]);
-    expect(messages(`${line("../x", "x")}\n`, tracked, base)).toEqual(["../x is a path, not a file name of arch/v3"]);
-    expect(messages(`${line("a..b", "x\n")}\n`, tracked, base)).toEqual(["a..b is a path, not a file name of arch/v3"]);
+    for (const name of ["sub/x.json", "../x", "a..b"]) {
+      expect(messages(`${right}${line(name, "{}\n")}\n`, tracked, base)).toEqual([`${name} is a path, not a file name of arch/v3`]);
+    }
   });
 
   it("is red on a file that is not tracked, whatever its hash", () => {
@@ -72,6 +100,98 @@ describe("design hash", () => {
   });
 
   it("is red on a list that has no line", () => {
-    expect(messages("")).toEqual(['line 1 is not "<64 hex digits>  <file name>"']);
+    expect(messages("", [])).toEqual(['line 1 is not "<64 hex digits>  <file name>"']);
+  });
+});
+
+const BOOK = "arch/v3/interfaces.md";
+const TAIL = "\n## 3. Three\n\nlast words\n";
+const book = [
+  "# book\n\n## 1. One\n\nfirst words\nmore words\n\n```ts\nexport type A = string;\n\n```\n",
+  "\n## 2. Two\n\n| k | v |\n| - | - |\n| a | b |\n",
+  TAIL,
+].join("");
+const mark = (names = ""): string => `Landed: \`compiler/base/src/a.ts\`${names}\n`;
+const insert = (text: string, after: string, added: string): string => {
+  expect(text).toContain(after);
+  return text.replace(after, `${after}${added}`);
+};
+const under = (text: string, heading: string, added = `${mark()}\n`): string => insert(text, `${heading}\n\n`, added);
+/** The findings on a book, with a list that has the sha256 of `hashed` for it. */
+const onBook = (text: string, hashed: string = book): string[] =>
+  messages(`${line("interfaces.md", hashed)}\n`, [BOOK], { [BOOK]: text });
+const STALE = ["interfaces.md has another sha256 than the list says"];
+
+describe("design hash of the book: the mark lines are left out", () => {
+  const one = under(book, "## 1. One");
+
+  it("is green for a mark and its empty line under a heading, the list unchanged", () => {
+    expect(onBook(one)).toEqual([]);
+  });
+
+  it.each([
+    ["two sections apart", "## 1. One", "## 3. Three"],
+    ["two sections next to each other", "## 1. One", "## 2. Two"],
+  ])("is green for each of two marks and for both, in %s", (_name, first, second) => {
+    for (const text of [under(book, first), under(book, second), under(under(book, first), second)]) expect(onBook(text)).toEqual([]);
+  });
+
+  it("is green for a second mark below a mark, for another name of a mark, and without the one mark and its empty line", () => {
+    expect(onBook(under(book, "## 1. One", `${mark()}${mark(": `a`")}\n`))).toEqual([]);
+    expect(onBook(under(book, "## 1. One", `${mark(": `a`, `b`")}\n`))).toEqual([]);
+    expect(onBook(book, one.replace(`${mark()}\n`, ""))).toEqual([]);
+  });
+
+  it("is red when only the mark line is taken out of empty, mark, empty", () => {
+    expect(onBook(one.replace(mark(), ""))).toEqual(STALE);
+  });
+
+  it("takes out one empty line after a run, not two", () => {
+    expect(onBook(under(book, "## 1. One", `${mark()}\n\n`))).toEqual(STALE);
+  });
+
+  it("is green for a mark and its empty line in a paragraph or in a table (the text does not change)", () => {
+    for (const after of ["first words\n", "| - | - |\n"]) expect(onBook(insert(book, after, `${mark()}\n`))).toEqual([]);
+  });
+
+  it("takes a mark at the end of the book, and only the mark, when no empty line follows it", () => {
+    expect(onBook(`${book}${mark()}`)).toEqual([]);
+    expect(onBook(`${book}\n${mark()}`)).toEqual(STALE);
+  });
+
+  it.each([
+    ["a word of the body", book.replace("first words", "first word")],
+    ["a word in a ts block", book.replace("type A", "type B")],
+    ["a section", book.replace(TAIL, "")],
+    ["a line `Landed:` with free text", under(book, "## 1. One", "Landed: soon\n\n")],
+    ["a mark with a space in the path", under(book, "## 1. One", "Landed: `a b`\n\n")],
+    ["a mark with a backtick in the path", under(book, "## 1. One", "Landed: `a`b`\n\n")],
+    ["a mark with a name outside backticks", under(book, "## 1. One", `${mark(": a")}\n`)],
+    ["a mark with a trailing space", under(book, "## 1. One", `${mark(" ")}\n`)],
+    ["a mark with a carriage return", under(book, "## 1. One", `${mark("\r")}\n`)],
+    ["an indented mark", under(book, "## 1. One", `  ${mark()}\n`)],
+    ["a mark in a code fence", insert(book, "export type A = string;\n", `${mark()}\n`)],
+    ["a mark in a code fence, with no empty line", insert(book, "export type A = string;\n", mark())],
+    ["a mark between a heading and its empty line", insert(book, "## 1. One\n", `${mark()}`)],
+  ])("is red on %s, the list unchanged", (_name, text) => {
+    expect(onBook(text)).toEqual(STALE);
+  });
+
+  it("is green for the value without the marks and red for the value of the file, when the book has a mark", () => {
+    expect(onBook(one, book)).toEqual([]);
+    expect(onBook(one, one)).toEqual(STALE);
+  });
+
+  it("hashes a mark-shaped line of another design file", () => {
+    const text = `a\n\n${mark()}\n`;
+    const base = { "arch/v3/b.md": text };
+    expect(messages(`${line("b.md", text)}\n`, ["arch/v3/b.md"], base)).toEqual([]);
+    expect(messages(`${line("b.md", "a\n\n")}\n`, ["arch/v3/b.md"], base)).toEqual(["b.md has another sha256 than the list says"]);
+  });
+
+  it("stays green on the green tree of `arch check` once its book has marks, and a fenced mark in it", () => {
+    const green = greenSnapshot();
+    const marked = `${under(green[BOOK] ?? "", "## 0. How to read this book")}\n\`\`\`text\n${mark()}\n\`\`\`\n`;
+    expect(checkAll(withDesignList(withFile(green, BOOK, marked)))).toEqual([]);
   });
 });

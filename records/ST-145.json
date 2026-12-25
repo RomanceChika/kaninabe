@@ -1,0 +1,34 @@
+{
+  "record": 1,
+  "id": "ST-145",
+  "kind": "stopper",
+  "cast": "default",
+  "unit": "ST-145",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 4
+      },
+      "brief": "950b2a4f41c6af1603b3c12249695c8c99e0d7c483bdb8de34fcd5ef5097f707"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "rule-changed": 1,
+        "implementation-defect": 1
+      },
+      "brief": "2c7eb6d511bb18c4c26f092d0b002b4700541468d42a2eda27d8b62de5e3b6d3"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "e92e3392546a0599d25aad238f9632e8347e0bf3dd2a8c62dc1322db68949d5f"
+    }
+  ]
+}

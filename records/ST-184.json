@@ -1,0 +1,56 @@
+{
+ "record": 1,
+ "id": "ST-184",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-184",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 7
+   },
+   "brief": "5b2236565f32a49056a5173badf04710053af6d3ebc9b956ebc7a57d87af7793"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "acb43ec89403bf193d2ec9ad12b9ae5c45bcab1e1bd4b4b05a936383f3e904c9"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "241dd234c803af6ce3275049b700aec3a904dc2b274a962088193e90af9ae443",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/395#issuecomment-8078020275"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "241dd234c803af6ce3275049b700aec3a904dc2b274a962088193e90af9ae443"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "e9a10220b9806f8762088308d51df0313c34e1fb79323fe3d7e9d62ce25f9225"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "e9a10220b9806f8762088308d51df0313c34e1fb79323fe3d7e9d62ce25f9225",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/395#issuecomment-8078548121"
+  }
+ ]
+}

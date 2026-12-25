@@ -29,7 +29,7 @@ The local ESLint rules of the cleanliness limits of the v3 tree that the limits 
 
 - LC-010: a comment (`//` or `/* */`) holding a history marker is an error: an ISO date (`2026-12-24`, with or without a time after it), `PR <n>`, `#<n>`, or one of the words `previously`, `formerly`, `used to`, `no longer`, `TODO`, `FIXME`, `HACK` (whole words, any case). The message names the marker.
 - LC-011: text outside comments (a string, a template, an identifier) is never judged.
-- LC-012: a comment that holds an ignore directive of a tool is an error: `eslint-disable`, `@ts-ignore`, `@ts-nocheck`, `istanbul ignore`, `c8 ignore`, `v8 ignore`, `prettier-ignore`, `biome-ignore`, `jscpd:ignore`.
+- LC-012: a comment that holds an ignore directive of a tool is an error: `eslint-disable`, `@ts-ignore`, `@ts-nocheck`, `istanbul ignore`, `c8 ignore`, `v8 ignore`, `node:coverage ignore`, `prettier-ignore`, `biome-ignore`, `jscpd:ignore`. The words of a coverage directive may be separated by any amount of white space, and `@ts-nocheck` is read in any letter case, because the tools read them so.
 - LC-013: `@ts-expect-error` is an error everywhere except in a file whose own name (not a folder of its path) has the part `.type-control`.
 - LC-014: a block of comment lines longer than 10 lines is an error (a `/* */` comment, or consecutive `//` lines that each stand alone on their line); a block of 10 lines is not, and comments that trail code are not joined.
 

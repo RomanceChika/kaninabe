@@ -959,3 +959,109 @@ describe("a PR of every kind that fixes a design file the scope of its kind allo
     expect(brief(scope(input({ ...given, reviewerLines: 2, paths: [TABLE, HASHES], briefScope: changes(TABLE, HASHES) })))).toEqual(expected);
   });
 });
+
+describe("a module or contract PR carries the brief of its own unit and a new known gap (ST-142)", () => {
+  const UNIT = "ST-900";
+  const BRIEF = `docs/handoffs/${UNIT}.md`;
+  const GAP = "docs/known-gaps/some-gap.md";
+  /** A path that neither kind allows for the place `base`. */
+  const OUTSIDE = "packages/runtime/src/index.ts";
+  const kinds = [
+    ["module", "outside-scope"],
+    ["contract", "outside-contract"],
+  ] as const;
+  type Row = string | readonly [string, "A" | "M" | "D" | "T"];
+  const judge = (kind: "module" | "contract", rows: readonly Row[], over: Partial<ScopeInput> = {}): string[] =>
+    brief(scope(input({ kind, place: "base", unit: UNIT, paths: rows.map((r) => (typeof r === "string" ? r : r[0])), briefScope: changes(...rows), ...over })));
+
+  describe.each(kinds)("%s", (kind, rule) => {
+    it("takes the brief of its own unit when it is added", () => {
+      expect(judge(kind, [[BRIEF, "A"]])).toEqual([]);
+    });
+    it("takes a new known gap when it is added, whatever its name", () => {
+      expect(judge(kind, [[GAP, "A"]])).toEqual([]);
+      expect(judge(kind, [["docs/known-gaps/other.md", "A"]])).toEqual([]);
+    });
+    it("takes both with a path that its scope allows, the book section and the hash list: the answer for the other paths does not change", () => {
+      const own = kind === "module" ? src("compiler/base", "findings/a.ts") : "compiler/base/SPEC.md";
+      expect(judge(kind, [[BRIEF, "A"], [GAP, "A"], own, BOOK, HASHES], { bookSections: [1] })).toEqual(judge(kind, [own, BOOK, HASHES], { bookSections: [1] }));
+    });
+    it("keeps the red of a path outside the scope next to them", () => {
+      expect(judge(kind, [[BRIEF, "A"], [GAP, "A"], OUTSIDE])).toEqual([`${rule} ${OUTSIDE}`]);
+    });
+    it.each([
+      "docs/handoffs/ST-901.md",
+      "docs/handoffs/ST-90.md",
+      "docs/handoffs/ST-9000.md",
+      "docs/handoffs/st-900.md",
+      "docs/handoffs/ST-900.md.bak",
+      "docs/handoffs/ST-900.txt",
+      "docs/handoffs/sub/ST-900.md",
+      "docs/handoffs/ST-900.md/x",
+      "docs/handoffs/XST-900.md",
+      "docs/handoffs/ST-900xmd",
+      "x/docs/handoffs/ST-900.md",
+    ])("names %s: only docs/handoffs/<unit>.md of its own unit is taken", (path) => {
+      expect(judge(kind, [[path, "A"]])).toEqual([`${rule} ${path}`]);
+    });
+    it("names the brief of an unknown unit: a record with no unit takes no brief", () => {
+      for (const path of [BRIEF, "docs/handoffs/ST-901.md", "docs/handoffs/undefined.md"]) {
+        expect(judge(kind, [[path, "A"]], { unit: undefined })).toEqual([`${rule} ${path}`]);
+      }
+    });
+    it("takes a new known gap without a unit: only the brief needs the unit", () => {
+      expect(judge(kind, [[GAP, "A"]], { unit: undefined })).toEqual([]);
+    });
+    it("takes each of the two by its own status: the brief added and the gap changed, and the other way round", () => {
+      expect(judge(kind, [[BRIEF, "A"], [GAP, "M"]])).toEqual([`stopper-path ${GAP}`]);
+      expect(judge(kind, [[BRIEF, "M"], [GAP, "A"]])).toEqual([`${rule} ${BRIEF}`]);
+    });
+    it.each(["M", "D", "T"] as const)("names its own brief when its status is %s", (status) => {
+      expect(judge(kind, [[BRIEF, status]])).toEqual([`${rule} ${BRIEF}`]);
+    });
+    it.each(["M", "D", "T"] as const)("names a known gap when its status is %s", (status) => {
+      expect(judge(kind, [[GAP, status]])).toEqual([`stopper-path ${GAP}`]);
+    });
+    it.each([
+      ["docs/known-gaps/sub/gap.md", rule],
+      ["docs/known-gaps/gap.txt", rule],
+      ["docs/known-gaps/gap.md.bak", rule],
+      ["docs/known-gaps.md", "stopper-path"],
+      ["docs/known-gapsx/gap.md", rule],
+      ["x/docs/known-gaps/gap.md", rule],
+      ["docs/known-gaps/gapxmd", rule],
+    ])("names %s as it did before", (path, expected) => {
+      expect(judge(kind, [[path, "A"]])).toEqual([`${expected} ${path}`]);
+    });
+    it("names the two paths when the PR has no file changes (no brief): they are not taken without a status", () => {
+      expect(brief(scope(input({ kind, place: "base", unit: UNIT, paths: [BRIEF, GAP] })))).toEqual([`${rule} ${BRIEF}`, `stopper-path ${GAP}`]);
+    });
+    it("names the two paths when the list of statuses does not hold them", () => {
+      expect(brief(scope(input({ kind, place: "base", unit: UNIT, paths: [BRIEF, GAP], briefScope: changes("compiler/base/SPEC.md") })))).toEqual([
+        `${rule} ${BRIEF}`,
+        `stopper-path ${GAP}`,
+      ]);
+    });
+    it.each(["package.json", "package-lock.json"])("names the root file %s as it did before", (path) => {
+      expect(judge(kind, [[path, "M"]])).toEqual([`stopper-path ${path}`]);
+    });
+    it("judges no record file, of its own unit or of another (a record is judged by gate review-record)", () => {
+      expect(judge(kind, [`records/${UNIT}.json`, "records/ST-901.json"])).toEqual([]);
+    });
+  });
+
+  it.each([
+    ["stopper", { kind: "stopper", place: "tools/gate" }, []],
+    ["gate-hotfix", { kind: "gate-hotfix" }, ["not-gate-path docs/handoffs/ST-900.md", "not-gate-path docs/known-gaps/some-gap.md"]],
+    ["wiring", { kind: "wiring" }, ["wiring-path docs/known-gaps/some-gap.md"]],
+    ["frozen-security-fix", { kind: "frozen-security-fix" }, ["fix-scope docs/known-gaps/some-gap.md", "security-fix-test (pr)"]],
+    ["carry", { kind: "carry" }, []],
+    ["sample", { kind: "sample" }, ["kind-not-built (pr)"]],
+    ["docs", { kind: "docs" }, ["kind-not-built (pr)"]],
+    ["legacy-removal", { kind: "legacy-removal" }, ["kind-not-built (pr)"]],
+  ] as const)("a %s PR gets the answer it had before", (_name, given, expected) => {
+    expect(
+      brief(scope(input({ ...given, unit: UNIT, reviewerLines: 2, paths: [BRIEF, GAP], briefScope: changes([BRIEF, "A"], [GAP, "A"]) }))),
+    ).toEqual(expected);
+  });
+});

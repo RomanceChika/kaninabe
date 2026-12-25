@@ -18,7 +18,7 @@ const endsInNumber = (first: string): boolean => {
 const wrongWith = (name: string): string | undefined => {
   const parts = name.split(".");
   const first = name.split(".", 1).join("");
-  if (!parts.slice(0, -1).every((part) => KEBAB.test(part))) return "the name is not lowercase kebab-case";
+  if (!parts.every((part) => KEBAB.test(part))) return "the name is not lowercase kebab-case";
   if (SPLITTING_END.test(first) || GATHERING.has(first)) return "the name ends in a word that only splits or gathers";
   if (endsInNumber(first)) return "the name ends in a number";
   return undefined;

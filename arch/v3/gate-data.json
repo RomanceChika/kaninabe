@@ -124,11 +124,6 @@
     "stage": 0
    },
    {
-    "row": "ST-03",
-    "host": "C-21a",
-    "stage": 1
-   },
-   {
     "row": "ST-04",
     "host": "D-17a",
     "stage": 1
@@ -151,11 +146,6 @@
    {
     "row": "ST-08",
     "host": "B-03",
-    "stage": 1
-   },
-   {
-    "row": "ST-09",
-    "host": "D-06a",
     "stage": 1
    },
    {

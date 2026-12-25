@@ -4,7 +4,7 @@
   {
    "row": "ST-17",
    "place": "tools/arch",
-   "hostPlace": "tools/arch",
+   "hostPlace": "root",
    "paths": [
     "tools/arch/**",
     "tools/plants/arch/**"
@@ -26,15 +26,6 @@
    "paths": [
     "tools/metrics/**",
     "tools/plants/metrics/**"
-   ]
-  },
-  {
-   "row": "ST-03",
-   "place": "tools/lint",
-   "hostPlace": "emit/migrations",
-   "paths": [
-    "tools/lint/**",
-    "tools/plants/lint/**"
    ]
   },
   {
@@ -80,15 +71,6 @@
    "paths": [
     "tools/lint/**",
     "tools/plants/lint/**"
-   ]
-  },
-  {
-   "row": "ST-09",
-   "place": "tools/closed-surface",
-   "hostPlace": "runtime",
-   "paths": [
-    "tools/closed-surface/**",
-    "tools/plants/closed-surface/**"
    ]
   },
   {

@@ -73,6 +73,20 @@ describe("a path that two sections of the base book mark with lists", () => {
   });
 });
 
+describe("a section of the base book with two marks with lists", () => {
+  const both: Marks = { 1: [listed(FINDINGS, "Severity"), listed(EXPR, "SourceLoc")] };
+  const location = "export interface SourceLoc { readonly file: string; readonly line?: number }\n";
+
+  it("is green while the book keeps both", () => {
+    expect(run(both, both, { ...SEVERITY_ONLY, [`tree/${EXPR}`]: location })).toEqual(GREEN);
+  });
+
+  it("finds the removal of the first mark and of the second", () => {
+    expect(run(both, { 1: [listed(EXPR, "SourceLoc")] }, { [`tree/${EXPR}`]: location })).toEqual(red(gone(FINDINGS)));
+    expect(run(both, list("Severity"), SEVERITY_ONLY)).toEqual(red(gone(EXPR)));
+  });
+});
+
 describe("a mark without a list in the base book that is a list now", () => {
   it("is one finding that names the path, even when the lists have every name", () => {
     expect(run({ 1: [FINDINGS] }, list("SourceLoc", "Severity", "hasError"), { [`tree/${FINDINGS}`]: CODE_1 })).toEqual(red(narrowed(FINDINGS)));

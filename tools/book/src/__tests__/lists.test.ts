@@ -205,6 +205,24 @@ describe("a section with marks with and without a list", () => {
   });
 });
 
+describe("a section with two marks with lists of different names", () => {
+  // EXTRA lists A and EXPR lists B; the marks stand in either order.
+  const orders = {
+    "EXTRA first": { entries: [listed(EXTRA, "A"), listed(EXPR, "B")], where: at(3, EXTRA, EXPR) },
+    "EXPR first": { entries: [listed(EXPR, "B"), listed(EXTRA, "A")], where: at(3, EXPR, EXTRA) },
+  };
+
+  it.each<[string, keyof typeof orders, string, string, (where: string) => string]>([
+    ["the first", "EXTRA first", "export type A = boolean;\n", B, (where) => differs(where, "A")],
+    ["the second", "EXTRA first", A, EMPTY, (where) => bookOnly(where, "B")],
+    ["the first", "EXPR first", A, "export type B = boolean;\n", (where) => differs(where, "B")],
+    ["the second", "EXPR first", EMPTY, B, (where) => bookOnly(where, "A")],
+  ])("is red when only the entry of %s mark fails (%s)", (_which, order, extra, expr, finding) => {
+    const { entries, where } = orders[order];
+    expect(two(`${A}${B}`, entries, extra, expr)).toEqual(red(finding(where)));
+  });
+});
+
 /** Sections 1 and 3 mark the findings entry, each with a list. */
 const across = (first: readonly string[], third: readonly string[], code: string, block = SECTION_3) =>
   check({ files: { "book.md": bookOf(SECTION_1, SECTION_2, block, { 1: [listed(FINDINGS, ...first)], 2: [ARTIFACT], 3: [listed(FINDINGS, ...third)] }), [`tree/${FINDINGS}`]: code } });

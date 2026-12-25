@@ -48,6 +48,23 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "brief": "048410de711f8c674a2cc70869677635976e28dfbdb0f45dd0145e00c5503c39"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "14e95b53cfb4da26a94534bea945d77c992cfb4f",
+      "config": [
+        "arch/v3/rider-paths.json",
+        "architecture.json"
+      ]
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "048410de711f8c674a2cc70869677635976e28dfbdb0f45dd0145e00c5503c39",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/359#issuecomment-8055436901"
     }
   ]
 }

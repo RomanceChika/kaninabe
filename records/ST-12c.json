@@ -52,6 +52,15 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "d59378530a4a2c1d898d4623287ed1a7e25b5fbb"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2
+      },
+      "commit": "b7be7ea41aff258c20101cb8b87e2b77c5b577d1"
     }
   ]
 }

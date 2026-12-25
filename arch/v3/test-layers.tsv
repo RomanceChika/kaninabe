@@ -40,6 +40,8 @@ product	supabase/migrations/*	no-write	generated	generator tests and the checks 
 product	app/src/domain/generated/*	no-write	generated	generator tests, the comparison with the spec and generate --check	active	generated; nobody writes a decision here
 product	*.css	no-write	data	-	active	style sheets hold no code
 product	app/src/app/_actions/*	no-write	generated	generator tests and integration tests	active	binding to the fixed wrapper of the runtime; a hand-written one (runner: manual) is allowed but is a no-write file, so its decisions move to the operation layer
+product	app/src/components/*/generated/*	no-write	generated	generator tests and rendering tests	active	generated parts
+product	app/src/components/generated/*	no-write	generated	generator tests and rendering tests	active	generated parts
 product	app/src/app/_screens/generated/*	no-write	generated	generator tests, rendering tests and browser tests	active	generated screen bodies
 product	app/src/app/_screens/*	no-write	code	rendering tests and browser tests	active	a hand-written container places generated parts; no branch, no computation, no test file
 product	app/src/app/api/*	no-write	code	integration tests	active	route entries declared in the spec; no decision of its own
@@ -75,5 +77,4 @@ product	app/*.config.mjs	no-write	config	-	active	configuration files
 product	app/src/domain/*	write	code	app/src/domain/__tests__/*	active	hand-written domain functions
 product	app/src/operation/*	write	code	app/src/operation/__tests__/*	active	hand-written operations (runner: manual) and hooks
 product	app/src/infrastructure/*	write	code	app/src/infrastructure/__tests__/*	active	adapters written by hand; unit tests and tests against a real database together
-product	app/src/components/*/generated/*	no-write	generated	generator tests and rendering tests	active	generated parts
 product	app/src/components/*	write	code	app/src/components/__tests__/*	active	client components

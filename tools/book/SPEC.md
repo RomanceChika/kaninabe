@@ -44,23 +44,24 @@ The definition below is the source of this check. K1 is a convention of the book
 - A name of a frame line is an identifier of ASCII letters, digits, `_` and `$` that does not start with a digit.
 - Only the frame lines of a section with a mark are read. A frame line of a section without a mark is not read, whether it has the form or not: it declares nothing and owns nothing.
 - A name of a frame line is a name that its section declares. It has no text: what the code exports under it is not compared.
-- A name that two or more `export *` of one file bring (see "What is compared") is red for the name of a frame as for any other name, with or without a list: the finding says that it is not written in a form that can be compared.
+- The name of a frame is resolved as any other name is, through the re-exports of the module, its renames and its `import` followed by `export { }`; only its text is not compared. With or without a list, it is red when that does not reach a declaration inside the module: it leaves the module at any depth (by `export … from` or by `import`), it comes to a name that two or more `export *` of one file bring, or it finds no declaration of the name. The finding is the one that any other name gets: `re-exported from`, or `not written in a form that can be compared`.
 - An entry marked without a list may export the name of a frame of its section, and is not asked to export it.
 - Limit: a frame that no list names may be missing from the code and the check stays green.
-- A list may name a frame of its section. The entry must export the name: a type or a value, by any statement. A re-export across modules is red as for any name.
+- A list may name a frame of its section. The entry must export the name: a type or a value, by any statement, when it reaches a declaration inside the module as above.
 - An entry of a list may not export a frame that no list of its path has, as for any name.
 - In a `ts` block of a section with a mark, a line that starts with `// [frame]`, after any white space or none, and does not have the form of a frame line is red. So an indented frame line is red, and so are a line without `:` at its end, text after `:`, a name that is not an identifier, and a line with no name.
 - The names of such a line are not declared.
 - A `[frame]` anywhere else (a comment after a statement, `/** [frame] … */`) is not a frame line.
-- Limit: nothing is promised for a name that a section gives both in a frame line and as an export declaration, nor for a frame line that goes on to a second line.
+- Limit: nothing is promised for a name that a section gives both in a frame line and as an export declaration, nor for a frame line that goes on to a second line, nor for a name repeated in one frame line (`// [frame] Aa, Aa:`), nor for an alias by `import x = A.b`.
 
 ## Classes
 
 - A `class` is compared by its name, what it `extends`, and the names and types of its properties, `readonly` and `?` included. The order of the properties is not compared.
 - K1 adds `readonly` to a property of a class of the book as to a property of an interface.
-- In the code, the body of the constructor and the parameters of the constructor without a modifier are not compared. A parameter property (a parameter with `readonly` or `public`) is a property. `public` on a property is not compared, and neither is the initialiser of a property that has a written type.
+- In the code, the body of the constructor and the parameters of the constructor without a modifier are not compared. A parameter property of TypeScript (a parameter with `public`, `readonly`, `override` or a combination) is a property; one with `private` or `protected` is not promised (below). `public` on a property is not compared, and neither is the initialiser of a property that has a written type.
+- A stray `;` among the members declares nothing.
 - A class of the book is not in the comparable form when it has a constructor, a method, a `static` or `private` or `#` member, `abstract`, `implements` or a type parameter.
-- A class of the code is not in the comparable form when the type of a property is not written, or when it has a public method, a `static` member or an accessor, or is `abstract` or generic, or has `implements`. The finding names the class.
+- A class of the code is not in the comparable form when the type of a property is not written, or when it has a public method, a `static` member or an accessor (`get`, `set` or `accessor`), or is `abstract` or generic, or has `implements`. The finding names the class.
 - Limit: nothing is promised for the `private`, `protected` and `#` members of a class of the code, the parameter properties with `private` or `protected` included.
 - Limit: nothing is promised for a `protected` member or an accessor of a class of the book, for an index signature of a class of the code, or for the public parameter properties of a `private` constructor.
 
@@ -81,6 +82,7 @@ The definition below is the source of this check. K1 is a convention of the book
 - A section without a mark whose entry exports something is red. It is found from the side of the entry: an entry of the module tree that no mark names and that exports something.
 - An entry of the module tree that no mark names and that is empty (`export {};`) is not compared.
 - Limit: which entry belongs to an unmarked section is known only for the units, modules and `entries` of the module tree. An entry that is neither marked nor in the module tree is not inspected.
+- Limit: nothing is promised for a dangling symlink at the path of an unmarked entry that `entries` gives.
 
 ## Marks with a list of names
 
@@ -175,7 +177,7 @@ Each finding is a line `book: <finding>`. `<at>` is `section <n> (<marked entrie
 - A line outside fences starts with `Landed:` and does not have the form of a mark, also before the first `## N.` heading.
 - A mark, in its correct form, stands before the first `## N.` heading.
 - A `ts` block of any section does not parse, also of a section without a mark.
-- The file that a relative re-export inside the module names is missing.
+- The file that a relative re-export inside the module names is missing, or that a relative `import` names whose name the file exports by `export { }`.
 - The same path is marked twice in one section, or in two sections when one of its marks has no list.
 - A name is listed twice for one path, in one list or in two.
 - The file of a marked path is missing.

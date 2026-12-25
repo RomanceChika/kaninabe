@@ -96,6 +96,20 @@ describe("red: classes that differ", () => {
     expect(run("export class E {}", "export class E { constructor(a: string) { void a; } }")).toEqual(GREEN);
   });
 
+  it("takes a parameter with override, alone or combined, as a property", () => {
+    const code = (modifiers: string): string => `export class E extends B { constructor(${modifiers} a: string) { super(); } }`;
+    expect(run("export class E extends B {}", code("override"))).toEqual(red(differs("E")));
+    // K1 adds readonly to the property of the book, so the code writes it.
+    expect(run("export class E extends B { a: string }", code("override"))).toEqual(red(differs("E")));
+    expect(run("export class E extends B { a: string }", code("override readonly"))).toEqual(GREEN);
+    expect(run("export class E extends B { a: string }", code("public override readonly"))).toEqual(GREEN);
+    expect(run("export class E extends B {}", code("public override readonly"))).toEqual(red(differs("E")));
+  });
+
+  it("does not let a stray ; change anything", () => {
+    expect(run("export class E { a: string }", "export class E { ; readonly a: string; ; }")).toEqual(GREEN);
+  });
+
   it("names both names when the classes have different names", () => {
     expect(run("export class E {}", "export class F {}")).toEqual(
       red(`${WHERE}: E is in the book but not exported by the code`, `${WHERE}: F is exported by the code but not by the book`),
@@ -128,6 +142,7 @@ describe("red: a class of the code that is not in the comparable form", () => {
     ["a static method", "export class E { static run(): void {} }"],
     ["a get accessor", "export class E { get a(): string { return 'a'; } }"],
     ["a set accessor", "export class E { set a(v: string) { void v; } }"],
+    ["a property with accessor", "export class E { accessor a: string = 'a' }"],
     ["abstract", "export abstract class E {}"],
     ["a type parameter", "export class E<T> {}"],
     ["implements", "export class E implements I {}"],

@@ -90,6 +90,61 @@ describe("a frame name in a section with two marks", () => {
   });
 });
 
+describe("a frame name that reaches the entry from another module", () => {
+  const unfit = red(`${THREE}: Catalog is not written in a form that can be compared`);
+  const beside = (name: string, text: string) => ({ [`tree/compiler/expr/src/${name}.ts`]: text });
+  const stars = 'export * from "./one.ts";\nexport * from "./two.ts";\n';
+  const two = (one: string, other: string) => ({ ...beside("z", stars), ...beside("one", one), ...beside("two", other) });
+  const Q = "export type Q = string;\n";
+  const DECLARED = "export type Catalog = string;\n";
+  const each = [
+    ["a mark without a list", EXPR],
+    ["a list", listed(EXPR, "Catalog", "Term")],
+  ] as const;
+
+  const through = 'export { Catalog } from "./x.ts";\n';
+  const renamed = 'export { Q as Catalog } from "./x.ts";\n';
+  const local = (from: string) => `${from}\nexport { Catalog };\n`;
+
+  const cases: readonly (readonly [string, string, Readonly<Record<string, string>>, Readonly<Record<string, string>>, string])[] = [
+    ["a name that a file only hopes to get from export * from outside", through, beside("x", 'export * from "zod";\n'), beside("x", `${DECLARED}export * from "zod";\n`), through],
+    ["a renaming of a re-export from outside", renamed, beside("x", 'export { Q } from "zod";\n'), beside("x", Q), renamed],
+    ["a renaming of a name that two export * bring", 'export { Q as Catalog } from "./z.ts";\n', two(Q, Q), two(Q, "export {};\n"), 'export { Q as Catalog } from "./z.ts";\n'],
+    ["a local export of an import from outside", local('import { Catalog } from "zod";'), {}, beside("x", DECLARED), local('import "zod";\nimport { Catalog } from "./x.ts";')],
+    ["a local export of an import whose target takes it from outside", local('import { Catalog } from "./x.ts";'), beside("x", 'export * from "zod";\n'), beside("x", DECLARED), local('import { Catalog } from "./x.ts";')],
+    ["a local export of an import with another name", local('import { Q as Catalog } from "zod";'), {}, beside("x", Q), local('import { Q as Catalog } from "./x.ts";')],
+    ["a local export of a default import beside named ones", local('import Catalog, { Q } from "zod";'), {}, beside("x", `export default 1;\n${Q}`), local('import Catalog, { Q } from "./x.ts";')],
+    ["a local export of a renaming import from outside", 'import { Q } from "zod";\nexport { Q as Catalog };\n', {}, beside("x", Q), 'import { Q } from "./x.ts";\nexport { Q as Catalog };\n'],
+    ["a local export of a default import from outside", local('import Catalog from "zod";'), {}, beside("x", "export default 1;\n"), local('import Catalog from "./x.ts";')],
+    ["a local export of a namespace import from outside", local('import * as Catalog from "zod";'), {}, beside("x", Q), local('import * as Catalog from "./x.ts";')],
+    ["a local export of an import = require from outside", local('import Catalog = require("zod");'), {}, {}, local('import Catalog = require("./x.ts");')],
+    ["an export import = require from outside", 'export import Catalog = require("zod");\n', {}, {}, 'export import Catalog = require("./x.ts");\n'],
+  ];
+
+  describe.each(each)("with %s", (_mark, entry) => {
+    it.each(cases)("is red for %s", (_what, code, outside) => {
+      expect(three([FRAME], code, [entry], outside)).toEqual(unfit);
+    });
+
+    it.each(cases)("is green for the same shape inside the module: %s", (_what, _code, _outside, inside, code) => {
+      expect(three([FRAME], code, [entry], inside)).toEqual(GREEN);
+    });
+  });
+
+  it("is red for a local export of a default import of a module that has no default", () => {
+    expect(three([FRAME], local('import Catalog from "./x.ts";'), [EXPR], beside("x", Q))).toEqual(unfit);
+  });
+
+  it("is green for export * as inside the module", () => {
+    expect(three([FRAME], 'export * as Catalog from "./x.ts";\n', [EXPR], beside("x", Q))).toEqual(GREEN);
+  });
+
+  it("is red when one of two entries declares it and the other brings it through two export *", () => {
+    const files = { [`tree/${EXTRA}`]: DECLARED, ...beside("one", DECLARED), ...beside("two", DECLARED) };
+    expect(three([FRAME], stars, [EXTRA, EXPR], files)).toEqual(red(`${at(3, EXTRA, EXPR)}: Catalog is not written in a form that can be compared`));
+  });
+});
+
 describe("a list that names a frame", () => {
   const one = (code: string) => three([FRAME], code, [listed(EXPR, "Catalog", "Term")]);
 

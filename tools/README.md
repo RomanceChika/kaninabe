@@ -27,6 +27,12 @@ When a tool starts:
 | `arch check-workflows` | Names the tracked workflow files under .github/workflows/ that have the key continue-on-error in a job or a step, or that it cannot read to the end. |  | hand |
 | `arch stoppers` | Judges the stopper table against the list of ids, the table of units and the checks of the tools (every id has a row, every named check is real, every row in force has one of three marks). |  | hand |
 
+### book
+
+| Command | Summary | Arguments | When |
+| --- | --- | --- | --- |
+| `book <book> <modules> <tree>` | For each section of the book, compares the union of the exported declarations of the entries that it marks as landed with its ts blocks, and exits 1 and names each difference and each entry that exports something without a mark; exits 2 when a verdict cannot be reached (the arguments, or a file that is missing, unreadable or malformed); the last line of a verdict is `book: green` or `book: <count> finding(s)`. | `book`: Path of the book (arch/v3/interfaces.md)<br>`modules`: Path of the module tree (arch/v3/module-tree.json), which gives the folder and the units of each module<br>`tree`: Path of the folder that the module folders are in (the root of the repository) | hand |
+
 ### contract-minimal
 
 | Command | Summary | Arguments | When |

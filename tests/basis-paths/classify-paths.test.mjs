@@ -957,6 +957,7 @@ const UNMATCHED_FILES = ['basis-paths.tsv', 'bindings.yaml', 'defective-versions
   'architecture.json', 'tsconfig.base.json', 'tsconfig.json', 'vitest.v3.aliases.json', 'vitest.v3.config.mts', 'tools/checks.table.ts', 'tools/package.json', 'tools/package-lock.json', 'tools/tsconfig.json',
   'tools/lint/SPEC.md', // the prose of the lint plugin, like a module spec
   'tools/gate/ai-tool-config.tsv', // the list of paths that the review gate reads as data
+  'tools/book/SPEC.md', // the definition of the check `book`: prose, the source of its tests
 ];
 // supabase/ is here on purpose: its migrations are trusted as generated only once CI proves them fresh (known-gaps), and its config.toml and .gitignore are written by hand
 const UNMATCHED_DIRS = ['.claude/', 'docs/', 'tests/', 'legacy/', 'framework/adapters/', 'framework/lint-config/', 'framework/runtime/', 'supabase/', 'arch/', 'compiler/', 'packages/', 'conformance/', 'tools/gate/fixtures/', 'tools/gate/results/', 'tools/metrics/fixtures/', 'plan/'];

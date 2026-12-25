@@ -30,9 +30,10 @@ decisions: [ADR-0026]
 - 比較、算術、文字列の連結、式を含む template literal、computed property、単項・更新・代入の式、dynamic import、JSX の spread。
 - 入口ごとに許した呼び出しの外の関数(`Boolean(x)` や自作の関数も)、callback を取る呼び出し(`.map()`、`.filter()`、`.catch()` ほか)。
 - test の file と test の宣言、test runner の import。
+- JSX の `style` 属性(製品が見た目を書く場所は framework の stylesheet と配置の class だけで、この禁止は「触れる」から有効にする)。
 - 検査を弱める inline の設定コメント。 [出典: ruling 2026-12-25 14:05 JST、B2(三項、`&&`、`try/catch`、`??` を全部禁じる)] [未検査: known-gaps]
 
-「書かない層」に置けるのは、import、固定の値の並び、許された入口の呼び出し、許された JSX の組、export だけである。この範囲の機械的な定義は、表を執行する検査が持つ。
+「書かない層」に置けるのは、import、固定の値の並び、許された入口の呼び出し、許された JSX の組、export だけである。手書きの container に直に置いてよい対話の要素は、宣言した part の内側で対応する操作と一致するものと、宣言した navigation に対応する link(「もどる」など。遷移先と表示の条件が宣言と一致するもの)の 2 種類だけである。この範囲の機械的な定義は、表を執行する検査が持つ。
 
 ### 表
 

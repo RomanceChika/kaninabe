@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARTIFACT, CODE_1, CODE_2, EMPTY, EXPR, EXTRA, FINDINGS, GREEN, MARKS, MODULES, SECTION_1, SECTION_2, SECTION_3, at, bookOf, check, edit, mark, marked, red } from "./support.ts";
+import { ARTIFACT, CODE_1, CODE_2, EMPTY, EXPR, EXTRA, FINDINGS, GREEN, MARKS, MODULES, SECTION_1, SECTION_2, SECTION_3, at, bookOf, check, edit, mark, marked, red, type Marks } from "./support.ts";
 
 const ONE = at(1, FINDINGS);
 const differs = (name: string): string => `${ONE}: ${name} differs between the book and the code`;
@@ -171,6 +171,16 @@ describe("the owner of a name is named only when every declaring section has a m
   it("is red by the comparison, not by the owner, for a name that only a section without a mark declares", () => {
     const report = check({ files: { [`tree/${FINDINGS}`]: `${CODE_1}export type Term = { readonly op: string };\n` } });
     expect(report).toEqual(red(`${at(1, FINDINGS)}: Term is exported by the code but not by the book`));
+  });
+
+  it("does not name the owner while one of the declaring sections has no mark, and names it once all have (control)", () => {
+    const SEVERITY = "export type Severity = 'error' | 'warning';\n";
+    const TERM = "export type Term = { readonly op: string };\n";
+    const owned = (marks: Marks, artifact: string) =>
+      check({ files: { "book.md": bookOf(SECTION_1, `${SECTION_2}\n${SEVERITY}`, SECTION_3, marks), [`tree/${ARTIFACT}`]: artifact, [`tree/${EXPR}`]: `${TERM}${SEVERITY}` } });
+    const extra = `${at(3, EXPR)}: Severity is exported by the code but not by the book`;
+    expect(owned({ 1: [FINDINGS], 3: [EXPR] }, EMPTY)).toEqual(red(extra));
+    expect(owned({ ...MARKS, 3: [EXPR] }, `${CODE_2}${SEVERITY}`)).toEqual(red(`${ONE}: Severity is exported by ${EXPR}, which is not its owner`, extra));
   });
 });
 

@@ -128,15 +128,6 @@
    ]
   },
   {
-   "row": "C-01",
-   "place": "plan",
-   "hostPlace": "emit/sql",
-   "paths": [
-    "compiler/plan/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
    "row": "ST-13",
    "place": "tools/types-scan",
    "hostPlace": "lower/schema",
@@ -169,15 +160,6 @@
    "hostPlace": "targets/supabase",
    "paths": [
     "compiler/pipeline/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
-   "row": "A-10a",
-   "place": "spec/model",
-   "hostPlace": "spec/model",
-   "paths": [
-    "compiler/spec/**",
     "arch/v3/interfaces.md"
    ]
   },

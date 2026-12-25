@@ -55,4 +55,20 @@ describe("inputs that the first tests do not reach", () => {
     });
   });
 
+
+  it("orders two modules of one folder by their names, whatever the order of the list", () => {
+    const tree = { "a/SPEC.md": spec("- DG-001: x", "- DG-001: y") };
+    const from = (names: string[]) => run(["m.json", "tree"], { "m.json": JSON.stringify({ modules: names.map((name) => ({ name, dir: "a" })) }), ...inTree(tree) });
+    expect(from(["n2", "n1"])).toEqual(from(["n1", "n2"]));
+    expect(from(["n1", "n2"]).findings.length).toBeGreaterThan(0);
+  });
+
+  it("gives no verdict for a module whose folder is a file, not a folder (control: a folder with a file is judged)", () => {
+    expectNoVerdict(run(["m.json", "tree"], { "m.json": modulesOf("base"), "tree/base": "x" }));
+    expectGreen(run(["m.json", "tree"], { "m.json": modulesOf("base"), "tree/base/a.txt": "x" }));
+  });
+
+  it("gives no verdict for a module whose folder holds no file, though the path is there", () => {
+    expectNoVerdict(run(["m.json", "tree"], { "m.json": modulesOf("empty"), "tree/other/a.txt": "x" }, () => true));
+  });
 });

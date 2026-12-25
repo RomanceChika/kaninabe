@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,6 +34,21 @@ describe("the real Io", () => {
       expect(nodeIo().files(folder).sort()).toEqual(["a.txt", "deep/node_modules-x/y.md"]);
       expect(nodeIo().files(path.relative(process.cwd(), folder)).sort()).toEqual(["a.txt", "deep/node_modules-x/y.md"]);
       expect(() => nodeIo().files(path.join(folder, "gone"))).toThrow();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("does not list a symbolic link, and does not follow it", () => {
+    const folder = mkdtempSync(path.join(tmpdir(), "promises-"));
+    try {
+      writeFileSync(path.join(folder, "a.txt"), "x");
+      symlinkSync(path.join(folder, "a.txt"), path.join(folder, "link.txt"));
+      mkdirSync(path.join(folder, "real"));
+      writeFileSync(path.join(folder, "real", "b.txt"), "x");
+      symlinkSync(path.join(folder, "real"), path.join(folder, "linked"));
+      symlinkSync(folder, path.join(folder, "real", "up"));
+      expect(nodeIo().files(folder).sort()).toEqual(["a.txt", "real/b.txt"]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

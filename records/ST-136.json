@@ -73,6 +73,31 @@
         "arch/v3/rider-paths.json",
         "architecture.json"
       ]
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "eed1b8ec785e5a53a35298f52544dc695f0003a38f4b7e701a65fdcee0360e13",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/337#issuecomment-8050924406"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "9f5afdf788156d632ea277531843c20dc699d6e6",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/347#issuecomment-8051682103",
+      "config": [
+        "arch/v3/rider-paths.json",
+        "architecture.json"
+      ]
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "9f5afdf788156d632ea277531843c20dc699d6e6",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/347#issuecomment-8051898741"
     }
   ]
 }

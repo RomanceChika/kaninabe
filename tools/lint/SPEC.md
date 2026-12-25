@@ -19,7 +19,7 @@ The local ESLint rules of the cleanliness limits of the v3 tree that the limits 
 
 ### arch/file-name (LC-001..LC-005)
 
-- LC-001: the file name is lowercase kebab-case. Dots may separate parts, each part kebab-case (`commands.table.ts`, `eslint.cautions.config.mjs`). A capital letter, `_` or any other character is an error. The folders of the path are not checked.
+- LC-001: the file name is lowercase kebab-case. Dots may separate parts, each part kebab-case, the last part (the extension) too (`commands.table.ts`, `eslint.cautions.config.mjs`). A capital letter, `_` or any other character is an error. The folders of the path are not checked.
 - LC-002: the part of the name before the first dot ends in none of `-parts`, `-rest`, `-misc`, `-utils`, `-helpers`, `-common`.
 - LC-003: the part of the name before the first dot does not end in `-<digits>`, and does not end in a letter followed directly by digits (`foo2` and `foo-2` are errors), unless its last `-` segment is a word of the closed list `sha1`, `sha256`, `sha512`, `utf8`, `base64` (`sha256.ts`, `hash-sha256.ts` are silent). A name that is only digits (`404.ts`) is an error too. A digit inside the name (`st114-record`) and a segment that ends in a letter (`s0-1b`) are not errors. A word is added to the list only by a change of this SPEC. The list is a departure from the plan, which says only "trailing number": the name of a hash or of an encoding ends in digits and is not a count of copies, and the plan's rule would turn such a name red for no reason.
 - LC-005: a name whose part before the first dot is only `utils`, `helpers`, `common` or `misc` is an error (`utils.ts`, `utils.test.ts`).

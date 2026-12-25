@@ -8,7 +8,7 @@ describe("LC-001 the file name is lowercase kebab-case", () => {
     expect(name(file)).toEqual(SILENT);
   });
 
-  it.each(["src/FooBar.ts", "src/fooBar.ts", "src/foo_bar.ts", "src/Foo.ts", "src/foo bar.ts", "src/foo.Bar.ts", "src/foo.bar_baz.ts"])("is an error for %s, and names the file", (file) => {
+  it.each(["src/FooBar.ts", "src/fooBar.ts", "src/foo_bar.ts", "src/Foo.ts", "src/foo bar.ts", "src/foo.Bar.ts", "src/foo.bar_baz.ts", "src/foo.TS", "src/foo.bar.tS", "src/foo.m_ts"])("is an error for %s, and names the file", (file) => {
     expect(names(name(file), file.slice(file.lastIndexOf("/") + 1))).toBe(true);
   });
 

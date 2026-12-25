@@ -1,6 +1,6 @@
 # kaninabe v3 — the interface book (R30)
 
-Status: text after rulings v1 (R1–R29), v2 (R30–R57) and v3 (R58–R102), rewritten onto the module tree on 2026-12-06 (sections 0, 3, 8, 10, 11, 20, 21, 26, 27 and all names). The rewrite was read by the internal and the external reviewer (decisions 38 and 39). Ruling numbers (R1 and up) and "area A" to "area F" refer to the design log, which is kept outside this repository; the text of this book is complete without it. Planning ends with rulings v3; a later change goes through the `contract-change` playbook. Authority: rulings v3 > rulings v2 > rulings v1 > **this book** > the unit table > area documents > skeleton. A differing shape in an area document is void. A contract row copies its section from here into the PR of the first module that uses it (Stage 1, R60) or into the stage's contract batch (Stage 2 on).
+Status: text after rulings v1 (R1–R29), v2 (R30–R57) and v3 (R58–R102), rewritten onto the module tree on 2026-12-06 (sections 0, 3, 8, 10, 11, 20, 21, 26, 27 and all names). The rewrite was read by the internal and the external reviewer (decisions 38 and 39). Ruling numbers (R1 and up) and "area A" to "area F" refer to the design log, which is kept outside this repository; the text of this book is complete without it. Planning ends with rulings v3; a later change goes through the `contract-change` playbook. A section that carries no `Landed:` line has no consumer yet: a change to it is a fix of the design, and it enters by a PR that changes only this book and its hash (besides the brief and the record of that PR), read by both reviewers. Authority: rulings v3 > rulings v2 > rulings v1 > **this book** > the unit table > area documents > skeleton. A differing shape in an area document is void. A contract row copies its section from here into the PR of the first module that uses it (Stage 1, R60) or into the stage's contract batch (Stage 2 on).
 
 ## 0. How to read this book
 
@@ -14,7 +14,7 @@ Status: text after rulings v1 (R1–R29), v2 (R30–R57) and v3 (R58–R102), re
 - K5 *Ids.* Check and finding ids match `/^[A-Z]{1,3}[0-9]+(\.[a-z_]+)?$/` (`V21`, `SYN1`, `MG4`, `J2.closed`). Promise ids match `/^[A-Z]{2}-[0-9]{3}$/` with the module prefix of section 26 (`PO-009`). Work-unit ids are the ids of the unit table (`C-11a`, `ST-15`, `BR-2`): `/^[A-Z]{1,3}[0-9]?-[0-9A-Za-z]+$/`. No other id form exists.
 - K6 *Results.* A function that can fail on user input returns findings or problems as data. `throw` is for programmer errors only (a broken promise of a caller inside the framework).
 - K7 *Disagreement lines.* Where area documents disagreed, the section ends with lines of the form `chosen: X (from area N); rejected: Y because …`.
-- K8 *Staged text (R38, R48).* Types of kinds that Stage 1 does not lower are fixed here as a frame (name, owner, place, rule of construction). Their member text enters this book in the contract batch at the start of the stage that lowers them. A frame is marked **[frame]**.
+- K8 *Staged text (R38, R48).* Types of kinds that Stage 1 does not lower are fixed here as a frame (name, owner, place, rule of construction). Their member text enters this book in the contract batch at the start of the stage that lowers them. A frame is marked **[frame]**. The mark is also used for a name whose text never enters this book (the name is fixed, its value is not); the place that uses it says so.
 
 **Decided once: `FileTree` is synchronous.** The compiler core is pure (P2). A pure function over an `async` reader is not pure in practice: every caller becomes a promise, reads interleave, and a test must fake timing. So the shell (`cli/node`) reads the wanted files once into an immutable snapshot, and everything else reads that value synchronously. The only asynchronous interfaces are the three ports the shell drives: `TreeSource.snapshot`, `SolverPort.solve`, `WritePort.commit` (plus `HistoryPort` for the base revision). They are called by `cli/registry`'s two drivers and by nothing else.
 
@@ -164,7 +164,7 @@ export interface RegisteredCheck {                                              
   queries(inputs: Partial<Slices>): SolverQuery[];
   run(inputs: Partial<Slices>, answers: SolverAnswers): Finding[];
 }
-// TupleOnly is declared in ./plan-rows (section 20) and re-exported here. A non-tuple `needs` (a widened array) does not compile: the row would otherwise receive the whole map
+export type { TupleOnly } from './plan-rows';                                      // declared in section 20. A non-tuple `needs` (a widened array) does not compile: the row would otherwise receive the whole map
 export function defineCheck<const N extends readonly SliceKey[]>(check: Check<N> & TupleOnly<N>): RegisteredCheck;
 // lint `arch/no-explicit-define-args`: `defineCheck`, `defineEmitter`, `defineHandPoint`, `defineSlice` are called without explicit type arguments
 // the returned row wraps `run`: every returned Finding must carry `check === id` and a `reason` inside `reasons` (throws otherwise)
@@ -617,7 +617,7 @@ export function readSpec(product: ProductDecl, tree: FileTree): ReadResult;     
 export interface ReadResult {
   spec: Spec | null;                     // for checks. null only when product.md or the domain is unusable (R6)
   complete: CompleteSpec | null;         // non-null exactly when no error finding exists. The only input of lowering and of the reference interpreter (emitters read plans only, sections 19 and 20)
-  findings: Finding[];                   // SYN*, and resolve findings P0..P16, FR1.. (front-resolve) owned here
+  findings: Finding[];                   // SYN* (owned by section 5), and the resolve findings P0..P16, FR1.. (front-resolve) owned here
   groups: Record<KindGroup | 'domain', GroupStatus>;
 }
 export type GroupStatus = { state: 'unselected' } | { state: 'loaded'; documents: number } | Blocked;
@@ -735,9 +735,12 @@ The V21 transition-system builder lives in `rules` (R9). With no solver the verd
 
 ## 9. `plan` — `compiler/plan` (prefix PK). The intermediate representation: shared types and constructors (the former `plan`), plus the plan types of sections 12–18
 
-`plan` re-exports from `contract` the types the compiler side names through it: `RouteClass`, `RouteClasses`, `BrowserDefenseData`, `DEFENSE_FLOOR`, `TestData` (so `pipeline`, which does not import `contract`, can name them).
+`plan` re-exports from `contract` the names the compiler side names through it (so `pipeline`, which does not import `contract`, can name them). The three `export … from` lines that open the block below are those re-exports, and they are the only ones of `plan`; the declarations are in section 4.
 
 ```ts
+export type { RouteClass, RouteClasses, BrowserDefenseData } from '@kaninabe/contract/plan';
+export { DEFENSE_FLOOR } from '@kaninabe/contract/plan';
+export type { TestData } from '@kaninabe/contract/test-data';
 export type Ident = string & { __ident: never };                                   // a PostgreSQL identifier: non-empty, ≤ 63 UTF-8 bytes
 export function ident(text: string, at: SourceLoc): Ident | LoweringProblem;       // the only constructor
 export type SchemaSlot = 'base' | 'exposed' | 'platform_auth';                     // the profile maps slots to names
@@ -787,7 +790,7 @@ chosen: `Lowered<P> = { plan, problems }` (R12); rejected: `{ plan, findings }` 
 
 ---
 
-## 10. Platform profile, placement, and target descriptors (R90: the former module target-api is divided by what each type is)
+## 10. Platform profile (`plan`), placement (`base`, unit `artifact`), and target descriptors (`pipeline`) (R90: the former module target-api is divided by what each type is)
 
 Where each type of this section lives (the text of the types is unchanged):
 
@@ -796,7 +799,7 @@ Where each type of this section lives (the text of the types is unchanged):
 | `SqlFragment`, `FunctionCreator`, `PlatformProfile`, the slot types, `BrowserDefenseProfile`, `defenseFloorProblems` | `plan` | lowering reads the profile and plans carry platform words only through it; `plan` already imports `contract` |
 | `ExtensionPointId`, `FolderRule`, `PlacementLayout`, `place`, `HandPoint` | `base` (unit `artifact`) | they turn `(role, key)` into a path; `OutputRole` is in the same unit; nothing but `SourceLoc` and `RelPath` is needed |
 | `HandPointRow` | `pipeline`, `./plan-rows` | a plugin row over plan keys (section 20 gives its final text; the one below is superseded) |
-| `RoutingRules`, `RequestGateRules`, `AppFrameTarget`, `PlatformTarget`, `HostTarget`, `TargetSet`, `TargetRegistry`, `selectTargets` | `pipeline`, `./targets` | descriptors that hold rows and evidence layouts; `RouteClass` and `RouteClasses` are named through `plan` (which re-exports them from `contract`) |
+| `RoutingRules`, `RequestGateRules`, `AppFrameTarget`, `PlatformTarget`, `HostTarget`, `TargetSet`, `TargetRegistry`, `selectTargets` | `pipeline`, `./targets` | descriptors that hold rows and evidence layouts; `RouteClass` and `RouteClasses` are named through `plan` (which re-exports them from `contract`; section 9) |
 
 
 ```ts
@@ -853,7 +856,7 @@ export interface HostTarget { id: string; cronRegistrationFile: string; checks: 
 export type TargetSet = { platform: PlatformTarget; appFrame: AppFrameTarget; host: HostTarget | null }
                       | { platform: PlatformTarget; appFrame: null; host: null }; // no app tree ⇒ no host
 export type TargetRegistry = { platforms: PlatformTarget[]; appFrames: AppFrameTarget[]; hosts: HostTarget[] };
-export function selectTargets(ids: readonly string[], hasAppRoot: boolean, registry: TargetRegistry): Result<TargetSet>;
+export function selectTargets(ids: readonly string[], appTree: 'present' | 'absent', registry: TargetRegistry): Result<TargetSet>;   // appTree: whether the product has an app tree ('absent' ⇒ no app frame and no host)
 ```
 
 chosen: one `PlatformProfile` (now in `plan`), required fields only (R4, area E); rejected: `PlatformShape` + `PlatformProfile extends` in `emit/sql` (area C) and the optional `TargetRow.profile?` (area F).
@@ -873,7 +876,7 @@ chosen: `evidence` layouts are fields of the targets (area B says "supplied by t
 - Plan types are **[data]**. They hold `QName`, `Ident`, the id brands and `SourceLoc`. They hold no `Ref`, no Spec node, no `Expr<R>` (R31). Conditions are `Cond`; run-time guards are `GuardData`.
 - Legacy check ids that moved into lowering are `LoweringProblem.legacy` values and are listed in the unit's SPEC (R20).
 
-## 12. `lower/schema` — `compiler/lower/schema` (prefix PS). Layer: data
+## 12. `lower/schema` — `compiler/lower/schema` (prefix PS). Layer: data. Its plan types live in `plan`
 
 ```ts
 // entry: .
@@ -924,7 +927,7 @@ export interface MigrationNameTable { byGroup: Record<string, string> }         
 `alsoWrites[].rows` (new against area C) gives `lower/locks` the rows a trigger writes, not only the tables (review finding 22).
 
 
-## 13. `lower/access` — `compiler/lower/access` (prefix PA). Layer: access. Security core
+## 13. `lower/access` — `compiler/lower/access` (prefix PA). Layer: access. Security core. Its plan types live in `plan`
 
 ```ts
 // entry: .
@@ -969,7 +972,7 @@ chosen: `{ g: 'actor_row' }` ground (R36); rejected: `{ g: 'session'; kind: 'aut
 chosen: grants typed so that a surface role can only hold `select` and the privileged set is a literal (R36, F16); rejected: `Record<PlatformRoleSlot, ('select'|'insert'|'update'|'delete')[]>` (area C), which admits write grants to surface roles.
 
 
-## 14. `lower/query` — `compiler/lower/query` (prefix PQ). Layer: data
+## 14. `lower/query` — `compiler/lower/query` (prefix PQ). Layer: data. Its plan types live in `plan`
 
 ```ts
 // entry: .
@@ -987,7 +990,7 @@ export interface QueryPlan { id: QueryId; aggregate: AggregateName; source: QNam
   paging: { kind: 'none'; boundedBy: string } | { kind: 'cursor'; orderBy: Ident[]; limit: number }; origin: SourceLoc }
 ```
 
-## 15. `lower/catalog` — `compiler/lower/catalog` (prefix PC). Layer: ops
+## 15. `lower/catalog` — `compiler/lower/catalog` (prefix PC). Layer: ops. Its plan types live in `plan`
 
 ```ts
 // entry: .
@@ -1012,7 +1015,7 @@ export interface InboundDecl { integration: string; signature: 'hmac_sha256' | '
 ```
 It does not own role tables, system entries, actor policy or the plan set (R13). It owns the document facts (R53): `emit/docs` reads `CatalogPlan.docs` and never the Spec.
 
-## 16. `lower/locks` — `compiler/lower/locks` (prefix PL). Join unit: access, data. Security core
+## 16. `lower/locks` — `compiler/lower/locks` (prefix PL). Join unit: access, data. Security core. Its plan types live in `plan`
 
 Pure algebra over a schema plan, an access plan and a write shape. It reads no Spec.
 
@@ -1032,7 +1035,7 @@ export interface LockPlan { statements: LockStatement[] }                       
 ```
 No `restrict`: a lock plan is a part of a `FunctionPlan`, not a slice.
 
-## 17. `lower/operation` — `compiler/lower/operation` (prefix PO). Join unit: domain, access, data, ops. Security core
+## 17. `lower/operation` — `compiler/lower/operation` (prefix PO). Join unit: domain, access, data, ops. Security core. Its plan types live in `plan`
 
 ```ts
 // entry: .
@@ -1122,7 +1125,7 @@ chosen: `ParamPlan.source: RunParamSource | { kind: 'identity' }` (review findin
 chosen: lock planning in `lower/locks` (R39); rejected: locks inside `lower/operation` (area C).
 
 
-## 18. `lower/worlds` and `lower/screens`
+## 18. `lower/worlds` and `lower/screens`. Their plan types live in `plan`
 
 ### 18.1 `lower/worlds` — `compiler/lower/worlds` (prefix PW). Join unit: domain, access, data
 
@@ -1133,7 +1136,7 @@ export function restrict(plan: TestData, scope: Scope): TestData;
 export function empty(): TestData;
 export function planTags(input: { access: AccessPlan; operations: OperationPlans }): string[];     // every tag that needs an obligation (coverage: X2)
 // ---- the types below live in module `plan`; the functions above live in this lower unit ----
-// `plan` re-exports the contract's ./test-data types; no world type of its own is declared (R40)
+// the names `plan` re-exports from the contract's ./test-data are the ones of its re-export line in section 9; no world type of its own is declared (R40)
 ```
 `expected` in each cell is the lowered plan's own expectation: computed from the plan's stage truths through `SHAPE_ORDER` with `expr.evaluate`-equivalent evaluation of `Cond` over the world. It is one of the three parties compared with the reference interpreter (R32). It takes no `CompleteSpec`: the reference interpreter is the party that reads the Spec.
 
@@ -1169,7 +1172,7 @@ chosen: screen-gate `precondition: GuardData` from `expr.toGuardData` (R7).
 
 ---
 
-## 19. `evidence`, `rules`, `emit`, `targets`
+## 19. `evidence`; `rules` (`rules/domain`, `rules/access`, `rules/data`, `rules/ops`, `rules/ui`, `rules/trace`, `rules/docs`); `emit` (`emit/sql`, `emit/ts`, `emit/docs`, `emit/migrations`); `targets` (`targets/next`, `targets/plain`, `targets/supabase`, `targets/vercel`)
 
 ### 19.1 `evidence` — `compiler/evidence` (prefix EV). Facts from non-spec files. Never an input of generation
 
@@ -1287,6 +1290,7 @@ export function actionRefOf(op: OperationId): { module: string; exportName: stri
 export const supabaseTarget: PlatformTarget;
 // unit targets/vercel (prefix TV)
 export const vercelTarget: HostTarget;
+// unit targets/plain: no export in v3.0
 ```
 `targets/next` v3.0 emitters: server action, composition root, inbound and job HTTP entries, request-gate data, defense config, host-config tests. No page, no screen entry, no part binding (R37). Its checks include: route closed world (file half), page-gate order for hand pages, the origin guard on auth `start` / `logout` (first statement is the origin refusal and its result is returned; no GET/HEAD export), the browser-defense floor (`defenseFloorProblems`).
 
@@ -1311,7 +1315,7 @@ It has four entries. Which file outside `pipeline` may import which entry is a g
 // entry: ./plan-rows
 export interface PlanSlices {                                                       // the keys a printer may ask for. No `spec.*`, no `evidence.*` key exists here: "printers never read the Spec" holds by type
   'plan.schema': SchemaPlan; 'plan.access': AccessPlan; 'plan.queries': QueryPlans; 'plan.catalog': CatalogPlan;
-  'plan.operations': OperationPlans; 'plan.worlds': TestData; 'plan.screens': ScreenPlans;      // TestData: the contract type, re-exported by `plan`
+  'plan.operations': OperationPlans; 'plan.worlds': TestData; 'plan.screens': ScreenPlans;      // TestData: the contract type, re-exported by `plan` (section 9)
   'target.profile': PlatformProfile; 'schema.objects': SchemaObject[];
 }
 export type PlanKey = keyof PlanSlices & string;
@@ -1370,7 +1374,9 @@ export interface VerifyResult { findings: ClassifiedFinding[]; ran: string[]; no
   staleAcceptances: SourceLoc[];                 // an acceptance that matched no finding: reported as error PL1
   blocksGenerate: boolean;                       // any 'error' with basis front, lowering, spec or migration
   exit: 0 | 1 }
-export interface Phase { queries: SolverQuery[]; token: PhaseToken }                // PhaseToken: opaque; holds the computed slices
+declare const phaseToken: unique symbol;                                             // private to this entry: no entry exports it
+export interface PhaseToken { [phaseToken]: true }                                  // opaque. Only `begin` makes one (it holds the slices computed in phase 1); a caller can only hand it back inside its `Phase`
+export interface Phase { queries: SolverQuery[]; token: PhaseToken }
 export function begin(registry: Registry, seed: Partial<Slices>, request: VerifyRequest): Phase;   // seed: slices the driver already has (the tree, the product)
 export function finishVerify(phase: Phase, answers: SolverAnswers): VerifyResult;
 export interface GenerateResult { verify: VerifyResult; writes: PlannedWrite[]; differing: RelPath[]; stale: RelPath[]; closedWorld: Finding[] }
@@ -1389,7 +1395,7 @@ chosen: two pure phases around one solver call (R9); rejected: an `async` pipeli
 chosen: `VerifyRequest.layers` (R92: run the checks of chosen spec layers; the fixture X-5 uses `['domain', 'access']`).
 
 
-## 21. `cli` — `compiler/cli` (prefix CL). Units `registry`, `node`, `main`; and the script `bin` (R90)
+## 21. `cli` — `compiler/cli` (prefix CL). Units `cli/registry`, `cli/node`, `cli/main`; and the script `bin` (R90)
 
 The former modules assembly and io-node are the units `cli/registry` and `cli/node`. `bin` is a script with its own path class in `pr-scope`, not a module.
 
@@ -1572,7 +1578,7 @@ chosen: `humanAction` wrapper in `runtime` (this book); rejected: order "parse, 
 chosen: markdown sanitiser owned by `runtime` `./markdown` (R36 + R37); rejected: `@kaninabe/ui` as owner (area D/E) because `ui` is not in v3.0.
 
 
-## 23. Hosts (driving side), adapters (driven side), `lint-config` (R97)
+## 23. Hosts (driving side: `host-next`), adapters (driven side: `adapter-postgrest`, `adapter-supabase-session`, `adapter-log-axiom`), `lint-config` (R97)
 
 ```ts
 // packages/adapters/postgrest (prefix AP) — the only opener of WireIdentity, the only writer of p_actor_id / p_actor_roles
@@ -1596,7 +1602,7 @@ export function createAxiomSink(d: { token: string; dataset: string; fetch: type
 ```
 
 ```ts
-// packages/host-next (prefix HN). Next server glue. Every entry except ./navigation/client begins with `import 'server-only'`
+// packages/hosts/next (module `host-next`, prefix HN). Next server glue. Every entry except ./navigation/client begins with `import 'server-only'`
 // ./defense
 export function assertDefenseFloor(data: BrowserDefenseData): void;                // start-up: throws when the generated data is under DEFENSE_FLOOR
 export function createDefenseProxy(data: BrowserDefenseData, classes: RouteClasses): (req: NextRequestLike) => { requestHeaders: Headers; responseHeaders: Headers; nonce: string };   // per-request nonce CSP on request and response; no-store on session routes
@@ -1777,7 +1783,7 @@ Decisions no ruling covered (each is fixed above; listed here so they can be con
 
 1. `FileTree` is a synchronous snapshot; three async ports are called only by `cli/registry`'s drivers (section 0, 2).
 2. Inside `base`, unit `artifact` imports unit `findings` for `SourceLoc`; `base` as a module imports nothing.
-3. (rewritten by R90) The descriptor types in `pipeline ./targets` use `plan` (slot types, and the contract types `plan` re-exports) and `evidence` (layout types); `pipeline` does not import `contract`.
+3. (rewritten by R90) The descriptor types in `pipeline ./targets` use `plan` (slot types, and the contract types `plan` re-exports; section 9) and `evidence` (layout types); `pipeline` does not import `contract`.
 4. `SubjectRef`, `Scope` and `inScope` live in `base/findings` (R10; `inScope` moved from `spec` in the rewrite, decision 38).
 5. (superseded by R90: see decision 35 and N2.)
 6. `lower/locks` returns `Lowered<LockPlan>` but exports no `restrict` (it is not a slice). (`PlanModule` is removed by R90.)
@@ -1789,7 +1795,7 @@ Decisions no ruling covered (each is fixed above; listed here so they can be con
 12. `decideAffordance(set, operation, actor, facts)` is the one signature.
 13. `humanAction` (resolve, parse, run, log) is a `runtime` entry wrapper, so the order is by construction and the generated server action is one call.
 14. The markdown sanitiser is a `runtime` entry (`./markdown`) because `@kaninabe/ui` is not in v3.0.
-15. `BrowserDefenseData` and `DEFENSE_FLOOR` are declared once in `contract/plan`; `plan` re-exports them for the compiler side, and `host-next` reads them from `contract`.
+15. `BrowserDefenseData` and `DEFENSE_FLOOR` are declared once in `contract/plan`; `plan` re-exports them for the compiler side (section 9), and `host-next` reads them from `contract`.
 16. `OutputRole` is a closed union without UI roles; `PlacementLayout.templates` is data with one interpreter `place`.
 17. `PlanSet.functions` (signature table with `identity`) is how the adapter knows which functions take identity.
 18. `on_behalf_of` is a parameter source and a parameter role that SQL may only record.
@@ -1810,7 +1816,7 @@ Decisions no ruling covered (each is fixed above; listed here so they can be con
 
 31. One `Slices` map in `pipeline`; `PlanSlices` is the part printers may see; `SliceProviders` is the total provider type. `Provides`, `Accepts`, `SliceError`, `PlanModule` and the per-module maps are removed (section 3, 20).
 32. `pipeline` has four entries (`./plan-rows`, `./check-rows`, `./targets`, `./engine`) with a generated import rule and a `.d.ts` scan of `./plan-rows` (R91).
-33. The types of the former `target-api` are divided: profile in `plan`, placement in `base/artifact`, descriptors in `pipeline ./targets` (section 10). `plan` re-exports `RouteClass`, `RouteClasses`, `BrowserDefenseData`, `DEFENSE_FLOOR` and `TestData` from `contract` (section 9), so `pipeline` needs no import of `contract`.
+33. The types of the former `target-api` are divided: profile in `plan`, placement in `base/artifact`, descriptors in `pipeline ./targets` (section 10). `plan` re-exports from `contract` the names on the re-export lines of section 9, so `pipeline` needs no import of `contract`.
 34. The SMT protocol types (`SolverQuery`, `SolverAnswer`, `SolverAnswers`, `SolverPort`) are owned by `solver` (section 8).
 35. `restrict(plan, scope)` lives in the `lower` unit that produces the plan, not in `plan` (section 11).
 36. The slice `'spec.domain'` is split into `'spec.aggregates'` (domain) and `'spec.roles'` (access); `SLICE_LAYER` gives each `spec.*` key its layer; a check row carries `layer`; `VerifyRequest.layers` selects layers (R92).

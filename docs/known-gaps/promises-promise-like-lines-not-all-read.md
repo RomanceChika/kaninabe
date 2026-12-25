@@ -1,0 +1,5 @@
+# `promises` does not read every way of writing a promise wrongly
+
+`promises` makes a line of a module `SPEC.md` red when it looks like a promise (a list mark, a word of the form of an id, and a separator) and is not exactly `- <K5>: `. It does not read: a line with no list mark or with no space after the mark (`-DG-001: x`), a mark inside a mark (`- - DG-001: x`, `- 1. DG-001: x`); `- [ ] DG-001: x`, `- [DG-001]: x`, a quote, a heading; `- DG-001, DG-002: x`, `- DG-001、x`, `- DG-001 (x)`, `- DG-001 returns x` (a colon that was forgotten); an id with no `-` or `_` after another mark, indent or emphasis; a wrapping run that goes on past the word and its separator (`- **DG-001: x**`, `- **DG-001.** x`); a separator that is not listed (`- DG-001 ： x`, `- DG-001—x`, `- DG-001; x`, `- ~~DG-001~~: x`). Such a line is green, and its promise has no test and no control until a person reads it.
+
+Closing it: a later unit decides whether to turn the rule round (only the exact form is green, and any other list item whose first word is an id-like word is red), after the first modules with promises show how they are written, and deletes this file.

@@ -4,7 +4,7 @@ export const commands = [
   {
     name: "",
     summary:
-      "Checks that each promise (a `- <id>: ` line of the `SPEC.md` of a module) has a test (a title that starts with its id and a space, and not with the id and `control`) and a control (a title that starts with the id and `control`), that the ids are of the form of K5 and not used twice, and, with a report, that all of them passed and that the report holds no skipped, pending, todo or disabled test; exits 1 and names each finding; exits 2 when a verdict cannot be reached (the arguments, or a file that is missing, unreadable or malformed); the last line of a verdict is `promises: green` or `promises: <count> finding(s)`.",
+      "Checks that each promise (a `- <id>: ` line of the `SPEC.md` of a module; a line that looks like a promise and is not in that exact form is a finding) has a test (a title that starts with its id and a space, and not with the id and `control`) and a control (a title that starts with the id and `control`), that the ids are of the form of K5 and not used twice, and, with a report, that all of them passed and that the report holds no skipped, pending, todo or disabled test; exits 1 and names each finding; exits 2 when a verdict cannot be reached (the arguments, or a file that is missing, unreadable or malformed); the last line of a verdict is `promises: green` or `promises: <count> finding(s)`.",
     args: [
       { name: "modules", summary: "Path of the module tree (arch/v3/module-tree.json), which gives the folder of each module" },
       { name: "tree", summary: "Path of the folder that the module folders are in (the root of the repository)" },

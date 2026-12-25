@@ -32,6 +32,23 @@
    "config": [
     "docs/rules/process/common/playbooks/review.md"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "b57031f5704f87c0685cd950bd25f1a2a51329fc",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/392#issuecomment-8075790361",
+   "config": [
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "b57031f5704f87c0685cd950bd25f1a2a51329fc",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/392#issuecomment-8075791471"
   }
  ]
 }

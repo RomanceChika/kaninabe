@@ -21,11 +21,13 @@ const need = (io: Io, file: string, what: string): string => {
   }
 };
 
-/** The base book is read as the book is; a reason why it cannot be read says that it is the base book. */
+/** As the book is read, but a base book must have a section; why it cannot be read says that it is the base book. */
 const baseText = (io: Io, file: string): BookText => {
   const text = need(io, file, "the base book");
   try {
-    return readBookText(text);
+    const book = readBookText(text);
+    if (book.sections.length === 0) throw new Stop("it has no section");
+    return book;
   } catch (error) {
     throw new Stop(`the base book: ${String(error)}`);
   }

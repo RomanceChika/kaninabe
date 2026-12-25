@@ -58,22 +58,19 @@ const markedIn = (world: World, section: number): Marked[] =>
     world.marks.filter((m) => m.section === section && m.path === entry.path).map((m) => ({ entry, listed: m.names, path: listedNames(world.marks, m.path) })),
   );
 
-/** Whether a mark of the section has no list: then every entry of the section is compared, else only those that list the name. */
-type Compared = "every entry" | "listing entries";
-
-/** One name of a marked section. */
-const nameFinding = (name: string, declared: Declared, marked: readonly Marked[], who: Compared): string | undefined => {
-  const claimants = marked.filter((m) => m.listed?.includes(name) === true);
+/** One name of a marked section: a mark without a list covers every export of its entry, a list its own names only. */
+const nameFinding = (name: string, declared: Declared, marked: readonly Marked[]): string | undefined => {
+  const covering = marked.filter((m) => m.listed?.includes(name) !== false);
+  const claimants = covering.filter((m) => m.listed !== undefined);
   if (claimants.length > 0 && !declared.texts.has(name)) return `${name} is listed by a mark but not exported by the ts blocks of the section`;
-  if (claimants.some((m) => !m.entry.exports.has(name))) return compareName(name, []);
-  const compared = who === "every entry" ? marked : claimants;
+  // An export that no list of the path has is a finding of its own: "in the book only" is not said beside it.
+  const over = marked.some((m) => m.entry.exports.has(name) && m.path?.has(name) === false);
+  if (!over && claimants.some((m) => !m.entry.exports.has(name))) return compareName(name, []);
   const each = declared.each.get(name) ?? [];
-  const exporting = compared.flatMap((m) => [m.entry.exports.get(name)].flatMap((code) => (code === undefined ? [] : [{ ...m, code }])));
-  // An export that no list of the path has is a finding of its own, so it is not compared.
-  const said = exporting
-    .filter((m) => m.path?.has(name) !== false)
-    .map((m) => ({ code: m.code, books: m.listed?.includes(name) === true ? each : [declared.texts.get(name)] }));
-  return said.length === 0 && exporting.length > 0 ? undefined : compareName(name, said);
+  const said = covering.flatMap(({ entry, listed }) =>
+    [entry.exports.get(name)].flatMap((code) => (code === undefined ? [] : [{ code, books: listed === undefined ? [declared.texts.get(name)] : each }])),
+  );
+  return said.length === 0 && over ? undefined : compareName(name, said);
 };
 
 /** The marked entries of a section against what its `ts` blocks export: the names of the lists, and every name when a mark has no list. */
@@ -85,7 +82,7 @@ const sectionFindings = (world: World, section: number, declared: Declared): Fin
     ...(wholes.length === 0 ? [] : [...declared.texts.keys(), ...wholes.flatMap((m) => [...m.entry.exports.keys()])]),
   ]);
   return [...names].flatMap((name) => {
-    const message = nameFinding(name, declared, marked, wholes.length > 0 ? "every entry" : "listing entries");
+    const message = nameFinding(name, declared, marked);
     return message === undefined ? [] : [finding(world, section, name, message)];
   });
 };

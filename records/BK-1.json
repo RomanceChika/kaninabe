@@ -43,6 +43,15 @@
    "verdict": "clear",
    "commit": "2da946e29b8bc4915499ae884e514b30349932d5",
    "answer": "https://github.com/RomanceChika/kaninabe/pull/358#issuecomment-8053997842"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "5be6639772e96e4940a3f4b6c492f50b5764dd41",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

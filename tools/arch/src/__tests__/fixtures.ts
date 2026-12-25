@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { gitBoundaryRows } from "../../../git-boundaries.table.ts";
 import { parsePackage, readRoot as root, readRootJson } from "../../../shared/src/__tests__/read-root.ts";
 import { architectureSchema } from "../../../shared/src/schemas.ts";
@@ -48,8 +49,29 @@ const programFiles = (): Record<string, string> =>
     ]),
   );
 
-/** A tracked-file snapshot of a correct tree: the design files, the files `arch sync` writes, 22 shells, the root package.json, the programs of tools/ with the tool list, and one file of each tool outside tools/. */
-export const greenSnapshot = (): Record<string, string> => ({
+const DESIGN = "arch/v3/";
+const DESIGN_LIST = "arch/v3/design-files.sha256";
+const BOOK = "arch/v3/interfaces.md";
+const FENCED = /(^```[^\n]*\n[\s\S]*?^```\n)/m;
+const MARKS = /^(?:Landed: `[^`\s]+`(?:: `[^`\s]+`(?:, `[^`\s]+`)*)?\n)+\n?/gm;
+
+/** The book without its mark lines, written apart from the check: the text outside the fences (the even pieces) loses each run of marks and one empty line. */
+const unmarked = (book: string): string =>
+  book
+    .split(FENCED)
+    .map((piece, index) => (index % 2 === 0 ? piece.replace(MARKS, "") : piece))
+    .join("");
+
+/** The snapshot with the list of its design files: one line per file directly under `arch/v3/`, the book's without its marks. */
+export const withDesignList = (s: Snapshot): Snapshot => {
+  const lines = Object.entries(s)
+    .filter(([path]) => path.startsWith(DESIGN) && !path.slice(DESIGN.length).includes("/") && path !== DESIGN_LIST)
+    .map(([path, text]) => `${createHash("sha256").update(path === BOOK ? unmarked(text) : text, "utf8").digest("hex")}  ${path.slice(DESIGN.length)}\n`);
+  return { ...s, [DESIGN_LIST]: lines.join("") };
+};
+
+/** A tracked-file snapshot of a correct tree: the design files and their list, the files `arch sync` writes, 22 shells, the root package.json, the programs of tools/ with the tool list, and one file of each tool outside tools/. */
+const trackedFiles = (): Record<string, string> => ({
   ...Object.fromEntries(gitBoundaryRows.map(({ path }) => [path, "export {};\n"])),
   "arch/v3/module-tree.json": root("arch/v3/module-tree.json"),
   "arch/v3/gate-data.json": root("arch/v3/gate-data.json"),
@@ -66,6 +88,8 @@ export const greenSnapshot = (): Record<string, string> => ({
   "framework/runtime/src/legacy.ts": 'import "@kaninabe/spec";\nconst fs = require("node:fs");\n',
   "legacy/spec-tools/lib/old.ts": 'import "../../../compiler/spec/src/index.ts";\nimport "@kaninabe/lower/query";\n',
 });
+
+export const greenSnapshot = (): Record<string, string> => ({ ...withDesignList(trackedFiles()) });
 
 export const withFile = (s: Snapshot, path: string, content: string): Snapshot => ({ ...s, [path]: content });
 

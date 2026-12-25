@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import type { Snapshot } from "../check.ts";
 import { parsePackage } from "../../../shared/src/__tests__/read-root.ts";
-import { edit, withFile, withoutFile, withoutTree } from "./fixtures.ts";
+import { edit, withDesignList, withFile, withoutFile, withoutTree } from "./fixtures.ts";
 
 interface Plant {
   readonly apply: (s: Snapshot) => Snapshot;
@@ -27,10 +26,12 @@ const withScript = (name: string, text: string) => (source: string): string => {
   return `${JSON.stringify({ ...parsed, scripts: { ...parsed.scripts, [name]: text } }, null, 2)}\n`;
 };
 
-const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
-/** The list of the design files with one line for `arch/v3/module-tree.json`: the right hash (`current`), or another one (`stale`). */
-const designList = (hash: "current" | "stale") => (s: Snapshot): Snapshot =>
-  withFile(s, "arch/v3/design-files.sha256", `${hash === "current" ? sha(s["arch/v3/module-tree.json"] ?? "") : sha("another")}  module-tree.json\n`);
+const BOOK_PATH = "arch/v3/interfaces.md";
+/** The line of `module-tree.json` in the list of the design files says another hash than its file has. */
+const staleDesignList = (s: Snapshot): Snapshot =>
+  edit(s, "arch/v3/design-files.sha256", (list) => list.replace(/^[0-9a-f]{64}(?=  module-tree\.json$)/m, "0".repeat(64)));
+/** A mark, with the empty line after it, under the first section heading of the book; the list is not touched. */
+const markedBook = (s: Snapshot): Snapshot => edit(s, BOOK_PATH, (t) => t.replace(/^(## .*\n\n)/m, "$1Landed: `compiler/base/src/index.ts`\n\n"));
 
 export const plants: Readonly<Record<string, Plant>> = {
   "base-imports-spec": unitFile("compiler/base/src/findings/leak.ts", "@kaninabe/spec"),
@@ -92,7 +93,7 @@ export const plants: Readonly<Record<string, Plant>> = {
     offender: "package.json",
   },
   "plain-script-edited": quiet((s) => edit(s, "package.json", withScript("quiet", "npx vitest run"))),
-  "book-prose-edited": quiet((s) => edit(s, "arch/v3/interfaces.md", replaceOnce("**Unit rules** (same file)", "**Unit rules** (the same file)"))),
+  "book-prose-edited": quiet((s) => withDesignList(edit(s, BOOK_PATH, replaceOnce("**Unit rules** (same file)", "**Unit rules** (the same file)")))),
   "gate-table-unimported": {
     apply: (s) => edit(s, "tools/gate/src/main.ts", () => "export const main = (): number => 0;\n"),
     offender: "tools/gate/src",
@@ -104,6 +105,6 @@ export const plants: Readonly<Record<string, Plant>> = {
   "script-list-added": quiet((s) => withFile(s, "scripts/new-list.tsv", "a\tb\n")),
   "table-removed": { apply: (s) => withoutFile(s, "tools/quiet/src/commands.table.ts"), offender: "tools/quiet/src/commands.table.ts" },
   "table-edited": quiet((s) => edit(s, "tools/quiet/src/commands.table.ts", (t) => `${t}// edited\n`)),
-  "design-hash-stale": { apply: designList("stale"), offender: "arch/v3/design-files.sha256" },
-  "design-hash-current": quiet(designList("current")),
+  "design-hash-stale": { apply: staleDesignList, offender: "arch/v3/design-files.sha256" },
+  "design-hash-marked": quiet(markedBook),
 };

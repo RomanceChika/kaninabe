@@ -1,0 +1,8 @@
+# The mark lines of the book are not held by `design-hash`, and a pull request that only adds a design file cannot pass
+
+`design-hash` compares the line of the book (`arch/v3/interfaces.md`) with the sha256 of its text without the mark lines outside code fences (a line `Landed: `, a path in backticks, and maybe `: ` and a list of names in backticks) and the one empty line after each run of them ([ST-135](../handoffs/ST-135.md)). So two changes that add a mark no longer change the same line of `arch/v3/design-files.sha256`.
+
+- **The hash does not hold the mark lines.** A mark can be changed or removed with the list unchanged. What the mark lines say is for the check `book` to judge: the path of the entry from the unit that adds `book`, and the list of names from the unit that adds marks with a named list. That a mark, or a name of its list, has been removed is seen only once the named-list unit has landed, and only when `book` is run with the base book handed to it. `book` is not on `dev` when this change is merged, and until each of these lands, no check sees that part.
+- **A mark with its empty line in the middle of a paragraph or of a table is green.** The hashed text is the text without the two lines, so it is unchanged, although the book a reader sees is cut there.
+- **A pull request that only adds a design file has no way through.** Without a line in the list `design-hash` is red. With the line, `gate pr-scope` is red (`design-hash-change`): it asks that another design file of the list changes too.
+- **`sha256sum -c arch/v3/design-files.sha256` fails on the line of the book** once the book holds a mark, because the value is not that of the file.

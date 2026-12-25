@@ -25,7 +25,7 @@ describe("red: the code and the book differ", () => {
     expect(code1("'error' | 'warning'", "'error' | 'info'")).toEqual(red(differs("Severity")));
     const more = "export interface SourceLoc { readonly extra: string }\n";
     for (const text of [`${CODE_1}${more}`, `${more}${CODE_1}`]) expect(check({ files: { [`tree/${FINDINGS}`]: text } })).toEqual(red(differs("SourceLoc")));
-    expect(code1("export type Severity", "export class SourceLoc {}\nexport type Severity")).toEqual(red(`${ONE}: SourceLoc is not written in a form that can be compared`));
+    expect(code1("export type Severity", "export class SourceLoc { run(): void {} }\nexport type Severity")).toEqual(red(`${ONE}: SourceLoc is not written in a form that can be compared`));
   });
 
   it("names a function whose signature differs, and not one whose body differs (control)", () => {

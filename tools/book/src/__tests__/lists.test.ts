@@ -33,7 +33,7 @@ describe("a mark with a list: the names of the list are what has landed", () => 
   it.each([
     ["differs", "export type Severity = 'error';\n", differs(ONE, "Severity")],
     ["is not exported", "type Severity = 'error' | 'warning';\nexport {};\n", bookOnly(ONE, "Severity")],
-    ["is a class", "export class Severity {}\n", unfit(ONE, "Severity")],
+    ["is a class", "export class Severity { run(): void {} }\n", unfit(ONE, "Severity")],
     ["comes from outside the module", 'export type { Severity } from "p";\n', `${ONE}: Severity is re-exported from p, which is outside the module`],
   ])("is red when the listed export %s", (_what, code, finding) => {
     expect(one(["Severity"], code)).toEqual(red(finding));
@@ -112,8 +112,8 @@ describe("one name with two texts in a section, listed by an entry", () => {
 
   it("is not comparable when one of the listing entries writes a form that cannot be compared", () => {
     const finding = red(unfit(at(3, EXTRA, EXPR), "T"));
-    expect(two(AS_NUMBER, both, "export class T {}\n", AS_NUMBER)).toEqual(finding);
-    expect(two(AS_NUMBER, both, AS_NUMBER, "export class T {}\n")).toEqual(finding);
+    expect(two(AS_NUMBER, both, "export class T { run(): void {} }\n", AS_NUMBER)).toEqual(finding);
+    expect(two(AS_NUMBER, both, AS_NUMBER, "export class T { run(): void {} }\n")).toEqual(finding);
   });
 
   it("stays not comparable for a mark without a list", () => {

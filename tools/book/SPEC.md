@@ -34,7 +34,33 @@ The definition below is the source of this check. K1 is a convention of the book
 - Both sides are normalised with the TypeScript printer, so comments and spacing do not count.
 - The quote style of a string is not compared: a string with the same value is the same, whichever quotes it is written with.
 - Some forms of export are not in the comparable form: a renaming export (`export { a as b }`, with or without `from`), `export { a }` without `from`, and `export default`.
-- Nor are a `class` declaration, a destructuring export, `export import` and `export * as ns`.
+- Nor are a destructuring export, `export import` and `export * as ns`.
+- A `class` declaration is compared as "Classes" says.
+
+## Frame lines
+
+- A frame is a declaration of which the book fixes the name only. A frame line is one line of a `ts` block: `// [frame] ` at the start of the line, then one or more names separated by `, `, then `:` at the end of the line.
+- For example: `// [frame] JobCatalog, TokenTables:`
+- A name of a frame line is an identifier of ASCII letters, digits, `_` and `$` that does not start with a digit.
+- Only the frame lines of a section with a mark are read. A frame line of a section without a mark is not read, whether it has the form or not: it declares nothing and owns nothing.
+- A name of a frame line is a name that its section declares. It has no text: what the code exports under it is not compared.
+- An entry marked without a list may export the name of a frame of its section, and is not asked to export it.
+- Limit: a frame that no list names may be missing from the code and the check stays green.
+- A list may name a frame of its section. The entry must export the name: a type or a value, by any statement. A re-export across modules is red as for any name.
+- An entry of a list may not export a frame that no list of its path has, as for any name.
+- In a `ts` block of a section with a mark, a line that starts with `// [frame]`, after any white space or none, and does not have the form of a frame line is red. So an indented frame line is red, and so are a line without `:` at its end, text after `:`, a name that is not an identifier, and a line with no name.
+- The names of such a line are not declared.
+- A `[frame]` anywhere else (a comment after a statement, `/** [frame] … */`) is not a frame line.
+- Limit: nothing is promised for a name that a section gives both in a frame line and as an export declaration, nor for a frame line that goes on to a second line.
+
+## Classes
+
+- A `class` is compared by its name, what it `extends`, and the names and types of its properties, `readonly` and `?` included. The order of the properties is not compared.
+- K1 adds `readonly` to a property of a class of the book as to a property of an interface.
+- In the code, the body of the constructor and the parameters of the constructor without a modifier are not compared. A parameter property (a parameter with `readonly` or `public`) is a property. `public` on a property is not compared, and neither is the initialiser of a property that has a written type.
+- A class of the book is not in the comparable form when it has a constructor, a method, a `static` or `private` or `#` member, `abstract`, `implements` or a type parameter.
+- A class of the code is not in the comparable form when the type of a property is not written, or when it has a public method, a `static` member or an accessor, or is `abstract` or generic, or has `implements`. The finding names the class.
+- Limit: nothing is promised for the `private`, `protected` and `#` members of a class of the code, the parameter properties with `private` or `protected` included.
 
 ## Marks
 
@@ -46,17 +72,18 @@ The definition below is the source of this check. K1 is a convention of the book
 - A path may be marked in two or more sections when every mark of it has a list. No name stands in two lists of one path, a list does not name one name twice, and one section has at most one mark of one path.
 - A mark stands inside a section (below its `## N.` heading) and outside fences. A section may have several.
 - The path is not made from a unit name.
-- The entries of the module tree are `<module dir>/src/<unit>/index.ts` for each unit, and `<module dir>/src/index.ts` for each module.
+- The entries of the module tree are `<module dir>/src/<unit>/index.ts` for each unit, `<module dir>/src/index.ts` for each module, and `<module dir>/src/<entry>/index.ts` for each name of the `entries` of a module (an `<entry>` may hold a `/`), as `arch sync` resolves them.
+- The file of an entry that only `entries` gives may be absent while no mark names it: it then exports nothing. A file that is there and cannot be read is no verdict.
 - A module with units has its own entry too: without a mark it is red when it exports something, and it is not compared when it is empty.
-- The module folders and units come from `arch/v3/module-tree.json`.
+- The module folders, units and `entries` come from `arch/v3/module-tree.json`. A module may have no `entries`.
 - A section without a mark whose entry exports something is red. It is found from the side of the entry: an entry of the module tree that no mark names and that exports something.
 - An entry of the module tree that no mark names and that is empty (`export {};`) is not compared.
-- Limit: which entry belongs to an unmarked section is known only for the units and modules of the module tree. An entry that is neither marked nor in the module tree is not inspected.
+- Limit: which entry belongs to an unmarked section is known only for the units, modules and `entries` of the module tree. An entry that is neither marked nor in the module tree is not inspected.
 
 ## Marks with a list of names
 
 - Each name of a list is compared with the `ts` blocks of the section that the mark stands in. In a section whose marks all have lists, the other declarations of the section are not compared with that entry and are not asked of it.
-- A name of a list that the `ts` blocks of its section do not export is red, whether the entry exports it or not.
+- A name of a list that the `ts` blocks of its section neither export nor name in a frame line is red, whether the entry exports it or not.
 - A name of a list that its entry does not export is red, also when another entry of the section exports it.
 - When the `ts` blocks of a section export one name with two or more texts, the export of an entry that lists the name agrees when it is the same as any one of them. An entry of that section that is marked without a list is compared as before: the name is not in the comparable form.
 - Limit: which of those texts belongs to which entry is not told apart. Two entries that have each other's text stay green.
@@ -76,7 +103,7 @@ The definition below is the source of this check. K1 is a convention of the book
 
 ## Owners
 
-- A section that declares a type name or a function name owns it. A name that two sections declare has an owner in each.
+- A section that declares a type name, a function name or the name of a frame owns it. A name that two sections declare has an owner in each.
 - The module of each declaring section may export the name. The modules of a section are those of all the entries that its marks name.
 - A module with no section that declares the name, and that exports it, is red.
 - That finding is given only when every section that declares the name has a mark that covers the name: a mark without a list, or a list that has the name. While one of them has none, such an entry is red by the comparison with its section, or by the rule for an entry that no mark names.
@@ -86,11 +113,12 @@ The definition below is the source of this check. K1 is a convention of the book
 - A member or declaration is in the code only.
 - A member or declaration is in the book only.
 - The same name has a different text, also when only one of the marked entries of a section has the other text.
-- A name of the book is exported, in a section that has a mark without a list, by no export that a mark of the section covers, whatever its form (a `class` or a re-export included). The exception is in "Marks with a list of names".
-- A name of a list is not exported by the `ts` blocks of its section, or not by its entry.
+- A name of the book, other than the name of a frame, is exported, in a section that has a mark without a list, by no export that a mark of the section covers, whatever its form (a `class` or a re-export included). The exception is in "Marks with a list of names".
+- A name of a list is not exported or named in a frame line by the `ts` blocks of its section, or not exported by its entry.
+- A line of a `ts` block of a section with a mark starts like a frame line and does not have its form.
 - An entry exports a name that no list of its path has, when all its marks have a list.
 - A mark of the base book says something that the book no longer says.
-- A type name or a function name of the book is exported by a module that is not its owner.
+- A type name, a function name or the name of a frame of the book is exported by a module that is not its owner.
 - An entry that is marked without a list exports a name that is not in its section.
 - An entry of the module tree that exports something is marked by no section.
 - A declaration of a compared entry cannot be brought to the comparable form (for example a const arrow function, or a return type that is not written). The finding names it.
@@ -99,6 +127,7 @@ The definition below is the source of this check. K1 is a convention of the book
 ## Order of the findings
 
 - By the number of the section, then by the name in code unit order.
+- The findings of the lines of a section that are not frame lines come before the findings of that section that name a name, in the order in which the lines stand in the book.
 - A finding of no section comes after every finding of a section, ordered by the path of its entry, then by the name, in code unit order.
 - A finding of no section names the path of its entry and the name. A finding of a removed mark that names only the path comes before the findings of the same entry that name a name.
 - When the export of a name and a removed mark of the same name and path are both red, the finding of the export comes first.
@@ -116,6 +145,7 @@ Each finding is a line `book: <finding>`. `<at>` is `section <n> (<marked entrie
 | re-export across modules (`<name>` is `*` for `export *`) | `<at>: <name> is re-exported from <specifier>, which is outside the module` |
 | exported by a module that is not the owner | `<at>: <name> is exported by <entry>, which is not its owner` |
 | exported without a mark | `<entry> exports <name>, but no section of the book marks it as landed` |
+| not a frame line (`<line>` as it stands in the book) | `<at>: this line is not a frame line: <line>` |
 | listed, and not in the `ts` blocks of the section | `<at>: <name> is listed by a mark but not exported by the ts blocks of the section` |
 | exported, and in no list of the path | `<entry> exports <name>, but no mark of it lists the name` |
 | removed mark | `<entry> is marked as landed in the base book, but not in the book` |
@@ -136,7 +166,8 @@ Each finding is a line `book: <finding>`. `<at>` is `section <n> (<marked entrie
 
 ## Cannot judge
 
-- The book, the base book (when given), the module tree or an entry file is missing, unreadable or malformed (for example a fence left open).
+- The book, the base book (when given), the module tree or an entry file is missing, unreadable or malformed (for example a fence left open). The exception is the absent file of an entry that only `entries` gives and no mark names.
+- The `entries` of a module of the module tree are not a list of names.
 - The base book has no `## N.` section.
 - Two `## N.` headings of the book have the same number.
 - A line outside fences starts with `Landed:` and does not have the form of a mark, also before the first `## N.` heading.

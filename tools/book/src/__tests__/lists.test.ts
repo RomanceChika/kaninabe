@@ -1,0 +1,285 @@
+import { describe, expect, it } from "vitest";
+import { ARTIFACT, CODE_1, CODE_2, EMPTY, EXPR, EXTRA, FINDINGS, GREEN, SECTION_1, SECTION_2, SECTION_3, at, bookOf, check, edit, listed, mark, marked, red, type Marks } from "./support.ts";
+
+const ONE = at(1, FINDINGS);
+const SEVERITY = "export type Severity = 'error' | 'warning';\n";
+const TERM = "export type Term = { readonly op: string };\n";
+const A = "export type A = string;\n";
+const B = "export type B = number;\n";
+
+const differs = (where: string, name: string): string => `${where}: ${name} differs between the book and the code`;
+const bookOnly = (where: string, name: string): string => `${where}: ${name} is in the book but not exported by the code`;
+const codeOnly = (where: string, name: string): string => `${where}: ${name} is exported by the code but not by the book`;
+const unfit = (where: string, name: string): string => `${where}: ${name} is not written in a form that can be compared`;
+const notInSection = (where: string, name: string): string => `${where}: ${name} is listed by a mark but not exported by the ts blocks of the section`;
+const notListed = (entry: string, name: string): string => `${entry} exports ${name}, but no mark of it lists the name`;
+const notOwner = (where: string, name: string, entry: string): string => `${where}: ${name} is exported by ${entry}, which is not its owner`;
+const unmarked = (entry: string, name: string): string => `${entry} exports ${name}, but no section of the book marks it as landed`;
+
+/** Section 1 marks the findings entry with this list, and the entry holds `code`. */
+const one = (names: readonly string[], code: string, section = SECTION_1) =>
+  check({ files: { "book.md": bookOf(section, SECTION_2, SECTION_3, { 1: [listed(FINDINGS, ...names)], 2: [ARTIFACT] }), [`tree/${FINDINGS}`]: code } });
+
+describe("a mark with a list: the names of the list are what has landed", () => {
+  it("compares the listed names only, and asks no other declaration of the section", () => {
+    expect(one(["Severity"], SEVERITY)).toEqual(GREEN);
+  });
+
+  it("is green with every name listed, in any order", () => {
+    expect(one(["SourceLoc", "Severity", "hasError"], CODE_1)).toEqual(GREEN);
+    expect(one(["hasError", "Severity", "SourceLoc"], CODE_1)).toEqual(GREEN);
+  });
+
+  it.each([
+    ["differs", "export type Severity = 'error';\n", differs(ONE, "Severity")],
+    ["is not exported", "type Severity = 'error' | 'warning';\nexport {};\n", bookOnly(ONE, "Severity")],
+    ["is a class", "export class Severity {}\n", unfit(ONE, "Severity")],
+    ["comes from outside the module", 'export type { Severity } from "p";\n', `${ONE}: Severity is re-exported from p, which is outside the module`],
+  ])("is red when the listed export %s", (_what, code, finding) => {
+    expect(one(["Severity"], code)).toEqual(red(finding));
+  });
+
+  it("follows a re-export inside the module", () => {
+    const files = { "tree/compiler/base/src/findings/types.ts": SEVERITY };
+    const book = marked({ 1: [listed(FINDINGS, "Severity")], 2: [ARTIFACT] });
+    expect(check({ files: { ...files, "book.md": book, [`tree/${FINDINGS}`]: 'export * from "./types.ts";\n' } })).toEqual(GREEN);
+  });
+
+  it("is red for each listed name that fails, by name", () => {
+    expect(one(["hasError", "Severity"], "export type Severity = 'error';\n")).toEqual(red(differs(ONE, "Severity"), bookOnly(ONE, "hasError")));
+  });
+
+  it("is red for a name that the ts blocks of the section do not export, whether the entry exports it or not", () => {
+    expect(one(["Severity", "Extra"], `${SEVERITY}export type Extra = string;\n`)).toEqual(red(notInSection(ONE, "Extra")));
+    expect(one(["Severity", "Extra"], SEVERITY)).toEqual(red(notInSection(ONE, "Extra")));
+    expect(one(["Severity", "Local"], `${SEVERITY}export type Local = string;\n`, `${SECTION_1}\ntype Local = string;`)).toEqual(red(notInSection(ONE, "Local")));
+  });
+});
+
+describe("an export that no list of the path has", () => {
+  it.each([
+    ["the section declares it in the same text", "export interface SourceLoc { readonly file: string; readonly line?: number }", "SourceLoc"],
+    ["the section declares it in another text", "export type SourceLoc = never;", "SourceLoc"],
+    ["the section does not declare it", "export type Extra = string;", "Extra"],
+  ])("is one finding of no section when %s", (_what, code, name) => {
+    expect(one(["Severity"], `${SEVERITY}${code}\n`)).toEqual(red(notListed(FINDINGS, name)));
+  });
+
+  it("names export * from outside the module as *", () => {
+    expect(one(["Severity"], `${SEVERITY}export * from "p";\n`)).toEqual(red(notListed(FINDINGS, "*")));
+  });
+
+  it("stands after the findings of the sections, by the name", () => {
+    const report = one(["Severity"], "export type b = string;\nexport type B = string;\n");
+    expect(report).toEqual(red(bookOnly(ONE, "Severity"), notListed(FINDINGS, "B"), notListed(FINDINGS, "b")));
+  });
+
+  it("is ordered with the unmarked entries by the path", () => {
+    const files = { "book.md": marked({ 3: [listed(EXTRA, "Term")] }), [`tree/${EXTRA}`]: `${TERM}export type X = string;\n`, [`tree/${EXPR}`]: "export type Y = string;\n", [`tree/${FINDINGS}`]: "export type Z = string;\n", [`tree/${ARTIFACT}`]: EMPTY };
+    expect(check({ files })).toEqual(red(unmarked(FINDINGS, "Z"), notListed(EXTRA, "X"), unmarked(EXPR, "Y")));
+  });
+});
+
+/** Section 3 declares `block` and has these marks; `extra` and `expr` are the two entries of the module `expr`. */
+const two = (block: string, entries: Marks[number], extra: string, expr: string) =>
+  check({ files: { "book.md": bookOf(SECTION_1, SECTION_2, block, { 1: [FINDINGS], 2: [ARTIFACT], 3: entries }), [`tree/${EXTRA}`]: extra, [`tree/${EXPR}`]: expr } });
+
+describe("one name with two texts in a section, listed by an entry", () => {
+  const AS_NUMBER = "export type T = number;\n";
+  const AS_STRING = "export type T = string;\n";
+  const BOTH = [AS_NUMBER + AS_STRING, AS_STRING + AS_NUMBER];
+  const both = [listed(EXTRA, "T"), listed(EXPR, "T")];
+
+  it.each(BOTH)("is green when the export is the same as any one of the texts", (block) => {
+    expect(two(block, [listed(EXTRA, "T")], AS_NUMBER, EMPTY)).toEqual(GREEN);
+    expect(two(block, [listed(EXTRA, "T")], AS_STRING, EMPTY)).toEqual(GREEN);
+    expect(two(block, both, AS_NUMBER, AS_STRING)).toEqual(GREEN);
+    expect(two(block, both, AS_STRING, AS_NUMBER)).toEqual(GREEN);
+    expect(two(block, both, AS_STRING, AS_STRING)).toEqual(GREEN);
+  });
+
+  it.each(BOTH)("is red when an export is none of the texts", (block) => {
+    const finding = differs(at(3, EXTRA, EXPR), "T");
+    const other = "export type T = boolean;\n";
+    expect(two(block, both, other, AS_STRING)).toEqual(red(finding));
+    expect(two(block, both, AS_STRING, other)).toEqual(red(finding));
+  });
+
+  it("is red when one of the listing entries does not export the name", () => {
+    expect(two(BOTH[0] ?? "", both, AS_NUMBER, EMPTY)).toEqual(red(bookOnly(at(3, EXTRA, EXPR), "T")));
+    expect(two(BOTH[0] ?? "", both, EMPTY, AS_NUMBER)).toEqual(red(bookOnly(at(3, EXTRA, EXPR), "T")));
+  });
+
+  it("stays not comparable for a mark without a list", () => {
+    expect(two(BOTH[0] ?? "", [EXTRA], AS_NUMBER, EMPTY)).toEqual(red(unfit(at(3, EXTRA), "T")));
+  });
+
+  it("takes a value as the book writes it, with or without the initialiser", () => {
+    const block = "export const V: number = 1;\nexport const V: string;";
+    expect(two(block, [listed(EXTRA, "V")], "export const V: number = 1;\n", EMPTY)).toEqual(GREEN);
+    expect(two(block, [listed(EXTRA, "V")], 'export const V: string = "a";\n', EMPTY)).toEqual(GREEN);
+    expect(two(block, [listed(EXTRA, "V")], "export const V: number = 2;\n", EMPTY)).toEqual(red(differs(at(3, EXTRA), "V")));
+    expect(two(block, [listed(EXTRA, "V")], "export const V = 2;\n", EMPTY)).toEqual(red(unfit(at(3, EXTRA), "V")));
+  });
+});
+
+describe("a section with marks with and without a list", () => {
+  const block = `${A}${B}`;
+  const mixed = (extra: string, expr: string, names: readonly string[] = ["B"]) => two(block, [EXTRA, listed(EXPR, ...names)], extra, expr);
+  const where = at(3, EXTRA, EXPR);
+
+  it("asks every declaration of the union of the exports of all its entries", () => {
+    expect(mixed(A, B)).toEqual(GREEN);
+    expect(two(block, [listed(EXPR, "B"), EXTRA], A, B)).toEqual(GREEN);
+    expect(mixed(EMPTY, B)).toEqual(red(bookOnly(where, "A")));
+    expect(mixed(`${A}${B}`, B)).toEqual(GREEN);
+  });
+
+  it("asks each listed name of the entry that lists it, also when another entry exports it", () => {
+    expect(mixed(`${A}${B}`, EMPTY)).toEqual(red(bookOnly(where, "B")));
+  });
+
+  it("compares the export of each entry", () => {
+    expect(mixed("export type A = number;\n", B)).toEqual(red(differs(where, "A")));
+    expect(mixed(A, "export type B = string;\n")).toEqual(red(differs(where, "B")));
+    expect(mixed(`${A}export type B = string;\n`, B)).toEqual(red(differs(where, "B")));
+    expect(mixed(`${A}export type C = string;\n`, B)).toEqual(red(codeOnly(where, "C")));
+  });
+
+  it("gives one finding for an export that no list has, and no comparison of it", () => {
+    expect(mixed(A, `${B}${A}`)).toEqual(red(notListed(EXPR, "A")));
+    expect(mixed(EMPTY, `${B}${A}`)).toEqual(red(notListed(EXPR, "A")));
+    expect(mixed(EMPTY, `${B}export type A = boolean;\n`)).toEqual(red(notListed(EXPR, "A")));
+    expect(mixed(A, `${B}export type A = boolean;\n`)).toEqual(red(notListed(EXPR, "A")));
+  });
+
+  it("does not take a name that the entry lists in another section as a name of the code only", () => {
+    const book = bookOf(SECTION_1, SECTION_2, block, { 1: [listed(FINDINGS, "Severity")], 2: [ARTIFACT], 3: [EXPR, listed(FINDINGS, "B")] });
+    expect(check({ files: { "book.md": book, [`tree/${FINDINGS}`]: `${SEVERITY}${B}`, [`tree/${EXPR}`]: A } })).toEqual(GREEN);
+  });
+});
+
+/** Sections 1 and 3 mark the findings entry, each with a list. */
+const across = (first: readonly string[], third: readonly string[], code: string, block = SECTION_3) =>
+  check({ files: { "book.md": bookOf(SECTION_1, SECTION_2, block, { 1: [listed(FINDINGS, ...first)], 2: [ARTIFACT], 3: [listed(FINDINGS, ...third)] }), [`tree/${FINDINGS}`]: code } });
+
+describe("a path that two sections mark with lists", () => {
+  const THREE = at(3, FINDINGS);
+
+  it("compares each list with its own section, and takes the lists together for what is over", () => {
+    expect(across(["Severity"], ["Term"], `${SEVERITY}${TERM}`)).toEqual(GREEN);
+    expect(across(["Severity"], ["Term"], `${SEVERITY}${TERM}export type Over = string;\n`)).toEqual(red(notListed(FINDINGS, "Over")));
+  });
+
+  it("is red in the section of the list that fails", () => {
+    expect(across(["Severity"], ["Term"], `export type Severity = never;\n${TERM}`)).toEqual(red(differs(ONE, "Severity")));
+    expect(across(["Severity"], ["Term"], `${SEVERITY}export type Term = never;\n`)).toEqual(red(differs(THREE, "Term")));
+    expect(across(["Severity"], ["Term"], EMPTY)).toEqual(red(bookOnly(ONE, "Severity"), bookOnly(THREE, "Term")));
+  });
+
+  it("does not take the declaration of another section for a list", () => {
+    expect(across(["Term"], ["Severity"], `${SEVERITY}${TERM}`)).toEqual(red(notInSection(ONE, "Term"), notInSection(THREE, "Severity")));
+  });
+});
+
+describe("two paths whose lists have one name", () => {
+  const block = "export type Severity = number;";
+  const paths = (findings: string, artifact: string) =>
+    check({ files: { "book.md": bookOf(SECTION_1, block, SECTION_3, { 1: [listed(FINDINGS, "Severity")], 2: [listed(ARTIFACT, "Severity")] }), [`tree/${FINDINGS}`]: findings, [`tree/${ARTIFACT}`]: artifact } });
+  const NUMBER = "export type Severity = number;\n";
+
+  it("compares each with its own section", () => {
+    expect(paths(SEVERITY, NUMBER)).toEqual(GREEN);
+    expect(paths(NUMBER, SEVERITY)).toEqual(red(differs(ONE, "Severity"), differs(at(2, ARTIFACT), "Severity")));
+  });
+});
+
+describe("the owner of a name, with lists", () => {
+  // Section 1 declares Severity; the entry of `expr` (marked by section 3) exports it beside Term.
+  const owned = (first: Marks[number], expr: Marks[number] = [EXPR], code = CODE_1, second = SECTION_2, artifact = CODE_2) =>
+    check({ files: { "book.md": bookOf(SECTION_1, second, SECTION_3, { 1: first, 2: [ARTIFACT], 3: expr }), [`tree/${EXPR}`]: `${TERM}${SEVERITY}`, [`tree/${FINDINGS}`]: code, [`tree/${ARTIFACT}`]: artifact } });
+  const extra = codeOnly(at(3, EXPR), "Severity");
+
+  it("is named when the list of the declaring section has the name, or its mark has no list", () => {
+    const finding = notOwner(ONE, "Severity", EXPR);
+    expect(owned([listed(FINDINGS, "Severity")], [EXPR], SEVERITY)).toEqual(red(finding, extra));
+    expect(owned([FINDINGS])).toEqual(red(finding, extra));
+  });
+
+  it("is not named while the declaring section does not cover the name", () => {
+    expect(owned([listed(FINDINGS, "SourceLoc")], [EXPR], "export interface SourceLoc { readonly file: string; readonly line?: number }\n")).toEqual(red(extra));
+  });
+
+  it("is not named while one of two declaring sections does not cover the name, and is named once both do", () => {
+    const second = `${SECTION_2}\nexport type Severity = number;`;
+    const code = `${CODE_2}export type Severity = number;\n`;
+    const half = [FINDINGS];
+    const report = check({ files: { "book.md": bookOf(SECTION_1, second, SECTION_3, { 1: half, 2: [listed(ARTIFACT, "Note")], 3: [EXPR] }), [`tree/${EXPR}`]: `${TERM}${SEVERITY}` } });
+    expect(report).toEqual(red(extra));
+    expect(owned(half, [EXPR], CODE_1, second, code)).toEqual(red(notOwner(ONE, "Severity", EXPR), extra));
+  });
+
+  it("is given besides the finding for an export that no list of the entry has", () => {
+    expect(owned([FINDINGS], [listed(EXPR, "Term")])).toEqual(red(notOwner(ONE, "Severity", EXPR), notListed(EXPR, "Severity")));
+    expect(owned([listed(FINDINGS, "SourceLoc")], [listed(EXPR, "Term")], "export interface SourceLoc { readonly file: string; readonly line?: number }\n")).toEqual(red(notListed(EXPR, "Severity")));
+  });
+
+  it("takes the modules of every entry that a declaring section marks", () => {
+    const book = bookOf(SECTION_1, SECTION_2, SECTION_3, { 1: [listed(FINDINGS, "Severity"), listed(EXPR, "SourceLoc")] });
+    const expr = `export interface SourceLoc { readonly file: string; readonly line?: number }\n${SEVERITY}`;
+    expect(check({ files: { "book.md": book, [`tree/${FINDINGS}`]: SEVERITY, [`tree/${EXPR}`]: expr, [`tree/${ARTIFACT}`]: EMPTY } })).toEqual(red(notListed(EXPR, "Severity")));
+  });
+});
+
+describe("no verdict: marks that cannot stand together", () => {
+  const twice = (entry: string) => ({ code: 2, out: "", err: `book: ${entry} is marked twice\n` });
+  const listedTwice = (name: string) => ({ code: 2, out: "", err: `book: ${FINDINGS} lists ${name} twice\n` });
+  const run = (marks: Marks) => check({ files: { "book.md": marked(marks) } });
+
+  it.each([
+    ["the first has a list", { 1: [listed(FINDINGS, "Severity")], 3: [FINDINGS] }],
+    ["the second has a list", { 1: [FINDINGS], 3: [listed(FINDINGS, "Term")] }],
+    ["one of three has none", { 1: [listed(FINDINGS, "Severity")], 2: [listed(FINDINGS, "Note")], 3: [FINDINGS] }],
+    ["one section has both", { 1: [listed(FINDINGS, "Severity"), FINDINGS] }],
+    ["one section has two lists", { 1: [listed(FINDINGS, "Severity"), listed(FINDINGS, "SourceLoc")] }],
+  ])("exits 2 for one path marked twice when %s", (_what, marks) => {
+    expect(run(marks)).toEqual(twice(FINDINGS));
+  });
+
+  it("exits 2 for one name in two lists of a path", () => {
+    expect(run({ 1: [listed(FINDINGS, "SourceLoc", "Severity")], 3: [listed(FINDINGS, "Term", "Severity")] })).toEqual(listedTwice("Severity"));
+  });
+
+  it("exits 2 for one name twice in a list", () => {
+    expect(run({ 1: [listed(FINDINGS, "Severity", "SourceLoc", "Severity")] })).toEqual(listedTwice("Severity"));
+  });
+
+  const path = mark(FINDINGS);
+  it.each([
+    ["nothing after the colon", `${path}:`],
+    ["a space and nothing after the colon", `${path}: `],
+    ["no space after the colon", `${path}:\`Severity\``],
+    ["two spaces after the colon", `${path}:  \`Severity\``],
+    ["a space before the colon", `${path} : \`Severity\``],
+    ["a name without backticks", `${path}: Severity`],
+    ["no space after the comma", `${path}: \`Severity\`,\`SourceLoc\``],
+    ["no comma", `${path}: \`Severity\` \`SourceLoc\``],
+    ["a comma at the end", `${path}: \`Severity\`,`],
+    ["text after the list", `${path}: \`Severity\`.`],
+    ["an empty name", `${path}: \`\``],
+    ["two names in one pair of backticks", `${path}: \`Severity, SourceLoc\``],
+    ["a name that starts with a digit", `${path}: \`1a\``],
+    ["a star", `${path}: \`*\``],
+  ])("exits 2 for a list with %s", (_what, line) => {
+    const book = edit(bookOf(), "## 3. section 3", `## 3. section 3\n\n${line}`);
+    expect(check({ files: { "book.md": book } })).toEqual({ code: 2, out: "", err: `book: this line is not a mark: ${line}\n` });
+  });
+
+  it("reads a name with _, $ and digits", () => {
+    expect(one(["_a$1"], "export type _a$1 = string;\n", `${SECTION_1}\nexport type _a$1 = string;`)).toEqual(GREEN);
+  });
+
+  it("is green for the list inside a fence (control)", () => {
+    expect(check({ files: { "book.md": edit(bookOf(), "## 3. section 3", `## 3. section 3\n\n\`\`\`text\n${path}:\n\`\`\``) } })).toEqual(GREEN);
+  });
+});

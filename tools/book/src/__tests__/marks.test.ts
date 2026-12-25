@@ -97,10 +97,6 @@ describe("no verdict: a line that starts with Landed: and is not a mark", () => 
     expect(check({ files: { "book.md": before("A section is Landed: when its code is in.") } })).toEqual(GREEN);
   });
 
-  it("exits 2 for a mark with a list of names (the named form comes with ST-12b)", () => {
-    noVerdict(check({ files: { "book.md": withLine(`${mark(EXPR)}: \`Term\``), [`tree/${EXPR}`]: TERM } }));
-  });
-
   it("is green for the word inside a line (control)", () => {
     expect(check({ files: { "book.md": withLine("A section is Landed: when its code is in.") } })).toEqual(GREEN);
   });

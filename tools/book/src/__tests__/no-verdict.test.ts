@@ -61,6 +61,6 @@ describe("the arguments", () => {
       },
       err: () => undefined,
     });
-    expect([code, out]).toEqual([2, "usage: book <book> <modules> <tree>\n"]);
+    expect([code, out]).toEqual([2, "usage: book <book> <modules> <tree> [<base book>]\n"]);
   });
 });

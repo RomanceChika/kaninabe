@@ -1677,6 +1677,18 @@ Sibling units: `registry`, `node`.
 
 Landed: `packages/runtime/src/engine/index.ts`: `DecisionContext`, `Rejected`, `FireDecision`, `CreateDecision`, `DeleteDecision`, `WriteDecision`, `Permit`, `canFire`, `evaluateGuard`, `refusedRole`
 
+Landed: `packages/runtime/src/actor/index.ts`: `Assurance`, `Claims`, `ActorShape`, `Actor`, `createActorResolver`, `ResolvedRoles`, `rolesOf`, `WireIdentity`
+
+Landed: `packages/runtime/src/actor/wire/index.ts`: `OpenedIdentity`, `openIdentity`, `wireArguments`
+
+Landed: `packages/runtime/src/actor/forge/index.ts`: `forgeActor`, `sealIdentity`
+
+Landed: `packages/runtime/src/ports/index.ts`: `Clock`, `FactScalar`, `FactReader`, `Json`, `RpcReturn`, `CommitOutcome`, `DbFailure`, `RpcCallOptions`, `RpcCaller`, `ListCaller`, `SessionReader`, `ActorRowReader`
+
+Landed: `packages/runtime/src/refusal/index.ts`: `classifyDbFailure`, `commitOfDbError`
+
+Landed: `packages/runtime/src/result/index.ts`: `Result`, `FieldIssue`, `ActionError`, `ActionResult`
+
 Entries: `./engine`, `./actor`, `./actor/wire`, `./actor/forge`, `./executor`, `./entry`, `./permission`, `./refusal`, `./result`, `./ports`, `./log`, `./route`, `./input`, `./url`, `./datetime`, `./markdown`. No root entry. No jobs worker in v3.0 (R37).
 
 ```ts

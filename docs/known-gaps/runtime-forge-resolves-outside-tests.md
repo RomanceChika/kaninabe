@@ -1,0 +1,7 @@
+# `actor/forge` resolves outside tests too
+
+The interface book (`arch/v3/interfaces.md`, section 22) says that the entry `./actor/forge` of `runtime`, which makes an actor without a session, resolves only under the export condition `kaninabe-test`, and that the default condition is a module that throws. No package of `packages/` has a `package.json` with `exports` yet, so there is no condition: whoever can name the entry gets it. The same holds for `./actor/wire`, which only the adapter that sends to the database may import.
+
+- **What stands in its place.** A test of the runtime (`packages/runtime/SPEC.md`, RT-054) reads every source of `packages/` and `compiler/` that is no test, and is red when one of them names either entry without being on its list. It is red too when one names another file of the folder of the actor from outside that folder, or a file of a test. `unitBans` of `arch/v3/module-tree.json` cannot say it: it bans a module for a unit, and these are entries of one module.
+- **What it can reach.** The sources of a product, and those of this repository outside `packages/` and `compiler/` (`tools/`, `bin/`, `templates/`), which that test does not read. Nothing is published yet, so no product has them. A name that the code puts together at run time is not seen either.
+- **Where it closes.** In the unit that writes the `exports` of the package `runtime`: it adds the condition, and a test that resolves both entries with it and without it.

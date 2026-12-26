@@ -88,6 +88,18 @@
     "process": 1
    },
    "commit": "4b55df4d05669bbec0d070fadcd83a0d301db43d"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "ea5e1b39364d46909ba45ae674cb3949a2634941f629dd5609a03dc20a08458b"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "41bd2b83df9de3bd635bb5234f5120a977805b5a"
   }
  ]
 }

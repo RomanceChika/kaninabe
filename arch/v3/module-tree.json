@@ -275,7 +275,7 @@
     "datetime",
     "markdown"
    ],
-   "why_independent": "Framework-free, platform-free core; its engine entry is usable alone."
+   "why_independent": "Framework-free, platform-free core; its engine entry is usable alone. It does not import the compiler: the runtime goes into the product, and the compiler runs only in development. An import would put the code and the dependencies of the compiler into the product, and would let the behaviour at run time depend on something other than the plan."
   },
   {
    "name": "adapter-postgrest",

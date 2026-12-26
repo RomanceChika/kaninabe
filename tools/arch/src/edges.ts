@@ -110,6 +110,15 @@ const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): F
   return [finding("relative-escape", file, `${ref.specifier} leaves the directory of ${from.module}; name the module instead`)];
 };
 
+/** The names that the check reads: a relative path, `node:<name>` or the name of a package, in plain characters. Node decodes or drops others (`%5F`, a tab), so that the text would not say what is loaded. */
+const PLAIN_NAME = /^(?:\.{1,2}\/|node:|@?[A-Za-z0-9])[\w./-]*$/;
+
+/** A file of a module that is no test names what it imports in a form that the check reads, and imports no file under `__tests__/`. */
+const fromSource = (file: string, ref: ImportRef): Finding[] => {
+  if (!PLAIN_NAME.test(ref.specifier)) return [finding("import-name-form", file, `${ref.specifier === "" ? "import(...) of a computed name" : JSON.stringify(ref.specifier)}: name a relative path, a package or node:<name>, as a string literal in plain characters`)];
+  return ref.specifier.split("/").includes("__tests__") ? [finding("test-file-import", file, `${ref.specifier} is a file of the tests; only a test imports it`)] : [];
+};
+
 const targetOfOwner = (owner: PathClass): Target | undefined => {
   if (owner.module === undefined) return undefined;
   return owner.unit === undefined ? { module: owner.module } : { module: owner.module, unit: owner.unit };
@@ -123,5 +132,6 @@ export const importFindings = (file: string, source: string, ctx: Context): Find
   const required = refs.filter((r) => r.kind === "require").map((r) => finding("require-used", file, `${r.specifier === "" ? "require(...)" : `require("${r.specifier}")`}: use import`));
   const others = refs.filter((r) => r.kind !== "require");
   if (from === undefined) return [...required, ...others.flatMap((r) => fromTools(file, r, ctx))];
-  return [...required, ...others.flatMap((r) => fromModule(file, r, from, ctx))];
+  const tests = owner.class === "test" ? [] : others.flatMap((r) => fromSource(file, r));
+  return [...required, ...tests, ...others.flatMap((r) => fromModule(file, r, from, ctx))];
 };

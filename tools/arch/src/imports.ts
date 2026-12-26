@@ -7,7 +7,7 @@ export interface ImportRef {
   readonly specifier: string;
 }
 
-/** `require` and `import x = require(...)` have no specifier the check can name when the argument is not a string literal: they are red all the same. */
+/** `require`, `import x = require(...)` and `import(...)` have no specifier the check can name when the argument is not a string literal: the reference is read all the same. */
 const NO_SPECIFIER = "";
 
 const specifierOf = (argument: ts.Expression | undefined): string =>
@@ -37,16 +37,27 @@ const callRef = (node: ts.Node): ImportRef | undefined => {
   if (!ts.isCallExpression(node)) return undefined;
   const kind = callKind(node);
   if (kind === undefined) return undefined;
-  const specifier = specifierOf(node.arguments[0]);
-  return kind === "dynamic" && specifier === NO_SPECIFIER ? undefined : { kind, specifier };
+  return { kind, specifier: specifierOf(node.arguments[0]) };
 };
 
-const refOf = (node: ts.Node): ImportRef | undefined => declarationRef(node) ?? callRef(node);
+/** The reference that a type `import("...")` or a `declare module "..."` makes. The argument of the first is a string literal in every source that compiles. */
+const typeRef = (node: ts.Node): ImportRef | undefined => {
+  if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) return { kind: "type-import", specifier: node.name.text };
+  return ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) ? { kind: "type-import", specifier: node.argument.literal.text } : undefined;
+};
 
-/** Every module specifier of a source file that the check can name (brief S0-1a, 12.5). */
+const refOf = (node: ts.Node): ImportRef | undefined => declarationRef(node) ?? callRef(node) ?? typeRef(node);
+
+/** The references of the `/// <reference ... />` lines. A `path` is relative to the file even when it does not start with a dot. */
+const headRefs = (file: ts.SourceFile): ImportRef[] => [
+  ...file.referencedFiles.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: /^[./]/.test(fileName) ? fileName : `./${fileName}` })),
+  ...file.typeReferenceDirectives.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: fileName })),
+];
+
+/** Every reference of a source file to another module, in the order of the text; the `/// <reference ... />` lines come first. */
 export const readImports = (source: string, fileName: string): ImportRef[] => {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.ES2023, true);
-  const refs: ImportRef[] = [];
+  const refs: ImportRef[] = headRefs(file);
   const visit = (node: ts.Node): void => {
     const ref = refOf(node);
     if (ref !== undefined) refs.push(ref);

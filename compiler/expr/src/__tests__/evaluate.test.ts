@@ -65,7 +65,7 @@ describe("XP-015 a value that is not of the kind of its path decides nothing", (
   });
 
   it("XP-015 a set decides nothing when it, one value of it or the reference is no reference", () => {
-    const cases: readonly (readonly [Value, Value])[] = [[ID, ID], [[ID, "x"], ID], [["x"], "x"], [[ID], "x"], [[ID], [ID]], [5, ID], [`${ID} ${ID}`, ID], ...[0, 1, 2, 3, 4].flatMap((bad) => [ID, ID.replace(/1$/u, "2")].map((ref): readonly [Value, Value] => [[0, 1, 2, 3, 4].map((at) => (at === bad ? "x" : ID)), ref]))];
+    const cases: readonly (readonly [Value, Value])[] = [[ID, ID], [[ID, "x"], ID], [["x"], "x"], [[ID], "x"], [[ID], [ID]], [5, ID], [`${ID} ${ID}`, ID], ["", ID], [[], ID.replace(/1$/u, "A")], ...[0, 1, 2, 3, 4].flatMap((bad) => [ID, ID.replace(/1$/u, "2")].map((ref): readonly [Value, Value] => [[0, 1, 2, 3, 4].map((at) => (at === bad ? ID.replace(/1$/u, "A") : ID)), ref]))];
     expect(cases.map(([readers, actor]) => truthOf("readers contains actor.id", { readers, "actor.id": actor }))).toStrictEqual(cases.map(() => "unknown"));
   });
 
@@ -90,7 +90,7 @@ describe("XP-015 a value that is not of the kind of its path decides nothing", (
     expect([[2 ** 53 - 1], [-3]].map(([pages]) => truthOf("pages != 1", { pages }))).toStrictEqual(["true", "true"]);
     expect([1, "1", "1.0"].map((price) => truthOf("price != 1", { price }))).toStrictEqual(["false", "false", "false"]);
     expect([0, -0].map((pages) => truthOf("pages == 0", { pages }))).toStrictEqual(["true", "true"]);
-    expect([1, 2, 3, 4, 5, 6, 7].map((at) => [truthOf("pages in [1, 2, 4, 5, 6]", { pages: at }), truthOf("readers contains actor.id", { readers: [1, 2, 4, 5, 6].map((one) => `${ID.slice(0, -1)}${String(one)}`), "actor.id": `${ID.slice(0, -1)}${String(at)}` })])).toStrictEqual(["true", "true", "false", "true", "true", "true", "false"].map((answer) => [answer, answer]));
+    expect([1, 2, 3, 4, 5, 6, 7].map((at) => [truthOf("pages in [5, 1, 17, 6, 2, 4]", { pages: at }), truthOf("readers contains actor.id", { readers: [5, 1, 6, 1, 2, 4].map((one) => `${ID.slice(0, -1)}${String(one)}`), "actor.id": `${ID.slice(0, -1)}${String(at)}` })])).toStrictEqual(["true", "true", "false", "true", "true", "true", "false"].map((answer) => [answer, answer]));
     expect(truthOf("title > loan.note", { title: "\u{1F600}", "loan.note": "\uFF5E" })).toBe("true");
     expect(truthOf("pages > 100.5", { pages: 101 })).toBe("true");
     expect(truthOf("shelf == actor.id", { shelf: "3f2a9c1e-7b4d-4e8a-9c3f-a1b2c3d4e5f6", "actor.id": "3f2a9c1e-7b4d-4e8a-9c3f-a1b2c3d4e5f6" })).toBe("true");

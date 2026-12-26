@@ -31,7 +31,7 @@ export function fixedIdent(text: string): Ident {
 const STAND_IN = fixedIdent("_");
 const isParam = (name: Ident): name is ParamName => name === STAND_IN || name.startsWith(PARAMS.prefix);
 
-/** The name of a parameter of a function. A column may have the same name: who writes the SQL puts the name of the function in front. */
+/** The name of a parameter of a function. A column may have the same name: see what `SPEC.md` does not promise. */
 export function paramName(name: Ident): ParamName {
   if (!isParam(name)) throw new Error(`the name of a parameter starts with ${PARAMS.prefix}: ${JSON.stringify(name)}`);
   return name;

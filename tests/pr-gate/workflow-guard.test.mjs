@@ -1396,7 +1396,7 @@ describe('ci.yml: `framework` checks the lockfiles before it installs from them'
     const step = parseCi(real('ci.yml')).jobs.framework.steps.find((s) => s.run !== undefined);
     // Another command would run for real, and `npm ci` asks the network.
     assert.deepEqual([[step.run, step['working-directory']]], BEFORE_SETUP.framework);
-    const tree = mkdtempSync(path.join(ROOT, 'lockfiles-'));
+    const tree = mkdtempSync(path.join(ROOT, 'lock files-'));
     for (const f of FILES) cpSync(path.join(repoRoot, f), path.join(tree, f), { recursive: true });
     for (const [f, text] of Object.entries(added)) {
       mkdirSync(path.join(tree, path.dirname(f)), { recursive: true });
@@ -1405,7 +1405,7 @@ describe('ci.yml: `framework` checks the lockfiles before it installs from them'
     const r = spawnSync('bash', ['-e', '-c', step.run], { cwd: path.join(tree, step['working-directory']), encoding: 'utf8', env: { ...RUNNER, GITHUB_WORKSPACE: tree, PATH: process.env.PATH, HOME: tree, LC_ALL: 'C.UTF-8', ...env } });
     rmSync(tree, { recursive: true });
     const locks = manifests.filter((f) => f.endsWith('package-lock.json')).length;
-    assert.ok(r.stdout.includes(`deps:check:offline: lockfile ${locks} `), `${r.stdout}${r.stderr}`);
+    assert.ok(r.stdout.includes(`deps:check:offline: lockfile ${locks} `), `exit ${r.status}: ${r.stdout}${r.stderr}`);
     assert.ok(!`${r.stdout}${r.stderr}`.includes(HIDDEN), 'the log holds a value of the added file');
     return [r.status, r.stdout.split('\n').filter((l) => l.startsWith('赤 ')).map((l) => l.split(' ')[1])];
   };
@@ -1431,7 +1431,7 @@ describe('ci.yml: `framework` checks the lockfiles before it installs from them'
   });
 
   it('is red without the path of the checkout', () => {
-    assert.throws(() => firstCommand({}, { GITHUB_WORKSPACE: '' }), /deps:check:offline: /);
+    assert.throws(() => firstCommand({}, { GITHUB_WORKSPACE: '' }), /exit 1: deps:check:offline: --root /);
   });
 
   it('does not print the user part of a source, or what a configuration file holds', () => {

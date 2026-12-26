@@ -1,1 +1,10 @@
-export {};
+export type * from "./types.ts";
+export { compareDecimal, decimalText, wholeNumber } from "./numbers.ts";
+export { parseExpr } from "./parse.ts";
+export { printExpr } from "./print.ts";
+export { mapPaths, pathsOf } from "./walk.ts";
+export { POSITIONS } from "./positions.ts";
+export { typeExpr } from "./type-expr.ts";
+export { evaluate, holds } from "./evaluate.ts";
+export { toGuardData } from "./guard-data.ts";
+export { runCaseKit, SEMANTIC_CASES } from "./cases.ts";

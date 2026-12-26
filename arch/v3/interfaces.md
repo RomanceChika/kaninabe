@@ -664,9 +664,15 @@ Text inside `'…'` and a label may hold full-width characters and spaces; a sor
 
 ## 6. `expr` — `compiler/expr` (prefix XP)
 
+Landed: `compiler/expr/src/index.ts`: `CompareOp`, `WholeNumber`, `wholeNumber`, `DecimalText`, `decimalText`, `Literal`, `Span`, `Node`, `RawPath`, `parseExpr`, `printExpr`, `mapPaths`, `ValueKind`, `PathType`, `TypeEnv`, `PositionName`, `PositionRule`, `POSITIONS`, `TypedPath`, `Expr`, `ExprProblem`, `typeExpr`, `Truth`, `Value`, `Valuation`, `evaluate`, `holds`, `pathsOf`, `toGuardData`, `compareDecimal`, `SemanticCase`, `SEMANTIC_CASES`, `ExprBackend`, `runCaseKit`
+
 ```ts
 export type CompareOp = '==' | '!=' | '<' | '<=' | '>' | '>=';
-export type Literal = { kind: 'number'; value: number } | { kind: 'symbol'; value: string } | { kind: 'text'; value: string } | { kind: 'decimal'; text: string };   // decimal: digits with a fixed scale, kept as text
+export type WholeNumber = number & { __whole: never };                             // a whole number that JavaScript holds without rounding; -0 is none
+export type DecimalText = string & { __decimal: never };                           // a decimal as `./test-data` writes it: no needless zero in front, no `+`, no exponent, no sign on a zero, at most 31 digits and a fraction of at most 30
+export function wholeNumber(value: number): WholeNumber | null;                    // the only maker of each: null when the value is not of the form
+export function decimalText(text: string): DecimalText | null;
+export type Literal = { kind: 'number'; value: WholeNumber } | { kind: 'symbol'; value: string } | { kind: 'text'; value: string } | { kind: 'decimal'; text: DecimalText };   // decimal: kept as text, with the scale that was written
 export interface Span { offset: number; length: number }
 /** The one AST. P is what a path position holds: RawPath after parsing, TypedPath<R> after typing, a bind key (string) inside a plan Cond. */
 export type Node<P> =
@@ -678,11 +684,11 @@ export type Node<P> =
   | { kind: 'null'; path: P; span: Span };
 export interface RawPath { segments: string[]; span: Span }
 export function parseExpr(source: string): { ok: true; ast: Node<RawPath> } | { ok: false; error: { message: string; span: Span } };
-export function printExpr(ast: Node<{ segments: readonly string[] }>): string;     // canonical text; printExpr(parse(s)) re-parses to an equal AST
+export function printExpr(ast: Node<{ segments: readonly string[] }>): string;     // canonical text; printExpr(parse(s)) re-parses to an equal AST, unless it is longer or deeper than an expression may be (the text of `not in` grows by a bracket)
 export function mapPaths<P, Q>(ast: Node<P>, f: (path: P) => Q): Node<Q>;          // the only tree rewriter other modules may use
 ```
 
-**Normal form** (the only form that exists after `parseExpr`): `x not in […]` is `not(in)`; `x is not null` is `not(null)`; `and` / `or` are left-associated binary nodes, and the two are mixed only with brackets; no parenthesis node exists; a number token without a fraction is `number`, with a fraction is `decimal`; the operand before an operator, and the one after `contains`, is always a path, also when it is a bare word; in a value place a bare token is a path only when it contains a dot or is `actor` or `now`, and every other bare word is a `symbol`, which stands only for a value of an enum or for `true` / `false` (section 5). The list of `in` holds literals only (a number, a text in `'…'`, a value of an enum, `true` / `false`) and at least one; a path, `actor`, `now` or `null` there is an error. `not` is followed by `(`.
+**Normal form** (the only form that exists after `parseExpr`): `x not in […]` is `not(in)`; `x is not null` is `not(null)`; `and` / `or` are left-associated binary nodes, and the two are mixed only with brackets; no parenthesis node exists; a number token without a fraction is `number`, with a fraction is `decimal`; the operand before an operator, and the one after `contains`, is always a path, also when it is a bare word; in a value place a bare token is a path only when it contains a dot or is `actor` or `now`, and every other bare word is a `symbol`, which stands only for a value of an enum or for `true` / `false` (section 5). The list of `in` holds literals only (a number, a text in `'…'`, a value of an enum, `true` / `false`) and at least one; a path, `actor`, `now` or `null` there is an error. `not` is followed by `(`. A number that its literal cannot hold, a text with a NUL or with half a character, more than 64 open brackets and more than 10,000 characters are errors.
 
 ```ts
 export type ValueKind = 'boolean' | 'integer' | 'decimal' | 'datetime' | 'date' | 'text' | 'enum' | 'ref' | 'ref_set';
@@ -690,7 +696,7 @@ export interface PathType<R> { kind: ValueKind; values?: string[]; nullable: boo
 export interface TypeEnv<R> { resolve(segments: readonly string[]): { ok: true; type: PathType<R> } | { ok: false; reason: string; ambiguous?: string[] } }
 export type PositionName = 'guard' | 'when' | 'reads_when' | 'binding' | 'precondition' | 'query_filter' | 'index_where' | 'formal';
 export interface PositionRule { nullTest: boolean; actorAttributes: boolean; now: boolean; runtime: boolean }
-export const POSITIONS: { [K in PositionName]: PositionRule };
+export const POSITIONS: { readonly [K in PositionName]: PositionRule };
 //                 nullTest  actorAttributes  now    runtime
 // guard            false     true            true   true
 // when             false     true            true   true
@@ -706,24 +712,24 @@ export interface ExprProblem { code: 'syntax' | 'path' | 'ambiguous_path' | 'lit
 export function typeExpr<R>(source: string, env: TypeEnv<R>, position: PositionName): { ok: true; expr: Expr<R> } | { ok: false; problems: ExprProblem[] };   // reports all problems, not only the first
 
 export type Truth = 'true' | 'false' | 'unknown';
-export type Value = string | number | boolean | null | string[] | undefined;       // undefined = not supplied. decimal and datetime travel as strings; where a decimal is compared (a node that gets `as: 'decimal'`), a value is well typed when it is decimal text or an integer number, whatever the kind of its path; the number counts as its decimal text
+export type Value = string | number | boolean | null | string[] | undefined;       // undefined = not supplied. decimal and datetime travel as strings; where a decimal is compared (a node that gets `as: 'decimal'`), the value of a decimal path is decimal text or an integer number, and that of an integer path an integer number; a number counts as its decimal text
 export type Valuation = (key: string) => Value;
 export function evaluate<R>(expr: Expr<R>, valuation: Valuation): Truth;           // the reference meaning: Kleene three-valued; a null or missing or mistyped value makes a comparison atom unknown; `null` atoms are total
 export function holds<R>(expr: Expr<R>, valuation: Valuation): boolean;            // unknown → false, once, at the top
 export function pathsOf<R>(expr: Expr<R>): TypedPath<R>[];
-export function toGuardData<R>(expr: Expr<R>): GuardData;                          // from @kaninabe/contract/plan. throws unless POSITIONS[expr.position].runtime. Sets `as` on a `compare` or `in` node when a path of the node has `PathType.kind` decimal or a literal of the node is `decimal` (then 'decimal', and every literal of the node becomes decimal text), or when a path has kind datetime (then 'datetime'). Loses nothing: evaluating the data by the contract rules equals `evaluate`
+export function toGuardData<R>(expr: Expr<R>): GuardData;                          // from @kaninabe/contract/plan. throws unless POSITIONS[expr.position].runtime. Sets `as` on a `compare` or `in` node when a path of the node has `PathType.kind` decimal or a literal of the node is `decimal` (then 'decimal', and every literal of the node becomes decimal text), or when a path has kind datetime (then 'datetime'). `true` and `false` of a boolean are the texts "true" and "false", which equal the truth value of the path. No set travels: the environment holds the answer of the database to `contains`, a truth value or null, under the key `<path> contains <ref>`: null whenever the set or the reference is null, also for an empty set, where `null = any('{}')` of PostgreSQL is false. Loses nothing for values that are of the kind of their path, null or missing: evaluating the data by the contract rules equals `evaluate`. The data carries no other kind, so the run time cannot tell every mistyped value (a text that is no date, 1.5 for an integer), and whoever supplies the values checks their kind first
 export function compareDecimal(a: string, b: string): -1 | 0 | 1;                  // exact, scale-aware; the runtime carries the same function and passes the same cases
 
 // ---- the case kit every back end must pass ----
 export interface SemanticCase { id: string; source: string; position: PositionName;
-  types: Readonly<Record<string, { kind: ValueKind; values?: string[]; nullable: boolean }>>; valuation: Readonly<Record<string, Value>>; expected: Truth }
+  types: Readonly<Record<string, { kind: ValueKind; values?: string[]; nullable: boolean }>>; valuation: Readonly<Record<string, Value>>; wellTyped: boolean; expected: Truth }   // wellTyped false: a typed store cannot hold a value of it, so a back end that has typed values only (sql, smt, enumerator) may leave the case out; guard-data and reference answer every case that has a form at their side
 export const SEMANTIC_CASES: SemanticCase[];                                       // every cell: node kind × operator × value kind × {value, null, not supplied, wrong type}, plus named counterexamples
 export function seededCases(seed: number, count: number): SemanticCase[];          // deterministic; expected from `evaluate`
 export interface ExprBackend { id: 'sql' | 'guard-data' | 'smt' | 'enumerator' | 'reference'; decide(c: SemanticCase): Promise<Truth> | Truth }
 export function runCaseKit(backend: ExprBackend, cases: readonly SemanticCase[]): Promise<{ ran: number; failed: { id: string; got: Truth; expected: Truth }[] }>;
 ```
 
-Named semantics every back end must match: datetime compares by instant after ISO 8601 normalisation; text order is code-unit order (SQL printer adds `collate "C"`); `decimal` compares by `compareDecimal` (never as a JS number); `date` and `datetime` are not comparable (operator problem). Equality (`==`, `!=`, `in`) follows the same rule as order: two decimals are equal when `compareDecimal` gives 0. At run time the kind comes from `GuardData` (`as`, section 4.1), not from the value.
+Named semantics every back end must match: datetime compares by instant, to the microsecond, and a text is a datetime only as `YYYY-MM-DDTHH:MM:SS`, a fraction of at most six digits, and `Z` or an offset of at most 15:59 (no second 60, hour 24 or year 0000); text order is the order of code points (SQL printer adds `collate "C"`); `contains` takes a `ref_set` and a `ref`, and no other operator takes a `ref_set`; two enums are compared only when they have the same values; `decimal` compares by `compareDecimal` (never as a JS number); `date` and `datetime` are not comparable (operator problem). Equality (`==`, `!=`, `in`) follows the same rule as order: two decimals are equal when `compareDecimal` gives 0. At run time the kind comes from `GuardData` (`as`, section 4.1), not from the value.
 
 chosen: `toGuardData` here (area A, R7); rejected: "the access unit's guard lowering" (area E) and lowering null tests in `lower/operation` (area D) — one lowering exists.
 chosen: `TypedPath.key` join rule and decimal as text (this book, review findings 22 and 28); rejected: unstated key rule and JS-number decimals.

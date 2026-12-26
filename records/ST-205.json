@@ -1,0 +1,52 @@
+{
+ "record": 1,
+ "id": "ST-205",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-205",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "eb32fe7f68cc26febc651b877708841831322800b485f2a8e010a796eeabda15"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "eb32fe7f68cc26febc651b877708841831322800b485f2a8e010a796eeabda15",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/437#issuecomment-8090319957"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "6207d04c589c337cae075cf7ff7a245ba2af19af"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "92e4cd9d30536c9d4ce77aff370592d5d8fed306"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "commit": "a65ad9446e32b9e82c764a49ef59c3c6d5550881",
+   "config": [
+    ".github/workflows/ci.yml"
+   ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "75cd248237e1842d3e3d06c31345eb3599203aad1b4bbce39c5ff203b800f5d1"
+  }
+ ]
+}

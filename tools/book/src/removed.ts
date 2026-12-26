@@ -4,7 +4,7 @@ import { listedNames } from "./world.ts";
 
 const gone = (path: string, name: string, text: string): Finding => ({ section: Infinity, entry: path, name, text });
 
-/** What the marks of one path of the base book say and the marks of the book no longer do. */
+/** What the marks of one path of the base book say and the marks of the book do not. */
 const ofPath = (path: string, base: readonly Mark[], head: readonly Mark[]): Finding[] => {
   if (!head.some((m) => m.path === path)) return [gone(path, "", `${path} is marked as landed in the base book, but not in the book`)];
   const now = listedNames(head, path);

@@ -66,6 +66,7 @@ steps:
         expect: "exit 0 で、最後の行が scan-pr-text: clean である。この repository の issue か PR の題、本文、comment として外に出す文の全文と、添える証拠の元の file のそれぞれについて、出す前に実行してある。この段で外に出す文が 1 つも無いときだけ、この確かめは当てはまらない"
       - artifact: "by-request:reviewer-a:{brief の round の clear な答え}"
       - artifact: "by-request:reviewer-b:{brief の round の clear な答え}"
+      - artifact: "by-request:reviewer-a:{もう 1 人の答え。development-flow.md の「reviewer が一部を見ていないと答えたとき」が、もう 1 人に頼むと言うときだけ}"
       - command: "sha256sum docs/handoffs/<unit>.md"
         expect: "出た値が名指す版について、2 つの役の clear な答えが brief-writing.md の「版と確定」のとおりにそろっている"
     stop_if:

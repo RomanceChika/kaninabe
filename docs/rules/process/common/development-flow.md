@@ -143,11 +143,13 @@ CI の起動は 2 種類のリポジトリで違う。framework は push のた�
    - 判定に直すものが無く、「見ていない部分は無い」と書いていて、残っている見ていない部分(「消えない。」)も無い答え。
    - 3 で進むと決まったあとの、一部を見ていない `reviewer-b` の答え(このときに限り、読み替えには当たらない)。
 
-   もう 1 人の `clear` だけでは、`reviewer-b` の round の代わりにならない。直すものが無いのに `clear` と記録できない答えは、round に足さず、答えの link を PR の本文に書く。この 4 が答えの link を書くと言う所では、どの役の答えでも、comment で届かなかった答えなら、link の代わりに、答えを保存したことを書く。
+   もう 1 人の `clear` だけでは、`reviewer-b` の round の代わりにならない。直すものが無いのに `clear` と記録できない答えは、round に足さない。
    - cast は変えない。
    - もう 1 人の読みは、`reviewer-a` の `full` の round(`brief` の round では `brief` の round で、`answer` は書かない)として、実際の判定のまま足す。list に当たる path を変える PR では、欄 `config` も書く([ai-tool-config.md](./standards/ai-tool-config.md) の「記録」)。
    - `reviewer-b` の round の `answer` は、`reviewer-b` 自身の comment を指す。`full` と `intent` の round は、片方だけが一部を見ていないときも、もう 1 人の答えを受け取ってから、comment の id の順に足す(答えの comment の id は、記録の順に増えなければならない)。
-   - 記録の file だけでは、もう 1 人の round と、ほかの `reviewer-a` の round を見分けられない。そのため、もう 1 人の答えを、そうと分かるように PR の comment に残す: 読んだ点の完全な id(`brief` の round では版の SHA-256)、`reviewer-b` の答えの link、名前を渡した部分(scope ごと)、読んだ範囲、判定。PR の本文には、`reviewer-b` の答えの link、見ていないと書かれた部分、もう 1 人の答えの link を書く(`brief` の round の分は、答えが届いたときに、上の comment を brief を置いた issue に残し、PR を作るときに本文に link を書く。brief を置いた issue が無ければ、答えを保存しておき、PR を作るときに PR の comment に残す)。
+   - 記録の file だけでは、もう 1 人の round と、ほかの `reviewer-a` の round を見分けられない。そのため、もう 1 人の答えを、そうと分かるように、書き手が PR の comment に残す。書くのは、読んだ点の完全な id(`brief` の round では版の SHA-256)、`reviewer-b` の答え、名前を渡した部分(scope ごと)、読んだ範囲、判定である。`brief` の round では、答えが届いたときに、brief を置いた issue の comment に残す(issue が無ければ、答えを保存しておき、PR を作るときに PR の comment に残す)。
+   - PR の本文には、`reviewer-b` の答え、見ていないと書かれた部分、もう 1 人の答えを残した comment の link、`clear` と記録できなかった答えを書く。
+   - 上の 2 つで `reviewer-b` の答えと、`clear` と記録できなかった答えを示すには、comment で届いた答えならその link を、届かなかった答えなら、答えを保存したことを書く。
 5. **止まるとき。** merge せずに止まり、strategist に報告する。記録と関門が緑になりうるときでも同じである。strategist は、内容が原因なら owner に聞く。
 
 この節を使ったか、正しく使ったかを、関門は見ない([known gap](../../../known-gaps/unread-part-reading-not-checked.md))。

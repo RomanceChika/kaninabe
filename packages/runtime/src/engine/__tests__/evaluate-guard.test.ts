@@ -206,7 +206,7 @@ describe("compare without as: strings and numbers", () => {
     ["2026-01-01T00:00:00.1Z", "==", "2026-01-01T00:00:00.10Z", "false"],
     ["2026-01-01T09:00:00+09:00", "==", "2026-01-01T00:00:00Z", "false"],
     ["2026-01-01T09:00:00+09:00", "<", "2026-01-01T00:30:00Z", "false"],
-    ["2026-01-01", "<", "2026-01-02T00:00:00Z", "true"],
+    ["2026-01-01", "==", "2026-01-01T00:00:00Z", "false"],
   ] as const)("RT-023 %j %s %j is %s", (left, op, right, expected) => {
     expect(both(left, op, right)).toBe(expected);
   });

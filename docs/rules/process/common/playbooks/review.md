@@ -17,9 +17,20 @@ read_first:
   - "docs/rules/process/common/standards/review-viewpoints.md"
   - "docs/rules/process/common/standards/security-viewpoints.md"
 steps:
+  - id: security-coverage
+    by: "implementer"
+    do: "きつめの PR(docs/rules/process/common/standards/security-viewpoints.md の「ルール」が定める PR)だけで行う。ほかの PR と product の PR では、この段を飛ばす。実装がそろったあと、reviewer-a の最初の `full` の round の前に、security の test の網羅を、同じ standard の「test の網羅の確かめ方」のとおりに確かめる。場合を挙げるのは、実装を書いた session とは別の session に頼み、渡すのは差分、brief(か plan)、該当する仕様と規約、その standard で、実装者の結論は渡さない(書いた者が思い付かなかった場合を見つけるため)。足りない test は implementer が足し、実装の commit のあとに足すときは、docs/rules/process/common/development-flow.md の「framework: review の記録の file」の「順番(関門が見るもの)。」の、あとから基準を直すときの順で積む。この段のあとに差分を直したら、直しで新しく起こりうる場合を挙げ足し、直しに関わる場合をやり直して、結果を書き直す。PR を作る前は、下の節は本文の下書きに在ればよい。"
+    done_when:
+      - command: "node tools/gate/src/cli.ts judge <request.json>"
+        expect: "security-path: で始まる行が 1 つ以上出れば、きつめの PR である。1 つも出なければきつめでなく、下の節は要らない(could not run で止まったときは、どちらとも決めない)。回し方は development-flow.md の「手元で確かめる。」のとおり"
+      - artifact: "pr-section:## security の test の網羅"
+    stop_if:
+      - "挙げた場合を手元で実際に流せない(使い捨ての DB を用意できないなど。読むだけで済ませず、止まって strategist に報告する)"
+      - "足りない test を足すことを、PR の `kind` が許さない(止まって strategist に報告する)"
+      - "差分の前からある穴が見つかった(中身を公開の場所に書かず、止まって strategist に報告する)"
   - id: prepare
     by: "implementer"
-    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選び、unit の brief がある作業では、何を確かめてほしいかに、同じ表の行「brief の goal と範囲に照らす」を、ほかの観点より先に名指す。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
+    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選び、unit の brief がある作業では、何を確かめてほしいかに、同じ表の行「brief の goal と範囲に照らす」を、ほかの観点より先に名指す。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。きつめの PR では、security-viewpoints.md の「test の網羅の確かめ方」の「reviewer が見ること。」を、それぞれの役に頼み、reviewer-a には、段 security-coverage の結果の節(PR を作る前はその下書き)も、頼むときに渡す。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
     done_when:
       - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: request
@@ -74,7 +85,7 @@ steps:
         expect: "出た sha が、2 つの役の最後の答えが見た head の sha と同じである"
   - id: record
     by: "implementer"
-    do: "関門が記録の file(records/<id>.json)を読む repository(framework)では、往復の回を、development-flow.md の「framework: review の記録の file」のとおりに、記録だけの commit で記録の file に足し、下の done_when の代わりに、そこに書かれた手元の確かめ(gate judge)を行う。関門が ## Review を読む repository(product の template)では、次のとおりにする。2 つの役が収束した commit の sha を、PR の本文の最後の節 ## Review に書く。記録の行の名前は、いまは関門が読む - opus: と - codex: である(reviewer-a と reviewer-b の binding の名前。product の関門が記録の file に移るまで、この名前のまま)。基準の commit の記録がある PR は、基準の行をその 2 行のあとに続ける。偽りの記録を書かない。"
+    do: "関門が記録の file(records/<id>.json)を読む repository(framework)では、往復の回を、development-flow.md の「framework: review の記録の file」のとおりに、記録だけの commit で記録の file に足し、下の done_when の代わりに、そこに書かれた手元の確かめ(gate judge)を行う。差分が base の tools/gate/ai-tool-config.tsv の list に当たる path を持つ PR(設計書 arch/v3/interfaces.md も載っている)では、clear な `full` の round に、reviewer-a も reviewer-b も欄 `config` が要る(書き方は docs/rules/process/common/standards/ai-tool-config.md の「記録」)。関門が ## Review を読む repository(product の template)では、次のとおりにする。2 つの役が収束した commit の sha を、PR の本文の最後の節 ## Review に書く。記録の行の名前は、いまは関門が読む - opus: と - codex: である(reviewer-a と reviewer-b の binding の名前。product の関門が記録の file に移るまで、この名前のまま)。基準の commit の記録がある PR は、基準の行をその 2 行のあとに続ける。偽りの記録を書かない。"
     done_when:
       - command: "sh scripts/strip-pr-signature.sh <この repository の PR の本文を保存した file> <署名の block を除いた本文の file>"
         expect: "exit 0(block が無く、写しを書いた)か exit 1(末尾の block 1 つを除いた)。exit 2 なら止まる。pr-gate と同じく、本文の末尾に書き込みの service が足す署名の block だけを脇へ置く(development-flow.md の「review」)"
@@ -85,7 +96,7 @@ stop_conditions:
   - "その unit の cast がその役に名指す actor が無い、またはその actor に request が無い(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(review)と、段ごとの結果を書く: 頼んだ head の sha、役ごとの依頼と答えの証拠(pr-comment の役は comment の URL。それ以外の役は、保存したことだけを書き、手元の絶対 path は書かない)、往復の数、仕分けの要点(採用・不採用・起票の件数)、収束した head の sha。"
+  - "## Procedure に、この playbook の名前(review)と、段ごとの結果を書く: 頼んだ head の sha、役ごとの依頼と答えの証拠(pr-comment の役は comment の URL。それ以外の役は、保存したことだけを書き、手元の絶対 path は書かない)、往復の数、仕分けの要点(採用・不採用・起票の件数)、きつめの PR なら段 security-coverage を行った commit の sha、収束した head の sha。"
 note: "どの model・service が reviewer-a と reviewer-b を担うかは repository ごとの bindings.yaml の、その unit の cast の actor が持ち、この playbook は役だけを名指す。`default` の cast の binding は、development-flow.md の「review」が名指す 2 つの reviewer である。push の前の読み手の条件(書き手とは別の session で、書き手の結論を渡さず、push する範囲を読んで答えること。model や起動の方法は問わない)は、docs/rules/process/common/standards/push-and-merge.md が言う。command の script の path は framework の根からの相対で、product では kaninabe/ を前に付けて走らせる(frontmatter_policy.md の path の規則)。"
 ---
 

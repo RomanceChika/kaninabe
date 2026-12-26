@@ -1,7 +1,7 @@
 // The entry `./plan` of `contract`: the declarations of arch/v3/interfaces.md 4.1 that are not marked [frame], with `readonly` added (K1).
 // Values are written as the book writes them and are frozen at the end of the file.
 
-export const PLAN_VERSION = 1 as const;                                            // rises as kinds arrive (R38). Lock file: plan-shape.json
+export const PLAN_VERSION = 2 as const;                                            // rises as kinds arrive (R38). Lock file: plan-shape.json
 
 // ---- vocabulary: words the SQL writes and TypeScript reads ----
 export const REFUSAL_KINDS = ['forbidden', 'guard', 'conflict'] as const;
@@ -43,6 +43,7 @@ export type FrameworkDetailWord = keyof typeof FRAMEWORK_DETAIL_WORDS;
 export const DETAIL_WORD_SHAPE: RegExp = /^[a-z][a-z0-9_]*$/u;
 export const OP_ID_SHAPE: RegExp = /^\S+$/u;
 export const CONSTRAINT_VIOLATION = 'check_violation';
+export const MISCONFIGURED_CODE = 'UC500';                                       // SQLSTATE of a call that the isolation level refuses (section 19.3). Not a refusal of the domain, so it is not in REFUSALS
 export function triggerRefusalPrefix(trigger: string, invariantId: string): string {
   return `${trigger}: ${invariantId}: `;
 }
@@ -138,10 +139,10 @@ export const FRAMEWORK_TABLE_SURFACE: { readonly jobs: FrameworkTable; readonly 
   domainEvents: {
     table: 'domain_events',
     columns: {
-      id: must('bigint', 'sequence'), occurred_at: must(INSTANT, 'now'), event_id: must('text'), entity: must('text'), entity_id: must('uuid'), actor_id: may('uuid'),
+      id: must('bigint', 'sequence'), occurred_at: must(INSTANT), event_id: must('text'), entity: must('text'), entity_id: must('uuid'), actor_id: may('uuid'),
       from_state: may('text'), to_state: may('text'), payload: may('jsonb'),
     },
-    insertOrder: ['event_id', 'entity', 'entity_id', 'actor_id', 'from_state', 'to_state', 'payload'],
+    insertOrder: ['occurred_at', 'event_id', 'entity', 'entity_id', 'actor_id', 'from_state', 'to_state', 'payload'],
   },
   resendDigests: {
     table: 'resend_digests',

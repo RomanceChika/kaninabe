@@ -3,6 +3,7 @@ import {
   CONSTRAINT_VIOLATION,
   DETAIL_WORD_SHAPE,
   FRAMEWORK_DETAIL_WORDS,
+  MISCONFIGURED_CODE,
   OP_ID_SHAPE,
   PARAMS,
   PLAN_VERSION,
@@ -19,14 +20,14 @@ import {
 // D-01a, arch/v3/interfaces.md 4.1 `./plan`: the plan version and the one vocabulary of `contract` (CT-103, the contract side only). Every value is copied from the book.
 
 describe("CT-110 plan version", () => {
-  it("CT-110 is 1", () => {
-    expect(PLAN_VERSION).toBe(1);
+  it("CT-110 is 2", () => {
+    expect(PLAN_VERSION).toBe(2);
   });
 
   it("CT-110 control: a plan of the next version does not carry this version", () => {
     const current = (version: number): boolean => version === PLAN_VERSION;
-    expect(current(1)).toBe(true);
-    expect(current(2)).toBe(false);
+    expect(current(2)).toBe(true);
+    expect(current(3)).toBe(false);
   });
 });
 
@@ -117,6 +118,10 @@ describe("CT-113 kind of a code", () => {
     expect(refusalKindOfCode(code)).toBeUndefined();
   });
 
+  it("CT-113 gives undefined for the code of a wrong setting: it is no refusal of the domain", () => {
+    expect(refusalKindOfCode(MISCONFIGURED_CODE)).toBeUndefined();
+  });
+
   it("CT-113 control: one changed digit of a known code gives undefined", () => {
     expect(refusalKindOfCode("UC403")).toBe("forbidden");
     expect(refusalKindOfCode("UC404")).toBeUndefined();
@@ -141,6 +146,12 @@ describe("CT-114 shapes of a detail word and of an operation id", () => {
 describe("CT-115 framework words", () => {
   it("CT-115 has the word of a constraint violation", () => {
     expect(CONSTRAINT_VIOLATION).toBe("check_violation");
+  });
+
+  it("CT-115 has the code of a wrong setting, in the shape of a SQLSTATE", () => {
+    const shape = /^[0-9A-Z]{5}$/u;
+    expect(MISCONFIGURED_CODE).toBe("UC500");
+    expect([shape.test(MISCONFIGURED_CODE), shape.test("uc500")]).toStrictEqual([true, false]);
   });
 
   it("CT-115 has the format of the retry hint", () => {

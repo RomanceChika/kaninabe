@@ -213,7 +213,7 @@ chosen: `KNOWN_LIMITS` rows typed here, the table owned by `rules` and by each t
 
 ## 4. `contract` — `packages/contract` (prefix CT). Shipped. Three entries, three versions (R40; `./ui` of skeleton 2)
 
-Landed: `packages/contract/src/plan/index.ts`: `PLAN_VERSION`, `REFUSAL_KINDS`, `RefusalKind`, `REFUSALS`, `EngineReason`, `refusalKindOfReason`, `refusalKindOfCode`, `Stage`, `OperationShape`, `SHAPE_ORDER`, `STAGE_KIND`, `FRAMEWORK_DETAIL_WORDS`, `FrameworkDetailWord`, `DETAIL_WORD_SHAPE`, `OP_ID_SHAPE`, `CONSTRAINT_VIOLATION`, `triggerRefusalPrefix`, `parseEdgeDetail`, `RETRY_HINT`, `parseRetryHint`, `Refusal`, `refusalDetail`, `readRefusal`, `PARAMS`, `SESSION_SETTINGS`, `SYSTEM_ROLE`, `FRAMEWORK_TABLE_SURFACE`, `FrameworkTable`, `SqlScalarType`, `FrameworkColumn`, `FORMATS`, `GuardValue`, `GuardEnv`, `GuardData`, `GuardValueKind`, `TransitionDef`, `MachineTable`, `CreateRuleDef`, `DeleteRuleDef`, `WriteRuleDef`, `CreateTable`, `DeleteTable`, `WriteTable`, `StepRules`, `RowCondition`, `RoleTables`, `ReadIdSource`, `ResultIdSource`, `FactSource`, `GuardFact`, `RoleFact`, `ClaimFact`, `RunRead`, `RunResultPlan`, `RunParamSource`, `RunParam`, `RunCall`, `VisibilityRule`, `RunStep`, `RunPlan`, `FunctionSignature`, `SystemEntry`, `ActorPolicy`, `ListPlan`, `PlanSet`, `DefenseHeader`, `CspDirective`, `BrowserDefenseData`, `DEFENSE_FLOOR`, `RouteClass`, `RouteClasses`, `HttpEntry`
+Landed: `packages/contract/src/plan/index.ts`: `PLAN_VERSION`, `REFUSAL_KINDS`, `RefusalKind`, `REFUSALS`, `EngineReason`, `refusalKindOfReason`, `refusalKindOfCode`, `Stage`, `OperationShape`, `SHAPE_ORDER`, `STAGE_KIND`, `FRAMEWORK_DETAIL_WORDS`, `FrameworkDetailWord`, `DETAIL_WORD_SHAPE`, `OP_ID_SHAPE`, `CONSTRAINT_VIOLATION`, `MISCONFIGURED_CODE`, `triggerRefusalPrefix`, `parseEdgeDetail`, `RETRY_HINT`, `parseRetryHint`, `Refusal`, `refusalDetail`, `readRefusal`, `PARAMS`, `SESSION_SETTINGS`, `SYSTEM_ROLE`, `FRAMEWORK_TABLE_SURFACE`, `FrameworkTable`, `SqlScalarType`, `FrameworkColumn`, `FORMATS`, `GuardValue`, `GuardEnv`, `GuardData`, `GuardValueKind`, `TransitionDef`, `MachineTable`, `CreateRuleDef`, `DeleteRuleDef`, `WriteRuleDef`, `CreateTable`, `DeleteTable`, `WriteTable`, `StepRules`, `RowCondition`, `RoleTables`, `ReadIdSource`, `ResultIdSource`, `FactSource`, `GuardFact`, `RoleFact`, `ClaimFact`, `RunRead`, `RunResultPlan`, `RunParamSource`, `RunParam`, `RunCall`, `VisibilityRule`, `RunStep`, `RunPlan`, `FunctionSignature`, `SystemEntry`, `ActorPolicy`, `ListPlan`, `PlanSet`, `DefenseHeader`, `CspDirective`, `BrowserDefenseData`, `DEFENSE_FLOOR`, `RouteClass`, `RouteClasses`, `HttpEntry`
 
 Landed: `packages/contract/src/test-data/index.ts`: `TESTDATA_VERSION`, `Scalar`, `WorldRow`, `ActorPosition`, `WorldActor`, `World`, `OperationRequest`, `Answer`, `OperationCell`, `RlsCell`, `WritableCell`, `Obligation`, `ConcurrencyForm`, `ConcurrencyCase`, `ManualDecisionCase`, `GeneratedCase`, `OracleData`, `GrantExpectation`, `FunctionExpectation`, `LockExpectation`, `TestData`, `WorldError`, `ColumnKind`, `ColumnShape`, `UniqueShape`, `TableShape`, `WorldShape`, `Target`, `admitWorld`, `assertAdmitted`, `admitRequest`, `admitTransition`
 
@@ -222,7 +222,7 @@ There is no root entry. `@kaninabe/contract/plan` is run-time data (checked by t
 ### 4.1 `./plan`
 
 ```ts
-export const PLAN_VERSION = 1 as const;                                            // rises as kinds arrive (R38). Lock file: contract/plan-shape.json = { version, sha256 of the emitted .d.ts of ./plan }
+export const PLAN_VERSION = 2 as const;                                            // rises as kinds arrive (R38). Lock file: contract/plan-shape.json = { version, sha256 of the emitted .d.ts of ./plan }
 
 // ---- vocabulary: words the SQL writes and TypeScript reads ----
 export const REFUSAL_KINDS = ['forbidden', 'guard', 'conflict'] as const;
@@ -257,6 +257,7 @@ export type FrameworkDetailWord = keyof typeof FRAMEWORK_DETAIL_WORDS;
 export const DETAIL_WORD_SHAPE: RegExp;                                            // /^[a-z][a-z0-9_]*$/u
 export const OP_ID_SHAPE: RegExp;                                                  // /^\S+$/u
 export const CONSTRAINT_VIOLATION = 'check_violation';
+export const MISCONFIGURED_CODE = 'UC500';                                       // SQLSTATE of a call that the isolation level refuses (section 19.3). Not a refusal of the domain, so it is not in REFUSALS
 export function triggerRefusalPrefix(trigger: string, invariantId: string): string;                       // `${trigger}: ${invariantId}: `
 export function parseEdgeDetail(detail: string): { trigger: string; invariantId: string; count: number } | undefined;
 export const RETRY_HINT = { sqlFormat: 'YYYY-MM-DD"T"HH24:MI:SS"Z"' } as const;
@@ -267,7 +268,7 @@ export function readRefusal(sqlstate: string, detail: string | null): Refusal | 
 export const PARAMS = { prefix: 'p_', id: 'p_id', actorId: 'p_actor_id', expected: 'p_expected', input: 'p_input', onBehalfOf: 'p_on_behalf_of' } as const;
 export const SESSION_SETTINGS = { resentId: 'st.resent_id' } as const;
 export const SYSTEM_ROLE = 'system';
-export const FRAMEWORK_TABLE_SURFACE: { jobs: FrameworkTable; domainEvents: FrameworkTable; resendDigests: FrameworkTable };   // values copied from legacy sql/framework-tables.ts at PR entry
+export const FRAMEWORK_TABLE_SURFACE: { jobs: FrameworkTable; domainEvents: FrameworkTable; resendDigests: FrameworkTable };   // values copied from legacy sql/framework-tables.ts at PR entry, but for one: `domainEvents.occurred_at` has no default and comes first in `insertOrder`, so the writer always gives the time it judged by
 export interface FrameworkTable { table: string; columns: Readonly<Record<string, FrameworkColumn>>; insertOrder: string[]; statuses?: string[]; claimFunction?: string }
 export type SqlScalarType = 'uuid' | 'text' | 'boolean' | 'integer' | 'bigint' | 'numeric' | 'timestamp with time zone' | 'date' | 'jsonb';
 export interface FrameworkColumn { type: SqlScalarType; nullable: boolean; default: 'sequence' | 'now' | 'uuid' | { literal: string | number } | null }

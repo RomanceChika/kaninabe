@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFENSE_FLOOR, FORMATS, FRAMEWORK_TABLE_SURFACE, parseEdgeDetail, parseRetryHint, triggerRefusalPrefix } from "@kaninabe/contract/plan";
 
-// D-01a, arch/v3/interfaces.md 4.1 `./plan`: the values that the book declares without giving them. Every value here is copied from the legacy source that the comment names, except the example tables of email and slug.
+// D-01a, arch/v3/interfaces.md 4.1 `./plan`: the values that the book declares without giving them. Every value here is copied from the legacy source that the comment names, except the example tables of email and slug, and `occurred_at` of domainEvents.
 // The order of a list that is a set is not fixed, so those lists are compared sorted.
 
 const sorted = (values: readonly string[]): string[] => [...values].sort();
@@ -44,12 +44,13 @@ describe("CT-124 framework table surface", () => {
   // legacy/spec-tools/lib/sql/framework-tables.ts 135-156, DOMAIN_EVENTS.
   // insertOrder: the order in which an INSERT writes columns, without the columns left to a default. The three INSERTs of
   // lib/sql/rpc-body-shapes.ts (218, 289, 294) each write a subsequence of this order, which is also the declared order.
+  // occurred_at differs from the legacy source on purpose: legacy left it to the default now(). Here the writer gives the time that the guards were judged by.
   it("CT-124 has the surface of domainEvents", () => {
     expect(FRAMEWORK_TABLE_SURFACE.domainEvents).toStrictEqual({
       table: "domain_events",
       columns: {
         id: { type: "bigint", nullable: false, default: "sequence" },
-        occurred_at: { type: "timestamp with time zone", nullable: false, default: "now" },
+        occurred_at: { type: "timestamp with time zone", nullable: false, default: null },
         event_id: { type: "text", nullable: false, default: null },
         entity: { type: "text", nullable: false, default: null },
         entity_id: { type: "uuid", nullable: false, default: null },
@@ -58,7 +59,7 @@ describe("CT-124 framework table surface", () => {
         to_state: { type: "text", nullable: true, default: null },
         payload: { type: "jsonb", nullable: true, default: null },
       },
-      insertOrder: ["event_id", "entity", "entity_id", "actor_id", "from_state", "to_state", "payload"],
+      insertOrder: ["occurred_at", "event_id", "entity", "entity_id", "actor_id", "from_state", "to_state", "payload"],
     });
   });
 

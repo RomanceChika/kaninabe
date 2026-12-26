@@ -53,6 +53,22 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "908d751bbbc1a03e4e160bab40a0b652f9150f3c"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "75cd248237e1842d3e3d06c31345eb3599203aad1b4bbce39c5ff203b800f5d1",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/437#issuecomment-8090868280"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "ca9030958d195ae09ff2658f66574f08f8167cd6",
+   "config": [
+    ".github/workflows/ci.yml"
+   ]
   }
  ]
 }

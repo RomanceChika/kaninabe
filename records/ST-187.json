@@ -1,0 +1,31 @@
+{
+  "record": 1,
+  "id": "ST-187",
+  "kind": "stopper",
+  "cast": "default",
+  "unit": "ST-187",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "brief": "c2d0d7df957f1a8f417e6f06e2921e1890e264f8daacae96e35b7b95c2654c28"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "9719073a118cdaa3d63fc31978c6ba15618699c0e49230da21adc7d91b37ef8a"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "9719073a118cdaa3d63fc31978c6ba15618699c0e49230da21adc7d91b37ef8a",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/397#issuecomment-8080794930"
+    }
+  ]
+}

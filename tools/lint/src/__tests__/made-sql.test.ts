@@ -23,6 +23,8 @@ describe("LC-070 no type says that something is a piece of SQL without making on
     ["a member of a declare class", "declare class A { static x: Sql; }"],
     ["an accessor with !", "class A { accessor x!: Sql; }"],
     ["a cast with an import behind a name", 'const x = t as import("./m.ts").ns.Sql;'],
+    ["a parameter in the type of a declare const", "declare const f: (x: Sql) => void;"],
+    ["a parameter in the type of a member with !", "class A { f!: (x: Sql) => void; }"],
     ["a member with !", "class A { x!: Sql; }"],
     ["a declare const of a list", "declare const x: readonly Sql[];"],
     ["a declare function", "declare function f(): Statement;"],
@@ -37,7 +39,7 @@ describe("LC-070 no type says that something is a piece of SQL without making on
     expect(names(made("const x = t as Sql;"), "piece of SQL")).toBe(true);
   });
 
-  it.each(["const f = (x: Sql): Sql => x;", "function f(x: Statement): Statement { return x; }", "let x: Sql;", "class A { x: Sql = made; }", "const x = t as SqlName;"])("LC-070 control: is silent for %s", (code) => {
+  it.each(["const f = (x: Sql): Sql => x;", "function f(x: Statement): Statement { return x; }", "let x: Sql;", "declare function f(x: Sql): void;", "declare class A { f(x: Sql): void; }", "class A { x: Sql = made; }", "const x = t as SqlName;"])("LC-070 control: is silent for %s", (code) => {
     expect(made(code)).toEqual(SILENT);
   });
 });

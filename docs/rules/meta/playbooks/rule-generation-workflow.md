@@ -30,7 +30,7 @@ steps:
       - command: "node --test tests/rule-hierarchy/intake.test.mjs"
         expect: "exit 0(went_to と verified_by の行き先が実在し、`#見出し` がその file にある)"
     stop_if:
-      - "件が新しい原則(PRIN)を作ることになる、または既存の PRIN と矛盾する(owner に、背景と、関わる原則を付けて聞く。この 2 つの場合のほかは owner に聞かない)"
+      - "件が新しい原則(PRIN)を作ることになる、既存の PRIN と矛盾する、または既存の PRIN の本文を変えることになる(owner に、背景と、関わる原則を付けて聞く。PRIN の本文の承認の範囲と見せ方は、docs/rules/process/common/development-flow.md の「持ち主の承認が要る種類」に従う。この 3 つの場合のほかは owner に聞かない)"
   - id: settle
     by: "planner"
     do: "足すのか直すのかと、中身を決めて書き出す。足すなら doc_type と scope と書く中身、直すなら対象の file と変更の中身と、breaking change に当たるか(change_policy.md の「breaking change の定義」)。ここで決めたことを、あとの段で広げない。"

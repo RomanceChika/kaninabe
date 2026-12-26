@@ -124,6 +124,33 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "31b7d9de9e905af1f4c9b55fbc06dd5f2d60b0c0",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/411#issuecomment-8083064211",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "31b7d9de9e905af1f4c9b55fbc06dd5f2d60b0c0",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/411#issuecomment-8083080739"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "31b7d9de9e905af1f4c9b55fbc06dd5f2d60b0c0",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/411#issuecomment-8083582057"
   }
  ]
 }

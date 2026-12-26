@@ -88,6 +88,7 @@
 - AR-030: `relPath` returns `null` for a path that contains an unpaired surrogate.
 - AR-031: `read` returns the content as the record gives it: CRLF and a leading BOM are kept.
 - AR-032: `relPath` and `treeOf` keep the Unicode normalisation form of a path: a key in NFD is not found by its NFC spelling, nor the other way round.
+- AR-033: `SchemaObject.reapply` takes the value `create` and no other: the type check refuses `replace`, `guarded_create` and `reassert`.
 
 ## Not promised
 

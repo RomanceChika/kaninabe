@@ -109,7 +109,7 @@ export type WriteRefusalReason = 'outside_writable_tree' | 'applied_migration' |
 export interface WriteRefusal { path: RelPath; reason: WriteRefusalReason }        // [data]
 export interface WritePort { commit(writes: readonly PlannedWrite[], writableTrees: readonly RelPath[]): Promise<{ written: RelPath[]; refused: WriteRefusal[] }> }
 export interface WorkingMigrations { files: { name: string; generated: boolean; sha256: string; objects: string[] }[] }   // [data] the migration directory of the working tree; here (not in emit/migrations) because `pipeline` names it in `Slices` and may not import `emit`; cli/registry maps evidence.RepoFacts.migrations into it
-export type BaseRevision =                                                         // [data] the migration directory at the merge base (R36, F15)
+export type BaseRevision =                                                         // [data] the migration directory at the base revision that the caller names (R36, F15)
   | { state: 'available'; ref: string; files: { name: string; sha256: string }[] }
   | { state: 'unavailable'; reason: string };                                      // an error for `check:migrations`, never a skip
 export interface HistoryPort { migrationsAt(baseRef: string, dir: RelPath): Promise<BaseRevision> }
@@ -128,8 +128,8 @@ export type SchemaObjectKind = 'schema' | 'table' | 'constraint' | 'index' | 'se
 export interface SchemaObject {                                                    // [data]
   kind: 'schema-object'; id: ObjectId; objectKind: SchemaObjectKind;
   group: string;                         // owner for file grouping: a table name, a function name, 'system'
-  sql: string;                           // complete, idempotent; no file name, date or version
-  reapply: 'replace' | 'guarded_create' | 'reassert';
+  sql: string;                           // runs once. An object that takes a name is made with a plain `create`: a taken name stops the migration. No file name, date or version
+  reapply: 'create';                     // the one value of the first slice. A kind that takes no name (`acl`, `acl_sweep`, `exposure`) runs once too
   dependsOn: ObjectId[];
   supersedes: { pattern: 'same_name_other_signature'; schema: string; name: string }[];
   provenance: SourceLoc[]; sha256: string; emitter: string;

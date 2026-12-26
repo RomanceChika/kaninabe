@@ -96,7 +96,8 @@ describe("a lock that exists (row 14)", () => {
 
 describe("the lock is gone when the run ends (row 14)", () => {
   it.each([
-    ["a green run", exits(0, ["ok\n"]), 0],
+    ["a green run", { ...exits(0, ["ok\n"]), writes: { [SIDE]: fixture("vitest-green.json") } }, 0],
+    ["a run that exits 0 and is not green", exits(0, ["ok\n"]), 1],
     ["a red run", exits(1, ["bad\n"]), 1],
     ["a run ended by a signal", SIGNAL, 1],
     ["a command that cannot start", NOT_STARTED, 2],

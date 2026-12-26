@@ -24,10 +24,11 @@ interface Spec {
 const failedTest = (fullName: string, message: string): Test => ({ fullName, status: "failed", failureMessages: [message] });
 
 /** A small report of the shape vitest writes; the recorded reports carry the real cases, this one the edges. */
-const report = (passed: number, failed: number, specs: readonly Spec[]): string =>
+const report = (passed: number, failed: number, specs: readonly Spec[], groupsNotRun = 0): string =>
   JSON.stringify({
     numPassedTests: passed,
     numFailedTests: failed,
+    numPendingTestSuites: groupsNotRun,
     testResults: specs.map((s: Spec) => ({ name: s.name, status: s.status, message: s.message ?? "", assertionResults: s.tests ?? [] })),
   });
 
@@ -193,5 +194,77 @@ describe("the vitest-json parser: edges of the report", () => {
 
   it("reads the counts from the report, not from the capture", () => {
     expect(parse("Tests  9 passed (9)\n", 0, report(194, 0, [])).summary).toEqual(["194 passed", "0 failed"]);
+  });
+});
+
+describe("the vitest-json parser: when an exit 0 is green (ST-202)", () => {
+  const ok: Test = { fullName: "ok", status: "passed", failureMessages: [] };
+  const A = `${ROOT}/src/a.test.ts`;
+  const B = `${ROOT}/src/b.test.ts`;
+  const withStatus = (status: string): string => report(1, 0, [{ name: A, status: "passed", tests: [ok, { fullName: "group > other", status, failureMessages: [] }] }]);
+
+  it("is green, with no item, when every test of every file passed", () => {
+    const p = parse("", 0, report(2, 0, [{ name: A, status: "passed", tests: [ok] }, { name: B, status: "passed", tests: [ok] }]));
+    expect([p.green, p.items]).toEqual([true, []]);
+    expect(recorded("green", 0).green).toBe(true);
+  });
+
+  it.each([["skipped"], ["todo"], ["pending"], ["disabled"], ["a status of a later version"], [""], ["Passed"]])("is not green for a test of status `%s`, and names the file, the test and the status", (status: string) => {
+    const p = parse("", 0, withStatus(status));
+    expect(p.green).toBe(false);
+    expect(p.items).toEqual([{ head: "src/a.test.ts: group > other", lines: [`did not run (${status})`] }]);
+  });
+
+  it("control: the same report is green when that test has the status `passed`", () => {
+    expect(parse("", 0, withStatus("passed")).green).toBe(true);
+  });
+
+  it("names every test that did not run, of every file, in the order of the report", () => {
+    const left = (fullName: string): Test => ({ fullName, status: "skipped", failureMessages: [] });
+    const p = parse("", 0, report(1, 0, [{ name: B, status: "passed", tests: [left("one"), ok, left("two")] }, { name: A, status: "passed", tests: [left("three")] }]));
+    expect(p.items.map((i: Item) => i.head)).toEqual(["src/b.test.ts: one", "src/b.test.ts: two", "src/a.test.ts: three"]);
+  });
+
+  it("is not green when a file holds no test, next to a file whose tests passed", () => {
+    const p = parse("", 0, report(1, 0, [{ name: A, status: "passed", tests: [ok] }, { name: B, status: "passed", tests: [] }]));
+    expect([p.green, p.items]).toEqual([false, [{ head: "src/b.test.ts", lines: ["holds no test"] }]]);
+  });
+
+  it("is not green when a group did not run, and is with 0 such groups", () => {
+    const specs: readonly Spec[] = [{ name: A, status: "passed", tests: [ok] }];
+    const p = parse("", 0, report(1, 0, specs, 1));
+    expect([p.green, p.items]).toEqual([false, [{ head: "1 group(s) of tests did not run", lines: [] }]]);
+    expect(parse("", 0, report(1, 0, specs, 0)).green).toBe(true);
+  });
+
+  it("is not green when no test passed, and is with 1", () => {
+    const p = parse("", 0, report(0, 0, []));
+    expect([p.green, p.items]).toEqual([false, [{ head: "no test passed", lines: [] }]]);
+    expect(parse("", 0, report(1, 0, [{ name: A, status: "passed", tests: [ok] }])).green).toBe(true);
+  });
+
+  it("is not green when the report holds a failed test or a failed file", () => {
+    const side = report(1, 1, [{ name: A, status: "failed", tests: [ok, failedTest("bad", "boom")] }, { name: B, status: "failed", message: "collect failed" }]);
+    const p = parse("", 0, side);
+    expect(p.green).toBe(false);
+    expect(p.items).toEqual([{ head: "src/a.test.ts: bad", lines: ["boom"] }, { head: "src/b.test.ts", lines: ["collect failed"] }]);
+  });
+
+  it("is green whatever the capture says about coverage: the exit code judges the coverage", () => {
+    expect(parse("ERROR: Coverage for lines (1%) does not meet global threshold (100%)\n", 0, fixture("vitest-green.json")).green).toBe(true);
+  });
+
+  it.each([["missing", undefined], ["cut off", '{"numPassedTests":3,'], ["empty", ""], ["without the count of the groups that did not run", JSON.stringify({ numPassedTests: 1, numFailedTests: 0, testResults: [] })]])(
+    "is not green when the report is %s",
+    (_name: string, sideText: string | undefined) => {
+      const p = parse("said\n", 0, sideText);
+      expect([p.green, p.summary, p.items]).toEqual([false, [], [{ head: "report not readable", lines: ["said"] }]]);
+    },
+  );
+
+  it("does not list the tests that did not run when the exit code is not 0: they follow from the failure", () => {
+    const side = report(1, 0, [{ name: A, status: "failed", message: "a hook failed", tests: [ok, { fullName: "in", status: "skipped", failureMessages: [] }] }]);
+    const p = parse("", 1, side);
+    expect([p.green, p.items]).toEqual([false, [{ head: "src/a.test.ts", lines: ["a hook failed"] }]]);
   });
 });

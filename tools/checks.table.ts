@@ -21,6 +21,8 @@ export const checkRows = [
     silent: "boundary-spawns-process",
   },
   { id: "relative-escape", summary: "a relative specifier that leaves the importing module's directory", red: "relative-into-other-module", silent: "relative-inside-unit" },
+  { id: "test-file-import", summary: "a file of a module outside `__tests__/` that imports a file under a `__tests__/` folder, in any form of import that the check reads (type-only ones, `declare module` and `/// <reference ... />` too)", red: "source-imports-test-file", silent: "test-imports-test-file" },
+  { id: "import-name-form", summary: "a file of a module outside `__tests__/` that imports a name that is no string literal, or is no relative path, `node:<name>` or package name in plain characters (letters, digits, `_`, `.`, `-`, `/`)", red: "source-imports-computed-name", silent: "source-imports-literal-name" },
   { id: "require-used", summary: "`require` of a string literal", red: "require-call", silent: "node-builtin-import" },
   { id: "dir-missing", summary: "a module row whose directory has no tracked file", red: "solver-removed", silent: "solver-gains-test" },
   { id: "dir-outside-table", summary: "a tracked file under compiler/, packages/ or conformance/ that is in no module directory", red: "unlisted-module-dir", silent: "contract-gains-file" },

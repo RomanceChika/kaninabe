@@ -11,7 +11,7 @@ const find = (path: string, source: string) =>
 
 describe.each(["child_process", "node:child_process"])("direct references to %s", (name) => {
   const q = JSON.stringify(name);
-  const sources = [`import ${q}`, `import type {ChildProcess} from ${q}`, `export {spawn} from ${q}`, `void import(${q})`];
+  const sources = [`import ${q}`, `import type {ChildProcess} from ${q}`, `export {spawn} from ${q}`, `void import(${q})`, `type A = typeof import(${q})`];
 
   describe.each(sources)("%s", (source) => {
     it.each([run, "tools/gate/src/node-io.ts", "tools/arch/src/node-io.tsx"])("flags the undeclared path %s once", (path) => {

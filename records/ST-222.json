@@ -1,0 +1,80 @@
+{
+ "record": 1,
+ "id": "ST-222",
+ "kind": "stopper",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "ST-222",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "9c9955eb5abcec3e424292b692883672cebfdb0792533d59a7c213bbe9ea7618"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1,
+    "test-gap": 1
+   },
+   "commit": "d3188614efdf110dd5caefa0de8905b9243a158b"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "377c584e4b62322c880b690fc5e9e891f4a95bb7df7dd77220904095ad5af7d2"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "45df1fa13c78348ab98ff60334147ebfaf5832f0"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "b4c2855c3d7281bf15299be6a8bc4c13c307a51c"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "c8c1a8b35650e7951b258e757ee8fe39503cd352"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1,
+    "process": 1
+   },
+   "commit": "c8c1a8b35650e7951b258e757ee8fe39503cd352"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "commit": "c8c1a8b35650e7951b258e757ee8fe39503cd352"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "c8c1a8b35650e7951b258e757ee8fe39503cd352"
+  }
+ ]
+}

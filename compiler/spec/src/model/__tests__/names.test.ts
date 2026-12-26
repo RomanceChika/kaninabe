@@ -34,6 +34,12 @@ describe("aggregateOf", () => {
     expect(() => aggregateOf(specOf([]), "loan")).toThrow('no aggregate is named "loan"');
   });
 
+  it("SM-008 throws for a name that only the entity, the label or the table of an aggregate has", () => {
+    const lending = specOf([{ ...loan, label: "Lending", entity: { ...loan.entity, name: "lending" } }]);
+    for (const name of ["lending", "Lending", "loans"]) expect(() => aggregateOf(lending, name)).toThrow(`no aggregate is named ${JSON.stringify(name)}`);
+    expect(aggregateOf(lending, "loan").label).toBe("Lending");
+  });
+
   it("SM-008 control: with an aggregate of that name it does not", () => {
     for (const name of FAR) expect(aggregateOf(specOf([loan, aggregate(name, "t", [])]), name).name).toBe(name);
   });
@@ -41,7 +47,7 @@ describe("aggregateOf", () => {
 
 describe("tableNameOf", () => {
   it("SM-009 a table that the entity names is taken as it is written", () => {
-    const tables = ["people", "", "Loan", "box", " people ", "public.people", "old-people", "person"];
+    const tables = ["people", "", "Loan", "box", " people ", "public.people", "old-people", "person", "p".repeat(100)];
     expect(tables.map((table) => tableNameOf("person", table))).toStrictEqual(tables);
   });
 
@@ -56,6 +62,8 @@ describe("tableNameOf", () => {
     };
     expect(Object.keys(plurals).map((name) => tableNameOf(name, undefined))).toStrictEqual(Object.values(plurals));
   });
+
+  it("SM-010 a long name is not cut", () => expect(tableNameOf("a".repeat(100), undefined)).toBe(`${"a".repeat(100)}s`));
 
   it("SM-010 control: a y behind a vowel, or behind nothing, stays", () => {
     expect(["day", "key", "toy", "guy", "taxiy"].map((name) => tableNameOf(name, undefined))).toStrictEqual(["days", "keys", "toys", "guys", "taxiys"]);

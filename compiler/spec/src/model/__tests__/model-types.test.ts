@@ -82,6 +82,7 @@ const keysOf = (): readonly Key[] => {
       return;
     }
     if (ts.isArrayTypeNode(node)) add({ path: `${path}[]`, optional: false, readonly: ts.isTypeOperatorNode(node.parent) && node.parent.operator === ts.SyntaxKind.ReadonlyKeyword });
+    if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "Array") add({ path: `${path}[]`, optional: false, readonly: false });
     if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "Record") add({ path: `${path}{}`, optional: false, readonly: ts.isTypeReferenceNode(node.parent) && node.parent.typeName.getText() === "Readonly" });
     if (ts.isTypeReferenceNode(node)) open(program.getTypeChecker().getSymbolAtLocation(node.typeName));
     if (ts.isExpressionWithTypeArguments(node)) open(program.getTypeChecker().getSymbolAtLocation(node.expression));

@@ -367,6 +367,7 @@ describe("in as datetime", () => {
   });
 
   it("RT-030 lists a missing value", () => {
+    expect(evaluateGuard(isIn("a", []), {})).toStrictEqual({ value: "unknown", unresolvedPaths: ["a"] });
     expect(evaluateGuard(datetime(isIn("a", due)), {})).toStrictEqual({ value: "unknown", unresolvedPaths: ["a"] });
   });
 
@@ -698,6 +699,13 @@ describe("a compare that this version cannot read", () => {
     const node: GuardData = JSON.parse(text);
     const guards: GuardData[] = [node, { kind: "not", operand: node }, { kind: "or", left: leaf.true, right: node }];
     for (const guard of guards) expect(fire(guard)).toStrictEqual({ allowed: false, reason: "guard_unknown", stage: "guard", detail: { unresolvedPaths: [] } });
+  });
+
+  it.each([
+    '{"kind":"compare","path":"stray","op":"like","rhs":{"kind":"literal","value":"y"}}',
+    '{"kind":"compare","path":"stray","op":"==","rhs":{"kind":"actor","path":"gone"}}',
+  ])("RT-034 lists no key of %s", (text) => {
+    expect(evaluateGuard(JSON.parse(text), {})).toStrictEqual({ value: "unknown", unresolvedPaths: [] });
   });
 });
 

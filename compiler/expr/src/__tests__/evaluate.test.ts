@@ -41,44 +41,38 @@ describe("XP-014 the meaning of an expression", () => {
 });
 
 describe("XP-015 a value that is not of the kind of its path decides nothing", () => {
-  it.each<readonly [string, string, readonly Value[]]>([
-    ["integer", "pages != 1", [1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, "2", true, ["2"]]],
-    ["decimal", "price != 1", [1.5, 2 ** 53, -0.5, "1e3", "01", "-0", " 2", "2.", "1".repeat(32), "", true]],
-    ["datetime", "due_at != loan.ended_at", ["", "2027-01-01", "2027-01-01T00:00:00", "2027-01-01T00:00:00z", "2027-01-01T00:00:00Z\n", "2027-01-01T00:00:00+0900", "2027-01-01T00:00:00+09:60", "2027-01-01T00:60:00Z", "2027-13-01T00:00:00Z", "2027-01-01T00:00:00-16:00", "2027-01-01T00:00:00,5Z", "12027-01-01T00:00:00Z", " 2027-01-01T00:00:00Z", "2027-01-01T00:00:00.Z", "2027-01-01T00:00:00+09", "2027-01-01T00:00:00+9:00", "2027-01-01T00:00:00+09:00:00", 0]],
-    ["date", "printed_on != loan.printed_on", ["2027-02-29", "2027-1-1", "0000-01-01", "2027-01-01T00:00:00Z", "2027-01-01\n", "12027-01-01", " 2027-01-01", "", 20270101]],
-    ["text", "title != 'x'", ["\0", "a\uD800", "\uDC00", 1, true, ["a"]]],
-    ["enum", "state != lost", ["stolen", "Lost", "", 1, true]],
-    ["boolean", "is_rare != true", ["false", "true", 0, 1, ""]],
-    ["ref", "shelf != actor.id", ["", "a", "00000000-0000-4000-8000-00000000000A", "x00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000001x", "00000000-00004000--8000-000000000001", "00000000000040008000000000000001", 1]],
-  ])("XP-015 %s", (_kind, source, wrong) => {
-    const good: Readonly<Record<string, Value>> = { "loan.ended_at": "2027-01-01T00:00:00Z", "loan.printed_on": "2027-01-01", "actor.id": "00000000-0000-4000-8000-000000000001" };
-    expect(wrong.map((value) => evaluate(typed(source), (key) => (key in good ? good[key] : value)))).toStrictEqual(wrong.map(() => "unknown"));
-  });
-
-  it("XP-015 one wrong side is enough, and two values that are alike in another kind are no pair", () => {
-    const pairs: readonly (readonly [string, Value, Value])[] = [
-      ["title != loan.note", "a", "\0"], ["title == loan.note", 1, 1], ["title == loan.note", "\0", "\0"], ["state == loan.state", "lost", "stolen"], ["state == loan.state", "stolen", "stolen"],
-      ["is_rare == loan.is_late", 1, 1], ["pages == loan.pages", "1", "1"], ["pages == loan.pages", true, true], ["shelf == actor.id", "a", "a"],
-      ["printed_on == loan.printed_on", "2027-01-01T00:00:00Z", "2027-01-01T00:00:00Z"], ["due_at == loan.ended_at", "2027-01-01", "2027-01-01"], ["price == loan.fee", "x", "x"], ["price < loan.fee", "1", "x"],
-    ];
-    const answers = pairs.map(([source, a, b]) => evaluate(typed(source), (key) => (source.startsWith(key) ? a : b)));
-    expect(answers).toStrictEqual(pairs.map(() => "unknown"));
+  const ID = "00000000-0000-4000-8000-000000000001";
+  const ORDERS = ["<", "<=", ">", ">="];
+  it.each<readonly [string, string, string, Value, string | null, readonly string[], readonly Value[]]>([
+    ["integer", "pages", "loan.pages", 1, "1", ORDERS, [1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, "2", true, ["2"]]],
+    ["decimal", "price", "loan.fee", "1", "1.5", ORDERS, [1.5, 2 ** 53, -0.5, "1e3", "01", "-0", " 2", "2.", "1".repeat(32), "", true]],
+    ["datetime", "due_at", "loan.ended_at", "2027-01-01T00:00:00Z", null, ORDERS, ["", "2027-01-01", "2027-01-01T00:00:00", "2027-01-01T00:00:00z", "2027-01-01T00:00:00Z\n", "2027-01-01T00:00:00+0900", "2027-01-01T00:00:00+09:60", "2027-01-01T00:60:00Z", "2027-13-01T00:00:00Z", "2027-01-01T00:00:00-16:00", "2027-01-01T00:00:00,5Z", "12027-01-01T00:00:00Z", " 2027-01-01T00:00:00Z", "2027-01-01T00:00:00.Z", "2027-01-01T00:00:00+09", "2027-01-01T00:00:00+9:00", "2027-01-01T00:00:00+09:00:00", 0]],
+    ["date", "printed_on", "loan.printed_on", "2027-01-01", null, ORDERS, ["2027-02-29", "2027-1-1", "0000-01-01", "2027-01-01T00:00:00Z", "2027-01-01\n", "12027-01-01", " 2027-01-01", "", 20270101]],
+    ["text", "title", "loan.note", "x", "'x'", ORDERS, ["\0", "a\uD800", "\uDC00", 1, true, ["a"]]],
+    ["enum", "state", "loan.state", "lost", "lost", [], ["stolen", "Lost", "", 1, true]],
+    ["boolean", "is_rare", "loan.is_late", true, "true", [], ["false", "true", 0, 1, ""]],
+    ["ref", "shelf", "actor.id", ID, null, [], ["", "a", "00000000-0000-4000-8000-00000000000A", "x00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000001x", "00000000-00004000--8000-000000000001", "00000000000040008000000000000001", 1]],
+  ])("XP-015 %s, on the left, on the right, on both sides, and beside a literal", (_kind, left, right, good, literal, orders, wrong) => {
+    const alone = literal === null ? [] : [`${left} in [${literal}]`, `${left} not in [${literal}]`, ...["==", "!=", ...orders].map((op) => `${left} ${op} ${literal}`)];
+    const answers = (value: Value): readonly Truth[] => ["==", "!=", ...orders].map((op) => typed(`${left} ${op} ${right}`))
+      .flatMap((expr) => [[value, good], [good, value], [value, value]].map(([a, b]) => evaluate(expr, (key) => (key === left ? a : b)))).concat(alone.map((source) => evaluate(typed(source), () => value)));
+    expect(wrong.filter((value) => answers(value).some((answer) => answer !== "unknown"))).toStrictEqual([]);
+    expect(answers(good)).not.toContain("unknown");
   });
 
   it("XP-015 a set decides nothing when it, one value of it or the reference is no reference", () => {
-    const id = "00000000-0000-4000-8000-000000000001";
-    const cases: readonly (readonly [Value, Value])[] = [[id, id], [[id, "x"], id], [["x"], "x"], [[id], "x"], [[id], [id]], [5, id], [`${id} ${id}`, id], [[id, id, "x"], id]];
+    const cases: readonly (readonly [Value, Value])[] = [[ID, ID], [[ID, "x"], ID], [["x"], "x"], [[ID], "x"], [[ID], [ID]], [5, ID], [`${ID} ${ID}`, ID], [[ID, ID, "x"], ID]];
     expect(cases.map(([readers, actor]) => truthOf("readers contains actor.id", { readers, "actor.id": actor }))).toStrictEqual(cases.map(() => "unknown"));
   });
 
   it("XP-015 a list in a list is no set, whatever its text is", () => {
-    const id = "00000000-0000-4000-8000-000000000001";
-    const nested = Reflect.apply(evaluate, undefined, [typed("not (readers contains actor.id)"), (key: string) => (key === "readers" ? [[id]] : id)]);
-    const holed = Reflect.apply(evaluate, undefined, [typed("readers contains actor.id"), (key: string) => (key === "readers" ? [id, null] : id)]);
+    const nested = Reflect.apply(evaluate, undefined, [typed("not (readers contains actor.id)"), (key: string) => (key === "readers" ? [[ID]] : ID)]);
+    const holed = Reflect.apply(evaluate, undefined, [typed("readers contains actor.id"), (key: string) => (key === "readers" ? [ID, null] : ID)]);
     expect([nested, holed]).toStrictEqual(["unknown", "unknown"]);
   });
 
   it("XP-015 an integer is a whole number also where it is compared with a decimal", () => {
+    expect(["price > loan.pages", "price != loan.pages"].map((source) => truthOf(source, { price: "3", "loan.pages": "2.5" }))).toStrictEqual(["unknown", "unknown"]);
     expect(["pages > 1.5", "pages != 1", "pages in [1.0, 2.5]", "pages < loan.fee"].map((source) => evaluate(typed(source), (key) => (key === "pages" ? "2.5" : "3")))).toStrictEqual(["unknown", "unknown", "unknown", "unknown"]);
     expect(truthOf("pages < loan.fee", { pages: 2, "loan.fee": 3 })).toBe("true");
   });
@@ -127,7 +121,8 @@ describe("XP-017 guard data", () => {
       left: { kind: "compare", path: "price", op: ">=", rhs: { kind: "literal", value: "10" }, as: "decimal" },
       right: { kind: "compare", path: "due_at", op: "<", rhs: { kind: "path", path: "now" }, as: "datetime" },
     });
-    expect(toGuardData(typed("pages in [1, 2.50]"))).toStrictEqual({ kind: "in", path: "pages", values: ["1", "2.50"], as: "decimal" });
+    expect(["price in [1, 2]", "pages in [2.5, 1]", "pages in [1, 2.50]"].map((source) => toGuardData(typed(source))))
+      .toStrictEqual([["price", "1", "2"], ["pages", "2.5", "1"], ["pages", "1", "2.50"]].map(([path, ...values]) => ({ kind: "in", path, values, as: "decimal" })));
     expect(toGuardData(typed("pages == loan.fee"))).toStrictEqual({ kind: "compare", path: "pages", op: "==", rhs: { kind: "path", path: "loan.fee" }, as: "decimal" });
     expect(toGuardData(typed("price == loan.pages"))).toMatchObject({ as: "decimal" });
     expect(toGuardData(typed("is_rare == true"))).toStrictEqual({ kind: "compare", path: "is_rare", op: "==", rhs: { kind: "literal", value: "true" } });

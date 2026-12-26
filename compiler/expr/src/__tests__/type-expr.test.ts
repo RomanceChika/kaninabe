@@ -18,11 +18,7 @@ describe("XP-009 every path has a type", () => {
   it("XP-009 a path that the environment does not know, or knows twice, is a problem with the words of the environment", () => {
     expect(problemsOf("  nobody == 1")).toStrictEqual([{ code: "path", message: "no field nobody", span: { offset: 2, length: 6 } }]);
     expect(problemsOf("any.pages == 1")).toStrictEqual([{ code: "ambiguous_path", message: "two records have it", span: { offset: 0, length: 9 } }]);
-    expect(codesOf("title == loan.nobody")).toStrictEqual(["path"]);
-    expect(codesOf("readers contains nobody")).toStrictEqual(["path"]);
-    expect(codesOf("nobody contains actor.id")).toStrictEqual(["path"]);
-    expect(codesOf("nobody in [1]")).toStrictEqual(["path"]);
-    expect(codesOf("nobody is null", "formal")).toStrictEqual(["path"]);
+    for (const source of ["title == loan.nobody", "readers contains nobody", "nobody contains actor.id", "nobody in [1]", "nobody is null"]) expect(codesOf(source, "formal")).toStrictEqual(["path"]);
   });
 
   it("XP-009 `actor` alone and a part of `now` are no path, whatever the environment says", () => {
@@ -34,7 +30,6 @@ describe("XP-009 every path has a type", () => {
     expect(told("a.b == actor")).toStrictEqual([{ code: "path", message: "write `actor.id` for the person who asks", span: { offset: 7, length: 5 } }]);
     expect(told("a.b == now.day")).toStrictEqual([{ code: "path", message: "`now` has no parts", span: { offset: 7, length: 7 } }]);
     expect(told("a.b == actor.id")).toStrictEqual([]);
-    expect(["a.b == actor", "a.b == now.day"].map((source) => typeExpr(source, all, "binding"))).toMatchObject([{ problems: [{ code: "path" }] }, { problems: [{ code: "path" }] }]);
     expect(["a.b == actor.id_card", "a.b == actor.id.part"].map((source) => typeExpr(source, all, "binding"))).toMatchObject([{ problems: [{ code: "position" }] }, { problems: [{ code: "position" }] }]);
   });
 
@@ -103,13 +98,12 @@ describe("XP-011 a literal is a value of the kind of its path", () => {
 
   it("XP-011 the same is asked of a comparison, and of every value of a list", () => {
     for (const op of ["==", "!=", "<", "<=", ">", ">="]) expect(["pages OP 'x'", "pages OP 2147483648", "title OP lost", "title OP state"].map((source) => codesOf(source.replace("OP", op)))).toStrictEqual([["literal"], ["literal"], ["literal"], ["literal"]]);
-    expect([codesOf("state != stolen"), codesOf("title in ['a', state, lost]")]).toStrictEqual([["literal"], ["literal", "literal"]]);
+    expect([codesOf("state != stolen"), codesOf("title in ['a', state, lost]"), codesOf("pages in [1, 2147483648]")]).toStrictEqual([["literal"], ["literal", "literal"], ["literal"]]);
     expect(codesOf("state in [on_loan, stolen, lost, 1, lost, stolen]")).toStrictEqual(["literal", "literal", "literal"]);
   });
 
   it("XP-011 a whole number is refused for an integer that its column cannot hold", () => {
-    expect(codesOf("pages == 2147483648")).toStrictEqual(["literal"]);
-    expect(codesOf("pages == -2147483649")).toStrictEqual(["literal"]);
+    expect([codesOf("pages == 2147483648"), codesOf("pages == -2147483649")]).toStrictEqual([["literal"], ["literal"]]);
   });
 
   it("XP-011 a word that is a field too is refused, and the message says both ways out", () => {
@@ -140,8 +134,8 @@ describe("XP-012 an operator has a meaning for the kinds on both sides", () => {
   });
 
   it("XP-012 two kinds are compared only when both are numbers", () => {
-    const pairs = KINDS.flatMap((left) => KINDS.filter((right) => left !== right && codesOf(`${FIELD[left]} == ${OTHER[right]}`).length === 0).map((right) => `${left} ${right}`));
-    expect(pairs).toStrictEqual(["integer decimal", "decimal integer"]);
+    const pairs = (op: string): readonly string[] => KINDS.flatMap((left) => KINDS.filter((right) => left !== right && codesOf(`${FIELD[left]} ${op} ${OTHER[right]}`).length === 0).map((right) => `${left} ${right}`));
+    for (const op of ["==", "!=", "<", "<=", ">", ">="]) expect(pairs(op)).toStrictEqual(["integer decimal", "decimal integer"]);
   });
 
   it("XP-012 two enums are compared only when they have the same values", () => {
@@ -163,7 +157,7 @@ describe("XP-013 every problem is told", () => {
     expect(problemsOf(source).map(({ code, span }) => [code, source.slice(span.offset, span.offset + span.length)])).toStrictEqual([
       ["path", "nobody"], ["position", "shelf is null"], ["literal", "pages == 'x'"], ["operator", "title < loan.pages"], ["operator", "readers contains now"],
     ]);
-    expect(codesOf("nobody == loan.nobody")).toStrictEqual(["path", "path"]);
+    expect([codesOf("nobody == loan.nobody"), codesOf("nobody contains loan.nobody")]).toStrictEqual([["path", "path"], ["path", "path"]]);
     expect(codesOf("nobody is null")).toStrictEqual(["position", "path"]);
   });
 

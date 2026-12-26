@@ -138,13 +138,8 @@ describe("XP-003 what is refused, and where", () => {
     ["1 == a or b == 2 and c == 3", "expected a path", 0, 1],
   ])("XP-003 `%s`", (source, message, offset, length) => expect(refusalOf(source)).toStrictEqual([message, offset, length]));
 
-  it("XP-003 the two words side by side, and a `not` without a bracket, are refused", () => {
-    expect(refusalOf("a == 1 and b == 2 or c == 3")?.[0]).toBe(MIXED);
-    expect(refusalOf("not a == 1")?.[0]).toBe("expected `(`");
-  });
-
-  it("XP-003 a list without a value, or with a path or a null in it, is refused", () => {
-    expect(["a in []", "a not in []", "a in [b.c]", "a in [now]", "a in [null]", "a in [1, b.c]", "a in [1, now]", "a in [1, null]", "a == null"].filter((source) => refusalOf(source) === null)).toStrictEqual([]);
+  it("XP-003 a list without a value or with a path or a null in it, the two words side by side, and a `not` without a bracket are refused", () => {
+    expect(["a in []", "a not in []", "a in [b.c]", "a in [now]", "a in [null]", "a in [1, b.c]", "a in [1, now]", "a in [1, null]", "a == null", "a == 1 and b == 2 or c == 3", "not a == 1"].filter((source) => refusalOf(source) === null)).toStrictEqual([]);
   });
 
   it("XP-003 control: with brackets both are taken", () => {

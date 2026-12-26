@@ -115,16 +115,14 @@ describe("XP-020 the kit", () => {
   });
 
   it("XP-020 one case is asked at a time", async () => {
-    let open = 0;
-    const asked: number[] = [];
-    await runCaseKit(always(async ({ expected }) => {
-      open += 1;
-      asked.push(open);
+    const seen: string[] = [];
+    await runCaseKit(always(async ({ id, expected }) => {
+      seen.push(id);
       await Promise.resolve();
-      open -= 1;
+      seen.push("answered");
       return expected;
     }), some);
-    expect(asked).toStrictEqual([1, 1, 1]);
+    expect(seen).toStrictEqual(some.flatMap(({ id }) => [id, "answered"]));
   });
 
   it("XP-020 `unknown` in the place of another answer is wrong too", async () => {

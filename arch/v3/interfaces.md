@@ -558,6 +558,12 @@ Finding ids owned by this section (all are given by `syntax`): `SYN1` no front m
 ### 5.1 Unit `syntax` — `compiler/spec/syntax`
 
 Landed: `compiler/spec/src/syntax/index.ts`: `KindId`, `ExprPositionName`, `Schema`, `Infer`, `s`, `Optional`, `Omission`, `ObjectOf`, `Relation`, `KindSchema`, `defineKind`, `sniffKind`, `parseWith`, `KeyInfo`, `keysOfSchema`, `at`
+Landed: `compiler/spec/src/product/index.ts`: `PRODUCT_KINDS`
+Landed: `compiler/spec/src/domain/index.ts`: `DOMAIN_KINDS`
+Landed: `compiler/spec/src/access/index.ts`: `ACCESS_KINDS`
+Landed: `compiler/spec/src/data/index.ts`: `DATA_KINDS`
+Landed: `compiler/spec/src/ops/index.ts`: `OPS_KINDS`
+Landed: `compiler/spec/src/ui/index.ts`: `UI_KINDS`
 
 Everything here is independent of the 22 schemas: the unit holds the schema language and applies a schema it is handed. It never holds the schema of a kind.
 

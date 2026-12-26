@@ -2,7 +2,7 @@ import type { Origin } from "./types.ts";
 
 /** The key of a mark that nobody outside this file can write. */
 declare const unread: unique symbol;
-/** A kind of document that no module reads yet. Its mark has no value and a key without a name, so nothing that says it was read can be made. The unit that reads the kind writes its members. */
+/** A kind of document that no module reads yet. Its mark has no value and a key without a name, so an object that is written out is never one. The unit that reads the kind writes its members. */
 interface Unread {
   readonly [unread]: never;
   readonly origin: Origin;

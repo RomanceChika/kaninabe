@@ -62,7 +62,7 @@ export interface Origin {
   readonly file: string;
   readonly pointer: string;
 }
-/** A name that was resolved. The target is always there, and who needs the name reads it from the target. */
+/** A name that was resolved. The target is a node of the specification, and who needs the name reads it from the target. */
 export interface Ref<T> {
   readonly target: T;
   readonly origin: Origin;

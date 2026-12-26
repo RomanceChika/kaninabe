@@ -141,6 +141,16 @@ describe("defineKind", () => {
     keys.pop();
     expect([checksOf(body, "gate: { requires_auth: x }"), checksOf(oneOf, "a: lost"), checksOf(requires, "a: x"), checksOf(single, "a: x\nb: x")]).toEqual([["SYN4"], ["SYN5"], ["SYN6"], ["SYN6"]]);
   });
+  it("SY-057 keeps a kind as it was checked, and a range", () => {
+    const given = { id: "role_spec" as const, docType: "role_spec", standard: "docs/standard.md", body: s.object({ a: text }) };
+    const checked = given.body;
+    const kind = defineKind(given);
+    expect([Reflect.set(given, "body", text), Reflect.set(kind, "body", text), Reflect.set(kind, "id", "state_spec"), kind.body === checked, kind.id]).toEqual([false, false, false, true, "role_spec"]);
+    const range = { min: 1, max: 9 };
+    const count = s.object({ a: s.int("a number", range) });
+    range.max = 99;
+    expect(checksOf(count, "a: 50")).toEqual(["SYN5"]);
+  });
   it("SY-057 control: the same change before the schema is made counts", () => {
     expect([checksOf(s.object({ a: s.oneOf(["new", "old", "lost"], "a state") }), "a: lost"), checksOf(s.object({ requires_auth: text, roles: s.opt(text, "neutral") }), "requires_auth: x")]).toEqual([[], []]);
   });

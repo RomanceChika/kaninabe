@@ -80,7 +80,7 @@ The schema:
 - SY-051: `defineKind` throws when the schema has the place of a key of SY-049 or SY-050 but not the key, or has the key as not supported. The place is the key in front of it (`events` of `events.guard`), whatever the schema says it holds; for `reads` and `paging` it is the front matter itself, which is always there.
 - SY-052: `defineKind` throws when the place of a key of SY-049 or SY-050, or a place around it, is declared `neutral`.
 - SY-053: a function of `s` and `keysOfSchema` throw for a schema that `s` did not make, and `s.object` throws for an empty key, a key `$at` and a key that holds a `.`.
-- SY-057: a schema does not change after it is made: a later change to the fields, the values or the relations that were given to `s` changes nothing.
+- SY-057: a schema does not change after it is made: a later change to the fields, the range, the values or the relations that were given to `s` changes nothing. The kind that `defineKind` gives back cannot be changed.
 
 ## Not promised
 

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compareDecimal, evaluate, holds, mapPaths, runCaseKit, SEMANTIC_CASES, toGuardData } from "@kaninabe/expr";
 import type { Expr, ExprBackend, SemanticCase, Truth, Value } from "@kaninabe/expr";
@@ -20,10 +21,7 @@ describe("XP-014 the meaning of an expression", () => {
     expect(holds(typed("not (pages > 1)"), () => null)).toBe(false);
     const unread = [["not (pages > 1)", "pages"], ["pages > loan.pages", "loan.pages"], ["pages not in [1]", "pages"], ["not (readers contains actor.id)", "readers"], ["not (readers contains actor.id)", "actor.id"], ["shelf is null", "shelf"], ["pages > 1 and shelf == actor.id", "shelf"], ["pages > 1 or shelf == actor.id", "shelf"], ["pages > 1 and shelf == actor.id", "pages"], ["pages > 1 or shelf == actor.id", "pages"]] as const;
     for (const [source, key] of unread) expect(() => holds(typed(source, "formal"), (asked) => { if (asked === key) throw new Error("no read"); return null; })).toThrow(new Error("no read"));
-    for (const list of ["1", "2, 1", "5, 4, 3, 2, 1"]) {
-      let reads = 0;
-      expect([evaluate(typed(`pages not in [${list}]`), () => (reads += 1)), reads]).toStrictEqual(["false", 1]);
-    }
+    expect(["1", "2, 1", "5, 4, 3, 2, 1"].map((list) => { const keys: string[] = []; return [evaluate(typed(`pages not in [${list}]`), (key) => { keys.push(key); return 1; }), ...keys]; })).toStrictEqual([["false", "pages"], ["false", "pages"], ["false", "pages"]]);
   });
 
   it("XP-014 a list that was made empty by hand decides nothing, also under a `not`", () => {
@@ -100,6 +98,11 @@ describe("XP-015 a value that is not of the kind of its path decides nothing", (
     expect(truthOf("printed_on != loan.printed_on", { printed_on: "2028-02-29", "loan.printed_on": "2027-01-01" })).toBe("true");
     expect(truthOf("title != 'x'", { title: "\t\u{1F4D6}" })).toBe("true");
     expect([true, false].map((value) => truthOf("is_rare != true", { is_rare: value }))).toStrictEqual(["false", "true"]);
+  });
+
+  it("XP-015 the run time reads a datetime with a copy of `instant.ts` that differs in no byte", () => {
+    const [here, there] = ["../instant.ts", "../../../../packages/runtime/src/engine/instant.ts"].map((file) => readFileSync(new URL(file, import.meta.url), "utf8"));
+    expect(there).toBe(here);
   });
 });
 

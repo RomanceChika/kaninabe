@@ -47,6 +47,7 @@ steps:
     done_when:
       - artifact: "by-request:reviewer-a:{reviewer-a の、その head に対する答え}"
       - artifact: "by-request:reviewer-b:{reviewer-b の、その head に対する答え}"
+      - artifact: "by-request:reviewer-a:{もう 1 人の答え。development-flow.md の「reviewer が一部を見ていないと答えたとき」が、もう 1 人に頼むと言うときだけ}"
     stop_if:
       - "その unit の cast がその役に名指す actor の request が pr-comment の reviewer の役の答えが、頼んでから 3 時間たっても無い(owner に知らせ、どうするかは owner が決める。自動で迂回しない)。ほかの request の役には、この時間の規則は掛からない"
       - "development-flow.md の「reviewer が一部を見ていないと答えたとき」が、止まると言う(merge せず、strategist に報告する)"

@@ -102,7 +102,7 @@ The types of a specification that was read, and its names. Reading a product int
 
 - SM-001: the entry exports the 45 types that section 7 of the book declares, and the functions `aggregateOf`, `tableNameOf` and `subjectOf`. A kind of document that no module reads yet has no name here.
 - SM-002: `CompleteSpec` is a `Spec` in which no group can be `blocked`. A `Spec` is not taken where a `CompleteSpec` is asked for; the other way round it is.
-- SM-003: a `Ref` has a target, never `null` or `undefined`, and the origin of the place that names it.
+- SM-003: every `Ref` in these types is a `Ref` of an `Aggregate`, an `Event`, a `Field`, a `Query` or a `Role`. Such a `Ref` has a target, never `null` or `undefined`, and the origin of the place that names it. `Ref<T>` itself says no more of its target than `T` does: with a `T` that allows `null`, `null` is a target.
 - SM-004: a key of these types cannot be left out, but for `Blocked.on` and the four `Field.limits`. So the `guard` of an `Event` and the `when` of a `ReadRule` or an `AccessRule` are always written: `null` says that the document says "no condition".
 - SM-005: the types of the 12 kinds of declaration that no module reads yet (exclusion, trigger, notification, job, config, auth, guarantee, external, surface, usecase, ux principles, design tokens) have no value: a list of them can only be empty, and one of them cannot be made without a type assertion, a type predicate or an `any`. Each has the origin of every other node.
 - SM-006: every key and every list of these types is `readonly`.

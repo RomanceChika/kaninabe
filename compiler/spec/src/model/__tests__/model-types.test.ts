@@ -69,6 +69,16 @@ const formsOf = (): readonly string[] => {
   for (const file of program.getSourceFiles()) if (file.fileName.includes("/spec/src/model/") && file !== source) visit(file);
   return [...forms].toSorted();
 };
+/** What the references of the unit point at: the type argument of every `Ref`, but for the one in the declaration of `Ref` itself. */
+const targetsOf = (): readonly string[] => {
+  const targets = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "Ref") targets.add((node.typeArguments ?? []).map((type) => type.getText()).join());
+    ts.forEachChild(node, visit);
+  };
+  for (const file of program.getSourceFiles()) if (file.fileName.includes("/spec/src/model/") && file !== source) visit(file);
+  return [...targets].toSorted();
+};
 interface Key {
   readonly path: string;
   readonly optional: boolean;
@@ -147,7 +157,12 @@ describe("what the types refuse", () => {
 
   it("SM-003 a reference has a target and an origin", () => expect(refused(["null-target", "undefined-target", "no-origin", "null-origin", "undefined-origin"])).toStrictEqual([true, true, true, true, true]));
 
-  it("SM-003 control: with both it is one", () => expect(["twin null-target", "twin undefined-target", "twin no-origin", "twin null-origin", "twin undefined-origin"].map(compiles)).toStrictEqual([true, true, true, true, true]));
+  it("SM-003 every reference points at one of five kinds of node, and none of them can be null", () => {
+    expect(targetsOf()).toStrictEqual(["Aggregate", "Event", "Field", "Query", "Role"]);
+    expect(compiles("ref-targets")).toBe(true);
+  });
+
+  it("SM-003 control: with both it is one", () => expect(["twin null-target", "twin undefined-target", "twin no-origin", "twin null-origin", "twin undefined-origin", "open-target"].map(compiles)).toStrictEqual([true, true, true, true, true, true]));
 
   it("SM-004 no key can be left out but the five that say so, the guard of an event and the condition of a rule least of all", () => {
     expect(refused(["no-guard", "undefined-guard", "no-when", "undefined-when", "no-rule-when", "undefined-rule-when"])).toStrictEqual([true, true, true, true, true, true]);

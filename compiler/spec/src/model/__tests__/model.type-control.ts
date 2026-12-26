@@ -1,5 +1,5 @@
 // Every `control` line below must fail; the code beside it is the diagnostic it fails with. The line after each `twin` marker is the same shape that compiles.
-import type { AccessRule, Aggregate, Blocked, CompleteSpec, Event, Origin, ReadRule, Ref, Slot, Spec } from "@kaninabe/spec/model";
+import type { AccessRule, Aggregate, Blocked, CompleteSpec, Event, Field, Origin, Query, ReadRule, Ref, Role, Slot, Spec } from "@kaninabe/spec/model";
 
 declare const origin: Origin;
 declare const loan: Aggregate;
@@ -59,6 +59,13 @@ export const somewhere: Ref<Aggregate> = { target: loan, origin };
 export const unsaid: Ref<Aggregate> = { target: loan, origin: undefined };
 // twin undefined-origin
 export const said: Ref<Aggregate> = { target: loan, origin };
+
+/** `true` for a reference that takes neither `null` nor `undefined` as its target. */
+type Sure<T> = [Extract<Ref<T>["target"], null | undefined>] extends [never] ? true : false;
+// ref-targets
+export const sureTargets: { aggregate: Sure<Aggregate>; event: Sure<Event>; field: Sure<Field>; query: Sure<Query>; role: Sure<Role> } = { aggregate: true, event: true, field: true, query: true, role: true };
+// open-target
+export const openTarget: Ref<Aggregate | null> = { target: null, origin };
 
 // control no-guard TS2741
 // @ts-expect-error

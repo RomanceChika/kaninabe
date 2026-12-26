@@ -3,7 +3,7 @@ import { pathTableOf } from "../../../shared/src/path-class.ts";
 import type { Architecture } from "../../../shared/src/schemas.ts";
 import { importFindings } from "../edges.ts";
 import type { Context } from "../edges.ts";
-import { architecture } from "./fixtures.ts";
+import { architecture, checkAll, greenSnapshot, withFile } from "./fixtures.ts";
 
 const contextOf = (a: Architecture, files: readonly string[] = []): Context => ({ architecture: a, table: pathTableOf(a), files: new Set(files) });
 const real = contextOf(architecture);
@@ -200,5 +200,74 @@ describe("importFindings, the form of a name", () => {
   it("does not hold tools/ or a test to it", () => {
     expect(checks("tools/arch/src/a.ts", 'import "./a%20b.ts";')).toEqual([]);
     expect(checks(TEST_FILE, 'import "./a%20b.ts";')).toEqual([]);
+  });
+});
+
+describe("importFindings, the borders of the two checks of a source", () => {
+  const SOURCE_FILE = "compiler/lower/src/schema/a.ts";
+
+  it.each(['import "./__tests__\\\\helper.ts";', 'import type { A } from "./__tests__\\\\helper.ts";'])("is red on a backslash after a plain start: %s", (source) => {
+    expect(checks(SOURCE_FILE, source)).toEqual(["import-name-form"]);
+  });
+
+  it.each([
+    'import type { A } from "./a%20b.ts";',
+    'export { a } from "./a%20b.ts";',
+    'type A = import("./a%20b.ts").A;',
+    'export {}; declare module "./a%20b.ts" {}',
+    '/// <reference path="./a%20b.ts" />',
+    '/// <reference types="a%20b" />',
+    'const a = async () => import("./a%20b.ts");',
+  ])("holds the name to its form in every form of import: %s", (source) => {
+    expect(checks(SOURCE_FILE, source)).toEqual(["import-name-form"]);
+  });
+
+  it.each([
+    'type A = import("./a.ts").A<import("./__tests__/helper.ts").B>;',
+    'declare module "./a.ts" { type A = import("./__tests__/helper.ts").B; }',
+    'const a = async () => import((await import("./__tests__/helper.ts")).name);',
+  ])("reads an import inside another one: %s", (source) => {
+    expect(checks(SOURCE_FILE, source)).toContain("test-file-import");
+  });
+
+  it("decides on the text of the name, and resolves no path", () => {
+    expect(checks(SOURCE_FILE, 'import "./__tests__/../helper.ts";')).toEqual(["test-file-import"]);
+    expect(checks(SOURCE_FILE, 'import "./__Tests__/helper.ts";')).toEqual([]);
+  });
+
+  it("allows letters, digits and `_`, `.`, `-`, `/` in a name, and no other ASCII character", () => {
+    const ascii = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code));
+    const allowed = ascii.filter((c) => checks(SOURCE_FILE, `import ${JSON.stringify(`./a${c}b`)};`).length === 0);
+    expect(allowed.join("")).toBe("-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz");
+  });
+
+  it("allows a letter, a digit, `.` and `@` as the first character of a name, and no other ASCII character", () => {
+    const ascii = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code));
+    const allowed = ascii.filter((c) => checks(SOURCE_FILE, `import ${JSON.stringify(`${c}./a`)};`).length === 0 || checks(SOURCE_FILE, `import ${JSON.stringify(`${c}a`)};`).length === 0);
+    expect(allowed.join("")).toBe(".0123456789@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+  });
+
+  it.each([".../a.ts", ".a/b.ts", "_a", "-a", "@/a", "@@a/b", "Node:fs", "http:a"])("is red on the name %s, which starts like no allowed one", (name) => {
+    expect(checks(SOURCE_FILE, `import "${name}";`)).toContain("import-name-form");
+  });
+
+  it.each(["compiler/lower/src/schema/a.test.ts", "compiler/lower/src/schema/my__tests__/a.ts", "compiler/lower/src/schema/__tests__.ts"])("holds %s, which is outside __tests__/, to both checks", (file) => {
+    expect(checks(file, 'import "./__tests__/helper.ts"; const a = async () => import(name);')).toEqual(["test-file-import", "import-name-form"]);
+  });
+
+  it.each(['type A = import("@kaninabe/spec").A;', 'declare module "@kaninabe/spec" {}', '/// <reference types="@kaninabe/spec" />', '/// <reference path="../../../compiler/spec/src/index.ts" />'])("is red on a file of tools/ that reaches a module by %s", (source) => {
+    expect(checks("tools/arch/src/a.ts", source)).toEqual(["tools-import-module"]);
+  });
+
+  it("prints a refused name on one line, and a computed one in words", () => {
+    const messages = importFindings(SOURCE_FILE, `import ${JSON.stringify("x\ny\u001b")}; const a = async () => import(name);`, real).map((f) => f.message);
+    expect(messages[0]).toContain(String.raw`"x\ny\u001b"`);
+    expect(messages[1]).toContain("computed name");
+  });
+
+  it.each(["x.ts", "x.mts", "x.cts", "x.tsx", "x.d.ts", "x.js", "x.mjs", "x.cjs", "x.jsx"])("arch check holds the source %s to both checks", (name) => {
+    const path = `compiler/lower/src/schema/${name}`;
+    const found = checkAll(withFile(greenSnapshot(), path, 'import "./__tests__/helper.ts";\nimport "./a%20b.ts";\n'));
+    expect(found.map((f) => `${f.check} ${f.path}`)).toEqual([`import-name-form ${path}`, `test-file-import ${path}`]);
   });
 });

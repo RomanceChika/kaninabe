@@ -81,6 +81,26 @@
     "arch/v3/interfaces.md",
     "architecture.json"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "commit": "5f38ba3206da03850e8ee6a32455d1361e0c2669",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/470#issuecomment-8103201121"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "commit": "5f38ba3206da03850e8ee6a32455d1361e0c2669",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/470#issuecomment-8103203019"
   }
  ]
 }

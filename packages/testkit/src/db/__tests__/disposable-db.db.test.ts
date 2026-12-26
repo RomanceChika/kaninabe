@@ -105,15 +105,19 @@ describe("createDisposableDb", () => {
     await expect(make([], "select 1", addressAs(role))).rejects.toThrow("permission denied to create database");
     await until(leftBehind, 0);
   });
-  it("TK-006 when the database cannot be removed either, both failures are told", async () => {
+  it("TK-006 when the database cannot be removed either, both failures are told, and only the database is left", async () => {
     const kept = "do $$ begin execute format('alter database %I is_template true', current_database()); end $$";
     const failure = await make([{ name: "0001", sql: kept }, { name: "0002", sql: "boom" }], "select 1", addressAs(owner)).catch((cause: unknown) => cause);
     const { rows } = await admin.query<{ name: string }>("select datname as name from pg_database where pg_get_userbyid(datdba) = $1", [owner]);
-    for (const { name } of rows) {
-      await admin.query(`alter database ${quoted(name)} is_template false`);
-      await admin.query(`drop database ${quoted(name)} with (force)`);
+    try {
+      expect(rows).toHaveLength(1);
+      await until(leftBehind, 1);
+    } finally {
+      for (const { name } of rows) {
+        await admin.query(`alter database ${quoted(name)} is_template false`);
+        await admin.query(`drop database ${quoted(name)} with (force)`);
+      }
     }
-    expect(rows).toHaveLength(1);
     expect(String(failure)).toMatch(/syntax error at or near "boom".*cannot drop a template database/u);
   });
   it("TK-006 control: without a failure the database is there until `drop`", async () => {

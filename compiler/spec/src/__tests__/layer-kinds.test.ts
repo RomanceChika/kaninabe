@@ -126,8 +126,10 @@ describe("the keys of a kind", () => {
     expect([specs, length, guard, input, claim, when, table, readers]).toEqual(["docs/specs", 80, true, ["loan.id"], "staff.is_librarian", "state == on_loan", "loans", ["librarian"]]);
   });
   it("SY-069 control: a key that the kind does not have is no key of the type", () => {
-    // @ts-expect-error -- `label` is no key of a read rule, so its type does not have it.
-    const label: unknown = valueOf("access_spec", access.ACCESS_KINDS.access_spec.body).reads[0]?.label;
-    expect(label).toBeUndefined();
+    const rule = valueOf("access_spec", access.ACCESS_KINDS.access_spec.body).reads[0];
+    type InType<K extends string> = K extends keyof NonNullable<typeof rule> ? "a key" : "no key";
+    const inType: readonly [InType<"when">, InType<"label">] = ["a key", "no key"];
+    const inValue = ["when", "label"].map((key) => (rule !== undefined && key in rule ? "a key" : "no key"));
+    expect(inValue).toEqual(inType);
   });
 });

@@ -52,5 +52,5 @@ const itemOf = (head: string, group: Group): Item => ({ head: `${head} (errors: 
 export const parseTsc = ({ capture, exitCode }: ParserInput): Parsed => {
   const found = collect(capture);
   const items = [...(found.noFile.errors > 0 ? [itemOf("no file", found.noFile)] : []), ...[...found.files].map(([file, group]) => itemOf(file, group))];
-  return { summary: [], items: items.length === 0 && exitCode !== 0 ? [tailItem("output", capture)] : items };
+  return { green: true, summary: [], items: items.length === 0 && exitCode !== 0 ? [tailItem("output", capture)] : items };
 };

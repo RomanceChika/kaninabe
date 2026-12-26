@@ -12,6 +12,8 @@ export interface Item {
 }
 
 export interface Parsed {
+  /** Whether a run whose command exited 0 may be reported as green. A parser that reads no results leaves the verdict to the exit code: true. */
+  readonly green: boolean;
   readonly summary: readonly string[];
   readonly items: readonly Item[];
 }

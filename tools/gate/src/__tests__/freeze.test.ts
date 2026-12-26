@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { freeze } from "../freeze.ts";
+import { NPM_FILES, freeze } from "../freeze.ts";
+import { KINDS } from "../input.ts";
 import { main } from "../main.ts";
 import { architecture, baseFiles, brief, fake, input } from "./support.ts";
 
@@ -55,6 +56,47 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     expect(brief(freeze(input({ kind: "module", paths: ["framework/runtime/src/feature.ts"] }), architecture))).toEqual([
       "frozen-path framework/runtime/src/feature.ts",
     ]);
+  });
+
+  describe("the files that npm reads by itself (ST-219)", () => {
+    const names = [".npmrc", "npmrc", "npm-shrinkwrap.json", "binding.gyp"];
+    const trees = architecture.gate.freeze.allow.filter((glob) => glob.endsWith("/**")).map((glob) => glob.slice(0, -2));
+    /** The root, two frozen places, and every tree of the allowlist: directly in it, and in a folder below it. */
+    const placesOf = (name: string): string[] => [name, `docs/${name}`, `legacy/spec-tools/${name}`, ...trees.flatMap((tree) => [`${tree}${name}`, `${tree}a/__tests__/${name}`])];
+
+    it("holds exactly these names", () => {
+      expect([...NPM_FILES]).toEqual(names);
+    });
+
+    it.each(names)("is red on %s at the root, in a frozen tree and in every tree of the allowlist, for every kind", (name) => {
+      const paths = placesOf(name);
+      expect(trees.length).toBeGreaterThan(20);
+      for (const kind of KINDS) {
+        const found = freeze(input({ kind, paths, reviewerLines: 2 }), architecture);
+        expect(brief(found.filter((f) => f.rule === "npm-file")), kind).toEqual(paths.map((p) => `npm-file ${p}`));
+      }
+    });
+
+    it("names a path once, and keeps the other findings of the same diff", () => {
+      expect(brief(freeze(input({ kind: "stopper", paths: ["README.md", "legacy/.npmrc", "compiler/base/binding.gyp", "tools/a.ts"] }), architecture))).toEqual(["npm-file legacy/.npmrc", "npm-file compiler/base/binding.gyp", "frozen-path README.md"]);
+      expect(brief(freeze(input({ kind: "frozen-security-fix", paths: ["legacy/.npmrc"], reviewerLines: 1 }), architecture))).toEqual(["npm-file legacy/.npmrc", "reviewers (pr)", "security-fix-test (pr)"]);
+    });
+
+    it("does not look at the letter case of the name", () => {
+      const paths = ["docs/rules/.NPMRC", "docs/rules/a/Npm-Shrinkwrap.JSON"];
+      expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `npm-file ${p}`));
+    });
+
+    it("is silent on names that only look alike, on folders of that name and on the files that npm is meant to read", () => {
+      const paths = ["tools/a.npmrc", "tools/.npmrc.md", "tools/npmrc.ts", "tools/npm-shrinkwrap.json.ts", "tools/binding.gyp.md", "tools/.npmrc/a.ts", "tools/package.json", "tools/package-lock.json", "package.json", "package-lock.json"];
+      expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
+    });
+
+    it("is red through the command line", () => {
+      const f = fake({ ...baseFiles(), "in.json": JSON.stringify({ kind: "stopper", paths: ["docs/rules/.npmrc"], bookSections: [], changedLines: 1, reviewerLines: 0 }) });
+      expect(main(["freeze", "in.json"], f.io)).toBe(1);
+      expect(f.out).toEqual(["npm-file docs/rules/.npmrc: docs/rules/.npmrc is a file that npm reads by itself; no PR may change one", "gate freeze: 1 finding(s)"]);
+    });
   });
 
   describe("kind frozen-security-fix", () => {

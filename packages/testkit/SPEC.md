@@ -30,6 +30,6 @@ test は、`npm run v3:db` が PostgreSQL 17 と 16 のそれぞれに流しま�
 - `exec` で送った `set` は、同じ `DisposableDb` の次の `exec` にも残る。逆に、migration の `alter database … set` は、先に開いている `exec` の session には効かず、`as` の session にだけ効く。
 - claims を入れる設定の名前は `request.jwt.claims` に固定で、platform の profile からは受け取らない。
 - `as` の session は、権限を閉じ込めない。`adminUrl` の利用者でつないで role を切り替えただけなので、その session に `reset role` を送ると元に戻る。確かめたい SQL を送るための物で、信用できない SQL を動かすための物ではない。
-- 待つ時間に上限は無い。server が接続に答えないとき、流した文が終わらないとき、同じ `adminUrl` のほかの呼び手が bootstrap を終えないときは、待ち続ける。test の runner の時間切れは、その test を落とすだけで、この待ちと後の片づけを終わらせない。上限は、呼ぶ側が process の外から決める(CI では job の時間切れ)。打ち切ったとき何が残るかは、次の行のとおり。
-- process が途中で強制終了したとき、database(名前は `testkit_` で始まる)が残る。片づけは、server を使い捨てにする側が持つ。
+- 待つ時間に上限は無い。server が接続に答えないとき、流した文が終わらないとき、同じ `adminUrl` のほかの呼び手が bootstrap を終えないときは、待ち続ける。test の runner の時間切れは、その test を落とすだけで、この待ちと後の片づけを終わらせない。この module は上限を持たないので、最後は process ごと打ち切る(CI では job の時間切れ)。打ち切ったとき何が残るかは、次の行のとおり。
+- process が途中で強制終了したとき、database(名前は `testkit_` で始まる)が残る。流している文があれば、その session も、文が終わるまで server に残る。片づけは、server を使い捨てにする側が持つ。
 - 列の値の型は、`pg` の既定のままである(`timestamptz` は `Date`、`bigint` と `numeric` は文)。

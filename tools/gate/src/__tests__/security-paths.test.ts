@@ -166,6 +166,7 @@ const ROWS = [
   ["access", "compiler/rules/src/access/**", "compiler/rules/src/access/index.ts"],
   ["access", "compiler/expr/src/**", "compiler/expr/src/index.ts"],
   ["access", "compiler/spec/src/syntax/**", "compiler/spec/src/syntax/index.ts"],
+  ["access", "compiler/spec/src/product/**", "compiler/spec/src/product/index.ts"],
   ["access", "compiler/spec/src/domain/**", "compiler/spec/src/domain/index.ts"],
   ["access", "compiler/spec/src/data/**", "compiler/spec/src/data/index.ts"],
   ["access", "compiler/spec/src/model/**", "compiler/spec/src/model/index.ts"],
@@ -257,7 +258,7 @@ describe("the real table of security paths (ST-159)", () => {
   it.each([
     "compiler/base/src/findings/index.ts",
     "compiler/base/src/artifact/index.ts",
-    "compiler/spec/src/product/index.ts",
+    "compiler/spec/src/index.ts",
     "packages/contract/src/test-data/index.ts",
     "packages/runtime/src/refusal/index.ts",
     "packages/runtime/src/ports/index.ts",

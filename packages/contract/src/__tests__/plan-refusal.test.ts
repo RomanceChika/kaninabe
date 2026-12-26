@@ -107,6 +107,19 @@ describe("CT-130 the reader of a refusal detail", () => {
     expect(readRefusal("UC403", detail)).toBeUndefined();
   });
 
+  it.each([
+    ["UC412", '{"stage":"guard","word":true}'],
+    ["UC412", '{"stage":"guard","word":1}'],
+    ["UC409", '{"stage":"post","word":["over_limit"]}'],
+    ["UC409", '{"stage":"post","word":{"word":"over_limit"}}'],
+  ])("CT-130 gives undefined under %s for a word that is no text: %s", (code, detail) => {
+    expect(readRefusal(code, detail)).toBeUndefined();
+  });
+
+  it.each(["uc403", " UC403", "UC403 "])("CT-130 gives undefined for the code %j, which is not the very code", (code) => {
+    expect(readRefusal(code, role)).toBeUndefined();
+  });
+
   it("CT-130 gives undefined for a detail that is not the very text of the writer", () => {
     const others = [null, '{"stage":"role","word":null', '{"stage": "role","word":null}', '{"word":null,"stage":"role"}', '{"stage":"role","word":null,"extra":1}', '{"stage":"role","stage":"role","word":null}'];
     expect(others.map((detail) => readRefusal("UC403", detail))).toStrictEqual(others.map(() => undefined));

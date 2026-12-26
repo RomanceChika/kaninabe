@@ -145,6 +145,10 @@ describe("CT-121 format pattern of email", () => {
       "a@my-site.example",
       "a@site1.example",
       "a@Example.example",
+      // the local part may begin with any of its characters but the dot
+      "_a@example.com",
+      "+a@example.com",
+      "-a@example.com",
     ],
     rejected: [
       "",
@@ -432,6 +436,14 @@ describe("CT-117 edge detail", () => {
     ["_x: INV-X-001: 3", "_x", 3],
   ])("CT-117 reads %j", (detail, trigger, count) => {
     expect(parseEdgeDetail(detail)).toStrictEqual({ trigger, invariantId: "INV-X-001", count });
+  });
+
+  it.each([
+    ["constraint_x: INV-STOCK-RECEIPT-001: 3", "INV-STOCK-RECEIPT-001", 3],
+    ["constraint_x: INV-X-001: 0", "INV-X-001", 0],
+    ["constraint_x: INV-X-001: 007", "INV-X-001", 7],
+  ])("CT-117 reads %j: an id of several parts, and a count of one to nine digits", (detail, invariantId, count) => {
+    expect(parseEdgeDetail(detail)).toStrictEqual({ trigger: "constraint_x", invariantId, count });
   });
 
   // legacy/spec-tools/lib/sql/ddl-ref-check-ends.ts writes the detail as counterpartDetailPrefix (lib/model/data/ref-check-refusal.ts) followed by the count.

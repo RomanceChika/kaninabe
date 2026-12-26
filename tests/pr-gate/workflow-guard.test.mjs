@@ -992,7 +992,7 @@ const ALLOWED_STEPS = {
       "  fi",
       "elif [ \"$GITHUB_EVENT_NAME\" = schedule ]; then",
       "  rows=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&per_page=30\" --jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")')",
-      "  last=$(printf '%s\\n' \"$rows\" | awk -v id=\"$GITHUB_RUN_ID\" '$1 + 0 < id + 0 { print $2, $3, $4; exit }')",
+      "  last=$(printf '%s\\n' \"$rows\" | awk -v id=\"$GITHUB_RUN_ID\" '!seen && $1 + 0 < id + 0 { print $2, $3, $4; seen = 1 }')",
       "  if [ \"$last\" = \"$GITHUB_SHA completed success\" ]; then",
       "    run=false",
       "  fi",
@@ -1507,6 +1507,36 @@ describe('ci.yml: `db` runs the database tests of the v3 tree on PostgreSQL 17 a
   });
 });
 
+describe('ci.yml: the deciding step of a night reads the list of runs to its end', () => {
+  // Under `pipefail` a reader that stops early can end the step: the writer of the list is then stopped by SIGPIPE (exit 141). Whether that happens
+  // depends on the awk of the runner and on the moment, so what is judged here is the number of lines that the program of the step has read.
+  const answer = (ciText, { ids = [5, 4, 3, 2, 1], own = 5, change = (program) => program } = {}) => {
+    const input = ids.map((id) => `${id} sha${id} completed success\n`).join('');
+    const body = parseCi(ciText).jobs.plan.steps.find((s) => s.id === 'decide').run;
+    const programs = [...body.matchAll(/\| awk -v id="\$GITHUB_RUN_ID" '([^']+)'/g)].map((m) => change(m[1]));
+    assert.equal(programs.length, 1);
+    const r = spawnSync('awk', ['-v', `id=${own}`, `${programs[0]} END { print NR " lines read" }`], { input, encoding: 'utf8', env: { PATH: process.env.PATH, LC_ALL: 'C' } });
+    return { status: r.status, out: r.stdout.split('\n').slice(0, -1) };
+  };
+
+  it('takes the newest run before this one, and reads the lines after it too', () => {
+    assert.deepEqual(answer(real('ci.yml')), { status: 0, out: ['sha4 completed success', '5 lines read'] });
+  });
+
+  it('takes none of the runs after this one', () => {
+    assert.deepEqual(answer(real('ci.yml'), { own: 1 }), { status: 0, out: ['5 lines read'] });
+  });
+
+  it('compares the ids as numbers: 999 is before 1000, and 1001 is after 1000 and after 999', () => {
+    assert.deepEqual(answer(real('ci.yml'), { ids: [1001, 1000, 999], own: 1000 }), { status: 0, out: ['sha999 completed success', '3 lines read'] });
+    assert.deepEqual(answer(real('ci.yml'), { ids: [1001, 1000, 999], own: 999 }), { status: 0, out: ['3 lines read'] });
+  });
+
+  it('sees a program that stops at that run (control)', () => {
+    assert.deepEqual(answer(real('ci.yml'), { change: (program) => program.replace('seen = 1', 'exit') }), { status: 0, out: ['sha4 completed success', '2 lines read'] });
+  });
+});
+
 describe('ci.yml: the stages are in parallel, a night and a version without a tag run the full stage, and a failed stage is never read as a pass', () => {
   it('the real ci.yml has no finding (events, the split of the former checks job, the conditions, and the behaviour of the three deciding steps run in bash)', () => {
     assert.deepEqual(ciFindings(real('ci.yml')), []);
@@ -1558,12 +1588,12 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'a concurrency is added at the top': (t) => t.replace('permissions:\n  contents: read\n\njobs:', 'permissions:\n  contents: read\n\nconcurrency:\n  group: ci\n  cancel-in-progress: true\n\njobs:'),
     'the deciding step asks for nothing when there is an actor (it reads GITHUB_ACTOR)': (t) => t.replace('          run=true\n          full=false\n', '          run=true\n          full=false\n          if [ -n "$GITHUB_ACTOR" ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; echo "full=$full" >> "$GITHUB_OUTPUT"; exit 0; fi\n'),
     'a pull request asks for the full stage': (t) => t.replace('if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/dev ]; then', 'if [ "$GITHUB_EVENT_NAME" != schedule ]; then'),
-    'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3, $4; exit", "$2; exit").replace('[ "$last" = "$GITHUB_SHA completed success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
+    'the night omits a commit without reading the conclusion of the last run': (t) => t.replace("$2, $3, $4; seen", "$2; seen").replace('[ "$last" = "$GITHUB_SHA completed success" ]', '[ "$last" = "$GITHUB_SHA" ]'),
     'the night skips the run that has not finished and takes the one before it': (t) => t.replace('runs?event=schedule&branch=dev&per_page=30', 'runs?event=schedule&branch=dev&status=completed&per_page=30'),
-    'the night counts the runs after the current one': (t) => t.replace("'$1 + 0 < id + 0 { print", "'$1 != id { print"),
+    'the night counts the runs after the current one': (t) => t.replace("$1 + 0 < id + 0 { print", "$1 != id { print"),
     'the night counts a push as the last run': (t) => t.replace('runs?event=schedule&branch=dev', 'runs?branch=dev'),
     'the night reads an unreadable history as the same commit': (t) => t.replace("--jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")')", "--jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(\" \")' || echo \"1 $GITHUB_SHA completed success\")"),
-    'the night omits a commit when any earlier run of it succeeded': (t) => t.replace("awk -v id=\"$GITHUB_RUN_ID\" '$1 + 0 < id + 0 { print $2, $3, $4; exit }'", "awk -v id=\"$GITHUB_RUN_ID\" -v sha=\"$GITHUB_SHA\" '$1 != id && $2 == sha && $4 == \"success\" { print $2, \"completed\", $4; exit }'"),
+    'the night omits a commit when any earlier run of it succeeded': (t) => t.replace("awk -v id=\"$GITHUB_RUN_ID\" '!seen && $1 + 0 < id + 0 { print $2, $3, $4; seen = 1 }'", "awk -v id=\"$GITHUB_RUN_ID\" -v sha=\"$GITHUB_SHA\" '!seen && $1 != id && $2 == sha && $4 == \"success\" { print $2, \"completed\", $4; seen = 1 }'"),
     'the night asks only for the runs that succeeded': (t) => t.replace('&per_page=30', '&status=success&per_page=30'),
     'the job `finish` is allowed to fail': (t) => t.replace('    needs: [plan, full]\n    if: always()\n', '    needs: [plan, full]\n    if: always()\n    continue-on-error: true\n'),
     'the job `checks` is allowed to fail': (t) => t.replace('    if: always()\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job', '    if: always()\n    continue-on-error: true\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job'),

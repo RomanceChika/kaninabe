@@ -15,7 +15,7 @@ export function tableNameOf(entityName: string, override: string | undefined): s
   return /(?:s|x|z|ch|sh)$/u.test(entityName) ? `${entityName}es` : `${entityName}s`;
 }
 
-/** The subject of a finding about `node`. Any node of the spec has an origin; a value that has none cannot own a finding. */
+/** The subject of a finding about `node`. A value without an origin, such as a boundary row, cannot own one: its node does. */
 export function subjectOf(node: { readonly origin: Origin }, kind: SubjectKind, id: string): SubjectRef {
   return { kind, id };
 }

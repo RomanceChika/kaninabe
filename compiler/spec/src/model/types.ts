@@ -15,7 +15,7 @@ export interface Placement {
   readonly guide: "none" | "data" | "prose";
   readonly resolveAfter: readonly (KindGroup | "domain")[];
 }
-/** `product.md` as it is read, before any other document. `at` keeps where its lists stand, for the findings about them. */
+/** `product.md` as it is read, before any other document. `at` keeps where its keys stand, for the findings about them. */
 export interface ProductDecl {
   readonly id: string;
   readonly name: string | null;
@@ -138,7 +138,7 @@ export interface Aggregate {
   readonly isActor: boolean;
   readonly origin: Origin;
 }
-/** `to` is the name of an aggregate, so that the objects have no cycle. */
+/** `to` is the name of an aggregate, not the object, so that no entity leads back to itself. A `Ref` elsewhere may: a role names an aggregate whose rules name the role. */
 export interface Entity {
   readonly name: string;
   readonly fields: readonly Field[];
@@ -201,6 +201,7 @@ export interface BoundaryRow {
   readonly after: boolean | "out_of_range";
   readonly note: string;
 }
+/** Who may do what to a row. `when: null` is "written: no condition", as the guard of an event. */
 export interface AccessRule {
   readonly id: string;
   readonly by: readonly Ref<Role>[];

@@ -76,13 +76,13 @@ describe("no verdict: entries of the module tree that are not a list of names", 
 });
 
 describe("no verdict: entries of the module tree whose names are not of the form of a name", () => {
-  it.each(["", "Side", "side/", "/side", "side//er", "-side", "side-", "side/-er", "../side", "side.ts", "si de", "side\\er", "sidé"])("exits 2 for the name %j", (name) => {
+  it.each(["", "Side", "side/", "/side", "side//er", "-side", "side-", "side/-er", "../side", "side.ts", "si de", "side\\er", "sidé", "sIde", "side/Er", "side/er-", "side/e.r", "si_de", "side\nx"])("exits 2 for the name %j", (name) => {
     const report = check({ files: { "m.json": tree(["deep/er", name]), [`tree/${DEEP}`]: EMPTY, [`tree/compiler/expr/src/${name}/index.ts`]: EMPTY } });
     expect(report).toMatchObject({ code: 2, out: "" });
-    expect(report.err).toMatch(/^book: .+\n$/u);
+    expect(report.err).toMatch(/^book: the module tree .+\n$/u);
   });
 
-  it.each(["side", "s", "9", "side-2/deep-er", "a/b/c"])("judges as usual for the name %j (control)", (name) => {
+  it.each(["side", "s", "9", "side-2/deep-er", "a/b/c", "a--b", "a/b/c/d"])("judges as usual for the name %j (control)", (name) => {
     const entry = `tree/compiler/expr/src/${name}/index.ts`;
     expect(check({ files: { "m.json": tree([name]), [entry]: EMPTY } })).toEqual(GREEN);
     expect(check({ files: { "m.json": tree([name]), [entry]: TERM } })).toEqual(red(unmarked(entry.slice(5), "Term")));

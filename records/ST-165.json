@@ -155,6 +155,12 @@
     "test-gap": 1
    },
    "commit": "2db0b5535fc3124bceca4359b41bfdf204b35192"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "b2ecd682e232f6c0a3b65347a7d7a2e24880fce2"
   }
  ]
 }

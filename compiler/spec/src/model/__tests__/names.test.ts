@@ -6,7 +6,8 @@ import { aggregate, book, loan, member, origin, specOf } from "./library.ts";
 // A-10a, arch/v3/interfaces.md section 7: the names of a specification.
 
 const library: Spec = specOf([loan, book, member]);
-const FAR = ["", "Loan", "loan ", "loans", "loa", "constructor", "__proto__"];
+const blocked = { state: "blocked", reason: "invalid" } as const;
+const FAR = ["", "Loan", "loan ", " loan", "loan-item", "loan_item", "loans", "loa", "constructor", "__proto__"];
 
 describe("aggregateOf", () => {
   it("SM-007 gives the aggregate itself, wherever it stands in the list", () => {
@@ -16,6 +17,16 @@ describe("aggregateOf", () => {
   it("SM-007 control: the name decides, not the table and not the place", () => {
     const swapped = specOf([aggregate("book", "loans", []), aggregate("loan", "books", [])]);
     expect(aggregateOf(swapped, "loan").table).toBe("books");
+  });
+
+  it("SM-007 the name of the aggregate decides, not the one of its entity", () => {
+    const odd = { ...loan, entity: { ...loan.entity, name: "book" } };
+    expect([aggregateOf(specOf([odd, book]), "loan") === odd, aggregateOf(specOf([odd, book]), "book") === book]).toStrictEqual([true, true]);
+  });
+
+  it("SM-007 a group that is blocked does not stop it", () => {
+    const stopped: Spec = { ...library, actions: blocked, queries: blocked, dataTables: blocked, notifications: blocked, jobs: blocked, config: blocked, auth: blocked, guarantees: blocked, external: blocked, surface: blocked, screens: blocked, usecases: blocked, uxPrinciples: blocked, designTokens: blocked };
+    expect(aggregateOf(stopped, "member")).toBe(member);
   });
 
   it("SM-008 throws for a name that no aggregate has, and names it", () => {
@@ -30,7 +41,8 @@ describe("aggregateOf", () => {
 
 describe("tableNameOf", () => {
   it("SM-009 a table that the entity names is taken as it is written", () => {
-    expect(["people", "", "Loan", "box"].map((table) => tableNameOf("person", table))).toStrictEqual(["people", "", "Loan", "box"]);
+    const tables = ["people", "", "Loan", "box", " people ", "public.people", "old-people", "person"];
+    expect(tables.map((table) => tableNameOf("person", table))).toStrictEqual(tables);
   });
 
   it("SM-009 control: without one the rule makes it", () => expect(tableNameOf("person", undefined)).toBe("persons"));
@@ -40,6 +52,7 @@ describe("tableNameOf", () => {
       bus: "buses", glass: "glasses", box: "boxes", waltz: "waltzes", branch: "branches", dish: "dishes",
       category: "categories", copy: "copies", reply: "replies", y: "ys",
       book: "books", loan: "loans", loan_item: "loan_items", store: "stores", type: "types", month: "months", bach_note: "bach_notes", loan_2: "loan_2s", c: "cs", h: "hs",
+      match: "matches", arch: "arches", crash: "crashes", bush: "bushes", photo: "photos", shelf: "shelfs", knife: "knifes", child: "childs", loan_y: "loan_ies", loan_2y: "loan_2ies", BUS: "BUSs", CATEGORY: "CATEGORYs",
     };
     expect(Object.keys(plurals).map((name) => tableNameOf(name, undefined))).toStrictEqual(Object.values(plurals));
   });
@@ -55,8 +68,9 @@ describe("subjectOf", () => {
     expect(subjectOf({ origin }, "field", "loan.book_id")).toStrictEqual({ kind: "field", id: "loan.book_id" });
   });
 
-  it("SM-011 control: another kind or id is another subject", () => {
-    expect(subjectOf(loan, "event", "loan")).not.toStrictEqual(subjectOf(loan, "aggregate", "loan"));
-    expect(subjectOf(loan, "aggregate", "book")).not.toStrictEqual(subjectOf(loan, "aggregate", "loan"));
+  it("SM-011 control: another kind or id is another subject, and an id stays as it is written", () => {
+    expect(subjectOf(loan, "event", "loan")).toStrictEqual({ kind: "event", id: "loan" });
+    expect(subjectOf(loan, "aggregate", "book")).toStrictEqual({ kind: "aggregate", id: "book" });
+    expect(subjectOf(loan, "invariant", " INV-LOAN-002 ")).toStrictEqual({ kind: "invariant", id: " INV-LOAN-002 " });
   });
 });

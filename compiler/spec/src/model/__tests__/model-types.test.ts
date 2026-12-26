@@ -54,17 +54,25 @@ const symbols = (): readonly ts.Symbol[] => {
   const entry = resolved === undefined ? undefined : program.getSourceFile(resolved.resolvedFileName);
   const checker = program.getTypeChecker();
   const symbol = entry === undefined ? undefined : checker.getSymbolAtLocation(entry);
-  return symbol === undefined ? [] : checker.getExportsOfModule(symbol).map((s) => ((s.flags & ts.SymbolFlags.Alias) === 0 ? s : checker.getAliasedSymbol(s)));
+  return symbol === undefined ? [] : checker.getExportsOfModule(symbol);
 };
+const declared = (symbol: ts.Symbol): ts.Symbol => ((symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : program.getTypeChecker().getAliasedSymbol(symbol));
 const exported = (): readonly string[] => symbols().map((s) => s.name).toSorted();
 interface Key {
   readonly path: string;
   readonly optional: boolean;
   readonly readonly: boolean;
 }
-/** Every key of every type that the entry exports, with the mappings inside them, and every list as the key `[]`. */
+/** Every key of every type that the entry exports and of every type of the unit that one of them names, with the mappings inside them, and every list as the key `[]`. */
 const keysOf = (): readonly Key[] => {
   const keys = new Map<string, Key>();
+  const seen = new Set<ts.Symbol>();
+  const open = (symbol: ts.Symbol | undefined): void => {
+    const target = symbol === undefined ? undefined : declared(symbol);
+    if (target === undefined || seen.has(target)) return;
+    seen.add(target);
+    for (const node of target.declarations ?? []) if (node.getSourceFile().fileName.includes("/spec/src/model/") && !ts.isFunctionDeclaration(node)) visit(node, target.name);
+  };
   const add = (key: Key): void => void keys.set(key.path, key);
   const visit = (node: ts.Node, path: string): void => {
     if (ts.isPropertySignature(node)) {
@@ -75,9 +83,11 @@ const keysOf = (): readonly Key[] => {
     }
     if (ts.isArrayTypeNode(node)) add({ path: `${path}[]`, optional: false, readonly: ts.isTypeOperatorNode(node.parent) && node.parent.operator === ts.SyntaxKind.ReadonlyKeyword });
     if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "Record") add({ path: `${path}{}`, optional: false, readonly: ts.isTypeReferenceNode(node.parent) && node.parent.typeName.getText() === "Readonly" });
+    if (ts.isTypeReferenceNode(node)) open(program.getTypeChecker().getSymbolAtLocation(node.typeName));
+    if (ts.isExpressionWithTypeArguments(node)) open(program.getTypeChecker().getSymbolAtLocation(node.expression));
     ts.forEachChild(node, (child) => visit(child, path));
   };
-  for (const symbol of symbols()) for (const declaration of symbol.declarations ?? []) if (!ts.isFunctionDeclaration(declaration)) visit(declaration, symbol.name);
+  for (const symbol of symbols()) open(symbol);
   return [...keys.values()];
 };
 const TYPES = [
@@ -98,7 +108,7 @@ describe("the entry", () => {
   });
 
   it("every control line fails with its own code, and nothing else in the file fails", () => {
-    expect(written.length).toBe(14);
+    expect(written.length).toBe(16);
     expect(found.toSorted()).toStrictEqual(written.map((c) => c.at).toSorted());
   });
 });
@@ -113,26 +123,26 @@ describe("what the types refuse", () => {
     expect(["twin blocked-group", "twin spec-as-complete", "twin slot-of-never", "spec-groups"].map(compiles)).toStrictEqual([true, true, true, true]);
   });
 
-  it("SM-003 a reference has a target and an origin", () => expect(refused(["null-target", "no-origin"])).toStrictEqual([true, true]));
+  it("SM-003 a reference has a target and an origin", () => expect(refused(["null-target", "undefined-target", "no-origin"])).toStrictEqual([true, true, true]));
 
-  it("SM-003 control: with both it is one", () => expect(["twin null-target", "twin no-origin"].map(compiles)).toStrictEqual([true, true]));
+  it("SM-003 control: with both it is one", () => expect(["twin null-target", "twin undefined-target", "twin no-origin"].map(compiles)).toStrictEqual([true, true, true]));
 
   it("SM-004 no key can be left out but the five that say so, the guard of an event and the condition of a rule least of all", () => {
-    expect(refused(["no-guard", "undefined-guard", "no-when", "undefined-when", "no-rule-when"])).toStrictEqual([true, true, true, true, true]);
+    expect(refused(["no-guard", "undefined-guard", "no-when", "undefined-when", "no-rule-when", "undefined-rule-when"])).toStrictEqual([true, true, true, true, true, true]);
     expect(keysOf().filter(({ optional }) => optional).map(({ path }) => path).toSorted()).toStrictEqual(["Blocked.on", "Field.limits.format", "Field.limits.max", "Field.limits.maxLength", "Field.limits.min"]);
   });
 
   it("SM-004 control: null says that there is no condition", () => {
-    expect(["twin no-guard", "twin undefined-guard", "twin no-when", "twin undefined-when", "twin no-rule-when"].map(compiles)).toStrictEqual([true, true, true, true, true]);
+    expect(["twin no-guard", "twin undefined-guard", "twin no-when", "twin undefined-when", "twin no-rule-when", "twin undefined-rule-when"].map(compiles)).toStrictEqual([true, true, true, true, true, true]);
   });
 
-  it("SM-005 a document of a kind that no module reads yet cannot be made", () => {
-    expect(refused(["unread-job", "bare-job"])).toStrictEqual([true, true]);
+  it("SM-005 a document of a kind that no module reads yet cannot be made, not even with a getter that throws", () => {
+    expect(refused(["unread-job", "late-job"])).toStrictEqual([true, true]);
     expect(compiles("unread-kinds")).toBe(true);
   });
 
   it("SM-005 control: a group of such a kind may be empty, and a kind that is read can be made", () => {
-    expect(["twin unread-job", "twin bare-job", "read-kinds"].map(compiles)).toStrictEqual([true, true, true]);
+    expect(["twin unread-job", "twin late-job", "read-kinds"].map(compiles)).toStrictEqual([true, true, true]);
   });
 
   it("SM-006 no key and no list of these types can be written to", () => {
@@ -143,6 +153,8 @@ describe("what the types refuse", () => {
   it("SM-006 control: they can be read, and every type was looked at", () => {
     expect(["twin written-node", "twin written-list"].map(compiles)).toStrictEqual([true, true]);
     const seen = new Set(keysOf().map(({ path }) => path.split(/[.[{]/u)[0]));
+    const FRAMES = ["AuthFlowDecl", "ConfigDecl", "DesignTokens", "ExclusionDecl", "ExternalDecl", "GuaranteeDecl", "JobDecl", "NotificationDecl", "SurfaceDecl", "TriggerDecl", "Usecase", "UxPrinciples"];
+    expect(FRAMES.filter((name) => !seen.has(name))).toStrictEqual([]);
     expect(TYPES.filter((name) => !seen.has(name))).toStrictEqual(["CompleteSpec", "KindGroup", "ScreenCatalog", "SpecExpr"]);
     expect(keysOf().map(({ path }) => path)).toEqual(expect.arrayContaining(["Aggregate.bindings[]", "Aggregate.bindings.expr", "ProductDecl.roots{}", "ReadResult.groups{}", "Spec.aggregates[]", "TableMigration.of.shape"]));
   });

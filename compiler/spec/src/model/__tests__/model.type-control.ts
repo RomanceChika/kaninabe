@@ -36,6 +36,12 @@ export const lost: Ref<Aggregate> = { target: null, origin };
 // twin null-target
 export const found: Ref<Aggregate> = { target: loan, origin };
 
+// control undefined-target TS2322
+// @ts-expect-error
+export const vague: Ref<Aggregate> = { target: undefined, origin };
+// twin undefined-target
+export const known: Ref<Aggregate> = { target: loan, origin };
+
 // control no-origin TS2741
 // @ts-expect-error
 export const placeless: Ref<Aggregate> = { target: loan };
@@ -72,16 +78,22 @@ export const freeRule: Pick<AccessRule, "id" | "when"> = { id: "borrow" };
 // twin no-rule-when
 export const saidFree: Pick<AccessRule, "id" | "when"> = { id: "borrow", when: null };
 
-// control unread-job TS2322
+// control undefined-rule-when TS2322
 // @ts-expect-error
-export const madeJobs: Spec["jobs"] = { state: "loaded", value: [{ __unread: true, kind: "job", origin }] };
+export const vagueRule: Pick<AccessRule, "when"> = { when: undefined };
+// twin undefined-rule-when
+export const nullRule: Pick<AccessRule, "when"> = { when: null };
+
+// control unread-job TS2741
+// @ts-expect-error
+export const madeJobs: Spec["jobs"] = { state: "loaded", value: [{ kind: "job", origin }] };
 // twin unread-job
 export const noJobs: Spec["jobs"] = { state: "loaded", value: [] };
 
-// control bare-job TS2741
+// control late-job TS2353
 // @ts-expect-error
-export const bareJob: Job = { kind: "job", origin };
-// twin bare-job
+export const lateJob: Job = { get unread(): never { throw new Error("a getter has the type never and gives a value to its object"); }, kind: "job", origin };
+// twin late-job
 export const emptyJobs: readonly Job[] = [];
 
 // control written-node TS2540
@@ -96,8 +108,10 @@ export const grow = (): number => complete.aggregates.push(loan);
 // twin written-list
 export const count = (): number => complete.aggregates.length;
 
-/** `true` for a type that has no value: its mark is `never`. */
-type Unmakeable<T> = T extends { readonly __unread: infer M } ? ([M] extends [never] ? true : false) : false;
+/** The keys of a type whose value is `never`. Of a union only the keys that every member has. */
+type Dead<T> = { [K in keyof T]-?: [T[K]] extends [never] ? K : never }[keyof T];
+/** `true` for a node of the spec that has no value: one of its keys is `never`, and that key is a symbol, which nobody can write without its name. */
+type Unmakeable<T> = [T] extends [{ readonly origin: Origin }] ? ([Dead<T>] extends [never] ? false : [Dead<T>] extends [symbol] ? true : false) : false;
 // unread-kinds
 export const unread: {
   exclusion: Unmakeable<Table["exclusions"][number]>; trigger: Unmakeable<Table["triggers"][number]>; notification: Unmakeable<Item<Spec["notifications"]>>;

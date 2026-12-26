@@ -48,7 +48,8 @@ type Role = Infer<typeof ACCESS_KINDS.role_spec.body>["roles"][number];
 type Access = Infer<typeof ACCESS_KINDS.access_spec.body>;
 type Table = Infer<typeof DATA_KINDS.data_table.body>;
 type Query = Infer<typeof DATA_KINDS.query_spec.body>;
-type Whole<T extends string | undefined> = Readonly<Record<NonNullable<T>, true>>;
+/** `never` for `string`: a set that lost its words has no whole. */
+type Whole<T extends string | undefined> = string extends T ? never : Readonly<Record<NonNullable<T>, true>>;
 const WHOLE = {
   "uses.0": {
     actions: true, queries: true, data_tables: true, notifications: true, jobs: true, config: true, auth: true, guarantees: true, external: true, surface: true, screens: true, usecases: true,

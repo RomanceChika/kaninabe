@@ -156,7 +156,7 @@ A name is a path from the root or a key of the root `package.json` scripts.
 | `typecheck:framework` | Type-checks the runtime and the adapters. | `options` (optional) (repeats): options and arguments handed on to npm | commit, ci, hand |
 | `typecheck:spec-tools` | Type-checks the legacy tools. | `options` (optional) (repeats): options handed on to tsc | ci, hand |
 | `v3:arch` | Runs `arch check` through quiet. |  | commit, ci, hand |
-| `v3:db` | Runs the tests of the v3 tree that need a PostgreSQL server (`*.db.test.ts`) through quiet, on the server that `V3_DB_URL` and `V3_DB_MAJOR` name. | `options` (optional) (repeats): options and arguments handed on to vitest through quiet, which refuses those that its row fixes (the reporters, the output file, the root, the configuration and the mode) | hand |
+| `v3:db` | Runs all the tests of the v3 tree that need a PostgreSQL server (`*.db.test.ts`) through quiet, which hands no extra argument on, on the server that `V3_DB_URL` and `V3_DB_MAJOR` name. |  | hand |
 | `v3:lint` | Runs the failing lint of the v3 tree (the rows of `tools/lint-limits.table.ts` whose effect is `fail`, and the SQL rules of `tools/lint`) through quiet, which hands no extra argument on. |  | ci, hand |
 | `v3:test` | Runs the tests of the v3 tree with coverage through quiet. | `options` (optional) (repeats): options and arguments handed on to vitest through quiet, which refuses those that its row fixes (the reporters, the output file, the root and the configuration) | ci, hand |
 | `v3:typecheck` | Type-checks the v3 tree through quiet. | `options` (optional) (repeats): options and arguments handed on to tsc through quiet | commit, ci, hand |

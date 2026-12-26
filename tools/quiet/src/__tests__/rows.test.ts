@@ -39,15 +39,14 @@ describe("the rows of the table (brief ST-27, 4.2)", () => {
     expect(row?.sideFile).toBe(e.sideFile);
   });
 
-  it("fixes seven options for v3:test, those and the mode for v3:db, and none for the other rows", () => {
+  it("fixes seven options for v3:test and none for the other rows", () => {
     const fixed = (name: string): readonly string[] => rows.find((r: { name: string }) => r.name === name)?.fixed ?? [];
     expect([...fixed("v3:test")].sort()).toEqual(["--config", "--output-file", "--outputFile", "--reporter", "--root", "-c", "-r"]);
-    expect([...fixed("v3:db")].sort()).toEqual([...fixed("v3:test"), "--mode"].sort());
-    for (const e of expected.filter((x: Expected) => !["v3:test", "v3:db"].includes(x.name))) expect(fixed(e.name)).toEqual([]);
+    for (const e of expected.filter((x: Expected) => x.name !== "v3:test")) expect(fixed(e.name)).toEqual([]);
   });
 
-  it("takes no extra argument for v3:lint, and hands them on for the other rows", () => {
-    expect(rows.filter((r: { extra?: "none" }) => r.extra === "none").map((r: { name: string }) => r.name)).toEqual(["v3:lint"]);
+  it("takes no extra argument for v3:db (a name filter could run no test and pass) and v3:lint, and hands them on for the other rows", () => {
+    expect(rows.filter((r: { extra?: "none" }) => r.extra === "none").map((r: { name: string }) => r.name)).toEqual(["v3:db", "v3:lint"]);
   });
 });
 

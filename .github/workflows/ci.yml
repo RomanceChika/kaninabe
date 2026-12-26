@@ -491,6 +491,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+      # An open connection, or one in TIME_WAIT, holds its local port: reserve the ports of the local Supabase (supabase/config.toml)
+      # before the installs make many outgoing connections, so that `supabase start` can open them.
+      # A write replaces the whole list, so the ranges the runner already reserves are kept.
+      - name: Reserve the ports of the local Supabase
+        run: |
+          kept=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${kept:+$kept,}54320-54329"
       - run: npm ci
       - run: npm --prefix legacy/spec-tools ci
       # The same version as framework/runtime/testing/local/supabase-cli-version.mts (the tools run the `supabase` on PATH, never `npx supabase`).

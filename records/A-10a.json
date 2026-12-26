@@ -22,6 +22,7 @@
   {"scope": "intent", "role": "reviewer-b", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "49ac6f251ef00f72a72969cd16981bad8389fc3f", "answer": "https://github.com/RomanceChika/kaninabe/pull/464#issuecomment-8099675463"},
   {"scope": "full", "role": "reviewer-b", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "49ac6f251ef00f72a72969cd16981bad8389fc3f", "answer": "https://github.com/RomanceChika/kaninabe/pull/464#issuecomment-8099678548", "config": ["arch/v3/interfaces.md"]},
   {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 3}, "commit": "e2dd57009f1617b8db966af62b032629dcbd5654"},
-  {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "3c3f554ff20df5edc8119de0c1a7f3098155b81c"}
+  {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "3c3f554ff20df5edc8119de0c1a7f3098155b81c"},
+  {"scope": "basis", "role": "reviewer-a", "verdict": "clear", "commit": "8570c1395f0e4f80154088e906cf0cb4d0b63f2f"}
  ]
 }

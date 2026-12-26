@@ -711,7 +711,7 @@ const otherKindCases: readonly Case[] = [
     expected: [],
     silentFor: ["kind-not-built"],
   },
-  ...(["sample", "docs", "legacy-removal"] as const).map(
+  ...(["docs", "legacy-removal"] as const).map(
     (kind): Case => ({
       name: `kind ${kind}: red, its scope rule is not built yet`,
       given: input({ kind, paths: ["docs/rules/x.md"] }),
@@ -951,7 +951,7 @@ describe("a PR of every kind that fixes a design file the scope of its kind allo
     ["gate-hotfix", { kind: "gate-hotfix" }, refused("not-gate-path")],
     ["frozen-security-fix", { kind: "frozen-security-fix" }, [...refused("fix-scope"), "security-fix-test (pr)"]],
     ["wiring", { kind: "wiring" }, refused("wiring-path")],
-    ["sample", { kind: "sample" }, ["kind-not-built (pr)"]],
+    ["sample", { kind: "sample", place: "labs" }, refused("outside-scope")],
     ["docs", { kind: "docs" }, ["kind-not-built (pr)"]],
     ["legacy-removal", { kind: "legacy-removal" }, ["kind-not-built (pr)"]],
   ];
@@ -1056,7 +1056,7 @@ describe("a module or contract PR carries the brief of its own unit and a new kn
     ["wiring", { kind: "wiring" }, ["wiring-path docs/known-gaps/some-gap.md"]],
     ["frozen-security-fix", { kind: "frozen-security-fix" }, ["fix-scope docs/known-gaps/some-gap.md", "security-fix-test (pr)"]],
     ["carry", { kind: "carry" }, []],
-    ["sample", { kind: "sample" }, ["kind-not-built (pr)"]],
+    ["sample", { kind: "sample", place: "labs" }, ["stopper-path docs/known-gaps/some-gap.md"]],
     ["docs", { kind: "docs" }, ["kind-not-built (pr)"]],
     ["legacy-removal", { kind: "legacy-removal" }, ["kind-not-built (pr)"]],
   ] as const)("a %s PR gets the answer it had before", (_name, given, expected) => {

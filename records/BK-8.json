@@ -71,6 +71,16 @@
     "process": 1
    },
    "commit": "66cab54789cad16d9eae441c7354cddc76f2adbb"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "5f38ba3206da03850e8ee6a32455d1361e0c2669",
+   "config": [
+    "arch/v3/interfaces.md",
+    "architecture.json"
+   ]
   }
  ]
 }

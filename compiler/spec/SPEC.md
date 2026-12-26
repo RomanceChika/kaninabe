@@ -84,7 +84,7 @@ The schema:
 
 ## The layer units (`@kaninabe/spec/product`, `domain`, `access`, `data`, `ops`, `ui`)
 
-The schema of each kind that has one, as one const for each layer. A kind takes the keys that the unit `model` reads in this version, and no other: a key that says something and changes nothing would mislead the one who wrote it. The unit of work that reads a key adds it. What a key is for stands in its schema file, and what an omission means comes from section 5 of the interface book.
+The schema of each kind that has one, as one const for each layer. A kind takes the keys that the unit `model` reads in this version, and no other: a key that says something and changes nothing would mislead the one who wrote it. The unit of work that reads a key adds it. What a key is for stands in its schema file, and what an omission means comes from section 5 of the interface book. The findings below are about a front matter that the reading above takes: one that it refuses gives the `SYN1` of that reading (SY-034), whatever its keys are.
 
 - SY-058: the entry of a layer unit exports one const and nothing else: `PRODUCT_KINDS` (`product_roots`), `DOMAIN_KINDS` (`entity_spec`, `state_spec`, `action_spec`), `ACCESS_KINDS` (`role_spec`, `access_spec`), `DATA_KINDS` (`data_table`, `query_spec`), `OPS_KINDS` and `UI_KINDS` (empty). The value at a key is the kind of that id, and stands in the layer that `module-tree.json` gives it.
 - SY-059: `standard` of a kind is a file of this repository that speaks of the kind.

@@ -69,6 +69,13 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "ab428e98f5b3d7ecdb9ff518db5f3c916a16f944f91bc9980d577b00f8fbd88e",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/420#issuecomment-8085607981"
   }
  ]
 }

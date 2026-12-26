@@ -38,5 +38,5 @@ function bodyProblem(id: KindId, body: Schema<unknown>): string | null {
 export function defineKind<const K extends KindId, B extends Schema<unknown>>(def: { readonly id: K; readonly docType: string; readonly standard: string; readonly body: B }): KindSchema<K> & { readonly body: B } {
   const problem = def.docType === def.id ? bodyProblem(def.id, def.body) : "`docType` must be the id, which `sniffKind` gives.";
   if (problem !== null) throw new Error(`${def.id}: ${problem}`);
-  return def;
+  return Object.freeze(def);
 }

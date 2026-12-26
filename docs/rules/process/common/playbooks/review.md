@@ -19,7 +19,7 @@ read_first:
 steps:
   - id: security-coverage
     by: "implementer"
-    do: "きつめの PR(docs/rules/process/common/standards/security-viewpoints.md の「ルール」が定める PR)だけで行う。ほかの PR と product の PR では、この段を飛ばす。実装がそろったあと、reviewer-a の最初の `full` の round の前に、security の test の網羅を、同じ standard の「test の網羅の確かめ方」のとおりに確かめる。場合を挙げるのは、実装を書いた session とは別の session に頼み、渡すのは差分、brief(か plan)、該当する仕様と規約、その standard で、実装者の結論は渡さない(書いた者が思い付かなかった場合を見つけるため)。足りない test は implementer が足し、実装の commit のあとに足すときは、docs/rules/process/common/development-flow.md の「framework: review の記録の file」の「順番(関門が見るもの)。」の、あとから基準を直すときの順で積む。この段のあとに差分を直したら、直しで新しく起こりうる場合を挙げ足し、直しに関わる場合をやり直して、結果を書き直す。"
+    do: "きつめの PR(docs/rules/process/common/standards/security-viewpoints.md の「ルール」が定める PR)だけで行う。ほかの PR と product の PR では、この段を飛ばす。実装がそろったあと、reviewer-a の最初の `full` の round の前に、security の test の網羅を、同じ standard の「test の網羅の確かめ方」のとおりに確かめる。場合を挙げるのは、実装を書いた session とは別の session に頼み、渡すのは差分、brief(か plan)、該当する仕様と規約、その standard で、実装者の結論は渡さない(書いた者が思い付かなかった場合を見つけるため)。足りない test は implementer が足し、実装の commit のあとに足すときは、docs/rules/process/common/development-flow.md の「framework: review の記録の file」の「順番(関門が見るもの)。」の、あとから基準を直すときの順で積む。この段のあとに差分を直したら、直しで新しく起こりうる場合を挙げ足し、直しに関わる場合をやり直して、結果を書き直す。PR を作る前は、下の節は本文の下書きに在ればよい。"
     done_when:
       - command: "node tools/gate/src/cli.ts judge <request.json>"
         expect: "security-path: で始まる行が 1 つ以上出れば、きつめの PR である。1 つも出なければきつめでなく、下の節は要らない(could not run で止まったときは、どちらとも決めない)。回し方は development-flow.md の「手元で確かめる。」のとおり"

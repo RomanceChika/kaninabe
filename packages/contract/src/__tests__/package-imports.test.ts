@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { FRAMEWORK_DETAIL_WORDS, REFUSALS } from "@kaninabe/contract/plan";
+import { FRAMEWORK_DETAIL_WORDS, MISCONFIGURED_CODE, REFUSALS } from "@kaninabe/contract/plan";
 
 // D-01a, arch/v3/interfaces.md section 4: the package has no dependency, and its non-test source has no import statement but one kind:
 // the relative `import type` by which `src/test-data/index.ts` names types of `./plan`.
@@ -142,7 +142,7 @@ const written = (file: string, text: string): string[] => {
 };
 
 describe("CT-103 one place for each word of the vocabulary", () => {
-  const words = [...Object.values(REFUSALS).flatMap((row) => [row.code, row.prefix]), ...Object.keys(FRAMEWORK_DETAIL_WORDS)];
+  const words = [...Object.values(REFUSALS).flatMap((row) => [row.code, row.prefix]), ...Object.keys(FRAMEWORK_DETAIL_WORDS), MISCONFIGURED_CODE];
   const times = (texts: string[], word: string): number => texts.filter((text) => text.includes(word)).length;
 
   it("CT-103 writes each code, prefix and framework word once", () => {

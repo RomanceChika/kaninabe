@@ -56,6 +56,44 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "brief": "f41bd3fcd5f711cab11f1095371c2c66453805ffc97b6f7d9a2b71a49bb5d4e6"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "commit": "ebdc3c1629f6f699066051509fab170c4fc7d106"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "622ceb52d95a40d8d0106f380de9df3f5ae20ad1",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "failure-path": 1
+   },
+   "commit": "5437114a4b9c8ecd2f364bc6d7f4d2e47e20650e"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "17af6d734bd330dcc98b791f38d0de23d6b9af13",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/playbooks/review.md"
+   ]
   }
  ]
 }

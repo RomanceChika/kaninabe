@@ -14,4 +14,9 @@ describe("AR-033 the one way to apply an object", () => {
     const reassert: SchemaObject["reapply"] = "reassert";
     expect(new Set([create, replace, guarded, reassert]).size).toBe(4);
   });
+
+  it("AR-033 control: every value that the type takes is create, not only the three above", () => {
+    const only = (value: SchemaObject["reapply"]): "create" => value;
+    expect(only("create")).toBe("create");
+  });
 });

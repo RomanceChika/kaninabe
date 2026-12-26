@@ -98,16 +98,16 @@ The schema:
 
 ## model (`@kaninabe/spec/model`)
 
-The types of a specification that was read, and its names. Reading a product into them comes with a later unit. The table-name rule comes from `legacy/spec-tools/lib/model/table-name.ts`; the rest from section 7 of the interface book.
+The types of a specification that was read, and its names. Reading a product into them comes with a later unit. The table-name rule comes from `legacy/spec-tools/lib/model/table-name.ts`; the rest from section 7 of the interface book. What a type refuses, it refuses in code that is compiled with the options of `tsconfig.base.json` and that has no `any`, no type assertion and no type predicate.
 
-- SM-001: the entry exports the 45 types that section 7 of the book declares, and the functions `aggregateOf`, `tableNameOf` and `subjectOf`. A kind of document that no module reads yet has no name here.
+- SM-001: the entry exports the 45 types that section 7 of the book declares, and the functions `aggregateOf`, `tableNameOf` and `subjectOf`. The 12 kinds of SM-005 have no name here.
 - SM-002: `CompleteSpec` is a `Spec` in which no group can be `blocked`. A `Spec` is not taken where a `CompleteSpec` is asked for; the other way round it is.
 - SM-003: every `Ref` in these types is a `Ref` of an `Aggregate`, an `Event`, a `Field`, a `Query` or a `Role`. Such a `Ref` has a target, never `null` or `undefined`, and the origin of the place that names it. `Ref<T>` itself says no more of its target than `T` does: with a `T` that allows `null`, `null` is a target.
 - SM-004: a key of these types cannot be left out, but for `Blocked.on` and the four `Field.limits`. So the `guard` of an `Event` and the `when` of a `ReadRule` or an `AccessRule` are always written: `null` says that the document says "no condition".
-- SM-005: the types of the 12 kinds of declaration that no module reads yet (exclusion, trigger, notification, job, config, auth, guarantee, external, surface, usecase, ux principles, design tokens) have no value: a list of them can only be empty, and one of them cannot be made without a type assertion, a type predicate or an `any`. Each has the origin of every other node.
+- SM-005: the types of the 12 kinds of declaration that no module reads yet (exclusion, trigger, notification, job, config, auth, guarantee, external, surface, usecase, ux principles, design tokens) have a key that nobody outside can write: an object that is written out is refused as one of them, alone or in a list that is written out, and an empty list is taken. Each has an `origin`.
 - SM-006: every key and every list of these types is `readonly`.
 - SM-007: `aggregateOf` gives the aggregate of the specification whose own `name` is the name that is asked for, whatever its entity is called and whichever groups are blocked.
-- SM-008: `aggregateOf` throws for a name that no aggregate has, and the message holds the name.
+- SM-008: `aggregateOf` throws for a name that no aggregate has, and the message holds the name as a JSON text.
 - SM-009: `tableNameOf` gives the table that the entity names, as it is written.
 - SM-010: without such a name, `tableNameOf` gives the plural of the entity: `es` behind `s`, `x`, `z`, `ch` and `sh`, `ies` for a `y` behind any other sign than `a`, `e`, `i`, `o` and `u`, and `s` otherwise.
 - SM-011: `subjectOf` gives the kind and the id that it is given.
@@ -116,5 +116,5 @@ Not promised by `model`:
 
 - That a name is spelled as a name, or is short enough for a database: the reading of a product checks it.
 - That two aggregates have different names, or two entities different tables, and which aggregate `aggregateOf` gives when two have the name.
-- That a `CompleteSpec` was made by reading a product: the types refuse one that is blocked, not one that is made by hand.
+- That a `CompleteSpec` was made by reading a product: the types refuse one that is blocked, not one that is made by hand. TypeScript also has ways to a list of a kind of SM-005 that is not empty, such as `new Array(1)` or a list that is written to under a wider type.
 - That a `Field` of a text without `maxLength` was declared without a bound on purpose: the reading of a product checks it.

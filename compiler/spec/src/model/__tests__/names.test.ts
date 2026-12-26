@@ -7,7 +7,7 @@ import { aggregate, book, loan, member, origin, specOf } from "./library.ts";
 
 const library: Spec = specOf([loan, book, member]);
 const blocked = { state: "blocked", reason: "invalid" } as const;
-const FAR = ["", "Loan", "loan ", " loan", "loan-item", "loan_item", "loans", "loa", "constructor", "__proto__"];
+const FAR = ["", "Loan", "loan ", " loan", "loan-item", "loan_item", "loans", "loa", "constructor", "__proto__", "a\"b", "a\\b", "a\nb"];
 
 describe("aggregateOf", () => {
   it("SM-007 gives the aggregate itself, wherever it stands in the list", () => {

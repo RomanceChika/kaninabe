@@ -137,6 +137,8 @@ describe("parseWith: the findings", () => {
     expect([found(always, "a: x"), found(sometimes, "a: x\nc: x"), found(always, "a:")]).toEqual([["SYN6 b"], ["SYN6 b"], ["SYN5 a", "SYN6 b"]]);
     expect(found(s.object({ d: s.list(s.map(always)) }), "d: [ { e: { a: x } } ]")).toEqual(["SYN6 d[0].e.b"]);
     const flag = s.object({ on: s.bool("on or off"), a: s.opt(s.text("a"), "neutral") }, [{ kind: "requires", key: "on", needs: "a", when: { key: "on", equals: "true" } }]);
+    const count = s.object({ c: s.int("a number"), a: s.opt(s.text("a"), "neutral") }, [{ kind: "requires", key: "c", needs: "a", when: { key: "c", equals: "1" } }]);
+    expect([found(count, "c: 1"), found(count, "c: 1.0"), found(count, "c: 2")]).toEqual([["SYN6 a"], ["SYN6 a"], []]);
     expect([found(flag, "on: true"), found(flag, "on: false")]).toEqual([["SYN6 a"], []]);
   });
   it("SY-041 control: takes both, neither, and the other value of the condition", () => {

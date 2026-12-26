@@ -10,6 +10,7 @@ const isDense = (value: readonly unknown[]): boolean => {
 };
 
 const printArray = (value: readonly unknown[], holders: readonly object[]): string => {
+  if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error("canonical JSON: an array of a class");
   if (!isDense(value)) throw new Error("canonical JSON: an array with a hole or a key that is not an index");
   return `[${value.map((item) => print(item, holders)).join(",")}]`;
 };

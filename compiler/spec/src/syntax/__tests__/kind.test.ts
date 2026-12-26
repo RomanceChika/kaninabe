@@ -1,4 +1,4 @@
-import { sniffKind, type KindId } from "@kaninabe/spec/syntax";
+import { parseWith, s, sniffKind, type KindId } from "@kaninabe/spec/syntax";
 import { describe, expect, it } from "vitest";
 
 const FILE = "docs/specs/loan.md";
@@ -22,6 +22,13 @@ const REFUSED: readonly (readonly [text: string, check: string, place: string])[
   [doc("a: 1\na: 2"), "SYN1", "Line 3:"],
   [doc("a: 1\nb: yes"), "SYN1", "Line 3:"],
   [doc("a: 1\nb: !x c"), "SYN1", "Line 3:"],
+  [`---\n${"#".repeat(1_048_577)}\n---\n`, "SYN1", "-"],
+  [doc("- a"), "SYN1", "-"],
+  [doc("a: 1\nb: c\n  d"), "SYN1", "Line 3:"],
+  [doc(`a: [ x, ${"[".repeat(63)}b${"]".repeat(63)} ]`), "SYN1", `a[1]${"[0]".repeat(62)}`],
+  [doc("constructor: 1"), "SYN1", ""],
+  [doc("a: { b: [ { __proto__: 1 } ] }"), "SYN1", "a.b[0]"],
+  [doc('"x\\u202Ey": 1'), "SYN1", ""],
   [doc("a:\n  # b\n\n  !x c"), "SYN1", "Line 5:"],
   [doc("a: 1\n..."), "SYN1", "Line 3:"],
   [doc("a: 1\n5: b"), "SYN1", "Line 3:"],
@@ -97,7 +104,8 @@ describe("a refusal", () => {
   it("SY-025 says where: the line of the file, or the pointer of the value", () => {
     for (const [text, , place] of REFUSED) {
       const [finding] = sniffKind(text, FILE).findings;
-      if (place.startsWith("Line")) expect([finding?.message.startsWith(place), finding?.at.pointer]).toEqual([true, undefined]);
+      if (place === "-") expect([finding?.message.startsWith("Line"), finding?.at.pointer]).toEqual([false, undefined]);
+      else if (place.startsWith("Line")) expect([finding?.message.startsWith(place), finding?.at.pointer]).toEqual([true, undefined]);
       else expect(finding?.at.pointer).toBe(place);
     }
   });
@@ -118,7 +126,7 @@ describe("a refusal", () => {
 
   it("SY-027 comes back for every text: nothing is thrown", () => {
     const texts = ["", "\uFEFF", "---", "---\u0000", doc("\uD800: \uDFFF"), doc(`a: ${"[".repeat(100_000)}`), doc("? [a, b]\n: c"), doc("&m { a: *m }"), `---${"x".repeat(2_000_000)}`, doc("%TAG ! x\n--- a"), doc("a: |9\n b")];
-    for (const text of texts) expect(typeof sniffKind(text, FILE).ok).toBe("boolean");
+    for (const text of texts) expect([typeof sniffKind(text, FILE).ok, typeof parseWith(s.object({ a: s.map(s.text("a text")) }), text, FILE).ok]).toEqual(["boolean", "boolean"]);
   });
   it("SY-027 control: closing a bracket changes the result, not whether one comes back", () => {
     expect([sniffKind(doc("doc_type: role_spec\na: [["), FILE).ok, sniffKind(doc("doc_type: role_spec\na: [[]]"), FILE).ok]).toEqual([false, true]);

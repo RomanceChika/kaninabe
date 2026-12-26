@@ -22,7 +22,7 @@ What a readable front matter is:
 - SY-010: a YAML tag, however it is written, an anchor, an alias and a merge key (`<<`) give `SYN1`.
 - SY-011: a line that begins with `%`, `---` or `...` gives `SYN1`: the YAML reader takes it for a sign to itself.
 - SY-012: a front matter whose content is a list, or one value, gives `SYN1`.
-- SY-013: a text without quotes that YAML 1.1 or YAML 1.2 reads as a truth value, a number, a date, a time or nothing gives `SYN1`, unless it is `true`, `false`, nothing at all, or a number of plain digits (an optional `-`, no zero in front, an optional fraction, not `-0`, held exactly by a double). The same text in quotes is a text. As a key, `on` is read as a text.
+- SY-013: a text without quotes that YAML 1.1 or YAML 1.2 reads as a truth value, a number, a date, a time or nothing gives `SYN1`, unless it is `true`, `false`, nothing at all, or a number of plain digits: an optional `-`, no zero in front, an optional fraction, not `-0`, and a number that JavaScript does not round (a whole number lies within 9007199254740991 on either side of 0, and a fraction is printed back as the same number: `0.1` is one). The same text in quotes is a text. As a key, `on` is read as a text.
 - SY-014: a key `__proto__`, `constructor`, `prototype` or `null`, at any depth, gives `SYN1`.
 - SY-029: a `#` that begins a comment behind anything else on its line gives `SYN1`. A line that holds only a comment is accepted.
 - SY-054: a text without quotes that goes on on the next line gives `SYN1`. A text in quotes and a block text may go on when the lines join into one: a line break that stays in the value is a forbidden character of SY-015.
@@ -50,9 +50,9 @@ The kind (`sniffKind`):
 A refusal with `SYN1` or `SYN2`:
 
 - SY-024: it is `ok: false` with exactly one finding, of severity `error`, whose `at.file` and subject are the `file` argument.
-- SY-025: the finding says where. `SYN2` has `at.pointer` `doc_type`. `SYN1` has the pointer of the value that the character gate stops (for a key, of the mapping that holds it; none for the mapping at the top) or that is too deep, and else its `message` begins with `Line `, the number of the line in the file and a colon. A front matter that is too large, that holds a list or one value, or that the YAML reader gives up without a line has neither.
+- SY-025: the finding says where. `SYN2` has `at.pointer` `doc_type`. `SYN1` has the pointer of the value that the character gate stops or that is too deep, and for a key of SY-014 or of the character gate the pointer of the mapping that holds it (`""` is the mapping at the top); else its `message` begins with `Line `, the number of the line in the file and a colon. A front matter that is too large, that holds a list or one value, or that the YAML reader gives up without a line has neither.
 - SY-026: no text of a finding (`message`, `fix`, `at.pointer`) holds a forbidden character.
-- SY-027: when `file` is not empty, `sniffKind` does not throw, whatever the text is.
+- SY-027: when `file` is not empty, `sniffKind` and `parseWith` do not throw, whatever the text is.
 
 The keys and values against a schema (`parseWith`):
 
@@ -64,20 +64,20 @@ The keys and values against a schema (`parseWith`):
 - SY-038: a value of another form than the schema says gives `SYN5`. A text, a name and an expression are a text that is not only white space; an integer is held exactly and lies in its range; `s.oneOf` takes its own texts, letter for letter.
 - SY-039: a key that is written with nothing behind it gives `SYN5`, with `s.opt` too: it is not left out.
 - SY-040: a condition is an expression or `true` without quotes, which is "no condition" and stays `true` in the value. `false`, and a text that is only `true` or `false`, give `SYN5`.
-- SY-041: `requires` gives `SYN6` when the key is there and the one it needs is not; with `when`, only while that key has that value.
+- SY-041: `requires` gives `SYN6` when the key is there and the one it needs is not; with `when`, only while that key has that value, as it is written: `"true"` stands for the truth value too. For SY-041 to SY-043, a key is there when it is written, with nothing behind it too.
 - SY-042: `excludes` gives `SYN6` when both keys are there.
 - SY-043: `one_of` gives `SYN6` unless exactly one of its keys is there.
 - SY-044: a key with `s.unsupported` that is there gives `SYN7`, whatever it holds.
-- SY-045: every problem of `SYN3` to `SYN7` is reported, each with the pointer of the key, and there is no value when there is one. A finding of `one_of` has the pointer of the mapping.
+- SY-045: every problem of `SYN3` to `SYN7` is reported, each with the pointer of the key, and there is no value when there is one. A finding of `one_of` has the pointer of the mapping, `""` at the top. The order of the findings is not promised.
 - SY-046: `at` gives the pointer that a finding about that child has.
 
 The schema:
 
-- SY-047: `keysOfSchema` gives every key path in declaration order, a key before the keys inside it. A path has no index and no key of an `s.map`: `events.guard`. `omitted` is there exactly for a key with `s.opt`.
+- SY-047: `keysOfSchema` gives every key path in declaration order, a key before the keys inside it. A path has no index and no key of an `s.map`: `events.guard`. `omitted` is there exactly for a key with `s.opt`. `type` is the name of the function of `s` that made the schema, `doc` the text it was given (empty when none), and `expr` the position of an expression or a condition, also of one inside lists and mappings.
 - SY-048: `defineKind` returns the object that it is given. It throws for a `docType` that is not the `id`, for a body that is no `s.object`, and for one with the key `doc_type` at the top.
 - SY-049: `defineKind` throws when one of these keys may be left out: `events.guard`, `events.by`, `machines.events.guard` and `machines.events.by` of a `state_spec`; `reads.by`, `reads.scope`, `reads.when`, `creates.by`, `creates.when`, `writes.by`, `writes.fields`, `writes.when`, `deletes.by` and `deletes.when` of an `access_spec`; `gate.requires_auth` and `gate.roles` of a `screen_spec`.
 - SY-050: `defineKind` throws when one of these keys is declared `neutral`: `reads` of an `access_spec`, `fields.max_length` and `fields.session` of an `entity_spec`, `paging` of a `query_spec`.
-- SY-051: `defineKind` throws when the schema has the place of a key of SY-049 or SY-050 but not the key, or has the key as not supported. The place is the mapping that holds the key; for `reads` and `paging` it is the front matter itself, which is always there.
+- SY-051: `defineKind` throws when the schema has the place of a key of SY-049 or SY-050 but not the key, or has the key as not supported. The place is the key in front of it (`events` of `events.guard`), whatever the schema says it holds; for `reads` and `paging` it is the front matter itself, which is always there.
 - SY-052: `defineKind` throws when the place of a key of SY-049 or SY-050, or a place around it, is declared `neutral`.
 - SY-053: a function of `s` and `keysOfSchema` throw for a schema that `s` did not make, and `s.object` throws for a key `$at` and for a key that holds a `.`.
 

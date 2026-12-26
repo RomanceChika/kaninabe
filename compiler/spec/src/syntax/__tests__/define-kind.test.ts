@@ -31,9 +31,9 @@ function mappingOf(paths: readonly string[], prefix: string, howOf: (path: strin
   });
   return s.object(Object.assign({ other: text }, ...fields));
 }
-/** A schema of the kind that has every listed key as required, but for `path`, which is declared as `how` says. */
-const bodyOf = (id: KindId, path: string, how: How): Schema<unknown> =>
-  mappingOf([path, ...ALL.flatMap(([kind, listed]) => (kind === id ? [listed] : []))], "", (one) => (one === path ? how : "required"));
+/** A schema of the kind that has every listed key as required, but for `path`, which is declared as `how` says, and the places around it as `around` says. */
+const bodyOf = (id: KindId, path: string, how: How, around: How = "required"): Schema<unknown> =>
+  mappingOf([path, ...ALL.flatMap(([kind, listed]) => (kind === id ? [listed] : []))], "", (one) => (one === path ? how : path.startsWith(`${one}.`) ? around : "required"));
 /** The first name in the error that `defineKind` throws, or "taken". */
 function answer(id: KindId, body: Schema<unknown>): string {
   try {
@@ -45,8 +45,8 @@ function answer(id: KindId, body: Schema<unknown>): string {
 }
 type Row = (typeof ALL)[number];
 /** The rows that are not refused by name when `path` (or its place) is declared so. */
-const notRefused = (rows: readonly Row[], how: How): readonly Row[] => rows.filter(([id, path]) => answer(id, bodyOf(id, path, how)) !== path);
-const notTaken = (rows: readonly Row[], how: How): readonly Row[] => rows.filter(([id, path]) => answer(id, bodyOf(id, path, how)) !== "taken");
+const notRefused = (rows: readonly Row[], how: How): readonly Row[] => rows.filter(([id, path]) => answer(id, bodyOf(id, path, how)) !== path || answer(id, bodyOf(id, path, how, "strict")) !== path);
+const notTaken = (rows: readonly Row[], how: How): readonly Row[] => rows.filter(([id, path]) => answer(id, bodyOf(id, path, how)) !== "taken" || answer(id, bodyOf(id, path, how, "strict")) !== "taken");
 /** The places of the listed keys: `events` of `events.guard`. */
 const PLACES: readonly Row[] = [["state_spec", "events"], ["state_spec", "machines"], ["state_spec", "machines.events"], ["access_spec", "reads"], ["access_spec", "creates"], ["access_spec", "writes"], ["access_spec", "deletes"], ["screen_spec", "gate"], ["entity_spec", "fields"]];
 
@@ -81,7 +81,7 @@ describe("defineKind", () => {
     expect(defineKind(kind)).toBe(kind);
   });
   it("SY-048 control: throws for a body that is no `s.object`, that has doc_type, or a docType that is not the id", () => {
-    expect([text, s.map(s.object({ id: text })), s.object({ doc_type: text })].filter((body) => answer("role_spec", body) === "taken")).toEqual([]);
+    expect([text, s.map(s.object({ id: text })), s.object({ doc_type: text }), s.object({ doc_type: s.opt(text, "neutral") }), s.object({ doc_type: LATER })].filter((body) => answer("role_spec", body) === "taken")).toEqual([]);
     expect(answer("role_spec", s.object({ a: s.object({ doc_type: text }) }))).toBe("taken");
     expect(() => defineKind({ id: "role_spec", docType: "state_spec", standard: "docs/standard.md", body: s.object({ id: text }) })).toThrow();
   });
@@ -116,7 +116,7 @@ describe("defineKind", () => {
   });
 
   it("SY-053 throws for a schema that `s` did not make, and for a key `$at` or with a dot", () => {
-    for (const make of [() => s.list({}), () => keysOfSchema({}), () => s.object({ a: {} }), () => s.object({ $at: text }), () => s.object({ "events.guard": text })]) expect(make).toThrow();
+    for (const make of [() => s.list({}), () => s.map({}), () => s.opt({}, "strict"), () => keysOfSchema({}), () => s.object({ a: {} }), () => s.object({ $at: text }), () => s.object({ "events.guard": text })]) expect(make).toThrow();
   });
   it("SY-053 control: takes the ones that it made", () => {
     expect(keysOfSchema(s.object({ at: s.list(text) }))).toHaveLength(1);

@@ -18,7 +18,7 @@ const TWO_WAYS = [
   ...["y", "n", "yes", "no", "on", "off", "null"].flatMap((word) => [word, word.toUpperCase(), `${word.charAt(0).toUpperCase()}${word.slice(1)}`]),
   "True", "TRUE", "False", "FALSE", "~", "=", "<<",
   "010", "00", "0o10", "0x1F", "-0x1f", "0b11", "1e3", "1E-3", "1.5e3", "1_000", "+5", ".5", "-.5", "5.", "-0", "-0.0", "01.5", ".inf", "-.INF", ".nan", ".NaN", "12:30", "12:30:45", "190:20:30.15",
-  "2027-01-01", "2027-1-1", "2027-01-01T10:00:00Z", "2027-01-01 10:00:00", "2027-01-01\t10:00:00", "9007199254740993", "0.1234567890123456789",
+  "2027-01-01", "2027-1-1", "2027-01-01T10:00:00Z", "2027-01-01 10:00:00", "2027-01-01\t10:00:00", "9007199254740992", "9007199254740993", "100000000000000000000", "-9007199254740992", "-12:30", "+0x1F", "2027-01-01t10:00:00Z", "2027-01-01T1:00:00.5 +09:00", "0.1234567890123456789",
 ];
 const INDIRECT = [
   "a: !custom x", "a: !!js/function 'x'", "a: !!timestamp 2020-01-01", "a: !!binary aGk=", "a: !!set { x: null }", "a:\n  - b: !custom {}", "a: !!str 5", 'a: !!int "5"', "a: ! 5",
@@ -98,7 +98,7 @@ describe("what a readable front matter is", () => {
   });
   it("SY-013 control: the same text in quotes, the one form of each value, and the key `on` are taken", () => {
     expect(refused(TWO_WAYS.flatMap((text) => (text === "null" ? [`a: "${text}"`] : [`a: "${text}"`, `? "${text}"\n: 1`])))).toEqual([]);
-    expect(refused(["true", "false", "0", "5", "-5", "10", "1.0", "0.5", "-0.5", "9007199254740991", "", "yes please", "nope", "v1", "1.2.3", "2027", "a:b"].map((text) => `a: ${text}`))).toEqual([]);
+    expect(refused(["true", "false", "0", "5", "-5", "10", "1.0", "0.5", "-0.5", "0.1", "3.14", "-9007199254740991", "2027-01-01 report", "2027-01-01-x", "9007199254740991", "", "yes please", "nope", "v1", "1.2.3", "2027", "a:b"].map((text) => `a: ${text}`))).toEqual([]);
     expect(refused(["a: { on: [b] }", "on: b", "? on\n: b", "? on", "a: { on }", "a: { b }", "? on\n# c\n:\n  - b"])).toEqual([]);
   });
 

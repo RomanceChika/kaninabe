@@ -96,7 +96,7 @@
 {"id":"ST-12b","release":"3.0","stage":1,"kind":"stopper","place":"tools/book","code":300,"tests":340,"carried":0,"docs":0,"deps":["ST-12","ST-141"],"sizeClass":"normal"},
 {"id":"B-01","release":"3.0","stage":1,"kind":"contract","place":"pipeline","code":220,"tests":200,"carried":0,"docs":0,"deps":["A-01"],"sizeClass":"normal","host":"E-02"},
 {"id":"D-01a","release":"3.0","stage":1,"kind":"contract","place":"contract","code":550,"tests":370,"carried":0,"docs":0,"deps":["ST-132","ST-12","ST-12b","ST-141","ST-142","ST-135","BK-4","ST-156","ST-157","ST-158","ST-159"],"sizeClass":"normal"},
-{"id":"D-03a","release":"3.0","stage":1,"kind":"contract","place":"contract","code":220,"tests":80,"carried":0,"docs":0,"deps":["D-01a"],"sizeClass":"normal","host":"C-22"},
+{"id":"D-03a","release":"3.0","stage":1,"kind":"contract","place":"contract","code":220,"tests":80,"carried":0,"docs":0,"deps":["D-01a","ST-12c"],"sizeClass":"normal","host":"C-22"},
 {"id":"A-08c","release":"3.0","stage":1,"kind":"contract","place":"expr","code":120,"tests":40,"carried":0,"docs":0,"deps":["A-01","D-01a"],"sizeClass":"normal","host":"A-08"},
 {"id":"C-01","release":"3.0","stage":1,"kind":"contract","place":"plan","code":300,"tests":260,"carried":0,"docs":0,"deps":["A-08c"],"sizeClass":"normal"},
 {"id":"ST-13","release":"3.0","stage":1,"kind":"stopper","place":"tools/types-scan","code":150,"tests":200,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"C-06a"},
@@ -569,7 +569,10 @@
 {"id":"ST-170","release":"3.0","stage":1,"kind":"stopper","place":".github","code":40,"tests":0,"carried":0,"docs":0,"deps":["ST-169"],"sizeClass":"normal"},
 {"id":"ST-171","release":"3.0","stage":1,"kind":"stopper","place":"tools/gate","code":120,"tests":250,"carried":0,"docs":0,"deps":["ST-159"],"sizeClass":"normal"},
 {"id":"ST-183","release":"3.0","stage":1,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":75,"deps":[],"sizeClass":"normal"},
-{"id":"ST-184","release":"3.0","stage":1,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":150,"deps":["ST-183"],"sizeClass":"normal"},
-{"id":"ST-186","release":"3.0","stage":1,"kind":"stopper","place":"tools/gate","code":150,"tests":200,"carried":0,"docs":0,"deps":["ST-162"],"sizeClass":"normal"}
+{"id":"ST-184","release":"3.0","stage":1,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":2,"deps":["ST-183"],"sizeClass":"normal"},
+{"id":"ST-186","release":"3.0","stage":1,"kind":"stopper","place":"tools/gate","code":150,"tests":200,"carried":0,"docs":0,"deps":["ST-162"],"sizeClass":"normal"},
+{"id":"ST-191","release":"3.0","stage":1,"kind":"stopper","place":"tools/gate","code":80,"tests":160,"carried":0,"docs":0,"deps":["D-01a","ST-162"],"sizeClass":"normal"},
+{"id":"ST-192","release":"3.0","stage":1,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":40,"deps":[],"sizeClass":"normal"},
+{"id":"ST-194","release":"3.0","stage":1,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":150,"deps":[],"sizeClass":"normal"}
 ]
 }

@@ -1,0 +1,119 @@
+// Every `control` line below must fail; the code beside it is the diagnostic it fails with. The line after each `twin` marker is the same shape that compiles.
+import type { AccessRule, Aggregate, Blocked, CompleteSpec, Event, Origin, ReadRule, Ref, Slot, Spec } from "@kaninabe/spec/model";
+
+declare const origin: Origin;
+declare const loan: Aggregate;
+declare const spec: Spec;
+declare const complete: CompleteSpec;
+declare const blocked: Blocked;
+
+type Item<S> = S extends { readonly state: "loaded"; readonly value: readonly (infer T)[] } ? T : never;
+type Value<S> = S extends { readonly state: "loaded"; readonly value: infer T } ? T : never;
+type Job = Item<Spec["jobs"]>;
+type Table = Item<Spec["dataTables"]>;
+
+// control blocked-group TS2322
+// @ts-expect-error
+export const blockedGroup: CompleteSpec["actions"] = blocked;
+// twin blocked-group
+export const openGroup: Spec["actions"] = blocked;
+
+// control spec-as-complete TS2322
+// @ts-expect-error
+export const forgedComplete: CompleteSpec = spec;
+// twin spec-as-complete
+export const completeAsSpec: Spec = complete;
+
+// control slot-of-never TS2322
+// @ts-expect-error
+export const stopped: Slot<string, never> = blocked;
+// twin slot-of-never
+export const loaded: Slot<string, never> = { state: "loaded", value: "read" };
+
+// control null-target TS2322
+// @ts-expect-error
+export const lost: Ref<Aggregate> = { target: null, origin };
+// twin null-target
+export const found: Ref<Aggregate> = { target: loan, origin };
+
+// control no-origin TS2741
+// @ts-expect-error
+export const placeless: Ref<Aggregate> = { target: loan };
+// twin no-origin
+export const placed: Ref<Aggregate> = { target: loan, origin };
+
+// control no-guard TS2741
+// @ts-expect-error
+export const unguarded: Pick<Event, "id" | "guard"> = { id: "return_item" };
+// twin no-guard
+export const saidOpen: Pick<Event, "id" | "guard"> = { id: "return_item", guard: null };
+
+// control undefined-guard TS2322
+// @ts-expect-error
+export const vagueGuard: Pick<Event, "guard"> = { guard: undefined };
+// twin undefined-guard
+export const nullGuard: Pick<Event, "guard"> = { guard: null };
+
+// control no-when TS2741
+// @ts-expect-error
+export const unconditional: Pick<ReadRule, "scope" | "when"> = { scope: "all" };
+// twin no-when
+export const saidAll: Pick<ReadRule, "scope" | "when"> = { scope: "all", when: null };
+
+// control undefined-when TS2322
+// @ts-expect-error
+export const vagueWhen: Pick<ReadRule, "when"> = { when: undefined };
+// twin undefined-when
+export const nullWhen: Pick<ReadRule, "when"> = { when: null };
+
+// control no-rule-when TS2741
+// @ts-expect-error
+export const freeRule: Pick<AccessRule, "id" | "when"> = { id: "borrow" };
+// twin no-rule-when
+export const saidFree: Pick<AccessRule, "id" | "when"> = { id: "borrow", when: null };
+
+// control unread-job TS2322
+// @ts-expect-error
+export const madeJobs: Spec["jobs"] = { state: "loaded", value: [{ __unread: true, kind: "job", origin }] };
+// twin unread-job
+export const noJobs: Spec["jobs"] = { state: "loaded", value: [] };
+
+// control bare-job TS2741
+// @ts-expect-error
+export const bareJob: Job = { kind: "job", origin };
+// twin bare-job
+export const emptyJobs: readonly Job[] = [];
+
+// control written-node TS2540
+// @ts-expect-error
+export const rename = (): void => void (loan.table = "other");
+// twin written-node
+export const readName = (): string => loan.table;
+
+// control written-list TS2339
+// @ts-expect-error
+export const grow = (): number => complete.aggregates.push(loan);
+// twin written-list
+export const count = (): number => complete.aggregates.length;
+
+/** `true` for a type that has no value: its mark is `never`. */
+type Unmakeable<T> = T extends { readonly __unread: infer M } ? ([M] extends [never] ? true : false) : false;
+// unread-kinds
+export const unread: {
+  exclusion: Unmakeable<Table["exclusions"][number]>; trigger: Unmakeable<Table["triggers"][number]>; notification: Unmakeable<Item<Spec["notifications"]>>;
+  job: Unmakeable<Job>; config: Unmakeable<Item<Spec["config"]>>; auth: Unmakeable<Value<Spec["auth"]>>; guarantee: Unmakeable<Item<Spec["guarantees"]>>;
+  external: Unmakeable<Item<Spec["external"]>>; surface: Unmakeable<Value<Spec["surface"]>>; usecase: Unmakeable<Item<Spec["usecases"]>>;
+  uxPrinciples: Unmakeable<Value<Spec["uxPrinciples"]>>; designTokens: Unmakeable<Value<Spec["designTokens"]>>;
+} = {
+  exclusion: true, trigger: true, notification: true, job: true, config: true, auth: true, guarantee: true, external: true, surface: true, usecase: true, uxPrinciples: true, designTokens: true,
+};
+// read-kinds
+export const read: { table: Unmakeable<Table>; screens: Unmakeable<Value<Spec["screens"]>>; action: Unmakeable<Item<Spec["actions"]>> } = { table: false, screens: false, action: false };
+/** The groups of a complete specification that could still be blocked. */
+type Open<S> = { [K in keyof S]: Blocked extends S[K] ? K : never }[keyof S];
+// open-groups
+export const openGroups: [Open<CompleteSpec>] extends [never] ? true : false = true;
+// spec-groups
+export const specGroups: Record<Open<Spec>, true> = {
+  actions: true, queries: true, dataTables: true, notifications: true, jobs: true, config: true, auth: true, guarantees: true, external: true, surface: true, screens: true, usecases: true, uxPrinciples: true, designTokens: true,
+};

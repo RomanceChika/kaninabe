@@ -1,0 +1,13 @@
+{
+ "record": 1,
+ "id": "A-10a",
+ "kind": "contract",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "A-10a",
+ "place": "spec/model",
+ "rounds": [
+  {"scope": "brief", "role": "reviewer-a", "verdict": "clear", "brief": "a783582b8b2e1646c7085d4c896f873b929f716caea6ae96a1be7a6e44b2732f"},
+  {"scope": "brief", "role": "reviewer-b", "verdict": "clear", "brief": "a783582b8b2e1646c7085d4c896f873b929f716caea6ae96a1be7a6e44b2732f", "answer": "https://github.com/RomanceChika/kaninabe/issues/457#issuecomment-8097302270"},
+  {"scope": "brief", "role": "reviewer-a", "verdict": "clear", "brief": "d69feccba2e4bb1081e0d5b6f8be8bb3951035fbc506efc15a10c9f0cd71360b"}
+ ]
+}

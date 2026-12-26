@@ -739,6 +739,8 @@ chosen: `TypedPath.key` join rule and decimal as text (this book, review finding
 
 ## 7. `spec`, unit `model` — `compiler/spec/model` (prefix SM)
 
+Landed: `compiler/spec/src/model/index.ts`: `KindGroup`, `Placement`, `ProductDecl`, `SystemMigrations`, `MigrationFile`, `TableMigration`, `ReadResult`, `GroupStatus`, `Blocked`, `Slot`, `Origin`, `Ref`, `ResolvedPath`, `Hop`, `SpecExpr`, `Held`, `Spec`, `CompleteSpec`, `Product`, `Role`, `Aggregate`, `Entity`, `Field`, `FieldType`, `State`, `Machine`, `Event`, `BoundaryRow`, `AccessRule`, `ReadRule`, `Access`, `Invariant`, `Action`, `ActionInput`, `Query`, `TableDecl`, `TestCase`, `Acceptance`, `IndexDecl`, `ScreenRead`, `ScreenPart`, `ScreenNav`, `ScreenDecl`, `ScreenCatalogDecl`, `ScreenCatalog`, `aggregateOf`, `tableNameOf`, `subjectOf`
+
 ```ts
 export type KindGroup = 'actions' | 'queries' | 'data_tables' | 'notifications' | 'jobs' | 'config' | 'auth' | 'guarantees'
   | 'external' | 'surface' | 'screens' | 'usecases' | 'ux_principles' | 'design_tokens';

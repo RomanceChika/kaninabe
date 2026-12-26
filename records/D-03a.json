@@ -60,6 +60,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "ef816f52acda77a3bfe26e6293b58b2210614228"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "e8f5284a768ede163a259255e7ed9bec578bc07a",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

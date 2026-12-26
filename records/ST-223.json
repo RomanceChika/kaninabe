@@ -16,6 +16,22 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "d674e7b9530ef33d79b44439a22ae90ad4bac950"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1,
+    "brief-gap": 1
+   },
+   "commit": "0845db17ac1dcab56b74d057f673445fedd44335"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "0845db17ac1dcab56b74d057f673445fedd44335"
   }
  ]
 }

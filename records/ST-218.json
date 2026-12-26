@@ -159,6 +159,23 @@
    "config": [
     ".github/workflows/ci.yml"
    ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "747276ec318f0915917757c8c063b82b356298c6",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/467#issuecomment-8101461466"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "747276ec318f0915917757c8c063b82b356298c6",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/467#issuecomment-8101462733",
+   "config": [
+    ".github/workflows/ci.yml"
+   ]
   }
  ]
 }

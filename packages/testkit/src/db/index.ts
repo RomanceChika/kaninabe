@@ -79,22 +79,24 @@ export async function createDisposableDb(d: { readonly adminUrl: string; readonl
   await inSession(d.adminUrl, (admin) => admin.exec(`create database ${quoted(name)} template template0`));
   return orElse(async () => {
     const owner = await connect(url);
-    await inSession(d.adminUrl, async (admin) => {
-      await admin.exec("select pg_catalog.pg_advisory_lock($1)", [BOOTSTRAP_LOCK]);
-      await inOneTransaction(owner, "the bootstrap", () => owner.exec(d.bootstrapSql));
-    });
-    for (const { name: file, sql } of [...d.migrations].sort((a, b) => (a.name < b.name ? -1 : 1))) await inOneTransaction(owner, `the migration ${file}`, () => owner.exec(sql));
-    return {
-      url,
-      exec: owner.exec,
-      as: async (role, claims) => {
-        const session = await connect(url);
-        return orElse(async () => {
-          await become(session, role, claims);
-          return session;
-        }, session.close);
-      },
-      drop,
-    };
+    return orElse(async () => {
+      await inSession(d.adminUrl, async (admin) => {
+        await admin.exec("select pg_catalog.pg_advisory_lock($1)", [BOOTSTRAP_LOCK]);
+        await inOneTransaction(owner, "the bootstrap", () => owner.exec(d.bootstrapSql));
+      });
+      for (const { name: file, sql } of [...d.migrations].sort((a, b) => (a.name < b.name ? -1 : 1))) await inOneTransaction(owner, `the migration ${file}`, () => owner.exec(sql));
+      return {
+        url,
+        exec: owner.exec,
+        as: async (role, claims) => {
+          const session = await connect(url);
+          return orElse(async () => {
+            await become(session, role, claims);
+            return session;
+          }, session.close);
+        },
+        drop,
+      };
+    }, owner.close);
   }, drop);
 }

@@ -10,13 +10,13 @@ export const NPM_FILES: readonly string[] = [".npmrc", "npmrc", "npm-shrinkwrap.
 /** The folder that npm writes and runs programs from; nothing under a folder of this name is kept in the repository. */
 const NPM_FOLDER = "node_modules";
 
-/** A name as a file system that does not tell letter cases or compatible characters apart reads it (the same folding as `deps:check`). */
+/** A name as a file system that does not tell letter cases or compatible characters apart reads it (the same folding as `foldFileName` of `deps:check:offline`). */
 const folded = (name: string): string => name.normalize("NFKC").toLowerCase().normalize("NFKC");
 
 /** The names in the path alone decide, whatever the place. */
 const isNpmFile = (path: string): boolean => {
   const names = path.split("/").map(folded);
-  return names.includes(NPM_FOLDER) || NPM_FILES.includes(names.at(-1) ?? "");
+  return names.includes(NPM_FOLDER) || NPM_FILES.some((name) => name === names.at(-1));
 };
 
 const frozenFindings = (paths: readonly string[], architecture: Architecture): Finding[] => {

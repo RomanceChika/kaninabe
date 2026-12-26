@@ -16,6 +16,7 @@
   {"scope": "basis", "role": "reviewer-a", "verdict": "clear", "commit": "8beb4070ad41a213873be85a2e87c94b4240d9cf"},
   {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"implementation-defect": 1}, "commit": "c9e86048dd14e59902d86491b5ccffac62e3f30c", "config": ["arch/v3/interfaces.md"]},
   {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "fa2c19a2fc24965a8c96585c5518fe7db99d5266"},
-  {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 2}, "commit": "41923bb0b543938b4ff0631a1fed21ee5e6d0e52"}
+  {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 2}, "commit": "41923bb0b543938b4ff0631a1fed21ee5e6d0e52"},
+  {"scope": "basis", "role": "reviewer-a", "verdict": "clear", "commit": "608c163e04bfc82fd66a3d266ce475f32d4c7a96"}
  ]
 }

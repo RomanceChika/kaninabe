@@ -80,6 +80,12 @@
     "implementation-defect": 6
    },
    "commit": "d058b49caa08292369d1871322f64f7cd91c7c57"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "7ef4c05f910044116abf5515ef96f861d9cd51fe"
   }
  ]
 }

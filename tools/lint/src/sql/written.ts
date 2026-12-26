@@ -7,13 +7,20 @@ export const QUOTED = `(name: string): string => \`"\${name.replaceAll('"', '""'
 /** Above this number of forms the text of one expression is not worked out any further. */
 const MOST = 256;
 const DEEPEST = 20;
+/** The parts that are read for one expression: a function that calls itself more than once would double them at every step. */
+const MOST_STEPS = 10_000;
+const LONGEST = 100_000;
 
 /** The texts that a place in the source can become, or null when a part of it is not written there. */
 type Texts = readonly string[] | null;
 type Given = ReadonlyMap<Scope.Variable, Texts>;
 interface Reading { readonly given: Given; readonly depth: number }
 
-const times = (left: Texts, right: Texts): Texts => (left === null || right === null || left.length * right.length > MOST ? null : left.flatMap((one) => right.map((other) => one + other)));
+const times = (left: Texts, right: Texts): Texts => {
+  if (left === null || right === null || left.length * right.length > MOST) return null;
+  const all = left.flatMap((one) => right.map((other) => one + other));
+  return all.some((text) => text.length > LONGEST) ? null : all;
+};
 const either = (left: Texts, right: Texts): Texts => {
   const all = new Set([...(left ?? []), ...(right ?? [])]);
   return left === null || right === null || all.size > MOST ? null : [...all];
@@ -51,20 +58,27 @@ const isPlace = (context: Rule.RuleContext, variable: Scope.Variable): boolean =
 
 export class Written {
   readonly #context: Rule.RuleContext;
+  #steps = 0;
   constructor(context: Rule.RuleContext) { this.#context = context; }
 
   /** The texts of an expression of the closed list of forms, and null for every other one. */
-  textsOf(node: Node, reading: Reading = { given: new Map(), depth: 0 }): Texts {
-    if (reading.depth > DEEPEST) return null;
+  textsOf(node: Node): Texts {
+    this.#steps = 0;
+    return this.#read(node, { given: new Map(), depth: 0 });
+  }
+
+  #read(node: Node, reading: Reading): Texts {
+    this.#steps += 1;
+    if (reading.depth > DEEPEST || this.#steps > MOST_STEPS) return null;
     switch (node.type) {
       case "Literal":
         return typeof node.value === "string" || typeof node.value === "number" ? [String(node.value)] : null;
       case "TemplateLiteral":
         return this.#ofTemplate(node, reading);
       case "ConditionalExpression":
-        return either(this.textsOf(node.consequent, reading), this.textsOf(node.alternate, reading));
+        return either(this.#read(node.consequent, reading), this.#read(node.alternate, reading));
       case "BinaryExpression":
-        return node.operator === "+" ? times(this.textsOf(node.left, reading), this.textsOf(node.right, reading)) : null;
+        return node.operator === "+" ? times(this.#read(node.left, reading), this.#read(node.right, reading)) : null;
       case "Identifier":
         return this.#ofName(node, reading);
       case "CallExpression":
@@ -78,7 +92,7 @@ export class Written {
     return node.quasis.reduce<Texts>((before, quasi, index) => {
       const gap = node.expressions[index];
       const text = times(before, [quasi.value.cooked ?? ""]);
-      return gap === undefined ? text : times(text, this.textsOf(gap, reading));
+      return gap === undefined ? text : times(text, this.#read(gap, reading));
     }, [""]);
   }
 
@@ -89,7 +103,7 @@ export class Written {
     if (given !== undefined) return given;
     if (isPlace(this.#context, variable)) return ["0"];
     const value = constantOf(variable);
-    return value === null ? null : this.textsOf(value, { given: new Map(), depth: reading.depth + 1 });
+    return value === null ? null : this.#read(value, { given: new Map(), depth: reading.depth + 1 });
   }
 
   #isQuoted(node: Node): boolean {
@@ -102,7 +116,7 @@ export class Written {
     if (this.#isQuoted(callee)) return [NAME];
     if (callee.type === "MemberExpression") return memberName(callee) === "join" ? this.#ofJoin(callee.object, node.arguments[0], reading) : null;
     const [first] = node.arguments;
-    return first !== undefined && this.#isString(callee) ? this.textsOf(first, reading) : this.#ofHelper(node, reading);
+    return first !== undefined && this.#isString(callee) ? this.#read(first, reading) : this.#ofHelper(node, reading);
   }
 
   /** The `String` of the language, and not a function of this file with that name. */
@@ -113,19 +127,19 @@ export class Written {
   /** A function of this file with one expression as its body: what it is given is as good as the argument is. */
   #ofHelper(node: CallExpression, reading: Reading): Texts {
     const made = constantOf(variableOf(this.#context, node.callee));
-    if (made?.type !== "ArrowFunctionExpression") return null;
+    if (made?.type !== "ArrowFunctionExpression" || node.arguments.some((argument) => argument.type === "SpreadElement")) return null;
     const given = new Map<Scope.Variable, Texts>();
     const variables = this.#context.sourceCode.getDeclaredVariables(made);
     made.params.forEach((parameter, index) => {
       const variable = variables.find((one) => one.identifiers.some((name) => name === parameter));
       const argument = node.arguments[index];
-      if (variable) given.set(variable, argument === undefined ? null : this.textsOf(argument, reading));
+      if (variable) given.set(variable, argument === undefined || !isKept(variable) ? null : this.#read(argument, reading));
     });
     return this.#ofBody(made, { given, depth: reading.depth + 1 });
   }
 
   #ofBody(fn: ArrowFunctionExpression, reading: Reading): Texts {
-    return fn.body.type === "BlockStatement" ? null : this.textsOf(fn.body, reading);
+    return fn.body.type === "BlockStatement" ? null : this.#read(fn.body, reading);
   }
 
   /** `list.map(each).join(between)`: nothing, one piece, or pieces with the text between them. */
@@ -134,6 +148,6 @@ export class Written {
     const [each] = list.arguments;
     if (each === undefined) return null;
     const piece = each.type === "ArrowFunctionExpression" ? this.#ofBody(each, reading) : this.#isQuoted(each) ? [NAME] : null;
-    return either([""], either(piece, times(times(piece, this.textsOf(between, reading)), piece)));
+    return either([""], either(piece, times(times(piece, this.#read(between, reading)), piece)));
   }
 }

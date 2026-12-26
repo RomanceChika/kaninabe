@@ -10,7 +10,7 @@ const PIECE = /^\s*(?:create|alter|drop|grant|revoke|truncate|lock|do|call|comme
 const WHOLE = /^\s*(?:select|insert|update|delete|merge|values|create|alter|drop|grant|revoke|truncate|lock|set|do|call|begin|comment|copy|with)\s+\S/i;
 /** `execute` as a statement, and not as the word of a right (`grant execute on`, `'execute'`) or of a trigger (`execute function`). */
 const EXECUTE = /\bexecute\b(?!\s+(?:function|on|to)\b)(?!(?<='execute)')/gi;
-const SWEEP = /^execute pg_catalog\.format\('(?:[^'%]|%[IL])*', pg_catalog\.current_database\(\)\);/i;
+const SWEEP = /^execute pg_catalog\.format\('((?:[^'%]|%[IL])*)', pg_catalog\.current_database\(\)\);/i;
 const GAP = "\u0000";
 
 interface Made { readonly node: Node; readonly pieces: readonly string[]; readonly isTagged: boolean }
@@ -46,7 +46,7 @@ export const dynamicSql: Rule.RuleModule = {
       const text = pieces.join(GAP);
       if (!isTagged && text === "execute") return;
       for (const { index } of text.matchAll(EXECUTE)) {
-        const isSweep = sweeps > 0 && SWEEP.test(text.slice(index));
+        const isSweep = sweeps > 0 && SWEEP.exec(text.slice(index))?.[1]?.includes(GAP) === false;
         if (isSweep) sweeps -= 1;
         else context.report({ node, ...problem("`execute` runs a text that is made at run time: only the one sweep of `statement.ts` does") });
       }

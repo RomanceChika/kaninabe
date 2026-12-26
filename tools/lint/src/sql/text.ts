@@ -6,8 +6,10 @@ const OPENS: readonly (readonly [open: RegExp, close: (opened: string) => string
   [/^"/, () => '"'],
   [/^--/, () => "\n"],
   [/^\/\*/, () => "*/"],
-  [/^\$(?:[A-Za-z_]\w*)?\$/, (tag) => tag],
+  [/^\$(?:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$/, (tag) => tag],
 ];
+/** A word of SQL. A dollar inside one belongs to it and opens no body. */
+const WORD = /^[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*/;
 
 /** The end of the quote, the comment or the dollar body that begins at `at`, or null when none begins there. One that never ends goes to the end of the text. */
 const endOf = (text: string, at: number): number | null => {
@@ -26,10 +28,15 @@ const endOf = (text: string, at: number): number | null => {
 const isUnsure = (inside: string): boolean => (inside.startsWith("'") && inside.includes("\\")) || (inside.startsWith("/*") && inside.includes("/*", 2));
 
 /** Whether every quoted name stands where SQL reads a name: outside a literal, a comment, a body between dollars and other quotes. */
-export const namesStandFree = (text: string): boolean => {
+export const namesStandFree = (source: string): boolean => {
+  // A comment of one line ends at a carriage return as well.
+  const text = source.replaceAll("\r", "\n");
   for (let at = 0; at < text.length; at += 1) {
     const end = endOf(text, at);
-    if (end === null) continue;
+    if (end === null) {
+      at += Math.max(0, (WORD.exec(text.slice(at))?.[0].length ?? 0) - 1);
+      continue;
+    }
     const inside = text.slice(at, end);
     if (inside.includes(NAME) || isUnsure(inside)) return !text.slice(at).includes(NAME);
     at = end - 1;

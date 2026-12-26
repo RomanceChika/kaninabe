@@ -24,10 +24,10 @@ export class Given {
     return callee.type === "MemberExpression" && callee.property.type === "Identifier" && SAME_THINGS.has(callee.property.name) && this.isGiven(callee.object);
   }
 
-  /** A parameter without a value of its own, or the variable of a `for … of` over something given. */
+  /** A parameter, or the variable of a `for … of` over something given, without a value of its own: a default value is one more write. */
   #comesIn(variable: Scope.Variable, definition: Scope.Definition): boolean {
     if (definition.type === "Parameter") return !variable.references.some((reference) => reference.isWrite()) && this.#isForOthers(definition.node);
-    if (definition.type !== "Variable") return false;
+    if (definition.type !== "Variable" || variable.references.filter((reference) => reference.isWrite()).length !== 1) return false;
     const loop = this.#context.sourceCode.getAncestors(definition.parent).at(-1);
     return loop?.type === "ForOfStatement" && loop.left === definition.parent && this.isGiven(loop.right);
   }

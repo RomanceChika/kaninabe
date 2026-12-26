@@ -26,7 +26,7 @@ export const rows: readonly Row[] = [
     args: ["vitest", "run", "-c", "vitest.v3.config.mts", "--mode", "db", "--reporter=default", "--reporter=json", "--outputFile.json=.build/logs/v3-db.json"],
     parser: "vitest-json",
     sideFile: ".build/logs/v3-db.json",
-    fixed: ["--reporter", "--outputFile", "--output-file", "--root", "-r", "--config", "-c", "--mode"],
+    extra: "none",
   },
   { name: "v3:typecheck", command: "npx", args: ["tsc", "-b"], parser: "tsc" },
   { name: "v3:arch", command: "node", args: ["tools/arch/src/cli.ts", "check"], parser: "lines" },

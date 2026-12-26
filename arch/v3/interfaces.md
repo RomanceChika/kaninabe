@@ -555,6 +555,8 @@ Finding ids owned by this section (all are given by `syntax`): `SYN1` no front m
 
 ### 5.1 Unit `syntax` — `compiler/spec/syntax`
 
+Landed: `compiler/spec/src/syntax/index.ts`: `KindId`, `ExprPositionName`, `Schema`, `Infer`, `s`, `Optional`, `Omission`, `ObjectOf`, `Relation`, `KindSchema`, `defineKind`, `sniffKind`, `parseWith`, `KeyInfo`, `keysOfSchema`, `at`
+
 Everything here is independent of the 22 schemas: the unit holds the schema language and applies a schema it is handed. It never holds the schema of a kind.
 
 ```ts
@@ -574,15 +576,17 @@ export const s: {
   oneOf<const V extends string>(values: readonly V[], doc: string): Schema<V>;
   name(space: string, doc: string): Schema<string>;                                // a reference by name; resolved by spec. space: 'role' | 'entity' | 'field' | 'event' | …
   expr(position: ExprPositionName, doc: string): Schema<string>;
+  condition(position: ExprPositionName, doc: string): Schema<string | true>;       // an expression, or `true` without quotes = no condition (5.3)
   list<T>(item: Schema<T>, doc?: string): Schema<T[]>;
   map<T>(value: Schema<T>, doc?: string): Schema<Record<string, T>>;
   object<F extends Record<string, Schema<unknown> | Optional<unknown>>>(fields: F, relations?: readonly Relation<keyof F & string>[]): Schema<ObjectOf<F>>;
-  opt<T>(schema: Schema<T>): Optional<T>;
+  opt<T>(schema: Schema<T>, omitted: Omission): Optional<T>;                       // the key may be left out, and `omitted` says what that means
   unsupported(doc: string, since: 'v3.1'): Optional<never>;                         // key is known but gets the finding "not supported" (R37, principle P7)
 };
 export interface Optional<T> { __opt?: T }
-export type ObjectOf<F> = { [K in keyof F as F[K] extends Optional<unknown> ? never : K]: Infer<F[K]> }
-                        & { [K in keyof F as F[K] extends Optional<unknown> ? K : never]?: F[K] extends Optional<infer T> ? T : never } & { $at: string };
+export type Omission = 'strict' | 'neutral';                                       // see below: there is no value `loose`
+export type ObjectOf<F> = { readonly [K in keyof F as F[K] extends Optional<unknown> ? never : K]: Infer<F[K]> }
+                        & { readonly [K in keyof F as F[K] extends Optional<unknown> ? K : never]?: F[K] extends Optional<infer T> ? T : never } & { $at: string };
 export type Relation<K extends string> =                                           // key-presence relations, optionally conditioned on a literal value (review finding 32)
   | { kind: 'requires'; key: K; needs: K; when?: { key: K; equals: string } }
   | { kind: 'excludes'; key: K; with: K }
@@ -593,12 +597,12 @@ export function defineKind<const K extends KindId, B extends Schema<unknown>>(de
 
 export function sniffKind(text: string, file: string): Result<KindId | null>;      // reads doc_type only; null = no front matter
 export function parseWith<B extends Schema<unknown>>(body: B, text: string, file: string): Result<Infer<B>>;      // the front matter of `text` against `body`: the top-level key `doc_type` belongs to no `body` and is skipped; unknown, missing, mistyped or unsupported key = finding SYN1, SYN3..SYN7
-export interface KeyInfo { path: string; type: string; required: boolean; doc: string; when?: string; expr?: ExprPositionName; unsupported?: 'v3.1' }
-export function keysOfSchema(body: Schema<unknown>): KeyInfo[];                    // every key path of `body`, in declaration order
+export interface KeyInfo { path: string; type: string; required: boolean; doc: string; omitted?: Omission; expr?: ExprPositionName; unsupported?: 'v3.1' }
+export function keysOfSchema(body: Schema<unknown>): KeyInfo[];                    // every key path of `body`, in declaration order; `omitted` is there exactly for a key with `opt`
 export function at(node: { $at: string }, key?: string, index?: number): string;   // pointer of a child
 ```
 
-**A key that may be left out declares what its omission means.** A schema that lets a key be left out says the meaning of the omission as one of two values: `strict` (forbidden, empty, or bounded) or `neutral` (the key touches neither safety, authority nor quantity). There is no value `loose`. A closed list names the keys that touch safety, authority or quantity, and a key of that list declared `neutral` is red. The list starts with the four keys whose omission is an error (`guard` of an event, `when` of a read rule, `max_length` of a text field, `requires_auth` of a `gate`), the keys that already fall to the strict side (`by` of an event, the role rows of `reads`, `paging` of a query, `roles` of a `gate`, `session` of a field), and `creates[].when`, `writes[].when`, `deletes[].when`, which no schema accepts yet: they are listed by name first, so that the PR that adds them cannot declare them `neutral`. Where the list lives, and which member of the schema language carries the declaration, is not fixed in this book yet: the PR that lands the schema language fixes both.
+**A key that may be left out declares what its omission means.** A schema that lets a key be left out says the meaning of the omission as one of two values: `strict` (forbidden, empty, or bounded) or `neutral` (the key touches neither safety, authority nor quantity). There is no value `loose`. A closed list names the keys that touch safety, authority or quantity, and a key of that list declared `neutral` is red. The list starts with the four keys whose omission is an error (`guard` of an event, `when` of a read rule, `max_length` of a text field, `requires_auth` of a `gate`), the keys that already fall to the strict side (`by` of an event, the role rows of `reads`, `paging` of a query, `roles` of a `gate`, `session` of a field), and `creates[].when`, `writes[].when`, `deletes[].when`, which no schema accepts yet: they are listed by name first, so that the PR that adds them cannot declare them `neutral`. For the same reason it has `scope` of `reads`, `by` of `creates`, `writes` and `deletes`, `fields` of `writes`, and the keys of an event below `machines` too. `opt` carries the declaration as its second argument, and `KeyInfo.omitted` shows it. The list is a table inside the unit `syntax`, by kind and key path, and `defineKind` throws for a schema that breaks it: no schema that breaks it can be loaded. `reads`, `max_length`, `session` and `paging` may be `opt` with `strict`, and every other key of the list may not be `opt` at all. A key of the list may not be missing where the schema has the mapping that holds it, nor be `unsupported` there, and that mapping may not be declared `neutral`. That a text field has `max_length` or `unbounded` is checked by `model`, which knows the type of the field.
 
 ### 5.2 The six layer units — `compiler/spec/product`, `domain`, `access`, `data`, `ops`, `ui`
 
@@ -631,7 +635,7 @@ chosen: the kind table in the entry of `model`, built over the kind-independent 
 
 | place of a value | error | the one reading |
 |---|---|---|
-| YAML value | `yes`, `no`, `on`, `off`, `y`, `n`, `True`; `null`, `~`; a number with a leading zero, a base prefix, `+`, `_` or an exponent, or one that JavaScript rounds; an unquoted date or time; tag, anchor, alias, `<<`; a `#` comment after a value on its line; a key that is not a string | `true` / `false`; no value is written as nothing; a number is `-`, digits and a fraction; a comment stands on a line of its own; the key `on` is the string key `on` |
+| YAML value | `yes`, `no`, `on`, `off`, `y`, `n`, `True`; `null`, `~`; a number with a leading zero, a base prefix, `+`, `_` or an exponent, or one that JavaScript rounds; an unquoted date or time; tag, anchor, alias, `<<`; a `#` comment after a value on its line; a key that is not a string; a text without quotes that goes on on the next line; a directive (`%`), `---` or `...` inside the front matter | `true` / `false`; no value is written as nothing; a number is `-`, digits and a fraction; a comment stands on a line of its own; the key `on` is the string key `on` |
 | text | a form other than NFC; a character that shows nothing | a name is lower-case letters, digits and `_` (a document id may also join parts with one `-` or `_`) |
 | operand of an expression | in a value place (the right side of a comparison, the list of `in`), an unquoted word that is no value of the enum and no `true` / `false`; a number with a leading zero or `+`; `== null`; `actor` without `.id`; `and` mixed with `or` without brackets; `not` not followed by `(`; a field compared with itself | text is `'…'`; a field on the left side, or after `contains`, is `field` or `entity.field`, and in a value place `entity.field` (the list of `in` takes literals only, section 6); absence is `is null` |
 | name | a field named like its entity, a state, a value of an enum or a word of the expression language; a name written twice | the key that holds a name says its kind, so two things of different kinds may share a name |
@@ -654,7 +658,7 @@ Text inside `'…'` and a label may hold full-width characters and spaces; a sor
 
 `true` here adds no grammar: in a value place, the only words written without quotes stay the values of an enum and `true` / `false`. The `true` of `guard` and `when` is not an expression: it is accepted only when it is the whole value. The value in `spec/model` is then `null` (`Event.guard` and `ReadRule.when` as declared), and `null` means "written as no condition". An omission is a finding and never reaches `spec/model`. A whole value of `false`, and a quoted `"true"`, are findings. The plan of `guard: true` or `when: true` is the plan of no condition. Only `unbounded` asks for a reason: the reason is not empty, and it is printed neither into SQL nor into a comment of SQL.
 
-`creates[].when`, `writes[].when` and `deletes[].when` are treated like the `when` of a read rule from the moment these keys are accepted (an omission is a finding; with no condition, write `when: true`). The schema of the first skeleton does not have the three keys, so writing one is an error.
+`creates[].when`, `writes[].when` and `deletes[].when` are treated like the `when` of a read rule from the moment these keys are accepted (an omission is a finding; with no condition, write `when: true`). The schema of the first skeleton has neither the three keys nor `creates`, `writes` and `deletes`, so writing one is an error: a schema that takes one of the three mappings must take its `when`.
 
 ---
 

@@ -389,6 +389,18 @@ describe("LC-051 the limits", () => {
       red(sql(`db.exec(${wrap(`${either(256)}"z"`)});`));
     }
   });
+  it("counts the different texts and not the ways to them (control: as many ways to different texts)", () => {
+    const gaps = (one: string, other: string): string => `db.exec(\`select ${`\${c ? '${one}' : '${other}'}`.repeat(12)}\`);`;
+    green(sql(gaps("1", "11")));
+    red(sql(gaps("1", "2")));
+  });
+
+  it("ends where joining alone is too much work, also when the texts are few", () => {
+    const many = (from: number): string => Array.from({ length: 128 }, (_, at) => `c === ${at} ? '${"1".repeat(at + from)}' : `).join("");
+    red(sql(`const a = ${many(1)}'1'; db.exec(a + a);`));
+    green(sql(`const a = ${many(1)}'1'; db.exec(a + '1');`));
+  }, 5000);
+
   it("follows 20 names behind each other and not 21", () => {
     const chain = (n: number): string => `const v0 = "select 1"; ${Array.from({ length: n - 1 }, (_, at) => `const v${String(at + 1)} = v${String(at)};`).join(" ")} db.exec(v${String(n - 1)});`;
     green(sql(chain(20)));

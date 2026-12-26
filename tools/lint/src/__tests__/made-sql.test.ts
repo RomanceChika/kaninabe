@@ -18,6 +18,7 @@ describe("LC-070 no type says that something is a piece of SQL without making on
     ["a cast with an import", 'const x = t as import("./text.ts").Statement;'],
     ["a const of declare global", "declare global { const x: Sql }"],
     ["a const of a declared module", 'declare module "m" { const x: Sql; }'],
+    ["a const of a declared namespace", "declare namespace N { const x: Sql; }"],
     ["a name with !", "let x!: Sql;"],
     ["a member with declare", "class A { declare x: Sql; }"],
     ["a member of a declare class", "declare class A { static x: Sql; }"],
@@ -39,7 +40,7 @@ describe("LC-070 no type says that something is a piece of SQL without making on
     expect(names(made("const x = t as Sql;"), "piece of SQL")).toBe(true);
   });
 
-  it.each(["const f = (x: Sql): Sql => x;", "function f(x: Statement): Statement { return x; }", "let x: Sql;", "declare function f(x: Sql): void;", "declare class A { f(x: Sql): void; }", "class A { x: Sql = made; }", "const x = t as SqlName;"])("LC-070 control: is silent for %s", (code) => {
+  it.each(["const f = (x: Sql): Sql => x;", "function f(x: Statement): Statement { return x; }", "let x: Sql;", "namespace N { const x: Sql = made(1); }", "namespace N { export const f = (x: Sql): Statement => made(x); }", "declare function f(x: Sql): void;", "declare class A { f(x: Sql): void; }", "class A { x: Sql = made; }", "const x = t as SqlName;"])("LC-070 control: is silent for %s", (code) => {
     expect(made(code)).toEqual(SILENT);
   });
 });

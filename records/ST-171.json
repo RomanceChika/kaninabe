@@ -1,0 +1,77 @@
+{
+ "record": 1,
+ "id": "ST-171",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-171",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "5e98ba230891983d3431314e8ba9828e5a8ee7bc9b2310c38c6f253407e80a92"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "5e98ba230891983d3431314e8ba9828e5a8ee7bc9b2310c38c6f253407e80a92",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/399#issuecomment-8079655574"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "24fb83e1a7ad608cefdd45882092499a98e81f42"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "fff47e696010e7ef2c632b979092ec0d938d8cde"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "fff47e696010e7ef2c632b979092ec0d938d8cde",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/403#issuecomment-8080807155"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "fff47e696010e7ef2c632b979092ec0d938d8cde",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/403#issuecomment-8080808840"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "02666efbe8ea4c6c5f85929f6627b54249d70f84"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "02666efbe8ea4c6c5f85929f6627b54249d70f84"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "02666efbe8ea4c6c5f85929f6627b54249d70f84",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/403#issuecomment-8081387489"
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "02666efbe8ea4c6c5f85929f6627b54249d70f84",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/403#issuecomment-8081389054"
+  }
+ ]
+}

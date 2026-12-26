@@ -83,6 +83,23 @@ const wiringJudge = (unit: string | undefined): Judge => (path) => {
 /** A carry PR is judged by `gate carry` (it needs the list of moves and what git says of the contents): no path rule is asked here. */
 const carryJudge: Judge = () => [];
 
+/** The tree of each place that a sample PR may name; a PR changes the files of its own place only (ST-171). */
+const SAMPLE_TREES: Readonly<Record<string, string>> = { labs: "labs/", samples: "samples/" };
+
+/**
+ * A sample PR (ST-171): the files of its own place, and the brief of its own unit (an add, which `pr-scope` admits before it asks a judge).
+ * A module's files and the other tree of samples are `outside-scope`; a stopper path is `stopper-path`, as for a module PR.
+ */
+const sampleJudge = (place: string | undefined): Judge => {
+  const tree = place === undefined ? undefined : SAMPLE_TREES[place];
+  if (place === undefined || tree === undefined || !Object.hasOwn(SAMPLE_TREES, place)) throw new Error(`place ${place ?? "(missing)"} is not a place of a sample PR`);
+  return (path, context) => {
+    if (path.startsWith(tree)) return [];
+    if (classify(path, context.table).class === "stopper") return stopperPathFinding(path);
+    return one("outside-scope", path, `${path} is outside the scope of the samples in ${place}`);
+  };
+};
+
 const plain: Readonly<Partial<Record<Kind, Judge>>> = {
   stopper: stopperJudge,
   "gate-hotfix": hotfixJudge,
@@ -90,12 +107,13 @@ const plain: Readonly<Partial<Record<Kind, Judge>>> = {
 };
 
 /**
- * The per-path judge of a PR's kind; a module or contract PR needs its place in the table (a place that is not there
- * stops the gate; a wiring PR needs the unit it names for its brief and record). Kinds with no scope rule yet (sample, docs, legacy-removal) have no judge and are refused as a whole (`kind-not-built`).
+ * The per-path judge of a PR's kind; a module or contract PR needs its place in the table, a sample PR a place of `SAMPLE_TREES` (a place that is not there
+ * stops the gate; a wiring PR needs the unit it names for its brief and record). Kinds with no scope rule yet (docs, legacy-removal) have no judge and are refused as a whole (`kind-not-built`).
  */
 export const judgeOf = (kind: Kind, place: string | undefined, architecture: Architecture, unit?: string): Judge | undefined => {
   if (kind === "wiring") return wiringJudge(unit);
   if (kind === "module") return moduleJudge(resolvePlace(place, architecture));
   if (kind === "contract") return contractJudge(resolvePlace(place, architecture));
+  if (kind === "sample") return sampleJudge(place);
   return kind === "frozen-security-fix" ? fixJudge(unit) : plain[kind];
 };

@@ -153,6 +153,21 @@
         "process": 1
       },
       "commit": "940c1a0686f7f9e47d53f24bd54d67a5f58c49cf"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "8715850674e6c4212ed2b583b60a41f41540b72be21cee8fe0e5e31391810c48"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "failure-path": 1
+      },
+      "commit": "87dbf88300886bf53be9d95298e8ea739dfbcb80"
     }
   ]
 }

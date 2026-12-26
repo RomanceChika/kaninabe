@@ -9,7 +9,7 @@ package `runtime` が外に約束する振る舞いを、1 行に 1 つ書きま
 entry point と source:
 
 - RT-001: export は `DecisionContext`、`Rejected`、`FireDecision`、`CreateDecision`、`DeleteDecision`、`WriteDecision`、`Permit`、`canFire`、`evaluateGuard`、`refusedRole` の 10 個だけで、宣言は design book のとおり(`readonly` を足す)。
-- RT-002: 実装の source が import するのは、`@kaninabe/contract/plan` と自分の file だけ(`node:` の module も使わない)。
+- RT-002: 実装の source が import するのは、`@kaninabe/contract/plan` と自分の file だけ(`node:` の module も使わない)。時計、乱数、process も読まず、答えは引数だけで決まる。
 - RT-003: どの関数も引数を変えず、凍結された引数にも同じ答えを返す。
 
 `refusedRole` と `canFire`:
@@ -51,6 +51,7 @@ entry point と source:
 - RT-034: 知らない `kind` の node、知らない演算子、知らない種類の右辺が guard のどこかに在れば、全体が `unknown` で、`canFire` は許さない。その node の key は `unresolvedPaths` に入らない。
 - RT-035: `as: 'decimal'` の `compare` と `in` は、値が何でも `unknown`(docs/known-gaps/runtime-guard-decimal-not-compared.md が閉じるまで)。
 - RT-036: `decimal` でも `datetime` でもない `as` が guard のどこかに在れば、RT-034 と同じ。
+- RT-037: 形の崩れた guard(`null`、`kind` か要る欄が欠けた node)では、`not` の下でも許さない。`unknown` になるか、throw する(どちらになるかは約束しない)。
 
 ## 呼ぶ側が守ること
 
@@ -64,5 +65,5 @@ entry point と source:
 
 ## 約束しないこと
 
-- 1 つの event に、同じ状態から出る行が 2 つ在る表への答え。
+- 1 つの event に、同じ状態から出る行が 2 つ在る表への答え。この表を止める `assertValidTable` はまだ無いので、それまでは表を作る側が作らない。
 - `permit` の中身と、型を偽った `permit` を実行時に見つけること。

@@ -26,7 +26,7 @@ const named = (node: ts.Node): string[] => {
 };
 
 const allowed = (file: string, specifier: string): boolean =>
-  specifier === "@kaninabe/contract/plan" || (specifier.startsWith(".") && resolve(dirname(file), specifier).startsWith(ENGINE + sep));
+  specifier === "@kaninabe/contract/plan" || (specifier.startsWith(".") && resolve(dirname(file), specifier).startsWith(ENGINE + sep) && !specifier.includes("__tests__"));
 
 /** The modules that the source text of `file` names and that the engine may not import. */
 const outside = (file: string, text: string): string[] => {
@@ -38,6 +38,20 @@ const outside = (file: string, text: string): string[] => {
   };
   visit(source);
   return specifiers.filter((specifier) => !allowed(file, specifier));
+};
+
+const AMBIENT = new Set(["process", "globalThis", "Math", "performance", "crypto", "fetch", "setTimeout", "Intl"]);
+
+/** What the source reads that is neither an argument nor an import: the clock, chance and the process. A `Date` made from a value is none of them. */
+const ambient = (text: string): string[] => {
+  const names: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && AMBIENT.has(node.text)) names.push(node.text);
+    if (ts.isIdentifier(node) && node.text === "Date" && !(ts.isNewExpression(node.parent) && node.parent.arguments?.length === 1)) names.push("Date");
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile("probe.ts", text, ts.ScriptTarget.Latest, true));
+  return names;
 };
 
 const probe = join(ENGINE, "probe.ts");
@@ -52,7 +66,18 @@ describe("imports of the engine", () => {
     expect(bad).toStrictEqual([]);
   });
 
+  it("RT-002 reads no clock, no chance and no process", () => {
+    expect(sources.flatMap((file) => ambient(readFileSync(file, "utf8")))).toStrictEqual([]);
+  });
+
+  it("RT-002 control: finds each of them, and takes a date made from a value", () => {
+    const bad = ["Date.now()", "new Date()", "Date()", "process.env.A", "globalThis.a", "Math.random()", "performance.now()"];
+    expect(bad.filter((text) => ambient(`const a = ${text};`).length === 0)).toStrictEqual([]);
+    expect(ambient("const a = new Date(text).getTime();")).toStrictEqual([]);
+  });
+
   it.each([
+    'import { a } from "./__tests__/world.ts";',
     'import { a } from "@kaninabe/contract";',
     'import type { A } from "@kaninabe/contract/test-data";',
     'import "node:fs";',

@@ -69,6 +69,31 @@ describe("refusedRole: an actor who may fire the event from no state", () => {
     expect(refusedRole(loan, event, roles)).toStrictEqual(refused("role_forbidden", "role", { allowedRoles }));
   });
 
+  // Names that contain a name of the table, or are contained in one.
+  const near = (name: string): string[] => ["", name.slice(0, -1), name.slice(1), `${name}_x`, `x_${name}`, `${name} `, ` ${name}`, name.toUpperCase(), "*"];
+
+  it("RT-005 a role that is only near a role of the table opens nothing", () => {
+    for (const role of near("librarian")) {
+      expect([role, refusedRole(loan, "lend", [role])]).toStrictEqual([role, refused("role_forbidden", "role", { allowedRoles: ["librarian"] })]);
+      expect(fire("lend", "requested", [role])).toMatchObject({ allowed: false, reason: "role_forbidden" });
+    }
+  });
+
+  it("RT-008 a state that is only near a from of the row, or no state of the table, is not left", () => {
+    for (const state of [...near("requested"), "burnt"]) {
+      expect([state, fire("lend", state, ["librarian"])]).toStrictEqual([state, refused("invalid_from", "state", { expectedFrom: ["requested"] })]);
+    }
+  });
+
+  it("RT-010 near roles, and a row whose by is empty, are judged on the row as well", () => {
+    const table: MachineTable = { ...loan, transitions: [{ ...renewLent, by: ["member", "librarian"] }, { ...renewOverdue, by: ["librarian"] }, row("renew", ["lost"], "lent", [])] };
+    for (const role of near("librarian")) {
+      expect([role, fire("renew", "overdue", ["member", role], ok, table)]).toStrictEqual([role, refused("role_forbidden", "role", { allowedRoles: ["librarian"] })]);
+    }
+    expect(fire("renew", "lost", ["librarian"], ok, table)).toStrictEqual(refused("role_forbidden", "role", { allowedRoles: [] }));
+    expect(fire("renew", "overdue", ["librarian"], ok, table).allowed).toBe(true);
+  });
+
   it("RT-005 names the roles of every row and not only of the first", () => {
     expect(refusedRole(loan, "renew", ["visitor"])).toStrictEqual(refused("role_forbidden", "role", { allowedRoles: ["member", "librarian"] }));
   });
@@ -244,6 +269,24 @@ describe("canFire: the order of the reasons", () => {
     expect(Object.keys(decision).sort()).toStrictEqual(["allowed", "detail", "reason", "stage"]);
   });
 
+  // The last of several from and by, a text of its own, a final state to go to, and empty texts.
+  const wide: TransitionDef = { ...row("write_off", ["overdue", "lent"], "lost", ["member", "librarian"]), guard: available, guardSource: "", otherwiseForbidden: "" };
+  const wideTable: MachineTable = { ...loan, transitions: [renewLent, renewOverdue, { ...wide, from: ["requested"], by: ["visitor"] }, wide] };
+  const writeOff = (state: string, roles: string[], env: GuardEnv) => fire("write_off", state, roles, env, wideTable);
+
+  it("RT-015 every reason has its own fields only, on a row that has all of them", () => {
+    expect(writeOff("lent", ["visitor"], ok)).toStrictEqual(refused("role_forbidden", "role", { allowedRoles: ["member", "librarian"] }));
+    expect(writeOff("lent", ["librarian"], { "book.status": "lost" })).toStrictEqual(refused("guard_unsatisfied", "guard", { guardSource: "" }));
+    expect(writeOff("lent", ["librarian"], {})).toStrictEqual(refused("guard_unknown", "guard", { guardSource: "", unresolvedPaths: ["book.status"] }));
+    expect(writeOff("returned", ["librarian"], ok)).toStrictEqual(refused("invalid_from", "state", { expectedFrom: ["requested", "overdue", "lent"], otherwiseForbidden: "" }));
+  });
+
+  it("RT-015 control: that row is allowed to any of its roles, from any of its states", () => {
+    for (const state of ["overdue", "lent"]) {
+      for (const roles of [["member"], ["visitor", "librarian"], ["librarian", "visitor"]]) expect(writeOff(state, roles, ok).allowed).toBe(true);
+    }
+  });
+
   it("RT-015 the detail names nothing of the later steps", () => {
     expect(fire("lend", "lost", ["visitor"], {})).toStrictEqual(refused("role_forbidden", "role", { allowedRoles: ["librarian"] }));
   });
@@ -304,6 +347,21 @@ describe("canFire and evaluateGuard: the arguments", () => {
     expect(evaluateGuard(guard, nestedEnv)).toStrictEqual({ value: "true" });
     expect(guard).toStrictEqual(nested);
     expect(evaluateGuard(frozen(structuredClone(nested)), frozen({ ...nestedEnv }))).toStrictEqual({ value: "true" });
+  });
+
+  it("RT-003 lists that are out of order, and a value that is null, stay as they are", () => {
+    const wide = { ...lend, from: ["requested", "lent", "overdue"], by: ["visitor", "member", "librarian"], effects: ["z", "a", "m"] };
+    const table: MachineTable = { ...loan, transitions: [wide, { ...wide, from: ["reserved", "lost"] }] };
+    for (const state of ["overdue", "returned"]) {
+      const given = { state, actorRoles: ["z", "librarian", "a"], env: { "z.last": null, "book.status": "available", "a.first": null } };
+      const before = structuredClone({ table, given });
+      const result = canFire(table, "lend", given);
+      expect(result.allowed).toBe(state === "overdue");
+      expect(refusedRole(table, "lend", given.actorRoles)).toBeNull();
+      expect({ table, given }).toStrictEqual(before);
+      expect(Object.keys(given.env)).toStrictEqual(["z.last", "book.status", "a.first"]);
+      expect(canFire(frozen(structuredClone(table)), "lend", frozen(structuredClone(given)))).toStrictEqual(result);
+    }
   });
 
   it("RT-003 control: one changed value in the frozen arguments changes the result", () => {

@@ -67,26 +67,15 @@ describe("result shape and Kleene logic", () => {
     expect(evaluateGuard(leaf.unknown, base)).toStrictEqual({ value: "unknown", unresolvedPaths: ["gone"] });
   });
 
-  it.each(AND)("RT-021 %s and %s is %s", (left, right, expected) => {
-    expect(valueOf({ kind: "and", left: leaf[left], right: leaf[right] }, base)).toBe(expected);
-  });
-
-  it.each(OR)("RT-021 %s or %s is %s", (left, right, expected) => {
-    expect(valueOf({ kind: "or", left: leaf[left], right: leaf[right] }, base)).toBe(expected);
-  });
-
-  it.each([
-    ["true", "false"],
-    ["false", "true"],
-    ["unknown", "unknown"],
-  ] as const)("RT-021 not %s is %s", (operand, expected) => {
-    expect(valueOf({ kind: "not", operand: leaf[operand] }, base)).toBe(expected);
-  });
-
-  it("RT-021 an unknown part under not, and and or stays unknown until the other part decides", () => {
-    const hidden: GuardData = { kind: "not", operand: { kind: "and", left: leaf.unknown, right: leaf.true } };
-    expect(valueOf(hidden, base)).toBe("unknown");
-    expect(valueOf({ kind: "or", left: hidden, right: leaf.true }, base)).toBe("true");
+  it("RT-021 every combination is that of Kleene, and under not its opposite, with unknown unknown", () => {
+    const opposite: Record<Outcome, Outcome> = { true: "false", false: "true", unknown: "unknown" };
+    const cases = [...AND.map((row) => ["and", ...row] as const), ...OR.map((row) => ["or", ...row] as const)];
+    for (const [kind, left, right, expected] of cases) {
+      const operand: GuardData = { kind, left: leaf[left], right: leaf[right] };
+      expect([kind, left, right, valueOf(operand, base)]).toStrictEqual([kind, left, right, expected]);
+      expect([kind, left, right, valueOf({ kind: "not", operand }, base)]).toStrictEqual([kind, left, right, opposite[expected]]);
+      expect(valueOf({ kind: "not", operand: { kind: "not", operand } }, base)).toBe(expected);
+    }
   });
 
   it("RT-021 control: the value that closes the unknown case decides the result", () => {
@@ -96,19 +85,18 @@ describe("result shape and Kleene logic", () => {
 });
 
 describe("compare: missing values and types", () => {
-  it.each([
-    { title: "a missing left path", guard: cmp("a", "==", "x"), env: {} },
-    { title: "a null left value", guard: cmp("a", "!=", "x"), env: { a: null } },
-    { title: "a missing right path", guard: cmpPath("a", "==", "b"), env: { a: "x" } },
-    { title: "a null right value", guard: cmpPath("a", "!=", "b"), env: { a: "x", b: null } },
-    { title: "both missing", guard: cmpPath("a", "==", "b"), env: {} },
-  ])("RT-022 is unknown for $title", ({ guard, env }) => {
-    expect(valueOf(guard, env)).toBe("unknown");
-  });
-
-  it("RT-022 a missing value lets nobody through, by != and under not as well", () => {
-    expect(fire(cmp("a", "!=", "x"), {})).toMatchObject({ allowed: false, reason: "guard_unknown" });
-    expect(fire({ kind: "not", operand: cmp("a", "==", "x") }, { a: null })).toMatchObject({ allowed: false, reason: "guard_unknown" });
+  it("RT-022 no operator decides about a missing value, on either side, with and without as, and canFire does not allow it", () => {
+    const day = "2026-01-01T00:00:00Z";
+    const envs: GuardEnv[] = [{}, { a: null, b: null }, { a: day }, { a: day, b: null }, { b: day }, { a: null, b: day }];
+    for (const op of ops) {
+      const plain = cmpPath("a", op, "b");
+      for (const node of [plain, datetime(plain)]) {
+        for (const env of envs) {
+          expect([op, valueOf(node, env)]).toStrictEqual([op, "unknown"]);
+          expect([fire(node, env).allowed, fire({ kind: "not", operand: node }, env).allowed]).toStrictEqual([false, false]);
+        }
+      }
+    }
   });
 
   it("RT-022 control: with the value present the compare is decided", () => {
@@ -137,13 +125,51 @@ describe("compare: missing values and types", () => {
   });
 });
 
+describe("the six operators", () => {
+  // For a smaller, an equal and a greater left value: ==, !=, <, <=, >, >=.
+  const holds = [
+    { order: "smaller", expected: [false, true, true, true, false, false] },
+    { order: "equal", expected: [true, false, false, true, false, true] },
+    { order: "greater", expected: [false, true, false, false, true, true] },
+  ] as const;
+  const kinds = {
+    text: { smaller: ["a", "b"], equal: ["a", "a"], greater: ["b", "a"] },
+    number: { smaller: [9, 10], equal: [10, 10], greater: [10, 9] },
+    datetime: {
+      smaller: ["2026-01-01T09:00:00+09:00", "2026-01-01T00:00:01Z"],
+      equal: ["2026-01-01T09:00:00+09:00", "2026-01-01T00:00:00Z"],
+      greater: ["2026-01-01T00:00:01Z", "2026-01-01T09:00:00+09:00"],
+    },
+  } as const;
+
+  /** What the six operators say of the two values, and what `canFire` does with it. */
+  const said = (kind: keyof typeof kinds, order: "smaller" | "equal" | "greater"): boolean[] => {
+    const [left, right] = kinds[kind][order];
+    return ops.map((op) => {
+      const node = cmpPath("a", op, "b");
+      const guard = kind === "datetime" ? datetime(node) : node;
+      const env = { a: left, b: right };
+      expect(valueOf(guard, env)).toBe(String(fire(guard, env).allowed));
+      return fire(guard, env).allowed;
+    });
+  };
+
+  it("RT-023 every operator on a smaller, an equal and a greater text", () => {
+    for (const { order, expected } of holds) expect(said("text", order)).toStrictEqual(expected);
+  });
+
+  it("RT-024 every operator on a smaller, an equal and a greater number", () => {
+    for (const { order, expected } of holds) expect(said("number", order)).toStrictEqual(expected);
+  });
+
+  it("RT-028 every operator on an earlier, the same and a later instant", () => {
+    for (const { order, expected } of holds) expect(said("datetime", order)).toStrictEqual(expected);
+  });
+});
+
 describe("compare without as: strings and numbers", () => {
   it.each([
-    ["loan", "==", "loan", "true"],
-    ["loan", "!=", "loan", "false"],
     ["loan", "==", "Loan", "false"],
-    ["loan", "!=", "book", "true"],
-    ["book", "!=", "loan", "true"],
     ["B", "<", "a", "true"],
     ["𐀀", "<", "\uFFFF", "false"],
     ["\uE000", "<", "𐀀", "true"],
@@ -153,10 +179,10 @@ describe("compare without as: strings and numbers", () => {
     ["loans", "<=", "loan", "false"],
     ["é", "==", "e\u0301", "false"],
     ["loan", "==", "loan ", "false"],
+    [" loan", "==", "loan", "false"],
+    ["1", "==", "01", "false"],
+    ["00000000-0000-4000-8000-000000000001", "==", "00000000-0000-4000-8000-000000000002", "false"],
     ["10", "<", "9", "true"],
-    ["a", "<=", "a", "true"],
-    ["a", ">", "a", "false"],
-    ["b", ">=", "a", "true"],
     // The texts true and false are plain strings between themselves.
     ["false", "<", "true", "true"],
     ["true", "<=", "false", "false"],
@@ -183,11 +209,6 @@ describe("compare without as: strings and numbers", () => {
   });
 
   it.each([
-    [2, "<", 10, "true"],
-    [10, "<", 10, "false"],
-    [10, "<=", 10, "true"],
-    [10, ">", 10, "false"],
-    [10, ">=", 10, "true"],
     [-1, ">", -2, "true"],
     [Number.MAX_SAFE_INTEGER, ">", Number.MAX_SAFE_INTEGER - 1, "true"],
     [Number.MAX_SAFE_INTEGER, "<", Number.MIN_SAFE_INTEGER, "false"],
@@ -223,13 +244,10 @@ describe("compare as datetime", () => {
   it.each([
     ["2026-01-01T00:00:00.1Z", "==", "2026-01-01T00:00:00.10Z", "true"],
     ["2026-01-01T00:00:00Z", "==", "2026-01-01T00:00:00.000Z", "true"],
-    ["2026-01-01T00:00:00Z", "!=", "2026-01-01T00:00:00.000Z", "false"],
-    ["2026-01-01T09:00:00+09:00", "==", "2026-01-01T00:00:00Z", "true"],
-    ["2026-01-01T09:00:00+09:00", "<", "2026-01-01T00:30:00Z", "true"],
-    ["2026-01-01T09:00:00+09:00", ">", "2026-01-01T00:30:00Z", "false"],
     ["2026-01-01T00:00:00.120000+00:00", "==", "2026-01-01T00:00:00.12Z", "true"],
     ["2026-01-01T00:00:00.000001Z", ">", "2026-01-01T00:00:00Z", "true"],
     ["2026-01-01T00:00:00.999999Z", "<", "2026-01-01T00:00:01Z", "true"],
+    ["2026-01-01T00:00:00-00:30", "==", "2026-01-01T00:30:00Z", "true"],
     ["2026-01-01T00:00:00-00:00", "==", "2026-01-01T00:00:00+00:00", "true"],
     ["2025-12-31T19:30:00-04:30", "==", "2026-01-01T00:00:00Z", "true"],
     // An offset that crosses the day, and instants before 1970.
@@ -238,9 +256,7 @@ describe("compare as datetime", () => {
     ["1969-12-31T23:59:59.4Z", "<", "1969-12-31T23:59:59.5Z", "true"],
     ["0001-01-01T00:00:00Z", "<", "9999-12-31T23:59:59.999999Z", "true"],
     // Digits below the millisecond count.
-    ["2026-01-01T00:00:00.0002Z", "<=", "2026-01-01T00:00:00.0001Z", "false"],
     ["2026-01-01T00:00:00.0002Z", "==", "2026-01-01T00:00:00.0001Z", "false"],
-    ["2026-01-01T00:00:00.0002Z", "!=", "2026-01-01T00:00:00.0001Z", "true"],
     ["2026-01-01T00:00:00.0001Z", "<", "2026-01-01T00:00:00.0002Z", "true"],
     ["2026-01-01T09:00:00.0001+09:00", "==", "2026-01-01T00:00:00.00010Z", "true"],
   ] as const)("RT-028 %s %s %s is %s", (left, op, right, expected) => {
@@ -374,6 +390,12 @@ describe("as decimal", () => {
   ];
   const f = cmp("a", "==", "other");
 
+  it("RT-035 no operator compares two decimals, equal or not", () => {
+    for (const op of ops) {
+      for (const value of ["1.5", "10", "9"]) expect([op, value, valueOf(decimal(cmp("a", op, value)), env)]).toStrictEqual([op, value, "unknown"]);
+    }
+  });
+
   it.each(nodes)("RT-035 $title is unknown, also under not and beside false, and canFire does not allow it", ({ node }) => {
     const odd = decimal(node);
     const guards: GuardData[] = [odd, { kind: "not", operand: odd }, { kind: "or", left: f, right: odd }, { kind: "or", left: odd, right: f }];
@@ -431,6 +453,8 @@ describe("compare: booleans and paths", () => {
     [true, "!=", "yes", "unknown"],
     [true, "!=", "", "unknown"],
     [true, "!=", 0, "unknown"],
+    [true, "==", 1, "unknown"],
+    [false, "==", 0, "unknown"],
     [true, "<", "true", "unknown"],
     [false, "<=", "false", "unknown"],
   ] as const)("RT-025 %j %s the literal %j is %s", (value, op, literal, expected) => {
@@ -632,6 +656,35 @@ describe("a node of an unknown kind", () => {
   });
 });
 
+describe("a guard whose form is broken", () => {
+  const broken = [
+    "null", "{}", '{"kind":"toString"}', '{"kind":"constructor"}', '{"path":"yes","op":"==","rhs":{"kind":"literal","value":"y"}}',
+    '{"kind":"compare","path":"yes","op":"=="}', '{"kind":"compare","path":"yes","op":"==","rhs":null}', '{"kind":"compare","path":"yes","op":"==","rhs":{"kind":"literal"}}',
+    '{"kind":"compare","path":"yes","op":"!=","rhs":{"kind":"literal","value":null}}', '{"kind":"in","path":"yes"}', '{"kind":"in","path":"yes","values":[null]}',
+    '{"kind":"not"}', '{"kind":"not","operand":null}', '{"kind":"and","left":{"kind":"in","path":"yes","values":["y"]}}', '{"kind":"or","left":null,"right":null}',
+  ];
+  /** Whether `canFire` allows it. An error allows nothing. */
+  const allows = (guard: GuardData): boolean => {
+    try {
+      return fire(guard).allowed;
+    } catch {
+      return false;
+    }
+  };
+
+  it("RT-037 is never allowed, under not as well", () => {
+    for (const text of broken) {
+      const guard: GuardData = JSON.parse(text);
+      expect([text, allows(guard), allows({ kind: "not", operand: guard })]).toStrictEqual([text, false, false]);
+    }
+  });
+
+  it("RT-037 control: the whole node is allowed", () => {
+    expect(allows(leaf.true)).toBe(true);
+    expect(allows({ kind: "not", operand: leaf.false })).toBe(true);
+  });
+});
+
 describe("a compare that this version cannot read", () => {
   const odd = [
     { title: "an unknown operator", text: '{"kind":"compare","path":"yes","op":"like","rhs":{"kind":"literal","value":"y"}}' },
@@ -657,6 +710,8 @@ describe("a node with an unknown as", () => {
     { title: "an in", guard: node('{"kind":"in","path":"yes","values":["y"],"as":"number"}') },
     { title: "a contains", guard: node(`{"kind":"contains","path":"book.editor_ids","ref":"actor.id","as":"text"}`) },
     { title: "a not", guard: node(`{"kind":"not","operand":{${literal}},"as":"text"}`) },
+    { title: "an or", guard: node(`{"kind":"or","left":{${literal}},"right":{${literal}},"as":"text"}`) },
+    { title: "a compare whose as is a name of every object", guard: node(`{${literal},"as":"toString"}`) },
     { title: "an and", guard: node(`{"kind":"and","left":{${literal}},"right":{${literal}},"as":"text"}`) },
   ];
   const env: GuardEnv = { ...base, [hasKey]: true };

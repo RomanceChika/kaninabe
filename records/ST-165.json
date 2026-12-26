@@ -4,5 +4,30 @@
  "kind": "stopper",
  "cast": "default",
  "unit": "ST-165",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "e5fe357e32a79b496cee32e8957244ed1cc4e98190da066f137537b38a593831"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "53c98e3d957ab6800ffbf8410a0abc14048786920af4c63c2e673121d40b6742"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 4
+   },
+   "commit": "303e52763d11b8ec35f524de57d25aae92fa71f1"
+  }
+ ]
 }

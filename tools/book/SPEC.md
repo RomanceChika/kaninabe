@@ -172,7 +172,7 @@ Each finding is a line `book: <finding>`. `<at>` is `section <n> (<marked entrie
 ## Cannot judge
 
 - The book, the base book (when given), the module tree or an entry file is missing, unreadable or malformed (for example a fence left open). The exception is the absent file of an entry that only `entries` gives and no mark names.
-- The `entries` of a module of the module tree are not a list of names.
+- The `entries` of a module of the module tree are not a list of names. A name is one or more parts joined by `/`; a part is made of lower-case letters, digits and `-`, and starts and ends with a letter or a digit. This is the form that the check of the module table (`arch check`) accepts.
 - The base book has no `## N.` section.
 - Two `## N.` headings of the book have the same number.
 - A line outside fences starts with `Landed:` and does not have the form of a mark, also before the first `## N.` heading.

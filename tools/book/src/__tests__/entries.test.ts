@@ -75,6 +75,20 @@ describe("no verdict: entries of the module tree that are not a list of names", 
   });
 });
 
+describe("no verdict: entries of the module tree whose names are not of the form of a name", () => {
+  it.each(["", "Side", "side/", "/side", "side//er", "-side", "side-", "side/-er", "../side", "side.ts", "si de", "side\\er", "sidé"])("exits 2 for the name %j", (name) => {
+    const report = check({ files: { "m.json": tree(["deep/er", name]), [`tree/${DEEP}`]: EMPTY, [`tree/compiler/expr/src/${name}/index.ts`]: EMPTY } });
+    expect(report).toMatchObject({ code: 2, out: "" });
+    expect(report.err).toMatch(/^book: .+\n$/u);
+  });
+
+  it.each(["side", "s", "9", "side-2/deep-er", "a/b/c"])("judges as usual for the name %j (control)", (name) => {
+    const entry = `tree/compiler/expr/src/${name}/index.ts`;
+    expect(check({ files: { "m.json": tree([name]), [entry]: EMPTY } })).toEqual(GREEN);
+    expect(check({ files: { "m.json": tree([name]), [entry]: TERM } })).toEqual(red(unmarked(entry.slice(5), "Term")));
+  });
+});
+
 /** The small book and its tree as real files, so that a file that is not there and one that cannot be read are told apart. */
 describe("the file of an entry that only entries gives, on disk", () => {
   let root = "";

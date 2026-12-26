@@ -82,6 +82,39 @@ The schema:
 - SY-053: a function of `s` and `keysOfSchema` throw for a schema that `s` did not make, and `s.object` throws for an empty key, a key `$at` and a key that holds a `.`.
 - SY-057: a schema does not change after it is made: a later change to the fields, the range, the values or the relations that were given to `s` changes nothing. The kind that `defineKind` gives back cannot be changed.
 
+## The layer units (`@kaninabe/spec/product`, `domain`, `access`, `data`, `ops`, `ui`)
+
+The schema of each kind that has one, as one const for each layer. A kind takes the keys that the unit `model` reads in this version, and no other: a key that says something and changes nothing would mislead the one who wrote it. The unit of work that reads a key adds it. What a key is for stands in its schema file, and what an omission means comes from section 5 of the interface book. The findings below are about a front matter that the reading above takes: one that it refuses gives the `SYN1` of that reading (SY-034), whatever its keys are.
+
+- SY-058: the entry of a layer unit exports one const and nothing else: `PRODUCT_KINDS` (`product_roots`), `DOMAIN_KINDS` (`entity_spec`, `state_spec`, `action_spec`), `ACCESS_KINDS` (`role_spec`, `access_spec`), `DATA_KINDS` (`data_table`, `query_spec`), `OPS_KINDS` and `UI_KINDS` (empty). The value at a key is the kind of that id, and stands in the layer that `module-tree.json` gives it.
+- SY-059: `standard` of a kind is a file of this repository that speaks of the kind.
+- SY-060: each kind has the keys of this table. `?` stands behind a key that may be left out and whose omission is `neutral`, `?strict` behind one whose omission is `strict`. The expressions stand in the positions `guard`, `reads_when` (`when`), `index_where` (`where`) and `query_filter` (`filters`).
+
+| kind | keys |
+|---|---|
+| `product_roots` | `scope`, `id`, `roots` (`specs`), `migrations?` (`opening`, `closing`), `uses` |
+| `entity_spec` | `scope`, `id`, `entity`, `table?`, `fields` (`name`, `type`, `required?`, `auto?`, `session?strict`, `max_length?strict`, `unbounded?strict`, `min?`, `max?`; `personal` is not supported) |
+| `state_spec` | `scope`, `id`, `state_machine`, `states` (`id`), `initial`, `final`, `events` (`id`, `from`, `to`, `by`, `guard`) |
+| `action_spec` | `scope`, `id`, `handles`, `input`, `errors` (`inherits`) |
+| `role_spec` | `scope`, `id`, `roles` (`id`, `kind?strict`, `claim?strict`) |
+| `access_spec` | `scope`, `id`, `entity`, `reads` (`by`, `scope`, `when`) |
+| `data_table` | `scope`, `id`, `table`, `entity?`, `framework?`, `internal?`, `ddl_migration`, `indexes?` (`name`, `on`, `unique?`, `where?`), `functions?` (`name`, `shape`, `migration`) |
+| `query_spec` | `scope`, `id`, `name`, `for`, `source`, `scope_used`, `returns`, `filters?`, `sort?`, `paging`, `projection` |
+
+- SY-061: a key of SY-060 without `?` that is left out of a mapping that is there gives `SYN4`, but for `personal`.
+- SY-072: a key of SY-060 with `?` may be left out, and may be written, whatever other keys are there, but for what SY-066, SY-067 and SY-068 say.
+- SY-062: a key that is not in SY-060, and is not the `doc_type` of the top, gives `SYN3`, one that a standard names too: a label, `test_cases`, `implies`, `creates`, `writes`, `deletes`, `errors.additional`, `bounded_by`.
+- SY-063: `personal` of a field gives `SYN7`, whatever it holds.
+- SY-064: these keys take these words only, and another gives `SYN5`: `scope` of a document `common` (`backend` for `action_spec`, `data_table` and `query_spec`), `uses` the 14 groups of `KindGroup`, `errors.inherits` `common`, `kind` of a role `authenticated_default`, `scope` of a read rule `all` and `none`, `framework` `domain_events`, `shape` `transition` and `list`, `scope_used` `all`, `returns` `many`, `paging` `cursor`.
+- SY-065: `guard` of an event and `when` of a read rule must be written: an expression, or `true` for no condition. Left out they give `SYN4`; `false`, a text that is only `true` or `false`, and an empty text give `SYN5`.
+- SY-066: a field does not have both `max_length` and `unbounded` (`SYN6`). `max_length` is a whole number of 1 or more, and `unbounded` is the reason, a text that is not only white space.
+- SY-073: `min` and `max` of a field are whole numbers with no range of their own: every one that SY-013 lets a document write, so from -9007199254740991 to 9007199254740991. One beyond that gives `SYN1`, for `max_length` too.
+- SY-067: a role has exactly one ground, `kind` or `claim`. None and both give `SYN6`.
+- SY-068: a table has either `entity`, or `internal` and `framework` together. Anything else gives `SYN6`.
+- SY-069: the type of a parsed value has the keys of its kind: what `parseWith` gives for a kind of a layer is read without a cast.
+- SY-070: an item of `final`, `from`, `by`, `input`, `on`, `for`, `filters`, `sort` and `projection`, and `where` of an index, are texts. `true` for no condition is not taken there: it gives `SYN5`, as a number does.
+- SY-071: `reads` must be written (`SYN4`). An empty list is accepted, and says that nobody reads.
+
 ## Not promised
 
 - The wording of `message` and `fix`, but for the line number of SY-025.
@@ -95,6 +128,7 @@ The schema:
 - What a file without front matter means: `sniffKind` says `null`, and who reads the files of a product decides.
 - That an expression can be read: that is the work of the module `expr`.
 - What a key left out with `strict` means to the reader of the value: the module that reads it takes the strict side.
+- That a group of `uses` is one that this version can read, that `internal` is `true`, that `max_length`, `unbounded`, `min` and `max` fit the type of the field, that `min` is not above `max`, that a name is there once, that a list is not empty, and that a name, a type, a sort key or a path means something: the unit `model` looks at what a value means.
 
 ## model (`@kaninabe/spec/model`)
 

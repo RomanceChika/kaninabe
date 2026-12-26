@@ -1,1 +1,1 @@
-export {};
+export const OPS_KINDS = {};

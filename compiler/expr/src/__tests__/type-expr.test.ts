@@ -43,7 +43,24 @@ describe("XP-009 every path has a type", () => {
 
 const NAMES = ["guard", "when", "reads_when", "binding", "precondition", "query_filter", "index_where", "formal"] as const satisfies readonly PositionName[];
 const ALLOWED = { nullTest: ["formal"], actorAttributes: ["guard", "when", "precondition", "query_filter"], now: ["guard", "when", "precondition", "query_filter"], runtime: ["guard", "when", "reads_when", "binding", "precondition"] };
+/** Every place where a path can stand. */
+const PLACES: readonly ((path: string) => string)[] = [(path) => `${path} == a.b`, (path) => `a.b < ${path}`, (path) => `${path} in [x]`, (path) => `${path} contains a.b`, (path) => `a.b contains ${path}`, (path) => `${path} is null`];
+const askedAt = (source: string, position: PositionName): readonly string[] => {
+  const result = typeExpr(source, { resolve: ([first]) => (first === "x" ? { ok: false, reason: "no field" } : { ok: true, type: { kind: "enum", values: ["x"], nullable: false, resolved: null } }) }, position);
+  return result.ok ? [] : result.problems.map(({ code }) => code);
+};
 describe("XP-010 where an expression stands", () => {
+  it("XP-010 the words `now` and `actor` are asked about at every place of a path", () => {
+    for (const place of PLACES) {
+      const refusing = (path: string, code: string): readonly string[] => NAMES.filter((name) => askedAt(place(path), name).includes(code));
+      expect([refusing("actor", "path"), refusing("now.day", "path")]).toStrictEqual([NAMES, NAMES]);
+      if (place("") === " is null") continue;
+      expect(refusing("now", "position")).toStrictEqual(NAMES.filter((name) => !ALLOWED.now.includes(name)));
+      expect(refusing("actor.branch", "position")).toStrictEqual(NAMES.filter((name) => !ALLOWED.actorAttributes.includes(name)));
+    }
+    expect(["now is null", "actor.branch is null"].map((source) => askedAt(source, "formal"))).toStrictEqual([["position"], ["position"]]);
+  });
+
   it("XP-010 the table says which position allows what", () => {
     expect(Object.keys(POSITIONS)).toStrictEqual(NAMES);
     expect(NAMES.filter((name) => POSITIONS[name].nullTest)).toStrictEqual(ALLOWED.nullTest);
@@ -85,8 +102,8 @@ describe("XP-011 a literal is a value of the kind of its path", () => {
   });
 
   it("XP-011 the same is asked of a comparison, and of every value of a list", () => {
-    expect(codesOf("pages == 'x'")).toStrictEqual(["literal"]);
-    expect(codesOf("state != stolen")).toStrictEqual(["literal"]);
+    for (const op of ["==", "!=", "<", "<=", ">", ">="]) expect(["pages OP 'x'", "pages OP 2147483648", "title OP lost", "title OP state"].map((source) => codesOf(source.replace("OP", op)))).toStrictEqual([["literal"], ["literal"], ["literal"], ["literal"]]);
+    expect([codesOf("state != stolen"), codesOf("title in ['a', state, lost]")]).toStrictEqual([["literal"], ["literal", "literal"]]);
     expect(codesOf("state in [on_loan, stolen, lost, 1, lost, stolen]")).toStrictEqual(["literal", "literal", "literal"]);
   });
 
@@ -101,6 +118,7 @@ describe("XP-011 a literal is a value of the kind of its path", () => {
     const every = (type: Omit<PathType<null>, "nullable" | "resolved">): TypeEnv<null> => ({ resolve: () => ({ ok: true, type: { ...type, nullable: false, resolved: null } }) });
     const asked: readonly (readonly [string, TypeEnv<null>])[] = ["state == title", "state in [title]", "state not in [title]"].flatMap((source) => [[source, twice], [source, every({ kind: "enum", values: ["title"] })]]);
     for (const [source, names] of [...asked, ["is_rare == true", every({ kind: "boolean" })], ["is_rare in [true]", every({ kind: "boolean" })]] as const) expect(typeExpr(source, names, "guard")).toMatchObject({ ok: false, problems: [{ code: "literal" }] });
+    expect(typeExpr("state in [title, title]", every({ kind: "enum", values: ["title"] }), "guard")).toMatchObject({ problems: [{ code: "literal" }, { code: "literal" }] });
     expect(problemsOf("title == lost")).toStrictEqual([{ code: "literal", message: "`lost` is no text: write `'lost'` for a text, `entity.field` for a field", span: { offset: 0, length: 13 } }]);
   });
 

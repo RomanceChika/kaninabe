@@ -144,7 +144,7 @@ describe("XP-003 what is refused, and where", () => {
   });
 
   it("XP-003 a list without a value, or with a path or a null in it, is refused", () => {
-    expect(["a in []", "a not in []", "a in [b.c]", "a in [now]", "a in [null]", "a == null"].filter((source) => refusalOf(source) === null)).toStrictEqual([]);
+    expect(["a in []", "a not in []", "a in [b.c]", "a in [now]", "a in [null]", "a in [1, b.c]", "a in [1, now]", "a in [1, null]", "a == null"].filter((source) => refusalOf(source) === null)).toStrictEqual([]);
   });
 
   it("XP-003 control: with brackets both are taken", () => {

@@ -922,7 +922,7 @@ const GATE_IF = "github.event_name != 'schedule' || needs.plan.outputs.run == 't
 const TOOLS_INSTALL = 'sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check\necho "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"';
 const SETUP = ['npm ci', 'npm --prefix legacy/spec-tools ci', 'npm --prefix docs ci', TOOLS_INSTALL];
 /** What a split job runs before the common setup: the check of the lockfiles comes before the first install from them. */
-const BEFORE_SETUP = { framework: [['node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts --root ../..', 'legacy/spec-tools']] };
+const BEFORE_SETUP = { framework: [['node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts --root "$GITHUB_WORKSPACE"', 'legacy/spec-tools']] };
 const VITEST = (set) => ['./node_modules/.bin/vitest run --config vitest' + set + '.config.ts', 'legacy/spec-tools'];
 /** The commands of each split job after the common setup: together they are the former `checks` job, and `npm run test:spec-tools` as its two sets. */
 const SPLIT_STEPS = {
@@ -1392,7 +1392,7 @@ describe('ci.yml: `framework` checks the lockfiles before it installs from them'
   const FILES = ['product.md', 'legacy/spec-tools/cli', 'legacy/spec-tools/lib', ...manifests];
   const HIDDEN = 'NOT_FOR_THE_LOG';
   /** The first command of the job, run as the job runs it on a tree without any installed dependency, with `added` put into the tree: [exit status, the paths that it is red on]. */
-  const firstCommand = (added = {}) => {
+  const firstCommand = (added = {}, env = {}) => {
     const step = parseCi(real('ci.yml')).jobs.framework.steps.find((s) => s.run !== undefined);
     // Another command would run for real, and `npm ci` asks the network.
     assert.deepEqual([[step.run, step['working-directory']]], BEFORE_SETUP.framework);
@@ -1402,7 +1402,7 @@ describe('ci.yml: `framework` checks the lockfiles before it installs from them'
       mkdirSync(path.join(tree, path.dirname(f)), { recursive: true });
       writeFileSync(path.join(tree, f), text);
     }
-    const r = spawnSync('bash', ['-e', '-c', step.run], { cwd: path.join(tree, step['working-directory']), encoding: 'utf8', env: { ...RUNNER, PATH: process.env.PATH, HOME: tree, LC_ALL: 'C.UTF-8' } });
+    const r = spawnSync('bash', ['-e', '-c', step.run], { cwd: path.join(tree, step['working-directory']), encoding: 'utf8', env: { ...RUNNER, GITHUB_WORKSPACE: tree, PATH: process.env.PATH, HOME: tree, LC_ALL: 'C.UTF-8', ...env } });
     rmSync(tree, { recursive: true });
     const locks = manifests.filter((f) => f.endsWith('package-lock.json')).length;
     assert.ok(r.stdout.includes(`deps:check:offline: lockfile ${locks} `), `${r.stdout}${r.stderr}`);
@@ -1425,6 +1425,14 @@ describe('ci.yml: `framework` checks the lockfiles before it installs from them'
       assert.deepEqual(firstCommand({ [f]: 'x\n', 'yarn.lock': 'x\n' }), [1, ['yarn.lock']]);
     });
   }
+
+  it('reads the whole repository when INIT_CWD names another directory', () => {
+    assert.deepEqual(firstCommand({ 'yarn.lock': 'x\n' }, { INIT_CWD: '/' }), [1, ['yarn.lock']]);
+  });
+
+  it('is red without the path of the checkout', () => {
+    assert.throws(() => firstCommand({}, { GITHUB_WORKSPACE: '' }), /deps:check:offline: /);
+  });
 
   it('does not print the user part of a source, or what a configuration file holds', () => {
     const lock = JSON.parse(readFileSync(path.join(repoRoot, 'tools/package-lock.json'), 'utf8'));
@@ -1595,7 +1603,7 @@ describe('ci.yml: the deciding step of a night reads the list of runs to its end
 });
 
 /** The step of `framework` that checks the lockfiles, as `ci.yml` holds it. */
-const LOCKFILE_STEP = '      - name: The lockfiles, before the first install from them\n        working-directory: legacy/spec-tools\n        run: node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts --root ../..\n';
+const LOCKFILE_STEP = '      - name: The lockfiles, before the first install from them\n        working-directory: legacy/spec-tools\n        run: node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts --root "$GITHUB_WORKSPACE"\n';
 
 describe('ci.yml: the stages are in parallel, a night and a version without a tag run the full stage, and a failed stage is never read as a pass', () => {
   it('the real ci.yml has no finding (events, the split of the former checks job, the conditions, and the behaviour of the three deciding steps run in bash)', () => {

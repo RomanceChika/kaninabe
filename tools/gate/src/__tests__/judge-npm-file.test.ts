@@ -49,6 +49,7 @@ describe("gate judge is red on a file that npm reads by itself, however the diff
     tables(repo);
     repo.commit({ [FILE]: "a\n" });
     const a = judged(repo, ...pr(changing(repo, (dir) => { unlinkSync(path.join(dir, FILE)); symlinkSync("b", path.join(dir, FILE)); })));
+    expect(a.out).toContain(`npm-file ${FILE}: ${FILE} is a file that npm reads by itself; no PR may change one`);
     expect(a.out).toContain("gate freeze: 1 finding(s)");
     expect(a.code).toBe(1);
   });

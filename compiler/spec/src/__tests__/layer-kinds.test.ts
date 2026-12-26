@@ -7,7 +7,7 @@ import * as product from "@kaninabe/spec/product";
 import { keysOfSchema, parseWith, sniffKind, type Infer, type Schema } from "@kaninabe/spec/syntax";
 import * as ui from "@kaninabe/spec/ui";
 import { describe, expect, it } from "vitest";
-import { answer, FULL, KINDS, LANDED, LEAST, textOf, without, withValue, type Landed } from "./documents.ts";
+import { answer, FRAMEWORK, FULL, KINDS, LANDED, LEAST, textOf, without, withValue, type Landed } from "./documents.ts";
 
 const ROOT = new URL("../../../../", import.meta.url);
 
@@ -105,6 +105,8 @@ describe("the keys of a kind", () => {
       ["data_table", "functions", [{ name: "list_open_loans", shape: "list", migration: "030.sql" }]], ["query_spec", "filters", ["id == 1"]], ["query_spec", "sort", ["id asc"]],
     ];
     expect(cases.map(([kind, path, value]) => [path, answer(kind, withValue(LEAST[kind], path, value))])).toEqual(cases.map(([, path]) => [path, []]));
+    const tables = cases.filter(([kind]) => kind === "data_table");
+    expect(tables.map(([kind, path, value]) => [path, answer(kind, withValue(FRAMEWORK, path, value))])).toEqual(tables.map(([, path]) => [path, []]));
   });
   /** The value of the full document of a kind, with the type of the kind. */
   function valueOf<B extends Schema<unknown>>(kind: Landed, body: B): Infer<B> {

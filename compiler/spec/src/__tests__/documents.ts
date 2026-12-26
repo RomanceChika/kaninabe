@@ -56,6 +56,9 @@ export const LEAST: Readonly<Record<Landed, Doc>> = {
   query_spec: { scope: "backend", id: "query-open-loans", name: "open_loans", for: ["librarian"], source: "loan", scope_used: "all", returns: "many", paging: "cursor", projection: ["id"] },
 };
 
+/** A table of the framework, which has no entity. */
+export const FRAMEWORK: Doc = { scope: "backend", id: "table-domain_events", table: "domain_events", internal: true, framework: "domain_events", ddl_migration: "002_events.sql" };
+
 const isPlace = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 /** A copy of `doc` in which `change` was done to the mapping at `steps`. */

@@ -2,7 +2,7 @@ import type { ACCESS_KINDS } from "@kaninabe/spec/access";
 import type { DATA_KINDS } from "@kaninabe/spec/data";
 import type { Infer } from "@kaninabe/spec/syntax";
 import { describe, expect, it } from "vitest";
-import { answer, FULL, LANDED, withValue, without, type Doc, type Landed } from "./documents.ts";
+import { answer, FRAMEWORK, FULL, LANDED, withValue, without, type Landed } from "./documents.ts";
 
 type Case = readonly [Landed, string, Parameters<typeof withValue>[2]];
 /** What each case answers when the value is written at the path of the full document. */
@@ -50,9 +50,6 @@ const WHOLE = {
   paging: { cursor: true } satisfies Record<Query["paging"], true>,
 };
 const casesOf = (which: 2 | 3): readonly Case[] => SETS.flatMap((row) => row[which].map((word): Case => [row[0], row[1], word]));
-
-/** The full document of a table of the framework. */
-const FRAMEWORK: Doc = { scope: "backend", id: "table-domain_events", table: "domain_events", internal: true, framework: "domain_events", ddl_migration: "002_events.sql" };
 
 describe("what a kind refuses", () => {
   it("SY-062 a key that nothing reads yet gives `SYN3`", () => {

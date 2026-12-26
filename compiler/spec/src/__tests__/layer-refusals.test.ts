@@ -149,11 +149,13 @@ describe("what falls to the strict side", () => {
     expect(answers(cases)).toEqual(allAccepted(cases));
   });
   const LIMITS = ["fields.1.min", "fields.1.max"] as const;
-  it("SY-073 `min` and `max` are whole numbers: a fraction, a text and a truth value give `SYN5`", () => {
+  it("SY-073 `min` and `max` are whole numbers: a fraction, a text and a truth value give `SYN5`, and a number that JavaScript rounds gives `SYN1`", () => {
     const cases = LIMITS.flatMap((path) => [1.5, "1", true].map((value): Case => ["entity_spec", path, value]));
     expect(answers(cases)).toEqual(allWith("SYN5", cases));
+    const rounded: readonly Case[] = [...LIMITS, "fields.1.max_length"].flatMap((path) => [Number.MIN_SAFE_INTEGER - 1, Number.MAX_SAFE_INTEGER + 1].map((value): Case => ["entity_spec", path, value]));
+    expect(answers(rounded)).toEqual(rounded.map(() => ["SYN1 "]));
   });
-  it("SY-073 control: every whole number is accepted, below 0 too", () => {
+  it("SY-073 control: every whole number that JavaScript does not round is accepted, below 0 too", () => {
     const cases = LIMITS.flatMap((path) => [Number.MIN_SAFE_INTEGER, -5, 0, Number.MAX_SAFE_INTEGER].map((value): Case => ["entity_spec", path, value]));
     expect(answers(cases)).toEqual(allAccepted(cases));
   });

@@ -108,7 +108,7 @@ The schema of each kind that has one, as one const for each layer. A kind takes 
 - SY-064: these keys take these words only, and another gives `SYN5`: `scope` of a document `common` (`backend` for `action_spec`, `data_table` and `query_spec`), `uses` the 14 groups of `KindGroup`, `errors.inherits` `common`, `kind` of a role `authenticated_default`, `scope` of a read rule `all` and `none`, `framework` `domain_events`, `shape` `transition` and `list`, `scope_used` `all`, `returns` `many`, `paging` `cursor`.
 - SY-065: `guard` of an event and `when` of a read rule must be written: an expression, or `true` for no condition. Left out they give `SYN4`; `false`, a text that is only `true` or `false`, and an empty text give `SYN5`.
 - SY-066: a field does not have both `max_length` and `unbounded` (`SYN6`). `max_length` is a whole number of 1 or more, and `unbounded` is the reason, a text that is not only white space.
-- SY-073: `min` and `max` of a field are whole numbers, with no range of their own: below 0 too.
+- SY-073: `min` and `max` of a field are whole numbers with no range of their own: every one that SY-013 lets a document write, so from -9007199254740991 to 9007199254740991. One beyond that gives `SYN1`, for `max_length` too.
 - SY-067: a role has exactly one ground, `kind` or `claim`. None and both give `SYN6`.
 - SY-068: a table has either `entity`, or `internal` and `framework` together. Anything else gives `SYN6`.
 - SY-069: the type of a parsed value has the keys of its kind: what `parseWith` gives for a kind of a layer is read without a cast.

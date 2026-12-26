@@ -53,7 +53,7 @@ jobs:
             fi
           elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
             rows=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&branch=dev&per_page=30" --jq '.workflow_runs[] | [.id, .head_sha, .status, .conclusion] | join(" ")')
-            last=$(printf '%s\n' "$rows" | awk -v id="$GITHUB_RUN_ID" '$1 + 0 < id + 0 { print $2, $3, $4; exit }')
+            last=$(printf '%s\n' "$rows" | awk -v id="$GITHUB_RUN_ID" '!seen && $1 + 0 < id + 0 { print $2, $3, $4; seen = 1 }')
             if [ "$last" = "$GITHUB_SHA completed success" ]; then
               run=false
             fi

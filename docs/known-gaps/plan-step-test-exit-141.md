@@ -1,0 +1,5 @@
+# The test of the step `plan` in `workflow-guard.test.mjs` went red once with exit code 141
+
+In `tests/pr-gate/workflow-guard.test.mjs`, the test "the same commit, cancelled, with a success of the same commit before it" in the group of the step `plan` failed once in CI with exit code 141 (SIGPIPE: a process wrote into a pipe whose reading end had already exited) on the pull request of ST-171. A rerun of the failed jobs, with no change, made it green.
+
+**The cause is not known.** The test only passes the body of the step to `bash -eo pipefail -c` (`runJob`); the pipe that can end a process with 141 under `pipefail` is inside the step, the `printf '%s\n' "$rows" | awk '… { print …; exit }'` of `.github/workflows/ci.yml`: if `awk` exits before `printf` has written everything, `printf` gets SIGPIPE. This is a suspicion, not a finding: it could not be reproduced by hand (0 in thousands of runs). If it is right, the job `plan` of the nightly run can go red for the same reason. It has not been seen again.

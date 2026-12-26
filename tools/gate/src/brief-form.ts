@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { readDates } from "../../shared/src/dates.ts";
 import { expectedHeadings, formOfHeadings, headingLines, isNeeds, tableError } from "./brief-light.ts";
 import type { Form } from "./brief-light.ts";
+import { readPlan } from "./brief-plan.ts";
 import { briefLines } from "./brief-text.ts";
 import type { BriefLine } from "./brief-text.ts";
 import { finding } from "./finding.ts";
@@ -269,8 +270,11 @@ export const readBrief = (text: string, report: Report, input?: ScopeInput, tabl
     report("headings", error);
     return [];
   }
-  // What stands under the headings of a plan is not read here (docs/known-gaps/work-flow-checks-not-built.md).
-  return form === "plan" ? [] : readItems({ lines, form, report, input, table }, headings);
+  if (form === "plan") {
+    if (input) readPlan(lines, headings, report, input); // without a scope input only the head and the headings of a plan are read
+    return [];
+  }
+  return readItems({ lines, form, report, input, table }, headings);
 };
 
 /** brief-writing.md rules 1 to 7, 9 and 10, the light form, and the head and the headings of the plan of an SBI. Item 4 belongs to brief-scope. `table` is for tests; the gate reads `plan/dates.json` itself. */
@@ -279,11 +283,11 @@ export const briefForm = (input: ScopeInput, table?: ReadTable): Finding[] => {
   const path = `docs/handoffs/${input.unit}.md`;
   const { text, changes } = input.briefScope;
   const changed = changes.some((c) => c.path === path && (c.status === "A" || c.status === "M" || c.status === "T"));
-  if (!changed && input.kind !== "module" && input.kind !== "contract") return [];
+  const carried = !changed && input.kind !== "module" && input.kind !== "contract"; // a brief carried from the base: only the questions left in a plan are read
   const found: Finding[] = [];
   const rules = new Set<string>();
   readBrief(text, (rule, line) => {
-    if (rules.has(rule)) return;
+    if (rules.has(rule) || (carried && rule !== "plan-open")) return;
     rules.add(rule);
     found.push(finding(`brief-form-${rule}`, path, `line ${line}`));
   }, input, table);

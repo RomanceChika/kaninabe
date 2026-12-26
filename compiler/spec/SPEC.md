@@ -50,7 +50,7 @@ The kind (`sniffKind`):
 A refusal with `SYN1` or `SYN2`:
 
 - SY-024: it is `ok: false` with exactly one finding, of severity `error`, whose `at.file` and subject are the `file` argument.
-- SY-025: the finding says where. `SYN2` has `at.pointer` `doc_type`. `SYN1` has the pointer of the value that the character gate stops or that is too deep, and for a key of SY-014 or of the character gate the pointer of the mapping that holds it (`""` is the mapping at the top); every other `SYN1` has the line instead: its `message` begins with `Line `, the number of the line in the file and a colon. A front matter that is too large, that holds a list or one value, or that the YAML reader gives up without a line has neither. A character of SY-031 or SY-032 that stands in the file as itself has the line, and a `?` with no name has one of the two.
+- SY-025: the finding says where. `SYN2` has `at.pointer` `doc_type`. `SYN1` has the pointer of the value that the character gate stops or that is too deep (but the line, when it is so deep that the YAML reader gives up), and for a key of SY-014 or of the character gate the pointer of the mapping that holds it (`""` is the mapping at the top); every other `SYN1` has the line instead: its `message` begins with `Line `, the number of the line in the file and a colon. A front matter that is too large, that holds a list or one value, or that the YAML reader gives up without a line has neither. A character of SY-031 or SY-032 that stands in the file as itself has the line, and a `?` with no name has one of the two.
 - SY-026: no text of a finding (`message`, `fix`, `at.pointer`) holds a forbidden character.
 - SY-027: when `file` is not empty, `sniffKind` and `parseWith` do not throw, whatever the text is.
 

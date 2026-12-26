@@ -26,6 +26,7 @@ const REFUSED: readonly (readonly [text: string, check: string, place: string])[
   [doc("- a"), "SYN1", "-"],
   [doc("a: 1\nb: c\n  d"), "SYN1", "Line 3:"],
   [doc(`a: [ x, ${"[".repeat(63)}b${"]".repeat(63)} ]`), "SYN1", `a[1]${"[0]".repeat(62)}`],
+  [doc(`a: ${"[".repeat(300)}b${"]".repeat(300)}`), "SYN1", "Line 2:"],
   [doc("constructor: 1"), "SYN1", ""],
   [doc("a: { b: [ { __proto__: 1 } ] }"), "SYN1", "a.b[0]"],
   [doc('"x\\u202Ey": 1'), "SYN1", ""],

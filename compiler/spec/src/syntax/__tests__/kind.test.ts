@@ -106,7 +106,7 @@ describe("a refusal", () => {
       const [finding] = sniffKind(text, FILE).findings;
       if (place === "-") expect([finding?.message.startsWith("Line"), finding?.at.pointer]).toEqual([false, undefined]);
       else if (place.startsWith("Line")) expect([finding?.message.startsWith(place), finding?.at.pointer]).toEqual([true, undefined]);
-      else expect(finding?.at.pointer).toBe(place);
+      else expect([finding?.message.startsWith("Line"), finding?.at.pointer]).toEqual([false, place]);
     }
   });
   it("SY-025 control: one line more moves the place by one", () => {

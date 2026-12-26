@@ -6,6 +6,7 @@ const MESSAGE_LINES = 8;
 const COVERAGE_FAILURE = /ERROR: Coverage for /;
 
 const reportSchema = z.object({
+  numTotalTests: z.number(),
   numPassedTests: z.number(),
   numFailedTests: z.number(),
   numPendingTestSuites: z.number(),
@@ -72,13 +73,24 @@ const notRun = (root: string, spec: Spec): Item[] =>
 const noTest = (root: string, spec: Spec): Item[] =>
   spec.status !== "failed" && spec.assertionResults.length === 0 ? [{ head: relative(root, spec.name), lines: ["holds no test"] }] : [];
 
-/** What keeps a run whose command exited 0 from being green: a failure, a test that did not run, a file or a group without a test, or no passed test at all. */
+const tally = (total: number, passed: number, failed: number): string => `${total} tests, ${passed} passed, ${failed} failed`;
+
+/** The report counts its tests and lists them: when the two differ, neither can be trusted. */
+const countMismatch = (report: Report): Item[] => {
+  const statuses = report.testResults.flatMap((s) => s.assertionResults.map((t) => t.status));
+  const listed = tally(statuses.length, statuses.filter((s) => s === "passed").length, statuses.filter((s) => s === "failed").length);
+  const counted = tally(report.numTotalTests, report.numPassedTests, report.numFailedTests);
+  return counted === listed ? [] : [{ head: "the counts and the tests of the report differ", lines: [`counts ${counted}`, `lists ${listed}`] }];
+};
+
+/** What keeps a run whose command exited 0 from being green: a failure, a test that did not run, a file or a group without a test, no passed test at all, or counts that are not those of the listed tests. */
 const objections = (root: string, report: Report): Item[] => [
   ...failures(root, report),
   ...report.testResults.flatMap((s) => notRun(root, s)),
   ...report.testResults.flatMap((s) => noTest(root, s)),
   ...(report.numPendingTestSuites > 0 ? [{ head: `${report.numPendingTestSuites} group(s) of tests did not run`, lines: [] }] : []),
   ...(report.numPassedTests === 0 ? [{ head: "no test passed", lines: [] }] : []),
+  ...countMismatch(report),
 ];
 
 /** Counts and failures come from the JSON report the command wrote, never from the text on the screen. */

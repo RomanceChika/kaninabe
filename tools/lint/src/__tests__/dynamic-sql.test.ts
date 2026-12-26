@@ -51,6 +51,7 @@ describe("LC-082 the one sweep of statement.ts", () => {
     ["a second one in one text", tagged(`${sweep("%I")} ${sweep("%I")}`), STATEMENT],
     ["a second one in another text", `${tagged(sweep("%I"))} const y = sql\`${sweep("%I")}\`;`, STATEMENT],
     ["%s", tagged(sweep("a %s")), STATEMENT],
+    ["a gap in the format", tagged(sweep("a ${b} %I")), STATEMENT],
     ["another file", tagged(sweep("%I")), TABLE],
     ["catalog.ts", tagged(sweep("%I")), `${FOLDER}catalog.ts`],
     ["text put on after the call", tagged(sweep("%I", " || v;")), STATEMENT],

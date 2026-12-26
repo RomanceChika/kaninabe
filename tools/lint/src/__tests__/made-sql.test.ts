@@ -14,6 +14,13 @@ describe("LC-070 no type says that something is a piece of SQL without making on
     ["a predicate", "const f = (x: unknown): x is Sql => true;"],
     ["an assertion predicate", "function f(x: unknown): asserts x is Statement {}"],
     ["a declare const", "declare const x: Sql;"],
+    ["a predicate with an import", 'const f = (x: unknown): x is import("./text.ts").Sql => true;'],
+    ["a cast with an import", 'const x = t as import("./text.ts").Statement;'],
+    ["a const of declare global", "declare global { const x: Sql }"],
+    ["a const of a declared module", 'declare module "m" { const x: Sql; }'],
+    ["a name with !", "let x!: Sql;"],
+    ["a member with declare", "class A { declare x: Sql; }"],
+    ["a member with !", "class A { x!: Sql; }"],
     ["a declare const of a list", "declare const x: readonly Sql[];"],
     ["a declare function", "declare function f(): Statement;"],
     ["an overload", "function f(t: string): Sql; function f(t: string): string | Sql { return t; }"],
@@ -27,7 +34,7 @@ describe("LC-070 no type says that something is a piece of SQL without making on
     expect(names(made("const x = t as Sql;"), "piece of SQL")).toBe(true);
   });
 
-  it.each(["const f = (x: Sql): Sql => x;", "function f(x: Statement): Statement { return x; }", "let x: Sql;", "const x = t as SqlName;"])("LC-070 control: is silent for %s", (code) => {
+  it.each(["const f = (x: Sql): Sql => x;", "function f(x: Statement): Statement { return x; }", "let x: Sql;", "class A { x: Sql = made; }", "const x = t as SqlName;"])("LC-070 control: is silent for %s", (code) => {
     expect(made(code)).toEqual(SILENT);
   });
 });

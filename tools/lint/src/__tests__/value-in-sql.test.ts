@@ -26,6 +26,19 @@ describe("LC-050 what is sent is written in the source", () => {
     "query(t);",
     "db.exec(...args);",
     "exec(...args);",
+    "(db?.exec)(t);",
+    "db.exec!(t);",
+    "(db.exec as F)(t);",
+    "(db.exec satisfies F)(t);",
+    "(<F>db.exec)(t);",
+    "(c ? db.exec : run)(t);",
+    "(c ? run : db.exec)(t);",
+    "(db.exec ?? run)(t);",
+    "(run || db.exec)(t);",
+    "(run && db.exec)(t);",
+    "(0, db.exec)(t);",
+    "(exec as F)(t);",
+    "exec!(t);",
   ])("is an error for %s", (code) => red(sql(code)));
 
   it("names the expression that is sent", () => {
@@ -125,6 +138,35 @@ describe("LC-051 the closed list of what counts as written", () => {
   });
 });
 
+describe("LC-051 the work for one expression ends", () => {
+  const show = 'const show = (e) => e.k === "not" ? `not ${show(e.a)}` : e.k === "and" ? `(${show(e.a)} and ${show(e.b)})` : "true"; ';
+
+  it("ends for a function that calls itself, and is an error (control: one that does not)", () => {
+    red(sql(`${show}db.exec(\`select 1 where \${show(e)}\`);`));
+    red(sql("const f = (e) => f(e) + f(e) + f(e) + f(e); db.exec(f('1'));"));
+    green(sql("const f = (e) => c ? `not ${e}` : 'true'; db.exec(`select 1 where ${f('1')}`);"));
+  }, 5000);
+
+  it("ends for names that stand many times in the next one", () => {
+    const chain = (length: number): string => `const t0 = '1'; ${Array.from({ length }, (_, at) => `const t${at + 1} = t${at} + t${at} + t${at};`).join(" ")} db.exec(t${length});`;
+    green(sql(chain(6)));
+    red(sql(chain(9)));
+  }, 5000);
+
+  it("ends for a text that grows with every call", () => {
+    const nested = (times: number): string => `const f = (e) => e + e; db.exec(${"f(".repeat(times)}'1'${")".repeat(times)});`;
+    green(sql(nested(16)));
+    red(sql(nested(17)));
+    red(sql(nested(60)));
+  }, 5000);
+
+  it("does not count the places of a spread, nor a parameter that is written again (control: neither)", () => {
+    red(sql("const f = (a, b) => `select ${b}`; db.exec(f(...x, '1'));"));
+    red(sql("const f = (a) => ((a = o) ? `select ${a}` : 'x'); db.exec(f('1'));"));
+    green(sql("const f = (a, b) => `select ${b}`; db.exec(f(x, '1'));"));
+  });
+});
+
 describe("LC-052 quoted is believed by its body", () => {
   const send = "db.exec(`select ${quoted(l)} from a`);";
 
@@ -154,6 +196,15 @@ describe("LC-053 a quoted name stands where SQL reads a name", () => {
   ])("is an error %s, and its control is not", (_, inside, outside) => {
     red(quoting(inside));
     green(quoting(outside));
+  });
+
+  it("LC-053 reads the tag of a dollar body in any language, and a dollar inside a word as a part of the word", () => {
+    red(quoting("db.exec(`do $本文$ begin ${quoted(x)} end $本文$`);"));
+    red(quoting("db.exec(`do $é1$ begin ${quoted(x)} end $é1$`);"));
+    red(quoting("db.exec(`do $a$ $a$$b$ ${quoted(x)} $b$`);"));
+    red(quoting("db.exec(`select a$b$, ' $b$ ${quoted(x)} '`);"));
+    green(quoting("db.exec(`do $本文$ begin end $本文$; drop table ${quoted(x)}`);"));
+    green(quoting("db.exec(`select a$b$ from ${quoted(x)} where c$b$ = 1`);"));
   });
 
   it("LC-053 control: is silent for a doubtful literal that no name follows", () => {
@@ -223,6 +274,12 @@ describe("LC-054 a statement from elsewhere passes only by a row", () => {
   it("passes the parameter of the function that an object has as its `exec` (control: the row above with another key)", () => {
     green(sql("const x = { exec: async (sql, params) => client.query(sql, params) };", DB));
     green(sql("const x = { query: (sql) => client.query(sql) };", DB));
+  });
+
+  it("does not pass the variable of a loop that has a value of its own (control: without one)", () => {
+    green(sql("export const run = (o, d) => { for (const { sql } of d.migrations) o.exec(sql); };", DB));
+    red(sql("export const run = (o, d) => { for (const { sql = `truncate ${x}` } of d.migrations) o.exec(sql); };", DB));
+    red(sql("export const run = (o, d) => { for (const { m: { sql } = made } of d.migrations) o.exec(sql); };", DB));
   });
 
   it("does not pass a text that no row holds (control: the row)", () => {
@@ -309,8 +366,8 @@ describe("the words of LC-055, all of them", () => {
 });
 
 describe("LC-056 other uses of a send", () => {
-  it.each(["send = db.exec;", "const x = { send: db.exec };", "const x = db.exec.apply(db, a);", "const x = db.exec.bind(db);"])("LC-056 is an error: %s", (code) => red(sql(code)));
-  it.each(["exec = db.exec;", "o.exec = db.exec;", "o.query = q;", "const x = { exec: db.exec };", "const id = request.query.id;", "const f = () => db.exec;", "const { exec = other } = db;"])("LC-056 control: is silent: %s", (code) => green(sql(code)));
+  it.each(["send = db.exec;", "const x = { send: db.exec };", "const x = db.exec.apply(db, a);", "const x = db.exec.bind(db);", "const send = db?.exec;", "const x = { send: db?.exec };", "const send = db.exec!;", "const send = db.exec as F;", "const send = db.exec ?? run;", "const send = c ? db.exec : run;", "const x = (db?.exec).call(db, t);", 'const { "exec": send } = db;', "class A { send = db.exec; }", "const f = (send = db.exec) => send(t);"])("LC-056 is an error: %s", (code) => red(sql(code)));
+  it.each(["exec = db.exec;", "const has = db.exec ? 1 : 2;", "class A { exec = db.exec; }", "const f = (exec = db.exec) => 1;", 'const { "exec": exec } = db;', "const x = { exec: db?.exec };", "o.exec = db.exec;", "o.query = q;", "const x = { exec: db.exec };", "const id = request.query.id;", "const f = () => db.exec;", "const { exec = other } = db;"])("LC-056 control: is silent: %s", (code) => green(sql(code)));
   it("LC-050 a private member and a key that is a number", () => {
     red(sql("class A { #exec; f(t) { return this.#exec(t); } }"));
     green(sql("list[0](t);"));

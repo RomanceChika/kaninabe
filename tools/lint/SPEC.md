@@ -1,18 +1,20 @@
 # lint
 
-The local ESLint rules of the cleanliness limits of the v3 tree that the limits table (`tools/lint-limits.table.ts`) and `eslint.config.mjs` do not already give: file name, file class, history comment, doc path.
+The local ESLint rules of the v3 tree that the limits table (`tools/lint-limits.table.ts`) does not already give. Cleanliness: file name, file class, history comment, doc path. SQL: a value in a statement, a statement outside its file, a claim to be SQL, dynamic SQL.
 
 ## Source of the rules
 
 - `arch/v3/` plan, stopper `lint cleanliness`, unit ST-02: "boolean parameter, file class, file name, history comment, doc path".
 - The rows of section 2 of the stoppers area (R28, R41, R89, R112): file names, comments, doc paths, the typed data-row class.
+- `arch/v3/interfaces.md` section 19.3, "SQL rules": each rule has a control that turns red when it is broken, and lint controls show that they cannot be broken by mistake (unit ST-165).
 - The plan says "one local rule package `tools/lint`": the package is an ESLint plugin whose default export is `{ rules }`.
 
 ## Package
 
-- The entry is `src/index.ts`. Its default export is `{ rules }` with exactly four rules: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`.
-- The plugin is used under the name `arch`, so the rules are `arch/file-name`, `arch/file-class`, `arch/no-history-comment`, `arch/doc-path-exists`.
-- The package only holds the rules and their tests. Running them on the tree (rows of the limits table, the configuration, the repair of the files that then turn red) is a later unit.
+- The entry is `src/index.ts`. Its default export is `{ rules }` with exactly eight rules: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`, `value-in-sql`, `sql-outside`, `made-sql`, `dynamic-sql`.
+- The plugin is used under the name `arch`, so a rule is `arch/file-name`, `arch/value-in-sql` and so on.
+- `v3:lint` runs the four SQL rules on `compiler/`, `packages/` and `conformance/`, without their tests (`tools/arch/src/lint/config.ts`). Running the four cleanliness rules on the tree (rows of the limits table, the configuration, the repair of the files that then turn red) is a later unit.
+- No SQL rule takes an option: the configuration cannot loosen one.
 - The boolean parameter is not a rule of this package: it is the row `boolean-parameter` of the limits table and is already in force.
 
 ## Promises
@@ -46,15 +48,44 @@ The local ESLint rules of the cleanliness limits of the v3 tree that the limits 
 - LC-031: a function expression or an arrow function anywhere in such a file is an error, in the value of a `const` and in the arguments of a call.
 - LC-032: a file of another name is not judged by this rule.
 
+### arch/value-in-sql (LC-050..LC-056)
+
+- LC-050: what is sent as a statement is written in the source. A send is a call of a member `exec` or `query` (with a dot, `?.` or a key in brackets that is written there) or of a name `exec` or `query`; its first argument is judged. It is the same send behind parentheses, `!`, a cast, type arguments, `a ? b : c`, `??`, `||`, the right side of `&&` and a comma. A call without an argument is silent; a spread is an error.
+- LC-051: the closed list of what counts as written: a string or a number; a template and a `+` whose parts are all written; `a ? b : c` when both `b` and `c` are; a name declared once in the file with `const`, whose value is written; a call of `String` of the language on something written; the second parameter of the arrow function given to `map`, which is a number, when nothing writes to it again; `list.map(each).join(between)`, where `between` is written and `each` is `quoted` or an arrow function whose body is one written expression; a call of a `const` arrow function of the file whose body is one expression, where a parameter is written when its argument is. At most 256 different texts (the ways through `? :` and `join`) and 20 names behind each other are worked out; beyond that the expression is an error. The work for one expression ends at 10,000 steps (a part that is read, two texts that are joined), and a joined text at 16,000 characters (a text that is written in one piece may be longer), so a function that calls itself is an error and does not hold the check up. A call with a spread among its arguments, and a parameter that something writes to again, are not written. Everything else is an error: a parameter, a name of another file, a `let`, a member, a call, a tagged template, an object, a cast. A name means what it means at its place, whatever else of the file has the same name.
+- LC-052: `quoted(name)` puts a name into a statement. It is believed when the file declares it with exactly the text ``(name: string): string => `"${name.replaceAll('"', '""')}"` `` and never by its name; an imported one is an error.
+- LC-053: a quoted name stands where SQL reads a name. One inside `'…'`, `"…"`, a comment or a body between dollars (the letters of its tag are those of SQL, in any language) is an error, and so is one after a literal with a backslash or a comment inside a comment.
+- LC-054: a whole statement that a file got from elsewhere passes only by a row of `src/sql/handed-on.table.ts` (the file, the text of the expression, the reason), and only when the name at its root was given to the file and nothing writes to it again: a parameter of the function that an object has as its `exec` or `query`, a parameter of a function with a name that the file never uses (`export function f` is not a use, `export { f }` is one), or the variable of a `for … of` over something given. A member of something given is given, and so is a list of it that is spread into another, sorted, filtered or cut. A parameter of a callback, of a method or of a function that the file calls is not given, and neither is one with a default value, in a loop too.
+- LC-055: a template or a `+` that reads as a statement is judged where it is made, sent or not. It reads so when it begins with `select`, `insert`, `update`, `delete`, `merge`, `values`, `create`, `alter`, `drop`, `grant`, `revoke`, `truncate`, `lock`, `set`, `do`, `call`, `begin`, `comment`, `copy` or `with`, and later has `from`, `into`, `function`, `table`, `set`, `on`, `database`, `role`, `schema`, `policy`, `trigger`, `index`, `view`, `extension` or a word with a `(` after it, in any letter case. In `compiler/emit/src/sql/` a template with a tag that is a plain name is left to LC-060; a tag such as `String.raw` is judged.
+- LC-056: `exec` and `query` are not taken under another name: `const send = db.exec`, `send = db.exec`, `{ send: db.exec }`, `{ exec: send } = db`, a member of a class, a default value and `db.exec.call(…)` (`apply`, `bind`) are errors. What LC-050 looks through is looked through here, and a key in quotes is read as one without, and `#exec` as `exec`. Every other use without a call is silent: `{ exec: db.exec }`, `{ exec } = db`, `f(db.exec)`, `request.query.id`, and taking a member of it apart (`{ id } = request.query`, `{ query: { id } } = request`). `exec` of a regular expression is silent when the expression is a literal or a `const` of the file with such a literal.
+
+### arch/sql-outside (LC-060..LC-062)
+
+- LC-060: in `compiler/emit/src/sql/` a tagged template, whatever the tag, holds the words of a statement only in `statement.ts` and `catalog.ts`: a part that begins with `create`, `alter`, `drop`, `grant`, `revoke`, `truncate`, `lock`, `do`, `call`, `comment`, `copy`, `set` or `with` and white space, or that has the word `select`, `insert`, `update`, `delete`, `merge`, `values`, `returning`, `union` or `perform` anywhere, in any letter case.
+- LC-061: in the same folder a string or a template without a tag that begins with one of the first words of LC-055 and goes on after white space is an error, in `statement.ts` and `catalog.ts` too. One word alone (`'select'`, the name of a right) is silent.
+- LC-062: `text.ts`, which makes the pieces, and every file outside the folder are not judged by this rule.
+
+### arch/made-sql (LC-070)
+
+- LC-070: no type says that something is a piece of SQL without making one. A type named `Sql` or `Statement` (alone, in a list, behind a module name or behind `import("…")`) is an error in a cast, in a predicate (`x is Sql`, `asserts x is Sql`), in a `declare const`, in a `const` of a `declare global`, a `declare module` or a `declare namespace`, in a name or a member that is declared with `declare` or `!`, in a member of a `declare class`, and as the result of a function without a body (`declare function`, an overload). In the type of a name or a member that is declared so, it is an error wherever it stands (`declare const f: (x: Sql) => void` too); of a function without a body only the result counts. As the type of a parameter or the result of a function with a body it is silent.
+
+### arch/dynamic-sql (LC-080..LC-082)
+
+- LC-080: in `compiler/emit/src/sql/`, the word `execute` in a string or a template is an error, whatever follows it (white space, `(`, a quote, a gap).
+- LC-081: silent are `execute function`, `execute on`, `execute to`, and the name of the right: `'execute'` in its own quotes inside a text, and the string `"execute"` alone.
+- LC-082: the one sweep is silent: in `statement.ts`, once in the file, `execute pg_catalog.format('…', pg_catalog.current_database());`, where the format holds no `%` but `%I` and `%L` and no gap of the template. A second one, `%s`, another file, or text put on after the call is an error.
+
 ## Package promise
 
-- LC-040: the default export of `src/index.ts` is `{ rules }` and `rules` has exactly four names: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`.
+- LC-040: the default export of `src/index.ts` is `{ rules }` and `rules` has exactly eight names: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`, `value-in-sql`, `sql-outside`, `made-sql`, `dynamic-sql`.
 
 ## Not promised (no user yet)
 
 - A mark of history that a comment splits over two lines (`no` at the end of one line and `longer` at the start of the next), or that has two spaces in it.
 - A rule name written in a comment with the prefix of a folder of the tree (`arch/file-name`) is read as a path and is an error when the tree has no such path; the unit that runs the rules writes such names another way.
 - A time zone or a time of day written as a mark on its own.
+- The SQL rules read one file and no types. They do not see a statement sent by a member of another name (`db.unsafe(text)`, `db[key](text)`), unless the text itself reads as a statement; `call`, `apply` or `bind` that is taken out of a send (`const { call } = db.exec`); a function that gets `db.exec` as an argument under another name; a name `exec` that is given a second name (`const send = exec`); a `map` of something that is not a list, whose second parameter is a value; a word cut into two strings; a thing given to the file that the file changes before it sends it (`d.list.push(text)`).
+- Where the text of LC-082 ends up: that the sweep is a `do` block of a migration and never part of a function (`arch/v3/interfaces.md` section 19.3) is a promise about the SQL that is made, and the tests of `compiler/emit/src/sql/` keep it (unit C-16a).
+- SQL in a file of `compiler/` outside `compiler/emit/src/sql/`: LC-055 judges what is put into it, and nothing says that it may not stand there.
 
 - The words `review` and `round` are not markers (ruled 2026-12-24): they are words of the subject of this repository, not signs of history. This leaves the plan's word list on purpose.
 - The Japanese forms of the history markers; the markers in other languages.
@@ -64,4 +95,4 @@ The local ESLint rules of the cleanliness limits of the v3 tree that the limits 
 
 ## Not in this package
 
-- Where the list of files (`tree`) comes from, and the configuration that runs these rules on the tree: `tools/arch/src/lint` and `eslint.config.mjs`.
+- Where the list of files (`tree`) comes from, and the configuration that runs the rules on the tree: `tools/arch/src/lint` and `eslint.config.mjs`.

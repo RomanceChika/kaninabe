@@ -3,11 +3,12 @@ import type { LimitEffect, LimitRow, LimitRule } from "../../../lint-limits.tabl
 type Entry = readonly [name: string, options: readonly unknown[]];
 type Entries = readonly Entry[];
 type Severity = "error" | "warn";
+type Setting = [severity: Severity, ...options: unknown[]];
 type Row = LimitRow & { readonly rule: LimitRule };
 
 /** The files the lint of the v3 tree reads, and the ones among them that are tests. */
 export const SOURCES = ["**/*.ts", "**/*.mts", "**/*.mjs"];
-const TESTS = SOURCES.map((pattern) => pattern.replace("**/", "**/__tests__/**/"));
+export const TESTS = SOURCES.map((pattern) => pattern.replace("**/", "**/__tests__/**/"));
 
 const BOOLEAN = "TSBooleanKeyword";
 const booleanSelectors = [`:function > Identifier[typeAnnotation.typeAnnotation.type='${BOOLEAN}']`, `:function > AssignmentPattern > Identifier[typeAnnotation.typeAnnotation.type='${BOOLEAN}']`];
@@ -30,11 +31,11 @@ const entries: Readonly<Record<LimitRule, (value: number) => Entries>> = {
   "test-callback-depth": (max) => [["max-nested-callbacks", [max]]],
 };
 
-const rulesOf = (rows: readonly Row[], severity: Severity): Record<string, unknown[]> =>
-  Object.fromEntries(rows.flatMap((row) => entries[row.rule](row.value)).map(([name, options]) => [name, [severity, ...options]]));
+const rulesOf = (rows: readonly Row[], severity: Severity): Record<string, Setting> =>
+  Object.fromEntries(rows.flatMap((row) => entries[row.rule](row.value)).map(([name, options]): [string, Setting] => [name, [severity, ...options]]));
 
 /** The blocks of an ESLint configuration for the rows that have the given effect: one for every file read, one for the tests when a row is about tests. */
-export const blocksOf = (rows: readonly Row[], effect: LimitEffect, severity: Severity): { files: string[]; rules: Record<string, unknown[]> }[] => {
+export const blocksOf = (rows: readonly Row[], effect: LimitEffect, severity: Severity): { files: string[]; rules: Record<string, Setting> }[] => {
   const mine = rows.filter((row) => row.effect === effect);
   const tests = mine.filter((row) => row.rule.startsWith("test-"));
   const all = { files: SOURCES, rules: rulesOf(mine.filter((row) => !tests.includes(row)), severity) };

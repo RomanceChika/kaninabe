@@ -54,3 +54,6 @@ export const carriedFiles = (root: string): readonly string[] => {
   }
   return named.sort();
 };
+
+/** A path as a glob that names only itself: every character that is not a plain one is escaped. */
+export const literal = (file: string): string => file.replace(/[^A-Za-z0-9_/.-]/g, "\\$&");

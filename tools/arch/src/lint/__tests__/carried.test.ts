@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { carriedFiles } from "../carried.ts";
+import { carriedFiles, literal } from "../carried.ts";
 
 type Part = { from: string; to: string };
 let root = "";
@@ -202,5 +202,12 @@ describe("carriedFiles: the destination files that the lint does not read (ST-14
     put("framework/d/f.mts", BODY);
     put("tools/f.mts", BODY);
     expect(carriedFiles(root)).toEqual([]);
+  });
+});
+
+describe("a carried file as a glob", () => {
+  it("names only itself: a plain path stays, and every other character is escaped", () => {
+    expect(literal("packages/a-b/src/c_1.ts")).toBe("packages/a-b/src/c_1.ts");
+    expect(literal("packages/[id]/a (*).ts")).toBe("packages/\\[id\\]/a\\ \\(\\*\\).ts");
   });
 });

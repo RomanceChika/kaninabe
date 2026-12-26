@@ -173,7 +173,7 @@ describe("what the types refuse", () => {
     expect(["twin no-guard", "twin undefined-guard", "twin no-when", "twin undefined-when", "twin no-rule-when", "twin undefined-rule-when"].map(compiles)).toStrictEqual([true, true, true, true, true, true]);
   });
 
-  it("SM-005 a document of a kind that no module reads yet cannot be made, not even with a getter that throws", () => {
+  it("SM-005 a document of a kind that no module reads yet is refused when it is written out, also with a getter that throws", () => {
     expect(refused(["unread-job", "late-job"])).toStrictEqual([true, true]);
     expect(compiles("unread-kinds")).toBe(true);
   });

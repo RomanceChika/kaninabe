@@ -59,6 +59,7 @@ entry point と source:
 
 - DB の行: 行を読む所(executor)が、列の型ごとに検査する。uuid は小文字の決まった書き方だけを渡す(engine は文として比べるので、大文字の uuid は別の人になる)。
 - 実行者の id: 実行者を作る所(actor)が、同じ書き方の uuid だけを通す。
+- 実行者の role: 文の list で渡す。1 つの文をそのまま渡すと、文の一部だけが同じ role も持つことになる(型が止める)。
 - 今の時刻: RT-029 の形の文を渡す。
 - 画面が持つ値: 表示の判定(permission)が、DB の行と同じ検査をする。まだ無い(docs/known-gaps/runtime-affordance-facts-not-checked.md)。
 - 利用者の入力は、env に入れない。

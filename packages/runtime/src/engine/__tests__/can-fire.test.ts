@@ -49,7 +49,7 @@ describe("canFire: an event that is not in the table", () => {
 
   it("RT-004 control: the name of a row is decided further", () => {
     expect(fire("lend", "requested", ["librarian"]).allowed).toBe(true);
-    for (const name of ["lendd", "len", "LEND", "", "toString"]) expect(fire(name, "requested", ["librarian"])).toStrictEqual(refused("unknown_event", "state", {}));
+    for (const name of ["lendd", "len", "LEND", "", "toString", "lend ", " lend", "x_lend", "l_end", "\uFF4Cend"]) expect(fire(name, "requested", ["librarian"])).toStrictEqual(refused("unknown_event", "state", {}));
   });
 });
 
@@ -144,10 +144,12 @@ describe("canFire: a state that no row of the event leaves", () => {
     expect(fire("lend", "requested", ["librarian"], ok, table)).toStrictEqual(refused("invalid_from", "state", { expectedFrom: [] }));
   });
 
-  it("RT-004 an event whose name begins with the name of another is judged by its own rows", () => {
-    const table: MachineTable = { ...loan, transitions: [row("renew_all", ["lent"], "lent", ["librarian"]), row("renew", ["overdue"], "lent", ["librarian"]), row("ren", ["lost"], "lent", ["librarian"])] };
-    expect(fire("renew", "lent", ["librarian"], ok, table)).toMatchObject({ reason: "invalid_from", detail: { expectedFrom: ["overdue"] } });
-    expect(fire("renew", "lost", ["librarian"], ok, table)).toMatchObject({ reason: "invalid_from", detail: { expectedFrom: ["overdue"] } });
+  it("RT-004 an event whose name is near the names of others is judged by its own rows", () => {
+    for (const name of ["renew_all", "ren", "x_renew", "new", "renew ", " renew", "RENEW", "re_new", "\uFF52enew"]) {
+      const table: MachineTable = { ...loan, transitions: [row(name, ["lent"], "lent", ["librarian", "member"]), row("renew", ["overdue"], "lent", ["librarian"])] };
+      expect(fire("renew", "lent", ["librarian"], ok, table)).toMatchObject({ reason: "invalid_from", detail: { expectedFrom: ["overdue"] } });
+      expect(refusedRole(table, "renew", ["member"])).toMatchObject({ reason: "role_forbidden", detail: { allowedRoles: ["librarian"] } });
+    }
   });
 
   it("RT-008 control: a state of one row of the event is decided further", () => {

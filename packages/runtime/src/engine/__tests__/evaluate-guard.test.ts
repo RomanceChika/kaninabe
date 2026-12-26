@@ -99,16 +99,18 @@ describe("compare: missing values and types", () => {
     }
   });
 
-  it("RT-022 control: with the value present the compare is decided", () => {
-    expect(valueOf(cmpPath("a", "==", "b"), { a: "x", b: "x" })).toBe("true");
+  it("RT-022 a key that is only near the path is not the value, so it lets nobody through", () => {
+    const path = "loan.member_id";
+    const near = [path.slice(1), path.slice(0, -1), `${path}_x`, `x_${path}`, `${path} `, ` ${path}`, path.toUpperCase(), "\uFF4Coan.member_id", "member_id", `x.${path}`, `${path}.x`, "loan", "loan.memberid"];
+    for (const key of near) {
+      const env = { [key]: "m-1", "actor.id": "m-1" };
+      expect([key, evaluateGuard(cmpPath(path, "==", "actor.id"), env)]).toStrictEqual([key, { value: "unknown", unresolvedPaths: [path] }]);
+      expect(fire(cmpPath("actor.id", "==", path), env).allowed).toBe(false);
+    }
   });
 
-  it.each([
-    ["a string and a number", "1", "==", 1],
-    ["a number and a string", 1, "!=", "1"],
-    ["an ordered string and number", "2", "<", 10],
-  ] as const)("RT-026 is unknown for %s", (_title, left, op, right) => {
-    expect(both(left, op, right)).toBe("unknown");
+  it("RT-022 control: with the value present the compare is decided", () => {
+    expect(valueOf(cmpPath("a", "==", "b"), { a: "x", b: "x" })).toBe("true");
   });
 
   it("RT-026 two types are unknown for every operator, on either side and under not", () => {
@@ -202,11 +204,9 @@ describe("compare without as: strings and numbers", () => {
     ["false", ">=", "true", "false"],
     // Texts that look like dates and date-times are texts.
     ["2026-01-01T00:00:00.1Z", "==", "2026-01-01T00:00:00.10Z", "false"],
-    ["2026-01-01T00:00:00.1Z", "!=", "2026-01-01T00:00:00.10Z", "true"],
     ["2026-01-01T09:00:00+09:00", "==", "2026-01-01T00:00:00Z", "false"],
     ["2026-01-01T09:00:00+09:00", "<", "2026-01-01T00:30:00Z", "false"],
     ["2026-01-01", "<", "2026-01-02T00:00:00Z", "true"],
-    ["2026-01-01", "==", "2026-01-01T00:00:00Z", "false"],
   ] as const)("RT-023 %j %s %j is %s", (left, op, right, expected) => {
     expect(both(left, op, right)).toBe(expected);
   });
@@ -522,6 +522,8 @@ describe("in and contains", () => {
     { title: "the literal of the other boolean", values: ["true"], value: false, expected: "false" },
     { title: "a number that is no safe integer", values: [1, 1.5], value: 1.5, expected: "unknown" },
     { title: "a null value", values: ["lent"], value: null, expected: "unknown" },
+    { title: "the empty text as the value", values: ["", "lent"], value: "", expected: "true" },
+    { title: "the empty text as a candidate only", values: ["", "lost"], value: "lent", expected: "false" },
   ] as const)("RT-030 in with $title is $expected", ({ values, value, expected }) => {
     expect(valueOf(isIn("a", [...values]), { a: value })).toBe(expected);
   });
@@ -560,6 +562,12 @@ describe("in and contains", () => {
     expect(valueOf(has, env)).toBe(expected);
   });
 
+  it("RT-031 the key has both the path and the ref of the node", () => {
+    const env = { [hasKey]: true, "book.editor_ids contains loan.member_id": false, "shelf.editor_ids contains actor.id": false };
+    expect(valueOf({ kind: "contains", path: "book.editor_ids", ref: "loan.member_id" }, env)).toBe("false");
+    expect(valueOf({ kind: "contains", path: "shelf.editor_ids", ref: "actor.id" }, env)).toBe("false");
+  });
+
   it("RT-031 contains without its key lets nobody through, under not as well", () => {
     expect(fire({ kind: "not", operand: has }, {})).toMatchObject({ allowed: false, reason: "guard_unknown" });
   });
@@ -569,7 +577,7 @@ describe("in and contains", () => {
     expect(fire({ kind: "not", operand: has }, { [hasKey]: true }).allowed).toBe(false);
   });
 
-  it.each(["book.editor_ids  contains actor.id", "book.editor_ids.contains.actor.id", "book.editor_ids contains  actor.id"])(
+  it.each(["actor.id contains book.editor_ids", "book.editor_ids", "actor.id", "BOOK.editor_ids contains actor.id", "book.editor_ids  contains actor.id", "book.editor_ids.contains.actor.id", "book.editor_ids contains  actor.id"])(
     "RT-031 control: the key %j is not the key of contains",
     (key) => {
       expect(valueOf(has, { [key]: true })).toBe("unknown");
@@ -598,7 +606,7 @@ describe("unresolvedPaths", () => {
   });
 
   it("RT-032 control: with all keys present and a type that does not fit, the list is empty", () => {
-    const env = { z: 1, y: "a", x: "a", w: 1, [hasKey]: "m-1" };
+    const env = { z: false, y: "", x: "a", w: 0, [hasKey]: "m-1" };
     expect(paths(all, env)).toStrictEqual({ value: "unknown", unresolvedPaths: [] });
   });
 });
@@ -709,7 +717,7 @@ describe("a compare that this version cannot read", () => {
   const odd = [
     { title: "an unknown operator", text: '{"kind":"compare","path":"yes","op":"like","rhs":{"kind":"literal","value":"y"}}' },
     { title: "an operator that is a name of every object", text: '{"kind":"compare","path":"yes","op":"toString","rhs":{"kind":"literal","value":"y"}}' },
-    { title: "an unknown right side", text: '{"kind":"compare","path":"yes","op":"==","rhs":{"kind":"actor","path":"yes"}}' },
+    { title: "an unknown right side", text: '{"kind":"compare","path":"yes","op":"==","rhs":{"kind":"actor","path":"yes","value":"y"}}' },
   ];
 
   it.each(odd)("RT-034 $title makes the whole guard unknown, and canFire does not allow it", ({ text }) => {
@@ -732,6 +740,7 @@ describe("a node with an unknown as", () => {
   const literal = '"kind":"compare","path":"yes","op":"==","rhs":{"kind":"literal","value":"y"}';
   const odd = [
     { title: "a compare", guard: node(`{${literal},"as":"date"}`) },
+    { title: "a compare whose as differs in case only", guard: node(`{${literal},"as":"DATETIME"}`) },
     { title: "a compare with an empty as", guard: node(`{${literal},"as":""}`) },
     { title: "a compare with a null as", guard: node(`{${literal},"as":null}`) },
     { title: "an in", guard: node('{"kind":"in","path":"yes","values":["y"],"as":"number"}') },

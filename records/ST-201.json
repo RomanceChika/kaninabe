@@ -70,6 +70,24 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "00099bf6699884ced30f30a527560ddf35ff37a1"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "35f4ea8ba154344580b918d63670a471a4a28b95"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "35f4ea8ba154344580b918d63670a471a4a28b95",
+   "config": [
+    "tools/gate/security-paths.tsv"
+   ]
   }
  ]
 }

@@ -20,19 +20,20 @@ const NAMED_AT: Naming = {
   race: ["stale"],
   post: [],
 };
-/** A word without a name, of the form of a detail word: what a product declares. */
+/** Words without a name, of the form of a detail word: what a product declares. */
 const DECLARED = "over_limit";
+const DECLARED_WORDS: readonly string[] = [DECLARED, "limit_2"];
 /** The stages that may carry no word, and the stages that may carry a declared word. */
 const BARE: readonly Stage[] = ["role", "guard", "post"];
 const DECLARING: readonly Stage[] = ["guard", "post"];
 const KIND_OF_STAGE: Readonly<Record<Stage, RefusalKind>> = { role: "forbidden", premise: "conflict", state: "conflict", guard: "guard", resend: "conflict", race: "conflict", post: "conflict" };
 const CODE_OF_KIND: Readonly<Record<RefusalKind, Code>> = { forbidden: "UC403", guard: "UC412", conflict: "UC409" };
 
-/** Every word that has a name (the framework words, the engine reasons, the words of the table), no word, and one declared word. */
+/** Every word that has a name (the framework words, the engine reasons, the words of the table), no word, and the declared words. */
 const namedWords: readonly string[] = [
   ...new Set([...Object.keys(FRAMEWORK_DETAIL_WORDS), ...Object.values(REFUSALS).flatMap((row) => [...row.engineReasons]), ...Object.values(NAMED_AT).flat()]),
 ];
-const WORDS: readonly (string | null)[] = [null, ...namedWords, DECLARED];
+const WORDS: readonly (string | null)[] = [null, ...namedWords, ...DECLARED_WORDS];
 
 /** At `resend` three words of the framework are of the kind `guard`; everywhere else the stage says the kind. */
 const kindAt = (stage: Stage, word: string | null): RefusalKind =>
@@ -43,7 +44,7 @@ type Readable = (stage: Stage, word: string | null) => boolean;
 const carries = (naming: Naming, extra: readonly (readonly [Stage, string])[] = []): Readable => (stage, word) => {
   if (word === null) return BARE.includes(stage);
   if (naming[stage].includes(word) || extra.some(([at, added]) => at === stage && added === word)) return true;
-  return DECLARING.includes(stage) && word === DECLARED;
+  return DECLARING.includes(stage) && DECLARED_WORDS.includes(word);
 };
 
 /** Every combination of a stage, a word and a code on which the reader does not answer as `readable` says. */
@@ -111,6 +112,23 @@ describe("CT-130 the reader of a refusal detail", () => {
     expect(others.map((detail) => readRefusal("UC403", detail))).toStrictEqual(others.map(() => undefined));
   });
 
+  const stale = refusalDetail("race", "stale");
+
+  it.each([
+    // the same JSON value, with the first letter of the word written as an escape
+    ["an escape for a letter of the word", stale.replace('"stale"', '"\\u0073tale"')],
+    ["a space before the text", ` ${stale}`],
+    ["a line break before the text", `\n${stale}`],
+  ])("CT-130 gives undefined for %s, though it is the same JSON value", (_case, detail) => {
+    expect(JSON.parse(detail)).toStrictEqual(JSON.parse(stale));
+    expect(detail).not.toBe(stale);
+    expect(readRefusal("UC409", detail)).toBeUndefined();
+  });
+
+  it("CT-130 control: the very text of the writer for the same pair is read", () => {
+    expect(readRefusal("UC409", stale)).toStrictEqual({ kind: "conflict", stage: "race", word: "stale" });
+  });
+
   it("CT-130 gives undefined for a code that is no refusal, and for a stage of another kind than the code", () => {
     expect(["23505", "40001", "UC400", ""].map((code) => readRefusal(code, role))).toStrictEqual([undefined, undefined, undefined, undefined]);
     expect([readRefusal("UC409", role), readRefusal("UC412", role)]).toStrictEqual([undefined, undefined]);
@@ -135,7 +153,7 @@ describe("CT-130 the reader of a refusal detail", () => {
     expect(STAGES.flatMap((stage) => CODES.map((code) => readRefusal(code, refusalDetail(stage, "role_forbidden")))).filter((read) => read !== undefined)).toStrictEqual([]);
   });
 
-  it.each(["", "Bad-Word", "1st", "_x", "over limit"])("CT-130 gives undefined at guard and post for the word %j, which has not the form of a detail word", (word) => {
+  it.each(["", "Bad-Word", "1st", "_x", "over limit", "overLimit", "over-limit", "over_limit\n"])("CT-130 gives undefined at guard and post for the word %j, which has not the form of a detail word", (word) => {
     expect([readRefusal("UC412", refusalDetail("guard", word)), readRefusal("UC409", refusalDetail("post", word))]).toStrictEqual([undefined, undefined]);
   });
 

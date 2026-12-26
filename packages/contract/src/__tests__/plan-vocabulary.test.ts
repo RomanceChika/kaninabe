@@ -85,9 +85,9 @@ describe("CT-112 kind of an engine reason", () => {
     expect(listed.sort()).toStrictEqual(reasons.map(([reason]) => reason).sort());
   });
 
-  it("CT-112 throws for a reason that no kind lists", () => {
+  it.each(["conflict", "", "toString"])("CT-112 throws for %j, a reason that no kind lists", (reason) => {
     // outside the type: a caller without types, or a runtime newer than this package
-    expect(() => Reflect.apply(refusalKindOfReason, undefined, ["conflict"])).toThrow();
+    expect(() => Reflect.apply(refusalKindOfReason, undefined, [reason])).toThrow();
   });
 
   it("CT-112 control: a listed reason does not throw", () => {

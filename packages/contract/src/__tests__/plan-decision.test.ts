@@ -23,11 +23,6 @@ describe("CT-101 decision stages", () => {
     expect(order).toStrictEqual([...order].sort((a, b) => a - b));
   });
 
-  it("CT-101 is not the order with state before role, nor the order with the premise before the role", () => {
-    expect(SHAPE_ORDER.transition).not.toStrictEqual(["premise", "state", "role", "guard", "race", "post"]);
-    expect(SHAPE_ORDER.transition).not.toStrictEqual(["premise", "role", "state", "guard", "race", "post"]);
-  });
-
   it("CT-101 control: with state and role swapped in the table, the order role, state, guard no longer holds", () => {
     const ordered = (stages: readonly string[]): boolean => stages.indexOf("role") < stages.indexOf("state") && stages.indexOf("state") < stages.indexOf("guard");
     const swapped = SHAPE_ORDER.transition.map((stage) => (stage === "state" ? "role" : stage === "role" ? "state" : stage));

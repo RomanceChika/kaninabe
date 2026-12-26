@@ -21,6 +21,9 @@ const statementsOf = (text: string): string[] =>
 
 const MANIFEST = resolve(dirname(SOURCE), "../package.json");
 
+/** The entries that section 4 of the book declares. */
+const DECLARED_ENTRIES = ["./plan", "./test-data", "./ui"];
+
 /** The fields of a manifest that name a root entry without `exports`. */
 const ROOT_FIELDS = ["main", "module", "types", "typings", "browser"];
 
@@ -28,9 +31,9 @@ const ROOT_FIELDS = ["main", "module", "types", "typings", "browser"];
 const rootEntries = (manifest: Readonly<Record<string, unknown>> | undefined): string[] => {
   if (manifest === undefined) return [];
   const { exports } = manifest;
-  const names = typeof exports === "object" && exports !== null ? Object.keys(exports) : [];
-  const onlyPlan = names.length === 1 && names[0] === "./plan";
-  return [...(onlyPlan ? [] : ["exports"]), ...ROOT_FIELDS.filter((field) => Object.hasOwn(manifest, field))];
+  // without `exports`, and with a string or a list, the package has a root entry or opens every file
+  const declaredOnly = typeof exports === "object" && exports !== null && !Array.isArray(exports) && Object.keys(exports).every((name) => DECLARED_ENTRIES.includes(name));
+  return [...(declaredOnly ? [] : ["exports"]), ...ROOT_FIELDS.filter((field) => Object.hasOwn(manifest, field))];
 };
 
 describe("CT-128 root entry of the package", () => {
@@ -55,7 +58,7 @@ describe("CT-128 root entry of the package", () => {
     expect(statementsOf(`export {};\n${text}`)).toStrictEqual([text]);
   });
 
-  it("CT-128 names only ./plan in package.json, when there is one", () => {
+  it("CT-128 names only declared entries in package.json, when there is one", () => {
     const manifest: Record<string, unknown> | undefined = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : undefined;
     expect(rootEntries(manifest)).toStrictEqual([]);
   });
@@ -65,15 +68,20 @@ describe("CT-128 root entry of the package", () => {
   it.each([
     { exports: { ".": "./src/index.ts", ...plan } },
     { exports: "./src/index.ts" },
+    { exports: ["./src/index.ts"] },
+    { exports: { ...plan, "./extra": "./src/extra.ts" } },
+    { exports: { "./*": "./src/*.ts" } },
     { exports: plan, main: "./src/index.ts" },
     { exports: plan, types: "./src/index.ts" },
     { exports: plan, module: "./src/index.ts" },
+    { exports: plan, typings: "./src/index.ts" },
+    { exports: plan, browser: "./src/index.ts" },
     { name: "contract" },
   ])("CT-128 control: the manifest %j has a root entry", (manifest) => {
     expect(rootEntries(manifest)).not.toStrictEqual([]);
   });
 
-  it.each([{ exports: plan }, undefined])("CT-128 control: the manifest %j has no root entry", (manifest) => {
+  it.each([{ exports: plan }, { exports: { ...plan, "./test-data": "./src/test-data/index.ts", "./ui": "./src/ui/index.ts" } }, undefined])("CT-128 control: the manifest %j has no root entry", (manifest) => {
     expect(rootEntries(manifest)).toStrictEqual([]);
   });
 });

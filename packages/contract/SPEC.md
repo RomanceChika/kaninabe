@@ -20,7 +20,7 @@ package `contract` が外に約束する振る舞いを、1 行に 1 つ書き�
 - CT-120: `FORMATS.slug` の pattern は、test の通す例の表に当たり、拒む例の表に当たらない。
 - CT-121: `FORMATS.email` の pattern は、test の通す例の表に当たり、拒む例の表に当たらない。
 - CT-122: `DEFENSE_FLOOR` の値は、test が固定した値と同じ。
-- CT-123: `DEFENSE_FLOOR.forbiddenStaticHeader` は、flag を付けない regex で、`content-security-policy` と `access-control-` で始まる名前だけに、大文字と小文字の区別なく当たる。
+- CT-123: `DEFENSE_FLOOR.forbiddenStaticHeader` は、flag を付けない regex で、`content-security-policy` という名前と、`access-control-` で始まる名前だけに、大文字と小文字の区別なく当たる。
 - CT-124: `FRAMEWORK_TABLE_SURFACE` の値は test が固定した値と同じ。`insertOrder` の意味は 3 つの表で同じで、「INSERT が列を書く順。default に任せる列は含まない」。
 - CT-125: export する値は、関数も含めて、どれも深い所まで凍結されている(関数は関数の object を凍結する。prototype は辿らない)。
 - CT-126: package の test でない source が持てる import は、`src/test-data/index.ts` が `../plan/index.ts` を指す相対の `import type` だけで、ほかの import の文は 1 つも持たない(型だけの import、package の中への相対 import、`export … from`、動的な `import()`、型の `import()`、triple-slash の reference、`require` と `getBuiltinModule` という名前も数える)。`package.json` を置くときは依存の欄も持たない。
@@ -30,4 +30,4 @@ package `contract` が外に約束する振る舞いを、1 行に 1 つ書き�
 
 ## root の entry point
 
-- CT-128: この package に公開の root の entry point は無い。`packages/contract/src/index.ts` は空の `export {}` だけを持ち(型も含めて何も export しない)、`package.json` を置くときは、`exports` の欄が名指すのは `./plan` だけで、`main`、`module`、`types`、`typings`、`browser` の欄を持たない。
+- CT-128: この package に公開の root の entry point は無い。`packages/contract/src/index.ts` は空の `export {}` だけを持ち(型も含めて何も export しない)、`package.json` を置くときは、`exports` の欄を持ち、その key は design book の §4 が宣言する entry(`./plan`、`./test-data`、`./ui`)だけで(`.` の key は持たない)、`main`、`module`、`types`、`typings`、`browser` の欄を持たない。

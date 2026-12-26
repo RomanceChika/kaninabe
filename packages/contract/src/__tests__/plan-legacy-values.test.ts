@@ -108,7 +108,7 @@ describe("CT-120 format pattern of slug", () => {
   // the source of these patterns is this table (no legacy source exists); the pattern is the narrow one that satisfies it
   const examples = {
     accepted: ["a", "abc", "abc-def", "a1-b2-c3", "a-b-c-d", "a-b-c-d-e-f", "2026"],
-    rejected: ["", "-a", "a-", "a--b", "A", "aBc", "a_b", "a b", "a.b", "a/b", "あ", "a\n", "a\nb", " a"],
+    rejected: ["", "-a", "a-", "a--b", "A", "aBc", "a_b", "abc-Def", "abc-d_e", "a b", "a.b", "a/b", "あ", "a\n", "a\nb", " a"],
   } as const;
 
   const matches = (value: string): boolean => new RegExp(FORMATS.slug.pattern).test(value);
@@ -144,6 +144,7 @@ describe("CT-121 format pattern of email", () => {
       "A@example.com",
       "a@my-site.example",
       "a@site1.example",
+      "a@Example.example",
     ],
     rejected: [
       "",
@@ -179,6 +180,13 @@ describe("CT-121 format pattern of email", () => {
       "a..b@example.com",
       "a@-x.example",
       "a@x-.example",
+      "a.@example.com",
+      "a@mail.-x.example",
+      "a@mail.x-.example",
+      "a@example.com.",
+      "a%b@example.com",
+      "a@my_site.example",
+      "a@mail.example_x.example",
       // an RFC allows these characters; the pattern is narrow on purpose, and the source is this table, not an RFC
       "o'brien@example.com",
       "a/b@example.com",
@@ -249,6 +257,10 @@ describe("CT-118 retry hint", () => {
     "2026-12-24T12:00Z",
     " 2026-12-24T12:00:00Z",
     "2026-12-24T12:00:00Z\n",
+    // the writer puts capital letters
+    "2026-12-24T12:00:00z",
+    "2026-12-24t12:00:00Z",
+    "2026-12-24t12:00:00z",
     "not a date",
     // a letter where the writer puts a digit, and other separators
     "abcdefghijTklmnopqrZ",
@@ -301,6 +313,8 @@ describe("CT-123 forbidden static header", () => {
     "Access-Control-Allow-Methods",
     "Access-Control-Expose-Headers",
     "access-control-x",
+    // the bare prefix: legacy matches it too (`access-control-.*`)
+    "access-control-",
     "Content-security-policy",
     "cOnTeNt-SeCuRiTy-PoLiCy",
     "aCcEsS-cOnTrOl-Allow-Methods",
@@ -445,6 +459,11 @@ describe("CT-117 edge detail", () => {
     "constraint_X: INV-X-001: 3",
     "constraint_x: INV-x-001: 3",
     "constraint_x:INV-X-001:3",
+    " constraint_x: INV-X-001: 3",
+    "constraint_x: INV-X-001: 3 ",
+    "constraint_x: INV-: 3",
+    "check-x: INV-X-001: 3",
+    "constraint_x: INV-X-001:  3",
   ])("CT-117 gives undefined for %j", (detail) => {
     expect(parseEdgeDetail(detail)).toBeUndefined();
   });

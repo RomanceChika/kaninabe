@@ -502,14 +502,19 @@ jobs:
       - run: npm ci
       - run: npm --prefix legacy/spec-tools ci
       # The tests of the v3 tree that need a server (`*.db.test.ts`), on PostgreSQL 17 and then 16. Each run has a container of its own,
-      # open to the loopback alone, on a port outside the automatic range (32768-60999). The images are pinned by tag and digest.
+      # open to the loopback alone, on a port outside the automatic range (32768-60999). The images are pinned by tag and digest;
+      # three registries hand them out, asked in turn, because one of them now and then refuses the shared address of a runner.
       # `pg_isready` asks over TCP: the server that the image starts for its own setup listens on the socket alone.
       - name: Run the database tests of the v3 tree on PostgreSQL 17 and 16
         run: |
-          for run in "17 public.ecr.aws/docker/library/postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57" "16 public.ecr.aws/docker/library/postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084"; do
-            docker run -d --name v3-db -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:15432:5432 "${run#* }"
+          for run in "17 postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57" "16 postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084"; do
+            for from in public.ecr.aws/docker/library docker.io/library mirror.gcr.io/library; do
+              if docker pull -q "$from/${run#* }"; then break; fi
+            done
+            docker run -d --pull never --name v3-db -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:15432:5432 "$from/${run#* }"
             for try in $(seq 60); do
               if docker exec v3-db pg_isready -q -h 127.0.0.1; then break; fi
+              if [ "$try" = 60 ]; then echo "PostgreSQL ${run%% *} did not answer in 60 tries"; exit 1; fi
               sleep 1
             done
             V3_DB_URL=postgres://postgres@127.0.0.1:15432/postgres V3_DB_MAJOR="${run%% *}" npm run v3:db

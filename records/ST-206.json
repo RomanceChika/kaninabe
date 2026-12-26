@@ -127,6 +127,16 @@
         "process": 1
       },
       "commit": "e01b1401eae3efd29a043b27f56d455a53979078"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "962f4e890ec5c5d8e97e7fc04e9184cda5780d396a66638e7d9a5d48dc455cb5",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/441#issuecomment-8093671795"
     }
   ]
 }

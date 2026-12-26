@@ -25,4 +25,8 @@ describe("inScope", () => {
     expect(inScope(listed, { kind: "screen", id: "loans" })).toBe(false);
     expect(inScope(listed, { kind: "table", id: "lend" })).toBe(false);
   });
+
+  it("DG-024 is false for an id that only starts like a listed one, or differs in case", () => {
+    for (const id of ["loans2", "loan", "Loans"]) expect(inScope(listed, { kind: "table", id })).toBe(false);
+  });
 });

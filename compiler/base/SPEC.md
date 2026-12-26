@@ -17,7 +17,7 @@
 - DG-013: within one line, `sortFindings` orders by `check`.
 - DG-014: within one check, `sortFindings` orders by `message`.
 - DG-015: `sortFindings` does not change the array it is given.
-- DG-016: `toCanonicalJson` prints object keys in sorted order.
+- DG-016: `toCanonicalJson` prints object keys in code unit order, keys of digits only too: `"10"` comes before `"2"`.
 - DG-017: `toCanonicalJson` prints array items in the given order.
 - DG-018: `toCanonicalJson` throws on a function.
 - DG-019: `toCanonicalJson` throws on a `Map`.
@@ -32,7 +32,7 @@
 - DG-028: when file, pointer, line, check and message are all equal, `sortFindings` orders by the code unit order of `toCanonicalJson` of each finding.
 - DG-029: `sortFindings` returns the same order for every order of its input.
 - DG-030: `toCanonicalJson` prints no white space between tokens and no trailing newline.
-- DG-031: `toCanonicalJson` prints `null`, `true`, `false` and finite numbers.
+- DG-031: `toCanonicalJson` prints `null`, `true`, `false` and finite numbers as `JSON.stringify` prints them.
 - DG-032: `toCanonicalJson` throws on `NaN`, `Infinity` and `-Infinity`.
 - DG-033: `toCanonicalJson` throws on a bigint.
 - DG-034: `toCanonicalJson` throws on a symbol.
@@ -51,6 +51,8 @@
 - DG-047: `toCanonicalJson` throws on an object or array that has a `toJSON` function, and never calls it.
 - DG-048: `toCanonicalJson` prints an object with a `null` prototype as it prints a plain object.
 - DG-049: `toCanonicalJson` prints an own key `__proto__` like any other key.
+- DG-050: `toCanonicalJson` does not normalise a key or a string value: line breaks, a BOM and the Unicode normalisation form stay as they are.
+- DG-051: the factory does not change the input object it is given.
 
 ## artifact (`@kaninabe/base/artifact`)
 
@@ -83,11 +85,15 @@
 - AR-027: `sha256Of` throws on a text with a lone surrogate, which has no UTF-8 bytes.
 - AR-028: a name that every JavaScript object has, such as `constructor`, `toString` or `__proto__`, is a missing file and folder unless a key of the record names it.
 - AR-029: `treeOf` takes an own key of the record such as `__proto__` or `constructor` as a file like any other.
+- AR-030: `relPath` returns `null` for a path that contains an unpaired surrogate.
+- AR-031: `read` returns the content as the record gives it: CRLF and a leading BOM are kept.
+- AR-032: `relPath` and `treeOf` keep the Unicode normalisation form of a path: a key in NFD is not found by its NFC spelling, nor the other way round.
 
 ## Not promised
 
 - No function in this unit builds a `Result`. "`ok` is false exactly when `hasError(findings)`" is a promise of whoever builds one.
 - The root listing of a `FileTree` is not promised. The first unit that needs it brings it as a contract change.
 - The text of a thrown error is not promised.
+- The factory does not check that `at.file` has the form of a path, nor that `at.line` is 1 or more.
 - What `toCanonicalJson` does with a getter, a non-enumerable property or a `Proxy` is not promised.
 - What `treeOf` does with a symbol key of the record, or with a value that is not a text, is not promised.

@@ -173,4 +173,21 @@ describe("findingsFor", () => {
     expect("absent" in factory().error(carried)).toBe(false);
     expect(factory().missing(carried).absent).toBe(true);
   });
+
+  it("DG-051 each method leaves the input object as it was", () => {
+    for (const method of methods) {
+      // A whole finding with absent: true is the input that a factory has something to take off from.
+      const given = findingsFor(checkId("V22")).missing(input);
+      const before = structuredClone(given);
+      factory()[method](given);
+      expect(given).toStrictEqual(before);
+    }
+  });
+
+  it("DG-051 control: the returned finding differs from the input, which stays", () => {
+    const given = findingsFor(checkId("V22")).missing(input);
+    expect(factory().error(given).check).toBe("V21");
+    expect(given.check).toBe("V22");
+    expect(given.absent).toBe(true);
+  });
 });

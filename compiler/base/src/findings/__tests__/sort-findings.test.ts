@@ -150,6 +150,11 @@ describe("sortFindings", () => {
     inOrder(made(), findingsFor(checkId("V1")).warning({ message: "m", at: { file: "a", pointer: "p", line: 1 }, fix: "f", subject: { kind: "file", id: "a" } }));
   });
 
+  it("DG-028 compares the canonical JSON by code unit, not by code point", () => {
+    // U+1F600 starts with the code unit D83D, so it comes before U+FF21.
+    inOrder(made({ fix: "\u{1F600}" }), made({ fix: "\uFF21" }));
+  });
+
   it("DG-028 control: changing the fix of the first finding moves it last", () => {
     const second = made({ fix: "b" });
     inOrder(made({ fix: "a" }), second);

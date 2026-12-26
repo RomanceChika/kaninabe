@@ -206,4 +206,36 @@ describe("treeOf", () => {
     expect(treeOf({ ["__proto__"]: "1" }).read(path("__proto__"))).toBe("1");
     expect(treeOf({ proto: "1" }).read(path("__proto__"))).toBeNull();
   });
+
+  it("AR-031 read returns CRLF and a leading BOM as the record gives them", () => {
+    for (const content of ["a\r\nb\r\n", "\uFEFFa", "a\r", "e\u0301", " a \n"]) {
+      expect(treeOf({ "docs/a": content }).read(path("docs/a"))).toBe(content);
+    }
+  });
+
+  it("AR-031 control: the same content with LF and no BOM reads differently", () => {
+    expect(treeOf({ "docs/a": "\uFEFFa\r\n" }).read(path("docs/a"))).toBe("\uFEFFa\r\n");
+    expect(treeOf({ "docs/a": "a\n" }).read(path("docs/a"))).toBe("a\n");
+  });
+
+  it("AR-032 keeps the normalisation form of a path", () => {
+    const [nfc, nfd] = ["d\u00E9/\u00E9", "de\u0301/e\u0301"];
+    for (const [key, other] of [[nfc, nfd], [nfd, nfc]] as const) {
+      expect(relPath(key)).toBe(key);
+      const tree = treeOf({ [key]: "1" });
+      const dir = path(key.slice(0, key.indexOf("/")));
+      expect(tree.list(dir)).toEqual([key]);
+      expect(tree.read(path(key))).toBe("1");
+      expect(tree.has(path(other))).toBe(false);
+      expect(tree.read(path(other))).toBeNull();
+      expect(tree.list(path(other.slice(0, other.indexOf("/"))))).toEqual([]);
+    }
+  });
+
+  it("AR-032 control: both spellings in one record are two files", () => {
+    const tree = treeOf({ "d/\u00E9": "1", "d/e\u0301": "2" });
+    expect(tree.list(path("d"))).toEqual(["d/e\u0301", "d/\u00E9"]);
+    expect(tree.read(path("d/\u00E9"))).toBe("1");
+    expect(tree.read(path("d/e\u0301"))).toBe("2");
+  });
 });

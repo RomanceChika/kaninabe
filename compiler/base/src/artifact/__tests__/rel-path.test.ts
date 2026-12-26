@@ -166,4 +166,15 @@ describe("relPath", () => {
       expect(relPath(text)).toBe(text);
     }
   });
+
+  it("AR-030 returns null for a path with an unpaired surrogate", () => {
+    for (const text of ["\uD800", "\uDC00", "a\uD83Db", "d/a\uDE00", "\uDE00\uD83D/a", "a/b\uD83D"]) {
+      expect(relPath(text)).toBeNull();
+    }
+  });
+
+  it("AR-030 control: the two halves in order are one character and are taken", () => {
+    expect(relPath("a/\uD83D")).toBeNull();
+    expect(relPath("a/\uD83D\uDE00")).toBe("a/\uD83D\uDE00");
+  });
 });

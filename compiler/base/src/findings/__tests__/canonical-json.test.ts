@@ -26,6 +26,11 @@ describe("toCanonicalJson", () => {
     expect(toCanonicalJson({ b: "2", a: "1" })).not.toBe(toCanonicalJson({ a: "1", b: "3" }));
   });
 
+  it("DG-016 puts keys of digits only in code unit order, not in the order of their numbers", () => {
+    expect(toCanonicalJson({ "2": 2, "10": 1 })).toBe('{"10":1,"2":2}');
+    expect(toCanonicalJson({ b: 0, "2": 2, "10": 1, A: 3, "-1": 4 })).toBe('{"-1":4,"10":1,"2":2,"A":3,"b":0}');
+  });
+
   it("DG-017 prints array items in the given order", () => {
     expect(toCanonicalJson(["b", "c", "a"])).toBe('["b","c","a"]');
   });
@@ -110,6 +115,10 @@ describe("toCanonicalJson", () => {
     expect(toCanonicalJson(holding("1"))).toBe('{"at":{"here":"1"},"name":"loan"}');
     expect(toCanonicalJson(holding(1))).toBe('{"at":{"here":1},"name":"loan"}');
     expect(toCanonicalJson(holding(null))).toBe('{"at":{"here":null},"name":"loan"}');
+  });
+
+  it("DG-031 prints a number in the form of JSON.stringify, with its exponent and all its digits", () => {
+    expect(toCanonicalJson([1e21, 1e20, 1e-7, 1e-6, 0.1 + 0.2])).toBe("[1e+21,100000000000000000000,1e-7,0.000001,0.30000000000000004]");
   });
 
   it("DG-032 throws on NaN, Infinity and -Infinity", () => {
@@ -271,5 +280,16 @@ describe("toCanonicalJson", () => {
   it("DG-049 control: without the own key, nothing is printed for it", () => {
     expect(toCanonicalJson(JSON.parse('{"__proto__":1}'))).toBe('{"__proto__":1}');
     expect(toCanonicalJson({ b: 1 })).toBe('{"b":1}');
+  });
+
+  it("DG-050 prints keys and strings without normalising them", () => {
+    for (const text of ["a\r\nb", "\uFEFFa", "e\u0301", "\u00E9", "\u212B"]) {
+      expect(toCanonicalJson({ [text]: text })).toBe(`{${JSON.stringify(text)}:${JSON.stringify(text)}}`);
+    }
+  });
+
+  it("DG-050 control: the other spelling of the same look gives another text", () => {
+    expect(toCanonicalJson("e\u0301")).toBe('"e\u0301"');
+    expect(toCanonicalJson("\u00E9")).toBe('"\u00E9"');
   });
 });

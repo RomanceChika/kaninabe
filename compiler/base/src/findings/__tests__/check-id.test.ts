@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 describe("checkId", () => {
   it("DG-001 returns a text of the grammar unchanged", () => {
-    for (const text of ["V21", "SYN1", "MG4", "J2.closed", "A1.a_b"]) {
+    for (const text of ["V21", "SYN1", "MG4", "J2.closed", "A1.a_b", "V123", "V0", "V01"]) {
       expect(checkId(text)).toBe(text);
     }
   });
@@ -28,6 +28,10 @@ describe("checkId", () => {
     ["a leading space", " V21"],
     ["a trailing newline", "V21\n"],
     ["lower-case letters before a digit", "dg1"],
+    ["a capital letter outside ASCII", "\u00C91"],
+    ["a full-width digit", "V\uFF11"],
+    ["a hyphen in the suffix", "J2.a-b"],
+    ["a colon before the suffix", "J2:a"],
   ] as const) {
       expect(typeof checkId).toBe("function");
       expect(() => checkId(text)).toThrow();

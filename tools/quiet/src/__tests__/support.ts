@@ -4,25 +4,10 @@ import type { Io, Outcome } from "../main.ts";
 import { rows } from "../rows.table.ts";
 
 /**
- * Test support of the quiet runner: a fake `Io` that records what `main` does to the outside world, and the reader of the recorded
- * fixtures. The shape of `Io` is decided by the implementer (brief ST-27, section 7); these tests fix it as follows, every path
- * being relative to the repository root:
- *
- *   root(): string                        absolute path of the repository root
- *   env(name): string | undefined         an environment variable
- *   now(): number                         the clock, in milliseconds
- *   pid(): number                         the process id of this quiet
- *   mkdirp(dir): void                     create a folder and the folders on the way
- *   createExclusive(file, text): boolean  create a file that must not exist; false when it exists
- *   read(file): string | undefined        the text of a file, undefined when missing
- *   write(file, text): void               write a file, replacing it
- *   remove(file): void                    remove a file; a missing file is fine
- *   out(text): void                       raw text on standard output (no newline is added)
- *   run(command, args, onChunk): Promise<Outcome>
- *                                         run from the root with standard input closed, call onChunk for each chunk of
- *                                         standard output and standard error in arrival order
- *
- * An `Outcome` is `{ kind: "exit", code }`, `{ kind: "signal", name }` or `{ kind: "not-started" }`.
+ * Test support of the quiet runner: a fake `Io` that records what `main` does to the outside world, and the reader of the
+ * recorded fixtures. The type `Io` of `main.ts` says what each member is. The tests fix this besides: every path is relative
+ * to the root, `now` is in milliseconds, removing a missing file is fine, and `run` starts the command from the root with
+ * standard input closed and calls `onChunk` for each chunk of standard output and standard error in the order of arrival.
  */
 
 export const ROOT = "/repo";

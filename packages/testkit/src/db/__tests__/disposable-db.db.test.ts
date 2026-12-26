@@ -193,9 +193,9 @@ describe("DisposableDb", () => {
   });
   it("TK-016 control: the same value without `as` is none", async () => {
     const { exec } = await make();
-    // @ts-expect-error a `DbConnection` has `as`
-    const none: DbConnection = { exec };
-    expect(none).not.toHaveProperty("as");
+    const none = { exec };
+    const type: typeof none extends DbConnection ? "a connection" : "none" = "none";
+    expect([type, "as" in none]).toEqual(["none", false]);
   });
 
   it("TK-010 `url` opens the same database", async () => {

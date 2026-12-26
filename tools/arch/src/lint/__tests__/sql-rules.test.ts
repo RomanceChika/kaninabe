@@ -7,8 +7,6 @@ const run = async (code: string, filePath: string): Promise<{ rule: string | nul
   const [result] = await eslint.lintText(code, { filePath });
   return (result?.messages ?? []).map((m) => ({ rule: m.ruleId, severity: m.severity }));
 };
-const ofArch = async (code: string, filePath: string) => (await run(code, filePath)).filter((m) => m.rule?.startsWith("arch/") !== false);
-
 const anywhere = ["compiler/x/src", "packages/x/src", "conformance/x"];
 const emit = ["compiler/emit/src/sql"];
 const CASES = [
@@ -18,18 +16,22 @@ const CASES = [
   { rule: "arch/dynamic-sql", code: "export const x = \"execute v\";\n", folders: emit },
 ];
 
+/** The findings of the four rules about SQL, and an error that has no rule (a text that cannot be read). */
+const SQL_RULES = new Set<string | null>([null, ...CASES.map(({ rule }) => rule)]);
+const ofSql = async (code: string, filePath: string) => (await run(code, filePath)).filter(({ rule }) => SQL_RULES.has(rule));
+
 describe("the rules about SQL in the failing configuration", () => {
   it.each(CASES)("$rule fails in the trees where it applies, also under an inline disable comment", async ({ rule, code, folders }) => {
-    for (const file of folders.flatMap((folder) => [`${folder}/table.ts`, `${folder}/table.mts`])) {
-      expect(await ofArch(code, file), file).toEqual([{ rule, severity: 2 }]);
-      expect(await ofArch(`/* eslint-disable */\n// eslint-disable-next-line ${rule}\n${code}`, file), file).toEqual([{ rule, severity: 2 }]);
+    for (const file of folders.flatMap((folder) => [`${folder}/table.ts`, `${folder}/table.mts`, `${folder}/table.TS`, `${folder}/table.mJs`])) {
+      expect(await ofSql(code, file), file).toEqual([{ rule, severity: 2 }]);
+      expect(await ofSql(`/* eslint-disable */\n// eslint-disable-next-line ${rule}\n${code}`, file), file).toEqual([{ rule, severity: 2 }]);
     }
   });
 
   it("fires none of the four in tools/ or in a __tests__ folder of the trees", async () => {
     const code = CASES.map((c) => c.code.replace("export const x", `export const x${c.rule.length}`)).join("");
-    const files = ["tools/x/src/a.ts", "tools/x/src/a.mts", "compiler/x/src/__tests__/a.ts", "packages/x/src/__tests__/a.mts", "conformance/x/__tests__/a.ts", "compiler/emit/src/sql/__tests__/statement.ts"];
-    for (const file of files) expect(await ofArch(code, file), file).toEqual([]);
+    const files = ["tools/x/src/a.ts", "tools/x/src/a.mts", "tools/x/src/a.TS", "compiler/x/src/__tests__/a.ts", "compiler/x/src/__tests__/a.TS", "packages/x/src/__tests__/a.mts", "conformance/x/__tests__/a.ts", "compiler/emit/src/sql/__tests__/statement.ts"];
+    for (const file of files) expect(await ofSql(code, file), file).toEqual([]);
   });
 
   it("keeps the rules of the limits table on the trees", async () => {

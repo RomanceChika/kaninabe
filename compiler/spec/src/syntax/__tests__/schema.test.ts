@@ -51,8 +51,7 @@ describe("parseWith: the value", () => {
     const { id, count, events, tags }: Infer<typeof BODY> = result.value;
     const guards: readonly (string | true)[] = Object.values(events).map(({ guard }) => guard);
     const first: "new" | "old" | undefined = tags?.[0];
-    // @ts-expect-error: `note` may be left out.
-    const notes: readonly string[] = Object.values(events).map(({ note }) => note);
+    const notes: readonly (string | undefined)[] = Object.values(events).map(({ note }) => note);
     expect([id.length, count + 1, guards, first, notes]).toEqual([4, 4, [true, "loan.is_late"], "new", [undefined, "late"]]);
   });
 

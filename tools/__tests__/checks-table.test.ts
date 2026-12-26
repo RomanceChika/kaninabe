@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plants } from "../arch/src/__tests__/plants.ts";
-import { checkRows, rowsWithoutPlantPair } from "../checks.table.ts";
+import { rowsWithoutPlantPair } from "../arch/src/plant-pairs.ts";
+import { checkRows } from "../checks.table.ts";
 
 const names = new Set(Object.keys(plants));
 

@@ -1,17 +1,15 @@
 import type { CommandRow } from "../../shared/src/commands.ts";
 
-const input = (summary: string): CommandRow["args"] => [{ name: "input.json", summary }];
-
 /** The commands of `gate`: one row per command, the only source of its usage, of its handlers and of the tool list. */
 export const commands = [
-  { name: "freeze", summary: "Judges the paths of a change against the freeze list of the base checkout.", args: input("the scope input of the change"), when: ["part"] },
-  { name: "pr-scope", summary: "Judges the scope of a change: its kind, its place, the sizes of its parts.", args: input("the scope input of the change"), when: ["ci"] },
-  { name: "brief-scope", summary: "Checks the changed paths and change types of a pull request against item 4 (Scope) of its brief.", args: input("the scope input of the change"), when: ["part"] },
-  { name: "brief-form", summary: "Checks the form of the unit brief and compares its Kind and Cast with the pull request record.", args: input("the scope input of the change"), when: ["part"] },
+  { name: "freeze", summary: "Judges the paths of a change against the freeze list of the base checkout.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
+  { name: "pr-scope", summary: "Judges the scope of a change: its kind, its place, the sizes of its parts.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["ci"] },
+  { name: "brief-scope", summary: "Checks the changed paths and change types of a pull request against item 4 (Scope) of its brief.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
+  { name: "brief-form", summary: "Checks the form of the unit brief and compares its Kind and Cast with the pull request record.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
   {
     name: "carry",
     summary: "Judges that a carry PR adds only the destination files of one listed move, and that each is byte-equal (content and mode) to its source file at the base.",
-    args: input("the scope input of the change"),
+    args: [{ name: "input.json", summary: "the scope input of the change" }],
     when: ["part"],
   },
   {
@@ -31,13 +29,13 @@ export const commands = [
     name: "results",
     summary:
       "Judges the results of the checks of a pull request, from the base checkout alone: each job that the policy of the base names for the kind must be a success of the pull_request event, of this base and this head, from a workflow file that the head leaves as the base has it (exit 2 when the kind is missing).",
-    args: input("the result set of the pull request, with its kind, its base and its head"),
+    args: [{ name: "input.json", summary: "the result set of the pull request, with its kind, its base and its head" }],
     when: ["part"],
   },
-  { name: "review-record", summary: "Judges the review record of a pull request against the casts and the per-role namings of bindings.yaml.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
-  { name: "basis", summary: "Judges the order of the basis commits and the implementation commits of a change.", args: input("the facts of the pull request that collect wrote"), when: ["part"] },
-  { name: "collect", summary: "Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form.", args: input("the request: base, head, repository, pull request number and output place"), when: ["part"] },
-  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, brief-form and carry only when collect wrote the scope input) and prints one verdict; when the request says the pull request is a draft, a finding that comes only from a round of reviewer-b that is not there yet is a wait, and the verdict can be green.", args: input("the request, as for collect, with an optional field draft (true or false) that says whether the pull request is a draft"), when: ["ci", "hand"] },
+  { name: "review-record", summary: "Judges the review record of a pull request against the casts and the per-role namings of bindings.yaml.", args: [{ name: "input.json", summary: "the facts of the pull request that collect wrote" }], when: ["part"] },
+  { name: "basis", summary: "Judges the order of the basis commits and the implementation commits of a change.", args: [{ name: "input.json", summary: "the facts of the pull request that collect wrote" }], when: ["part"] },
+  { name: "collect", summary: "Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form.", args: [{ name: "input.json", summary: "the request: base, head, repository, pull request number and output place" }], when: ["part"] },
+  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, brief-form and carry only when collect wrote the scope input) and prints one verdict; when the request says the pull request is a draft, a finding that comes only from a round of reviewer-b that is not there yet is a wait, and the verdict can be green.", args: [{ name: "input.json", summary: "the request, as for collect, with an optional field draft (true or false) that says whether the pull request is a draft" }], when: ["ci", "hand"] },
   {
     name: "local-pass run",
     summary: "Runs the list of checks of the v3 tree once before a push and records the result.",

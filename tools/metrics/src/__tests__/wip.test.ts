@@ -108,7 +108,7 @@ describe("the limits are exclusive and time is not rounded (conditions 9, 10)", 
     }
   });
   it("compares instants, whatever offsets the times are written with", () => {
-    // at = 03:00Z. #1: open 23 h, idle 0. #2: open 4.5 h (22:30Z), idle 4 h (23:00Z), opened before its last activity.
+    // at = 03:00Z. The first: open 23 h, idle 0. The second: open 4.5 h (22:30Z), idle 4 h (23:00Z), opened before its last activity.
     const l = { at: "2026-12-23T12:00:00+09:00", prs: [{ ...pr(1, 23, 0), openedAt: "2026-12-22T04:00:00Z", lastActivityAt: "2026-12-23T13:00:00+10:00" }, { ...pr(2, 0, 0), openedAt: "2026-12-23T07:30:00+09:00", lastActivityAt: "2026-12-22T23:00:00Z" }] };
     expectRows(wip(tree(table(), JSON.stringify(l))), 0, []);
   });

@@ -18,6 +18,7 @@ describe("XP-014 the meaning of an expression", () => {
     const late = typed("pages > 1");
     expect([{ pages: 2 }, { pages: 1 }, { pages: null }, {}].map((values: Readonly<Record<string, Value>>) => holds(late, (key) => values[key]))).toStrictEqual([true, false, false, false]);
     expect(holds(typed("not (pages > 1)"), () => null)).toBe(false);
+    for (const source of ["pages > 1", "not (pages > 1)"]) expect(() => holds(typed(source), () => { throw new Error("no read"); })).toThrow("no read");
   });
 
   it("XP-014 a list that was made empty by hand decides nothing, also under a `not`", () => {
@@ -102,8 +103,7 @@ describe("XP-016 the order of two decimals", () => {
 
   it("XP-016 is exact for every pair of this list", () => {
     expect(ORDER.flatMap((a, i) => ORDER.filter((b, j) => compareDecimal(a, b) !== Math.sign(i - j)).map((b) => `${a} ${b}`))).toStrictEqual([]);
-    expect(() => compareDecimal("1", "x")).toThrow("not a decimal text");
-    expect(() => compareDecimal("1e3", "1")).toThrow("not a decimal text");
+    for (const [a, b] of [["1", "x"], ["1e3", "1"], ["9,5", "1"]] as const) expect(() => compareDecimal(a, b)).toThrow(/^compareDecimal: not a decimal text$/u);
   });
 
   it("XP-016 control: zeros at the end are no difference", () => expect([["1", "1.0"], ["-1.50", "-1.5"], ["0", "0.00"]].map(([a = "", b = ""]) => compareDecimal(a, b))).toStrictEqual([0, 0, 0]));

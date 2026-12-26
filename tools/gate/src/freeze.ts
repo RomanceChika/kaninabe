@@ -6,7 +6,7 @@ import type { ScopeInput } from "./input.ts";
 import { securityFixFindings } from "./security-fix.ts";
 
 /** The names of the files from which npm takes settings, a lockfile, an install step or the list of a package by itself, in lower case (ST-219). This repository keeps none of them. */
-export const NPM_FILES: readonly string[] = [".npmrc", "npmrc", "npm-shrinkwrap.json", "yarn.lock", "binding.gyp", ".npmignore"];
+export const NPM_FILES: readonly string[] = Object.freeze([".npmrc", "npmrc", "npm-shrinkwrap.json", "yarn.lock", "binding.gyp", ".npmignore"]);
 /** The folder that npm writes and runs programs from; nothing under a folder of this name is kept in the repository. */
 const NPM_FOLDER = "node_modules";
 

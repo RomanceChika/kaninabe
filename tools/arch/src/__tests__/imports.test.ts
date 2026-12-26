@@ -26,8 +26,31 @@ describe("readImports (brief S0-1a, 12.5)", () => {
     ]);
   });
 
-  it("reads a dynamic import with a string literal and ignores one without", () => {
-    expect(kinds(`const m = await import("@kaninabe/plan");\nconst n = await import(name);`)).toEqual([["dynamic", "@kaninabe/plan"]]);
+  it("reads a dynamic import with a string literal, and one without as an empty specifier", () => {
+    expect(kinds(`const m = await import("@kaninabe/plan");\nconst n = await import(name);\nconst o = await import("./a" + ".ts");`)).toEqual([
+      ["dynamic", "@kaninabe/plan"],
+      ["dynamic", ""],
+      ["dynamic", ""],
+    ]);
+  });
+
+  it("reads the type `import(...)`, alone and inside another type", () => {
+    expect(kinds(`type A = import("./a.ts").A;\nconst f = (x: readonly import("./b.ts").B[]): typeof import("./c.ts") => x;`)).toEqual([
+      ["type-import", "./a.ts"],
+      ["type-import", "./b.ts"],
+      ["type-import", "./c.ts"],
+    ]);
+  });
+
+  it("ignores the type `import(...)` of something that is no string literal, which does not compile", () => {
+    expect(kinds("type A = import(B).C;\ntype D = import(1).E;")).toEqual([]);
+  });
+
+  it("reads the path of a triple-slash reference, and no reference below the first statement", () => {
+    expect(kinds(`/// <reference path="./a.ts" />\nimport "./b.ts";\n/// <reference path="./c.ts" />`)).toEqual([
+      ["type-import", "./a.ts"],
+      ["import", "./b.ts"],
+    ]);
   });
 
   it("reads `require` with a string literal", () => {

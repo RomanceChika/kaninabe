@@ -67,6 +67,8 @@ export const plants: Readonly<Record<string, Plant>> = {
   "relative-inside-unit": quiet((s) =>
     withFile(withFile(s, "compiler/lower/src/schema/other.ts", "export const a = 1;\n"), "compiler/lower/src/schema/helper.ts", 'import "./other.ts";\n'),
   ),
+  "source-imports-test-file": unitFile("compiler/lower/src/schema/uses-helper.ts", "./__tests__/helper.ts"),
+  "test-imports-test-file": quiet((s) => withFile(s, "compiler/lower/src/schema/__tests__/uses-helper.test.ts", 'import "./helper.ts";\nimport "../../__tests__/world.ts";\n')),
   "require-call": addFile("compiler/expr/src/r.ts", 'const b = require("node:fs");\n'),
   "node-builtin-import": quiet((s) => withFile(s, "compiler/expr/src/fs.ts", 'import "node:fs";\n')),
   "solver-removed": { apply: (s) => withoutTree(s, "compiler/solver"), offender: "compiler/solver" },

@@ -80,7 +80,11 @@ const keysOf = (): readonly Key[] => {
     seen.add(target);
     for (const node of target.declarations ?? []) if (node.getSourceFile().fileName.includes("/spec/src/model/") && !ts.isFunctionDeclaration(node)) visit(node, target.name);
   };
-  const add = (key: Key): void => void keys.set(key.path, key);
+  // The members of a union share a path: one that is optional or can be written to is enough.
+  const add = (key: Key): void => {
+    const known = keys.get(key.path) ?? key;
+    keys.set(key.path, { path: key.path, optional: known.optional || key.optional, readonly: known.readonly && key.readonly });
+  };
   const visit = (node: ts.Node, path: string): void => {
     if (ts.isPropertySignature(node)) {
       const inner = `${path}.${node.name.getText()}`;

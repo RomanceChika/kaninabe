@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const name = z.string().min(1);
 const nameList = z.array(name);
+/** A text that says something: it holds at least one letter, of any script (`said` in `module-tree-check.py` asks for the same). */
+const reason = z.string().regex(/\p{L}/u);
 
 /**
  * An entry of a module (a public door that is no unit): words joined by `/`. A word holds lower-case ASCII letters, digits and `-`,
@@ -9,8 +11,11 @@ const nameList = z.array(name);
  */
 const entryName = z.string().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\/[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/);
 
+/** The name of a module: one word of an entry name. With a `/` it could be the name of an entry of another module. */
+const moduleName = z.string().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/);
+
 const moduleRow = z.strictObject({
-  name,
+  name: moduleName,
   division: z.enum(["contract", "compiler", "runtime", "conformance"]),
   group: z.enum(["adapter", "host"]).optional(),
   side: z.enum(["driven", "driving"]).optional(),
@@ -22,8 +27,8 @@ const moduleRow = z.strictObject({
   entries: z.array(entryName).optional(),
   /** `false`: the module has no root entry, so `@kaninabe/<name>` names nothing. */
   root: z.literal(false).optional(),
-  pattern: name.optional(),
-  why_independent: name.optional(),
+  pattern: reason.optional(),
+  why_independent: reason.optional(),
 }).superRefine((row, ctx) => {
   const seen = new Set<string>(row.units);
   for (const [i, entry] of (row.entries ?? []).entries()) {

@@ -40,6 +40,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "a0c584c429a61e03135826027619eb1c9161be18"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "82dfdebd492ab3c6bc52a005d04eea83d0bb70d8",
+   "config": [
+    "package.json"
+   ]
   }
  ]
 }

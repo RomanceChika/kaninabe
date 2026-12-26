@@ -186,6 +186,12 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "8e382756fd2ec49df1e51737359615795d2692d5"
   }
  ]
 }

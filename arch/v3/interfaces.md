@@ -221,7 +221,7 @@ There is no root entry. `@kaninabe/contract/plan` is run-time data (checked by t
 ### 4.1 `./plan`
 
 ```ts
-export const PLAN_VERSION = 1 as const;                                            // rises as kinds arrive (R38). Lock file: contract/plan-shape.lock = { version, sha256 of the emitted .d.ts of ./plan }
+export const PLAN_VERSION = 1 as const;                                            // rises as kinds arrive (R38). Lock file: contract/plan-shape.json = { version, sha256 of the emitted .d.ts of ./plan }
 
 // ---- vocabulary: words the SQL writes and TypeScript reads ----
 export const REFUSAL_KINDS = ['forbidden', 'guard', 'conflict'] as const;

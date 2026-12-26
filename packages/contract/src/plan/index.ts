@@ -1,7 +1,7 @@
 // The entry `./plan` of `contract`: the declarations of arch/v3/interfaces.md 4.1 that are not marked [frame], with `readonly` added (K1).
 // Values are written as the book writes them and are frozen at the end of the file.
 
-export const PLAN_VERSION = 1 as const;                                            // rises as kinds arrive (R38). Lock file: plan-shape.lock
+export const PLAN_VERSION = 1 as const;                                            // rises as kinds arrive (R38). Lock file: plan-shape.json
 
 // ---- vocabulary: words the SQL writes and TypeScript reads ----
 export const REFUSAL_KINDS = ['forbidden', 'guard', 'conflict'] as const;

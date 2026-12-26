@@ -6,7 +6,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { PLAN_VERSION } from "@kaninabe/contract/plan";
 
-// D-01a, arch/v3/interfaces.md 4.1: `plan-shape.lock = { version, sha256 of the emitted .d.ts of ./plan }`.
+// D-01a, arch/v3/interfaces.md 4.1: `plan-shape.json = { version, sha256 of the emitted .d.ts of ./plan }`.
 // The declaration is emitted here from the source, so no build output on disk is read. Comments are not part of the shape.
 // Three facts of the hash: the .d.ts is made in memory by the compiler API; the files that the entry reaches are concatenated in the order of their paths;
 // comments are removed before hashing. A TypeScript upgrade may change the hash: the PR that upgrades recomputes the lock.
@@ -50,7 +50,7 @@ const declarations = (entry: string, files: Readonly<Record<string, string>> = {
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-const lock = (): Readonly<Record<string, unknown>> => JSON.parse(readFileSync(join(PACKAGE, "plan-shape.lock"), "utf8"));
+const lock = (): Readonly<Record<string, unknown>> => JSON.parse(readFileSync(join(PACKAGE, "plan-shape.json"), "utf8"));
 
 describe("CT-127 shape lock of ./plan", () => {
   it("CT-127 has a lock of the two fields version and sha256", () => {

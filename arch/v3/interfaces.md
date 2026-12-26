@@ -30,6 +30,8 @@ Status: text after rulings v1 (R1–R29), v2 (R30–R57) and v3 (R58–R102), re
 
 ## 1. `base`, unit `findings` — `compiler/base/findings` (prefix DG; the former module diagnostics)
 
+Landed: `compiler/base/src/findings/index.ts`: `Severity`, `SourceLoc`, `CheckId`, `checkId`, `SubjectKind`, `SubjectRef`, `Finding`, `FindingInput`, `FindingFactory`, `findingsFor`, `Result`, `hasError`, `sortFindings`, `toCanonicalJson`, `Scope`, `inScope`
+
 ```ts
 export type Severity = 'error' | 'warning';
 export interface SourceLoc { file: string; pointer?: string; line?: number }       // [data] file: relative to the product root, "/" separated. pointer: YAML path "events[2].guard" (spec files). line: 1-based (non-spec files)
@@ -83,6 +85,8 @@ chosen: one id grammar K5; rejected: B's `/^[A-Z]{1,2}\d+…/` because it refuse
 ---
 
 ## 2. `base`, unit `artifact` — `compiler/base/artifact` (prefix AR; the former modules artifact and ports)
+
+Landed: `compiler/base/src/artifact/index.ts`: `RelPath`, `relPath`, `FileTree`, `treeOf`, `sha256Of`, `TreeSource`, `PlannedWrite`, `WriteRefusalReason`, `WriteRefusal`, `WritePort`, `WorkingMigrations`, `BaseRevision`, `HistoryPort`, `OutputRole`, `FileArtifact`, `BlockArtifact`, `ObjectId`, `SchemaObjectKind`, `SchemaObject`, `Artifact`, `OutputClaim`
 
 ```ts
 // ---- file tree (read side) ----

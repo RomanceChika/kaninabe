@@ -41,7 +41,7 @@ const fieldOf = (value: object): FieldDef => fields.get(value) ?? { need: "requi
 
 function objectDef(entries: Readonly<Record<string, object>>, relations: readonly Relation<string>[]): ObjectDef {
   for (const key of Object.keys(entries)) {
-    if (key === "$at" || key.includes(".")) throw new Error(`\`${key}\` cannot be a key of a schema: \`$at\` is the pointer of a node, and a \`.\` parts the keys of a path.`);
+    if (key === "" || key === "$at" || key.includes(".")) throw new Error(`\`${key}\` cannot be a key of a schema: an empty key has the path of its place, \`$at\` is the pointer of a node, and a \`.\` parts the keys of a path.`);
   }
   return { t: "object", doc: "", fields: new Map(Object.entries(entries).map(([key, value]) => [key, fieldOf(value)])), relations: [...relations] };
 }

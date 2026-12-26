@@ -1055,6 +1055,7 @@ const ALLOWED_STEPS = {
     ), "github.event_name == 'schedule'", null, "bash"],
   ],
   db: [
+    [L('kept=$(sysctl -n net.ipv4.ip_local_reserved_ports)', 'sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${kept:+$kept,}54320-54329"'), null, null, null],
     ["npm ci", null, null, null],
     ["npm --prefix legacy/spec-tools ci", null, null, null],
     ["curl -sSfL -o sb.tgz https://github.com/supabase/cli/releases/download/v2.111.0/supabase_linux_amd64.tar.gz\necho \"31ee8a152e9c8c8eddae072c6bc7c9119748a96c8cdaf21a6d31c9ce7e62cc18  sb.tgz\" | sha256sum -c -\nmkdir -p \"$RUNNER_TEMP/sbbin\"\ntar -xzf sb.tgz -C \"$RUNNER_TEMP/sbbin\" supabase supabase-go\necho \"$RUNNER_TEMP/sbbin\" >> \"$GITHUB_PATH\"", null, null, null],
@@ -1363,6 +1364,53 @@ describe('ci.yml: `full` installs the dependencies of every tracked lockfile (th
       const want = dir === '.' ? 'npm ci' : `npm --prefix ${dir} ci`;
       assert.ok(installs.includes(want), `${lock} has no \`${want}\` in full`);
     }
+  });
+});
+
+describe('ci.yml: `db` reserves the ports of the local Supabase before an outgoing connection can take them', () => {
+  /** Runs the step of `db` that reserves the ports in bash, with a `sysctl` and a `sudo` of its own: `present` is the list the runner has (undefined: it cannot be read), `refuse` makes the write fail. */
+  function reserve(ciText, { present, refuse = false } = {}) {
+    const steps = parseCi(ciText).jobs.db.steps.filter((st) => st.run?.includes('ip_local_reserved_ports'));
+    assert.equal(steps.length, 1, 'db does not have one step that reserves ports');
+    const tmp = mkdtempSync(path.join(ROOT, 'r'));
+    const written = path.join(tmp, 'written');
+    writeFileSync(path.join(tmp, 'sudo'), '#!/bin/sh\nexec "$@"\n', { mode: 0o755 });
+    writeFileSync(path.join(tmp, 'sysctl'), '#!/bin/sh\nif [ "$1" = -n ]; then [ -n "${PRESENT+x}" ] || exit 1; echo "$PRESENT"; exit 0; fi\n[ "$1" = -w ] && [ -z "$REFUSE" ] || exit 1\necho "$2" > "$WRITTEN"\n', { mode: 0o755 });
+    const env = { PATH: `${tmp}:${process.env.PATH}`, WRITTEN: written, REFUSE: refuse ? '1' : '', ...(present === undefined ? {} : { PRESENT: present }) };
+    const { status } = runJob({ steps }, {}, env, tmp, tmp);
+    return { status, written: existsSync(written) ? readFileSync(written, 'utf8').trim() : null };
+  }
+  /** The port numbers of the lines of config.toml that are in effect, inside the range that Linux hands out to outgoing connections, and those of them that the step of `db` does not reserve. */
+  function ports(ciText, configText) {
+    const found = /^net\.ipv4\.ip_local_reserved_ports=(\d+)-(\d+)$/.exec(reserve(ciText, { present: '' }).written);
+    assert.ok(found, 'db does not reserve one range of ports when the runner has none');
+    const [from, to] = [Number(found[1]), Number(found[2])];
+    const automatic = [...configText.matchAll(/^[ \t]*\w*port[ \t]*=[ \t]*(\d+)/gm)].map((m) => Number(m[1])).filter((n) => n >= 32768 && n <= 60999);
+    return { automatic, unreserved: automatic.filter((n) => n < from || n > to) };
+  }
+  const config = () => readFileSync(path.join(repoRoot, 'supabase/config.toml'), 'utf8');
+
+  it('every port of supabase/config.toml that is in the automatic range is reserved', () => {
+    const r = ports(real('ci.yml'), config());
+    assert.ok(r.automatic.length > 0, 'no port was read from supabase/config.toml');
+    assert.deepEqual(r.unreserved, []);
+  });
+
+  it('refuses a port outside the reservation, and asks for none outside the automatic range or in a comment (control)', () => {
+    const made = '[db]\nport = 54422\nshadow_port = 54320\n# smtp_port = 54999\ninspector_port = 8083\n';
+    assert.deepEqual(ports(real('ci.yml'), made), { automatic: [54422, 54320], unreserved: [54422] });
+  });
+
+  it('writes the range alone when the runner has no reserved port, and after the ranges that it has', () => {
+    assert.deepEqual(reserve(real('ci.yml'), { present: '' }), { status: 0, written: 'net.ipv4.ip_local_reserved_ports=54320-54329' });
+    assert.deepEqual(reserve(real('ci.yml'), { present: '8000,9000-9010' }), { status: 0, written: 'net.ipv4.ip_local_reserved_ports=8000,9000-9010,54320-54329' });
+  });
+
+  it('fails the step when the present list cannot be read, with nothing written, and when the write fails', () => {
+    const unread = reserve(real('ci.yml'));
+    assert.notEqual(unread.status, 0);
+    assert.equal(unread.written, null);
+    assert.notEqual(reserve(real('ci.yml'), { present: '', refuse: true }).status, 0);
   });
 });
 

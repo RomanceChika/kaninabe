@@ -128,6 +128,18 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "8fe4515b5f3487ed6db41be692f62a15502ed8fd"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2
+      },
+      "commit": "30202aaecc8ead56318aed0e576c125690f6b371",
+      "config": [
+        "arch/v3/interfaces.md"
+      ]
     }
   ]
 }

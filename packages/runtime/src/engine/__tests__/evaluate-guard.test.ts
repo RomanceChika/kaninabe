@@ -119,6 +119,17 @@ describe("compare: missing values and types", () => {
     }
   });
 
+  it("RT-026 a list or an object, which the type of the env does not allow, lets nobody through", () => {
+    const list: GuardValue = JSON.parse('["m-1"]');
+    const record: GuardValue = JSON.parse('{"id":"m-1"}');
+    for (const value of [list, record]) {
+      for (const other of [value, "m-1", 1, true]) {
+        expect(ops.flatMap((op) => [both(value, op, other), both(other, op, value)]).filter((each) => each !== "unknown")).toStrictEqual([]);
+      }
+      expect([valueOf(isIn("a", ["m-1"]), { a: value }), valueOf(has, { [hasKey]: value })]).toStrictEqual(["unknown", "unknown"]);
+    }
+  });
+
   it("RT-026 control: the same pair of one type is decided", () => {
     expect(both(1, "==", 1)).toBe("true");
     expect(both("1", "!=", "1")).toBe("false");
@@ -174,6 +185,7 @@ describe("compare without as: strings and numbers", () => {
     ["𐀀", "<", "\uFFFF", "false"],
     ["\uE000", "<", "𐀀", "true"],
     ["a\uFFFF", ">", "a𐀀", "false"],
+    ["K", "==", "\u212A", "false"],
     ["", "<", "a", "true"],
     ["loan", "<", "loans", "true"],
     ["loans", "<=", "loan", "false"],
@@ -255,6 +267,9 @@ describe("compare as datetime", () => {
     ["1969-12-31T23:59:59.5Z", "<", "1970-01-01T00:00:00Z", "true"],
     ["1969-12-31T23:59:59.4Z", "<", "1969-12-31T23:59:59.5Z", "true"],
     ["0001-01-01T00:00:00Z", "<", "9999-12-31T23:59:59.999999Z", "true"],
+    // Microseconds since 1970 pass 2^53 in the year 2255.
+    ["9999-12-31T23:59:59.999998Z", "==", "9999-12-31T23:59:59.999999Z", "false"],
+    ["9999-12-31T23:59:59.999998Z", "<", "9999-12-31T23:59:59.999999Z", "true"],
     // Digits below the millisecond count.
     ["2026-01-01T00:00:00.0002Z", "==", "2026-01-01T00:00:00.0001Z", "false"],
     ["2026-01-01T00:00:00.0001Z", "<", "2026-01-01T00:00:00.0002Z", "true"],
@@ -665,6 +680,8 @@ describe("a guard whose form is broken", () => {
     '{"kind":"compare","path":"yes","op":"=="}', '{"kind":"compare","path":"yes","op":"==","rhs":null}', '{"kind":"compare","path":"yes","op":"==","rhs":{"kind":"literal"}}',
     '{"kind":"compare","path":"yes","op":"!=","rhs":{"kind":"literal","value":null}}', '{"kind":"in","path":"yes"}', '{"kind":"in","path":"yes","values":[null]}',
     '{"kind":"not"}', '{"kind":"not","operand":null}', '{"kind":"and","left":{"kind":"in","path":"yes","values":["y"]}}', '{"kind":"or","left":null,"right":null}',
+    '{"kind":"compare","op":"==","rhs":{"kind":"literal","value":"y"}}', '{"kind":"compare","path":"yes","op":"!=","rhs":{"kind":"path"}}', '{"kind":"compare","path":"yes","rhs":{"kind":"literal","value":"y"}}',
+    '{"kind":"in","values":["y"]}', '{"kind":"in","path":"yes","values":"y"}', '{"kind":"contains","path":"yes"}', '{"kind":"contains","ref":"yes"}',
   ];
   /** Whether `canFire` allows it. An error allows nothing. */
   const allows = (guard: GuardData): boolean => {

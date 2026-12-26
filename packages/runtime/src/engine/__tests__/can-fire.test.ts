@@ -70,7 +70,7 @@ describe("refusedRole: an actor who may fire the event from no state", () => {
   });
 
   // Names that contain a name of the table, or are contained in one.
-  const near = (name: string): string[] => ["", name.slice(0, -1), name.slice(1), `${name}_x`, `x_${name}`, `${name} `, ` ${name}`, name.toUpperCase(), "*"];
+  const near = (name: string): string[] => ["", name.slice(0, -1), name.slice(1), `${name}_x`, `x_${name}`, `${name} `, ` ${name}`, name.toUpperCase(), name.replace("r", "\uFF52"), "*"];
 
   it("RT-005 a role that is only near a role of the table opens nothing", () => {
     for (const role of near("librarian")) {
@@ -238,6 +238,16 @@ describe("canFire: the guard", () => {
 
   it("RT-013 refuses a value that is null, and names its path", () => {
     expect(fire("reserve", "requested", ["member"], { "book.status": null })).toStrictEqual(refused("guard_unknown", "guard", { unresolvedPaths: ["book.status"] }));
+  });
+
+  it("RT-012 the guard and the guardSource are those of the row that leaves the state, and not of another row of the event", () => {
+    const guarded = (from: string, path: string): TransitionDef => ({ ...row("renew", [from], "lent", ["member"]), guard: { kind: "compare", path, op: "==", rhs: { kind: "literal", value: "true" } }, guardSource: path });
+    const table: MachineTable = { ...loan, transitions: [guarded("lent", "loan.renewable"), guarded("overdue", "loan.waived")] };
+    const env: GuardEnv = { "loan.renewable": true, "loan.waived": false };
+    expect(fire("renew", "lent", ["member"], env, table).allowed).toBe(true);
+    expect(fire("renew", "overdue", ["member"], env, table)).toStrictEqual(refused("guard_unsatisfied", "guard", { guardSource: "loan.waived" }));
+    expect(fire("renew", "overdue", ["member"], { "loan.renewable": true }, table)).toStrictEqual(refused("guard_unknown", "guard", { guardSource: "loan.waived", unresolvedPaths: ["loan.waived"] }));
+    expect(fire("renew", "overdue", ["member"], { "loan.waived": true }, table).allowed).toBe(true);
   });
 
   it("RT-013 control: with the value present and false the reason is guard_unsatisfied", () => {

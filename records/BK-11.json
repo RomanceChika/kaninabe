@@ -37,6 +37,49 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "brief": "1642e9ab688402cc7b26f549cbb861a52ee1e09784fc2315435d6ee1b00f4d49"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "1642e9ab688402cc7b26f549cbb861a52ee1e09784fc2315435d6ee1b00f4d49",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/475#issuecomment-8106449115"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "commit": "667fc448462085a43cafc32211e63113591f1bd9"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "commit": "667fc448462085a43cafc32211e63113591f1bd9"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a45b849c50af667ed35c37723bee4ab2a005b932",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a45b849c50af667ed35c37723bee4ab2a005b932",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

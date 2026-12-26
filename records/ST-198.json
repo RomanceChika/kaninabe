@@ -1,0 +1,24 @@
+{
+ "record": 1,
+ "id": "ST-198",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-198",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "ab1168f1e07f4028fa041481afcdfa8e2b2dec5bb12fae2be9e3afaa86f358cf"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "bc9c12480602aac4640a6bbe56b208978cf6bca4dd55eac3be45a23e1f377f0a"
+  }
+ ]
+}

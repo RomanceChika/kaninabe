@@ -32,6 +32,11 @@ describe("parseWith: the value", () => {
     const body = s.object({ a: s.bool("yes or no"), b: s.int("a number"), c: s.text("a text"), d: s.list(s.text("a text")) });
     expect(parseWith(body, doc('a: false\nb: 0\nc: " x "\nd: []'), FILE)).toEqual({ ok: true, value: { $at: "", a: false, b: 0, c: " x ", d: [] }, findings: [] });
   });
+  it("SY-033 gives the signs that another language reads as they are", () => {
+    const signs = "it's \\ \" ; -- $$ /* */ %s";
+    const body = s.object({ a: s.text("a text"), b: s.name("role", "a role"), c: s.condition("guard", "a condition") });
+    expect(parseWith(body, doc(["a", "b", "c"].map((key) => `${key}: ${JSON.stringify(signs)}`).join("\n")), FILE)).toEqual({ ok: true, value: { $at: "", a: signs, b: signs, c: signs }, findings: [] });
+  });
   it("SY-033 gives a pair in a list as a mapping, with its values", () => {
     const body = s.object({ a: s.list(s.map(s.int("a number"))) });
     expect([parseWith(body, doc("a: [b: 5]"), FILE), found(body, "a: [b: on]"), found(body, "a: [b: ]")]).toEqual([{ ok: true, value: { $at: "", a: [{ b: 5 }] }, findings: [] }, ["SYN1 -"], ["SYN5 a[0].b"]]);

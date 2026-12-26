@@ -1,4 +1,4 @@
-import { defineKind, keysOfSchema, s, type KindId, type Optional, type Schema } from "@kaninabe/spec/syntax";
+import { defineKind, keysOfSchema, parseWith, s, type KindId, type Optional, type Relation, type Schema } from "@kaninabe/spec/syntax";
 import { describe, expect, it } from "vitest";
 
 type How = "required" | "strict" | "neutral" | "later" | "gone";
@@ -121,5 +121,34 @@ describe("defineKind", () => {
   });
   it("SY-053 control: takes the ones that it made", () => {
     expect(keysOfSchema(s.object({ at: s.list(text) }))).toHaveLength(1);
+  });
+
+  type Side = "a" | "b";
+  /** The checks for the front matter `yaml`. */
+  const checksOf = (body: Schema<unknown>, yaml: string): readonly string[] => parseWith(body, `---\n${yaml}\n---\n`, "docs/specs/loan.md").findings.map(({ check }) => check);
+  it("SY-057 keeps a schema as it was made", () => {
+    const fields: Record<string, Schema<string> | Optional<string>> = { requires_auth: text, roles: text };
+    const { body } = defineKind({ id: "screen_spec", docType: "screen_spec", standard: "docs/standard.md", body: s.object({ gate: s.object(fields) }) });
+    fields["roles"] = s.opt(text, "neutral");
+    const states = ["new", "old"];
+    const oneOf = s.object({ a: s.oneOf(states, "a state") });
+    states.push("lost");
+    const needs = { kind: "requires", key: "a", needs: "b", when: { key: "a", equals: "x" } } satisfies Relation<Side>;
+    const keys: Side[] = ["a", "b"];
+    const pair = (relation: readonly Relation<Side>[]): Schema<unknown> => s.object({ a: s.opt(text, "neutral"), b: s.opt(text, "neutral") }, relation);
+    const [requires, single] = [pair([needs]), pair([{ kind: "one_of", keys }])];
+    needs.when.equals = "y";
+    keys.pop();
+    expect([checksOf(body, "gate: { requires_auth: x }"), checksOf(oneOf, "a: lost"), checksOf(requires, "a: x"), checksOf(single, "a: x\nb: x")]).toEqual([["SYN4"], ["SYN5"], ["SYN6"], ["SYN6"]]);
+  });
+  it("SY-057 control: the same change before the schema is made counts", () => {
+    expect([checksOf(s.object({ a: s.oneOf(["new", "old", "lost"], "a state") }), "a: lost"), checksOf(s.object({ requires_auth: text, roles: s.opt(text, "neutral") }), "requires_auth: x")]).toEqual([[], []]);
+  });
+  it("the types refuse an omission that is not said, or loose", () => {
+    // @ts-expect-error: the omission must be said
+    const unsaid = (): unknown => s.opt(text);
+    // @ts-expect-error: there is no `loose`
+    const loose = (): unknown => s.opt(text, "loose");
+    expect([typeof unsaid, typeof loose]).toEqual(["function", "function"]);
   });
 });

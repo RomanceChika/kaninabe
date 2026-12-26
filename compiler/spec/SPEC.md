@@ -80,12 +80,14 @@ The schema:
 - SY-051: `defineKind` throws when the schema has the place of a key of SY-049 or SY-050 but not the key, or has the key as not supported. The place is the key in front of it (`events` of `events.guard`), whatever the schema says it holds; for `reads` and `paging` it is the front matter itself, which is always there.
 - SY-052: `defineKind` throws when the place of a key of SY-049 or SY-050, or a place around it, is declared `neutral`.
 - SY-053: a function of `s` and `keysOfSchema` throw for a schema that `s` did not make, and `s.object` throws for an empty key, a key `$at` and a key that holds a `.`.
+- SY-057: a schema does not change after it is made: a later change to the fields, the values or the relations that were given to `s` changes nothing.
 
 ## Not promised
 
 - The wording of `message` and `fix`, but for the line number of SY-025.
 - Which problem is reported when a front matter has more than one that gives `SYN1`.
-- What happens with a `file` that is empty.
+- What happens with a `file` that is empty or only white space.
+- That a name is spelled as a name: `s.name` takes any text that is not only white space, and the units that look the name up check it.
 - U+0009 in a key, and in a comment.
 - The order of the keys of an `s.map`: JavaScript puts a key of digits only first.
 - A pointer that is unique when a key is empty or holds a `.` or a `[`.

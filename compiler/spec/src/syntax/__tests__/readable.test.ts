@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 const MAX_LENGTH = 1_048_576;
 const HEAD = "doc_type: role_spec\n";
 const checks = (yaml: string): string => sniffKind(`---\n${yaml}\n---\n`, "docs/specs/loan.md").findings.map((finding) => finding.check).join();
-/** The lines that are taken, and the ones that are refused, behind a good `doc_type`. */
-const taken = (lines: readonly string[]): readonly string[] => lines.filter((line) => checks(HEAD + line) === "");
-const refused = (lines: readonly string[]): readonly string[] => lines.filter((line) => checks(HEAD + line) === "SYN1");
+/** The lines that do not give `SYN1`, and the ones that do, behind a good `doc_type`. */
+const taken = (lines: readonly string[]): readonly string[] => lines.filter((line) => checks(HEAD + line) !== "SYN1");
+const refused = (lines: readonly string[]): readonly string[] => lines.filter((line) => checks(HEAD + line) !== "");
 
 const sized = (length: number, filler: string): string => {
   const room = length - HEAD.length - 1;

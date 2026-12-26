@@ -4,5 +4,72 @@
  "kind": "stopper",
  "cast": "default",
  "unit": "ST-201",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 2,
+    "brief-gap": 1
+   },
+   "brief": "57ebcce06dfb5fca3cacedeb530dfc224c8d3beededc4c131ff5a54fcf7be83d"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "commit": "3571a41f5da7025044334b424401e7b49d81d6bf"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 3,
+    "brief-gap": 1
+   },
+   "brief": "727f3108222c9f8a10c6cf304b48b50f2de17f2acb85654446ba1e7a18933849"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 3,
+    "brief-gap": 1
+   },
+   "commit": "8279fc53be27d011a1c6db0aac821a25858989ca"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "brief": "a3c1c1bfcdbe123cfea5e02874e431248b46b882075f06ca582d0e1c53c869fa"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "d18d9fbb64a6f8dd55ccd2c8b4fa32c705a04002"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "33e3e3de99faf2eb7597be6e506fe83403a192a6e63ac9de065a2918ab13492c"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "00099bf6699884ced30f30a527560ddf35ff37a1"
+  }
+ ]
 }

@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { Stop } from "./stop.ts";
 
-const schema = z.object({ modules: z.array(z.object({ name: z.string(), dir: z.string(), units: z.array(z.string()), entries: z.array(z.string()).optional() })) });
+/** The form of a name of `entries`, as the check of the module table accepts it: parts of lower-case letters, digits and `-` joined by `/`. */
+const ENTRY_NAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\/[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
+
+const schema = z.object({ modules: z.array(z.object({ name: z.string(), dir: z.string(), units: z.array(z.string()), entries: z.array(z.string().regex(ENTRY_NAME)).optional() })) });
 
 /** A module of the module tree: the path of each of its entries. */
 export interface Module {

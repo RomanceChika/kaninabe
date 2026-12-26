@@ -19,6 +19,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "brief": "bc9c12480602aac4640a6bbe56b208978cf6bca4dd55eac3be45a23e1f377f0a"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "0ce749b2778db6ba19ce087d78724449ce734bf6"
   }
  ]
 }

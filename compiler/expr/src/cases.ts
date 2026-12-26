@@ -92,7 +92,7 @@ const nullTests = (sample: Pick<Sample, "kind" | "values" | "value">): readonly 
 
 const SET: Types = { "x.set": { kind: "ref_set", nullable: true }, "y.v": { kind: "ref", nullable: true } };
 const sets: readonly SemanticCase[] = ([
-  ["held", [`${ID}1`, `${ID}2`], `${ID}2`, "true"],
+  ["held", [`${ID}1`, `${ID}2`, `${ID}3`], `${ID}2`, "true"],
   ["other", [`${ID}1`], `${ID}2`, "false"],
   ["empty", [], `${ID}2`, "false"],
   ["null", null, `${ID}2`, "unknown"],

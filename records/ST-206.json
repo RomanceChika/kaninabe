@@ -29,6 +29,16 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "brief": "0eab02b83137b70f4054b20a2e618283cdde239d70c38efbf80a9f3ca1f786f4"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "failure-path": 2,
+        "brief-gap": 1
+      },
+      "commit": "12a22d02247fabcede09021958fe7412d21bbb5e"
     }
   ]
 }

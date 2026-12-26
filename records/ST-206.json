@@ -66,6 +66,15 @@
         "failure-path": 1
       },
       "commit": "9c85c2c371d175a2a88773d1fce2ecd0c4015805"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "failure-path": 2
+      },
+      "commit": "ac5699bb007818788b6cbbd5b10a9fffa00d0d29"
     }
   ]
 }

@@ -11,7 +11,7 @@ export const LANDED: readonly Landed[] = ["product_roots", "entity_spec", "state
 type Json = string | number | boolean | readonly Json[] | { readonly [key: string]: Json };
 export type Doc = Readonly<Record<string, Json>>;
 
-/** One document of each kind that writes every key that can stand beside the others. */
+/** One document of each kind that writes every key, all that can stand beside each other in one mapping. */
 export const FULL: Readonly<Record<Landed, Doc>> = {
   product_roots: {
     scope: "common", id: "product-roots", roots: { specs: "docs/specs" }, migrations: { opening: "001_schemas.sql", closing: "090_privileges.sql" },
@@ -20,9 +20,8 @@ export const FULL: Readonly<Record<Landed, Doc>> = {
   entity_spec: {
     scope: "common", id: "loan-entity", entity: "loan", table: "loans",
     fields: [
-      { name: "id", type: "uuid", auto: true }, { name: "item_label", type: "string", required: true, max_length: 80 },
-      { name: "note", type: "string", unbounded: "a note has no natural limit" }, { name: "copies", type: "integer", min: 1, max: 9 },
-      { name: "is_librarian", type: "boolean", session: true },
+      { name: "id", type: "uuid", auto: true }, { name: "item_label", type: "string", required: true, auto: false, session: false, max_length: 80, min: 1, max: 9 },
+      { name: "note", type: "string", required: false, auto: false, session: false, unbounded: "a note has no natural limit", min: 1, max: 9 },
     ],
   },
   state_spec: {
@@ -41,6 +40,20 @@ export const FULL: Readonly<Record<Landed, Doc>> = {
     scope: "backend", id: "query-open-loans", name: "open_loans", for: ["librarian"], source: "loan", scope_used: "all", returns: "many",
     filters: ["state == on_loan"], sort: ["due_at asc", "id asc"], paging: "cursor", projection: ["id", "due_at"],
   },
+};
+
+/** One document of each kind that writes only what must be written. */
+export const LEAST: Readonly<Record<Landed, Doc>> = {
+  product_roots: { scope: "common", id: "product-roots", roots: { specs: "docs/specs" }, uses: ["actions"] },
+  entity_spec: { scope: "common", id: "loan-entity", entity: "loan", fields: [{ name: "id", type: "uuid" }] },
+  state_spec: FULL.state_spec,
+  action_spec: FULL.action_spec,
+  role_spec: { scope: "common", id: "roles", roles: [{ id: "librarian", claim: "staff.is_librarian" }] },
+  access_spec: FULL.access_spec,
+  data_table: {
+    scope: "backend", id: "table-loans", table: "loans", entity: "loan", ddl_migration: "010_loans.sql",
+  },
+  query_spec: { scope: "backend", id: "query-open-loans", name: "open_loans", for: ["librarian"], source: "loan", scope_used: "all", returns: "many", paging: "cursor", projection: ["id"] },
 };
 
 const isPlace = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;

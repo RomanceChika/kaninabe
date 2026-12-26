@@ -119,7 +119,16 @@ describe("what falls to the strict side", () => {
     expect(answers(cases)).toEqual(allWith("SYN5", cases));
   });
   it("SY-066 control: a field with one of the two is accepted", () => {
-    const cases: readonly Case[] = [["entity_spec", "fields.2.unbounded", "a reason"], ["entity_spec", "fields.1.max_length", 1]];
+    const cases: readonly Case[] = [["entity_spec", "fields.2.unbounded", "a reason"], ["entity_spec", "fields.1.max_length", 1], ["entity_spec", "fields.1.max_length", Number.MAX_SAFE_INTEGER]];
+    expect(answers(cases)).toEqual(allAccepted(cases));
+  });
+  const LIMITS = ["fields.1.min", "fields.1.max"] as const;
+  it("SY-073 `min` and `max` are whole numbers: a fraction, a text and a truth value give `SYN5`", () => {
+    const cases = LIMITS.flatMap((path) => [1.5, "1", true].map((value): Case => ["entity_spec", path, value]));
+    expect(answers(cases)).toEqual(allWith("SYN5", cases));
+  });
+  it("SY-073 control: every whole number is accepted, below 0 too", () => {
+    const cases = LIMITS.flatMap((path) => [Number.MIN_SAFE_INTEGER, -5, 0, Number.MAX_SAFE_INTEGER].map((value): Case => ["entity_spec", path, value]));
     expect(answers(cases)).toEqual(allAccepted(cases));
   });
   it("SY-067 a role with no ground and a role with two grounds give `SYN6`", () => {

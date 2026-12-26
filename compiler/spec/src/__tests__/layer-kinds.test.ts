@@ -4,10 +4,10 @@ import * as data from "@kaninabe/spec/data";
 import * as domain from "@kaninabe/spec/domain";
 import * as ops from "@kaninabe/spec/ops";
 import * as product from "@kaninabe/spec/product";
-import { keysOfSchema, parseWith, sniffKind } from "@kaninabe/spec/syntax";
+import { keysOfSchema, parseWith, sniffKind, type Infer, type Schema } from "@kaninabe/spec/syntax";
 import * as ui from "@kaninabe/spec/ui";
 import { describe, expect, it } from "vitest";
-import { answer, FULL, KINDS, LANDED, textOf, without, type Landed } from "./documents.ts";
+import { answer, FULL, KINDS, LANDED, LEAST, textOf, without, withValue, type Landed } from "./documents.ts";
 
 const ROOT = new URL("../../../../", import.meta.url);
 
@@ -84,20 +84,48 @@ describe("the keys of a kind", () => {
     expect(cases.map(([kind, path]) => answer(kind, without(FULL[kind], path)))).toEqual(cases.map(([, path]) => [`SYN4 ${pointerOf(path)}`]));
   });
   it("SY-061 control: a document with the required keys only is accepted", () => {
-    expect(answer("product_roots", without(FULL.product_roots, "migrations"))).toEqual([]);
-    expect(answer("entity_spec", { scope: "common", id: "loan-entity", entity: "loan", fields: [{ name: "id", type: "uuid" }] })).toEqual([]);
-    expect(answer("data_table", { scope: "backend", id: "table-loans", table: "loans", entity: "loan", ddl_migration: "010_loans.sql" })).toEqual([]);
-    expect(answer("query_spec", { scope: "backend", id: "q", name: "open_loans", for: ["librarian"], source: "loan", scope_used: "all", returns: "many", paging: "cursor", projection: ["id"] })).toEqual([]);
+    expect(LANDED.map((kind) => [kind, answer(kind, LEAST[kind])])).toEqual(LANDED.map((kind) => [kind, []]));
   });
-  it("SY-069 the value of a kind is read by its keys without a cast", () => {
-    const entity = parseWith(domain.DOMAIN_KINDS.entity_spec.body, textOf("entity_spec", FULL.entity_spec), "a.md");
-    const accessDoc = parseWith(access.ACCESS_KINDS.access_spec.body, textOf("access_spec", FULL.access_spec), "a.md");
-    if (!entity.ok || !accessDoc.ok) throw new Error("The documents are not accepted.");
-    const lengths: readonly (number | undefined)[] = entity.value.fields.map((field) => field.max_length);
-    const conditions: readonly (string | true)[] = accessDoc.value.reads.map((rule) => rule.when);
-    expect([lengths, conditions]).toEqual([[undefined, 80, undefined, undefined, undefined], ["state == on_loan", true]]);
+  const FIELD_KEYS = ["required", "auto", "session", "min", "max"];
+  it("SY-072 a key with `?` may be left out alone", () => {
+    const cases: readonly (readonly [Landed, string])[] = [
+      ["product_roots", "migrations"], ["entity_spec", "table"], ...["fields.1", "fields.2"].flatMap((field) => FIELD_KEYS.map((key) => ["entity_spec", `${field}.${key}`] as const)),
+      ["entity_spec", "fields.1.max_length"], ["entity_spec", "fields.2.unbounded"],
+      ["data_table", "indexes"], ["data_table", "indexes.0.unique"], ["data_table", "indexes.0.where"], ["data_table", "functions"], ["query_spec", "filters"], ["query_spec", "sort"],
+    ];
+    expect(cases.map(([kind, path]) => [path, answer(kind, without(FULL[kind], path))])).toEqual(cases.map(([, path]) => [path, []]));
   });
-  it("SY-069 control: a document that is refused has no value", () => {
-    expect(parseWith(access.ACCESS_KINDS.access_spec.body, textOf("access_spec", without(FULL.access_spec, "reads")), "a.md")).not.toHaveProperty("value");
+  it("SY-072 control: and may be written alone", () => {
+    const index = { name: "loans_open_idx", on: ["id"] };
+    const cases: readonly (readonly [Landed, string, Parameters<typeof withValue>[2]])[] = [
+      ["product_roots", "migrations", { opening: "001.sql", closing: "090.sql" }], ["entity_spec", "table", "loans"],
+      ["entity_spec", "fields.0.required", true], ["entity_spec", "fields.0.auto", true], ["entity_spec", "fields.0.session", true], ["entity_spec", "fields.0.max_length", 80],
+      ["entity_spec", "fields.0.unbounded", "a reason"], ["entity_spec", "fields.0.min", 1], ["entity_spec", "fields.0.max", 1],
+      ["data_table", "indexes", [index]], ["data_table", "indexes", [{ ...index, unique: true }]], ["data_table", "indexes", [{ ...index, where: "id == 1" }]],
+      ["data_table", "functions", [{ name: "list_open_loans", shape: "list", migration: "030.sql" }]], ["query_spec", "filters", ["id == 1"]], ["query_spec", "sort", ["id asc"]],
+    ];
+    expect(cases.map(([kind, path, value]) => [path, answer(kind, withValue(LEAST[kind], path, value))])).toEqual(cases.map(([, path]) => [path, []]));
+  });
+  /** The value of the full document of a kind, with the type of the kind. */
+  function valueOf<B extends Schema<unknown>>(kind: Landed, body: B): Infer<B> {
+    const read = parseWith(body, textOf(kind, FULL[kind]), "a.md");
+    if (!read.ok) throw new Error(`The document of ${kind} is not accepted.`);
+    return read.value;
+  }
+  it("SY-069 the value of every kind is read by its keys without a cast", () => {
+    const specs: string = valueOf("product_roots", product.PRODUCT_KINDS.product_roots.body).roots.specs;
+    const length: number | undefined = valueOf("entity_spec", domain.DOMAIN_KINDS.entity_spec.body).fields[1]?.max_length;
+    const guard: string | true | undefined = valueOf("state_spec", domain.DOMAIN_KINDS.state_spec.body).events[0]?.guard;
+    const input: readonly string[] = valueOf("action_spec", domain.DOMAIN_KINDS.action_spec.body).input;
+    const claim: string | undefined = valueOf("role_spec", access.ACCESS_KINDS.role_spec.body).roles[0]?.claim;
+    const when: string | true | undefined = valueOf("access_spec", access.ACCESS_KINDS.access_spec.body).reads[0]?.when;
+    const table: string = valueOf("data_table", data.DATA_KINDS.data_table.body).table;
+    const readers: readonly string[] = valueOf("query_spec", data.DATA_KINDS.query_spec.body).for;
+    expect([specs, length, guard, input, claim, when, table, readers]).toEqual(["docs/specs", 80, true, ["loan.id"], "staff.is_librarian", "state == on_loan", "loans", ["librarian"]]);
+  });
+  it("SY-069 control: a key that the kind does not have is no key of the type", () => {
+    // @ts-expect-error -- `label` is no key of a read rule, so its type does not have it.
+    const label: unknown = valueOf("access_spec", access.ACCESS_KINDS.access_spec.body).reads[0]?.label;
+    expect(label).toBeUndefined();
   });
 });

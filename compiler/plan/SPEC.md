@@ -47,6 +47,6 @@ module `plan` が外に約束する振る舞いを、1 行に 1 つ書きます�
 - 数の範囲は、`typedValue` だけが見る。`fixedNumber` と `WholeNumber` は、4 byte に入らない integer、負の `limit`、範囲の外の `start` を止めない。
 - 仕様の文のままのものは、`initial_state` の値、enum の値の list、`ClaimGround.values`、遷移の `from` と `to`、`refuseErased` と `PostCheck` の `word`、`ColumnPlan.comment`、`Cond.source`、`QueryPlan` の `path`、`field`、`name`、`machine`、`boundedBy` である。
 - `PlatformProfile` の文(`schemas`、`roles`、`objectOwner`、`functionCreators`、`actorId`、`exposure`、`SqlFragment` など)は、platform の module が書く。仕様の文は入らない。
-- 引数の名前と列の名前は、重なることがある。`ident` は `p_` で始まる列の名前を受ける。`language sql` の function の中では、修飾しない名前は、引数でなく列に結ばれる。SQL を書く側は、引数を、いつも function の名前で修飾して書く。
+- 引数の名前と列の名前は、重なることがある。`ident` は `p_` で始まる列の名前を受ける。`language sql` の function の中で、その列が見える所では、修飾しない名前は、引数でなく列に結ばれる。function の名前で修飾しても、その名前が、文の中の table の名前か別名と同じなら、列に結ばれる。どちらの重なりも、この module は止めない。SQL を書く側は、引数を function の名前で修飾し、その function の名前が、文の中の table の名前とも別名とも違うことを確かめる。
 - `idOf` は何も確かめない。仕様を読む側が確かめた後に使う。
 - `maxBodyBytes` と規則の `index` は、SQL に書かないので、ただの数である。

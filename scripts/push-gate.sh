@@ -183,8 +183,9 @@ else
 fi
 
 # Step 2: gitleaks, three ways: the history, each commit message, and the tree of HEAD read as one synthetic root commit (below).
-# The history is read by `gitleaks git`, ONE COMMIT AT A TIME, each commit checked on its own (scan_history in neutral-git.sh:
-# gitleaks cuts large input into chunks and can lose a secret at a chunk boundary, so a stream of the whole range is not used).
+# The history is read by `gitleaks git`, up to 100 commits per start, and every commit is confirmed to have been read (scan_history in
+# neutral-git.sh: gitleaks cuts large input into chunks and can lose a secret at a chunk boundary, so a stream of the whole range is not used;
+# `git` reads the patch of each file of each commit whole, however many commits one start is given).
 # Findings exit 99 (so that gitleaks' own errors, which exit 1, are told apart from findings); anything else is "could not run",
 # and so is an error line in gitleaks' log with exit 0 or 99. The reports are templates that write an x per finding: the output
 # holds counts, nothing from the tool's own text.
@@ -305,7 +306,7 @@ else
 fi
 
 # The tree of HEAD is scanned as one synthetic root commit of the neutral repository (a fixed identity and date), by the same
-# one-commit-at-a-time run as the history, so that a file is read the way a commit's patch is (no default allowlist, no chunking of a
+# run as the history, so that a file is read the way a commit's patch is (no default allowlist, no chunking of a
 # long line). `gitleaks dir` is not used. It runs for an empty range too; a failing step of it is exit 2, never a clean tree.
 tick; t_seg=$now_t
 neutral_commit_tree "$tree_id" || die "step gitleaks could not run (the tree of HEAD could not be read)"

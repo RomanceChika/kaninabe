@@ -6,6 +6,8 @@
 # line or snippet, because the logs of a public repository are public. Do not add `set -x` or echo any pattern.
 # With SCAN_QUIET set, the places (the `at path:line` lines) are left out too: counts and short ids only.
 # A failing `git rev-list` or `git grep` (exit above 1) stops the scan with exit 2; it never reads as "no match".
+# How: every distinct file of the trees of the commits is read once (neutral_layers), and the texts of all the commits are read as one file, so
+# the time follows what the commits add, not commits x files. A finding names the commit(s) that brought it in.
 # Usage: scan-public.sh [<base>]   (scans <base>..HEAD, or every commit reachable from HEAD)
 #        scan-public.sh --revs <rev-list arguments...>   (scans exactly the commits `git rev-list <arguments>` names;
 #        used by push-gate.sh to hand over the same commit set as its other steps)
@@ -49,9 +51,8 @@ while IFS= read -r line; do sc_seen=$((sc_seen + 1)); printf '%s\n' "${line#* }"
 [ "$sc_seen" = "$scoped_n" ] || scan_io_failed
 rm -f "$pat.one"
 fail=0
-generic='/Users/[A-Za-z]|/home/[a-z]+/|C:\\Users|BEGIN [A-Z ]*PRIVATE KEY'
-email=$scan_email
-email_ok=$scan_email_ok
+generic='/Users/[A-Za-z0-9_.-]+|/home/[a-z0-9_.-]+/|C:\\Users|BEGIN [A-Z ]*PRIVATE KEY'
+generic_ok='^/home/(u|a|user|x|me|app|runner|node)/$'
 commits=$(mktemp); gg_out=$(mktemp); ng_work=$(mktemp -d)
 # The exclusion list is read from the scripts directory of this script (never from the scanned tree, never from the environment); this scan
 # uses its `mail` entries. A list that is missing or does not fit is exit 2.
@@ -70,82 +71,173 @@ if [ "$resolve_names" = 1 ]; then
 fi
 rc=0; neutral_git rev-list $range > "$commits" 2>/dev/null || rc=$?
 if [ "$rc" -ne 0 ]; then echo "scan: git rev-list failed (exit $rc)"; echo "scan-public: ERROR"; exit 2; fi
-# gg ARGS...: git grep into $gg_out. Exit 1 (no match) is an empty result; anything above is an error that stops the scan.
+scan_stop() { echo "scan: $1"; echo "scan-public: ERROR"; exit 2; }
+wc_lines "$commits" || scan_io_failed
+commits_n=$wc_v
+[ "$commits_n" != 0 ] || scan_finish scan-public 0
+
+# ---- the files ----
+L=$ng_work/layers
+rc=0; neutral_layers "$commits" "$L" || rc=$?
+case $rc in 0) ;; 3) scan_stop "a file name has a control character" ;; *) scan_stop "could not read the files of the commits" ;; esac
+trees=$(cat "$L.trees") || scan_stop "could not read the files of the commits"
+# gg ARGS... [-- <path>]: git grep over the layers into $gg_out. Exit 1 (no match) is an empty result; anything above is an error that stops the scan.
+gg_path=
 gg() {
-  rc=0; neutral_git grep "$@" > "$gg_out" 2>/dev/null || rc=$?
-  if [ "$rc" -gt 1 ]; then echo "scan: git grep failed (exit $rc)"; echo "scan-public: ERROR"; exit 2; fi
+  : > "$gg_out" || scan_io_failed
+  [ -n "$trees" ] || return 0
+  rc=0
+  # shellcheck disable=SC2086
+  if [ -n "$gg_path" ]; then neutral_git grep "$@" $trees -- "$gg_path" > "$gg_out" 2>/dev/null || rc=$?
+  else neutral_git grep "$@" $trees > "$gg_out" 2>/dev/null || rc=$?; fi
+  [ "$rc" -le 1 ] || scan_stop "git grep failed (exit $rc)"
 }
-scan_wc_failed() { echo "scan: could not count lines"; echo "scan-public: ERROR"; exit 2; }
-# lines: sets $n to the number of lines of the last gg
-lines() { wc_num -l "$gg_out" || scan_wc_failed; n=$wc_v; }
 # show_at: the places (path:line) of the last gg -n; not printed when SCAN_QUIET is set (a public log: counts only).
 show_at() {
   [ -z "${SCAN_QUIET:-}" ] || return 0
   cut -d: -f2,3 "$gg_out" > "$ng_work/at.1" || scan_io_failed
   sed -n '1,50s|^|  at |p' "$ng_work/at.1" || scan_io_failed
 }
-text=$ng_work/text; text_mail=$ng_work/text-mail
-commit_ids=$(cat "$commits") || { echo "scan: could not read the list of commits"; echo "scan-public: ERROR"; exit 2; }
-wc_lines "$commits" || scan_io_failed
-commits_n=$wc_v; commits_seen=0
-for c in $commit_ids; do
-  commits_seen=$((commits_seen + 1))
-  short=${c%"${c#????????}"}
-  # The text of a commit is the raw object with NUL as a line break (neutral_commit_text); a commit that cannot be read stops the scan.
-  neutral_commit_text "$c" "$text" || { echo "scan: could not read a commit"; echo "scan-public: ERROR"; exit 2; }
-  # The mail rule reads the same text, except that from the first `author` and the first `committer` line only the one <...> that the
-  # identity rule checks is taken out (the first '<' to the first '>' after it: the address git itself reads as %ae / %ce, and
-  # GitHub's web-flow committer address is allowed there). The name and anything after the address stay in the text, and so does
-  # a second such line or one after the headers.
-  LC_ALL=C awk 'function strip(l,  i, j) { i = index(l, "<"); if (!i) return l; j = index(substr(l, i + 1), ">"); if (!j) return l; return substr(l, 1, i - 1) substr(l, i + j + 1) }
-    BEGIN { h = 1 } h && /^$/ { h = 0 } h && /^author / && !a { a = 1; print strip($0); next } h && /^committer / && !m { m = 1; print strip($0); next } { print }' "$text" > "$text_mail" || { echo "scan: could not read a commit"; echo "scan-public: ERROR"; exit 2; }
-  if [ -s "$pat" ]; then
-    gg -IlE -f "$pat" "$c"; lines
-    if [ "$n" != "0" ]; then echo "word list: $n file(s) in $short"; gg -InE -f "$pat" "$c"; show_at; fail=1; fi
-    # the raw text of the commit (every header, the whole message): in the locale of the scan and byte for byte (a pattern's `.`
-    # matches a byte that is not valid UTF-8 only in the second run). A word in an encoding that is not UTF-8 does not match.
-    if scan_grep -qiE -f "$pat" "$text" || (LC_ALL=C && export LC_ALL && scan_grep -qiE -f "$pat" "$text"); then echo "word list: commit message or author of $short"; fail=1; fi
+# report <hits> <label> <unit>: <hits> holds a line `tree:path` per finding; prints `<label>: N <unit> in <short id>` for every commit that brought
+# a file with a finding in. A finding that no commit accounts for stops the scan.
+report() {
+  LC_ALL=C awk -F'\t' '
+    FILENAME == ARGV[1] { c[$0]++; next }
+    FILENAME == ARGV[2] { tree[FNR] = $0; next }
+    FILENAME == ARGV[3] { k = tree[$1] ":" $3; if (k in c) { want[$2 "\t" $3] = c[k]; found++ } next }
+    { k = $2 "\t" $3; if (k in want) { if (!($1 in sum)) id[++n] = $1; sum[$1] += want[k] } }
+    END { for (k in c) all++; if (!n || all != found) exit 1; for (i = 1; i <= n; i++) print sum[id[i]] " " substr(id[i], 1, 8) }
+  ' "$1" "$L.trees" "$L.entries" "$L.intro" > "$ng_work/report" || scan_stop "could not name the commit of a finding"
+  wc_lines "$ng_work/report" || scan_io_failed; rp_expect=$wc_v; rp_seen=0
+  while read -r rp_n rp_c; do rp_seen=$((rp_seen + 1)); echo "$2: $rp_n $3 in $rp_c"; done < "$ng_work/report"
+  [ "$rp_seen" = "$rp_expect" ] || scan_io_failed
+}
+# files: the last `gg -lz` as lines `tree:path` in $ng_work/files; sets $n to their number
+files() { tr '\000' '\n' < "$gg_out" > "$ng_work/files" || scan_io_failed; wc_num -l "$ng_work/files" || scan_stop "could not count lines"; n=$wc_v; }
+# strings <allowed>: the last `gg -oz` (`tree:path NUL string`) without the strings that match <allowed>, as lines `tree:path TAB string` in $ng_work/hits
+strings() {
+  tr '\000' '\t' < "$gg_out" > "$ng_work/raw" || scan_stop "could not read the hits"
+  cut -f2- "$ng_work/raw" > "$ng_work/str" || scan_stop "could not read the hits"
+  wc_num -l "$ng_work/raw" || scan_stop "could not count lines"; st_n=$wc_v
+  wc_num -l "$ng_work/str" || scan_stop "could not count lines"
+  [ "$wc_v" = "$st_n" ] || scan_stop "could not read the hits"
+  scan_filter "$ng_work/str" "$ng_work/bad" -anvE "$1"
+  scan_pick "$ng_work/bad" "$ng_work/raw" "$ng_work/hits"
+}
+if [ -s "$pat" ]; then
+  gg -IlzE -f "$pat"; files
+  if [ "$n" != 0 ]; then report "$ng_work/files" "word list" "file(s)"; gg -InE -f "$pat"; show_at; fail=1; fi
+fi
+sc_seen=0
+while IFS= read -r line; do
+  sc_seen=$((sc_seen + 1))
+  prefix=${line%% *}; prefix=${prefix#@}; re=${line#* }
+  gg_path=$prefix
+  gg -IlzE -e "$re"; files
+  if [ "$n" != 0 ]; then
+    if [ -n "${SCAN_QUIET:-}" ]; then where="file(s)"; else where="file(s) under $prefix"; fi
+    report "$ng_work/files" "scoped word list" "$where"; gg -InE -e "$re"; show_at; fail=1
   fi
-  sc_seen=0
-  while IFS= read -r line; do
-    sc_seen=$((sc_seen + 1))
-    prefix=${line%% *}; prefix=${prefix#@}; re=${line#* }
-    gg -IlE "$re" "$c" -- "$prefix"; lines
-    if [ "$n" != "0" ]; then if [ -n "${SCAN_QUIET:-}" ]; then echo "scoped word list: $n file(s) in $short"; else echo "scoped word list: $n file(s) under $prefix in $short"; fi; gg -InE "$re" "$c" -- "$prefix"; show_at; fail=1; fi
-  done < "$scoped"
-  [ "$sc_seen" = "$scoped_n" ] || scan_io_failed
-  if scan_attribution "$text"; then echo "attribution line in $short"; fail=1; fi
-  # Author and committer: a GitHub noreply address naming no AI. A squash merge turns each into a co-author trailer.
-  # (These stay on the identity fields: the AI words are about who the author is, not about anything written in a message.)
-  neutral_git log -1 --format='%an%n%cn' "$c" > "$ng_work/names" 2>/dev/null && neutral_git log -1 --format='%ae%n%ce' "$c" > "$ng_work/addrs" 2>/dev/null \
-    || { echo "scan: could not read a commit"; echo "scan-public: ERROR"; exit 2; }
-  # An address that is empty (no <...>, or one that is not closed) is not a noreply address: every line must match, so it is red.
-  wc_num -l "$ng_work/addrs" || scan_wc_failed; naddrs=$wc_v
-  scan_filter "$ng_work/addrs" "$ng_work/bad.n" -cvE "$scan_ident_ok"
-  bad_addrs=$(cat "$ng_work/bad.n") || scan_io_failed
-  case $bad_addrs in '' | *[!0-9]*) scan_io_failed ;; esac
-  if scan_grep -qiE "$scan_ai" "$ng_work/names" || [ "${bad_addrs:-0}" != 0 ] || [ "$naddrs" != 2 ]; then
-    echo "author or committer not allowed in $short"; fail=1
-  fi
-  if scan_bad_email "$text_mail"; then echo "email-like string in the message of $short"; fail=1; fi
-  gg -IlE "$generic" "$c"; lines
-  if [ "$n" != "0" ]; then
-    gg -IhoE '/Users/[A-Za-z0-9_.-]+|/home/[a-z0-9_.-]+/|C:\\Users|BEGIN [A-Z ]*PRIVATE KEY' "$c"
-    sed 's/^[^:]*://' "$gg_out" > "$ng_work/hits" || { echo "scan: could not read the hits"; echo "scan-public: ERROR"; exit 2; }
-    scan_filter "$ng_work/hits" "$ng_work/hits.f" -vE '^/home/(u|a|user|x|me|app|runner|node)/$'
-    wc_num -l "$ng_work/hits.f" || scan_wc_failed; m=$wc_v
-    if [ "$m" != "0" ]; then echo "local path or key shape: $m hit(s) in $short"; fail=1; fi
-  fi
-  gg -IhoE "$email" "$c"
-  sed 's/^[^:]*://' "$gg_out" > "$ng_work/hits" || { echo "scan: could not read the hits"; echo "scan-public: ERROR"; exit 2; }
-  scan_filter "$ng_work/hits" "$ng_work/hits.f" -vE "$email_ok"
-  wc_num -l "$ng_work/hits.f" || scan_wc_failed; m=$wc_v
-  # a `mail` entry allows one exact string at one path (mail_allowed counts those hits)
-  if [ "$m" != "0" ] && [ -s "$scan_dir/excl.mail" ]; then
-    mail_allowed "$c" || { echo "scan: could not check the mail entries"; echo "scan-public: ERROR"; exit 2; }
-    m=$((m - ma_n))
-  fi
-  if [ "$m" != "0" ]; then echo "email-like string: $m hit(s) in $short"; fail=1; fi
-done
-[ "$commits_seen" = "$commits_n" ] || scan_io_failed
+done < "$scoped"
+gg_path=
+[ "$sc_seen" = "$scoped_n" ] || scan_io_failed
+
+gg -IozE -e "$generic"; strings "$generic_ok"
+if [ -s "$ng_work/hits" ]; then
+  cut -f1 "$ng_work/hits" > "$ng_work/keys" || scan_io_failed
+  report "$ng_work/keys" "local path or key shape" "hit(s)"; fail=1
+fi
+
+gg -IozE -e "$scan_email"; strings "$scan_email_ok"
+# a `mail` entry allows one exact string at one path (mail_allowed names those hits, tree by tree)
+if [ -s "$ng_work/hits" ] && [ -s "$scan_dir/excl.mail" ]; then
+  : > "$scan_dir/ma.ok" || scan_io_failed
+  LC_ALL=C awk '{ t = substr($0, 1, 40); if (!(t in s)) { s[t] = 1; print t } }' "$ng_work/hits" > "$ng_work/ma.trees" || scan_io_failed
+  wc_lines "$ng_work/ma.trees" || scan_io_failed; mt_expect=$wc_v; mt_seen=0; mt_n=0
+  while IFS= read -r t; do
+    mt_seen=$((mt_seen + 1))
+    mail_allowed "$t" || scan_stop "could not check the mail entries"
+    mt_n=$((mt_n + ma_n))
+  done < "$ng_work/ma.trees"
+  [ "$mt_seen" = "$mt_expect" ] || scan_io_failed
+  LC_ALL=C awk -v want="$mt_n" 'FILENAME == ARGV[1] { ok[$0] = 1; next } $0 in ok { n++; next } { print } END { if (n + 0 != want) exit 1 }' \
+    "$scan_dir/ma.ok" "$ng_work/hits" > "$ng_work/hits.m" || scan_stop "could not check the mail entries"
+  mv "$ng_work/hits.m" "$ng_work/hits" || scan_io_failed
+fi
+if [ -s "$ng_work/hits" ]; then
+  cut -f1 "$ng_work/hits" > "$ng_work/keys" || scan_io_failed
+  report "$ng_work/keys" "email-like string" "hit(s)"; fail=1
+fi
+
+# ---- the texts of the commits ----
+# The text of a commit is the raw object (every header, the whole message) with NUL as a line break; see neutral_commit_text. The texts of all the
+# commits are one file, cut by the byte counts that `cat-file --batch` gives, so nothing in a text can pass for the end of it; <starts>
+# holds the first line of each. Every rule is about one line. A commit that cannot be read, or that did not come out, stops the scan.
+# The mail rule reads the same text, except that from the first `author` and the first `committer` line only the one <...> that the
+# identity rule checks is taken out (the first '<' to the first '>' after it: the address git itself reads as %ae / %ce, and
+# GitHub's web-flow committer address is allowed there). The name and anything after the address stay in the text, and so does
+# a second such line or one after the headers.
+text=$ng_work/text; text_mail=$ng_work/text-mail; starts=$ng_work/starts
+neutral_git cat-file --batch < "$commits" > "$text.raw" 2>/dev/null || scan_stop "could not read a commit"
+tr '\000' '\n' < "$text.raw" > "$text.nl" || scan_stop "could not read a commit"
+: > "$text" && : > "$text_mail" && : > "$starts" || scan_io_failed
+LC_ALL=C awk -v text="$text" -v mail="$text_mail" -v starts="$starts" '
+  function strip(l,  i, j) { i = index(l, "<"); if (!i) return l; j = index(substr(l, i + 1), ">"); if (!j) return l; return substr(l, 1, i - 1) substr(l, i + j + 1) }
+  FILENAME == ARGV[1] { id[++n] = $0; next }
+  !left { if (NF != 3 || $1 != id[++k] || $2 != "commit" || $3 !~ /^[0-9]+$/) { bad = 1; exit 1 }
+    left = $3 + 1; h = 1; a = 0; m = 0; print (out + 1) "\t" $1 > starts; next }
+  { left -= length($0) + 1; if (0 > left) { bad = 1; exit 1 }
+    out++; print > text
+    if (h && $0 == "") h = 0
+    if (h && !a && /^author /) { a = 1; print strip($0) > mail }
+    else if (h && !m && /^committer /) { m = 1; print strip($0) > mail }
+    else print > mail }
+  END { if (bad || left || k != n) exit 1 }
+' "$commits" "$text.nl" || scan_stop "could not read a commit"
+# say_commits <numbers> <what>: `<what> <short id>` for every commit that holds one of these lines of the text
+say_commits() {
+  LC_ALL=C awk -F'\t' '
+    FILENAME == ARGV[1] { sub(/:.*/, ""); if ($0 !~ /^[0-9]+$/) { bad = 1; exit 1 } hit[$0 + 0] = 1; if ($0 + 0 > max) max = $0 + 0; next }
+    { from[++n] = $1 + 0; id[n] = $2 }
+    END { if (bad || !n) exit 1; k = 1
+      for (l = 1; l <= max; l++) if (l in hit) { while (n > k && l >= from[k + 1]) k++; if (k != last) print substr(id[k], 1, 8); last = k } }
+  ' "$1" "$starts" > "$ng_work/said" || scan_stop "could not name the commit of a finding"
+  [ -s "$ng_work/said" ] || scan_stop "could not name the commit of a finding"
+  sed "s/^/$2 /" "$ng_work/said" || scan_io_failed
+  fail=1
+}
+if [ -s "$pat" ]; then
+  # in the locale of the scan and byte for byte (a pattern's `.` matches a byte that is not valid UTF-8 only in the second run). A word in an
+  # encoding that is not UTF-8 does not match.
+  scan_filter "$text" "$ng_work/w.1" -aniE -f "$pat"
+  (LC_ALL=C && export LC_ALL && scan_filter "$text" "$ng_work/w.2" -aniE -f "$pat") || exit 2
+  cat "$ng_work/w.1" "$ng_work/w.2" > "$ng_work/w" || scan_io_failed
+  if [ -s "$ng_work/w" ]; then say_commits "$ng_work/w" "word list: commit message or author of"; fi
+fi
+scan_attribution_lines "$text" "$ng_work/attr"
+if [ -s "$ng_work/attr" ]; then say_commits "$ng_work/attr" "attribution line in"; fi
+scan_bad_email_lines "$text_mail" "$ng_work/mail"
+if [ -s "$ng_work/mail" ]; then say_commits "$ng_work/mail" "email-like string in the message of"; fi
+
+# Author and committer: a GitHub noreply address naming no AI. A squash merge turns each into a co-author trailer.
+# (These stay on the identity fields: the AI words are about who the author is, not about anything written in a message.)
+# Two lines per commit in <names> and in <addrs>; an address that is empty (no <...>, or one that is not closed) is an empty line, and
+# every line must match, so it is red.
+neutral_git log --no-walk=unsorted --stdin --format='%H%n%an%n%cn%n%ae%n%ce' < "$commits" > "$ng_work/ident" 2>/dev/null || scan_stop "could not read a commit"
+: > "$ng_work/names" && : > "$ng_work/addrs" || scan_io_failed
+LC_ALL=C awk -v names="$ng_work/names" -v addrs="$ng_work/addrs" '
+  FILENAME == ARGV[1] { id[++n] = $0; next }
+  { r = (FNR - 1) % 5 }
+  r == 0 { if ($0 != id[++k]) { bad = 1; exit 1 } next }
+  r <= 2 { print > names; next }
+  { print > addrs }
+  END { if (bad || k != n || r != 4) exit 1 }
+' "$commits" "$ng_work/ident" || scan_stop "could not read a commit"
+scan_filter "$ng_work/names" "$ng_work/i.1" -aniE "$scan_ai"
+scan_filter "$ng_work/addrs" "$ng_work/i.2" -anvE "$scan_ident_ok"
+if [ -s "$ng_work/i.1" ] || [ -s "$ng_work/i.2" ]; then
+  cat "$ng_work/i.1" "$ng_work/i.2" > "$ng_work/i" || scan_io_failed
+  LC_ALL=C awk '{ print 2 * NR - 1 "\t" $0 }' "$commits" > "$starts" || scan_io_failed
+  say_commits "$ng_work/i" "author or committer not allowed in"
+fi
 scan_finish scan-public "$fail"

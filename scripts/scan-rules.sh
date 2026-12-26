@@ -38,7 +38,9 @@ scan_cleanup() {
     [ -z "$sc_f" ] || rm -rf "$sc_f" "$sc_f".*
   done
 }
-grep_failed() { echo "scan: grep failed (exit $1): an invalid pattern or an unreadable input"; echo x >> "$scan_err"; echo "${scan_name:-scan}: ERROR"; exit 2; }
+# (descriptor 8 is the output of the scan itself: scan_filter sends the output of its grep to a file, and the reason must not go there)
+exec 8>&1
+grep_failed() { echo "scan: grep failed (exit $1): an invalid pattern or an unreadable input" >&8; echo x >> "$scan_err"; echo "${scan_name:-scan}: ERROR" >&8; exit 2; }
 scan_grep() { grep_q "$@"; }
 # scan_filter <in> <out> <grep arguments...>: the lines of <in> that grep selects, into <out>; "no line" (status 1) is a result, a failed
 # grep stops the scan (see scan_grep). Used instead of a pipe, so that no stage can fail unseen.
@@ -66,36 +68,56 @@ scan_check_patterns() {
   scan_grep -qE -f "$1" /dev/null || [ $? = 1 ]
 }
 
-# scan_attribution <file>: reads the text in <file>; succeeds (and so means "found") when an attribution line is present
-# other than the owner's own co-author trailer.
-scan_attribution() {
+# scan_attribution_lines <file> <out>: the numbers (one per line) of the lines of <file> that are an attribution line other than the owner's
+# own co-author trailer. Every rule here is about one line, so a file may hold the texts of many commits (scan-public.sh).
+scan_attribution_lines() {
   # (every stage is a file in $scan_dir with its status checked: no pipe)
   scan_input_ok "$1"
-  scan_filter "$1" "$scan_dir/attr.1" -iE "$scan_attrib"
-  [ -s "$scan_dir/attr.1" ] || return 1
-  if [ -n "$scan_owner" ]; then
-    ok="^co-authored-by: [^<@]*<([0-9]+\\+)?$scan_owner@users\\.noreply\\.github\\.com>\$"
-    scan_filter "$scan_dir/attr.1" "$scan_dir/attr.2" -viE "$ok"
-    if scan_grep -q . "$scan_dir/attr.2"; then return 0; fi
-    scan_filter "$1" "$scan_dir/attr.3" -iE '^co-authored-by:'
-    if scan_grep -qiE "$scan_ai" "$scan_dir/attr.3"; then return 0; fi
-    return 1
-  fi
-  return 0
+  scan_filter "$1" "$scan_dir/attr.1" -aniE "$scan_attrib"
+  scan_split "$scan_dir/attr.1" "$scan_dir/attr.no" "$scan_dir/attr.tx"
+  if [ -z "$scan_owner" ]; then cat "$scan_dir/attr.no" > "$2" || scan_io_failed; return 0; fi
+  ok="^co-authored-by: [^<@]*<([0-9]+\\+)?$scan_owner@users\\.noreply\\.github\\.com>\$"
+  scan_filter "$scan_dir/attr.tx" "$scan_dir/attr.2" -anviE "$ok"
+  # (a co-author trailer naming an AI is found even when it has the owner's address)
+  scan_filter "$scan_dir/attr.tx" "$scan_dir/attr.3" -aniE "^co-authored-by:.*($scan_ai)"
+  cat "$scan_dir/attr.2" "$scan_dir/attr.3" > "$scan_dir/attr.4" || scan_io_failed
+  scan_pick "$scan_dir/attr.4" "$scan_dir/attr.no" "$2"
+}
+# scan_attribution <file>: succeeds (and so means "found") when <file> has such a line.
+scan_attribution() {
+  scan_attribution_lines "$1" "$scan_dir/attr.found"
+  [ -s "$scan_dir/attr.found" ]
 }
 
-# scan_bad_email <file>: reads the text in <file>; succeeds when an email-like string outside the allowed shapes is present.
-scan_bad_email() {
+# scan_bad_email_lines <file> <out>: the number of the line of <file> for every email-like string outside the allowed shapes.
+scan_bad_email_lines() {
   scan_input_ok "$1"
-  scan_filter "$1" "$scan_dir/mail.1" -oE "$scan_email"
-  scan_filter "$scan_dir/mail.1" "$scan_dir/mail.2" -vE "$scan_email_ok"
-  scan_grep -q . "$scan_dir/mail.2"
+  scan_filter "$1" "$scan_dir/mail.1" -anoE "$scan_email"
+  scan_split "$scan_dir/mail.1" "$scan_dir/mail.no" "$scan_dir/mail.tx"
+  scan_filter "$scan_dir/mail.tx" "$scan_dir/mail.2" -anvE "$scan_email_ok"
+  scan_pick "$scan_dir/mail.2" "$scan_dir/mail.no" "$2"
+}
+# scan_bad_email <file>: succeeds when <file> has such a string.
+scan_bad_email() {
+  scan_bad_email_lines "$1" "$scan_dir/mail.found"
+  [ -s "$scan_dir/mail.found" ]
+}
+
+# scan_split <in> <keys> <texts>: cuts each line `key:text` at the first colon into two files with the same number of lines.
+scan_split() {
+  { LC_ALL=C sed 's/:.*//' "$1" > "$2" && LC_ALL=C sed 's/^[^:]*://' "$1" > "$3"; } || { echo "scan: could not read the hits"; echo "${scan_name:-scan}: ERROR"; exit 2; }
+}
+# scan_pick <numbered> <keys> <out>: the lines of <keys> whose line number stands before the colon of a line of <numbered> (grep -n), in order.
+scan_pick() {
+  LC_ALL=C awk 'FILENAME == ARGV[1] { sub(/:.*/, ""); if ($0 !~ /^[0-9]+$/) { bad = 1; exit 1 } if (!($0 in want)) n++; want[$0] = 1; next }
+    (FNR "") in want { print; m++ } END { if (bad || m != n) exit 1 }' "$1" "$2" > "$3" || scan_io_failed
 }
 
 # mail_allowed <commit>: sets $ma_n to the number of address hits (after the allowed set) that `mail` entries of the list allow at their
 # paths in <commit>: for each listed path that is a regular blob in the commit, the hits in that one file are counted by distinct string,
 # and a string counts when the list has a `mail` line for that path with exactly its sha256. The list is $scan_dir/excl.mail (`path TAB
-# sha256:<hex>` per line). Returns 1 if a step cannot be done (the caller stops).
+# sha256:<hex>` per line). The allowed strings are added to $scan_dir/ma.ok (`<commit>:path TAB string`). <commit> may be a tree.
+# Returns 1 if a step cannot be done (the caller stops).
 mail_allowed() {
   ma_n=0; ma_tab=$(printf '\t') || return 1
   LC_ALL=C awk -F'\t' '{ print $1 }' "$scan_dir/excl.mail" > "$scan_dir/ma.paths.a" || return 1
@@ -122,7 +144,9 @@ mail_allowed() {
       case $ma_h in '' | *[!0-9a-f]*) return 1 ;; esac
       [ "${#ma_h}" = 64 ] || return 1
       printf '%s\tsha256:%s\n' "$ma_p" "$ma_h" > "$scan_dir/ma.want" || return 1
-      if grep_q -qxFf "$scan_dir/ma.want" "$scan_dir/excl.mail"; then ma_k=$((ma_k + ma_c)); fi
+      if grep_q -qxFf "$scan_dir/ma.want" "$scan_dir/excl.mail"; then
+        ma_k=$((ma_k + ma_c)); printf '%s:%s\t%s\n' "$1" "$ma_p" "$ma_s" >> "$scan_dir/ma.ok" || return 1
+      fi
     done < "$scan_dir/ma.counts"
     [ "$mc_seen" = "$mc_expect" ] || return 1
     ma_n=$((ma_n + ma_k))

@@ -43,6 +43,10 @@ describe("LC-082 the one sweep of statement.ts", () => {
     expect(dynamic(tagged(sweep(format)), STATEMENT)).toEqual(SILENT);
   });
 
+  it("does not see that the text stands in the body of a function (SPEC, Not promised)", () => {
+    expect(dynamic(tagged(`create function f() returns void language plpgsql as $f$ begin ${sweep("%I")} end; $f$`), STATEMENT)).toEqual(SILENT);
+  });
+
   it.each([
     ["a second one in one text", tagged(`${sweep("%I")} ${sweep("%I")}`), STATEMENT],
     ["a second one in another text", `${tagged(sweep("%I"))} const y = sql\`${sweep("%I")}\`;`, STATEMENT],

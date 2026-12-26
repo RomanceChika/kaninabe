@@ -84,6 +84,7 @@ The local ESLint rules of the v3 tree that the limits table (`tools/lint-limits.
 - A rule name written in a comment with the prefix of a folder of the tree (`arch/file-name`) is read as a path and is an error when the tree has no such path; the unit that runs the rules writes such names another way.
 - A time zone or a time of day written as a mark on its own.
 - The SQL rules read one file and no types. They do not see a statement sent by a member of another name (`db.unsafe(text)`, `db[key](text)`), unless the text itself reads as a statement; a function that gets `db.exec` as an argument under another name; a `map` of something that is not a list, whose second parameter is a value; a word cut into two strings; a thing given to the file that the file changes before it sends it (`d.list.push(text)`).
+- Where the text of LC-082 ends up: that the sweep is a `do` block of a migration and never part of a function (`arch/v3/interfaces.md` section 19.3) is a promise about the SQL that is made, and the tests of `compiler/emit/src/sql/` keep it (unit C-16a).
 - SQL in a file of `compiler/` outside `compiler/emit/src/sql/`: LC-055 judges what is put into it, and nothing says that it may not stand there.
 
 - The words `review` and `round` are not markers (ruled 2026-12-24): they are words of the subject of this repository, not signs of history. This leaves the plan's word list on purpose.

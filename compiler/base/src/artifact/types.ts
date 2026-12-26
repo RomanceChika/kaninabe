@@ -12,7 +12,7 @@ export type WriteRefusalReason = 'outside_writable_tree' | 'applied_migration' |
 export interface WriteRefusal { readonly path: RelPath; readonly reason: WriteRefusalReason } // [data]
 export interface WritePort { commit(writes: readonly PlannedWrite[], writableTrees: readonly RelPath[]): Promise<{ readonly written: readonly RelPath[]; readonly refused: readonly WriteRefusal[] }> }
 export interface WorkingMigrations { readonly files: readonly { readonly name: string; readonly generated: boolean; readonly sha256: string; readonly objects: readonly string[] }[] } // [data] objects: ids of the schema objects a generated file holds; the migration directory of the working tree; here (not in emit/migrations) because `pipeline` names it in `Slices` and may not import `emit`; cli/registry maps evidence.RepoFacts.migrations into it
-export type BaseRevision =                                                         // [data] the migration directory at the merge base (R36, F15)
+export type BaseRevision =                                                         // [data] the migration directory at the base revision that the caller names (R36, F15)
   | { readonly state: 'available'; readonly ref: string; readonly files: readonly { readonly name: string; readonly sha256: string }[] }
   | { readonly state: 'unavailable'; readonly reason: string }; // an error for `check:migrations`, never a skip
 export interface HistoryPort { migrationsAt(baseRef: string, dir: RelPath): Promise<BaseRevision> }
@@ -29,8 +29,8 @@ export type SchemaObjectKind = 'schema' | 'table' | 'constraint' | 'index' | 'se
 export interface SchemaObject {                                                    // [data]
   readonly kind: 'schema-object'; readonly id: ObjectId; readonly objectKind: SchemaObjectKind;
   readonly group: string;                         // owner for file grouping: a table name, a function name, 'system'
-  readonly sql: string;                           // complete, idempotent; no file name, date or version
-  readonly reapply: 'replace' | 'guarded_create' | 'reassert';
+  readonly sql: string;                           // runs once. An object that takes a name is made with a plain `create`: a taken name stops the migration. No file name, date or version
+  readonly reapply: 'create';                     // the one value of the first slice. A kind that takes no name (`acl`, `acl_sweep`, `exposure`) runs once too
   readonly dependsOn: readonly ObjectId[];
   readonly supersedes: readonly { readonly pattern: 'same_name_other_signature'; readonly schema: string; readonly name: string }[];
   readonly provenance: readonly SourceLoc[]; readonly sha256: string; readonly emitter: string;

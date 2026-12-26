@@ -376,7 +376,7 @@ describe("in as datetime", () => {
 });
 
 describe("as decimal", () => {
-  const env: GuardEnv = { a: "1.5", b: "1.5", n: 2 };
+  const env: GuardEnv = { a: "1.5", b: "1.5", n: 2, t: true };
   /** `plain` is the value of the same node without `as`. */
   const nodes: { title: string; node: Compare | In; plain: Outcome }[] = [
     { title: "== of the same text", node: cmp("a", "==", "1.5"), plain: "true" },
@@ -386,6 +386,8 @@ describe("as decimal", () => {
     { title: "== of an integer and its text", node: cmp("n", "==", "2"), plain: "unknown" },
     { title: "== of two numbers", node: cmp("n", "==", 2), plain: "true" },
     { title: "in of the same text", node: isIn("a", ["1.5"]), plain: "true" },
+    { title: "== of a boolean and its word", node: cmp("t", "==", "true"), plain: "true" },
+    { title: "in without a candidate", node: isIn("a", []), plain: "unknown" },
     { title: "in without the text", node: isIn("a", ["3"]), plain: "false" },
   ];
   const f = cmp("a", "==", "other");

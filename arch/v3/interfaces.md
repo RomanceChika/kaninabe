@@ -1671,7 +1671,7 @@ export function canFire(table: MachineTable, event: string, ctx: DecisionContext
 export function canCreate(table: CreateTable, ctx: DecisionContext): CreateDecision;
 export function canDelete(table: DeleteTable, ctx: DecisionContext): DeleteDecision;
 export function canWrite(table: WriteTable, ctx: DecisionContext & { field: string }): WriteDecision;
-export function evaluateGuard(guard: GuardData, env: GuardEnv): { value: 'true' } | { value: 'false' } | { value: 'unknown'; unresolvedPaths: string[] };   // Kleene; passes expr's case kit. A node with `as` compares by that kind (decimal: compareDecimal; datetime: instant), order and equality alike; a value that is not of that kind (decimal: section 4.1; datetime: an ISO 8601 string) makes the atom unknown
+export function evaluateGuard(guard: GuardData, env: GuardEnv): { value: 'true' } | { value: 'false' } | { value: 'unknown'; unresolvedPaths: string[] };   // Kleene; passes expr's case kit. A node with `as` compares by that kind (decimal: compareDecimal; datetime: instant), order and equality alike; a value that is not of that kind (decimal: section 4.1; datetime: the form of section 6) makes the atom unknown
 export function assertValidTable(table: MachineTable): void;                       // throws on an unreachable state, a dead end, a non-deterministic pair
 export function refusedRole(table: MachineTable, event: string, actorRoles: readonly string[]): Rejected | null;
 

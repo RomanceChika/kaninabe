@@ -139,6 +139,17 @@ describe("canFire: a state that no row of the event leaves", () => {
     expect(fire("renew", "lost", ["member"], ok, table)).toStrictEqual(refused("invalid_from", "state", { expectedFrom: ["overdue", "lent"] }));
   });
 
+  it("RT-008 a row with an empty from leaves no state", () => {
+    const table: MachineTable = { ...loan, transitions: [row("lend", [], "lent", ["librarian"])] };
+    expect(fire("lend", "requested", ["librarian"], ok, table)).toStrictEqual(refused("invalid_from", "state", { expectedFrom: [] }));
+  });
+
+  it("RT-004 an event whose name begins with the name of another is judged by its own rows", () => {
+    const table: MachineTable = { ...loan, transitions: [row("renew_all", ["lent"], "lent", ["librarian"]), row("renew", ["overdue"], "lent", ["librarian"]), row("ren", ["lost"], "lent", ["librarian"])] };
+    expect(fire("renew", "lent", ["librarian"], ok, table)).toMatchObject({ reason: "invalid_from", detail: { expectedFrom: ["overdue"] } });
+    expect(fire("renew", "lost", ["librarian"], ok, table)).toMatchObject({ reason: "invalid_from", detail: { expectedFrom: ["overdue"] } });
+  });
+
   it("RT-008 control: a state of one row of the event is decided further", () => {
     expect(fire("close", "requested", ["librarian"]).allowed).toBe(true);
     expect(fire("close", "lent", ["librarian"])).toMatchObject({ reason: "invalid_from" });

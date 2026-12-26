@@ -51,7 +51,7 @@ entry point と source:
 - RT-034: 知らない `kind` の node、知らない演算子、知らない種類の右辺が guard のどこかに在れば、全体が `unknown` で、`canFire` は許さない。その node の key は `unresolvedPaths` に入らない。
 - RT-035: `as: 'decimal'` の `compare` と `in` は、値が何でも `unknown`(docs/known-gaps/runtime-guard-decimal-not-compared.md が閉じるまで)。
 - RT-036: `decimal` でも `datetime` でもない `as` が guard のどこかに在れば、RT-034 と同じ。
-- RT-037: 形の崩れた guard(`null`、`kind` か要る欄が欠けた node)では、`not` の下でも許さない。`unknown` になるか、throw する(どちらになるかは約束しない)。
+- RT-037: 形の崩れた node(`null`、`kind` か要る欄が欠けたもの)は、それだけの guard でも、それを `not` で包んだ guard でも許さない。`unknown` になるか、throw する(どちらになるかは約束しない)。要る欄が欠けた node を一部に持つ guard は、値の無い比較と同じで、`or` の反対側が真の時など、ほかの部分だけで決まれば許すことがある。
 
 ## 呼ぶ側が守ること
 

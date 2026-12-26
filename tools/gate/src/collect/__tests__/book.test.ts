@@ -87,6 +87,22 @@ describe("the sections of the book that a PR changes (brief S0-2b3b, 4.3)", () =
   it("gives the sections that the PR changed when the book moved on the base branch only inside other sections (brief ST-198)", () => {
     expect(sectionsAfter(`${PRE}${AA}${UNIT1}${UNIT2}`)).toEqual([2]);
     expect(sectionsAfter(`${PRE}${AA}${UNIT1.replace("x", "y")}${UNIT2}`)).toEqual([2]);
+    expect(sectionsAfter(`${PRE}${AA}${UNIT1}${UNIT2}`, `${PRE}${UNIT0}${UNIT1}## 2. Z\nc\n`)).toEqual([2]);
+  });
+
+  it("gives -1 when only some of the sections that the PR changed also moved on the base branch (brief ST-198)", () => {
+    const ours = `${PRE}${AA}${UNIT1}${CC}`;
+    expect(sectionsAfter(`${PRE}${UNIT0}${UNIT1.replace("x", "y")}${UNIT2}`, ours)).toEqual([0, 2]);
+    expect(sectionsAfter(`${PRE}${UNIT0}${UNIT1}## 2. C\nother\n`, ours)).toEqual([-1]);
+    expect(sectionsAfter(`${PRE}## 0. A\nother\n\n${UNIT1}${UNIT2}`, ours)).toEqual([-1]);
+  });
+
+  it("gives -1 for a book that the PR and the base branch both added after the fork (brief ST-198)", () => {
+    const repo = make();
+    const fork = repo.commit({ "base.txt": "b\n" });
+    const head = repo.commit({ [RECORD]: recordFile(), [BOOK]: BOOK0 });
+    repo.git("checkout", "-q", "-b", "dev", fork);
+    expect(scopeOf(attempt(repo, repo.commit({ [BOOK]: `${PRE}${AA}${UNIT1}${UNIT2}` }), head)).bookSections).toEqual([-1]);
   });
 
   it.each([

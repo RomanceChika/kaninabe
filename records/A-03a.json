@@ -146,6 +146,39 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "bc1c0fd02b398c70174bf05745472d0467f11ead"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "2d2720edfbb1a861a94c9703cd37982c8afc6b3a",
+      "config": [
+        "arch/v3/interfaces.md"
+      ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "2d2720edfbb1a861a94c9703cd37982c8afc6b3a",
+      "config": [
+        "arch/v3/interfaces.md"
+      ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "2d2720edfbb1a861a94c9703cd37982c8afc6b3a",
+      "config": [
+        "arch/v3/interfaces.md"
+      ]
     }
   ]
 }

@@ -195,6 +195,15 @@
         "process": 1
       },
       "commit": "fb799cf75b846244e201bb7d963514b0c8705023"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "969c9a07e6e2dced6b55142cf204c9186bfcbe5c"
     }
   ]
 }

@@ -84,7 +84,8 @@ describe("LC-051 the closed list of what counts as written", () => {
 
   it("does not take a second parameter that is written again or is not of map", () => {
     green(sql("db.exec(`${n.map((_, i) => `${i}`).join(',')}`);"));
-    red(sql("db.exec(`${n.map((_, i) => { i = v; return db.exec(`${i}`); }).join(',')}`);"));
+    red(sql("n.map((v, i) => { i = v; return db.exec(`select ${i}`); });"));
+    green(sql("n.map((v, i) => { return db.exec(`select ${i}`); });"));
     red(sql("n.forEach((_, i) => db.exec(`select ${i}`));"));
     green(sql("n.map((_, i) => db.exec(`select ${i}`));"));
   });
@@ -189,7 +190,7 @@ describe("LC-054 a statement from elsewhere passes only by a row", () => {
   it("does not pass a name that is taken apart from a made value (control: the variable of a loop over something given)", () => {
     red(sql("const m = (d) => { const { sql } = make(d); o.exec(sql); };", DB));
     green(sql("const m = (d) => { for (const { sql } of d.migrations) o.exec(sql); };", DB));
-    green(sql("const m = (d) => { for (const { sql } of [...d.migrations].sort(byName)) o.exec(sql); };", DB));
+    for (const list of ["[...d.migrations]", "d.migrations.sort(byName)", "d.migrations.toSorted(byName)", "d.migrations.toReversed()", "d.migrations.filter(isNew)", "d.migrations.slice(1)"]) green(sql(`const m = (d) => { for (const { sql } of ${list}) o.exec(sql); };`, DB));
   });
 
   it.each([
@@ -197,6 +198,7 @@ describe("LC-054 a statement from elsewhere passes only by a row", () => {
     ["a list with one thing made in the file", "const m = (d) => { for (const sql of [...d.list, extra]) o.exec(sql); };"],
     ["a list that a function of the file makes", "const m = (d) => { for (const sql of made(d)) o.exec(sql); };"],
     ["a list that is changed on the way", "const m = (d) => { for (const sql of d.list.map(change)) o.exec(sql); };"],
+    ["a list that something is put on", "const m = (d) => { for (const sql of d.list.concat(`drop ${x}`)) o.exec(sql); };"],
     ["a list that nobody declares", "for (const sql of list) o.exec(sql);"],
     ["an index of a loop", "const m = (d) => { for (const sql in d.list) o.exec(sql); };"],
     ["a name that is a function", "function sql() {} o.exec(sql);"],

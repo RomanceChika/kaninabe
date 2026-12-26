@@ -9,7 +9,7 @@ const FORMS = [`${FOLDER}statement.ts`, `${FOLDER}catalog.ts`];
 const outside = (code: string, file = TABLE): string[] => lint("sql-outside", code, file);
 const tagged = (text: string): string => `const x = sql\`${text}\`;`;
 
-const STARTS = ["create", "alter", "drop", "grant", "revoke", "truncate", "do", "call", "comment", "copy", "set", "with"];
+const STARTS = ["create", "alter", "drop", "grant", "revoke", "truncate", "lock", "do", "call", "comment", "copy", "set", "with"];
 const ANYWHERE = ["select", "insert", "update", "delete", "merge", "values", "returning", "union", "perform"];
 
 describe("LC-060 a tagged template writes the words of a statement only in statement.ts and catalog.ts", () => {
@@ -47,11 +47,19 @@ describe("LC-060 a tagged template writes the words of a statement only in state
   });
 });
 
+/** The first words of LC-055. */
+const FIRST = ["select", "insert", "update", "delete", "merge", "values", "create", "alter", "drop", "grant", "revoke", "truncate", "lock", "set", "do", "call", "begin", "comment", "copy", "with"];
+
 describe("LC-061 a text without a tag that reads as a statement", () => {
   const STATEMENTS = ["'drop table loans'", "`drop table loans`", "`SELECT ${a}`", "'  update a set b = 1'", "'begin transaction'"];
 
   it.each([TABLE, ...FORMS])("is an error in %s", (file) => {
     for (const text of STATEMENTS) expect(outside(`const x = ${text};`, file), text).toHaveLength(1);
+  });
+
+  it.each(FIRST)("LC-061 is an error for a text that begins with %s and goes on (control: the word alone)", (word) => {
+    expect(outside(`const x = '${word} a';`)).toHaveLength(1);
+    expect(outside(`const x = '${word}';`)).toEqual(SILENT);
   });
 
   it.each(["'select'", "'drop'", "['select', 'update']", "'the drop of a table'", "`the ${a} list`", "1"])("LC-061 control: is silent for %s", (value) => {

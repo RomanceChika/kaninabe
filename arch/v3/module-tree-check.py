@@ -3,6 +3,7 @@ import json,sys,os,re
 path=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'module-tree.json')
 t=json.load(open(path)); M={m["name"]:m for m in t["modules"]}; err=[]
 def bad(*a): err.append(' '.join(map(str,a)))
+def said(v): return isinstance(v,str) and any(c.isalpha() for c in v)
 def acyclic(g,label):
     depth={}
     def d(n,st=()):
@@ -10,22 +11,30 @@ def acyclic(g,label):
         if n not in depth: depth[n]=1+max([d(x,st+(n,)) for x in g.get(n,[])],default=0)
         return depth[n]
     return max([d(n) for n in g],default=0)
+for k,what in(("name","module"),("dir","directory")):
+    for v in dict.fromkeys(m[k] for m in t["modules"]):
+        if sum(m[k]==v for m in t["modules"])>1: bad(what,"with more than one row",v)
+PLACE={"contract":r"packages/contract","runtime":r"packages(/[a-z0-9-]+)+","compiler":r"compiler(/[a-z0-9-]+)+","conformance":r"conformance(/[a-z0-9-]+)*"}
+for n,m in M.items():
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?",n): bad("form of module name",n)
+    if not re.fullmatch(PLACE.get(m["division"],""),m["dir"]): bad("division of another directory",n,m["division"],m["dir"])
 for n,m in M.items():
     for x in m["imports"]:
         if x not in M: bad("unknown import",n,x); continue
         dv,dx=m["division"],M[x]["division"]
+        if dv=="contract": bad("contract imports a module",n,x)
         if dv=="runtime" and dx not in("runtime","contract"): bad("shipped imports compiler",n,x)
         if dv=="compiler" and dx not in("compiler","contract"): bad("compiler imports shipped",n,x)
         if x=="conformance": bad("conformance imported by",n)
         if x=="reference" and n!="conformance": bad("reference imported by",n)
         if x=="evidence" and n in("lower","emit","plan","spec"): bad("evidence imported by",n)
         if x=="spec" and n in("emit","targets","plan"): bad("spec imported by",n)
-    if m["tier"]=="feature" and not m.get("why_independent"): bad("feature without why_independent",n)
-    if m["tier"]=="shared" and not m.get("pattern"): bad("shared part without pattern",n)
+    if m["tier"]=="feature" and not said(m.get("why_independent")): bad("feature without why_independent",n)
+    if m["tier"]=="shared" and not said(m.get("pattern")): bad("shared part without pattern",n)
     if m["visibility"] not in("public","library","internal"): bad("visibility",n)
     for pre,grp,side,root in(("adapter-","adapter","driven","packages/adapters/"),("host-","host","driving","packages/hosts/")):
         if n.startswith(pre) or m.get("group")==grp:
-            if not(n.startswith(pre) and m.get("group")==grp and m.get("side")==side and m["dir"]==root+n[len(pre):] and m.get("pattern")): bad("group row",n)
+            if not(n.startswith(pre) and m.get("group")==grp and m.get("side")==side and m["dir"]==root+n[len(pre):] and said(m.get("pattern"))): bad("group row",n)
             if grp=="adapter" and any(M.get(x,{}).get("group") for x in m["imports"]): bad("adapter imports host or adapter",n)
             if grp=="host" and any(M.get(x,{}).get("group")=="host" for x in m["imports"]): bad("host imports host",n)
     if n!="conformance" and any(M.get(x,{}).get("group")=="host" for x in m["imports"]): bad("host imported by",n)

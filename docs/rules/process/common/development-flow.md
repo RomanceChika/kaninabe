@@ -130,16 +130,16 @@ CI の起動は 2 種類のリポジトリで違う。framework は push のた�
 
    例外は 1 つだけである。見ていない部分に理由が書かれていないものがあれば、どちらの役でも(3 のもう 1 人は含まない)、この条件に照らす前に、その役のその scope に、同じ点について 1 回だけ、1 のとおりに頼み直す。scope ごとに 1 つの答え(comment で届く役では、scope ごとに別の comment)に、点の完全な id、読んだ部分、判定、見ていない部分とその理由をまとめて書き直してもらう(round の `answer` は、その scope の答え 1 つだけを指す)。それでも理由の無いものが残れば 5。理由が書かれているものは、頼み直さず、言い換えて通そうとしない。
 3. **もう 1 人。** その unit の cast が `reviewer-a` に当てる actor の、新しい session である。書き手とも、`reviewer-a` と `reviewer-b` のそれまでの session とも別にする。
-   - 渡すのは、その round で `reviewer-a` に渡すと決まっているものの全部(brief、差分、commit message と、その変更の種類について手順が渡すと言うもの)と、`reviewer-b` の全部の scope の見ていない部分を合わせた、その名前である。書き手の結論と、2 つの reviewer の理由・判定・指摘は渡さない。
-   - 頼むのは、同じ点の差分の全体を brief と照らして読むことと、名前を渡した部分を必ず評価して、評価したと答えに書くことである。前の点で読んだ答えは使い回さない。
-   - 直すものが無く、名前を渡した部分の全部を評価したと書き、自分にも見ていない部分が無ければ、4 の形で記録して進む。
+   - 渡すのは、その round で `reviewer-a` に渡すと決まっているものの全部(brief、差分、commit message と、その変更の種類について手順が渡すと言うもの)と、`reviewer-b` の見ていない部分の名前である(全部の scope の分を、どの scope のものか分かるように分けて、1 度に渡す)。書き手の結論と、2 つの reviewer の理由・判定・指摘は渡さない。
+   - 頼むのは、同じ点の差分の全体を brief と照らして読むことと、名前を渡した部分を必ず評価して、どの scope のどの部分を評価したかを答えに書くことである。前の点で読んだ答えは使い回さない。
+   - 直すものが無く、名前を渡した部分の全部を、どの scope についても評価したと書き、自分にも見ていない部分が無ければ、4 の形で記録して進む。
    - 直すものがあれば、`reviewer-a` のふつうの指摘として、上の「review」の決まりに従う。点が動いたら、2 つの役への依頼からやり直す。点を動かさずに閉じるときは、本人が読み直す。
    - ほかの答え(本人の session がもう無く読み直せないときも)は 5。もう 1 人の次の人は立てない。
 4. **記録。** 一部を見ていない答えを `clear` と記録してよいのは、3 で進むと決まったあとの `reviewer-b` の round だけである(このときに限り、読み替えには当たらない)。もう 1 人の `clear` だけでは、`reviewer-b` の round の代わりにならない。進まなかったときは、その `reviewer-b` の答えを round に足さず、答えの link を PR の本文に書く。
    - cast は変えない。
    - もう 1 人の読みは、`reviewer-a` の `full` の round(`brief` の round では `brief` の round で、`answer` は書かない)として、実際の判定のまま足す。list に当たる path を変える PR では、欄 `config` も書く([ai-tool-config.md](./standards/ai-tool-config.md) の「記録」)。
    - `reviewer-b` の round の `answer` は、`reviewer-b` 自身の comment を指す。`full` と `intent` の round は、片方だけが一部を見ていないときも、もう 1 人の答えを受け取ってから、comment の id の順に足す(答えの comment の id は、記録の順に増えなければならない)。
-   - 記録の file だけでは、もう 1 人の round と、ほかの `reviewer-a` の round を見分けられない。そのため、もう 1 人の答えを、そうと分かるように PR の comment に残す: 読んだ点の完全な id、`reviewer-b` の答えの link、名前を渡した部分、読んだ範囲、判定。PR の本文には、`reviewer-b` の答えの link、見ていないと書かれた部分、もう 1 人の答えの link を書く(`brief` の round の分は、PR を作るときに書く)。
+   - 記録の file だけでは、もう 1 人の round と、ほかの `reviewer-a` の round を見分けられない。そのため、もう 1 人の答えを、そうと分かるように PR の comment に残す: 読んだ点の完全な id(`brief` の round では版の SHA-256)、`reviewer-b` の答えの link、名前を渡した部分(scope ごと)、読んだ範囲、判定。PR の本文には、`reviewer-b` の答えの link、見ていないと書かれた部分、もう 1 人の答えの link を書く(`brief` の round の分は、答えが届いたときに、上の comment を brief を置いた issue に残し、PR を作るときに本文に link を書く)。
 5. **止まるとき。** merge せずに止まり、strategist に報告する。記録と関門が緑になりうるときでも同じである。strategist は、内容が原因なら owner に聞く。
 
 この節を使ったか、正しく使ったかを、関門は見ない([known gap](../../../known-gaps/unread-part-reading-not-checked.md))。

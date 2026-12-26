@@ -263,6 +263,15 @@
     "test-gap": 2
    },
    "commit": "19335fc2a623c914b42dbe9aa290b06e5ec14216"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "34bab89db404b0fd21c8bfe900925d22bd6898c4"
   }
  ]
 }

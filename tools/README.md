@@ -101,7 +101,7 @@ When a tool starts:
 
 | Command | Summary | Arguments | When |
 | --- | --- | --- | --- |
-| `quiet <row> [<arguments>...]` | Runs one row of the table of rows and keeps its whole output in a log; prints one line for a green run, more for a red one, and under CI the output of the row as well. | `row`: a name of tools/quiet/src/rows.table.ts<br>`arguments` (optional) (repeats): arguments added to the row (the row names those it refuses); one `--` in front of them is dropped | commit, ci, hand |
+| `quiet <row> [<arguments>...]` | Runs one row of the table of rows and keeps its whole output in a log; prints one line for a green run, more for a red one, and under CI the output of the row as well. | `row`: a name of tools/quiet/src/rows.table.ts<br>`arguments` (optional) (repeats): arguments added to the row (a row that promises to run everything takes none); one `--` in front of them is dropped | commit, ci, hand |
 
 ## Tools outside the programs of tools/
 

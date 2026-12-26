@@ -243,11 +243,18 @@ describe("the vitest-json parser: when an exit 0 is green (ST-202)", () => {
     expect(parse("", 0, report(1, 0, [{ name: A, status: "passed", tests: [ok] }])).green).toBe(true);
   });
 
-  it("is not green when the report holds a failed test or a failed file", () => {
-    const side = report(1, 1, [{ name: A, status: "failed", tests: [ok, failedTest("bad", "boom")] }, { name: B, status: "failed", message: "collect failed" }]);
-    const p = parse("", 0, side);
-    expect(p.green).toBe(false);
-    expect(p.items).toEqual([{ head: "src/a.test.ts: bad", lines: ["boom"] }, { head: "src/b.test.ts", lines: ["collect failed"] }]);
+  it("is not green when one test failed in a file of status `passed`, and is when that test passed", () => {
+    const side = (test: Test): string => report(1, 0, [{ name: A, status: "passed", tests: [ok, test] }]);
+    const p = parse("", 0, side(failedTest("bad", "boom")));
+    expect([p.green, p.items]).toEqual([false, [{ head: "src/a.test.ts: bad", lines: ["boom"] }]]);
+    expect(parse("", 0, side({ fullName: "bad", status: "passed", failureMessages: [] })).green).toBe(true);
+  });
+
+  it("is not green when a file failed though its tests passed, and is when that file passed", () => {
+    const side = (status: string): string => report(1, 0, [{ name: A, status, message: "a hook failed", tests: [ok] }]);
+    const p = parse("", 0, side("failed"));
+    expect([p.green, p.items]).toEqual([false, [{ head: "src/a.test.ts", lines: ["a hook failed"] }]]);
+    expect(parse("", 0, side("passed")).green).toBe(true);
   });
 
   it("is green whatever the capture says about coverage: the exit code judges the coverage", () => {

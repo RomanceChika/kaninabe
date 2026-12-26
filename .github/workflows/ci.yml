@@ -150,6 +150,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      # The one command that the other jobs do not have: it asks no network and needs no install, and it is red on a lockfile of another package
+      # manager, on a configuration file of one, and on an entry that is not pinned. It comes before the first install, which reads those files.
+      - name: The lockfiles, before the first install from them
+        working-directory: legacy/spec-tools
+        run: node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts
       - run: npm ci
       - run: npm --prefix legacy/spec-tools ci
       - run: npm --prefix docs ci

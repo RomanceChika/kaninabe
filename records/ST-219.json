@@ -4,5 +4,25 @@
  "kind": "stopper",
  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
  "unit": "ST-219",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 3
+   },
+   "brief": "bedfee732febb643b5a9abe510d2bf161cb0cbee9af814c9f617744fad324bfb"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1,
+    "test-gap": 1
+   },
+   "commit": "fb5a690111422951ccb2d534cb23025a9587f401"
+  }
+ ]
 }

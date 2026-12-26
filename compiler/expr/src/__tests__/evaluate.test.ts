@@ -90,7 +90,7 @@ describe("XP-015 a value that is not of the kind of its path decides nothing", (
     expect([[2 ** 53 - 1], [-3]].map(([pages]) => truthOf("pages != 1", { pages }))).toStrictEqual(["true", "true"]);
     expect([1, "1", "1.0"].map((price) => truthOf("price != 1", { price }))).toStrictEqual(["false", "false", "false"]);
     expect([0, -0].map((pages) => truthOf("pages == 0", { pages }))).toStrictEqual(["true", "true"]);
-    expect(truthOf("pages in [1, 2, 3, 4, 5]", { pages: 5 })).toBe("true");
+    expect([1, 3, 5].map((pages) => truthOf("pages in [1, 2, 3, 4, 5]", { pages }))).toStrictEqual(["true", "true", "true"]);
     expect(truthOf("title > loan.note", { title: "\u{1F600}", "loan.note": "\uFF5E" })).toBe("true");
     expect(truthOf("pages > 100.5", { pages: 101 })).toBe("true");
     expect(truthOf("shelf == actor.id", { shelf: "3f2a9c1e-7b4d-4e8a-9c3f-a1b2c3d4e5f6", "actor.id": "3f2a9c1e-7b4d-4e8a-9c3f-a1b2c3d4e5f6" })).toBe("true");
@@ -101,7 +101,7 @@ describe("XP-015 a value that is not of the kind of its path decides nothing", (
   });
 
   it("XP-015 the run time reads a datetime with a copy of `instant.ts` that differs in no byte", () => {
-    const [here, there] = ["../instant.ts", "../../../../packages/runtime/src/engine/instant.ts"].map((file) => readFileSync(new URL(file, import.meta.url), "utf8"));
+    const [here, there] = ["../instant.ts", "../../../../packages/runtime/src/engine/instant.ts"].map((file) => readFileSync(new URL(file, import.meta.url), "hex"));
     expect(there).toBe(here);
   });
 });
@@ -142,7 +142,7 @@ describe("XP-017 guard data", () => {
   });
 
   it("XP-017 control: an integer, a list of words and a date carry no `as`", () => {
-    expect(toGuardData(typed("state in [lost, on_loan]"))).toStrictEqual({ kind: "in", path: "state", values: ["lost", "on_loan"] });
+    expect(["state in [lost, on_loan]", "pages in [1, 2, 3, 4, 5]"].map((source) => toGuardData(typed(source)))).toStrictEqual([{ kind: "in", path: "state", values: ["lost", "on_loan"] }, { kind: "in", path: "pages", values: [1, 2, 3, 4, 5] }]);
     for (const position of ["when", "reads_when", "binding", "precondition"] as const) expect(toGuardData(typed("printed_on == loan.printed_on", position))).not.toHaveProperty("as");
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { matchesGlob } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { readRootJson } from "../../../shared/src/__tests__/read-root.ts";
 import { rows } from "../rows.table.ts";
@@ -14,6 +15,7 @@ interface Expected {
 
 const expected: readonly Expected[] = [
   { name: "v3:test", command: "npx", args: V3_TEST_ARGS, parser: "vitest-json", sideFile: ".build/logs/v3-test.json" },
+  { name: "v3:db", command: "npx", args: ["vitest", "run", "-c", "vitest.v3.config.mts", "--mode", "db", "--reporter=default", "--reporter=json", "--outputFile.json=.build/logs/v3-db.json"], parser: "vitest-json", sideFile: ".build/logs/v3-db.json" },
   { name: "v3:typecheck", command: "npx", args: ["tsc", "-b"], parser: "tsc" },
   { name: "v3:arch", command: "node", args: ["tools/arch/src/cli.ts", "check"], parser: "lines" },
   { name: "v3:lint", command: "npx", args: ["eslint", "--no-inline-config", "--max-warnings", "0", "-c", "tools/arch/src/eslint.config.mjs", "tools", "compiler", "packages", "conformance"], parser: "tail" },
@@ -25,7 +27,7 @@ const expected: readonly Expected[] = [
 ];
 
 describe("the rows of the table (brief ST-27, 4.2)", () => {
-  it("holds exactly the nine rows, in order", () => {
+  it("holds exactly the ten rows, in order", () => {
     expect(rows.map((r: { name: string }) => r.name)).toEqual(expected.map((e: Expected) => e.name));
   });
 
@@ -43,8 +45,8 @@ describe("the rows of the table (brief ST-27, 4.2)", () => {
     for (const e of expected.filter((x: Expected) => x.name !== "v3:test")) expect(fixed(e.name)).toEqual([]);
   });
 
-  it("takes no extra argument for v3:lint, and hands them on for the other rows", () => {
-    expect(rows.filter((r: { extra?: "none" }) => r.extra === "none").map((r: { name: string }) => r.name)).toEqual(["v3:lint"]);
+  it("takes no extra argument for v3:db (a name filter could run no test and pass) and v3:lint, and hands them on for the other rows", () => {
+    expect(rows.filter((r: { extra?: "none" }) => r.extra === "none").map((r: { name: string }) => r.name)).toEqual(["v3:db", "v3:lint"]);
   });
 });
 
@@ -58,8 +60,52 @@ describe("the root scripts (brief ST-27, 6 row 8)", () => {
     expect(v3.filter((s: string) => !names.has(s))).toEqual([]);
   });
 
-  it("has the four scripts of 4.4, each calling the runner", () => {
+  it("has the scripts of 4.4 and v3:db, each calling the runner", () => {
     expect(scripts["quiet"]).toBe("node tools/quiet/src/cli.ts");
-    for (const name of ["v3:test", "v3:typecheck", "v3:arch"]) expect(scripts[name]).toBe(`node tools/quiet/src/cli.ts ${name}`);
+    for (const name of ["v3:test", "v3:db", "v3:typecheck", "v3:arch"]) expect(scripts[name]).toBe(`node tools/quiet/src/cli.ts ${name}`);
+  });
+});
+
+describe("the configuration that v3:test and v3:db share (ST-195)", () => {
+  interface Selection { readonly include: readonly string[]; readonly exclude: readonly string[]; readonly passWithNoTests?: boolean }
+  const configuration = async (mode: string): Promise<Selection> => {
+    const file: { default: (env: { mode: string }) => { test: Selection } } = await import(new URL("../../../../vitest.v3.config.mts", import.meta.url).href);
+    return file.default({ mode }).test;
+  };
+  const reads = (s: Selection, path: string): boolean => s.include.some((g: string) => matchesGlob(path, g)) && !s.exclude.some((g: string) => matchesGlob(path, g));
+  const serverAt = (url: string, major: string): void => {
+    vi.stubEnv("V3_DB_URL", url);
+    vi.stubEnv("V3_DB_MAJOR", major);
+  };
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it.each(["tools/a/src/__tests__/", "compiler/a/src/__tests__/", "packages/a/src/b/__tests__/", "conformance/src/__tests__/", "packages/a/src/__tests__/x/"])("gives a.db.test.ts of %s to v3:db alone, and adb.test.ts to v3:test alone", async (at: string) => {
+    serverAt("postgres://localhost/none", "17");
+    const [db, normal] = [await configuration("db"), await configuration("test")];
+    expect([reads(db, `${at}a.db.test.ts`), reads(normal, `${at}a.db.test.ts`)]).toEqual([true, false]);
+    expect([reads(db, `${at}adb.test.ts`), reads(normal, `${at}adb.test.ts`)]).toEqual([false, true]);
+  });
+
+  it("never lets a run without a test pass", async () => {
+    serverAt("postgres://localhost/none", "17");
+    expect((await configuration("db")).passWithNoTests).toBeUndefined();
+    expect((await configuration("test")).passWithNoTests).toBeUndefined();
+  });
+
+  it.each(["16", "17"])("reads a server of major version %s", async (major: string) => {
+    serverAt("postgres://localhost/none", major);
+    await expect(configuration("db")).resolves.toBeDefined();
+  });
+
+  it.each(["", "15", "18", "17.2"])("stops v3:db when V3_DB_MAJOR is `%s`, and names the two it takes", async (major: string) => {
+    serverAt("postgres://localhost/none", major);
+    await expect(configuration("db")).rejects.toThrow(/V3_DB_MAJOR.*17 or 16/);
+  });
+
+  it("stops v3:db without V3_DB_URL, and does not ask v3:test for either variable", async () => {
+    serverAt("", "17");
+    await expect(configuration("db")).rejects.toThrow("V3_DB_URL");
+    vi.stubEnv("V3_DB_MAJOR", "");
+    await expect(configuration("test")).resolves.toBeDefined();
   });
 });

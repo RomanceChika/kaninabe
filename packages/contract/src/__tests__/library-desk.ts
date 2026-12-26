@@ -6,7 +6,7 @@ export const id = (n: number): string => `00000000-0000-4000-8000-${String(n).pa
 
 export type Values = WorldRow["values"];
 
-/** One table of loans with a column of every kind, and one table of people. */
+/** One table of loans with a column of every kind, and one table of people. A test that changes the shape admits its own world with it: the text of the spec stays the same, although two specs would have two. */
 export const shapeWith = (columns: Readonly<Record<string, ColumnShape>> = {}, rest: Partial<WorldShape> = {}): WorldShape => ({
   spec: "library",
   tables: [

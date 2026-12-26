@@ -103,6 +103,7 @@ describe("CT-133 what a JSON text cannot say", () => {
     ["a getter", { ...desk, get now() { return desk.now; } }],
     ["a symbol", { ...desk, [Symbol("x")]: 1 }],
     ["a symbol deep inside", withRow("open", { values: { ...first?.values, [Symbol("x")]: 1 } })],
+    ["a list with a getter", { ...desk, rows: Object.defineProperty([...desk.rows], "0", { get: () => first, enumerable: true }) }],
     ["a list with a symbol", { ...desk, rows: Object.assign([...desk.rows], { [Symbol("x")]: 1 }) }],
     ["a list with an element that is not enumerable", { ...desk, rows: Object.defineProperty([...desk.rows], "0", { enumerable: false }) }],
     ["a Date", { ...desk, now: new Date(desk.now) }],
@@ -184,7 +185,7 @@ describe("CT-135 the clock of a world", () => {
     expect(admit({ ...desk, now }).now).toBe(now);
   });
 
-  it.each(["2027-01-05T09:00:00.100Z", "2027-01-05T09:00:60Z", "2027-01-05T09:60:00Z", "2027-01-05T09:00:00+00:00", "2027-01-05 09:00:00Z", "2027-02-29T09:00:00Z", "2027-01-05T24:00:00Z", "2027-01-05", ""])("CT-135 refuses %j", (now) => {
+  it.each(["2027-01-05T09:00:00.100Z", "2027-01-05T09:00:60Z", "2027-01-05T09:60:00Z", "0000-01-05T09:00:00Z", "2027-01-05t09:00:00z", "2027-01-05T09:00:00Z\n", "2027-01-05T09:00:00+00:00", "2027-01-05 09:00:00Z", "2027-02-29T09:00:00Z", "2027-01-05T24:00:00Z", "2027-01-05", ""])("CT-135 refuses %j", (now) => {
     expect(refusal(() => admit({ ...desk, now }))).toContain(`now: ${now} is no date-time`);
   });
 });
@@ -249,6 +250,11 @@ describe("CT-137 rows and their table", () => {
   it("CT-137 names every problem of the rows at once", () => {
     const both = { ...desk, rows: [loan("open", 1, { label: null }), loan("done", 2, { state: "lost" })] };
     expect(refusal(() => admit(both))).toMatch(/open: label is never null\ndone: "lost" is not how state is written/u);
+  });
+
+  it("CT-137 names every problem of one row at once", () => {
+    const says = refusal(() => admit(withValues("open", { colour: "red", label: null, state: "lent" })));
+    expect(says.split("\n").slice(1)).toStrictEqual(["open: loans has no column colour", "open: label is never null", 'open: "lent" is not how state is written (text)']);
   });
 
   it("CT-137 control: a null where the column takes one gets in", () => {
@@ -332,13 +338,15 @@ describe("CT-139 limits of a column", () => {
     expect(["1", "3"].map((value) => put("fee", value, by))).toStrictEqual(["admitted", "admitted"]);
   });
 
+  /** The refusal of one value, in a world without the other loan: that one would be refused by some of the limits too. */
+  const alone = (column: string, value: Values[string], by: WorldShape): string => refusal(() => admit({ ...desk, rows: [loan("open", 1, { [column]: value }), ...desk.rows.filter(({ table }) => table !== "loans")] }, by));
+
   it.each(LIMITS)("CT-139 holds for $column: refuses $refuses", ({ column, by, refuses }) => {
-    expect(refuses.filter((value) => put(column, value, by).includes(`is not how ${column} is written`))).toStrictEqual(refuses);
+    expect(refuses.filter((value) => alone(column, value, by).includes(`open: ${JSON.stringify(value)} is not how ${column} is written`))).toStrictEqual(refuses);
   });
 
   it.each(LIMITS)("CT-139 control: for $column takes $takes", ({ column, by, takes }) => {
-    const others = { ...desk, rows: desk.rows.filter(({ key }) => key !== "done") }; // the other loan keeps out of the way of the limits
-    expect(takes.filter((value) => refusal(() => admit({ ...others, rows: others.rows.map((row) => (row.key === "open" ? loan("open", 1, { [column]: value }) : row)) }, by)) !== "admitted")).toStrictEqual([]);
+    expect(takes.filter((value) => alone(column, value, by) !== "admitted")).toStrictEqual([]);
   });
 });
 

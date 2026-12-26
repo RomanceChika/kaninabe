@@ -34,7 +34,11 @@ describe("CT-143 a request", () => {
     expect(admitRequest(Object.freeze({ ...request })).input).not.toBe(request.input);
   });
 
+  const inItself: Record<string, unknown> = { ...giveBack };
+  inItself["input"] = inItself;
+
   it.each<readonly [string, object | string | null | undefined]>([
+    ["a request in itself", inItself],
     ["undefined", undefined],
     ["null", null],
     ["a text", "loan.return_item"],

@@ -19,7 +19,7 @@ read_first:
 steps:
   - id: prepare
     by: "implementer"
-    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選び、unit の brief がある作業では、何を確かめてほしいかに、同じ表の行「brief の goal と範囲に照らす」を、ほかの観点より先に名指す。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。きつめの PR では、security-viewpoints.md の「test の網羅の確かめ方」の「reviewer が見ること。」を、それぞれの役に頼み、reviewer-a には結果の節(PR を作る前はその下書き)も渡す。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
+    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選び、unit の brief がある作業では、何を確かめてほしいかに、同じ表の行「brief の goal と範囲に照らす」を、ほかの観点より先に名指す。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。きつめの PR では、security-viewpoints.md の「test の網羅の確かめ方」の「reviewer が見ること。」を、それぞれの役に頼み、reviewer-a には、段 security-coverage の結果の節(PR を作る前はその下書き)も、頼むときに渡す。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
     done_when:
       - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: security-coverage
@@ -31,6 +31,7 @@ steps:
       - artifact: "pr-section:## security の test の網羅"
     stop_if:
       - "挙げた場合を手元で実際に流せない(使い捨ての DB を用意できないなど。読むだけで済ませず、止まって strategist に報告する)"
+      - "足りない test を足すことを、PR の `kind` が許さない(止まって strategist に報告する)"
       - "差分の前からある穴が見つかった(中身を公開の場所に書かず、止まって strategist に報告する)"
   - id: request
     by: "implementer"

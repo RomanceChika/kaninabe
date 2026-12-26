@@ -156,8 +156,8 @@ describe("LC-051 the work for one expression ends", () => {
 
   it("ends for a text that grows with every call", () => {
     const nested = (times: number): string => `const f = (e) => e + e; db.exec(${"f(".repeat(times)}'1'${")".repeat(times)});`;
-    green(sql(nested(16)));
-    red(sql(nested(17)));
+    green(sql(nested(13)));
+    red(sql(nested(14)));
     red(sql(nested(60)));
   }, 5000);
 
@@ -399,6 +399,13 @@ describe("LC-051 the limits", () => {
     const many = (from: number): string => Array.from({ length: 128 }, (_, at) => `c === ${at} ? '${"1".repeat(at + from)}' : `).join("");
     red(sql(`const a = ${many(1)}'1'; db.exec(a + a);`));
     green(sql(`const a = ${many(1)}'1'; db.exec(a + '1');`));
+  }, 5000);
+
+  it("ends for many long texts of the same length", () => {
+    const long = (times: number): string => `const d = (x) => x + x; const p = ${"d(".repeat(times)}'x'${")".repeat(times)}; `;
+    const ends = Array.from({ length: 94 }, (_, at) => `c === ${at} ? '${100 + at}' : `).join("");
+    for (const times of [13, 14, 15]) red(sql(`${long(times)}const a = p + (${ends}'999'); const b = p + (${ends}'999'); db.exec(a + b);`));
+    green(sql(`${long(12)}const a = p + (${ends}'999'); db.exec(a + p);`));
   }, 5000);
 
   it("follows 20 names behind each other and not 21", () => {

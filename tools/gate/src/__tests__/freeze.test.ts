@@ -59,7 +59,7 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
   });
 
   describe("the files that npm reads by itself (ST-219)", () => {
-    const names = [".npmrc", "npmrc", "npm-shrinkwrap.json", "binding.gyp"];
+    const names = [".npmrc", "npmrc", "npm-shrinkwrap.json", "yarn.lock", "binding.gyp", ".npmignore"];
     const trees = architecture.gate.freeze.allow.filter((glob) => glob.endsWith("/**")).map((glob) => glob.slice(0, -2));
     /** The root, two frozen places, and every tree of the allowlist: directly in it, and in a folder below it. */
     const placesOf = (name: string): string[] => [name, `docs/${name}`, `legacy/spec-tools/${name}`, ...trees.flatMap((tree) => [`${tree}${name}`, `${tree}a/__tests__/${name}`])];
@@ -68,7 +68,7 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
       expect([...NPM_FILES]).toEqual(names);
     });
 
-    it.each(names)("is red on %s at the root, in a frozen tree and in every tree of the allowlist, for every kind", (name) => {
+    it.each([...names, "node_modules", "node_modules/.bin/a", "node_modules/a/index.js"])("is red on %s at the root, in a frozen tree and in every tree of the allowlist, for every kind", (name) => {
       const paths = placesOf(name);
       expect(trees.length).toBeGreaterThan(20);
       for (const kind of KINDS) {
@@ -82,13 +82,15 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
       expect(brief(freeze(input({ kind: "frozen-security-fix", paths: ["legacy/.npmrc"], reviewerLines: 1 }), architecture))).toEqual(["npm-file legacy/.npmrc", "reviewers (pr)", "security-fix-test (pr)"]);
     });
 
-    it("does not look at the letter case of the name", () => {
-      const paths = ["docs/rules/.NPMRC", "docs/rules/a/Npm-Shrinkwrap.JSON"];
+    it.each([...names, "node_modules/a.js"])("reads %s in other letter cases and in compatible characters as the same name", (name) => {
+      const spelled = [name.toUpperCase(), name.replace("n", "\uFF4E"), name.replace("r", "\uFF52"), name.replace("s", "\u017F")];
+      const paths = [...new Set(spelled)].filter((n) => n !== name).map((n) => `docs/rules/${n}`);
+      expect(paths.length).toBeGreaterThan(1);
       expect(brief(freeze(input({ kind: "stopper", paths }), architecture))).toEqual(paths.map((p) => `npm-file ${p}`));
     });
 
     it("is silent on names that only look alike, on folders of that name and on the files that npm is meant to read", () => {
-      const paths = ["tools/a.npmrc", "tools/.npmrc.md", "tools/npmrc.ts", "tools/npm-shrinkwrap.json.ts", "tools/binding.gyp.md", "tools/.npmrc/a.ts", "tools/package.json", "tools/package-lock.json", "package.json", "package-lock.json"];
+      const paths = ["tools/a.npmrc", "tools/.npmrc.md", "tools/npmrc.ts", "tools/npm-shrinkwrap.json.ts", "tools/binding.gyp.md", "tools/yarn.lock.ts", "tools/a.npmignore", "tools/.npmrc/a.ts", "tools/node_modulesx/a.ts", "tools/a_node_modules/a.ts", "tools/node_modules.ts", "tools/package.json", "tools/package-lock.json", "package.json", "package-lock.json"];
       expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
     });
 

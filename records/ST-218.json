@@ -131,6 +131,34 @@
    "config": [
     ".github/workflows/ci.yml"
    ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "f6feecde42fe086908425559281f964a246af5962e27fa748416571767ed9f63"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "f6feecde42fe086908425559281f964a246af5962e27fa748416571767ed9f63",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/456#issuecomment-8100887058"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "747276ec318f0915917757c8c063b82b356298c6"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "747276ec318f0915917757c8c063b82b356298c6",
+   "config": [
+    ".github/workflows/ci.yml"
+   ]
   }
  ]
 }

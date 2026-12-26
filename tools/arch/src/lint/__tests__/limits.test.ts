@@ -1,17 +1,20 @@
-import { ESLint } from "eslint";
+import { ESLint, type Linter } from "eslint";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { lintLimits } from "../../../../lint-limits.table.ts";
 import type { LimitRow } from "../../../../lint-limits.table.ts";
+import { cautions as cautionsConfig, failing as failingConfig } from "../config.ts";
 import { failingWithoutGround } from "../ground.ts";
 import { blocksOf } from "../rules.ts";
 
-const run = async (config: string, code: string, filePath = "tools/arch/src/case.ts"): Promise<{ rule: string | null; message: string; severity: number }[]> => {
-  const eslint = new ESLint({ overrideConfigFile: config, allowInlineConfig: false });
+/** The configuration is handed over as a value: by its path the same files would be loaded a second time, outside vitest, and spoil the coverage. */
+const run = async (config: Linter.Config[], code: string, filePath = "tools/arch/src/case.ts"): Promise<{ rule: string | null; message: string; severity: number }[]> => {
+  const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: config, allowInlineConfig: false });
   const [result] = await eslint.lintText(code, { filePath });
   return (result?.messages ?? []).map((m) => ({ rule: m.ruleId, message: m.message, severity: m.severity }));
 };
-const failing = (code: string, filePath?: string) => run("tools/arch/src/eslint.config.mjs", code, filePath);
-const cautions = (code: string, filePath?: string) => run("tools/arch/src/eslint.cautions.config.mjs", code, filePath);
+const failing = (code: string, filePath?: string) => run(failingConfig, code, filePath);
+const cautions = (code: string, filePath?: string) => run(cautionsConfig, code, filePath);
 const callbacks = (n: number): string => `${"run(() => {\n".repeat(n)}${"});\n".repeat(n)}`;
 
 const branches = (n: number): string => `export const f = (x: number): number => {\n${Array.from({ length: n }, (_, i) => `  if (x === ${i}) return ${i};`).join("\n")}\n  return -1;\n};\n`;
@@ -122,7 +125,7 @@ describe("the rows of the limits table", () => {
     expect(failingWithoutGround(rows)).toEqual(["a", "b"]);
   });
   it("gives the rule about test callbacks only to the kinds of file that the configuration reads, below __tests__", async () => {
-    const eslint = new ESLint({ overrideConfigFile: "tools/arch/src/eslint.cautions.config.mjs" });
+    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: cautionsConfig });
     const ruleOf = async (file: string) => (await eslint.calculateConfigForFile(file))?.rules?.["max-nested-callbacks"];
     for (const file of ["a.ts", "a.mts", "a.mjs"]) expect(await ruleOf(`tools/arch/src/__tests__/${file}`)).toBeDefined();
     for (const file of ["a.json", "a.md", "a.txt", "a.tsv"]) expect(await ruleOf(`tools/arch/src/__tests__/${file}`)).toBeUndefined();
@@ -133,5 +136,13 @@ describe("the rows of the limits table", () => {
     expect(blocksOf([{ rule: "depth", value: 2, effect: "caution", ground: "" }], "fail", "error").map((b) => b.rules)).toEqual([{}]);
     expect(blocksOf(lintLimits, "fail", "error").map((b) => Object.keys(b.rules))).toEqual([["complexity", "no-restricted-syntax", "@typescript-eslint/consistent-type-assertions", "@typescript-eslint/no-explicit-any", "@typescript-eslint/no-non-null-assertion"]]);
     expect(blocksOf(lintLimits, "caution", "warn").map((b) => Object.keys(b.rules))).toEqual([["max-lines", "max-lines-per-function", "max-depth", "max-params"], ["max-nested-callbacks"]]);
+  });
+});
+
+describe("the two files that ESLint is given", () => {
+  it.each([["../../eslint.config.mjs", "failing"], ["../../eslint.cautions.config.mjs", "cautions"]])("%s hands `%s` on and holds nothing else", (file, name) => {
+    const lines = readFileSync(new URL(file, import.meta.url), "utf8").trimEnd().split("\n");
+    expect(lines.slice(1)).toEqual([`export { ${name} as default } from "./lint/config.ts";`]);
+    expect(lines[0]).toMatch(/^\/\*\* [^*]* \*\/$/);
   });
 });

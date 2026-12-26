@@ -1392,14 +1392,16 @@ describe('ci.yml: `framework` checks the lockfiles before it installs from them'
   const FILES = ['product.md', 'legacy/spec-tools/cli', 'legacy/spec-tools/lib', ...manifests];
   /** The first command of the job, run as the job runs it on a tree without any installed dependency, with `added` put into the tree: [exit status, the paths that it is red on]. */
   const firstCommand = (added = {}) => {
+    const step = parseCi(real('ci.yml')).jobs.framework.steps.find((s) => s.run !== undefined);
+    // Another command would run for real, and `npm ci` asks the network.
+    assert.deepEqual([[step.run, step['working-directory']]], BEFORE_SETUP.framework);
     const tree = mkdtempSync(path.join(ROOT, 'lockfiles-'));
     for (const f of FILES) cpSync(path.join(repoRoot, f), path.join(tree, f), { recursive: true });
     for (const [f, text] of Object.entries(added)) {
       mkdirSync(path.join(tree, path.dirname(f)), { recursive: true });
       writeFileSync(path.join(tree, f), text);
     }
-    const step = parseCi(real('ci.yml')).jobs.framework.steps.find((s) => s.run !== undefined);
-    const r = spawnSync('bash', ['-e', '-c', step.run], { cwd: path.join(tree, step['working-directory'] ?? '.'), encoding: 'utf8', env: { ...RUNNER, PATH: process.env.PATH, HOME: tree, LC_ALL: 'C.UTF-8' } });
+    const r = spawnSync('bash', ['-e', '-c', step.run], { cwd: path.join(tree, step['working-directory']), encoding: 'utf8', env: { ...RUNNER, PATH: process.env.PATH, HOME: tree, LC_ALL: 'C.UTF-8' } });
     rmSync(tree, { recursive: true });
     const locks = manifests.filter((f) => f.endsWith('package-lock.json')).length;
     assert.ok(r.stdout.includes(`deps:check:offline: lockfile ${locks} `), `${r.stdout}${r.stderr}`);

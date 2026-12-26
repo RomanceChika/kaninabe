@@ -79,9 +79,12 @@ describe("the names that are made of another", () => {
 });
 
 describe("the names inside a function", () => {
-  it("PK-018 paramName throws for a name that could be the one of a column, and numberedRow for a number that is no count", () => {
+  it("PK-018 paramName throws for a name without the prefix, and numberedRow for a number that is no count", () => {
     for (const name of ["id", "p", "pid", "x_p_id", "__", "actor_id"]) expect(() => paramName(fixedIdent(name))).toThrow(`the name of a parameter starts with p_: "${name}"`);
     for (const index of [-1, 0.5, 1e21, NaN, Infinity, -Infinity]) for (const kind of ["guard", "lock"] as const) expect(() => numberedRow(kind, index)).toThrow(`no number of a row: ${index}`);
+  });
+  it("PK-018 the prefix does not keep a parameter apart from a column: a field may have it too", () => {
+    expect(ident("p_actor_id", at)).toBe(paramName(fixedIdent("p_actor_id")));
   });
   it("PK-018 control: a name with the prefix and a count are taken, and so is the _ that stands for a name that was reported", () => {
     expect(["p_id", "p_", "_"].map((name) => paramName(fixedIdent(name)))).toStrictEqual(["p_id", "p_", "_"]);

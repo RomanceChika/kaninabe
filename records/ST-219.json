@@ -38,6 +38,21 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "b140b318c6621b0e0bfc81a6358c017529abe904"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "6c70f07194fcfc99f25d157691510b53a9de3d15d68d17514745593c985242dd"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "5e1ebb3097a5ffa0e327ca3ffeb0aaeb3370483e"
   }
  ]
 }

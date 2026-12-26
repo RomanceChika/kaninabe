@@ -23,6 +23,24 @@
     "test-gap": 1
    },
    "commit": "dc09d7a2713b74af601a60587530f7a1a13a6c5f"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "7b620ccd257d4641a0dcd0a89a479188966d301918eb96ba3486b407d6b9de55"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "9a4c3a107cee876638495b98f31c73d4e5bb1e63"
   }
  ]
 }

@@ -401,6 +401,14 @@ describe("LC-051 the limits", () => {
     green(sql(`const a = ${many(1)}'1'; db.exec(a + '1');`));
   }, 5000);
 
+  it("takes a text of any length that is written in one piece (control: the same length put together)", () => {
+    const text = `select '${"1".repeat(20_000)}'`;
+    green(sql(`db.exec("${text}");`));
+    green(sql(`db.exec(\`${text}\`);`));
+    red(sql(`db.exec("${text}" + "2");`));
+    red(sql(`db.exec(\`${text}\${2}\`);`));
+  });
+
   it("ends for many long texts of the same length", () => {
     const long = (times: number): string => `const d = (x) => x + x; const p = ${"d(".repeat(times)}'x'${")".repeat(times)}; `;
     const ends = Array.from({ length: 94 }, (_, at) => `c === ${at} ? '${100 + at}' : `).join("");

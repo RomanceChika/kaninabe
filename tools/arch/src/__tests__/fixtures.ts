@@ -62,12 +62,22 @@ const unmarked = (book: string): string =>
     .map((piece, index) => (index % 2 === 0 ? piece.replace(MARKS, "") : piece))
     .join("");
 
-/** The snapshot with the list of its design files: one line per file directly under `arch/v3/`, the book's without its marks. */
+/** The parts of a design file that have a line each: the file itself, or the book (without its marks) cut before each section heading. */
+const partsOf = (path: string, text: string): (readonly [string, string])[] => {
+  const name = path.slice(DESIGN.length);
+  if (path !== BOOK) return [[name, text]];
+  return unmarked(text)
+    .split(/^(?=## \d+\. )/m)
+    .map((part) => [`${name}#${/^## (\d+)\. /.exec(part)?.[1] ?? "start"}`, part]);
+};
+
+/** The snapshot with the list of its design files: one line per file directly under `arch/v3/`, one per part of the book, an empty line between every two. */
 export const withDesignList = (s: Snapshot): Snapshot => {
   const lines = Object.entries(s)
     .filter(([path]) => path.startsWith(DESIGN) && !path.slice(DESIGN.length).includes("/") && path !== DESIGN_LIST)
-    .map(([path, text]) => `${createHash("sha256").update(path === BOOK ? unmarked(text) : text, "utf8").digest("hex")}  ${path.slice(DESIGN.length)}\n`);
-  return { ...s, [DESIGN_LIST]: lines.join("") };
+    .flatMap(([path, text]) => partsOf(path, text))
+    .map(([name, text]) => `${createHash("sha256").update(text, "utf8").digest("hex")}  ${name}`);
+  return { ...s, [DESIGN_LIST]: `${lines.join("\n\n")}\n` };
 };
 
 /** A tracked-file snapshot of a correct tree: the design files and their list, the files `arch sync` writes, 22 shells, the root package.json, the programs of tools/ with the tool list, and one file of each tool outside tools/. */

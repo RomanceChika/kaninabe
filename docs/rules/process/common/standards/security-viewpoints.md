@@ -7,16 +7,16 @@ decisions: [ADR-0022]
 
 # セキュリティの観点
 
-security を見る review で、変更ごとに確かめる観点の一覧と、権限・SQL・RLS を見るときの指し先を定める規約。
+security を見る review で、変更ごとに確かめる観点の一覧と、権限・SQL・RLS を見るときの指し先と、security の test の網羅の確かめ方を定める規約。
 
 ## 目的・スコープ
 
-- **目的:** 読むだけの review は、検査と同じ書き方で書かれた誤りを見落とす。観点を一般の形で持ち、その観点ごとに差分を読んで確かめ、確かめていない所を書くことで、見落としを減らす。観点が無いと、review のたびに見る範囲が揺れる。
-- **スコープ:** security を見る review(普通の review の中で見るとき)。観点の一覧、権限・SQL・RLS を見るときの指し先、足りない観点の候補の置き場を定める。対象外: 個別の指摘とその答え(観点に具体的な穴の名前を書かない)、SQL まわりの決まりと値の読み方の中身(design book が持つ)、変更の種類から規範を引く表([review-viewpoints.md](./review-viewpoints.md) が持つ)。
+- **目的:** 読むだけの review は、検査と同じ書き方で書かれた誤りを見落とす。観点を一般の形で持ち、その観点ごとに差分を読んで確かめ、確かめていない所を書くことで、見落としを減らす。観点が無いと、review のたびに見る範囲が揺れる。読むだけでは見えない test の抜けは、きつめの PR で、入力を実際に流して見つける。
+- **スコープ:** security を見る review(普通の review の中で見るとき)と、きつめの PR で security の test の網羅を確かめる回。観点の一覧、権限・SQL・RLS を見るときの指し先、test の網羅の確かめ方、足りない観点の候補の置き場を定める。対象外: 回をいつ、だれが行うか([playbook の台帳](../playbook-ledger.md) の行「review を頼み、指摘を裁く」の playbook が持つ)、個別の指摘とその答え(観点に具体的な穴の名前を書かない)、SQL まわりの決まりと値の読み方の中身(design book が持つ)、変更の種類から規範を引く表([review-viewpoints.md](./review-viewpoints.md) が持つ)。
 
 ## ルール
 
-きつめに見る PR(きつめの PR)とは、PR の差分に、base の側の表 `tools/gate/security-paths.tsv` に当たる path が 1 つ以上ある PR である。表の 1 行は path の glob と理由で、行の形と path の当たり方は [ai-tool-config.md](./ai-tool-config.md) の「list」と同じである。どの path がきつめかは表が正で、手順の文は表を名指し、glob を写さない。`gate judge` が、差分の path だけからこれを決め、当たった path と理由を出力に出す(PR の本文や brief の申告は見ない)。出力は判定の結果を変えず、この表のことで `gate judge` が止まるのは、表が読めないときだけである。きつめの PR に何を要求するかは、まだ gate に入っていない([known gap](../../../../known-gaps/attack-record-not-required-yet.md))。
+きつめに見る PR(きつめの PR)とは、この repository(framework)の PR で、その差分に、base の側の表 `tools/gate/security-paths.tsv` に当たる path が 1 つ以上ある PR である。表の 1 行は path の glob と理由で、行の形と path の当たり方は [ai-tool-config.md](./ai-tool-config.md) の「list」と同じである。どの path がきつめかは表が正で、手順の文は表を名指し、glob を写さない。`gate judge` が、差分の path だけからこれを決め、当たった path と理由を出力に出す(PR の本文や brief の申告は見ない)。出力は判定の結果を変えず、この表のことで `gate judge` が止まるのは、表が読めないときだけである。きつめの PR には、下の「test の網羅の確かめ方」を行うことを求める。行った結果が在ることを、gate は見ない([known gap](../../../../known-gaps/attack-record-not-required-yet.md))。
 
 ### 観点の一覧
 
@@ -52,6 +52,18 @@ security を見る review で、変更ごとに確かめる観点の一覧と、
 
 design book の該当する節は、まだ無い(これから入れる)。それまでは、この 2 つで照らした範囲は無いので、reviewer は試していない範囲に書く([known gap](../../../../known-gaps/security-viewpoints-design-book-section.md))。
 
+### test の網羅の確かめ方
+
+きつめの PR では、security に関わる test が、起こりうる場合を edge case まで抜けなく覆っていることを確かめ、抜けていた場合を test として残す。この決まりを足した変更が `dev` に入ったあとに、`reviewer-a` の最初の `full` の round を頼む PR から効く。
+
+- **場合を挙げる。** 上の観点ごとに、この変更で起こりうる場合を、入力と期待する結果で書く。書くのは、拒否されるべき入力と、境目の入力(境目のちょうどと、その両側)である。権限の境目、同時実行、拒否の経路、入力の形、SQL に入る値の 5 つは、必ず見る。期待する結果は、実装からではなく、仕様と規約と brief(か plan)から決める。起こりうる場合が無い観点には、理由を 1 行書く。全部の観点に無ければ、結果は理由だけでよく、意味の無い test は足さない。
+- **足りない test を足す。** 挙げた場合ごとに、それを確かめる test を名指す。無ければ足す。PR の `kind` がその test を足すことを許さないとき(`carry` など)は、止まって strategist に報告する。
+- **実際に動かす。** 挙げた入力を手元で実際に流し、期待する結果になることを見る。拒否されるべき入力も実際に流す。流す先は、この repository の生成物と検査だけである。DB が要る場合は手元の使い捨ての DB を使い、外の system(外部の service、ほかの repository、本番とステージングの環境)には触れない。実際に流せない場合があれば、読むだけで済ませず、止まって strategist に報告する。`.github/**` の変更は、workflow を走らせる代わりに、workflow を読む検査に入力を流す。
+- **対照で、test が弱くないことを見る。** 場合ごとに、その場合を守っている所を 1 か所だけ変え、名指した test が実際に赤になることを見る。変えた所は元に戻し、commit しない。赤にならなければ test が足りないので、直してもう 1 度見る。
+- **見つかった穴。** 期待と違う結果になったら穴である。この PR の差分が持ち込んだ穴(前からある穴を、差分が広げるか届くようにしたものを含む)は、merge の前に直す。差分の前からある穴が見つかったら、止まって strategist に報告する。この PR を進めるかと、別に扱う場合が在ることを reviewer にどう伝えるかは、strategist が決める。どちらの穴も、直した PR に、直す前に赤になる回帰 test を残す。差分の前からある穴は、直るまで、中身と再現の仕方を PR、review の答え、issue、known gap などの公開の場所に書かない。
+- **結果を残す。** PR の本文の節 `## security の test の網羅` に、1 つの場合を 1 行で書く: 観点、入力と期待する結果、test の名前、対照で変えた file と行、赤になった結果。節の先頭に、確かめた commit の sha を書く。直した穴、場合の無い観点と理由、確かめていない範囲も書く。PR を作る前は、本文の下書きに書く。
+- **reviewer が見ること。** `reviewer-a` は、`full` の round で、結果が在ること、挙げた場合に抜けが無いこと、対照が実際に赤になったことを見る。対照は、少なくとも 1 行を選び、手元の写しで同じ所を変えて赤になるかを確かめる。場合が無いと書いた観点は、その理由が正しいかを確かめる。結果が無いこと、赤になった結果の無い場合が在ること、場合が無い理由が無いか誤っていることは、直すものである。除けるのは、上の決まりのとおりに止まって報告し、strategist が別に扱うと決めた場合だけである。reviewer が差分の前からある穴に気づいたときも、答えには中身を書かず、strategist に報告する。`reviewer-b` には、差分と test を読んで場合の抜けを指摘することを頼み、入力を流すことは頼まない。
+
 ### 足りない観点の候補
 
 ASVS 5.0.0 のレベル 2 との対応を取ると、この一覧に無い観点の候補が 12 ある(X1〜X12)。一覧は [known gap](../../../../known-gaps/security-viewpoints-asvs-gaps.md) に載せ、この一覧に観点として足すかどうかは、別の unit が決める。決めるまで、候補は観点ではない。
@@ -59,7 +71,7 @@ ASVS 5.0.0 のレベル 2 との対応を取ると、この一覧に無い観点
 ## 検証方法
 
 - 機械で確かめるもの: この文書の節の構成と相対 link は `node --test tests/rule-hierarchy/*.test.mjs` で確かめる。review-viewpoints.md の行「SQL・権限・RLS」がこの文書を指すことは、`tests/rule-hierarchy/review-viewpoints.test.mjs` で確かめる。
-- 機械で確かめないもの: 観点ごとに確かめたか、確かめていない所を書いたかは、review で読む。観点の一覧が実際に穴を出すかを測る検査は、まだ無い([known gap](../../../../known-gaps/security-viewpoints-not-measured.md))。
+- 機械で確かめないもの: 観点ごとに確かめたか、確かめていない所を書いたか、「test の網羅の確かめ方」を行ったかは、review で読む。観点の一覧が実際に穴を出すかを測る検査は、まだ無い([known gap](../../../../known-gaps/security-viewpoints-not-measured.md))。
 
 ## 関連ドキュメント
 

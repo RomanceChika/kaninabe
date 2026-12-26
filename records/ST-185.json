@@ -1,0 +1,61 @@
+{
+ "record": 1,
+ "id": "ST-185",
+ "kind": "stopper",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=opus",
+ "unit": "ST-185",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "5d86f2f1a79a98c48497028270337ee7a2f5be7d9d804352670fb81b3c2ef274"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "abb6062051c4ce0e67e721ec1dc3675d7e364e85bb474ec0a31da016179955de"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "abb6062051c4ce0e67e721ec1dc3675d7e364e85bb474ec0a31da016179955de"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "failure-path": 1
+   },
+   "brief": "fa2c4c867acbf5ae785c87ba353a83c6ae6d418953fb38f39d032e94e79ae417"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "failure-path": 1,
+    "brief-gap": 1
+   },
+   "brief": "fa2c4c867acbf5ae785c87ba353a83c6ae6d418953fb38f39d032e94e79ae417"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "f41bd3fcd5f711cab11f1095371c2c66453805ffc97b6f7d9a2b71a49bb5d4e6"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "f41bd3fcd5f711cab11f1095371c2c66453805ffc97b6f7d9a2b71a49bb5d4e6"
+  }
+ ]
+}

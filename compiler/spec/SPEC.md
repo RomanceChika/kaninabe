@@ -98,7 +98,7 @@ The schema:
 
 ## model (`@kaninabe/spec/model`)
 
-The types of a specification that was read, and its names. Reading a product into them comes with a later unit. The table-name rule comes from `legacy/spec-tools/lib/model/table-name.ts`; the rest from section 7 of the interface book. What a type refuses, it refuses in code that is compiled with the options of `tsconfig.base.json` and that has no `any`, no type assertion (`!` is one), no type predicate and no comment that switches an error off.
+The types of a specification that was read, and its names. Reading a product into them comes with a later unit. The table-name rule comes from `legacy/spec-tools/lib/model/table-name.ts`; the rest from section 7 of the interface book. SM-002 to SM-006 say what the types refuse where a value is written as one of them, in code that is compiled with the options of `tsconfig.base.json` and that has no `any`, no type assertion (`!` is one), no type predicate and no comment that switches an error off.
 
 - SM-001: the entry exports the 45 types that section 7 of the book declares, and the functions `aggregateOf`, `tableNameOf` and `subjectOf`. The 12 kinds of SM-005 have no name here.
 - SM-002: `CompleteSpec` is a `Spec` in which no group can be `blocked`. A `Spec` is not taken where a `CompleteSpec` is asked for; the other way round it is.
@@ -116,5 +116,6 @@ Not promised by `model`:
 
 - That a name is spelled as a name, or is short enough for a database: the reading of a product checks it.
 - That two aggregates have different names, or two entities different tables, and which aggregate `aggregateOf` gives when two have the name.
-- That a `CompleteSpec` was made by reading a product: the types refuse one that is blocked, not one that is made by hand. TypeScript also has ways around SM-005, to a value of such a kind and to a list that is not empty: a key that a function is given, `new Array(1)`, a list that is written to under a wider type.
+- That a `CompleteSpec` was made by reading a product: the types refuse one that is blocked, not one that is made by hand.
+- That no code gets around SM-002 to SM-006. TypeScript has ways that no type can close, and they are open here too: a value that is written to under a wider type, a key that a function is given, `new Array(1)`.
 - That a `Field` of a text without `maxLength` was declared without a bound on purpose: the reading of a product checks it.

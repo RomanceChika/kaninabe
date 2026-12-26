@@ -131,7 +131,7 @@
 {"id":"SL-1s-domain","release":"3.0","stage":1,"kind":"module","place":"spec/domain","code":220,"tests":190,"carried":0,"docs":0,"deps":["A-03b"],"sizeClass":"normal"},
 {"id":"SL-1s-data","release":"3.0","stage":1,"kind":"module","place":"spec/data","code":150,"tests":140,"carried":0,"docs":0,"deps":["A-03b"],"sizeClass":"normal"},
 {"id":"A-05c","release":"3.0","stage":1,"kind":"module","place":"spec/access","code":140,"tests":120,"carried":0,"docs":0,"deps":["A-05a","SL-1s-domain","SL-1s-data"],"sizeClass":"normal"},
-{"id":"A-08","release":"3.0","stage":1,"kind":"module","place":"expr","code":650,"tests":710,"carried":0,"docs":0,"deps":["A-08c"],"sizeClass":"normal"},
+{"id":"A-08","release":"3.0","stage":1,"kind":"module","place":"expr","code":650,"tests":710,"carried":0,"docs":0,"deps":["A-08c","BK-7"],"sizeClass":"normal"},
 {"id":"A-09","release":"3.0","stage":1,"kind":"module","place":"expr","code":800,"tests":920,"carried":0,"docs":0,"deps":["A-08","D-01a"],"sizeClass":"normal"},
 {"id":"A-11a","release":"3.0","stage":1,"kind":"module","place":"spec/model","code":500,"tests":560,"carried":0,"docs":0,"deps":["A-10a","SL-1t-domain","SL-1t-access","SL-1t-data","SL-1t-product","A-05a","SL-1s-domain","SL-1s-data","A-03c","A-05c"],"sizeClass":"normal"},
 {"id":"A-12a","release":"3.0","stage":1,"kind":"module","place":"spec/model","code":400,"tests":410,"carried":0,"docs":0,"deps":["A-11a"],"sizeClass":"normal"},
@@ -559,12 +559,17 @@
 {"id":"ST-164","release":"3.0","stage":1,"kind":"stopper","place":"root","code":30,"tests":60,"carried":0,"docs":0,"deps":[],"sizeClass":"normal"},
 {"id":"BK-4","release":"3.0","stage":1,"kind":"stopper","place":"tools/book","code":0,"tests":0,"carried":0,"docs":600,"deps":["BK-2"],"sizeClass":"normal"},
 {"id":"BK-6","release":"3.0","stage":1,"kind":"stopper","place":"tools/book","code":0,"tests":0,"carried":0,"docs":120,"deps":["BK-4"],"sizeClass":"normal"},
+{"id":"BK-7","release":"3.0","stage":1,"kind":"stopper","place":"tools/book","code":0,"tests":0,"carried":0,"docs":23,"deps":["BK-6"],"sizeClass":"normal"},
+{"id":"BK-5","release":"3.0","stage":1,"kind":"stopper","place":"tools/book","code":0,"tests":0,"carried":0,"docs":312,"deps":["BK-4","BK-6","BK-7"],"sizeClass":"normal"},
 {"id":"ST-165","release":"3.0","stage":1,"kind":"stopper","place":"tools/lint","code":80,"tests":160,"carried":0,"docs":0,"deps":["BK-4"],"sizeClass":"normal"},
 {"id":"ST-166","release":"3.0","stage":1,"kind":"module","place":"lower/operation","code":90,"tests":180,"carried":0,"docs":0,"deps":["C-14a","C-19a"],"sizeClass":"normal"},
 {"id":"ST-167","release":"3.0","stage":1,"kind":"module","place":"conformance","code":100,"tests":200,"carried":0,"docs":0,"deps":["CP-A","ST-166"],"sizeClass":"normal"},
 {"id":"ST-168","release":"3.0","stage":1,"kind":"module","place":"conformance","code":90,"tests":200,"carried":0,"docs":0,"deps":["CP-B"],"sizeClass":"normal"},
 {"id":"ST-169","release":"3.0","stage":1,"kind":"module","place":"conformance","code":300,"tests":300,"carried":0,"docs":0,"deps":["CP-B","ST-168"],"sizeClass":"normal"},
 {"id":"ST-170","release":"3.0","stage":1,"kind":"stopper","place":".github","code":40,"tests":0,"carried":0,"docs":0,"deps":["ST-169"],"sizeClass":"normal"},
-{"id":"ST-171","release":"3.0","stage":1,"kind":"stopper","place":"tools/gate","code":120,"tests":250,"carried":0,"docs":0,"deps":["ST-159"],"sizeClass":"normal"}
+{"id":"ST-171","release":"3.0","stage":1,"kind":"stopper","place":"tools/gate","code":120,"tests":250,"carried":0,"docs":0,"deps":["ST-159"],"sizeClass":"normal"},
+{"id":"ST-183","release":"3.0","stage":1,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":75,"deps":[],"sizeClass":"normal"},
+{"id":"ST-184","release":"3.0","stage":1,"kind":"stopper","place":"docs/rules","code":0,"tests":0,"carried":0,"docs":150,"deps":["ST-183"],"sizeClass":"normal"},
+{"id":"ST-186","release":"3.0","stage":1,"kind":"stopper","place":"tools/gate","code":150,"tests":200,"carried":0,"docs":0,"deps":["ST-162"],"sizeClass":"normal"}
 ]
 }

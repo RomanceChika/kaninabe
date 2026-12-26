@@ -1,0 +1,42 @@
+{
+ "record": 1,
+ "id": "BK-11",
+ "kind": "stopper",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "BK-11",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 5
+   },
+   "brief": "058aa20503c1e547f06f510ebf87f9ccba68b554900bbeae3b4dff9d9bd90f48"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "d2b4863a2d84c5d6c7648f6228933170b30e4adab2338aa57c3c680581769591"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "a2e4bc09518553719fcab5fa1e990e6108efa149a49f90c76892fee2426457c3"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "1642e9ab688402cc7b26f549cbb861a52ee1e09784fc2315435d6ee1b00f4d49"
+  }
+ ]
+}

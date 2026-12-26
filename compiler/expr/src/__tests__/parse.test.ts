@@ -212,7 +212,7 @@ describe("XP-006 the size has an end", () => {
     expect(refusalOf(nested(65))).toStrictEqual(["brackets are at most 64 deep", 64, 1]);
     expect(refusalOf(nested(65, "not ("))?.[0]).toBe("brackets are at most 64 deep");
     expect(refusalOf(`(a == 1) and (a == 1) and ${nested(65)}`)?.[0]).toBe("brackets are at most 64 deep");
-    expect(refusalOf(padded(10_001))).toStrictEqual(["an expression is at most 10000 characters long", 10_000, 1]);
+    for (const long of [padded(10_001), "~".padEnd(10_001, " ")]) expect(refusalOf(long)).toStrictEqual(["an expression is at most 10000 characters long", 10_000, 1]);
   });
 
   it("XP-006 control: one less is taken, and brackets side by side are not deep", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pathsOf, POSITIONS, printExpr, typeExpr } from "@kaninabe/expr";
-import type { PositionName, TypeEnv, ValueKind } from "@kaninabe/expr";
+import type { PathType, PositionName, TypeEnv, ValueKind } from "@kaninabe/expr";
 import { codesOf, problemsOf, typed } from "./library.ts";
 
 // A-08c, arch/v3/interfaces.md 6: what an expression may say, by the kinds of its paths and by where it stands (XP-009 to XP-013).
@@ -34,6 +34,7 @@ describe("XP-009 every path has a type", () => {
     expect(told("a.b == actor")).toStrictEqual([{ code: "path", message: "write `actor.id` for the person who asks", span: { offset: 7, length: 5 } }]);
     expect(told("a.b == now.day")).toStrictEqual([{ code: "path", message: "`now` has no parts", span: { offset: 7, length: 7 } }]);
     expect(told("a.b == actor.id")).toStrictEqual([]);
+    expect(["a.b == actor", "a.b == now.day"].map((source) => typeExpr(source, all, "binding"))).toMatchObject([{ problems: [{ code: "path" }] }, { problems: [{ code: "path" }] }]);
     expect(["a.b == actor.id_card", "a.b == actor.id.part"].map((source) => typeExpr(source, all, "binding"))).toMatchObject([{ problems: [{ code: "position" }] }, { problems: [{ code: "position" }] }]);
   });
 
@@ -97,12 +98,14 @@ describe("XP-011 a literal is a value of the kind of its path", () => {
   it("XP-011 a word that is a field too is refused, and the message says both ways out", () => {
     expect(problemsOf("state == title")).toStrictEqual([{ code: "literal", message: "`title` is a field too: write `entity.title` for the field, or give the value another name", span: { offset: 0, length: 14 } }]);
     const twice: TypeEnv<null> = { resolve: ([first]) => (first === "title" ? { ok: false, reason: "two records have it", ambiguous: ["book.title", "loan.title"] } : { ok: true, type: { kind: "enum", values: ["title"], nullable: false, resolved: null } }) };
-    expect(typeExpr("state == title", twice, "guard")).toMatchObject({ ok: false, problems: [{ code: "literal" }] });
+    const every = (type: Omit<PathType<null>, "nullable" | "resolved">): TypeEnv<null> => ({ resolve: () => ({ ok: true, type: { ...type, nullable: false, resolved: null } }) });
+    const asked: readonly (readonly [string, TypeEnv<null>])[] = ["state == title", "state in [title]", "state not in [title]"].flatMap((source) => [[source, twice], [source, every({ kind: "enum", values: ["title"] })]]);
+    for (const [source, names] of [...asked, ["is_rare == true", every({ kind: "boolean" })], ["is_rare in [true]", every({ kind: "boolean" })]] as const) expect(typeExpr(source, names, "guard")).toMatchObject({ ok: false, problems: [{ code: "literal" }] });
     expect(problemsOf("title == lost")).toStrictEqual([{ code: "literal", message: "`lost` is no text: write `'lost'` for a text, `entity.field` for a field", span: { offset: 0, length: 13 } }]);
   });
 
   it("XP-011 control: the last value on each side, and a value of the enum, are taken", () => {
-    expect(["pages == 2147483647", "pages == -2147483648", "price == 2147483648", "pages > 1.5", "state == lost", "is_rare != false", "title == ''", "title == 'title'"].flatMap((source) => codesOf(source))).toStrictEqual([]);
+    expect(["pages == 2147483647", "pages == -2147483648", "price == 2147483648", "pages < 2147483648.0", "pages > 1.5", "state == lost", "is_rare != false", "title == ''", "title == 'title'"].flatMap((source) => codesOf(source))).toStrictEqual([]);
   });
 });
 

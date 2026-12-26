@@ -39,4 +39,5 @@ module `expr` が外に約束する振る舞いを、1 行に 1 つ書きます�
 
 - 同じ項目どうしの比較(`a == a`)は、ここでは見つけない。2 つの path が同じ項目かどうかは、`spec/model` だけが知っている。
 - date や datetime の文が仕様に直接書けるようになることは、約束していない。
+- 手で作った木(`typeExpr` を通っていないもの)を `toGuardData` に渡したときの結果は、約束していない。
 - `GuardData` は、kind を decimal と datetime しか運ばない。date の形でない文、整数でない数、小数と比べる integer の path の文 `"2.5"`、enum に無い文、boolean の path の文 `"true"` などを渡したとき、実行時の答えは `evaluate` と違うことがある。値を渡す側が、先に kind を確かめる。

@@ -22,6 +22,8 @@ export const TYPES: Readonly<Record<string, Type>> = {
   "loan.note": { kind: "text", nullable: true },
   "loan.state": { kind: "enum", values: STATES.toReversed(), nullable: false },
   "loan.step": { kind: "enum", values: ["on_loan", "lost"], nullable: false },
+  "loan.mark": { kind: "enum", values: [...STATES.slice(1), "sold"], nullable: false },
+  "loan.shape": { kind: "enum", values: STATES.map((state) => `${state}_too`), nullable: false },
   "loan.is_late": { kind: "boolean", nullable: false },
   "loan.readers": { kind: "ref_set", nullable: false },
   "actor.id": { kind: "ref", nullable: false },

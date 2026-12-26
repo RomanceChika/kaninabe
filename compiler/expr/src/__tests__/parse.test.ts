@@ -46,6 +46,7 @@ describe("XP-001 the forms", () => {
     ["nothing", { kind: "symbol", value: "nothing" }],
     ["''", { kind: "text", value: "" }],
     ["'it''s'", { kind: "text", value: "it's" }],
+    ["'a''b''c'", { kind: "text", value: "a'b'c" }],
     ["''''", { kind: "text", value: "'" }],
     ["'a and (b]\n本 \u{1F4D6}'", { kind: "text", value: "a and (b]\n本 \u{1F4D6}" }],
     ["loan.pages", { kind: "path", path: "loan.pages" }],
@@ -130,6 +131,8 @@ describe("XP-003 what is refused, and where", () => {
     ["a == 'x", NO_PART, 5, 1],
     ["本 == 1", NO_PART, 0, 1],
     ["a\u00A0== 1", NO_PART, 1, 1],
+    ["a\f== 1", NO_PART, 1, 1],
+    ["a\v== 1", NO_PART, 1, 1],
   ])("XP-003 `%s`", (source, message, offset, length) => expect(refusalOf(source)).toStrictEqual([message, offset, length]));
 
   it("XP-003 the two words side by side, and a `not` without a bracket, are refused", () => {
@@ -218,7 +221,7 @@ describe("XP-006 the size has an end", () => {
 });
 
 const SOURCES = [
-  "a == 1", "a != -1.50", "a <= 'it''s'", "a > now", "a >= actor.id", "a < loan.pages", "a in [1, 2.0, lost, 'x']", "a contains b.c", "a is null",
+  "a == 1", "a != -1.50", "a <= 'it''s'", "a == 'b''c'' or d == ''e'", "a > now", "a >= actor.id", "a < loan.pages", "a in [1, 2.0, lost, 'x']", "a contains b.c", "a is null",
   "not (a in [1])", "not (a is null)", "not (not (a == 1))", "not (a == 1 and b == 2)",
   "a == 1 and b == 2 and c == 3", "a == 1 and (b == 2 and c == 3)", "a == 1 or (b == 2 or c == 3)",
   "(a == 1 or b == 2) and c == 3", "a == 1 or (b == 2 and c == 3)", "(a == 1 and b == 2) or (c == 3 and d == 4)",

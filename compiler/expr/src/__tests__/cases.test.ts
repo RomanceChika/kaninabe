@@ -69,7 +69,7 @@ describe("XP-019 the cases", () => {
     ["a text as a number", "text", (a, b) => (Number.isNaN(Number(a)) ? Buffer.compare(Buffer.from(a), Buffer.from(b)) : Number(a) - Number(b)), ["text.digits_are_text"]],
     ["a decimal as a number of JavaScript", "decimal", (a, b) => plain(Number(a), Number(b)), ["decimal.beyond_a_double"]],
     ["a decimal as a text", "decimal", plain, ["decimal.negative", "decimal.with_an_integer"]],
-    ["a date-time as a text", "datetime", plain, ["datetime.zeros_of_a_fraction", "datetime.widest_offset", "datetime.offset_behind", "datetime.before_1970"]],
+    ["a date-time as a text", "datetime", plain, ["datetime.zeros_of_a_fraction", "datetime.widest_offset", "datetime.offset_behind", "datetime.offset_behind_half", "datetime.before_1970"]],
     ["a date-time in milliseconds", "datetime", (a, b) => plain(Date.parse(a), Date.parse(b)), ["datetime.microsecond"]],
   ])("XP-019 finds %s", (_name, kind, order, missed) => {
     const wrong = SEMANTIC_CASES.filter(({ id, types, wellTyped, valuation }) => wellTyped && !id.startsWith("compare.") && types["y.v"]?.kind === kind && valuation["x.v"] !== undefined)
@@ -106,6 +106,10 @@ describe("XP-020 the kit", () => {
       return "true";
     };
     expect(await runCaseKit(always(slow), some)).toStrictEqual({ ran: 3, failed: [{ id: "not.true", got: "true", expected: "false" }, { id: "not.unknown", got: "true", expected: "unknown" }] });
+  });
+
+  it("XP-020 `unknown` in the place of another answer is wrong too", async () => {
+    expect((await runCaseKit(always(() => "unknown"), some)).failed.map(({ id }) => id)).toStrictEqual(["not.true", "not.false"]);
   });
 
   it("XP-020 a back end that throws is no back end that passed", async () => {

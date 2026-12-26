@@ -125,7 +125,7 @@ describe("XP-012 an operator has a meaning for the kinds on both sides", () => {
 
   it("XP-012 two enums are compared only when they have the same values", () => {
     expect(problemsOf("state == loan.step")).toStrictEqual([{ code: "operator", message: "two fields that do not have the same values are not compared", span: { offset: 0, length: 18 } }]);
-    expect(codesOf("loan.step == book.state")).toStrictEqual(["operator"]);
+    expect(["loan.step == book.state", "state != loan.mark", "state != loan.shape"].map((source) => codesOf(source))).toStrictEqual([["operator"], ["operator"], ["operator"]]);
   });
 
   it("XP-012 `contains` takes a set of references and one reference", () => {

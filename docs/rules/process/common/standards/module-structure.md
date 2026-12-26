@@ -34,7 +34,7 @@ decisions: [ADR-0026]
 - 木の中で module と unit を引く別名は `@kaninabe/<module>` と `@kaninabe/<module>/<unit>` とする。unit 名のところに内部の file 名を書かない。`contract` の `./plan` のように unit ではない入口の名前は、いまの検査では未知の unit 名として止まる。 [出典: `tools/arch/src/sync.ts`・`edges.ts`、`interfaces.md` K4・§4] [検査: unit-name-not-in-table] [検査: tools/arch/src/__tests__/sync.test.ts] [未検査: known-gaps]
 - `<dir>/tsconfig.json` と、module を置く木の根ごとの `package.json` は `arch sync` の出力に合わせる。根の型の設定・test の別名の表・`architecture.json` も同じである。 [出典: DECIDED (v3 design, R119)、`tools/arch/src/sync.ts`] [検査: generated-drift]
 - test は `__tests__/<名>.test.ts` に、そこで読む fixture も同じ `__tests__/` の下に置く。どの入口を確かめるかは [test の書き方](./test-structure.md) で決める。 [出典: ARCH-0002、`basis-paths.tsv`、`vitest.v3.config.mts`] [未検査: known-gaps]
-- `__tests__/` の外の file は、`__tests__/` の下の file を、型だけの import も含めて import しない。`import()` に渡す名前は文字列リテラルで書く。 [出典: NEW DECISION(module に入る code と、それを確かめる file を分けるため)、`tools/arch/src/edges.ts`] [検査: test-file-import]
+- `__tests__/` の外の file は、`__tests__/` の下の file を、型だけの import も含めて import しない。`__tests__/` の外の file が import する名前は、文字列リテラルで、相対 path、package の名前、`node:<名前>` のどれかを、英数字と `_`、`.`、`-`、`/` だけで書く。 [出典: NEW DECISION(module に入る code と、それを確かめる file を分け、何を import するかを検査が文字のまま読めるようにするため)、`tools/arch/src/edges.ts`] [検査: test-file-import] [検査: import-name-form]
 - 決まりの文書と、判定の値を持つ表の置き場は [ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md) の「構成」で引く。 [出典: ARCH-0002] [未検査: known-gaps]
 
 ### program を足す場合

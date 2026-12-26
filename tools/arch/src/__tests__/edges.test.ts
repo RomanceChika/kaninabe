@@ -63,14 +63,22 @@ describe("importFindings, the files of the tests", () => {
     ["an import with a binding", (path) => `import { a } from "${path}";`],
     ["an import without a binding", (path) => `import "${path}";`],
     ["an import of a namespace", (path) => `import * as a from "${path}";`],
+    ["an import of a default", (path) => `import a from "${path}";`],
+    ["an import of an inline type", (path) => `import { type A } from "${path}";`],
     ["a type-only import", (path) => `import type { A } from "${path}";`],
     ["an export-from", (path) => `export { a } from "${path}";`],
     ["an export of everything", (path) => `export * from "${path}";`],
+    ["an export of a namespace", (path) => `export * as a from "${path}";`],
+    ["a type-only export of everything", (path) => `export type * from "${path}";`],
     ["a type-only export-from", (path) => `export type { A } from "${path}";`],
     ["a dynamic import", (path) => `const a = async () => import("${path}");`],
     ["a dynamic import of a template", (path) => `const a = async () => import(\`${path}\`);`],
+    ["a dynamic import with options", (path) => `const a = async () => import("${path}", {});`],
     ["a type import(...)", (path) => `type A = import("${path}").A;`],
-    ["a triple-slash reference", (path) => `/// <reference path="${path}" />`],
+    ["a type import(...) with attributes", (path) => `type A = import("${path}", { with: { "resolution-mode": "import" } }).A;`],
+    ["a triple-slash reference to a path", (path) => `/// <reference path="${path}" />`],
+    ["a triple-slash reference to types", (path) => `/// <reference types="${path}" />`],
+    ["a declare module", (path) => `export {}; declare module "${path}" { interface A { readonly b: 1 } }`],
   ];
 
   it.each(forms)("is red on %s of a file under __tests__/, and silent on the same import of another file", (_form, source) => {
@@ -89,11 +97,7 @@ describe("importFindings, the files of the tests", () => {
     "../schema/__tests__/helper.ts",
     "../../src/__tests__/helper.ts",
     "./sub/__tests__/helper.ts",
-    ".\\\\__tests__\\\\helper.ts",
-    "/srv/tree/compiler/lower/src/schema/__tests__/helper.ts",
-    "file:///srv/tree/compiler/lower/src/schema/__tests__/helper.ts",
     "compiler/lower/src/schema/__tests__/helper.ts",
-    "./__tests__/helper.ts?x",
     "./__tests__",
   ])("is red on the path %s", (path) => {
     expect(checks(SOURCE_FILE, `import "${path}";`)).toEqual(["test-file-import"]);
@@ -114,13 +118,21 @@ describe("importFindings, the files of the tests", () => {
   });
 
   it.each(architecture.tree.modules.map((m) => m.dir))("holds every source of %s to it, and none of its tests", (dir) => {
-    for (const file of ["src/index.ts", "src/a.ts", "src/deep/er/a.ts"]) expect(checks(`${dir}/${file}`, 'import "./__tests__/helper.ts";'), file).toEqual(["test-file-import"]);
-    for (const file of ["src/__tests__/a.ts", "src/deep/__tests__/er/a.ts"]) expect(checks(`${dir}/${file}`, 'import "./__tests__/helper.ts";'), file).toEqual([]);
+    for (const file of ["a.ts", "src/index.ts", "src/a.ts", "src/deep/er/a.ts"]) expect(checks(`${dir}/${file}`, 'import "./__tests__/helper.ts";'), file).toEqual(["test-file-import"]);
+    for (const file of ["__tests__/a.ts", "src/__tests__/a.ts", "src/deep/__tests__/er/a.ts"]) expect(checks(`${dir}/${file}`, 'import "./__tests__/helper.ts";'), file).toEqual([]);
   });
 
-  it.each(["import(name)", 'import("./__tests" + "__/helper.ts")', "import(`./${name}.ts`)", 'import(("./helper.ts"))', "import()"])("is red on %s in a source, whose name the check cannot read, and silent in a test", (call) => {
-    expect(checks(SOURCE_FILE, `const a = async () => ${call};`)).toEqual(["test-file-import"]);
-    expect(checks(TEST_FILE, `const a = async () => ${call};`)).toEqual([]);
+  it("reads the escapes of a string literal", () => {
+    expect(checks(SOURCE_FILE, 'import "./\\u005f\\u005ftests__/helper.ts";')).toEqual(["test-file-import"]);
+  });
+
+  it("is silent on a path in a string or in a comment, which imports nothing", () => {
+    expect(checks(SOURCE_FILE, 'export const a = "./__tests__/helper.ts";\n// import "./__tests__/helper.ts";')).toEqual([]);
+  });
+
+  it("leaves `import x = require(...)` to the check of `require`, type-only or not", () => {
+    expect(checks(SOURCE_FILE, 'import x = require("./__tests__/helper.ts");')).toEqual(["require-used"]);
+    expect(checks(SOURCE_FILE, 'import type x = require("./__tests__/helper.ts");')).toEqual(["require-used"]);
   });
 
   it("does not hold tools/ to it", () => {
@@ -130,5 +142,63 @@ describe("importFindings, the files of the tests", () => {
   it("reads the module that a type import(...) names like any other import", () => {
     expect(checks("compiler/base/src/a.ts", 'type A = import("@kaninabe/spec").A;')).toEqual(["import-not-in-table"]);
     expect(checks("compiler/lower/src/a.ts", 'type A = import("@kaninabe/spec").A;')).toEqual([]);
+  });
+
+  it("reads the module that a `declare module` or a triple-slash reference names like any other import", () => {
+    expect(checks("compiler/base/src/a.ts", 'declare module "@kaninabe/spec" { interface A {} }')).toEqual(["import-not-in-table"]);
+    expect(checks("compiler/base/src/a.ts", '/// <reference path="../../expr/src/index.ts" />')).toEqual(["relative-escape"]);
+    expect(checks("compiler/base/src/a.ts", '/// <reference path="x/../../../expr/src/index.ts" />')).toEqual(["relative-escape"]);
+    expect(checks("compiler/base/src/a.ts", '/// <reference path="findings/index.ts" />')).toEqual([]);
+  });
+});
+
+describe("importFindings, the form of a name", () => {
+  const SOURCE_FILE = "compiler/lower/src/schema/a.ts";
+  const TEST_FILE = "compiler/lower/src/schema/__tests__/a.test.ts";
+
+  it.each([
+    "import(name)",
+    'import("./hel" + "per.ts")',
+    "import(`./${name}.ts`)",
+    'import(("./helper.ts"))',
+    'import("./helper.ts" as string)',
+    'import(on ? "./a.ts" : "./b.ts")',
+    "import()",
+  ])("is red on %s, whose name is no string literal, and silent in a test", (call) => {
+    expect(checks(SOURCE_FILE, `const a = async () => ${call};`)).toEqual(["import-name-form"]);
+    expect(checks(TEST_FILE, `const a = async () => ${call};`)).toEqual([]);
+  });
+
+  it.each([
+    "./%5F_tests__/helper.ts",
+    "./__te\tsts__/helper.ts",
+    "./__tests_\n_/helper.ts",
+    ".\\__tests__\\helper.ts",
+    "./__tests__/helper.ts?x",
+    "./__tests__/helper.ts#x",
+    "/srv/tree/compiler/lower/src/schema/__tests__/helper.ts",
+    "file:///srv/tree/compiler/lower/src/schema/__tests__/helper.ts",
+    "data:text/javascript,export{}",
+    "#helper",
+    " ./helper.ts",
+    "./helper.ts\n",
+    "./hélper.ts",
+    "",
+    ".",
+    "..",
+    "@",
+    "node:fs:x",
+  ])("is red on the name %j, whatever it leads to", (name) => {
+    expect(checks(SOURCE_FILE, `import ${JSON.stringify(name)};`)).toContain("import-name-form");
+    expect(checks(SOURCE_FILE, `import ${JSON.stringify(name)};`)).not.toContain("test-file-import");
+  });
+
+  it.each(["./helper.ts", "../schema/a-b_c.2.ts", "./data.json", "node:fs", "node:fs/promises", "zod", "typescript", "@scope/pkg", "@scope/pkg/sub.js", "@kaninabe/spec", "@kaninabe/spec/syntax"])("is silent on the name %s", (name) => {
+    expect(checks(SOURCE_FILE, `import "${name}";`)).toEqual([]);
+  });
+
+  it("does not hold tools/ or a test to it", () => {
+    expect(checks("tools/arch/src/a.ts", 'import "./a%20b.ts";')).toEqual([]);
+    expect(checks(TEST_FILE, 'import "./a%20b.ts";')).toEqual([]);
   });
 });

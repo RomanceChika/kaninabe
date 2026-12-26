@@ -42,14 +42,27 @@ describe("readImports (brief S0-1a, 12.5)", () => {
     ]);
   });
 
-  it("ignores the type `import(...)` of something that is no string literal, which does not compile", () => {
+  it("ignores the type `import(...)` of something that is no string literal", () => {
     expect(kinds("type A = import(B).C;\ntype D = import(1).E;")).toEqual([]);
   });
 
-  it("reads the path of a triple-slash reference, and no reference below the first statement", () => {
-    expect(kinds(`/// <reference path="./a.ts" />\nimport "./b.ts";\n/// <reference path="./c.ts" />`)).toEqual([
+  it("reads a `declare module` that names a module, and no namespace", () => {
+    expect(kinds(`declare module "./a.ts" { interface A { readonly b: 1 } }\nnamespace B { export const c = 1; }\ndeclare global { interface D {} }`)).toEqual([["type-import", "./a.ts"]]);
+  });
+
+  it("reads the path and the types of a triple-slash reference, and no reference below the first statement", () => {
+    expect(kinds(`/// <reference types="node" />\n/// <reference path="./a.ts" />\n/// <reference path="../a.ts" />\nimport "./b.ts";\n/// <reference path="./c.ts" />`)).toEqual([
       ["type-import", "./a.ts"],
+      ["type-import", "../a.ts"],
+      ["type-import", "node"],
       ["import", "./b.ts"],
+    ]);
+  });
+
+  it("reads the path of a triple-slash reference as relative to the file, unless it is absolute", () => {
+    expect(kinds(`/// <reference path="a/b.ts" />\n/// <reference path="/a.ts" />`)).toEqual([
+      ["type-import", "./a/b.ts"],
+      ["type-import", "/a.ts"],
     ]);
   });
 

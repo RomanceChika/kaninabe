@@ -79,7 +79,7 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     });
 
     it("names a path once, and keeps the other findings of the same diff", () => {
-      expect(brief(freeze(input({ kind: "stopper", paths: ["README.md", "legacy/.npmrc", "compiler/base/binding.gyp", "tools/a.ts"] }), architecture))).toEqual(["npm-file legacy/.npmrc", "npm-file compiler/base/binding.gyp", "frozen-path README.md"]);
+      expect(brief(freeze(input({ kind: "stopper", paths: ["README.md", "legacy/.npmrc", "compiler/base/binding.gyp", "tools/gate/src/a.ts"] }), architecture))).toEqual(["npm-file legacy/.npmrc", "npm-file compiler/base/binding.gyp", "frozen-path README.md"]);
       expect(brief(freeze(input({ kind: "frozen-security-fix", paths: ["legacy/.npmrc"], reviewerLines: 1 }), architecture))).toEqual(["npm-file legacy/.npmrc", "reviewers (pr)", "security-fix-test (pr)"]);
     });
 
@@ -91,7 +91,7 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
     });
 
     it("is silent on names that only look alike, on folders of that name and on the files that npm is meant to read", () => {
-      const paths = ["tools/a.npmrc", "tools/.npmrc.md", "tools/npmrc.ts", "tools/npm-shrinkwrap.json.ts", "tools/binding.gyp.md", "tools/yarn.lock.ts", "tools/a.npmignore", "tools/.npmrc/a.ts", "tools/node_modulesx/a.ts", "tools/a_node_modules/a.ts", "tools/node_modules.ts", "tools/package.json", "tools/package-lock.json", "package.json", "package-lock.json"];
+      const paths = ["docs/rules/a.npmrc", "docs/rules/.npmrc.md", "docs/rules/npmrc.ts", "docs/rules/npm-shrinkwrap.json.ts", "docs/rules/binding.gyp.md", "docs/rules/yarn.lock.ts", "docs/rules/a.npmignore", "docs/rules/.npmrc/a.ts", "docs/rules/node_modulesx/a.ts", "docs/rules/a_node_modules/a.ts", "docs/rules/node_modules.ts", "tools/package.json", "tools/package-lock.json", "package.json", "package-lock.json"];
       expect(freeze(input({ kind: "stopper", paths }), architecture)).toEqual([]);
     });
 

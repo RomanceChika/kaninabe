@@ -1,0 +1,93 @@
+{
+ "record": 1,
+ "id": "ST-221",
+ "kind": "stopper",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "ST-221",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 3
+   },
+   "brief": "b79fae0d8c594bc230c4fbcbad839164535b87cc86fa7393675369759dceafa1"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 2
+   },
+   "commit": "be0acdf2758ddfe8380a71489cf113f338a3034f"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "e5894193fc303cb8294895dc17e37cd09510179753b02c53ebf62cccbaea19e4"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "2c9a95c6613a7b8237a0f678bd28bb95395c9c24"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "6da4956ca6e5f841515c7383956b0d3a2992ff26f22f9d78951196b02e09f29a"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "f5241c53e24abbbbe24385c5ff384d18508ca60e"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "5477da7a88e2152fb2161d50119c31dea13da3e0d071d57c3ff5bbd02973d4dc"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "68498a8f8e253c66167ae49919da16ab0c489d2b"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "060cc6e08f951f1e7a850aa1a367c9ccd16c66ce495a22d74e09754af6c699df"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "915eff7f167c486e23bf25c0832bffa92de9c4a7"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "088023d4c5a9e287104f7e262ec9187c8199c649"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "4b55df4d05669bbec0d070fadcd83a0d301db43d"
+  }
+ ]
+}

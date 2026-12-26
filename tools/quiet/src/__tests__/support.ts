@@ -201,6 +201,7 @@ export interface Item {
 }
 
 export interface Parsed {
+  readonly green: boolean;
   readonly summary: readonly string[];
   readonly items: readonly Item[];
 }

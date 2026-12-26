@@ -109,7 +109,7 @@ describe("lead time from Started to the adding commit", () => {
     expect(run(r.cwd)).toEqual(single("2:05"));
   });
 
-  it("never starts the signature program of the repository's configuration (`log.showSignature`)", (context) => {
+  it("never starts the signature program of the repository's configuration (`log.showSignature`)", () => {
     const r = repo();
     r.unit("A");
     r.commit("2026-12-01T11:05:00Z");
@@ -118,20 +118,20 @@ describe("lead time from Started to the adding commit", () => {
     const forged = execFileSync("git", ["hash-object", "-t", "commit", "-w", "--stdin"], { cwd: r.cwd, env, input: text + "\n", encoding: "utf8" }).trim();
     git(r.cwd, ["update-ref", "HEAD", forged]);
     const marker = path.join(temporary(), "ran");
-    const program = path.join(temporary(), "gpg.sh");
+    const program = path.join(temporary(), "gpg");
     writeFileSync(program, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`);
     chmodSync(program, 0o755);
     git(r.cwd, ["config", "log.showSignature", "true"]);
     // Both keys that name the program, so that a git that reads one key or the other starts it.
     git(r.cwd, ["config", "gpg.program", program]);
     git(r.cwd, ["config", "gpg.openpgp.program", program]);
+    // The same program is also the `gpg` of the PATH: a `git` that takes no program from a repository's configuration starts that one.
+    const searched = `${path.dirname(program)}${path.delimiter}${env.PATH}`;
+    vi.stubEnv("PATH", searched);
     // The control call: this `git` (the one the PATH of the run finds), in this repository, must start the program.
-    expect(git(r.cwd, ["log", "-1", "--format=%cI", "HEAD"])).toContain("2026-12-01");
-    if (!existsSync(marker)) {
-      const unmet = "precondition not met: the git of this run did not start the configured signature program for a signed commit, so this test cannot show that the tool avoids it";
-      if (process.env.GITHUB_ACTIONS) expect.fail(unmet);
-      context.skip(unmet);
-    }
+    const control = execFileSync("git", ["log", "-1", "--format=%cI", "HEAD"], { cwd: r.cwd, env: { ...env, PATH: searched }, encoding: "utf8", stdio: "pipe" });
+    expect(control).toContain("2026-12-01");
+    expect(existsSync(marker), "the git of this run did not start the signature program for a signed commit, so this test cannot show that the tool avoids it").toBe(true);
     rmSync(marker);
     expect(run(r.cwd)).toEqual(single("2:05"));
     expect(existsSync(marker)).toBe(false);

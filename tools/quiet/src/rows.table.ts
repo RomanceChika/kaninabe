@@ -1,13 +1,12 @@
 import type { ParserKind } from "./parsers/types.ts";
 
-/** A command the runner knows (brief ST-27, 4.2). `fixed` lists the options the extra arguments may not carry; `extra: "none"` means the row takes no extra argument at all. */
+/** A command the runner knows (brief ST-27, 4.2). `extra: "none"` means the row takes no extra argument: a row that promises to run everything has none, because an argument can leave something out. */
 export interface Row {
   readonly name: string;
   readonly command: string;
   readonly args: readonly string[];
   readonly parser: ParserKind;
   readonly sideFile?: string;
-  readonly fixed?: readonly string[];
   readonly extra?: "none";
 }
 
@@ -18,7 +17,7 @@ export const rows: readonly Row[] = [
     args: ["vitest", "run", "-c", "vitest.v3.config.mts", "--coverage", "--reporter=default", "--reporter=json", "--outputFile.json=.build/logs/v3-test.json"],
     parser: "vitest-json",
     sideFile: ".build/logs/v3-test.json",
-    fixed: ["--reporter", "--outputFile", "--output-file", "--root", "-r", "--config", "-c"],
+    extra: "none",
   },
   {
     name: "v3:db",

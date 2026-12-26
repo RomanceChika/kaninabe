@@ -101,7 +101,7 @@ When a tool starts:
 
 | Command | Summary | Arguments | When |
 | --- | --- | --- | --- |
-| `quiet <row> [<arguments>...]` | Runs one row of the table of rows and keeps its whole output in a log; prints one line for a green run, more for a red one, and under CI the output of the row as well. | `row`: a name of tools/quiet/src/rows.table.ts<br>`arguments` (optional) (repeats): arguments added to the row (the row names those it refuses); one `--` in front of them is dropped | commit, ci, hand |
+| `quiet <row> [<arguments>...]` | Runs one row of the table of rows and keeps its whole output in a log; prints one line for a green run, more for a red one, and under CI the output of the row as well. | `row`: a name of tools/quiet/src/rows.table.ts<br>`arguments` (optional) (repeats): arguments added to the row (a row that promises to run everything takes none); one `--` in front of them is dropped | commit, ci, hand |
 
 ## Tools outside the programs of tools/
 
@@ -158,6 +158,6 @@ A name is a path from the root or a key of the root `package.json` scripts.
 | `v3:arch` | Runs `arch check` through quiet. |  | commit, ci, hand |
 | `v3:db` | Runs all the tests of the v3 tree that need a PostgreSQL server (`*.db.test.ts`) through quiet, which hands no extra argument on, on the server that `V3_DB_URL` and `V3_DB_MAJOR` name. |  | ci, hand |
 | `v3:lint` | Runs the failing lint of the v3 tree (the rows of `tools/lint-limits.table.ts` whose effect is `fail`, and the SQL rules of `tools/lint`) through quiet, which hands no extra argument on. |  | ci, hand |
-| `v3:test` | Runs the tests of the v3 tree with coverage through quiet. | `options` (optional) (repeats): options and arguments handed on to vitest through quiet, which refuses those that its row fixes (the reporters, the output file, the root and the configuration) | ci, hand |
+| `v3:test` | Runs all the tests of the v3 tree, but those that need a PostgreSQL server, with coverage through quiet, which hands no extra argument on. |  | ci, hand |
 | `v3:typecheck` | Type-checks the v3 tree through quiet. | `options` (optional) (repeats): options and arguments handed on to tsc through quiet | commit, ci, hand |
 | `verify` | Verifies the specifications and traces them to the tests. | `path` (optional): the tree of domain specifications to verify (default: the one that product.md declares); with a path, the root of the product is searched upward from that path and `--root` does not decide it<br>`--fail-on-unclassified`: exits 1 when a warning is not in the ledger<br>`--implemented-base <product.md>`: the product.md to compare the implemented range with<br>`--list-out-of-scope`: prints the names of the specifications outside the implemented range<br>`--root <path>`: the root of the product, the directory of product.md (default: searched upward from the place the command is called from) | commit, ci, hand |

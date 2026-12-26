@@ -39,14 +39,8 @@ describe("the rows of the table (brief ST-27, 4.2)", () => {
     expect(row?.sideFile).toBe(e.sideFile);
   });
 
-  it("fixes seven options for v3:test and none for the other rows", () => {
-    const fixed = (name: string): readonly string[] => rows.find((r: { name: string }) => r.name === name)?.fixed ?? [];
-    expect([...fixed("v3:test")].sort()).toEqual(["--config", "--output-file", "--outputFile", "--reporter", "--root", "-c", "-r"]);
-    for (const e of expected.filter((x: Expected) => x.name !== "v3:test")) expect(fixed(e.name)).toEqual([]);
-  });
-
-  it("takes no extra argument for v3:db (a name filter could run no test and pass) and v3:lint, and hands them on for the other rows", () => {
-    expect(rows.filter((r: { extra?: "none" }) => r.extra === "none").map((r: { name: string }) => r.name)).toEqual(["v3:db", "v3:lint"]);
+  it("takes no extra argument for v3:test, v3:db and v3:lint (an argument could leave a test or a file out and pass), and hands them on for the other rows", () => {
+    expect(rows.filter((r: { extra?: "none" }) => r.extra === "none").map((r: { name: string }) => r.name)).toEqual(["v3:test", "v3:db", "v3:lint"]);
   });
 });
 

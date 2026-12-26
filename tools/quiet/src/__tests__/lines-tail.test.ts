@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { parseLines } from "../parsers/lines.ts";
 import { parseTail } from "../parsers/tail.ts";
+import { parseTsc } from "../parsers/tsc.ts";
 import { fixture, lastLines, linesOfText, numbered, ROOT } from "./support.ts";
 import type { Parsed } from "./support.ts";
 
 const lines = (capture: string, exitCode: number): Parsed => parseLines({ capture, exitCode, root: ROOT });
 const tail = (capture: string, exitCode: number): Parsed => parseTail({ capture, exitCode, root: ROOT });
+
+describe("a parser that reads no results (ST-202)", () => {
+  it("leaves the verdict to the exit code", () => {
+    expect([lines("x\n", 0).green, tail("x\n", 0).green, parseTsc({ capture: "", exitCode: 0, root: ROOT }).green]).toEqual([true, true, true]);
+  });
+});
 
 describe("the lines parser", () => {
   it("has no summary field on a recorded green output", () => {

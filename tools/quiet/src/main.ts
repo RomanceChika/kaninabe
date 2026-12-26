@@ -73,13 +73,14 @@ const report = (row: Row, outcome: Outcome, capture: string, millis: number, io:
   const exitCode = outcome.kind === "exit" ? outcome.code : 1;
   const sideText = row.sideFile === undefined ? undefined : io.read(row.sideFile);
   const parsed = parsers[row.parser]({ capture, exitCode, sideText, root: io.root() });
-  if (exitCode === 0) {
+  if (exitCode === 0 && parsed.green) {
     say(io, [okLine(row.name, parsed.summary, millis, log)]);
     return 0;
   }
-  const how = outcome.kind === "signal" ? `signal ${outcome.name}` : `exit ${exitCode}`;
+  const note = exitCode === 0 ? ", but not every test ran and passed" : "";
+  const how = outcome.kind === "signal" ? `signal ${outcome.name}` : `exit ${exitCode}${note}`;
   say(io, failureLines(`${row.name}: failed (${how})`, parsed.items, log));
-  return exitCode;
+  return exitCode === 0 ? 1 : exitCode;
 };
 
 /** Steps 2b to 7 of 4.1, with the lock held. */
@@ -144,7 +145,7 @@ const handlers = (io: Io): Handlers<typeof commands, Promise<number>> => ({
   },
 });
 
-/** The exit code of `quiet`: the wrapped command's, 1 for a signal, 2 for what `quiet` itself refuses or cannot do. */
+/** The exit code of `quiet`: the wrapped command's, 1 for a signal and for an exit 0 whose results are not green, 2 for what `quiet` itself refuses or cannot do. */
 export const main = async (argv: readonly string[], io: Io): Promise<number> => {
   const matched = matchCommand(commands, argv);
   if (matched === undefined) return listRows(io, usageLines("quiet", commands));

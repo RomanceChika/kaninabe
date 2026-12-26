@@ -1060,10 +1060,12 @@ const ALLOWED_STEPS = {
     ["npm --prefix legacy/spec-tools ci", null, null, null],
     [L(
       'for run in "17 postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57" "16 postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084"; do',
+      '  image=',
       '  for from in public.ecr.aws/docker/library docker.io/library mirror.gcr.io/library; do',
-      '    if docker pull -q "$from/${run#* }"; then break; fi',
+      '    if docker pull -q "$from/${run#* }"; then image="$from/${run#* }"; break; fi',
       '  done',
-      '  docker run -d --pull never --name v3-db -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:15432:5432 "$from/${run#* }"',
+      '  if [ -z "$image" ]; then echo "no registry handed out ${run#* }"; exit 1; fi',
+      '  docker run -d --pull never --name v3-db -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:15432:5432 "$image"',
       '  for try in $(seq 60); do',
       '    if docker exec v3-db pg_isready -q -h 127.0.0.1; then break; fi',
       '    if [ "$try" = 60 ]; then echo "PostgreSQL ${run%% *} did not answer in 60 tries"; exit 1; fi',
@@ -1430,7 +1432,7 @@ describe('ci.yml: `db` reserves the ports of the local Supabase before an outgoi
 });
 
 describe('ci.yml: `db` runs the database tests of the v3 tree on PostgreSQL 17 and then 16', () => {
-  /** Runs the step of `db` that calls `v3:db` in bash, with a `docker`, an `npm` and a `sleep` of its own that write each call down: `red` is the major whose `v3:db` fails, `refused` is how many of the registries refuse the image (`docker run` finds only an image that was pulled), `missing` the major that all of them refuse, `ready` is the number of the question at which the server answers (0: never). */
+  /** Runs the step of `db` that calls `v3:db` in bash, with a `docker`, an `npm` and a `sleep` of its own that write each call down: `red` is the major whose `v3:db` fails, `refused` is how many of the registries refuse the image (`docker run` starts any image, as if each were on the machine already), `missing` the major that all of them refuse, `ready` is the number of the question at which the server answers (0: never). */
   function runV3Db({ red = '', refused = 0, missing = 'none', ready = 1 } = {}) {
     const steps = parseCi(real('ci.yml')).jobs.db.steps.filter((st) => st.run?.includes('v3:db'));
     assert.equal(steps.length, 1, 'db does not have one step that runs v3:db');
@@ -1438,7 +1440,7 @@ describe('ci.yml: `db` runs the database tests of the v3 tree on PostgreSQL 17 a
     const calls = path.join(tmp, 'calls');
     writeFileSync(calls, '');
     const stub = (name, body) => writeFileSync(path.join(tmp, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    stub('docker', 'echo "docker $*" >> "$CALLS"\ncase $1 in\n  pull) echo x >> "$CALLS.pulls"; case $3 in *"postgres:$MISSING."*) exit 1;; esac; [ "$(wc -l < "$CALLS.pulls")" -gt "$REFUSED" ] && echo "$3" > "$CALLS.image";;\n  run) rm -f "$CALLS.asked" "$CALLS.pulls"; for last; do :; done; [ "$(cat "$CALLS.image")" = "$last" ];;\n  exec) echo x >> "$CALLS.asked"; [ "$(wc -l < "$CALLS.asked")" = "$READY" ];;\nesac');
+    stub('docker', 'echo "docker $*" >> "$CALLS"\ncase $1 in\n  pull) echo x >> "$CALLS.pulls"; case $3 in *"postgres:$MISSING."*) exit 1;; esac; [ "$(wc -l < "$CALLS.pulls")" -gt "$REFUSED" ] ;;\n  run) rm -f "$CALLS.asked" "$CALLS.pulls";;\n  exec) echo x >> "$CALLS.asked"; [ "$(wc -l < "$CALLS.asked")" = "$READY" ];;\nesac');
     stub('npm', 'echo "npm $* on $V3_DB_URL as $V3_DB_MAJOR" >> "$CALLS"\n[ "$V3_DB_MAJOR" != "$RED" ]');
     stub('sleep', 'echo "sleep $*" >> "$CALLS"');
     const { status } = runJob({ steps }, {}, { PATH: `${tmp}:${process.env.PATH}`, CALLS: calls, RED: red, REFUSED: String(refused), MISSING: missing, READY: String(ready) }, tmp, tmp);
@@ -1482,18 +1484,17 @@ describe('ci.yml: `db` runs the database tests of the v3 tree on PostgreSQL 17 a
     }
   });
 
-  it('fails when all three registries refuse the image, with no test run', () => {
+  it('fails when all three registries refuse the image, with no server started, also when the image is on the machine already', () => {
     const r = runV3Db({ refused: 3 });
     assert.notEqual(r.status, 0);
-    assert.equal(r.calls.filter((c) => c.startsWith('docker pull ')).length, 3);
-    assert.deepEqual(tests(r.calls), []);
+    assert.deepEqual(r.calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['docker pull', 'docker pull', 'docker pull']);
   });
 
   it('fails when all three refuse the image of 16 alone, after the tests on 17', () => {
     const r = runV3Db({ missing: '16' });
     assert.notEqual(r.status, 0);
-    assert.equal(tests(r.calls).length, 1);
-    assert.match(tests(r.calls)[0], / as 17$/);
+    assert.equal(r.calls.filter((c) => c.startsWith('docker run ')).length, 1);
+    assert.deepEqual(tests(r.calls).map((c) => c.slice(-2)), ['17']);
   });
 
   it('asks 60 times at most, a second apart, and fails with no test run when the server never answers', () => {

@@ -1,7 +1,7 @@
 /**
  * Document test of docs/intake (rules: docs/rules/meta/standards/intake_policy.md and placement_policy.md, 「docs/intake 配下」; the scope of `not-a-norm` is docs/rules and AGENTS.md).
  *
- * docs/intake holds the raw sources of rules (the owner's words, drafts). It is outside the hierarchy of docs/rules and is never a norm.
+ * docs/intake holds the sources of rules (the owner's words, drafts) as edited text; the original words are kept outside this repository. It is outside the hierarchy of docs/rules and is never a norm.
  * The test reads every file directly in docs/intake (README.md and template.md aside) and checks:
  *   place         nothing but `YYYY-MM-DD-<slug>.md` files, README.md and template.md stands in docs/intake (no folder, no other file);
  *   form          the front matter has `doc_type: intake`, the keys of intake_policy.md in the one-line form, each written once;
@@ -14,8 +14,8 @@
  *   body-hash     `body_sha256` is the sha256 of the text after the line that closes the front matter;
  *   not-a-norm    no document of docs/rules and no AGENTS.md names an intake file (README.md and template.md aside) in its text or its front matter;
  *   scanned       scripts/scan-exclusions.tsv names no path under docs/intake (the word scan reads every tracked file);
- *   body-kept     the body of a file that exists at the base is the body at the base, and no file of the base is gone (when the base can be read: see `baseOf`).
- * None of them judges whether the content is right: the meaning review before an item is received (`meaning_review`) and the review of the PR do.
+ *   body-kept     the body of a file that exists at the base is the body at the base (but for the one replacement of each row of `REPLACED`), and no file of the base is gone (when the base can be read: see `baseOf`).
+ * None of them judges whether the content is right, whether it means what the original words mean, or whether it contradicts a rule or another item: the meaning review before an item is received (`meaning_review`) and the review of the PR do.
  * The rules are pure functions over a list of { path, text }, so the same functions run on the real tree and on small lists that must fail.
  */
 import assert from 'node:assert/strict';
@@ -35,6 +35,16 @@ const BY_STATE = { 未対応: [], 対応済み: ['went_to', 'verified_by'], 撤�
 const STATE_KEYS = ['went_to', 'verified_by', 'reason', 'merged_into'];
 const NAME = /^(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const REF_KEYS = ['norms', 'decisions', 'definitions'];
+
+/** The one replacement of the original words by the edited text, for the items placed before the policy asked for edited text: the sha256 of the body before and after. No row is added for a later item. */
+const REPLACED = [
+  { path: `${DIR}/2026-12-18-principles-draft-15.md`, before: '93bb31b74b84c5079b3077abf8037e4168fcea8af7a16d31ab815e94e0051007', after: 'aa048bef59840479e891b3afb7a537ba1ca0196c99ca0b97535ff3a868ab762b' },
+  { path: `${DIR}/2026-12-25-dont-assume-ask-the-source.md`, before: '356c8483a00fe091919727706b3641b342baf78d7e8d2b67881a6904375450ff', after: '9f4c2010e90d17a954c1a1c4cb2473e9bc816f0fa430e6a5bf38992d2c84305d' },
+  { path: `${DIR}/2026-12-25-minimal-first-extend-as-needed.md`, before: 'ec9f1dc276d4122586050ce5f9e8f74d85c9fcb73f7c8821da5b9839ae8669d5', after: '91ff2d0dc874560f678fc2fa6e0eb5e789f390a03acbe0f98bd649389e3742ea' },
+  { path: `${DIR}/2026-12-25-rules-driven-by-purpose.md`, before: 'f2a199a3073937ff873794344ccf74e825afddd0f491c2ffd08aba45e2653134', after: '276242a8a2a936c481fc6627adca492afed8f77c8e811b2e6040d2228237d7f0' },
+  { path: `${DIR}/2026-12-25-unwritten-is-forbidden.md`, before: '62b5b3c2a9193c90d0962be7fd7abf9b888ec3a922bdb37f055251459dd63adc', after: '75bfedb9c52275c0c778a7b8cb4608995c3dc283756e4cd57d555f2a91efd5d3' },
+  { path: `${DIR}/2026-12-25-verifiable-spec-first.md`, before: 'b2672e87c11dd6efa430f5f16fa012a43ff38d1ddac436d1b0293f10cfac6c25', after: '39b6552124030bc0722d1ab6e5dbd8594eebe79904d63071c71b1994b8a97d28' },
+];
 
 const isDate = (s) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
@@ -199,13 +209,14 @@ function scannedProblems(tsv) {
   return tsv.split('\n').filter((l) => l !== '' && !l.startsWith('#')).map((l) => l.split('\t')).filter((c) => (c[1] ?? '').startsWith(`${DIR}/`)).map((c) => problem('scanned', c[1], 'scan-exclusions.tsv names a path under docs/intake'));
 }
 
-/** The body of a file that exists at the base is the one at the base. `bodyAtBase(path)` returns the body there, undefined when the file is not at the base, or null when it is at the base but its body cannot be read there. */
-function bodyKeptProblems(files, bodyAtBase) {
+/** The body of a file that exists at the base is the one at the base, unless a row of `replaced` has its path, the hash of the body at the base and the hash of the body now. `bodyAtBase(path)` returns the body there, undefined when the file is not at the base, or null when it is at the base but its body cannot be read there. */
+function bodyKeptProblems(files, bodyAtBase, replaced = REPLACED) {
   return items(files).flatMap((it) => {
     const before = bodyAtBase(it.path);
     // undefined: the file is not in the base (a new item). null: it is in the base but its body cannot be read there.
     if (before === null) return [problem('body-kept', it.path, 'the file is in the base but its body cannot be read there')];
     if (before === undefined || it.body === undefined) return [];
+    if (replaced.some((r) => r.path === it.path && r.before === sha(before) && r.after === sha(it.body))) return [];
     return before === it.body ? [] : [problem('body-kept', it.path, 'the body differs from the body at the base')];
   });
 }
@@ -405,5 +416,18 @@ describe('the rules refuse a broken intake', () => {
     assert.deepEqual(bodyKeptProblems([f], () => undefined), []);
     assert.deepEqual(bodyKeptProblems([f], () => BODY), []);
     assert.equal(bodyKeptProblems([f], () => null).length, 1, 'a file of the base whose body cannot be read is a problem, not a new file');
+  });
+  it('body-kept: only the replacement of a row passes: its path, its body at the base and its body now', () => {
+    const [OLD, NEW, OTHER] = ['\n前の本文。\n', '\n校訂した本文。\n', '\n別の本文。\n'];
+    const rows = [{ path: N, before: sha(OLD), after: sha(NEW) }];
+    const count = (before, now, p = N, table = rows) => bodyKeptProblems([file({}, [], p, now)], () => before, table).length;
+    assert.equal(count(OLD, NEW), 0, 'the replacement of the row');
+    assert.equal(count(NEW, NEW), 0, 'unchanged after the replacement');
+    assert.equal(count(OLD, NEW, `${DIR}/2026-12-18-c.md`), 1, 'a path that has no row');
+    assert.equal(count(OLD, NEW, N, []), 1, 'the row is dropped');
+    assert.equal(count(OLD, OTHER), 1, 'the body now is not the one of the row');
+    assert.equal(count(OTHER, NEW), 1, 'the body at the base is not the one of the row');
+    assert.equal(count(NEW, OTHER), 1, 'a second replacement');
+    assert.equal(count(NEW, OLD), 1, 'the replacement undone');
   });
 });

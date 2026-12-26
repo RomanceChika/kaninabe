@@ -378,7 +378,7 @@ describe("gate local-pass check: the list of the merge base", () => {
     const base = repo.commit(BASE_FILES, "base");
     const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
     repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", "AGENTS.md": "instructions\n" }, "implementation");
-    // the head's own list no longer names AGENTS.md; the merge base's list still does, so reviewer-a's round without config is still refused
+    // the head's own list does not name AGENTS.md; the merge base's list still does, so reviewer-a's round without config is still refused
     const c3 = repo.commit({ [LIST_PATH]: "**/CLAUDE.md\tinstructions\n" }, "the list changes");
     expect(run(base, OK, localOf(repo), capture().io, plan(repo, base).reader)).toBe(0);
     const head = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(c1), fullA(c3)]) }, "record");

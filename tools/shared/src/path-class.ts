@@ -63,10 +63,10 @@ const GATE_FILES = [
   "docs/known-gaps.md",
 ];
 
-/** The raw sources of rules (ST-85): outside the hierarchy of `docs/rules`, never a norm. The prefix keeps the bare folder and `docs/intakex/` frozen, like the glob `docs/intake/**`. */
+/** The raw sources of rules (ST-85): outside the hierarchy of `docs/rules`, never a norm. The prefix keeps the bare folder and a folder whose name only begins the same frozen, like the glob `docs/intake/**`. */
 const INTAKE = "docs/intake/";
 
-/** New known gaps, one file each (ST-77): a `.md` file directly in the folder; a nested path, another extension, the bare folder and `docs/known-gaps.md.bak` stay frozen. */
+/** New known gaps, one file each (ST-77): a `.md` file directly in the folder; a nested path, another extension, the bare folder and a copy of the index beside it stay frozen. */
 const GAPS = "docs/known-gaps/";
 
 /** The skills may be reduced to pointers to the playbooks (ST-75); the prefix keeps the bare folder and `.claude/skillsx/` frozen, like the glob `.claude/skills/**`. */

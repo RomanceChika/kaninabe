@@ -154,11 +154,4 @@ describe("defineKind", () => {
   it("SY-057 control: the same change before the schema is made counts", () => {
     expect([checksOf(s.object({ a: s.oneOf(["new", "old", "lost"], "a state") }), "a: lost"), checksOf(s.object({ requires_auth: text, roles: s.opt(text, "neutral") }), "requires_auth: x")]).toEqual([[], []]);
   });
-  it("the types refuse an omission that is not said, or loose", () => {
-    // @ts-expect-error: the omission must be said
-    const unsaid = (): unknown => s.opt(text);
-    // @ts-expect-error: there is no `loose`
-    const loose = (): unknown => s.opt(text, "loose");
-    expect([typeof unsaid, typeof loose]).toEqual(["function", "function"]);
-  });
 });

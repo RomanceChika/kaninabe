@@ -25,7 +25,7 @@ const table = (stop: object = {}, rest: object = {}): string => JSON.stringify({
 /** The stop values of the table of the repository when this unit was written. */
 const asWritten = (): string => table({ checkpointBNotMetBy: null });
 
-// `at` is 2026-12-27T12:00 at +09:00; a merge is written as days before it.
+// `at` is noon at +09:00; a merge is written as days before it.
 const AT = Date.parse("2026-12-27T03:00:00Z");
 const ago = (days: number): string => new Date(AT - Math.round(days * 86_400_000)).toISOString();
 type Pr = { number: number; mergedAt: string; boundaries: number[] };

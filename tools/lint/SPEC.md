@@ -1,6 +1,6 @@
 # lint
 
-The local ESLint rules of the v3 tree that the limits table (`tools/lint-limits.table.ts`) does not already give. Cleanliness: file name, file class, history comment, doc path. SQL: a value in a statement, a statement outside its file, a claim to be SQL, dynamic SQL.
+The local ESLint rules of the v3 tree that ESLint and its plugins do not already give. Cleanliness: file name, file class, history comment, doc path. SQL: a value in a statement, a statement outside its file, a claim to be SQL, dynamic SQL.
 
 ## Source of the rules
 
@@ -13,7 +13,8 @@ The local ESLint rules of the v3 tree that the limits table (`tools/lint-limits.
 
 - The entry is `src/index.ts`. Its default export is `{ rules }` with exactly eight rules: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`, `value-in-sql`, `sql-outside`, `made-sql`, `dynamic-sql`.
 - The plugin is used under the name `arch`, so a rule is `arch/file-name`, `arch/value-in-sql` and so on.
-- `v3:lint` runs the four SQL rules on `compiler/`, `packages/` and `conformance/`, without their tests (`tools/arch/src/lint/config.ts`). Running the four cleanliness rules on the tree (rows of the limits table, the configuration, the repair of the files that then turn red) is a later unit.
+- `v3:lint` runs the four cleanliness rules on `tools/`, `compiler/`, `packages/` and `conformance/`, with their tests, by their rows in the limits table (`tools/lint-limits.table.ts`), on every file whose extension is `ts`, `mts` or `mjs` in any letter case. It runs the four SQL rules on `compiler/`, `packages/` and `conformance/`, without their tests, on the same extensions (`tools/arch/src/lint/config.ts`).
+- The `tree` of `doc-path-exists` is the list of tracked files that `arch check` reads (`tools/arch/src/node-io.ts`), so a comment that names a new file is an error until git tracks the file.
 - No SQL rule takes an option: the configuration cannot loosen one.
 - The boolean parameter is not a rule of this package: it is the row `boolean-parameter` of the limits table and is already in force.
 
@@ -81,7 +82,7 @@ The local ESLint rules of the v3 tree that the limits table (`tools/lint-limits.
 ## Not promised (no user yet)
 
 - A mark of history that a comment splits over two lines (`no` at the end of one line and `longer` at the start of the next), or that has two spaces in it.
-- A rule name written in a comment with the prefix of a folder of the tree (`arch/file-name`) is read as a path and is an error when the tree has no such path; the unit that runs the rules writes such names another way.
+- A rule name written in a comment with the prefix of a folder of the tree (`arch/file-name`) is read as a path and is an error when the tree has no such path; a comment writes the name without the prefix.
 - A time zone or a time of day written as a mark on its own.
 - The SQL rules read one file and no types. They do not see a statement sent by a member of another name (`db.unsafe(text)`, `db[key](text)`), unless the text itself reads as a statement; `call`, `apply` or `bind` that is taken out of a send (`const { call } = db.exec`); a function that gets `db.exec` as an argument under another name; a name `exec` that is given a second name (`const send = exec`); a `map` of something that is not a list, whose second parameter is a value; a word cut into two strings; a thing given to the file that the file changes before it sends it (`d.list.push(text)`).
 - Where the text of LC-082 ends up: that the sweep is a `do` block of a migration and never part of a function (`arch/v3/interfaces.md` section 19.3) is a promise about the SQL that is made, and the tests of `compiler/emit/src/sql/` keep it (unit C-16a).

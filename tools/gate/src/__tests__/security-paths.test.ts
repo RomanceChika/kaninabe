@@ -18,7 +18,7 @@ type Judged = ReturnType<typeof judged>;
 const lines = (result: Judged): string[] => result.out.filter((line) => line.startsWith(PREFIX));
 const others = (result: Judged): string[] => result.out.filter((line) => !line.startsWith(PREFIX));
 
-/** The run on the pull request of `judge-repo.ts`, which changes `tools/gate/src/a.ts` and its test, with this table in the base. */
+/** The run on the pull request of `judge-repo.ts`, which changes one source of `tools/gate/src/` and its test, with this table in the base. */
 const onPr = (table: string | Buffer | null, variant: Parameters<typeof pr>[1] = {}): Judged => {
   const repo = make();
   tables(repo, { [TABLE]: table });

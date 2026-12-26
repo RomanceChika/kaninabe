@@ -1,0 +1,15 @@
+{
+  "record": 1,
+  "id": "ST-203",
+  "unit": "ST-203",
+  "kind": "stopper",
+  "cast": "default",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "c18421587f9219487d40e71451b823176918d89fc9ae1a94fdd87b04590331b8"
+    }
+  ]
+}

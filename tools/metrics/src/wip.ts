@@ -7,7 +7,10 @@ const TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z
 export const instant = z.string().transform((text, ctx): number => {
   const m = TIME.exec(text);
   const n = (i: number): number => Number(m?.[i] ?? 0);
-  const real = m !== null && new Date(Date.UTC(n(1), n(2) - 1, n(3))).getUTCDate() === n(3) && n(4) <= 23 && n(5) <= 59 && n(6) <= 59 && n(7) <= 23 && n(8) <= 59;
+  // Date.UTC maps years 0 through 99 to 1900 through 1999, losing the leap day in year 0.
+  const day = new Date(0);
+  day.setUTCFullYear(n(1), n(2) - 1, n(3));
+  const real = m !== null && day.getUTCDate() === n(3) && n(4) <= 23 && n(5) <= 59 && n(6) <= 59 && n(7) <= 23 && n(8) <= 59;
   const ms = real ? Date.parse(text) : NaN;
   if (Number.isNaN(ms)) ctx.addIssue({ code: "custom", message: "not a time with an offset" });
   return ms;

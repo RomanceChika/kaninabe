@@ -1,0 +1,48 @@
+{
+ "record": 1,
+ "id": "ST-133",
+ "kind": "stopper",
+ "cast": "planner=codex-cloud,implementer=codex-cloud,reviewer-a=codex-cloud,reviewer-b=codex-cloud",
+ "unit": "ST-133",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "7f48f541c5ef8ed244c68122fed989172f3b67bc76fbb233af298a78600e3146"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "7f48f541c5ef8ed244c68122fed989172f3b67bc76fbb233af298a78600e3146"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "0126d900d23caf0743b3ea57ff7d61b8b2f1bde94b5c0d074e696a8757daaeef"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "0126d900d23caf0743b3ea57ff7d61b8b2f1bde94b5c0d074e696a8757daaeef"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "649deaae23829fe8f1e1dcc6632c8fe114faaf2e"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "ed428c2d8e3c9693708b5b7c55868658e12f0875"
+  }
+ ]
+}

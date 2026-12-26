@@ -41,6 +41,24 @@ const expectStopped = (r: { code: number; stdout: string; stderr: string }): voi
 const wip = (t: ReturnType<typeof tree>, stage = "0", list = t.list) => run(t.cwd, "wip", list, stage);
 const listed = (prs: Pr[], at: unknown = ago(0)) => JSON.stringify({ at, prs });
 
+describe("calendar dates in the wip CLI", () => {
+  it.each([
+    ["0000-02-29T00:00:00Z", 0],
+    ["0000-02-29T23:59:59.123-03:00", 0],
+    ["0000-02-30T00:00:00Z", 2],
+    ["0001-02-29T00:00:00Z", 2],
+    ["1900-02-29T00:00:00Z", 2],
+    ["2000-02-29T00:00:00Z", 0],
+  ] as const)("at %s exits with %i", (at, code) => {
+    const t = tree(table(), listed([], at));
+    const child = spawnSync(process.execPath, [cli, "wip", t.list, "0"], { cwd: t.cwd, env, encoding: "utf8" });
+    expect(child.error).toBeUndefined();
+    expect(child.status).toBe(code);
+    expect(child.stdout).toBe("");
+    expect(child.stderr).toBe(code === 0 ? "" : "metrics: cannot read the list, or it is not of the agreed form\n");
+  });
+});
+
 describe("the three fixtures (brief 8, conditions 1 to 4)", () => {
   const cases: [string, string, number, string[]][] = [
     ["over-hours.json", "0", 1, ["wip-idle-hours 2", "wip-open-hours 1"]],

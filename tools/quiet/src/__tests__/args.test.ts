@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { matchCommand, usageLines } from "../../../shared/src/commands.ts";
 import { wrongCounts } from "../../../shared/src/__tests__/wrong-counts.ts";
 import { commands } from "../commands.table.ts";
-import { exits, lockOf, NAMES, runMain, V3_TEST_ARGS } from "./support.ts";
+import { exits, lockOf, NAMES, runMain } from "./support.ts";
 
 const REFUSED_LOCK = "quiet: v3:test is already running";
 
@@ -54,9 +54,9 @@ describe("the extra arguments (row 7, 4.1)", () => {
     expect(fake.ran).toEqual([{ command: "npm", args: ["run", "lint:spec-tools", "--fix", "src"] }]);
   });
 
-  it("drops one leading `--` among the extra arguments, as `npm run quiet -- v3:test -t x` and `quiet v3:test -- -t x` both give", async () => {
-    const { fake } = await runMain(["v3:test", "--", "-t", "x"], { script: exits(0) });
-    expect(fake.ran[0]?.args).toEqual([...V3_TEST_ARGS, "-t", "x"]);
+  it("drops one leading `--` among the extra arguments, as `npm run quiet -- legacy:lint --fix` and `quiet legacy:lint -- --fix` both give", async () => {
+    const { fake } = await runMain(["legacy:lint", "--", "--fix"], { script: exits(0) });
+    expect(fake.ran[0]?.args).toEqual(["run", "lint:spec-tools", "--fix"]);
   });
 
   it("drops only the first of two leading `--`", async () => {
@@ -80,46 +80,25 @@ describe("the extra arguments (row 7, 4.1)", () => {
   });
 });
 
-describe("the options that v3:test fixes (row 15)", () => {
-  const refused: readonly (readonly [string, readonly string[], string])[] = [
-    ["--reporter=x", ["--reporter=x"], "--reporter=x"],
-    ["--reporter alone", ["--reporter"], "--reporter"],
-    ["--outputFile=x", ["--outputFile=x"], "--outputFile=x"],
-    ["--outputFile.json=x", ["--outputFile.json=x"], "--outputFile.json=x"],
-    ["--output-file=x", ["--output-file=x"], "--output-file=x"],
-    ["--output-file.json=x", ["--output-file.json=x"], "--output-file.json=x"],
-    ["--root=x", ["--root=x"], "--root=x"],
-    ["--root x", ["--root", "x"], "--root"],
-    ["-r x", ["-r", "x"], "-r"],
-    ["--config=x", ["--config=x"], "--config=x"],
-    ["-c x", ["-c", "x"], "-c"],
+describe("the rows that take no extra argument (row 15, ST-202)", () => {
+  const NONE = ["v3:test", "v3:db", "v3:lint"] as const;
+  const EXTRA: readonly (readonly string[])[] = [
+    ["-t", "x"], ["tools/"], ["--exclude", "packages/**"], ["--shard=1/2"], ["--changed"], ["--passWithNoTests"], ["--dangerouslyIgnoreUnhandledErrors"], ["--coverage.enabled=false"],
+    ["--reporter=x"], ["--outputFile.json=x"], ["--root", "x"], ["--config=x"], ["--help"], ["--rule", "complexity:off"], [""], ["--", "--", "x"],
   ];
+  const cases = NONE.flatMap((row) => EXTRA.map((extra): readonly [string, readonly string[]] => [row, extra]));
 
-  it.each(refused)("refuses %s with exit 2, runs nothing and creates no file", async (_name: string, extra: readonly string[], shown: string) => {
-    const { code, fake } = await runMain(["v3:test", ...extra], { script: exits(0) });
+  it.each(cases)("%s refuses %j with exit 2, runs nothing and creates no file", async (row: string, extra: readonly string[]) => {
+    const { code, fake } = await runMain([row, ...extra], { script: exits(0) });
     expect(code).toBe(2);
-    expect(fake.stdout()).toBe(`quiet: ${shown} cannot be changed for v3:test\n`);
+    expect(fake.stdout()).toBe(`quiet: ${extra[0] ?? "no argument"} cannot be changed for ${row}\n`);
     expect(fake.mutations()).toEqual([]);
+    expect(fake.ran).toEqual([]);
     expect(fake.files.size).toBe(0);
   });
 
-  it.each(refused)("refuses %s after a leading `--` and after arguments that pass", async (_name: string, extra: readonly string[], shown: string) => {
-    const { code, fake } = await runMain(["v3:test", "--", "-t", "x", ...extra], { script: exits(0) });
-    expect(code).toBe(2);
-    expect(fake.stdout()).toBe(`quiet: ${shown} cannot be changed for v3:test\n`);
-    expect(fake.mutations()).toEqual([]);
-  });
-
-  it.each([["--help"], ["--rule", "complexity:off"], ["--no-inline-config=false"], ["tools"], ["--", "--suppress-all"]])("refuses every extra argument of a row that takes none: %s", async (...extra: string[]) => {
-    const { code, fake } = await runMain(["v3:lint", ...extra], { script: exits(0) });
-    expect(code).toBe(2);
-    expect(fake.stdout()).toBe(`quiet: ${extra.find((a: string) => a !== "--") ?? ""} cannot be changed for v3:lint\n`);
-    expect(fake.mutations()).toEqual([]);
-    expect(fake.ran).toEqual([]);
-  });
-
-  it("runs a row that takes no extra argument when it is given none, with or without a lone `--`", async () => {
-    for (const extra of [[], ["--"]]) expect((await runMain(["v3:lint", ...extra], { script: exits(0) })).fake.ran).toHaveLength(1);
+  it.each(NONE)("control: %s starts its command when it is given no argument, with or without a lone `--`", async (row: string) => {
+    for (const extra of [[], ["--"]]) expect((await runMain([row, ...extra], { script: exits(0) })).fake.ran).toHaveLength(1);
   });
 
   it("refuses before the lock: a lock that exists does not change the message", async () => {
@@ -129,14 +108,7 @@ describe("the options that v3:test fixes (row 15)", () => {
     expect(fake.stdout()).not.toContain(REFUSED_LOCK);
   });
 
-  it.each([["--run"], ["--coverage"], ["-t", "x"], ["--reporterx"], ["--rootx"], ["-rx"], ["--config-file"]])("lets %s pass", async (...extra: string[]) => {
-    const { code, fake } = await runMain(["v3:test", ...extra], { script: exits(0) });
-    expect(code).not.toBe(2);
-    expect(fake.ran.length).toBe(1);
-    expect(fake.ran[0]?.args).toEqual([...V3_TEST_ARGS, ...extra]);
-  });
-
-  it.each(refused)("lets %s pass for a row with no fixed option", async (_name: string, extra: readonly string[]) => {
+  it.each(EXTRA.filter((extra: readonly string[]) => extra[0] !== "--"))("hands %s on for a row that takes extra arguments", async (...extra: string[]) => {
     const { code, fake } = await runMain(["v3:arch", ...extra], { script: exits(0) });
     expect(code).toBe(0);
     expect(fake.ran[0]?.args).toEqual(["tools/arch/src/cli.ts", "check", ...extra]);

@@ -77,7 +77,7 @@ describe("the forms of vitest, through the real command of the row (ST-202)", ()
   beforeAll(() => { base = mkdtempSync(path.join(tmpdir(), "quiet-results-")); });
   afterAll(() => { rmSync(base, { recursive: true, force: true }); });
 
-  /** A folder with one test file, in which `quiet` starts the vitest of this repository for the row (v3:test without coverage). */
+  /** A folder with one test file, in which `quiet` starts the vitest of this repository for the row. */
   const run = (name: string, text: string, row = "v3:test"): { code: number | null; out: string } => {
     const root = path.join(base, name.replaceAll(/\W/g, "-"));
     mkdirSync(root);
@@ -85,7 +85,7 @@ describe("the forms of vitest, through the real command of the row (ST-202)", ()
     writeFileSync(path.join(root, "vitest.v3.config.mts"), "export default { test: { include: ['*.test.ts'], coverage: { thresholds: {} } } };\n");
     writeFileSync(path.join(root, "a.test.ts"), text);
     const env = { ...process.env, CI: "", GITHUB_ACTIONS: "" };
-    const { status, stdout } = spawnSync(process.execPath, [cli, row, ...(row === "v3:test" ? ["--coverage.enabled=false"] : [])], { cwd: root, env, encoding: "utf8" });
+    const { status, stdout } = spawnSync(process.execPath, [cli, row], { cwd: root, env, encoding: "utf8" });
     return { code: status, out: stdout };
   };
 

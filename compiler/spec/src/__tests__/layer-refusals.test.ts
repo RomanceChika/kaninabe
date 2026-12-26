@@ -1,5 +1,7 @@
 import type { ACCESS_KINDS } from "@kaninabe/spec/access";
 import type { DATA_KINDS } from "@kaninabe/spec/data";
+import type { DOMAIN_KINDS } from "@kaninabe/spec/domain";
+import type { PRODUCT_KINDS } from "@kaninabe/spec/product";
 import type { Infer } from "@kaninabe/spec/syntax";
 import { describe, expect, it } from "vitest";
 import { answer, FRAMEWORK, FULL, LANDED, withValue, without, type Landed } from "./documents.ts";
@@ -39,16 +41,39 @@ const SETS: readonly (readonly [Landed, string, readonly string[], readonly stri
   ["query_spec", "returns", ["many"], ["one"]],
   ["query_spec", "paging", ["cursor"], ["none", "limit(50)", "all"]],
 ];
-/** The closed sets that say who, which rows and how much, word for word: the type check is red when a schema has a word more or a word less. */
+/** The closed sets word for word: the type check is red when a schema has a word more or a word less. */
+type Product = Infer<typeof PRODUCT_KINDS.product_roots.body>;
+type Action = Infer<typeof DOMAIN_KINDS.action_spec.body>;
 type Role = Infer<typeof ACCESS_KINDS.role_spec.body>["roles"][number];
+type Access = Infer<typeof ACCESS_KINDS.access_spec.body>;
+type Table = Infer<typeof DATA_KINDS.data_table.body>;
 type Query = Infer<typeof DATA_KINDS.query_spec.body>;
+type Whole<T extends string | undefined> = Readonly<Record<NonNullable<T>, true>>;
 const WHOLE = {
-  "roles.1.kind": { authenticated_default: true } satisfies Record<NonNullable<Role["kind"]>, true>,
-  "reads.0.scope": { all: true, none: true } satisfies Record<Infer<typeof ACCESS_KINDS.access_spec.body>["reads"][number]["scope"], true>,
-  scope_used: { all: true } satisfies Record<Query["scope_used"], true>,
-  returns: { many: true } satisfies Record<Query["returns"], true>,
-  paging: { cursor: true } satisfies Record<Query["paging"], true>,
+  "uses.0": {
+    actions: true, queries: true, data_tables: true, notifications: true, jobs: true, config: true, auth: true, guarantees: true, external: true, surface: true, screens: true, usecases: true,
+    ux_principles: true, design_tokens: true,
+  } satisfies Whole<Product["uses"][number]>,
+  "errors.inherits": { common: true } satisfies Whole<Action["errors"]["inherits"]>,
+  "roles.1.kind": { authenticated_default: true } satisfies Whole<Role["kind"]>,
+  "reads.0.scope": { all: true, none: true } satisfies Whole<Access["reads"][number]["scope"]>,
+  "functions.0.shape": { transition: true, list: true } satisfies Whole<NonNullable<Table["functions"]>[number]["shape"]>,
+  scope_used: { all: true } satisfies Whole<Query["scope_used"]>,
+  returns: { many: true } satisfies Whole<Query["returns"]>,
+  paging: { cursor: true } satisfies Whole<Query["paging"]>,
 };
+/** The words of `scope` of each document, in the same way. */
+const AREAS = {
+  product_roots: { common: true } satisfies Whole<Product["scope"]>,
+  entity_spec: { common: true } satisfies Whole<Infer<typeof DOMAIN_KINDS.entity_spec.body>["scope"]>,
+  state_spec: { common: true } satisfies Whole<Infer<typeof DOMAIN_KINDS.state_spec.body>["scope"]>,
+  role_spec: { common: true } satisfies Whole<Infer<typeof ACCESS_KINDS.role_spec.body>["scope"]>,
+  access_spec: { common: true } satisfies Whole<Access["scope"]>,
+  action_spec: { backend: true } satisfies Whole<Action["scope"]>,
+  data_table: { backend: true } satisfies Whole<Table["scope"]>,
+  query_spec: { backend: true } satisfies Whole<Query["scope"]>,
+};
+const FRAMEWORK_TABLES = { domain_events: true } satisfies Whole<Table["framework"]>;
 const casesOf = (which: 2 | 3): readonly Case[] => SETS.flatMap((row) => row[which].map((word): Case => [row[0], row[1], word]));
 
 describe("what a kind refuses", () => {
@@ -75,6 +100,9 @@ describe("what a kind refuses", () => {
     expect(answers(casesOf(2))).toEqual(allAccepted(casesOf(2)));
     expect(answer("data_table", FRAMEWORK)).toEqual([]);
     expect(Object.entries(WHOLE).map(([path, words]) => [path, Object.keys(words)])).toEqual(Object.keys(WHOLE).map((path) => [path, SETS.find((row) => row[1] === path)?.[2]]));
+    expect(SETS.filter(([, path]) => path === "scope").map(([kind, , words]) => [kind, words])).toEqual(Object.entries(AREAS).map(([kind, words]) => [kind, Object.keys(words)]));
+    expect(SETS.length).toBe(Object.keys(WHOLE).length + Object.keys(AREAS).length);
+    expect(Object.keys(FRAMEWORK_TABLES)).toEqual([FRAMEWORK["framework"]]);
   });
   const ITEMS: readonly (readonly [Landed, string])[] = [
     ["state_spec", "final.0"], ["state_spec", "events.0.from.0"], ["state_spec", "events.0.by.0"], ["action_spec", "input.0"], ["data_table", "indexes.0.on.0"], ["data_table", "indexes.0.where"],
@@ -136,11 +164,13 @@ describe("what falls to the strict side", () => {
     expect(answer("role_spec", { ...FULL.role_spec, roles: [{ id: "librarian", claim: "staff.is_librarian" }] })).toEqual([]);
     expect(answer("role_spec", { ...FULL.role_spec, roles: [{ id: "staff", kind: "authenticated_default" }] })).toEqual([]);
   });
-  it("SY-068 a table is of an entity or of the framework: neither, both and half of the second give `SYN6`", () => {
+  it("SY-068 a table is of an entity or of the framework: every other mixture of the three keys gives `SYN6`", () => {
     expect(answer("data_table", without(FULL.data_table, "entity"))).toEqual(["SYN6 "]);
     expect(answer("data_table", withValue(FRAMEWORK, "entity", "loan"))).toEqual(["SYN6 "]);
     expect(answer("data_table", without(FRAMEWORK, "framework"))).toEqual(["SYN6 framework"]);
     expect(answer("data_table", withValue(FULL.data_table, "framework", "domain_events"))).toEqual(["SYN6 internal"]);
+    expect(answer("data_table", without(FRAMEWORK, "internal"))).toEqual(["SYN6 ", "SYN6 internal"]);
+    expect([true, false].map((internal) => answer("data_table", withValue(FULL.data_table, "internal", internal)))).toEqual([["SYN6 ", "SYN6 framework"], ["SYN6 ", "SYN6 framework"]]);
   });
   it("SY-068 control: a table of an entity and a table of the framework are accepted", () => {
     expect(answer("data_table", FULL.data_table)).toEqual([]);

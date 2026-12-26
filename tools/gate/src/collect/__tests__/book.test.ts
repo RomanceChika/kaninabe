@@ -1,7 +1,7 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { baseFiles, fake } from "../../__tests__/support.ts";
+import { baseFiles, fake, headings } from "../../__tests__/support.ts";
 import { main } from "../../main.ts";
 import { LINE_BOTH, MARKER, RECORD, attempt, commitLink, recording, recordFile, recordPr, repos, scopeOf } from "./repo.ts";
 
@@ -67,13 +67,82 @@ describe("the sections of the book that a PR changes (brief S0-2b3b, 4.3)", () =
     expect(scopeOf(attempt(repo, b, h)).bookSections).toEqual([]);
   });
 
-  it("gives -1 when the book moved on the base branch after the fork and the PR changes it too", () => {
+  const AA = "## 0. A\naa\n\n";
+  const CC = "## 2. C\ncc\n";
+
+  /** The commits of a PR and of the base branch that part at a base commit: `ours` changes the book in the PR, `move` changes it on the base branch. */
+  const parted = (repo: ReturnType<typeof make>, ours: string, move: () => string): [string, string] => {
+    const fork = repo.commit({ "base.txt": "b\n", [BOOK]: BOOK0 });
+    const head = repo.commit({ [RECORD]: recordFile(), [BOOK]: ours });
+    repo.git("checkout", "-q", "-b", "dev", fork);
+    return [move(), head];
+  };
+
+  /** The sections that a PR which changes section 2 (unless `ours` says otherwise) reports after the book became `theirs` on the base branch. */
+  const sectionsAfter = (theirs: string | null, ours = `${PRE}${UNIT0}${UNIT1}${CC}`): unknown => {
     const repo = make();
-    const b0 = repo.commit({ "base.txt": "b\n", [BOOK]: BOOK0 });
-    const c1 = repo.commit({ [RECORD]: recordFile(), [BOOK]: `${PRE}${UNIT0}${UNIT1}## 2. C\ncc\n` });
-    repo.git("checkout", "-q", "-b", "dev", b0);
-    const d1 = repo.commit({ [BOOK]: `${PRE}## 0. A\naa\n\n${UNIT1}${UNIT2}` });
-    expect(scopeOf(attempt(repo, d1, c1)).bookSections).toEqual([-1]);
+    return scopeOf(attempt(repo, ...parted(repo, ours, () => repo.commit({ [BOOK]: theirs })))).bookSections;
+  };
+
+  it("gives the sections that the PR changed when the book moved on the base branch only inside other sections (brief ST-198)", () => {
+    expect(sectionsAfter(`${PRE}${AA}${UNIT1}${UNIT2}`)).toEqual([2]);
+    expect(sectionsAfter(`${PRE}${AA}${UNIT1.replace("x", "y")}${UNIT2}`)).toEqual([2]);
+    expect(sectionsAfter(`${PRE}${AA}${UNIT1}${UNIT2}`, `${PRE}${UNIT0}${UNIT1}## 2. Z\nc\n`)).toEqual([2]);
+  });
+
+  it("gives -1 when only some of the sections that the PR changed also moved on the base branch (brief ST-198)", () => {
+    const ours = `${PRE}${AA}${UNIT1}${CC}`;
+    expect(sectionsAfter(`${PRE}${UNIT0}${UNIT1.replace("x", "y")}${UNIT2}`, ours)).toEqual([0, 2]);
+    expect(sectionsAfter(`${PRE}${UNIT0}${UNIT1}## 2. C\nother\n`, ours)).toEqual([-1]);
+    expect(sectionsAfter(`${PRE}## 0. A\nother\n\n${UNIT1}${UNIT2}`, ours)).toEqual([-1]);
+  });
+
+  it("gives -1 for a book that the PR and the base branch both added after the fork (brief ST-198)", () => {
+    const repo = make();
+    const fork = repo.commit({ "base.txt": "b\n" });
+    const head = repo.commit({ [RECORD]: recordFile(), [BOOK]: BOOK0 });
+    repo.git("checkout", "-q", "-b", "dev", fork);
+    expect(scopeOf(attempt(repo, repo.commit({ [BOOK]: `${PRE}${AA}${UNIT1}${UNIT2}` }), head)).bookSections).toEqual([-1]);
+  });
+
+  it.each([
+    ["changed the section that the PR changed", `${PRE}${UNIT0}${UNIT1}## 2. C\nother\n`],
+    ["changed that section to the same text", `${PRE}${UNIT0}${UNIT1}${CC}`],
+    ["changed that section and another one", `${PRE}${AA}${UNIT1}## 2. C\nother\n`],
+    ["added a section", `${PRE}${UNIT0}${UNIT1}${UNIT2}## 9. D\nd\n`],
+    ["removed a section", `${PRE}${UNIT0}${UNIT2}`],
+    ["swapped two sections", `${PRE}${UNIT1}${UNIT0}${UNIT2}`],
+    ["renumbered a section", `${PRE}${UNIT0}${UNIT1.replace("## 1.", "## 5.")}${UNIT2}`],
+    ["changed the text of a heading and not its number", `${PRE}## 0. Z\na\n\n${UNIT1}${UNIT2}`],
+    ["changed the text before the first section", `Q\n\n${UNIT0}${UNIT1}${UNIT2}`],
+    ["deleted the book", null],
+    ["left a fence open in another section", `${PRE}## 0. A\na\n\`\`\`\n\`\`\`\n\`\`\`\n\n${UNIT1}${UNIT2}`],
+  ] as const)("gives -1 when the PR changes section 2 and the base branch %s (brief ST-198)", (_name, theirs) => {
+    expect(sectionsAfter(theirs)).toEqual([-1]);
+  });
+
+  it("gives -1 when the base branch turned the book into a link or changed its mode, also beside another section (brief ST-198)", () => {
+    const after = (move: (repo: ReturnType<typeof make>) => string): unknown => {
+      const repo = make();
+      return scopeOf(attempt(repo, ...parted(repo, `${PRE}${UNIT0}${UNIT1}${CC}`, () => move(repo)))).bookSections;
+    };
+    const executable = (files: Record<string, string>) => (repo: ReturnType<typeof make>): string => {
+      repo.commit(files);
+      chmodSync(path.join(repo.dir, BOOK), 0o755);
+      return repo.commit();
+    };
+    expect(after((repo) => {
+      repo.git("rm", "-q", BOOK);
+      return commitLink(repo, BOOK, "elsewhere.md");
+    })).toEqual([-1]);
+    expect(after(executable({}))).toEqual([-1]);
+    expect(after(executable({ [BOOK]: `${PRE}${AA}${UNIT1}${UNIT2}` }))).toEqual([-1]);
+  });
+
+  it("keeps -1 for a head book that cannot be read or that has another structure, when the base branch moved another section (brief ST-198)", () => {
+    const theirs = `${PRE}${AA}${UNIT1}${UNIT2}`;
+    expect(sectionsAfter(theirs, "```\nnever closed\n")).toEqual([-1]);
+    expect(sectionsAfter(theirs, `${PRE}${UNIT0}${UNIT1}## 9. D\nd\n\n${UNIT2}`)).toEqual([-1, 9]);
   });
 
   it("gives the empty list when the book moved on the base branch only (the book is not among the paths)", () => {
@@ -130,6 +199,23 @@ describe("the sections of the book that a PR changes (brief S0-2b3b, 4.3)", () =
   it("is answered with a finding by `gate pr-scope` for -1 (a module PR)", () => {
     const lines = prScopeLines((repo) => repo.commit({ [BOOK]: `Q\n\n${UNIT0}${UNIT1}${UNIT2}` }));
     expect(lines.some((l) => l.startsWith(`book-section ${BOOK}#-1:`))).toBe(true);
+  });
+
+  it("is silent in `gate pr-scope` for a module PR whose own section changed while the base branch moved another one, and red when both changed it (brief ST-198)", () => {
+    const own = headings.get(6);
+    const book = (zero: string, six: string): string => `${PRE}## 0. A\n${zero}\n\n## 6. ${own}\n${six}\n`;
+    const answered = (theirs: string): string[] => {
+      const repo = make();
+      const fork = repo.commit({ "base.txt": "b\n", [BOOK]: book("a", "s") });
+      const head = repo.commit({ [RECORD]: recordFile({ kind: "module", place: "expr" }), [BOOK]: book("a", "ours") });
+      repo.git("checkout", "-q", "-b", "dev", fork);
+      const base = repo.commit({ [BOOK]: theirs });
+      const f = fake({ ...baseFiles(), "scope.json": JSON.stringify(scopeOf(attempt(repo, base, head))) });
+      main(["pr-scope", "scope.json"], f.io);
+      return f.out.filter((l) => l.startsWith("book-section "));
+    };
+    expect(answered(book("aa", "s"))).toEqual([]);
+    expect(answered(book("a", "theirs"))).toEqual([expect.stringMatching(`^book-section ${BOOK}#-1:`)]);
   });
 
   it("is answered with `no section is declared` by `gate pr-scope` for the empty list (a module PR)", () => {

@@ -131,6 +131,8 @@ describe("XP-003 what is refused, and where", () => {
     ["a == 'x", NO_PART, 5, 1],
     ["本 == 1", NO_PART, 0, 1],
     ["a\u00A0== 1", NO_PART, 1, 1],
+    ["a\u3000== 1", NO_PART, 1, 1],
+    ["\uFF41 == 1", NO_PART, 0, 1],
     ["a\f== 1", NO_PART, 1, 1],
     ["a\v== 1", NO_PART, 1, 1],
     ["1 == a ~", NO_PART, 7, 1],

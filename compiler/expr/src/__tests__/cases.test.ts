@@ -79,7 +79,7 @@ describe("XP-019 the cases", () => {
 
   it("XP-019 the named rows that no back end above gets wrong are there too", () => {
     const ids = new Set(SEMANTIC_CASES.map(({ id }) => id));
-    const named = ["text.empty_is_a_value", "text.like_a_date_time", "decimal.over_an_integer", "integer.zero", "datetime.last_of_a_second", "datetime.leap_day", "datetime.first_year"];
+    const named = ["text.empty_is_a_value", "text.like_a_date_time", "decimal.over_an_integer", "integer.zero", "integer.decimal_literal", "integer.in_mixed.first", "integer.in_mixed.other", "integer.in_with_a_decimal", "decimal.in_mixed.last", "or.around_and", "and.around_or", "not.around_or", "datetime.last_of_a_second", "datetime.leap_day", "datetime.first_year"];
     expect(named.filter((id) => !ids.has(id))).toStrictEqual([]);
   });
 

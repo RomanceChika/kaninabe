@@ -18,7 +18,10 @@ describe("XP-014 the meaning of an expression", () => {
     const late = typed("pages > 1");
     expect([{ pages: 2 }, { pages: 1 }, { pages: null }, {}].map((values: Readonly<Record<string, Value>>) => holds(late, (key) => values[key]))).toStrictEqual([true, false, false, false]);
     expect(holds(typed("not (pages > 1)"), () => null)).toBe(false);
-    for (const source of ["pages > 1", "not (pages > 1)"]) expect(() => holds(typed(source), () => { throw new Error("no read"); })).toThrow("no read");
+    const unread = [["not (pages > 1)", "pages"], ["pages > loan.pages", "loan.pages"], ["pages not in [1]", "pages"], ["not (readers contains actor.id)", "readers"], ["not (readers contains actor.id)", "actor.id"], ["shelf is null", "shelf"], ["pages > 1 and shelf == actor.id", "shelf"], ["pages > 1 or shelf == actor.id", "shelf"]] as const;
+    for (const [source, key] of unread) expect(() => holds(typed(source, "formal"), (asked) => { if (asked === key) throw new Error("no read"); return null; })).toThrow("no read");
+    let reads = 0;
+    expect([evaluate(typed("pages not in [2, 1]"), () => (reads += 1)), reads]).toStrictEqual(["false", 1]);
   });
 
   it("XP-014 a list that was made empty by hand decides nothing, also under a `not`", () => {
@@ -129,14 +132,7 @@ describe("XP-017 guard data", () => {
   });
 
   it("XP-017 an expression of a position that never runs, and a null test, have none", () => {
-    const at = (position: "query_filter" | "index_where" | "formal"): string => {
-      try {
-        return JSON.stringify(toGuardData(typed("pages == 1", position)));
-      } catch (error) {
-        return String(error);
-      }
-    };
-    expect([at("query_filter"), at("index_where"), at("formal")]).toStrictEqual(["query_filter", "index_where", "formal"].map((name) => `Error: toGuardData: an expression at \`${name}\` is never evaluated at run time`));
+    for (const position of ["query_filter", "index_where", "formal"] as const) expect(() => toGuardData(typed("pages == 1", position))).toThrow(new Error(`toGuardData: an expression at \`${position}\` is never evaluated at run time`));
     expect(() => toGuardData({ ...typed("shelf is null", "formal"), position: "guard" })).toThrow("a null test has no run-time form");
   });
 

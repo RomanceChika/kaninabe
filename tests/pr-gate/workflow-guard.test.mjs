@@ -1058,6 +1058,23 @@ const ALLOWED_STEPS = {
     [L('kept=$(sysctl -n net.ipv4.ip_local_reserved_ports)', 'sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${kept:+$kept,}54320-54329"'), null, null, null],
     ["npm ci", null, null, null],
     ["npm --prefix legacy/spec-tools ci", null, null, null],
+    [L(
+      'for run in "17 postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57" "16 postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084"; do',
+      '  image=',
+      '  for from in public.ecr.aws/docker/library docker.io/library mirror.gcr.io/library; do',
+      '    if docker pull -q "$from/${run#* }"; then image="$from/${run#* }"; break; fi',
+      '  done',
+      '  if [ -z "$image" ]; then echo "no registry handed out ${run#* }"; exit 1; fi',
+      '  docker run -d --pull never --name v3-db -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:15432:5432 "$image"',
+      '  for try in $(seq 60); do',
+      '    if docker exec v3-db pg_isready -q -h 127.0.0.1; then break; fi',
+      '    if [ "$try" = 60 ]; then echo "PostgreSQL ${run%% *} did not answer in 60 tries"; exit 1; fi',
+      '    sleep 1',
+      '  done',
+      '  V3_DB_URL=postgres://postgres@127.0.0.1:15432/postgres V3_DB_MAJOR="${run%% *}" npm run v3:db',
+      '  docker rm -f v3-db',
+      'done',
+    ), null, null, null],
     ["curl -sSfL -o sb.tgz https://github.com/supabase/cli/releases/download/v2.111.0/supabase_linux_amd64.tar.gz\necho \"31ee8a152e9c8c8eddae072c6bc7c9119748a96c8cdaf21a6d31c9ce7e62cc18  sb.tgz\" | sha256sum -c -\nmkdir -p \"$RUNNER_TEMP/sbbin\"\ntar -xzf sb.tgz -C \"$RUNNER_TEMP/sbbin\" supabase supabase-go\necho \"$RUNNER_TEMP/sbbin\" >> \"$GITHUB_PATH\"", null, null, null],
     ["supabase --version", null, null, null],
     ["supabase start", null, null, null],
@@ -1414,6 +1431,82 @@ describe('ci.yml: `db` reserves the ports of the local Supabase before an outgoi
   });
 });
 
+describe('ci.yml: `db` runs the database tests of the v3 tree on PostgreSQL 17 and then 16', () => {
+  /** Runs the step of `db` that calls `v3:db` in bash, with a `docker`, an `npm` and a `sleep` of its own that write each call down: `red` is the major whose `v3:db` fails, `refused` is how many of the registries refuse the image (`docker run` starts any image, as if each were on the machine already), `missing` the major that all of them refuse, `ready` is the number of the question at which the server answers (0: never). */
+  function runV3Db({ red = '', refused = 0, missing = 'none', ready = 1 } = {}) {
+    const steps = parseCi(real('ci.yml')).jobs.db.steps.filter((st) => st.run?.includes('v3:db'));
+    assert.equal(steps.length, 1, 'db does not have one step that runs v3:db');
+    const tmp = mkdtempSync(path.join(ROOT, 'v'));
+    const calls = path.join(tmp, 'calls');
+    writeFileSync(calls, '');
+    const stub = (name, body) => writeFileSync(path.join(tmp, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    stub('docker', 'echo "docker $*" >> "$CALLS"\ncase $1 in\n  pull) echo x >> "$CALLS.pulls"; case $3 in *"postgres:$MISSING."*) exit 1;; esac; [ "$(wc -l < "$CALLS.pulls")" -gt "$REFUSED" ] ;;\n  run) rm -f "$CALLS.asked" "$CALLS.pulls";;\n  exec) echo x >> "$CALLS.asked"; [ "$(wc -l < "$CALLS.asked")" = "$READY" ];;\nesac');
+    stub('npm', 'echo "npm $* on $V3_DB_URL as $V3_DB_MAJOR" >> "$CALLS"\n[ "$V3_DB_MAJOR" != "$RED" ]');
+    stub('sleep', 'echo "sleep $*" >> "$CALLS"');
+    const { status } = runJob({ steps }, {}, { PATH: `${tmp}:${process.env.PATH}`, CALLS: calls, RED: red, REFUSED: String(refused), MISSING: missing, READY: String(ready) }, tmp, tmp);
+    return { status, calls: readFileSync(calls, 'utf8').trim().split('\n') };
+  }
+  const tests = (calls) => calls.filter((c) => c.startsWith('npm '));
+
+  it('gives each major a server of its own, open to the loopback alone, from an image of that major pinned by digest, and removes it before the next', () => {
+    const { status, calls } = runV3Db();
+    assert.equal(status, 0);
+    assert.equal(calls.length, 10);
+    for (const [major, [pull, run, ask, test, remove]] of [['17', calls.slice(0, 5)], ['16', calls.slice(5)]]) {
+      const [, host, port, image] = /^docker run -d --pull never --name v3-db -e POSTGRES_HOST_AUTH_METHOD=trust -p ([\d.]+):(\d+):5432 (\S+)$/.exec(run) ?? [];
+      assert.equal(pull, `docker pull -q ${image}`);
+      assert.equal(host, '127.0.0.1');
+      assert.ok(Number(port) < 32768, `the port ${port} is one that Linux hands out to outgoing connections`);
+      assert.match(image, new RegExp(`^public\\.ecr\\.aws/docker/library/postgres:${major}\\.\\d+@sha256:[0-9a-f]{64}$`));
+      assert.equal(ask, 'docker exec v3-db pg_isready -q -h 127.0.0.1');
+      assert.equal(test, `npm run v3:db on postgres://postgres@127.0.0.1:${port}/postgres as ${major}`);
+      assert.equal(remove, 'docker rm -f v3-db');
+    }
+  });
+
+  it('fails when the tests fail on 17, without a run on 16, and when they fail on 16 alone', () => {
+    const first = runV3Db({ red: '17' });
+    assert.notEqual(first.status, 0);
+    assert.equal(tests(first.calls).length, 1);
+    const second = runV3Db({ red: '16' });
+    assert.notEqual(second.status, 0);
+    assert.equal(tests(second.calls).length, 2);
+  });
+
+  it('asks the next registry when one refuses the image, for the same digest, and runs the image that came', () => {
+    for (const [refused, registry] of [[1, 'docker.io/library'], [2, 'mirror.gcr.io/library']]) {
+      const { status, calls } = runV3Db({ refused });
+      assert.equal(status, 0);
+      const pulls = calls.filter((c) => c.startsWith('docker pull '));
+      assert.equal(pulls.length, 2 * (refused + 1));
+      assert.equal(new Set(pulls.map((c) => c.slice(c.indexOf('/postgres:')))).size, 2);
+      for (const run of calls.filter((c) => c.startsWith('docker run '))) assert.ok(run.split(' ').at(-1).startsWith(`${registry}/postgres:`), run);
+    }
+  });
+
+  it('fails when all three registries refuse the image, with no server started, also when the image is on the machine already', () => {
+    const r = runV3Db({ refused: 3 });
+    assert.notEqual(r.status, 0);
+    assert.deepEqual(r.calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['docker pull', 'docker pull', 'docker pull']);
+  });
+
+  it('fails when all three refuse the image of 16 alone, after the tests on 17', () => {
+    const r = runV3Db({ missing: '16' });
+    assert.notEqual(r.status, 0);
+    assert.equal(r.calls.filter((c) => c.startsWith('docker run ')).length, 1);
+    assert.deepEqual(tests(r.calls).map((c) => c.slice(-2)), ['17']);
+  });
+
+  it('asks 60 times at most, a second apart, and fails with no test run when the server never answers', () => {
+    const count = (r, word) => r.calls.filter((c) => c.startsWith(word)).length;
+    const last = runV3Db({ ready: 60 });
+    assert.deepEqual([last.status, count(last, 'docker exec'), count(last, 'sleep 1'), tests(last.calls).length], [0, 120, 118, 2]);
+    const never = runV3Db({ ready: 0 });
+    assert.notEqual(never.status, 0);
+    assert.deepEqual([count(never, 'docker exec'), count(never, 'sleep 1'), tests(never.calls)], [60, 59, []]);
+  });
+});
+
 describe('ci.yml: the stages are in parallel, a night and a version without a tag run the full stage, and a failed stage is never read as a pass', () => {
   it('the real ci.yml has no finding (events, the split of the former checks job, the conditions, and the behaviour of the three deciding steps run in bash)', () => {
     assert.deepEqual(ciFindings(real('ci.yml')), []);
@@ -1428,6 +1521,8 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the heavy set of the legacy tests is dropped': (t) => t.replace('      - run: ./node_modules/.bin/vitest run --config vitest.heavy.config.ts\n        working-directory: legacy/spec-tools\n', ''),
     'the strict verify is dropped': (t) => t.replace('      - run: npm run verify -- --fail-on-unclassified\n', ''),
     'the unit tests are dropped': (t) => t.replace('      - run: npm run test:unit\n', ''),
+    'the database tests of the v3 tree are dropped': (t) => t.replace(/      - name: Run the database tests of the v3 tree[^\n]*\n        run: \|\n(?: {10}[^\n]*\n)+/, ''),
+    'the database tests of the v3 tree are allowed to fail': (t) => t.replace(/(      - name: Run the database tests of the v3 tree[^\n]*\n)/, '$1        continue-on-error: true\n'),
     'the integration tests of the database job are dropped': (t) => t.replace('      - run: npm --prefix legacy/spec-tools run test:integration\n', ''),
     'the sample run of the database job is dropped': (t) => t.replace('      - run: npm run samples:db -- --no-restore\n', ''),
     'a job is split but the job `checks` does not gather it': (t) => t.replace('needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test, spec-tools-heavy]', 'needs: [plan, framework, spec-tools-static, bin, unit, spec-tools-test]'),

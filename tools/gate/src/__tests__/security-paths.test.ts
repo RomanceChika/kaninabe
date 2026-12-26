@@ -164,8 +164,20 @@ const ROWS = [
   ["access", "compiler/spec/src/access/**", "compiler/spec/src/access/index.ts"],
   ["access", "compiler/lower/src/access/**", "compiler/lower/src/access/index.ts"],
   ["access", "compiler/rules/src/access/**", "compiler/rules/src/access/index.ts"],
+  ["access", "compiler/base/src/findings/**", "compiler/base/src/findings/index.ts"],
+  ["access", "compiler/expr/src/**", "compiler/expr/src/index.ts"],
+  ["access", "compiler/spec/src/syntax/**", "compiler/spec/src/syntax/index.ts"],
+  ["access", "compiler/spec/src/domain/**", "compiler/spec/src/domain/index.ts"],
+  ["access", "compiler/spec/src/model/**", "compiler/spec/src/model/index.ts"],
+  ["access", "compiler/lower/src/schema/**", "compiler/lower/src/schema/index.ts"],
+  ["access", "compiler/lower/src/operation/**", "compiler/lower/src/operation/index.ts"],
+  ["access", "compiler/lower/src/locks/**", "compiler/lower/src/locks/index.ts"],
+  ["access", "compiler/plan/src/**", "compiler/plan/src/index.ts"],
+  ["access", "packages/contract/src/plan/**", "packages/contract/src/plan/index.ts"],
   ["identity", "packages/runtime/src/actor/**", "packages/runtime/src/actor/wire/index.ts"],
   ["identity", "packages/runtime/src/permission/**", "packages/runtime/src/permission/index.ts"],
+  ["access", "packages/runtime/src/engine/**", "packages/runtime/src/engine/index.ts"],
+  ["access", "packages/runtime/src/executor/**", "packages/runtime/src/executor/index.ts"],
   ["identity", "packages/adapters/postgrest/src/**", "packages/adapters/postgrest/src/index.ts"],
   ["identity", "packages/adapters/supabase-session/src/**", "packages/adapters/supabase-session/src/index.ts"],
   ["identity", "framework/runtime/src/operation/actor/**", "framework/runtime/src/operation/actor/wire-identity.ts"],
@@ -238,6 +250,22 @@ describe("the real table of security paths (ST-159)", () => {
 
   it("stays narrow: other paths beside the listed ones are not listed", () => {
     expect([...listed("docs/notes.md", "docs/rules/process/common/development-flow.md", "records/ST-1.json", "compiler/emit/src/docs/index.ts", "compiler/lower/src/screens/index.ts", "compiler/spec/src/ui/index.ts", "packages/runtime/src/url/index.ts", "packages/adapters/log-axiom/src/index.ts", "arch/v3/interfaces.md", "tools/book/src/cli.ts", "legacy/spec-tools/lib/screen/run.ts", "package.json").keys()]).toEqual([]);
+  });
+
+  it.each([
+    "compiler/base/src/artifact/index.ts",
+    "compiler/spec/src/product/index.ts",
+    "compiler/spec/src/data/index.ts",
+    "compiler/lower/src/query/index.ts",
+    "compiler/lower/src/catalog/index.ts",
+    "packages/contract/src/test-data/index.ts",
+    "packages/runtime/src/refusal/index.ts",
+    "packages/runtime/src/ports/index.ts",
+    "packages/runtime/src/result/index.ts",
+    "packages/testkit/src/index.ts",
+    "conformance/src/index.ts",
+  ])("does not list %s, which decides nothing, emits no SQL and holds no premise of a decision (ST-201)", (path) => {
+    expect(listed(path).size).toBe(0);
   });
 
   it("is on the list of configuration that a reviewer reads as code", () => {

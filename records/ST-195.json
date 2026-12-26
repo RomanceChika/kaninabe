@@ -1,0 +1,39 @@
+{
+ "record": 1,
+ "id": "ST-195",
+ "kind": "stopper",
+ "cast": "default",
+ "unit": "ST-195",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "6286ed3ef18be8b2e1a4ef0b96da633fabbc8c50c54562de3b2f9a7050742d9c",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/407#issuecomment-8082004278"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "336523ddd172581fd47b43b061632e864d590b196719183a0a9ef05d1dd66f78",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/407#issuecomment-8082530676"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "d41bc21abf4c13af33f874eaa4b11d5e4f9a55acb75066ebf952ead7c366bf86"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "d41bc21abf4c13af33f874eaa4b11d5e4f9a55acb75066ebf952ead7c366bf86",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/407#issuecomment-8083073105"
+  }
+ ]
+}

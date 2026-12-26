@@ -24,6 +24,7 @@ decisions: [ADR-0026]
 - 新しい module 名・unit 名と、手で書く実装と test の file の語幹は、英小文字で始め、英小文字と数字の語を `-` でつなぐ。入口と表のように名前が決まっている file は、その名前を使う。 [出典: NEW DECISION] [未検査: known-gaps]
 - unit を足すときは、親の `units` と `unitImports` の親の下に同じ名を載せる。兄弟を読まない行も空の配列で持つ。`spec`・`rules`・`lower` の unit は、さらに `unitLayer` に層を 1 つ、または `joinUnits` に層を 2 つ以上、載せる(どちらにも無いと `module-tree-check.py` が赤になる)。層を持つ `spec` と `rules` の unit 名には層の名を使う。 [出典: DECIDED (v3 design, R90)、DECIDED (v3 design, R92)、`module-tree.json`、`arch/v3/module-tree-check.py`] [検査: arch/v3/module-tree-check.py]
 - 依存は [ARCH-0003](../../../architecture/system/common/ARCH-0003-kaninabe-repository-structure.md) の「依存方向」で決め、`imports` に module 名を書く。unit ごとの禁止と library unit の許しも同じ表で絞る。 [出典: `interfaces.md` K4・K4b] [検査: import-not-in-table] [検査: unit-ban] [検査: library-unit-import]
+- module の test でない code は、動かす code を import だけで受ける。この規則は `v3:lint` の `arch/import-only` が見る。自分で作らない名前と Node の module は、`tools/lint/src/import-only.table.ts` の 2 つの一覧に在るものだけを使う。足すのは、どの module が使ってもよいものだけで、それが要る変更の中で足す。1 つの module だけが要るものは、module ごとの許しを表に持たせてから使う。 [出典: `tools/lint/SPEC.md` の LC-090〜LC-094、NEW DECISION] [検査: tools/arch/src/lint/__tests__/import-only-rule.test.ts]
 
 ### file の分け方
 

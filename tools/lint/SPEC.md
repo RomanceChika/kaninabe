@@ -1,6 +1,6 @@
 # lint
 
-The local ESLint rules of the v3 tree that ESLint and its plugins do not already give. Cleanliness: file name, file class, history comment, doc path. SQL: a value in a statement, a statement outside its file, a claim to be SQL, dynamic SQL.
+The local ESLint rules of the v3 tree that ESLint and its plugins do not already give. Cleanliness: file name, file class, history comment, doc path. SQL: a value in a statement, a statement outside its file, a claim to be SQL, dynamic SQL. Loading: a module gets code only by an import.
 
 ## Source of the rules
 
@@ -11,11 +11,11 @@ The local ESLint rules of the v3 tree that ESLint and its plugins do not already
 
 ## Package
 
-- The entry is `src/index.ts`. Its default export is `{ rules }` with exactly eight rules: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`, `value-in-sql`, `sql-outside`, `made-sql`, `dynamic-sql`.
+- The entry is `src/index.ts`. Its default export is `{ rules }` with exactly nine rules: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`, `value-in-sql`, `sql-outside`, `made-sql`, `dynamic-sql`, `import-only`.
 - The plugin is used under the name `arch`, so a rule is `arch/file-name`, `arch/value-in-sql` and so on.
-- `v3:lint` runs the four cleanliness rules on `tools/`, `compiler/`, `packages/` and `conformance/`, with their tests, by their rows in the limits table (`tools/lint-limits.table.ts`), on every file whose extension is `ts`, `mts` or `mjs` in any letter case. It runs the four SQL rules on `compiler/`, `packages/` and `conformance/`, without their tests, on the same extensions (`tools/arch/src/lint/config.ts`).
+- `v3:lint` runs the four cleanliness rules on `tools/`, `compiler/`, `packages/` and `conformance/`, with their tests, by their rows in the limits table (`tools/lint-limits.table.ts`), on every file whose extension is `ts`, `mts` or `mjs` in any letter case. It runs the four SQL rules and `import-only` on `compiler/`, `packages/` and `conformance/`, without their tests, on the same extensions (`tools/arch/src/lint/config.ts`).
 - The `tree` of `doc-path-exists` is the list of tracked files that `arch check` reads (`tools/arch/src/node-io.ts`), so a comment that names a new file is an error until git tracks the file.
-- No SQL rule takes an option: the configuration cannot loosen one.
+- No SQL rule takes an option, and neither does `import-only`: the configuration cannot loosen one.
 - The boolean parameter is not a rule of this package: it is the row `boolean-parameter` of the limits table and is already in force.
 
 ## Promises
@@ -75,9 +75,20 @@ The local ESLint rules of the v3 tree that ESLint and its plugins do not already
 - LC-081: silent are `execute function`, `execute on`, `execute to`, and the name of the right: `'execute'` in its own quotes inside a text, and the string `"execute"` alone.
 - LC-082: the one sweep is silent: in `statement.ts`, once in the file, `execute pg_catalog.format('…', pg_catalog.current_database());`, where the format holds no `%` but `%I` and `%L` and no gap of the template. A second one, `%s`, another file, or text put on after the call is an error.
 
+### arch/import-only (LC-090..LC-094)
+
+The code that a module runs is what the module table, `arch check` and a reader see in its imports. So a file names what it uses from outside itself in an import, and the rest comes from two closed lists in `src/import-only.table.ts`. The lists hold for every module, so a row is added, with the change that needs it, only for what any module may use. What one module alone needs waits for a permission of that module in the table.
+
+- LC-090: a name that the file does not make itself is an error, unless it has a row in `names`: the values of the language but for a few that the tests list, and the few of the host that a module needs. What gives code to run from a text or from a name (`eval`, `Function`) and what holds other things to reach (`globalThis`, `process`) have no row. A file makes a name with an import, a parameter, a variable, a function, a class or an enum. A `declare`, a type, an import of a type, a function without a body and a namespace make none, so a name that has only these is judged like one without a declaration.
+- LC-091: `import.meta` is an error, whatever is read from it.
+- LC-092: reading the member `constructor` is an error, with a dot and in a pattern. The text `constructor` is an error too. Silent are the text as an element of the list in `new Set([…])`, and the key that an object or a class declares without brackets.
+- LC-093: an import, a re-export or an `import(…)` of a part of Node is an error, unless it has a row in `builtins`, and it takes only names of that row: all of the part at once (its default, `*`, `import(…)`) is an error. A part is written with `node:`; the name without it is an error for each part.
+- LC-094: a type is not judged, because it is gone when the code runs: `typeof process` in a type, a key of an interface, `import type`, `export type`. An `import { type A }` is judged by its part of Node, because the import itself stays, but the name of the type is not looked up in the row.
+- The rule reads the text of one file: no types, and no other file.
+
 ## Package promise
 
-- LC-040: the default export of `src/index.ts` is `{ rules }` and `rules` has exactly eight names: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`, `value-in-sql`, `sql-outside`, `made-sql`, `dynamic-sql`.
+- LC-040: the default export of `src/index.ts` is `{ rules }` and `rules` has exactly nine names: `file-name`, `file-class`, `no-history-comment`, `doc-path-exists`, `value-in-sql`, `sql-outside`, `made-sql`, `dynamic-sql`, `import-only`.
 
 ## Not promised (no user yet)
 
@@ -89,6 +100,7 @@ The local ESLint rules of the v3 tree that ESLint and its plugins do not already
 - SQL in a file of `compiler/` outside `compiler/emit/src/sql/`: LC-055 judges what is put into it, and nothing says that it may not stand there.
 
 - The words `review` and `round` are not markers (ruled 2026-12-24): they are words of the subject of this repository, not signs of history. This leaves the plan's word list on purpose.
+- Which outside packages a module may import, and the form of the name in an import: `import-only` judges the parts of Node only.
 - The Japanese forms of the history markers; the markers in other languages.
 - A token that is not under one of the six prefixes (`README.md`, `SPEC.md`); a token with a glob.
 - Whether the name that a call uses is a combinator: `Date.now()` is a call of a member of a name and is not judged further.

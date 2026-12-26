@@ -34,6 +34,12 @@ describe("the rows that read results (ST-202)", () => {
     expect(lines.at(-1)).toBe(`log .build/logs/${row.replace(":", "-")}.log`);
   });
 
+  it.each(READ)("%s exits 1 for the same results under CI, where the output is passed through as well", async (row: string, side: string) => {
+    const { code, fake } = await runMain([row], { script: ended(side, oneNotRun), env: { CI: "true" } });
+    expect(code).toBe(1);
+    expect(fake.stdout()).toContain(`${row}: failed (exit 0, but not every test ran and passed)`);
+  });
+
   it.each(READ)("control: %s exits 0 with one line for the same report when that test passed", async (row: string, side: string) => {
     const { code, fake } = await runMain([row], { script: ended(side, green) });
     expect([code, fake.lines().length]).toEqual([0, 1]);

@@ -213,6 +213,17 @@
         "process": 1
       },
       "commit": "3ee97a29c54ea2ffa1e56d6b55a50c0ebfae1cd6"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "51b54359de57f9ae26b8ec77e0589be9c4a3cd15",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/review.md",
+        "docs/rules/process/common/standards/push-and-merge.md"
+      ]
     }
   ]
 }

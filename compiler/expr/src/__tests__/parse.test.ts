@@ -133,6 +133,9 @@ describe("XP-003 what is refused, and where", () => {
     ["a\u00A0== 1", NO_PART, 1, 1],
     ["a\f== 1", NO_PART, 1, 1],
     ["a\v== 1", NO_PART, 1, 1],
+    ["1 == a ~", NO_PART, 7, 1],
+    ["not a == 01 ~", NO_PART, 9, 1],
+    ["1 == a or b == 2 and c == 3", "expected a path", 0, 1],
   ])("XP-003 `%s`", (source, message, offset, length) => expect(refusalOf(source)).toStrictEqual([message, offset, length]));
 
   it("XP-003 the two words side by side, and a `not` without a bracket, are refused", () => {

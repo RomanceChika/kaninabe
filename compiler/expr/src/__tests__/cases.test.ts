@@ -77,6 +77,12 @@ describe("XP-019 the cases", () => {
     expect(wrong.map(({ id }) => id).toSorted()).toStrictEqual(missed.toSorted());
   });
 
+  it("XP-019 the named rows that no back end above gets wrong are there too", () => {
+    const ids = new Set(SEMANTIC_CASES.map(({ id }) => id));
+    const named = ["text.empty_is_a_value", "text.like_a_date_time", "decimal.over_an_integer", "integer.zero", "datetime.last_of_a_second", "datetime.leap_day", "datetime.first_year"];
+    expect(named.filter((id) => !ids.has(id))).toStrictEqual([]);
+  });
+
   it("XP-019 finds a set that is asked with `= any`", () => {
     const wrong = SEMANTIC_CASES.filter(({ id }) => /^contains\./u.test(id)).filter(({ valuation: { "x.set": set, "y.v": ref }, expected }) => {
       const said = Array.isArray(set) && (set.length === 0 || typeof ref === "string") ? String(set.some((one) => one === ref)) : "unknown";
@@ -106,6 +112,19 @@ describe("XP-020 the kit", () => {
       return "true";
     };
     expect(await runCaseKit(always(slow), some)).toStrictEqual({ ran: 3, failed: [{ id: "not.true", got: "true", expected: "false" }, { id: "not.unknown", got: "true", expected: "unknown" }] });
+  });
+
+  it("XP-020 one case is asked at a time", async () => {
+    let open = 0;
+    const asked: number[] = [];
+    await runCaseKit(always(async ({ expected }) => {
+      open += 1;
+      asked.push(open);
+      await Promise.resolve();
+      open -= 1;
+      return expected;
+    }), some);
+    expect(asked).toStrictEqual([1, 1, 1]);
   });
 
   it("XP-020 `unknown` in the place of another answer is wrong too", async () => {

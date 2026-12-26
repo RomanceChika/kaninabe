@@ -20,6 +20,71 @@ const seed = [
   "__tests__/install.test.ts", "__tests__/types.type-control.ts",
 ].map((f) => `labs/seed/${f}`);
 
+/** Every file that the prototype of skeleton 1 (version 80ab378) holds under `labs/`: the whole shape of order 21, and of the later orders that stay in `labs/` until they move. */
+const prototype = [
+  "labs/seed/__tests__/actor.test.ts",
+  "labs/seed/__tests__/actor.type-control.ts",
+  "labs/seed/__tests__/ambiguity.test.ts",
+  "labs/seed/__tests__/beyond-role-list.test.ts",
+  "labs/seed/__tests__/beyond-role.test.ts",
+  "labs/seed/__tests__/closed-spec.test.ts",
+  "labs/seed/__tests__/closed-world.test.ts",
+  "labs/seed/__tests__/closing.test.ts",
+  "labs/seed/__tests__/every-function.test.ts",
+  "labs/seed/__tests__/existing.test.ts",
+  "labs/seed/__tests__/grants.test.ts",
+  "labs/seed/__tests__/hidden.test.ts",
+  "labs/seed/__tests__/injection.test.ts",
+  "labs/seed/__tests__/install.test.ts",
+  "labs/seed/__tests__/migrations.test.ts",
+  "labs/seed/__tests__/open-loans.test.ts",
+  "labs/seed/__tests__/print.test.ts",
+  "labs/seed/__tests__/read.test.ts",
+  "labs/seed/__tests__/refused.test.ts",
+  "labs/seed/__tests__/return-item.test.ts",
+  "labs/seed/__tests__/rights.test.ts",
+  "labs/seed/__tests__/roles.test.ts",
+  "labs/seed/__tests__/runtime-edges.test.ts",
+  "labs/seed/__tests__/semantic.test.ts",
+  "labs/seed/__tests__/sql-rules.test.ts",
+  "labs/seed/__tests__/sql.type-control.ts",
+  "labs/seed/__tests__/two-librarians.test.ts",
+  "labs/seed/__tests__/types.type-control.ts",
+  "labs/seed/adapters.ts",
+  "labs/seed/barrier.ts",
+  "labs/seed/cases.ts",
+  "labs/seed/compile.ts",
+  "labs/seed/database.ts",
+  "labs/seed/desks.ts",
+  "labs/seed/harness.ts",
+  "labs/seed/judges.ts",
+  "labs/seed/list.ts",
+  "labs/seed/operation-text.ts",
+  "labs/seed/package.json",
+  "labs/seed/print.ts",
+  "labs/seed/profile.ts",
+  "labs/seed/read-seed.ts",
+  "labs/seed/rights.ts",
+  "labs/seed/shapes.ts",
+  "labs/seed/sql-lint.ts",
+  "labs/seed/staffed/docs/specs/backend/actions/loan/return_item.md",
+  "labs/seed/staffed/docs/specs/backend/data/tables/domain_events.md",
+  "labs/seed/staffed/docs/specs/backend/data/tables/loans.md",
+  "labs/seed/staffed/docs/specs/backend/data/tables/staff.md",
+  "labs/seed/staffed/docs/specs/backend/queries/loan/open_loans.md",
+  "labs/seed/staffed/docs/specs/domain/loan/access.md",
+  "labs/seed/staffed/docs/specs/domain/loan/entity.md",
+  "labs/seed/staffed/docs/specs/domain/loan/states.md",
+  "labs/seed/staffed/docs/specs/domain/roles.md",
+  "labs/seed/staffed/docs/specs/domain/staff/access.md",
+  "labs/seed/staffed/docs/specs/domain/staff/entity.md",
+  "labs/seed/staffed/product.md",
+  "labs/seed/tsconfig.json",
+  "labs/seed/variants.ts",
+  "labs/seed/vitest.config.mts",
+  "labs/seed/world.ts",
+];
+
 describe("gate pr-scope: a sample PR changes the files of its own place and the brief of its own unit (ST-171)", () => {
   it("takes the files of the place labs, and of the place samples", () => {
     expect(judge("labs", ["labs/a.ts", "labs/seed/b/c.md"])).toEqual([]);
@@ -28,6 +93,11 @@ describe("gate pr-scope: a sample PR changes the files of its own place and the 
 
   it("takes the shape of order 21 of skeleton 1 with its brief and its record: nothing outside labs/seed", () => {
     expect(judge("labs", [...seed, BRIEF, RECORD])).toEqual([]);
+  });
+
+  it("takes every file of the prototype under labs/ with its brief and its record: the whole planned diff of order 21, not a sample of it", () => {
+    expect(prototype.length).toBeGreaterThan(60);
+    expect(judge("labs", [...prototype, BRIEF, RECORD])).toEqual([]);
   });
 
   it("takes the brief of its own unit when it is added, and no other brief", () => {

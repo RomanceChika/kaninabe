@@ -58,7 +58,7 @@ describe("tableNameOf", () => {
       bus: "buses", glass: "glasses", box: "boxes", waltz: "waltzes", branch: "branches", dish: "dishes",
       category: "categories", copy: "copies", reply: "replies", y: "ys",
       book: "books", loan: "loans", loan_item: "loan_items", store: "stores", type: "types", month: "months", bach_note: "bach_notes", loan_2: "loan_2s", c: "cs", h: "hs",
-      match: "matches", arch: "arches", crash: "crashes", bush: "bushes", photo: "photos", shelf: "shelfs", knife: "knifes", child: "childs", loan_y: "loan_ies", loan_2y: "loan_2ies", BUS: "BUSs", CATEGORY: "CATEGORYs",
+      match: "matches", arch: "arches", crash: "crashes", bush: "bushes", photo: "photos", shelf: "shelfs", knife: "knifes", child: "childs", loan_y: "loan_ies", loan_2y: "loan_2ies", BUS: "BUSs", DAy: "DAies", CATEGORY: "CATEGORYs",
     };
     expect(Object.keys(plurals).map((name) => tableNameOf(name, undefined))).toStrictEqual(Object.values(plurals));
   });

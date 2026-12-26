@@ -48,6 +48,18 @@ export const placeless: Ref<Aggregate> = { target: loan };
 // twin no-origin
 export const placed: Ref<Aggregate> = { target: loan, origin };
 
+// control null-origin TS2322
+// @ts-expect-error
+export const nowhere: Ref<Aggregate> = { target: loan, origin: null };
+// twin null-origin
+export const somewhere: Ref<Aggregate> = { target: loan, origin };
+
+// control undefined-origin TS2322
+// @ts-expect-error
+export const unsaid: Ref<Aggregate> = { target: loan, origin: undefined };
+// twin undefined-origin
+export const said: Ref<Aggregate> = { target: loan, origin };
+
 // control no-guard TS2741
 // @ts-expect-error
 export const unguarded: Pick<Event, "id" | "guard"> = { id: "return_item" };
@@ -123,8 +135,8 @@ export const unread: {
 };
 // read-kinds
 export const read: { table: Unmakeable<Table>; screens: Unmakeable<Value<Spec["screens"]>>; action: Unmakeable<Item<Spec["actions"]>> } = { table: false, screens: false, action: false };
-/** The groups of a complete specification that could still be blocked. */
-type Open<S> = { [K in keyof S]: Blocked extends S[K] ? K : never }[keyof S];
+/** The groups of a specification that could be blocked, for any reason. */
+type Open<S> = { [K in keyof S]: [Extract<S[K], { readonly state: "blocked" }>] extends [never] ? never : K }[keyof S];
 // open-groups
 export const openGroups: [Open<CompleteSpec>] extends [never] ? true : false = true;
 // spec-groups

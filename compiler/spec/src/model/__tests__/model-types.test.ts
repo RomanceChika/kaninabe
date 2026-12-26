@@ -58,6 +58,17 @@ const symbols = (): readonly ts.Symbol[] => {
 };
 const declared = (symbol: ts.Symbol): ts.Symbol => ((symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : program.getTypeChecker().getAliasedSymbol(symbol));
 const exported = (): readonly string[] => symbols().map((s) => s.name).toSorted();
+/** What the types of the unit are written with, beside keys, unions and lists: the generic types of the language, and the forms that can hide a key (a mapped type, an index signature, a tuple). */
+const formsOf = (): readonly string[] => {
+  const forms = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isMappedTypeNode(node) || ts.isIndexSignatureDeclaration(node) || ts.isTupleTypeNode(node)) forms.add(ts.SyntaxKind[node.kind]);
+    if (ts.isTypeReferenceNode(node) && (program.getTypeChecker().getSymbolAtLocation(node.typeName)?.declarations ?? []).some((d) => program.isSourceFileDefaultLibrary(d.getSourceFile()))) forms.add(node.typeName.getText());
+    ts.forEachChild(node, visit);
+  };
+  for (const file of program.getSourceFiles()) if (file.fileName.includes("/spec/src/model/") && file !== source) visit(file);
+  return [...forms].toSorted();
+};
 interface Key {
   readonly path: string;
   readonly optional: boolean;
@@ -119,7 +130,7 @@ describe("the entry", () => {
   });
 
   it("every control line fails with its own code, and nothing else in the file fails", () => {
-    expect(written.length).toBe(16);
+    expect(written.length).toBe(18);
     expect(found.toSorted()).toStrictEqual(written.map((c) => c.at).toSorted());
   });
 });
@@ -134,9 +145,9 @@ describe("what the types refuse", () => {
     expect(["twin blocked-group", "twin spec-as-complete", "twin slot-of-never", "spec-groups"].map(compiles)).toStrictEqual([true, true, true, true]);
   });
 
-  it("SM-003 a reference has a target and an origin", () => expect(refused(["null-target", "undefined-target", "no-origin"])).toStrictEqual([true, true, true]));
+  it("SM-003 a reference has a target and an origin", () => expect(refused(["null-target", "undefined-target", "no-origin", "null-origin", "undefined-origin"])).toStrictEqual([true, true, true, true, true]));
 
-  it("SM-003 control: with both it is one", () => expect(["twin null-target", "twin undefined-target", "twin no-origin"].map(compiles)).toStrictEqual([true, true, true]));
+  it("SM-003 control: with both it is one", () => expect(["twin null-target", "twin undefined-target", "twin no-origin", "twin null-origin", "twin undefined-origin"].map(compiles)).toStrictEqual([true, true, true, true, true]));
 
   it("SM-004 no key can be left out but the five that say so, the guard of an event and the condition of a rule least of all", () => {
     expect(refused(["no-guard", "undefined-guard", "no-when", "undefined-when", "no-rule-when", "undefined-rule-when"])).toStrictEqual([true, true, true, true, true, true]);
@@ -160,6 +171,8 @@ describe("what the types refuse", () => {
     expect(refused(["written-node", "written-list"])).toStrictEqual([true, true]);
     expect(keysOf().filter((key) => !key.readonly)).toStrictEqual([]);
   });
+
+  it("SM-006 no form that `keysOf` cannot read is used, so no key hides from it (SM-004 too)", () => expect(formsOf()).toStrictEqual(["Readonly", "Record"]));
 
   it("SM-006 control: they can be read, and every type was looked at", () => {
     expect(["twin written-node", "twin written-list"].map(compiles)).toStrictEqual([true, true]);

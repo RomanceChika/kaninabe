@@ -440,6 +440,7 @@ describe("CT-117 edge detail", () => {
 
   it.each([
     ["constraint_x: INV-STOCK-RECEIPT-001: 3", "INV-STOCK-RECEIPT-001", 3],
+    ["constraint_x: INV-A2-B: 3", "INV-A2-B", 3],
     ["constraint_x: INV-X-001: 0", "INV-X-001", 0],
     ["constraint_x: INV-X-001: 007", "INV-X-001", 7],
   ])("CT-117 reads %j: an id of several parts, and a count of one to nine digits", (detail, invariantId, count) => {

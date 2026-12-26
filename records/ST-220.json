@@ -73,6 +73,12 @@
     "process": 2
    },
    "commit": "4d51168c3cdced433cdaa8c41a655b2317330acc"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a136245ec45b4dc58d290a035526b5f9ea62e9af"
   }
  ]
 }

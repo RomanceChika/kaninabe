@@ -18,8 +18,8 @@ describe("XP-014 the meaning of an expression", () => {
     const late = typed("pages > 1");
     expect([{ pages: 2 }, { pages: 1 }, { pages: null }, {}].map((values: Readonly<Record<string, Value>>) => holds(late, (key) => values[key]))).toStrictEqual([true, false, false, false]);
     expect(holds(typed("not (pages > 1)"), () => null)).toBe(false);
-    const unread = [["not (pages > 1)", "pages"], ["pages > loan.pages", "loan.pages"], ["pages not in [1]", "pages"], ["not (readers contains actor.id)", "readers"], ["not (readers contains actor.id)", "actor.id"], ["shelf is null", "shelf"], ["pages > 1 and shelf == actor.id", "shelf"], ["pages > 1 or shelf == actor.id", "shelf"]] as const;
-    for (const [source, key] of unread) expect(() => holds(typed(source, "formal"), (asked) => { if (asked === key) throw new Error("no read"); return null; })).toThrow("no read");
+    const unread = [["not (pages > 1)", "pages"], ["pages > loan.pages", "loan.pages"], ["pages not in [1]", "pages"], ["not (readers contains actor.id)", "readers"], ["not (readers contains actor.id)", "actor.id"], ["shelf is null", "shelf"], ["pages > 1 and shelf == actor.id", "shelf"], ["pages > 1 or shelf == actor.id", "shelf"], ["pages > 1 and shelf == actor.id", "pages"], ["pages > 1 or shelf == actor.id", "pages"]] as const;
+    for (const [source, key] of unread) expect(() => holds(typed(source, "formal"), (asked) => { if (asked === key) throw new Error("no read"); return null; })).toThrow(new Error("no read"));
     let reads = 0;
     expect([evaluate(typed("pages not in [2, 1]"), () => (reads += 1)), reads]).toStrictEqual(["false", 1]);
   });

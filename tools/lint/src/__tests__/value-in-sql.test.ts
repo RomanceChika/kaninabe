@@ -31,6 +31,7 @@ describe("LC-050 what is sent is written in the source", () => {
     "(db.exec as F)(t);",
     "(db.exec satisfies F)(t);",
     "(<F>db.exec)(t);",
+    "(db.query<Row>)(t);",
     "(c ? db.exec : run)(t);",
     "(c ? run : db.exec)(t);",
     "(db.exec ?? run)(t);",
@@ -207,6 +208,12 @@ describe("LC-053 a quoted name stands where SQL reads a name", () => {
     green(quoting("db.exec(`select a$b$ from ${quoted(x)} where c$b$ = 1`);"));
   });
 
+  it("LC-053 ends a comment of one line at a carriage return too (control: at a line feed)", () => {
+    red(quoting("db.exec(`select 1 -- a\\r' \\n ${quoted(y)} '`);"));
+    green(quoting("db.exec(`select 1 -- a' \\n from ${quoted(y)}`);"));
+    green(quoting("db.exec(`select 1 -- a' \\r from ${quoted(y)}`);"));
+  });
+
   it("LC-053 control: is silent for a doubtful literal that no name follows", () => {
     green(quoting("db.exec(`select ${quoted(l)}, E'\\\\n'`);"));
   });
@@ -366,8 +373,8 @@ describe("the words of LC-055, all of them", () => {
 });
 
 describe("LC-056 other uses of a send", () => {
-  it.each(["send = db.exec;", "const x = { send: db.exec };", "const x = db.exec.apply(db, a);", "const x = db.exec.bind(db);", "const send = db?.exec;", "const x = { send: db?.exec };", "const send = db.exec!;", "const send = db.exec as F;", "const send = db.exec ?? run;", "const send = c ? db.exec : run;", "const x = (db?.exec).call(db, t);", 'const { "exec": send } = db;', "class A { send = db.exec; }", "const f = (send = db.exec) => send(t);"])("LC-056 is an error: %s", (code) => red(sql(code)));
-  it.each(["exec = db.exec;", "const has = db.exec ? 1 : 2;", "class A { exec = db.exec; }", "const f = (exec = db.exec) => 1;", 'const { "exec": exec } = db;', "const x = { exec: db?.exec };", "o.exec = db.exec;", "o.query = q;", "const x = { exec: db.exec };", "const id = request.query.id;", "const f = () => db.exec;", "const { exec = other } = db;"])("LC-056 control: is silent: %s", (code) => green(sql(code)));
+  it.each(["send = db.exec;", "const x = { send: db.exec };", "const x = db.exec.apply(db, a);", "const x = db.exec.bind(db);", "const send = db?.exec;", "const x = { send: db?.exec };", "const send = db.exec!;", "const send = db.exec as F;", "const send = db.exec ?? run;", "const send = db.query<Row>;", "const x = { send: db.query<Row> };", "const send = ready && db.exec;", "class A { accessor send = db.exec; }", "const send = c ? db.exec : run;", "const x = (db?.exec).call(db, t);", 'const { "exec": send } = db;', "class A { send = db.exec; }", "const f = (send = db.exec) => send(t);"])("LC-056 is an error: %s", (code) => red(sql(code)));
+  it.each(["exec = db.exec;", "const has = db.exec ? 1 : 2;", "class A { exec = db.exec; }", "class A { #exec = db.exec; }", "const has = db.exec && db.ready;", "const f = (exec = db.exec) => 1;", 'const { "exec": exec } = db;', "const x = { exec: db?.exec };", "o.exec = db.exec;", "o.query = q;", "const x = { exec: db.exec };", "const id = request.query.id;", "const f = () => db.exec;", "const { exec = other } = db;"])("LC-056 control: is silent: %s", (code) => green(sql(code)));
   it("LC-050 a private member and a key that is a number", () => {
     red(sql("class A { #exec; f(t) { return this.#exec(t); } }"));
     green(sql("list[0](t);"));

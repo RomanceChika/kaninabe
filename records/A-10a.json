@@ -24,6 +24,8 @@
   {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 3}, "commit": "e2dd57009f1617b8db966af62b032629dcbd5654"},
   {"scope": "basis", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "3c3f554ff20df5edc8119de0c1a7f3098155b81c"},
   {"scope": "basis", "role": "reviewer-a", "verdict": "clear", "commit": "8570c1395f0e4f80154088e906cf0cb4d0b63f2f"},
-  {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "ca2d8ade45f5ab6dbd07c17aa33780f2c1861286", "config": ["arch/v3/interfaces.md"]}
+  {"scope": "full", "role": "reviewer-a", "verdict": "findings", "causes": {"test-gap": 1}, "commit": "ca2d8ade45f5ab6dbd07c17aa33780f2c1861286", "config": ["arch/v3/interfaces.md"]},
+  {"scope": "basis", "role": "reviewer-a", "verdict": "clear", "commit": "b505e8d5093b8021d904e7f5ab574c760753fef2"},
+  {"scope": "full", "role": "reviewer-a", "verdict": "clear", "commit": "b505e8d5093b8021d904e7f5ab574c760753fef2", "config": ["arch/v3/interfaces.md"]}
  ]
 }

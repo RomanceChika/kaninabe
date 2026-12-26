@@ -93,10 +93,10 @@ const decide = <R>(node: Node<TypedPath<R>>, read: Valuation): Truth => {
     case "contains":
       return contains(read(node.path.key), read(node.ref.key));
     case "in": {
-      const at = valueAt(node.path);
-      const found = node.values.map((value) => compare("==", at, rankedLiteral(value, node.path.type.kind)));
       // The parser refuses an empty list. One that was made by hand decides nothing, so that a `not` around it does not grant either.
-      return found.length === 0 ? "unknown" : found.reduce(or);
+      if (node.values.length === 0) return "unknown";
+      const at = valueAt(node.path);
+      return node.values.map((value) => compare("==", at, rankedLiteral(value, node.path.type.kind))).reduce(or);
     }
     case "compare":
       return compare(node.op, valueAt(node.path), node.rhs.kind === "path" ? valueAt(node.rhs.path) : rankedLiteral(node.rhs, node.path.type.kind));

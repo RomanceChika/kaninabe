@@ -7,20 +7,16 @@ export const QUOTED = `(name: string): string => \`"\${name.replaceAll('"', '""'
 /** Above this number of forms the text of one expression is not worked out any further. */
 const MOST = 256;
 const DEEPEST = 20;
-/** The parts that are read for one expression: a function that calls itself more than once would double them at every step. */
+/** The parts that are read and the texts that are joined for one expression: a function that calls itself more than once would double them at every step. */
 const MOST_STEPS = 10_000;
-const LONGEST = 100_000;
+/** Two longer texts of one length look the same to a `Set` until it compares them in full, one by one (V8 hashes no text from 16,384 characters on), so a set of them would take minutes. */
+const LONGEST = 16_000;
 
 /** The texts that a place in the source can become, or null when a part of it is not written there. */
 type Texts = readonly string[] | null;
 type Given = ReadonlyMap<Scope.Variable, Texts>;
 interface Reading { readonly given: Given; readonly depth: number }
 
-const times = (left: Texts, right: Texts): Texts => {
-  if (left === null || right === null || left.length * right.length > MOST) return null;
-  const all = left.flatMap((one) => right.map((other) => one + other));
-  return all.some((text) => text.length > LONGEST) ? null : all;
-};
 const either = (left: Texts, right: Texts): Texts => {
   const all = new Set([...(left ?? []), ...(right ?? [])]);
   return left === null || right === null || all.size > MOST ? null : [...all];
@@ -78,7 +74,7 @@ export class Written {
       case "ConditionalExpression":
         return either(this.#read(node.consequent, reading), this.#read(node.alternate, reading));
       case "BinaryExpression":
-        return node.operator === "+" ? times(this.#read(node.left, reading), this.#read(node.right, reading)) : null;
+        return node.operator === "+" ? this.#joined(this.#read(node.left, reading), this.#read(node.right, reading)) : null;
       case "Identifier":
         return this.#ofName(node, reading);
       case "CallExpression":
@@ -88,12 +84,19 @@ export class Written {
     }
   }
 
+  /** Every text of the left side before every one of the right side. Each pair is a step, because few different texts can come from many pairs. */
+  #joined(left: Texts, right: Texts): Texts {
+    if (left === null || right === null) return null;
+    this.#steps += left.length * right.length;
+    if (this.#steps > MOST_STEPS) return null;
+    if (left.some((one) => right.some((other) => one.length + other.length > LONGEST))) return null;
+    const all = new Set(left.flatMap((one) => right.map((other) => one + other)));
+    return all.size > MOST ? null : [...all];
+  }
+
   #ofTemplate(node: TemplateLiteral, reading: Reading): Texts {
-    return node.quasis.reduce<Texts>((before, quasi, index) => {
-      const gap = node.expressions[index];
-      const text = times(before, [quasi.value.cooked ?? ""]);
-      return gap === undefined ? text : times(text, this.#read(gap, reading));
-    }, [""]);
+    const written = node.quasis.map((quasi) => quasi.value.cooked ?? "");
+    return node.expressions.reduce<Texts>((before, gap, index) => this.#joined(this.#joined(before, this.#read(gap, reading)), written.slice(index + 1, index + 2)), written.slice(0, 1));
   }
 
   #ofName(node: Node, reading: Reading): Texts {
@@ -148,6 +151,6 @@ export class Written {
     const [each] = list.arguments;
     if (each === undefined) return null;
     const piece = each.type === "ArrowFunctionExpression" ? this.#ofBody(each, reading) : this.#isQuoted(each) ? [NAME] : null;
-    return either([""], either(piece, times(times(piece, this.#read(between, reading)), piece)));
+    return either([""], either(piece, this.#joined(this.#joined(piece, this.#read(between, reading)), piece)));
   }
 }

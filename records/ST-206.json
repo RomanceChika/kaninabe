@@ -1,0 +1,34 @@
+{
+  "record": 1,
+  "id": "ST-206",
+  "unit": "ST-206",
+  "kind": "stopper",
+  "cast": "default",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "39eb65b3e24c45e59bb3adf3ce314f7193b76edf2b82930be575eaa25e3d5037"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 2
+      },
+      "brief": "39eb65b3e24c45e59bb3adf3ce314f7193b76edf2b82930be575eaa25e3d5037",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/441#issuecomment-8092453375"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "0eab02b83137b70f4054b20a2e618283cdde239d70c38efbf80a9f3ca1f786f4"
+    }
+  ]
+}

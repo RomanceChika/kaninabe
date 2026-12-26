@@ -116,8 +116,8 @@ describe("defineKind", () => {
     expect(notTaken(PLACES, "strict")).toEqual([]);
   });
 
-  it("SY-053 throws for a schema that `s` did not make, and for a key `$at` or with a dot", () => {
-    for (const make of [() => s.list({}), () => s.map({}), () => s.opt({}, "strict"), () => keysOfSchema({}), () => s.object({ a: {} }), () => s.object({ $at: text }), () => s.object({ "events.guard": text })]) expect(make).toThrow();
+  it("SY-053 throws for a schema that `s` did not make, and for a key that is empty, `$at` or with a dot", () => {
+    for (const make of [() => s.list({}), () => s.map({}), () => s.opt({}, "strict"), () => keysOfSchema({}), () => s.object({ a: {} }), () => s.object({ $at: text }), () => s.object({ "": text }), () => s.object({ "events.guard": text })]) expect(make).toThrow();
   });
   it("SY-053 control: takes the ones that it made", () => {
     expect(keysOfSchema(s.object({ at: s.list(text) }))).toHaveLength(1);

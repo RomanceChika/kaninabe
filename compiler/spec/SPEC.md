@@ -52,7 +52,7 @@ A refusal with `SYN1` or `SYN2`:
 - SY-024: it is `ok: false` with exactly one finding, of severity `error`, whose `at.file` and subject are the `file` argument.
 - SY-025: the finding says where. `SYN2` has `at.pointer` `doc_type`. `SYN1` has the pointer of the value that the character gate stops or that is too deep (but the line, when it is so deep that the YAML reader gives up), and for a key of SY-014 or of the character gate the pointer of the mapping that holds it (`""` is the mapping at the top); every other `SYN1` has the line instead: its `message` begins with `Line `, the number of the line in the file and a colon. A front matter that is too large, that holds a list or one value, or that the YAML reader gives up without a line has neither. A character of SY-031 or SY-032 that stands in the file as itself has the line, and a `?` with no name has one of the two.
 - SY-026: no text of a finding (`message`, `fix`, `at.pointer`) holds a forbidden character.
-- SY-027: when `file` is not empty, `sniffKind` and `parseWith` do not throw, whatever the text is.
+- SY-027: when `file` is more than white space, `sniffKind` and `parseWith` do not throw, whatever the text is.
 
 The keys and values against a schema (`parseWith`):
 
@@ -79,7 +79,7 @@ The schema:
 - SY-050: `defineKind` throws when one of these keys is declared `neutral`: `reads` of an `access_spec`, `fields.max_length` and `fields.session` of an `entity_spec`, `paging` of a `query_spec`.
 - SY-051: `defineKind` throws when the schema has the place of a key of SY-049 or SY-050 but not the key, or has the key as not supported. The place is the key in front of it (`events` of `events.guard`), whatever the schema says it holds; for `reads` and `paging` it is the front matter itself, which is always there.
 - SY-052: `defineKind` throws when the place of a key of SY-049 or SY-050, or a place around it, is declared `neutral`.
-- SY-053: a function of `s` and `keysOfSchema` throw for a schema that `s` did not make, and `s.object` throws for a key `$at` and for a key that holds a `.`.
+- SY-053: a function of `s` and `keysOfSchema` throw for a schema that `s` did not make, and `s.object` throws for an empty key, a key `$at` and a key that holds a `.`.
 
 ## Not promised
 
@@ -88,7 +88,7 @@ The schema:
 - What happens with a `file` that is empty.
 - U+0009 in a key, and in a comment.
 - The order of the keys of an `s.map`: JavaScript puts a key of digits only first.
-- A pointer that is unique when a key holds a `.` or a `[`.
+- A pointer that is unique when a key is empty or holds a `.` or a `[`.
 - That a text field has either `max_length` or `unbounded`: the schema language cannot say it, and the unit `model` does.
 - What a file without front matter means: `sniffKind` says `null`, and who reads the files of a product decides.
 - That an expression can be read: that is the work of the module `expr`.

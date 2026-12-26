@@ -168,6 +168,21 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "7afedafadde64d3eff7e12b0f6dfa65a49b7d2f0"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "71d33c72bda9f20438f2148de0800a8b7d690d5c"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "71d33c72bda9f20438f2148de0800a8b7d690d5c",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

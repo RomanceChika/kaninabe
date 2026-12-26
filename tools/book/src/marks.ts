@@ -1,4 +1,5 @@
 import { readBook, type Book } from "../../shared/src/book-reader.ts";
+import { IDENTIFIER } from "./source.ts";
 import { Stop } from "./stop.ts";
 
 /** One mark: the number of its section, the path of the entry that it names, and the names of its list, if it has one. */
@@ -18,7 +19,7 @@ export interface BookText {
   readonly marks: readonly Mark[];
 }
 
-const NAME = "`[A-Za-z_$][A-Za-z0-9_$]*`";
+const NAME = `\`${IDENTIFIER}\``;
 const MARK = new RegExp(`^Landed: \`([^\`]+)\`(?:: (${NAME}(?:, ${NAME})*))?$`);
 
 /** The lines that are not in a fence, read as the book reader reads fences. */

@@ -21,6 +21,16 @@ const need = (io: Io, file: string, what: string): string => {
   }
 };
 
+/** Whether there is no such file; a file that is there and cannot be read is not absent. */
+const isAbsent = (io: Io, file: string): boolean => {
+  try {
+    io.read(file);
+    return false;
+  } catch (error) {
+    return error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR");
+  }
+};
+
 /** As the book is read, but a base book must have a section; why it cannot be read says that it is the base book. */
 const baseText = (io: Io, file: string): BookText => {
   const text = need(io, file, "the base book");
@@ -38,7 +48,13 @@ const findingsOf = (io: Io, words: readonly string[]): string[] => {
   const book = readBookText(need(io, bookFile, "the book"));
   const base = baseFile === undefined ? undefined : baseText(io, baseFile);
   const modules = readTree(need(io, modulesFile, "the module tree"));
-  return judge({ book, base, modules, read: (file) => need(io, posix.join(root, file), file) });
+  return judge({
+    book,
+    base,
+    modules,
+    read: (file) => need(io, posix.join(root, file), file),
+    absent: (file) => isAbsent(io, posix.join(root, file)),
+  });
 };
 
 /** Compares the book with the code and returns the exit code (0 green, 1 findings, 2 no verdict). */

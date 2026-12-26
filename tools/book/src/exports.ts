@@ -8,11 +8,18 @@ export interface Outside {
   readonly from: string;
 }
 
-/** The exports of an entry: what each name is. */
-export type Exports = ReadonlyMap<string, Form | Outside>;
+/** A name that two `export *` of one file bring: not in the comparable form, even where no text is compared. */
+export interface Ambiguous extends Form {
+  readonly ambiguous: true;
+}
 
-/** The nodes of each name (`undefined` among them for a form that is not a declaration), or where it comes from outside. */
-type Nodes = Map<string, readonly (ts.Node | undefined)[] | Outside>;
+/** The exports of an entry: what each name is. */
+export type Exports = ReadonlyMap<string, Form | Ambiguous | Outside>;
+
+/** What is known of a name: its nodes (`undefined` among them for a form that is not a declaration), where it comes from outside, or that it is ambiguous. */
+type Found = readonly (ts.Node | undefined)[] | Outside | "ambiguous";
+
+type Nodes = Map<string, Found>;
 
 interface Context {
   readonly read: (file: string) => string;
@@ -85,7 +92,7 @@ const exported = (statement: ts.Statement, locals: ReturnType<typeof localsOf>):
 
 /** Adds what one `export *` brings: a name that an earlier one of the file brought too is ambiguous. */
 const bring = (stars: Nodes, found: Nodes): void => {
-  for (const [name, nodes] of found) stars.set(name, stars.has(name) && !name.startsWith("* from ") ? NOT_COMPARABLE : nodes);
+  for (const [name, nodes] of found) stars.set(name, stars.has(name) && !name.startsWith("* from ") ? "ambiguous" : nodes);
 };
 
 const nodesOf = (path: string, context: Context): Nodes => {
@@ -102,6 +109,11 @@ const nodesOf = (path: string, context: Context): Nodes => {
   return new Map([...stars, ...own]); // what the file exports by name wins over `export *`
 };
 
+const formOf = (found: Found): Form | Ambiguous | Outside => {
+  if (found === "ambiguous") return { ...codeForm(NOT_COMPARABLE), ambiguous: true };
+  return "from" in found ? found : codeForm(found);
+};
+
 /** The exports of the entry at `path`, a file of the module in `dir`. */
 export const exportsOf = (path: string, dir: string, read: (file: string) => string): Exports =>
-  new Map([...nodesOf(path, { read, dir, seen: new Set() })].map(([name, nodes]) => [name, "from" in nodes ? nodes : codeForm(nodes)]));
+  new Map([...nodesOf(path, { read, dir, seen: new Set() })].map(([name, found]) => [name, formOf(found)]));

@@ -60,7 +60,7 @@ describe("red: a declaration that is not in the comparable form is named", () =>
   const named = (...names: string[]) => red(...names.map((name) => `${at(1, FINDINGS)}: ${name} is not written in a form that can be compared`));
 
   it.each([
-    ["a class", "export class Extra {}", ["Extra"]],
+    ["a class", "export class Extra { run(): void {} }", ["Extra"]],
     ["an object pattern", "export const { a, b: { c } } = { a: 1, b: { c: 2 } };", ["a", "c"]],
     ["an array pattern", "export const [d, ...e] = [1, 2];", ["d", "e"]],
     ["a namespace", "export namespace Space { export const a = 1; }", ["Space"]],

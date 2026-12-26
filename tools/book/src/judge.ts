@@ -13,6 +13,8 @@ export interface Input {
   readonly base: BookText | undefined;
   readonly modules: readonly Module[];
   readonly read: (file: string) => string;
+  /** Whether there is no file, as distinct from one that cannot be read. */
+  readonly absent: (file: string) => boolean;
 }
 
 const at = (world: World, section: number): string =>
@@ -31,17 +33,23 @@ interface Said {
   readonly books: readonly (string | null | undefined)[];
 }
 
+const reExportedMessage = (name: string, from: string): string => `${shown(name)} is re-exported from ${from}, which is outside the module`;
+
+const unfitMessage = (name: string): string => `${name} is not written in a form that can be compared`;
+
+const firstOutside = (said: readonly Said[]): string | undefined => said.flatMap(({ code }) => ("from" in code ? [code.from] : []))[0];
+
 const NO_FORM: Form = { texts: [], fit: false };
 
 /** What is wrong with what the entries say of one name; nothing when they agree with the section. */
 const compareName = (name: string, said: readonly Said[]): string | undefined => {
   if (said.length === 0) return `${shown(name)} is in the book but not exported by the code`;
-  const [from] = said.flatMap(({ code }) => ("from" in code ? [code.from] : []));
-  if (from !== undefined) return `${shown(name)} is re-exported from ${from}, which is outside the module`;
+  const from = firstOutside(said);
+  if (from !== undefined) return reExportedMessage(name, from);
   const forms = said.map(({ code, books }) => ({ ...NO_FORM, ...code, books })); // none comes from outside past this line
   const agrees = ({ texts, books }: (typeof forms)[number]): boolean => books.some((book) => typeof book === "string" && texts.includes(book));
   const unfit = (form: (typeof forms)[number]): boolean => form.books.every((book) => book === null) || (!form.fit && !agrees(form));
-  if (forms.some(unfit)) return `${name} is not written in a form that can be compared`;
+  if (forms.some(unfit)) return unfitMessage(name);
   if (forms.some((form) => form.books.includes(undefined))) return `${name} is exported by the code but not by the book`;
   return forms.every(agrees) ? undefined : `${name} differs between the book and the code`;
 };
@@ -58,18 +66,32 @@ const markedIn = (world: World, section: number): Marked[] =>
     world.marks.filter((m) => m.section === section && m.path === entry.path).map((m) => ({ entry, listed: m.names, path: listedNames(world.marks, m.path) })),
   );
 
+/** A frame has no text: of what the entries say of it, only a re-export from outside the module and an ambiguous name are wrong. */
+const compareFrame = (name: string, said: readonly Said[]): string | undefined => {
+  const from = firstOutside(said);
+  if (from !== undefined) return reExportedMessage(name, from);
+  return said.some(({ code }) => "ambiguous" in code) ? unfitMessage(name) : undefined;
+};
+
+/** What each covering entry that exports the name says of it. */
+const saidOf = (name: string, declared: Declared, covering: readonly Marked[]): Said[] => {
+  const each = declared.each.get(name) ?? [];
+  return covering.flatMap(({ entry, listed }) =>
+    [entry.exports.get(name)].flatMap((code) => (code === undefined ? [] : [{ code, books: listed === undefined ? [declared.texts.get(name)] : each }])),
+  );
+};
+
 /** One name of a marked section: a mark without a list covers every export of its entry, a list its own names only. */
 const nameFinding = (name: string, declared: Declared, marked: readonly Marked[]): string | undefined => {
   const covering = marked.filter((m) => m.listed?.includes(name) !== false);
   const claimants = covering.filter((m) => m.listed !== undefined);
-  if (claimants.length > 0 && !declared.texts.has(name)) return `${name} is listed by a mark but not exported by the ts blocks of the section`;
+  const frame = declared.frames.has(name) && !declared.texts.has(name);
+  if (claimants.length > 0 && !frame && !declared.texts.has(name)) return `${name} is listed by a mark but not exported by the ts blocks of the section`;
   // An export that no list of the path has is a finding of its own: "in the book only" is not said beside it.
   const over = marked.some((m) => m.entry.exports.has(name) && m.path?.has(name) === false);
   if (!over && claimants.some((m) => !m.entry.exports.has(name))) return compareName(name, []);
-  const each = declared.each.get(name) ?? [];
-  const said = covering.flatMap(({ entry, listed }) =>
-    [entry.exports.get(name)].flatMap((code) => (code === undefined ? [] : [{ code, books: listed === undefined ? [declared.texts.get(name)] : each }])),
-  );
+  const said = saidOf(name, declared, covering);
+  if (frame) return compareFrame(name, said);
   return said.length === 0 && over ? undefined : compareName(name, said);
 };
 
@@ -81,10 +103,12 @@ const sectionFindings = (world: World, section: number, declared: Declared): Fin
     ...marked.flatMap((m) => m.listed ?? []),
     ...(wholes.length === 0 ? [] : [...declared.texts.keys(), ...wholes.flatMap((m) => [...m.entry.exports.keys()])]),
   ]);
-  return [...names].flatMap((name) => {
+  const strays = declared.strays.map((line) => finding(world, section, "", `this line is not a frame line: ${line}`));
+  const differing = [...names].flatMap((name) => {
     const message = nameFinding(name, declared, marked);
     return message === undefined ? [] : [finding(world, section, name, message)];
   });
+  return [...strays, ...differing];
 };
 
 /** The first section that owns `name`, when every owner has a mark that covers it and none marks an entry in the module in `dir`. */
@@ -113,8 +137,8 @@ const unsaidFindings = (world: World, entry: Entry): Finding[] => {
 };
 
 /** The findings, as the lines say them and in their order. */
-export const judge = ({ book, base, modules, read }: Input): string[] => {
-  const world = worldOf(book, modules, read);
+export const judge = ({ book, base, modules, read, absent }: Input): string[] => {
+  const world = worldOf(book, modules, read, absent);
   const findings = [
     ...[...world.sections].flatMap(([section, declared]) => sectionFindings(world, section, declared)),
     ...[...world.entries.values()].flatMap((entry) => [...ownerFindings(world, entry), ...unsaidFindings(world, entry)]),

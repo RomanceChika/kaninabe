@@ -19,13 +19,15 @@ export interface World {
 /** The module folder of an entry: the part before `src/`. */
 const dirOf = (path: string): string => path.replace(/\/src\/.*$/, "");
 
-export const worldOf = (book: BookText, modules: readonly Module[], read: (file: string) => string): World => {
-  const sections = new Map(book.sections.map((s) => [s.number, readSection(s)]));
-  const paths = new Set([...book.marks.map((m) => m.path), ...modules.flatMap((m) => m.entries)]);
+export const worldOf = (book: BookText, modules: readonly Module[], read: (file: string) => string, absent: (file: string) => boolean): World => {
+  const sections = new Map(book.sections.map((s) => [s.number, readSection(s, book.marks.some((m) => m.section === s.number) ? "read" : "unread")]));
+  const marked = new Set(book.marks.map((m) => m.path));
+  const gone = new Set(modules.flatMap((m) => m.optional).filter((path) => !marked.has(path) && absent(path)));
+  const paths = new Set([...marked, ...modules.flatMap((m) => [...m.entries, ...m.optional])]);
   const entries = new Map(
     [...paths].map((path) => {
       const dir = dirOf(path);
-      return [path, { path, dir, exports: exportsOf(path, dir, read) }];
+      return [path, { path, dir, exports: gone.has(path) ? new Map() : exportsOf(path, dir, read) }];
     }),
   );
   return { marks: book.marks, sections, entries };

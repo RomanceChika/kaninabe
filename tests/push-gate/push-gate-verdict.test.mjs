@@ -559,7 +559,7 @@ describe('push-gate.sh with the real tools: nothing in the scanned tree can chan
   });
 });
 
-describe('push-gate.sh with the real tools: history is read by gitleaks git, one commit at a time, with each commit checked (review rounds 10 and 11)', () => {
+describe('push-gate.sh with the real tools: history is read by gitleaks git, with each commit checked (review rounds 10 and 11)', () => {
   const patches = (r) => Number(/\((\d+) finding\(s\) in patches/.exec(r.out)?.[1] ?? NaN);
   const pem = () => {
     const body = randomBytes(420).toString('base64').match(/.{1,64}/g).join('\n');

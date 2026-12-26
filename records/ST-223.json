@@ -1,0 +1,8 @@
+{
+ "record": 1,
+ "id": "ST-223",
+ "kind": "frozen-security-fix",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "ST-223",
+ "rounds": []
+}

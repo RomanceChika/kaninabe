@@ -66,6 +66,7 @@ describe("gate freeze (brief S0-2a, 4.2)", () => {
 
     it("holds exactly these names", () => {
       expect([...NPM_FILES]).toEqual(names);
+      expect(Object.isFrozen(NPM_FILES)).toBe(true);
     });
 
     it.each([...names, "node_modules", "node_modules/.bin/a", "node_modules/a/index.js"])("is red on %s at the root, in a frozen tree and in every tree of the allowlist, for every kind", (name) => {

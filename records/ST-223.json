@@ -4,5 +4,18 @@
  "kind": "frozen-security-fix",
  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
  "unit": "ST-223",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "2ad21d90c869a70ac423aeadfe5083e95e288172956d0c8410527f3b5736ee50"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "d674e7b9530ef33d79b44439a22ae90ad4bac950"
+  }
+ ]
 }

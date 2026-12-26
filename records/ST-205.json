@@ -47,6 +47,12 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "brief": "75cd248237e1842d3e3d06c31345eb3599203aad1b4bbce39c5ff203b800f5d1"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "908d751bbbc1a03e4e160bab40a0b652f9150f3c"
   }
  ]
 }

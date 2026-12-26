@@ -90,7 +90,7 @@ describe("XP-015 a value that is not of the kind of its path decides nothing", (
     expect([[2 ** 53 - 1], [-3]].map(([pages]) => truthOf("pages != 1", { pages }))).toStrictEqual(["true", "true"]);
     expect([1, "1", "1.0"].map((price) => truthOf("price != 1", { price }))).toStrictEqual(["false", "false", "false"]);
     expect([0, -0].map((pages) => truthOf("pages == 0", { pages }))).toStrictEqual(["true", "true"]);
-    expect([1, 3, 5].map((pages) => truthOf("pages in [1, 2, 3, 4, 5]", { pages }))).toStrictEqual(["true", "true", "true"]);
+    expect([1, 2, 3, 4, 5].flatMap((at, _, all) => [truthOf("pages in [1, 2, 3, 4, 5]", { pages: at }), truthOf("readers contains actor.id", { readers: all.map((one) => `${ID.slice(0, -1)}${String(one)}`), "actor.id": `${ID.slice(0, -1)}${String(at)}` })])).toStrictEqual(Array.from({ length: 10 }, () => "true"));
     expect(truthOf("title > loan.note", { title: "\u{1F600}", "loan.note": "\uFF5E" })).toBe("true");
     expect(truthOf("pages > 100.5", { pages: 101 })).toBe("true");
     expect(truthOf("shelf == actor.id", { shelf: "3f2a9c1e-7b4d-4e8a-9c3f-a1b2c3d4e5f6", "actor.id": "3f2a9c1e-7b4d-4e8a-9c3f-a1b2c3d4e5f6" })).toBe("true");

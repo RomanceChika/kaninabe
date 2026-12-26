@@ -23,7 +23,7 @@ module `expr` が外に約束する振る舞いを、1 行に 1 つ書きます�
 
 ## 意味
 
-- XP-014: `evaluate` は、`SEMANTIC_CASES` の全部に、表に手で書いた答えを返す。null、渡されない値、型の違う値は、比較を unknown にし、`and`、`or`、`not` は Kleene の 3 値で決まる。`holds` は、答えが true のときだけ true である。手で作った、候補の無い `in` は、`not` の中でも unknown である。値を渡す関数が投げたら、答えを返さず、その error をそのまま出す。`in` は、候補が 1 つでも 5 つでも、値を 1 度だけ読む。
+- XP-014: `evaluate` は、`SEMANTIC_CASES` の全部に、表に手で書いた答えを返す。null、渡されない値、型の違う値は、比較を unknown にし、`and`、`or`、`not` は Kleene の 3 値で決まる。`holds` は、答えが true のときだけ true である。手で作った、候補の無い `in` は、値を読まずに、`not` の中でも unknown である。値を渡す関数が投げたら、答えを返さず、その error をそのまま出す。候補の在る `in` は、候補の数によらず、値を 1 度だけ読む。
 - XP-015: path の kind の値でない値は、どちらの側でも、比べる相手の kind によらず、比較を unknown にする。integer は JavaScript が丸めない整数、decimal は `decimalText` の文か整数、date は暦にある `YYYY-MM-DD`(0001 年から)、datetime は design book の §6 の形の文、text は NUL と半分の文字の無い文、enum はその値、ref は小文字の uuid、ref_set は ref だけの list である。null test は、値が在るかだけを見るので、型の違う値、空の文、空の set、0 でも、null ではない。
 - XP-016: `compareDecimal` は、2 つの decimal の文を丸めずに比べる。末尾の 0 は違いにならない。decimal の文でなければ、値を書かない文で throw する。
 - XP-017: `toGuardData` は、実行時に評価される場所の式だけを `GuardData` にする(ほかは throw)。decimal の path か小数の literal がある node は `as: 'decimal'` で literal は全部文になり、datetime の path がある node は `as: 'datetime'` になる。boolean の literal は文 `"true"` か `"false"` になる。

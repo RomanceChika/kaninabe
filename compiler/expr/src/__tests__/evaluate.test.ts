@@ -20,8 +20,10 @@ describe("XP-014 the meaning of an expression", () => {
     expect(holds(typed("not (pages > 1)"), () => null)).toBe(false);
     const unread = [["not (pages > 1)", "pages"], ["pages > loan.pages", "loan.pages"], ["pages not in [1]", "pages"], ["not (readers contains actor.id)", "readers"], ["not (readers contains actor.id)", "actor.id"], ["shelf is null", "shelf"], ["pages > 1 and shelf == actor.id", "shelf"], ["pages > 1 or shelf == actor.id", "shelf"], ["pages > 1 and shelf == actor.id", "pages"], ["pages > 1 or shelf == actor.id", "pages"]] as const;
     for (const [source, key] of unread) expect(() => holds(typed(source, "formal"), (asked) => { if (asked === key) throw new Error("no read"); return null; })).toThrow(new Error("no read"));
-    let reads = 0;
-    expect([evaluate(typed("pages not in [2, 1]"), () => (reads += 1)), reads]).toStrictEqual(["false", 1]);
+    for (const list of ["1", "2, 1", "5, 4, 3, 2, 1"]) {
+      let reads = 0;
+      expect([evaluate(typed(`pages not in [${list}]`), () => (reads += 1)), reads]).toStrictEqual(["false", 1]);
+    }
   });
 
   it("XP-014 a list that was made empty by hand decides nothing, also under a `not`", () => {
@@ -33,7 +35,7 @@ describe("XP-014 the meaning of an expression", () => {
       };
       return { ...expr, ast: drop(mapPaths(expr.ast, (path) => path)) };
     };
-    expect(["pages in [1]", "pages not in [1]"].map((source) => evaluate(empty(source), () => 1))).toStrictEqual(["unknown", "unknown"]);
+    expect(["pages in [1]", "pages not in [1]"].map((source) => evaluate(empty(source), () => { throw new Error("no read"); }))).toStrictEqual(["unknown", "unknown"]);
   });
 
   it("XP-014 a long chain has an answer", () => {

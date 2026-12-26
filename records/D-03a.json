@@ -1,0 +1,44 @@
+{
+ "record": 1,
+ "id": "D-03a",
+ "kind": "contract",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "D-03a",
+ "place": "contract",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 4
+   },
+   "brief": "b0d407bfe33715da94a261a04b2c9dcd220f43eb2669ba00f370d1b3a8f8fccd"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "40de61f77b96a06926f5db13195c9c2866dea1ebb345266e80cba369f6d7bc37"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "a1f3c4e0ed4f7ff1f12517d24c17aca1a99bfc3e07314e818f72af3c6b379e6d"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "a1f3c4e0ed4f7ff1f12517d24c17aca1a99bfc3e07314e818f72af3c6b379e6d",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/420#issuecomment-8085105436"
+  }
+ ]
+}

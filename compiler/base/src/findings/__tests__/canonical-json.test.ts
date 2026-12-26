@@ -255,6 +255,19 @@ describe("toCanonicalJson", () => {
     expect(toJSON).not.toHaveBeenCalled();
   });
 
+  it("DG-047 throws on an array that inherits a toJSON function and does not call it", () => {
+    const toJSON = vi.fn(() => "x");
+    class Shelf extends Array<string> {
+      toJSON = toJSON;
+    }
+    class Row extends Array<string> {}
+    Object.defineProperty(Row.prototype, "toJSON", { value: toJSON });
+    refused(Row.from(["a"]));
+    refused(holding(Row.from(["a"])));
+    refused(Shelf.from(["a"]));
+    expect(toJSON).not.toHaveBeenCalled();
+  });
+
   it("DG-047 control: a toJSON that is a text prints like any key", () => {
     expect(toCanonicalJson({ toJSON: "x" })).toBe('{"toJSON":"x"}');
     refused({ toJSON: () => "x" });

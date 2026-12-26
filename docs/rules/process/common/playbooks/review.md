@@ -17,11 +17,6 @@ read_first:
   - "docs/rules/process/common/standards/review-viewpoints.md"
   - "docs/rules/process/common/standards/security-viewpoints.md"
 steps:
-  - id: prepare
-    by: "implementer"
-    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選び、unit の brief がある作業では、何を確かめてほしいかに、同じ表の行「brief の goal と範囲に照らす」を、ほかの観点より先に名指す。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。きつめの PR では、security-viewpoints.md の「test の網羅の確かめ方」の「reviewer が見ること。」を、それぞれの役に頼み、reviewer-a には、段 security-coverage の結果の節(PR を作る前はその下書き)も、頼むときに渡す。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
-    done_when:
-      - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: security-coverage
     by: "implementer"
     do: "きつめの PR(docs/rules/process/common/standards/security-viewpoints.md の「ルール」が定める PR)だけで行う。ほかの PR と product の PR では、この段を飛ばす。実装がそろったあと、reviewer-a の最初の `full` の round の前に、security の test の網羅を、同じ standard の「test の網羅の確かめ方」のとおりに確かめる。場合を挙げるのは、実装を書いた session とは別の session に頼み、渡すのは差分、brief(か plan)、該当する仕様と規約、その standard で、実装者の結論は渡さない(書いた者が思い付かなかった場合を見つけるため)。足りない test は implementer が足し、実装の commit のあとに足すときは、docs/rules/process/common/development-flow.md の「framework: review の記録の file」の「順番(関門が見るもの)。」の、あとから基準を直すときの順で積む。この段のあとに差分を直したら、直しで新しく起こりうる場合を挙げ足し、直しに関わる場合をやり直して、結果を書き直す。"
@@ -33,6 +28,11 @@ steps:
       - "挙げた場合を手元で実際に流せない(使い捨ての DB を用意できないなど。読むだけで済ませず、止まって strategist に報告する)"
       - "足りない test を足すことを、PR の `kind` が許さない(止まって strategist に報告する)"
       - "差分の前からある穴が見つかった(中身を公開の場所に書かず、止まって strategist に報告する)"
+  - id: prepare
+    by: "implementer"
+    do: "依頼の文を用意する。渡すのは差分と、何を確かめてほしいかだけである。変更の種類に応じて docs/rules/process/common/standards/review-viewpoints.md の表から観点を選び、unit の brief がある作業では、何を確かめてほしいかに、同じ表の行「brief の goal と範囲に照らす」を、ほかの観点より先に名指す。この repository の作業で、差分が docs/rules/process/common/standards/ai-tool-config.md の list に当たる path を持つときは、当たった path を全部名指し、その standard の「review」の観点で code として読み、読んだ path を答えの中に名指すよう頼む。framework では、development-flow.md の「framework: review の記録の file」の「review の対象。」「PR の状態だけの連絡。」に従い、各 round の判定を明記するよう頼む。きつめの PR では、security-viewpoints.md の「test の網羅の確かめ方」の「reviewer が見ること。」を、それぞれの役に頼み、reviewer-a には、段 security-coverage の結果の節(PR を作る前はその下書き)も、頼むときに渡す。こちらの結論と、もう一方の reviewer の指摘は渡さない。"
+    done_when:
+      - artifact: "path:{依頼の文の下書き。working tree の外に置き、公開の PR に載せる報告には手元の絶対 path を書かない}"
   - id: request
     by: "implementer"
     do: "reviewer-a と reviewer-b に、同じ head を並行に頼む。頼み方は、作業している repository の根の bindings.yaml で、その unit の cast が各役に名指す actor の request に従う(その unit の cast とは、その unit の brief の行 Cast: が名指し、PR の記録の file の cast が名指す cast である。記録の file ができる前は brief の行が決め、できたあとは 2 つが同じ cast を指さなければならない。行が無いこと、key が無いこと、default は、どれも同じ cast である。指していないあいだは、先の人に頼む前に決める指摘である。どちらも名指さないとき、また行も key も持たない repository では default である)(product では product の根の file)。依頼の証拠は役ごとに 1 件で、形はその役の request(その actor の request)で決まる: pr-comment なら依頼の comment の URL、それ以外なら頼んだ文を保存した file である(使わなかった形の証拠は要らない)。request(その unit の cast がその役に名指す actor の request)が pr-comment の役には、その actor の mention を付けた PR の comment で頼み、答えの先頭に、review した head の完全な sha を書いてもらう(照合の助けであり、証明ではない)。public の repository では、docs/rules/process/common/standards/push-and-merge.md の「push の前の関門(public)」に従い、push の前の読み手(書き手とは別のサブエージェントか別セッションで、実装者の会話・判断・review の案を受け取らず、要件と push する差分・commit message だけを読み、その範囲に答える者。セルフレビューは不可で、model や起動の方法は問わない。読み手が `reviewer-a` を取る actor であるときは、その回の review と 1 回にまとめてよい。そうでないときは、読みと `reviewer-a` の review を別々に行う)が、sh scripts/push-range.sh <remote 名か URL>(product では sh kaninabe/scripts/push-range.sh)が出す commit を全部読んで公開してよいと答え、同じ実行が出す git config kaninabe.contentReviewed の行をそのまま記録してから push する。request(その unit の cast がその役に名指す actor の request)が pr-comment の役には、push のあとに同じ head を頼む。"

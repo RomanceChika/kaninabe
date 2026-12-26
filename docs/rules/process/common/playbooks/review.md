@@ -98,7 +98,7 @@ stop_conditions:
   - "その unit の cast がその役に名指す actor が無い、またはその actor に request が無い(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
   - "どれかの段が書かれたとおりに行えない(docs/rules/process/common/playbooks/no-procedure.md に従う)。"
 record_in_pr:
-  - "## Procedure に、この playbook の名前(review)と、段ごとの結果を書く: 頼んだ head の sha、役ごとの依頼と答えの証拠(pr-comment の役は comment の URL。それ以外の役は、保存したことだけを書き、手元の絶対 path は書かない)、往復の数、仕分けの要点(採用・不採用・起票の件数)、きつめの PR なら段 security-coverage を行った commit の sha、もう 1 人に頼んだなら development-flow.md の「reviewer が一部を見ていないと答えたとき」の 6 が PR の本文に求めるもの、収束した head の sha。"
+  - "## Procedure に、この playbook の名前(review)と、段ごとの結果を書く: 頼んだ head の sha、役ごとの依頼と答えの証拠(pr-comment の役は comment の URL。それ以外の役は、保存したことだけを書き、手元の絶対 path は書かない)、往復の数、仕分けの要点(採用・不採用・起票の件数)、きつめの PR なら段 security-coverage を行った commit の sha、もう 1 人に頼んだなら development-flow.md の「reviewer が一部を見ていないと答えたとき」の 4 が PR の本文に求めるもの、収束した head の sha。"
 note: "どの model・service が reviewer-a と reviewer-b を担うかは repository ごとの bindings.yaml の、その unit の cast の actor が持ち、この playbook は役だけを名指す。`default` の cast の binding は、development-flow.md の「review」が名指す 2 つの reviewer である。push の前の読み手の条件(書き手とは別の session で、書き手の結論を渡さず、push する範囲を読んで答えること。model や起動の方法は問わない)は、docs/rules/process/common/standards/push-and-merge.md が言う。command の script の path は framework の根からの相対で、product では kaninabe/ を前に付けて走らせる(frontmatter_policy.md の path の規則)。"
 ---
 

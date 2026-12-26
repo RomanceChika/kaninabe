@@ -173,7 +173,7 @@
 {"id":"D-08a","release":"3.0","stage":1,"kind":"module","place":"runtime","code":400,"tests":530,"carried":0,"docs":0,"deps":["D-06a"],"sizeClass":"normal"},
 {"id":"D-09a","release":"3.0","stage":1,"kind":"module","place":"runtime","code":450,"tests":510,"carried":0,"docs":0,"deps":["D-04a","D-08a"],"sizeClass":"normal"},
 {"id":"D-10a","release":"3.0","stage":1,"kind":"module","place":"runtime","code":300,"tests":460,"carried":0,"docs":0,"deps":["D-09a","D-07a"],"sizeClass":"normal"},
-{"id":"C-22","release":"3.0","stage":1,"kind":"module","place":"testkit","code":450,"tests":200,"carried":0,"docs":0,"deps":["ST-132","ST-12","ST-12b","ST-141","ST-142","ST-135","ST-156","ST-157","ST-158","ST-159"],"sizeClass":"normal"},
+{"id":"C-22","release":"3.0","stage":1,"kind":"module","place":"testkit","code":450,"tests":200,"carried":0,"docs":0,"deps":["C-22c"],"sizeClass":"normal"},
 {"id":"C-22w","release":"3.0","stage":1,"kind":"module","place":"testkit","code":350,"tests":150,"carried":0,"docs":0,"deps":["C-22","D-03a"],"sizeClass":"normal"},
 {"id":"D-14a","release":"3.0","stage":1,"kind":"module","place":"testkit","code":150,"tests":60,"carried":0,"docs":0,"deps":["D-08a","C-22"],"sizeClass":"normal"},
 {"id":"C-23a","release":"3.0","stage":1,"kind":"module","place":"testkit","code":660,"tests":350,"carried":0,"docs":0,"deps":["C-22","C-05a","R-00","C-22w","D-09a"],"sizeClass":"normal"},

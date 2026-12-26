@@ -1654,6 +1654,8 @@ Sibling units: `registry`, `node`.
 
 ## 22. `runtime` — `packages/runtime` (prefix RT). Shipped. Framework-free, platform-free core
 
+Landed: `packages/runtime/src/engine/index.ts`: `DecisionContext`, `Rejected`, `FireDecision`, `CreateDecision`, `DeleteDecision`, `WriteDecision`, `Permit`, `canFire`, `evaluateGuard`, `refusedRole`
+
 Entries: `./engine`, `./actor`, `./actor/wire`, `./actor/forge`, `./executor`, `./entry`, `./permission`, `./refusal`, `./result`, `./ports`, `./log`, `./route`, `./input`, `./url`, `./datetime`, `./markdown`. No root entry. No jobs worker in v3.0 (R37).
 
 ```ts

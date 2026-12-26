@@ -102,6 +102,7 @@ describe("defineKind", () => {
 
   it("SY-051 throws when the schema has the place but not the key, or has it as not supported", () => {
     expect([notRefused(ALL, "gone"), notRefused(ALL, "later")]).toEqual([[], []]);
+    expect([answer("state_spec", s.object({ events: s.map(text) })), answer("screen_spec", s.object({ gate: text })), answer("access_spec", s.object({ reads: s.list(text), writes: text }))]).toEqual(["events.guard", "gate.requires_auth", "reads.by"]);
   });
   it("SY-051 control: takes a schema without the place, or with a place that is not supported", () => {
     const free = PLACES.filter(([, path]) => path !== "reads"); // `reads` is a listed key itself

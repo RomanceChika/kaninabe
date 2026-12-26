@@ -50,7 +50,7 @@ The kind (`sniffKind`):
 A refusal with `SYN1` or `SYN2`:
 
 - SY-024: it is `ok: false` with exactly one finding, of severity `error`, whose `at.file` and subject are the `file` argument.
-- SY-025: the finding says where. `SYN2` has `at.pointer` `doc_type`. `SYN1` has the pointer of the value that the character gate stops or that is too deep, and for a key of SY-014 or of the character gate the pointer of the mapping that holds it (`""` is the mapping at the top); else its `message` begins with `Line `, the number of the line in the file and a colon. A front matter that is too large, that holds a list or one value, or that the YAML reader gives up without a line has neither.
+- SY-025: the finding says where. `SYN2` has `at.pointer` `doc_type`. `SYN1` has the pointer of the value that the character gate stops or that is too deep, and for a key of SY-014, a `?` with no name, or a key of the character gate the pointer of the mapping that holds it (`""` is the mapping at the top); a character that stands in the file as itself, and all else, has the line: its `message` begins with `Line `, the number of the line in the file and a colon. A front matter that is too large, that holds a list or one value, or that the YAML reader gives up without a line has neither.
 - SY-026: no text of a finding (`message`, `fix`, `at.pointer`) holds a forbidden character.
 - SY-027: when `file` is not empty, `sniffKind` and `parseWith` do not throw, whatever the text is.
 
@@ -64,7 +64,7 @@ The keys and values against a schema (`parseWith`):
 - SY-038: a value of another form than the schema says gives `SYN5`. A text, a name and an expression are a text that is not only white space; an integer is held exactly and lies in its range; `s.oneOf` takes its own texts, letter for letter.
 - SY-039: a key that is written with nothing behind it gives `SYN5`, with `s.opt` too: it is not left out.
 - SY-040: a condition is an expression or `true` without quotes, which is "no condition" and stays `true` in the value. `false`, and a text that is only `true` or `false`, give `SYN5`.
-- SY-041: `requires` gives `SYN6` when the key is there and the one it needs is not; with `when`, only while that key has that value, as it is written: `"true"` stands for the truth value too. For SY-041 to SY-043, a key is there when it is written, with nothing behind it too.
+- SY-041: `requires` gives `SYN6` when the key is there and the one it needs is not; with `when`, only while that key has that value, as it is written: `"true"` stands for the truth value too, and `"1"` for the number however it is written. For SY-041 to SY-043, a key is there when it is written, with nothing behind it too.
 - SY-042: `excludes` gives `SYN6` when both keys are there.
 - SY-043: `one_of` gives `SYN6` unless exactly one of its keys is there.
 - SY-044: a key with `s.unsupported` that is there gives `SYN7`, whatever it holds.

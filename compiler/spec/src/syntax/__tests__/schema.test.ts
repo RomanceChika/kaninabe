@@ -28,6 +28,10 @@ describe("parseWith: the value", () => {
       },
     });
   });
+  it("SY-033 gives the values that are easy to lose as they are", () => {
+    const body = s.object({ a: s.bool("yes or no"), b: s.int("a number"), c: s.text("a text"), d: s.list(s.text("a text")) });
+    expect(parseWith(body, doc('a: false\nb: 0\nc: " x "\nd: []'), FILE)).toEqual({ ok: true, value: { $at: "", a: false, b: 0, c: " x ", d: [] }, findings: [] });
+  });
   it("SY-033 gives a pair in a list as a mapping, with its values", () => {
     const body = s.object({ a: s.list(s.map(s.int("a number"))) });
     expect([parseWith(body, doc("a: [b: 5]"), FILE), found(body, "a: [b: on]"), found(body, "a: [b: ]")]).toEqual([{ ok: true, value: { $at: "", a: [{ b: 5 }] }, findings: [] }, ["SYN1 -"], ["SYN5 a[0].b"]]);
@@ -92,11 +96,13 @@ describe("parseWith: the findings", () => {
     expect(others("SYN5 a", s.oneOf(["new", "old"], "a state"), ["New", '"new "', "true", "[new]", "toString"])).toEqual([]);
     expect(others("SYN5 a", s.int("a number", { min: 1, max: 9 }), ["0", "10", "1.5", '"3"', "true", "-3"])).toEqual([]);
     expect(others("SYN5 a", s.int("a number", { min: 1 }), ["0"])).toEqual([]);
+    expect([others("SYN5 a", s.int("a number", { min: 0 }), ["-1"]), others("SYN5 a", s.int("a number", { max: 0 }), ["1"])]).toEqual([[], []]);
     expect(others("SYN5 a", s.int("a number", { max: 9 }), ["10"])).toEqual([]);
     expect(others("SYN5 a", s.list(s.text("a text")), ["x", "{ b: x }", "5"])).toEqual([]);
     expect(others("SYN5 a", s.map(s.text("a text")), ["x", "[x]", "5"])).toEqual([]);
     expect(others("SYN5 a", s.object({}), ["x", "[]", "true"])).toEqual([]);
     expect(found(s.object({ a: s.list(s.map(s.int("a number"))) }), "a: [ { b: 1 }, { b: 2, c: x } ]")).toEqual(["SYN5 a[1].c"]);
+    expect(found(s.object({ a: s.list(s.text("a text")) }), "a:\n  - x\n  -")).toEqual(["SYN5 a[1]"]);
   });
   it("SY-038 control: takes a value of the form", () => {
     expect(others("", s.text("a text"), ["x", '"5"', '"true"', '" x "'])).toEqual([]);
@@ -129,7 +135,7 @@ describe("parseWith: the findings", () => {
     const always = s.object(PAIR, [{ kind: "requires", key: "a", needs: "b" }]);
     const sometimes = s.object(PAIR, [{ kind: "requires", key: "a", needs: "b", when: { key: "c", equals: "x" } }]);
     expect([found(always, "a: x"), found(sometimes, "a: x\nc: x"), found(always, "a:")]).toEqual([["SYN6 b"], ["SYN6 b"], ["SYN5 a", "SYN6 b"]]);
-    expect(found(s.object({ d: s.list(always) }), "d: [ { a: x } ]")).toEqual(["SYN6 d[0].b"]);
+    expect(found(s.object({ d: s.list(s.map(always)) }), "d: [ { e: { a: x } } ]")).toEqual(["SYN6 d[0].e.b"]);
     const flag = s.object({ on: s.bool("on or off"), a: s.opt(s.text("a"), "neutral") }, [{ kind: "requires", key: "on", needs: "a", when: { key: "on", equals: "true" } }]);
     expect([found(flag, "on: true"), found(flag, "on: false")]).toEqual([["SYN6 a"], []]);
   });

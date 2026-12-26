@@ -58,7 +58,7 @@ describe("where the front matter is", () => {
   });
 
   it("SY-007 refuses a front matter with no closing line", () => {
-    expect(others("SYN1", ["---", "---\n", "---\ndoc_type: role_spec\n", "---\ndoc_type: role_spec\nid: a\n ---\n", "---\ndoc_type: role_spec\n--- x\n", "---\ndoc_type: role_spec\n----\n"])).toEqual([]);
+    expect(others("SYN1", ["---", "---\n", "---\ndoc_type: role_spec\n", "---\ndoc_type: role_spec\nid: a\n ---\n", "---\ndoc_type: role_spec\n--- x\n", "---\ndoc_type: role_spec\n----\n", "---\ndoc_type: role_spec\n---\u00A0\n"])).toEqual([]);
   });
   it("SY-007 control: the closing line makes the same text readable, at the end of the text too", () => {
     expect(read("---\ndoc_type: role_spec\n---")).toBe("role_spec");

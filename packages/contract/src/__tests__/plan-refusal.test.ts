@@ -116,6 +116,11 @@ describe("CT-130 the reader of a refusal detail", () => {
     expect(readRefusal(code, detail)).toBeUndefined();
   });
 
+  // a name that every object has is no stage, also with a word that would pass at a stage
+  it.each(['{"stage":"toString","word":"over_limit"}', '{"stage":"constructor","word":"over_limit"}', '{"stage":"__proto__","word":"over_limit"}'])("CT-130 gives undefined, and does not throw, for %s", (detail) => {
+    expect(["UC403", "UC409", "UC412"].map((code) => readRefusal(code, detail))).toStrictEqual([undefined, undefined, undefined]);
+  });
+
   it.each(["uc403", " UC403", "UC403 "])("CT-130 gives undefined for the code %j, which is not the very code", (code) => {
     expect(readRefusal(code, role)).toBeUndefined();
   });

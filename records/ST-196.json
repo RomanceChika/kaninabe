@@ -32,6 +32,18 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "82cbef2f48dd93fe1531d90b48aa3ff710561738"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "f919ded2f5b974d70be839762203607babe8410995e3f7308fb972b114d2158a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "3aa4d8099a0a93bc455941914037fe7542ae451b"
     }
   ]
 }

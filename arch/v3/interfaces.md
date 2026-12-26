@@ -1868,6 +1868,8 @@ export const POLICIES: { id: string; kind: 'syntax' | 'boundary' | 'sdk-home' | 
 
 ## 24. `testkit` — `packages/testkit` (prefix TK). One testkit (R40). Never imported by production code
 
+Landed: `packages/testkit/src/db/index.ts`: `DisposableDb`, `DbSession`, `createDisposableDb`
+
 ```ts
 // ./db — a disposable database on stock PostgreSQL
 // `DisposableDb` is a `DbConnection` (`runtime` `./ports`, section 22) that can also be dropped: an app imports the small type and not the testkit (skeleton 2 had to stub it)

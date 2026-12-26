@@ -63,6 +63,13 @@ interface Key {
   readonly optional: boolean;
   readonly readonly: boolean;
 }
+/** What a node that is a list (`[]`) or a mapping (`{}`) says about writing to it. */
+const listOf = (node: ts.Node): { readonly mark: string; readonly readonly: boolean } | undefined => {
+  if (ts.isArrayTypeNode(node)) return { mark: "[]", readonly: ts.isTypeOperatorNode(node.parent) && node.parent.operator === ts.SyntaxKind.ReadonlyKeyword };
+  const name = ts.isTypeReferenceNode(node) ? node.typeName.getText() : undefined;
+  if (name === "Array") return { mark: "[]", readonly: false };
+  return name === "Record" ? { mark: "{}", readonly: ts.isTypeReferenceNode(node.parent) && node.parent.typeName.getText() === "Readonly" } : undefined;
+};
 /** Every key of every type that the entry exports and of every type of the unit that one of them names, with the mappings inside them, and every list as the key `[]`. */
 const keysOf = (): readonly Key[] => {
   const keys = new Map<string, Key>();
@@ -81,9 +88,8 @@ const keysOf = (): readonly Key[] => {
       ts.forEachChild(node, (child) => visit(child, inner));
       return;
     }
-    if (ts.isArrayTypeNode(node)) add({ path: `${path}[]`, optional: false, readonly: ts.isTypeOperatorNode(node.parent) && node.parent.operator === ts.SyntaxKind.ReadonlyKeyword });
-    if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "Array") add({ path: `${path}[]`, optional: false, readonly: false });
-    if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "Record") add({ path: `${path}{}`, optional: false, readonly: ts.isTypeReferenceNode(node.parent) && node.parent.typeName.getText() === "Readonly" });
+    const list = listOf(node);
+    if (list !== undefined) add({ path: `${path}${list.mark}`, optional: false, readonly: list.readonly });
     if (ts.isTypeReferenceNode(node)) open(program.getTypeChecker().getSymbolAtLocation(node.typeName));
     if (ts.isExpressionWithTypeArguments(node)) open(program.getTypeChecker().getSymbolAtLocation(node.expression));
     ts.forEachChild(node, (child) => visit(child, path));

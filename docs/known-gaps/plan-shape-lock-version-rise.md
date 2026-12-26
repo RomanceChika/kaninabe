@@ -1,6 +1,6 @@
 # A lock of `./plan` recomputed at the same version is green
 
-`packages/contract/plan-shape.lock` holds `PLAN_VERSION` and the sha256 of the emitted declarations of `@kaninabe/contract/plan`. The test `CT-127` compares each with the tree it runs in.
+`packages/contract/plan-shape.json` holds `PLAN_VERSION` and the sha256 of the emitted declarations of `@kaninabe/contract/plan`. The test `CT-127` compares each with the tree it runs in.
 
 - **The rule.** A change that changes that sha256 raises `PLAN_VERSION`. The version is how an emitted plan and the run time that reads it are known to have the same shape: with another shape and the same version, a newer run time reads an old plan without a word. Formatting and comments do not change the sha256, so they do not raise the version.
 - **The one exception.** A pull request that upgrades TypeScript, changes no declaration, and gets another emitted text: it recomputes the sha256 and keeps the version.

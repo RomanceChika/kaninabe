@@ -921,6 +921,8 @@ const GATED_JOBS = ['secrets', 'v3-tree', 'db', ...SPLIT_JOBS];
 const GATE_IF = "github.event_name != 'schedule' || needs.plan.outputs.run == 'true'";
 const TOOLS_INSTALL = 'sh scripts/setup-dev-env.sh --bin-dir "$RUNNER_TEMP/bin" --no-hooks --no-path-check\necho "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"';
 const SETUP = ['npm ci', 'npm --prefix legacy/spec-tools ci', 'npm --prefix docs ci', TOOLS_INSTALL];
+/** What a split job runs before the common setup: the check of the lockfiles comes before the first install from them. */
+const BEFORE_SETUP = { framework: [['node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts --root "$GITHUB_WORKSPACE"', 'legacy/spec-tools']] };
 const VITEST = (set) => ['./node_modules/.bin/vitest run --config vitest' + set + '.config.ts', 'legacy/spec-tools'];
 /** The commands of each split job after the common setup: together they are the former `checks` job, and `npm run test:spec-tools` as its two sets. */
 const SPLIT_STEPS = {
@@ -934,7 +936,8 @@ const SPLIT_STEPS = {
 
 /** A body is compared by its text, one line feed at its end aside; a command is [body, `if`, working directory, shell] and the steps of a job are in order. */
 const L = (...lines) => lines.join('\n');
-const split = (id) => [...SETUP.map((c) => [c, null, null, null]), ...SPLIT_STEPS[id].map(([c, wd]) => [c, null, wd ?? null, null])];
+const rows = (commands) => commands.map(([c, wd]) => [c, null, wd ?? null, null]);
+const split = (id) => [...rows(BEFORE_SETUP[id] ?? []), ...rows(SETUP.map((c) => [c])), ...rows(SPLIT_STEPS[id])];
 const FROZEN_STEP = L(
   'base=$(git merge-base "origin/$BASE_REF" HEAD)',
   'git diff --no-renames --diff-filter=A --name-only -z "$base" HEAD -- records/ > "$RUNNER_TEMP/added-records"',
@@ -1384,6 +1387,68 @@ describe('ci.yml: `full` installs the dependencies of every tracked lockfile (th
   });
 });
 
+describe('ci.yml: `framework` checks the lockfiles before it installs from them', () => {
+  const manifests = execFileSync('git', ['ls-files', '-z', '--', '*package.json', '*package-lock.json'], { cwd: repoRoot, encoding: 'utf8', env: GIT_ENV }).split('\0').filter((f) => /(^|\/)package(-lock)?\.json$/.test(f));
+  const FILES = ['product.md', 'legacy/spec-tools/cli', 'legacy/spec-tools/lib', ...manifests];
+  const HIDDEN = 'NOT_FOR_THE_LOG';
+  /** The first command of the job, run as the job runs it on a tree without any installed dependency, with `added` put into the tree: [exit status, the paths that it is red on]. */
+  const firstCommand = (added = {}, env = {}) => {
+    const step = parseCi(real('ci.yml')).jobs.framework.steps.find((s) => s.run !== undefined);
+    // Another command would run for real, and `npm ci` asks the network.
+    assert.deepEqual([[step.run, step['working-directory']]], BEFORE_SETUP.framework);
+    const tree = mkdtempSync(path.join(ROOT, 'lock files-'));
+    for (const f of FILES) cpSync(path.join(repoRoot, f), path.join(tree, f), { recursive: true });
+    for (const [f, text] of Object.entries(added)) {
+      mkdirSync(path.join(tree, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(tree, f), text);
+    }
+    const r = spawnSync('bash', ['-e', '-c', step.run], { cwd: path.join(tree, step['working-directory']), encoding: 'utf8', env: { ...RUNNER, GITHUB_WORKSPACE: tree, PATH: process.env.PATH, HOME: tree, LC_ALL: 'C.UTF-8', ...env } });
+    rmSync(tree, { recursive: true });
+    const locks = manifests.filter((f) => f.endsWith('package-lock.json')).length;
+    assert.ok(r.stdout.includes(`deps:check:offline: lockfile ${locks} `), `exit ${r.status}: ${r.stdout}${r.stderr}`);
+    assert.ok(!`${r.stdout}${r.stderr}`.includes(HIDDEN), 'the log holds a value of the added file');
+    return [r.status, r.stdout.split('\n').filter((l) => l.startsWith('赤 ')).map((l) => l.split(' ')[1])];
+  };
+
+  it('is green on the lockfiles of the repository', () => {
+    assert.deepEqual(firstCommand(), [0, []]);
+  });
+
+  for (const f of ['yarn.lock', 'packages/contract/data.lock', 'packages/contract/npm-shrinkwrap.json', '.npmrc', 'legacy/spec-tools/.npmrc']) {
+    it(`is red on ${f}, and names it`, () => {
+      assert.deepEqual(firstCommand({ [f]: 'x\n' }), [1, [f]]);
+    });
+  }
+
+  for (const f of ['legacy/product.md', 'legacy/spec-tools/product.md']) {
+    it(`reads the whole repository when a second declaration is added at ${f}`, () => {
+      assert.deepEqual(firstCommand({ [f]: 'x\n', 'yarn.lock': 'x\n' }), [1, ['yarn.lock']]);
+    });
+  }
+
+  it('reads the whole repository when INIT_CWD names another directory', () => {
+    assert.deepEqual(firstCommand({ 'yarn.lock': 'x\n' }, { INIT_CWD: '/' }), [1, ['yarn.lock']]);
+  });
+
+  it('is red without the path of the checkout', () => {
+    assert.throws(() => firstCommand({}, { GITHUB_WORKSPACE: '' }), /exit 1: deps:check:offline: --root /);
+  });
+
+  it('does not print the user part of a source, or what a configuration file holds', () => {
+    const lock = JSON.parse(readFileSync(path.join(repoRoot, 'tools/package-lock.json'), 'utf8'));
+    const name = Object.keys(lock.packages).find((k) => k !== '');
+    lock.packages[name].resolved = `https://${HIDDEN}@example.invalid/x.tgz`;
+    assert.deepEqual(firstCommand({ 'tools/package-lock.json': JSON.stringify(lock), '.npmrc': `${HIDDEN}\n` }), [1, ['.npmrc', 'tools/package-lock.json']]);
+  });
+
+  it('is red on an entry of a lockfile that is not from the registry', () => {
+    const lock = JSON.parse(readFileSync(path.join(repoRoot, 'tools/package-lock.json'), 'utf8'));
+    const name = Object.keys(lock.packages).find((k) => k !== '');
+    lock.packages[name].resolved = 'https://example.invalid/x.tgz';
+    assert.deepEqual(firstCommand({ 'tools/package-lock.json': JSON.stringify(lock) }), [1, ['tools/package-lock.json']]);
+  });
+});
+
 describe('ci.yml: `db` reserves the ports of the local Supabase before an outgoing connection can take them', () => {
   /** Runs the step of `db` that reserves the ports in bash, with a `sysctl` and a `sudo` of its own: `present` is the list the runner has (undefined: it cannot be read), `refuse` makes the write fail. */
   function reserve(ciText, { present, refuse = false } = {}) {
@@ -1537,6 +1602,9 @@ describe('ci.yml: the deciding step of a night reads the list of runs to its end
   });
 });
 
+/** The step of `framework` that checks the lockfiles, as `ci.yml` holds it. */
+const LOCKFILE_STEP = '      - name: The lockfiles, before the first install from them\n        working-directory: legacy/spec-tools\n        run: node --import ./cli/ts-js-resolve.mjs cli/deps-check-offline.ts --root "$GITHUB_WORKSPACE"\n';
+
 describe('ci.yml: the stages are in parallel, a night and a version without a tag run the full stage, and a failed stage is never read as a pass', () => {
   it('the real ci.yml has no finding (events, the split of the former checks job, the conditions, and the behaviour of the three deciding steps run in bash)', () => {
     assert.deepEqual(ciFindings(real('ci.yml')), []);
@@ -1597,6 +1665,11 @@ describe('ci.yml: the stages are in parallel, a night and a version without a ta
     'the night asks only for the runs that succeeded': (t) => t.replace('&per_page=30', '&status=success&per_page=30'),
     'the job `finish` is allowed to fail': (t) => t.replace('    needs: [plan, full]\n    if: always()\n', '    needs: [plan, full]\n    if: always()\n    continue-on-error: true\n'),
     'the job `checks` is allowed to fail': (t) => t.replace('    if: always()\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job', '    if: always()\n    continue-on-error: true\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Every job'),
+    'the check of the lockfiles is dropped': (t) => t.replace(LOCKFILE_STEP, ''),
+    'the check of the lockfiles comes after the first install': (t) => t.replace(`${LOCKFILE_STEP}      - run: npm ci\n`, `      - run: npm ci\n${LOCKFILE_STEP}`),
+    'the check of the lockfiles is switched off': (t) => t.replace(LOCKFILE_STEP, LOCKFILE_STEP.replace('        working-directory:', '        if: false\n        working-directory:')),
+    'the check of the lockfiles is allowed to fail': (t) => t.replace(LOCKFILE_STEP, `${LOCKFILE_STEP}        continue-on-error: true\n`),
+    'the check of the lockfiles runs in another directory': (t) => t.replace(LOCKFILE_STEP, LOCKFILE_STEP.replace('working-directory: legacy/spec-tools', 'working-directory: docs')),
     'the dependency audit of `full` is switched off': (t) => t.replace('      - run: npm run deps:check -- --complete', '      - if: false\n        run: npm run deps:check -- --complete'),
     'the dependency audit of `full` is allowed to fail': (t) => t.replace('      - run: npm run deps:check -- --complete', '      - run: npm run deps:check -- --complete\n        continue-on-error: true'),
     'the integration tests of the database job run on a push alone': (t) => t.replace('      - run: npm --prefix legacy/spec-tools run test:integration', "      - if: github.event_name == 'push'\n        run: npm --prefix legacy/spec-tools run test:integration"),

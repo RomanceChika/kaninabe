@@ -2,7 +2,7 @@ name: mutation
 
 # Mutation testing (Stryker, tools/mutation) on the files of a pull request that tools/gate/security-paths.tsv of the base branch lists.
 # The list of the changes that no test turned red goes into the summary of the run, for the reader of the pull request.
-# It is not a required check. It is red when there were files to run and not one of them did, never for what is left on the list.
+# It is not a required check. It is red when a step fails or when there were files to run and not one of them did, never for what is left on the list.
 # It runs the code of the pull request, so it runs on `pull_request` alone, reads the repository only and is given no secret.
 on:
   pull_request:
@@ -26,8 +26,9 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci --ignore-scripts
+      # Vitest adds a report of its own to the summary for every change that is run, so the program is not told where the summary is.
       - name: List the changes that no test turned red
         env:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
-        run: node tools/mutation/src/cli.ts "refs/remotes/origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: env -u GITHUB_STEP_SUMMARY node tools/mutation/src/cli.ts "refs/remotes/origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -46,6 +46,9 @@ const MEMBERS = `MemberExpression[computed=false] > ${NAME}.property, ObjectPatt
 /** The text `constructor`, but for an element of the list in `new Set([…])` and the key that an object or a class declares without brackets. */
 const TEXTS = [":matches(Literal[value='constructor'], TemplateLiteral[expressions.length=0][quasis.0.value.cooked='constructor'])", ":not(NewExpression[callee.name='Set'] > ArrayExpression > *)", ":not(ObjectExpression > Property[computed=false] > .key)", ":not(MethodDefinition[computed=false] > .key)"].join("");
 
+/** The name of the member that a host calls with the parts of a stack, in any place: a name of its own, a key, a text. No module needs it. */
+const HOOKS = ["Identifier[name='prepareStackTrace']", "Literal[value='prepareStackTrace']", "TemplateLiteral[expressions.length=0][quasis.0.value.cooked='prepareStackTrace']"].join(", ");
+
 export const importOnly: Rule.RuleModule = {
   meta: { type: "problem", schema: [], ...REPORTING },
   create: (context) => {
@@ -61,6 +64,9 @@ export const importOnly: Rule.RuleModule = {
       [MEMBERS]: (node: Rule.Node) => report(node, "the member `constructor`"),
       [TEXTS]: (node: Rule.Node) => {
         if (!inType(node)) report(node, "the text `constructor` outside `new Set([…])`");
+      },
+      [HOOKS]: (node: Rule.Node) => {
+        if (!inType(node)) report(node, "the name `prepareStackTrace`");
       },
       [SOURCES]: (node: Rule.Node) => {
         const name = textOf(node);

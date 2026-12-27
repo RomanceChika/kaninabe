@@ -1,9 +1,9 @@
 import type { Rule } from "eslint";
 import { problem } from "./report.ts";
 
-const TOKEN = /(?<![A-Za-z0-9_./@-])(?:docs|compiler|packages|tools|arch|conformance)\/[A-Za-z0-9_./-]*/g;
+const TOKEN = /(?<![A-Za-z0-9_./@-])(?:docs|compiler|packages|tools|arch|conformance)\/(?:[A-Za-z0-9_./-]|[^\p{ASCII}\s])*/gu;
 const URL_TEXT = /https?:\/\/\S+/g;
-const SENTENCE_END = /[.,;:)]+$/;
+const SENTENCE_END = /(?:[.,;:)]|(?!\p{ASCII})\p{P})+$/u;
 const NOWHERE = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } };
 
 /** A path is there when the tree has the file, or has a file below the folder. */

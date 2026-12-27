@@ -155,6 +155,12 @@
    "verdict": "clear",
    "commit": "884f01040129241e340d9b2b37a54a288f6cae53",
    "answer": "https://github.com/RomanceChika/kaninabe/pull/481#issuecomment-8107598019"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "77beb799f03643c722493d6369082bb7d068024d"
   }
  ]
 }

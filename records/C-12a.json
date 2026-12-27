@@ -228,6 +228,24 @@
     "test-gap": 2
    },
    "commit": "8476bc3828ff7bb88c9240fcf946f21b7f725a3b"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 2
+   },
+   "commit": "50e39ebc5d16f9c7bf0c55ca884281350095db15"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 2
+   },
+   "commit": "50e39ebc5d16f9c7bf0c55ca884281350095db15"
   }
  ]
 }

@@ -1216,6 +1216,7 @@ chosen: grants typed so that a surface role can only hold `select` and the privi
 ## 14. `lower/query` — `compiler/lower/query` (prefix PQ). Layer: data. Its plan types live in `plan`
 
 Landed: `compiler/plan/src/index.ts`: `QueryPlans`, `QueryPlan`
+Landed: `compiler/lower/src/query/index.ts`: `planQueries`, `restrict`, `empty`
 
 ```ts
 // entry: .

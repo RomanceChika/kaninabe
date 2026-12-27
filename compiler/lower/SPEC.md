@@ -80,3 +80,51 @@ entry point `./locks`。操作の function が、判定と書き込みの前に�
 - lock を取る SQL は書かない。SQL を書くのは `emit/sql` である。
 - `PL2` と一緒に返す plan は、SQL にしてよい plan ではない。problem が在る plan を SQL にしないのは、呼ぶ側と `pipeline` である。
 - 渡された `WriteShape` が、操作の仕様と合っているかは、PL-005 から PL-007 が言うことのほかは見ない。対象の引数がどの引数か(`p_id` か)も見ない。
+
+## query
+
+entry point `./query`。一覧ごとに、どの table のどの行と列を、どの順で読み、だれが聞けるかの plan を作る。出どころは design book の §14。plan にする query の形は、§14 の「What is planned」が並べる。
+
+### 一覧
+
+- PQ-001: plan の `queries` は、仕様の query の順に、query ごとに 1 つである(PQ-013 の query を除く)。`fn` は `exposed` の `list_<query の id>` で、引数は `text[]` 1 つ、実行できるのは `authenticated` だけである。`source` は集約の table、`forRoles` は `for` の role を書かれた順に、`paging` は 50 行ずつである。
+- PQ-002: `columns` は、query が名指す field を、書かれた順に 1 つずつ持つ。database の名前と、null がありうるかは、`SchemaPlan` の column から取る。状態の列は、その field を持つ状態機械を名指す。
+- PQ-003: `orderBy` は、`sort` を書かれた順に持つ。名前と型は `SchemaPlan` の column から取る。
+- PQ-004: `where` は、書かれた条件の全部を、書かれた順に、1 つずつ持つ。path は、`SchemaPlan` の、その field の column になる。
+
+### plan にしない形
+
+どれも、その一覧を画面が使うかどうかによらず throw する。
+
+- PQ-005: `via: 'rls'`、`returns: 'many'`、`paging: 'cursor'` でないもの(`paging: 'none'` は PQ-013)、`params`、`scopeCondition`、`includes`、`boundedBy` を持つもの。
+- PQ-006: 同じ id の query が 2 つ在る仕様、仕様の集約でない集約を読む query、`SchemaPlan` に、その集約の table がちょうど 1 つ無いもの、`AccessPlan` に、その名前の table がちょうど 1 つ無いか、在っても別の集約のものであるもの(別の集約も同じ table を持てば、2 つ在る)、どちらかの plan で table が `base` の外に在るもの、名指す field の column がちょうど 1 つ無いもの(PQ-013 の query の並び順を除く)。
+- PQ-007: `for` が空か、同じ role を 2 回名指すか、仕様の role でないものを名指す query。
+- PQ-008: table の読む規則のどれか 1 つでも見せない field を持つか、`SchemaPlan` の column のどれか 1 つでも規則が見せないと言う時。条件つきの規則でも、`for` に無い role の規則でも、一覧が見せない field でも同じである。
+- PQ-009: 列が、集約の field でないか、2 回名指されるか、状態の列なのに、その field を持ち、その型が名指す名前の状態機械が、集約にちょうど 1 つ無いもの。
+- PQ-010: 並び順(PQ-013 の query のものを除く)が、一覧の見せない field か、同じ field を 2 回名指すか、`id` で終わらないか、null がありうる column か、`SqlScalarType` でない column を名指すもの。
+- PQ-011: 条件が、`query_filter` のために検査された式でないか、その行の field でない path(参照の先、実行者の列、`actor.id`、`now`、別の集約の field)を持つもの。
+
+### 問題
+
+- PQ-012: `for` の role のうち、`AccessPlan` の、その table の `reads` のどれも名指さないものごとに、`PQ1` を 1 件返す。仕様の `scope: none` の規則だけが名指す role もそうである。一覧は `queries` に残る。
+- PQ-013: 理由の無い `paging: 'none'` は、`PQ2` を返し、ほかの問題が在っても `queries` に入れない。並び順は見ない。ほかの所が plan にしない形なら、throw する。
+- PQ-014: 一覧の function が、別の table の文書に宣言されていれば、文書ごとの table の名前で見て、宣言の場所を持つ `PQ3` を返す。
+- PQ-015: 一覧の function が、`list` でない `shape` で宣言されていれば、宣言の場所を持つ `PQ4` を返す。
+- PQ-016: function の名前にできない id は `PK1` になる。問題は、全部の query と宣言を見て、全部並べる。
+
+### 全体
+
+- PQ-017: 渡された仕様と plan を変えず、同じものからはいつも同じ plan になる。
+- PQ-018: `restrict` は、範囲が名指す query だけを、元の順で残す。範囲が全部なら、全部を残す。`empty` は、query の無い仕様の plan と同じである。
+- PQ-019: entry point が export する値は `planQueries`、`restrict`、`empty` だけである。
+- PQ-020: query を選んでいない仕様では、plan は空で、問題も無い。table の文書を選んでいない仕様では、`PQ3` と `PQ4` を返さない。
+
+### 約束しないこと
+
+- `AccessPlan` の `policies` が読む規則に合うこと、`SchemaPlan` の `id` が主キーであること、違う field が違う column を持つことは、ここでは見ない。その plan を作る unit が決める。
+- 一覧の function が、どの文書にも宣言されていないことは、ここでは問題にしない。
+- 並び順に index が在ることは見ない。
+- `SchemaPlan` の column の型が、仕様の field の型に合うことは、`lower/schema` が決める。
+- 式の path の書かれた名前と、解決された先が合うことは、仕様を読む側が決める。
+- 問題が 1 つでも在る時の plan は、使えない(名前の代わりに `_` が入る)。渡す側が `problems` を見て止める。
+- PostgreSQL で実際に、見えてよい行と列だけが返ることは、`emit/sql` と `conformance` の test が見る。

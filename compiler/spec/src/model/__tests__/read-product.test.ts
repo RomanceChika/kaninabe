@@ -7,7 +7,7 @@ import { KINDS, keysOf, parseDoc, PLACEMENTS, readProduct, wantedGlobs } from "@
 import { OPS_KINDS } from "@kaninabe/spec/ops";
 import { PRODUCT_KINDS } from "@kaninabe/spec/product";
 import { UI_KINDS } from "@kaninabe/spec/ui";
-import { changed, LOAN, placeOf, PRODUCT_FILE, productOf, textOf, type Change } from "./staffed.ts";
+import { changed, charactersOutside, LOAN, placeOf, PRODUCT_FILE, productOf, textOf, type Change } from "./staffed.ts";
 
 // A-11c, arch/v3/interfaces.md sections 5.3 and 7: the table of the kinds, their places, and `product.md`.
 
@@ -85,11 +85,19 @@ describe("product.md", () => {
     ["opening: 001_schemas.sql", "opening: ../001_schemas.sql", ["P4 migrations.opening"]], ["closing: 090_privileges.sql", "closing: /090_privileges.sql", ["P4 migrations.closing"]], ["closing: 090_privileges.sql", "closing: 001_schemas.sql", ["P6 migrations.closing"]], ["opening: 001_schemas.sql\n  closing: 090_privileges.sql", "opening: \"*.sql\"\n  closing: \"{a,b}.sql\"", ["P4 migrations.closing", "P4 migrations.opening"]],
   ])("SM-017 refuses, in place of `%s`, `%s`", (from, to, findings) => expect(answer(product(from, to))).toStrictEqual(findings));
   it.each<readonly [string, string]>([["as it is", text()], ["with a line of stars in prose", `${text()}***\n`], ["with CRLF", text().replaceAll("\n", "\r\n")], ["with migrations in a directory", product("opening: 001_schemas.sql", "opening: first/001_schemas.sql")], ["with a root of digits and signs", product("specs: docs/specs", "specs: Docs-2/my_specs.v1")], ["with a root of one part", product("specs: docs/specs", "specs: s")]])("SM-017 control: reads the file %s", (_title, source) => expect(answer(source)).toBe("ok"));
+  it("SM-017 refuses every character of ASCII that a path is not made of, wherever the shell might read it in its own way", () => {
+    const paths = charactersOutside(/[\w./-]/u).flatMap((one) => [`docs/a${one}b`, `${one}a`, `a${one}`]);
+    expect(paths.length).toBeGreaterThan(80);
+    for (const path of paths) expect([path, answer(product("specs: docs/specs", `specs: ${JSON.stringify(path)}`)), answer(product("closing: 090_privileges.sql", `closing: ${JSON.stringify(path)}`))]).toStrictEqual([path, ["P4 roots.specs"], ["P4 migrations.closing"]]);
+  });
   it("SM-017 refuses every group that is there again, at its own place", () => expect(answer(product("  - data_tables", "  - jobs\n  - queries\n  - queries\n  - jobs"))).toStrictEqual(["P6 uses[2]", "P6 uses[3]"]));
   it("SM-017 control: two files of one name in two directories are two", () => expect(answer(text([PRODUCT_FILE, "opening: 001_schemas.sql", "opening: first/001.sql"], [PRODUCT_FILE, "closing: 090_privileges.sql", "closing: last/001.sql"]))).toBe("ok"));
 
   it("SM-026 refuses an id that is spelled in another way", () => {
     for (const id of ["Library", "my library", "library--one", "library-_one", "-library", "library-", "1library", "library.one", "bücher"]) expect([id, answer(product("id: product-roots", `id: "${id}"`))]).toStrictEqual([id, ["P4 id"]]);
+  });
+  it("SM-026 refuses every other character of ASCII in an id", () => {
+    for (const one of charactersOutside(/[a-z0-9_-]/u)) expect([one, answer(product("id: product-roots", `id: ${JSON.stringify(`a${one}b`)}`))]).toStrictEqual([one, ["P4 id"]]);
   });
   it("SM-026 control: takes an id of one letter, of parts and of a word of the expressions", () => {
     for (const id of ["library", "l", "my_library", "my-library-2", "constructor", "now"]) expect([id, answer(product("id: product-roots", `id: ${id}`))]).toStrictEqual([id, "ok"]);

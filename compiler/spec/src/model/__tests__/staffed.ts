@@ -24,6 +24,9 @@ export const FILES: Readonly<Record<string, string>> = {
 };
 export const textOf = (file: string): string => FILES[file] ?? "";
 
+/** The printable characters of ASCII that a pattern does not take, so that a test can go through every one of them. */
+export const charactersOutside = (taken: RegExp): readonly string[] => Array.from({ length: 95 }, (_, index) => String.fromCodePoint(0x20 + index)).filter((one) => !taken.test(one));
+
 /** One change of a file: a part that stands in it once, and what stands there instead. `null` as the file takes it away, and a text makes a new one. */
 export type Change = readonly [file: string, from: string, to: string] | readonly [file: string, whole: string | null];
 

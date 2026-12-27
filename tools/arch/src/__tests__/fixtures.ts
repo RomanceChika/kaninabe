@@ -86,6 +86,8 @@ const trackedFiles = (): Record<string, string> => ({
   "arch/v3/module-tree.json": root("arch/v3/module-tree.json"),
   "arch/v3/gate-data.json": root("arch/v3/gate-data.json"),
   "arch/v3/interfaces.md": root("arch/v3/interfaces.md"),
+  "arch/v3/rider-paths.json": root("arch/v3/rider-paths.json"),
+  "arch/v3/work-units.json": root("arch/v3/work-units.json"),
   ...sync(architecture),
   ...shellFiles(),
   "package.json": rootPackage(),

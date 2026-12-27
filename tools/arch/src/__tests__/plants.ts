@@ -33,6 +33,11 @@ const staleDesignList = (s: Snapshot): Snapshot =>
 /** A mark, with the empty line after it, under the first section heading of the book; the list is not touched. */
 const markedBook = (s: Snapshot): Snapshot => edit(s, BOOK_PATH, (t) => t.replace(/^(## .*\n\n)/m, "$1Landed: `compiler/base/src/index.ts`\n\n"));
 
+const RIDERS = "arch/v3/rider-paths.json";
+/** The first row of the rider paths (ST-17, place `tools/arch`) with its paths replaced. */
+const firstRiderPaths = (s: Snapshot, paths: string): Snapshot =>
+  withDesignList(edit(s, RIDERS, (t) => t.replace(/"paths": \[[^\]]*\]/, `"paths": ${paths}`)));
+
 export const plants: Readonly<Record<string, Plant>> = {
   "base-imports-spec": unitFile("compiler/base/src/findings/leak.ts", "@kaninabe/spec"),
   "expr-imports-base": quiet((s) => withFile(s, "compiler/expr/src/uses-base.ts", 'import type { Y } from "@kaninabe/base";\n')),
@@ -111,4 +116,6 @@ export const plants: Readonly<Record<string, Plant>> = {
   "table-edited": quiet((s) => edit(s, "tools/quiet/src/commands.table.ts", (t) => `${t}// edited\n`)),
   "design-hash-stale": { apply: staleDesignList, offender: "arch/v3/design-files.sha256" },
   "design-hash-marked": quiet(markedBook),
+  "rider-path-of-other-place": { apply: (s) => firstRiderPaths(s, '["tools/gate/**"]'), offender: RIDERS },
+  "rider-path-of-place": quiet((s) => firstRiderPaths(s, '["tools/arch/**"]')),
 };

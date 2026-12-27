@@ -73,6 +73,16 @@ describe("arch check", () => {
     expect(f.out).toEqual(["arch: could not run (arch/v3/gate-data.json is not there)"]);
   });
 
+  it.each(["arch/v3/rider-paths.json", "arch/v3/work-units.json"])("stops with exit 2 when %s is not there, is not JSON or has the wrong shape", (path) => {
+    const run = (files: Record<string, string>) => {
+      const f = fake(files);
+      return { code: main(["check"], f.io), out: f.out };
+    };
+    expect(run(withoutFile(greenSnapshot(), path))).toEqual({ code: 2, out: [`arch: could not run (the snapshot has no ${path})`] });
+    expect(run(withFile(greenSnapshot(), path, "not json")).code).toBe(2);
+    expect(run(withFile(greenSnapshot(), path, "{}")).code).toBe(2);
+  });
+
   it("stops with exit 2 on something that is not an error object", () => {
     const f = fake({});
     const io: Io = {
@@ -133,7 +143,7 @@ describe("arch frozen", () => {
 const TABLE = "arch/v3/work-units.json";
 
 const workUnitsRun = (text: string | undefined) => {
-  const files = text === undefined ? greenSnapshot() : withFile(greenSnapshot(), TABLE, text);
+  const files = text === undefined ? withoutFile(greenSnapshot(), TABLE) : withFile(greenSnapshot(), TABLE, text);
   const f = fake(files);
   return { code: main(["work-units"], f.io), out: f.out, reads: f.reads };
 };

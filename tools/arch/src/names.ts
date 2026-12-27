@@ -4,10 +4,10 @@ import { z } from "zod";
 const versions = z.record(z.string(), z.string()).default({});
 const packageSchema = z.object({ dependencies: versions, devDependencies: versions, optionalDependencies: versions });
 
-/** A version of the registry. A package that is taken from a directory or under another name is no package that the check can tell from its name. */
+/** A version, as the list writes it. What the list takes from a directory, an address or under another name is written in another form. */
 const VERSION = /^[\^~]?\d+\.\d+\.\d+$/;
 
-/** The packages that a module may name: those that the root `package.json` lists, in every list that names them, with a version. */
+/** The packages that a module may name: those that the root `package.json` lists, in every list that names them, with a version. This reads the list alone, not what is installed under a name. */
 export const packagesOf = (text: string): ReadonlySet<string> => {
   const { dependencies, devDependencies, optionalDependencies } = packageSchema.parse(JSON.parse(text));
   const listed = [dependencies, devDependencies, optionalDependencies].flatMap((list) => Object.entries(list));
@@ -18,6 +18,7 @@ export const packagesOf = (text: string): ReadonlySet<string> => {
 /** A path that starts at the directory of the file. */
 export const isRelative = (name: string): boolean => /^\.{1,2}(?:\/|$)/.test(name);
 
+/** A name as Node reads a URL: without the spaces before it and the tabs and line ends in it, without what follows `?` or `#`, and with `%xx` as its character. */
 const decoded = (name: string): string =>
   name.replace(/^[\0- ]+|[\t\n\r]/g, "").replace(/[?#].*$/s, "").replace(/%([0-9a-f]{2})/gi, (_all, code: string) => String.fromCharCode(Number.parseInt(code, 16)));
 

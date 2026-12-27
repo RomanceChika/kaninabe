@@ -13,7 +13,7 @@ export interface Context {
   readonly table: PathTable;
   /** The paths of the snapshot: an imported entry must have its file among them. */
   readonly files: ReadonlySet<string>;
-  /** The packages that the root `package.json` lists with a version. */
+  /** The names of the packages that the root `package.json` lists with a version. */
   readonly packages: ReadonlySet<string>;
 }
 

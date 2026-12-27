@@ -85,7 +85,9 @@ describe('mutation.yml: the mutation run of a pull request', () => {
   it('names the commit of the base branch when a tag has the name origin/<branch>', () => {
     let branch;
     const { log } = runLastStep(0, 'dev', 'git rev-parse --verify --quiet "$2^{commit}"', (dir) => {
-      const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      // Neither a GIT_DIR of the caller nor the settings of the machine reach the repository that this test makes.
+      const env = { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+      const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
       const commit = (message) => {
         git('-c', 'user.name=x', '-c', 'user.email=x', 'commit', '-q', '--allow-empty', '-m', message);
         return git('rev-parse', 'HEAD');

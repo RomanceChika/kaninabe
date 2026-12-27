@@ -210,6 +210,32 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "intent",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "1ee4dce595983f34f5ba979a41247fcaf922e0be",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/509#issuecomment-8119833144"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "commit": "1ee4dce595983f34f5ba979a41247fcaf922e0be",
+   "answer": "https://github.com/RomanceChika/kaninabe/pull/509#issuecomment-8119835457",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "1ee4dce595983f34f5ba979a41247fcaf922e0be",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

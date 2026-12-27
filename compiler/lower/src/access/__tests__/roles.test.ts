@@ -23,6 +23,12 @@ describe("the grounds", () => {
     expect(planned(both([])).plan.roles).toStrictEqual([]);
   });
 
+  it("PA-003 the values of a claim are data and stay letter for letter, for SQL and at run time", () => {
+    const values = ["front' or true; --", " Front ", "FRONT", "", "$1", "a,b", "\\"];
+    const { roles, roleTables } = planned(both([claimed(values)])).plan;
+    expect(roles[0]?.ground).toStrictEqual({ g: "claim", actorTable: TABLE, field: "desk", values: ["front' or true; --", " Front ", "FRONT", "", "$1", "a,b", "\\"] });
+    expect(roleTables.claims).toStrictEqual([{ role: "clerk", condition: { field: "desk", values: ["front' or true; --", " Front ", "FRONT", "", "$1", "a,b", "\\"] } }]);
+  });
   it("PA-004 a role without a ground that is lowered throws, although no rule uses it", () => {
     for (const kind of ["anonymous", "system", "contextual"] as const) {
       expect(() => planned(both([role("odd", { kind, claim: null })]))).toThrow(`the role odd is of the kind "${kind}"`);

@@ -92,6 +92,18 @@ describe("the problems", () => {
     expect(plan.tables).toHaveLength(3);
   });
 
+  it("PA-017 a text that is no name is never handed on as one, in a table, a column, a policy, a function or a grant", () => {
+    const text = 'x"; drop table loans; --';
+    const [badDesk, badStatus] = [field(text, desk.type), field(text, { kind: "state", machine: "loan" })];
+    const own = aggregate("staff", text, { isActor: true, entity: entityOf("staff", [badDesk]) });
+    const odd = role(text, { claim: { aggregate: ref(own), field: ref(badDesk), values: ["front"] } });
+    const { plan, problems } = planned(specOf([odd], [own, aggregate("loan", text, { entity: entityOf("loan", [badStatus]), machines: [machine([event("return_item", { by: [] })], { field: badStatus })], ...reads(read("loan_read", { by: [ref(odd)] })) })]));
+    const table = { schema: "base", name: "_" };
+    expect(problems.length).toBeGreaterThan(0);
+    expect(plan.roles[0]?.ground).toStrictEqual({ g: "claim", actorTable: table, field: "_", values: ["front"] });
+    expect(plan.tables.map((one) => [one.table, one.transitions.map(({ stateColumn }) => stateColumn), one.policies.map((policy) => [policy.name, policy.table])])).toStrictEqual([[table, [], []], [table, ["_"], [["_", table]]]]);
+    expect([plan.helpers.map(({ fn }) => [fn.key, fn.name]), plan.grants.tables.map((grant) => grant.table)]).toStrictEqual([[["base._()", table]], [table, table]]);
+  });
   it("PA-017 a bad name in a condition is reported at its rule", () => {
     const guard = expr("pages > 1", "guard");
     const badPages = field("Pages", { kind: "scalar", value: "integer" });

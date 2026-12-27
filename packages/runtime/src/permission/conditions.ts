@@ -19,14 +19,13 @@ interface Way {
 }
 const SAME: readonly Compare["op"][] = ["==", "!="];
 const ORDERED: readonly Compare["op"][] = [...SAME, "<", "<=", ">", ">="];
-const number: Way = { family: "number", ops: ORDERED, takes: (literal) => Number.isSafeInteger(literal) };
 /** `null`: not compared yet. A decimal comes as a text, and its order is not that of texts. */
 const WAYS: Readonly<Record<SqlScalarType, Way | null>> = {
   uuid: { family: "uuid", ops: SAME, takes: (literal) => hasForm("uuid", literal) },
   text: { family: "text", ops: ORDERED, takes: (literal) => typeof literal === "string" },
   boolean: { family: "boolean", ops: SAME, takes: (literal) => literal === "true" || literal === "false" },
-  integer: number,
-  bigint: number,
+  integer: { family: "number", ops: ORDERED, takes: (literal) => hasForm("integer", literal) },
+  bigint: { family: "number", ops: ORDERED, takes: (literal) => hasForm("bigint", literal) },
   numeric: null,
   date: { family: "date", ops: ORDERED, takes: (literal) => hasForm("date", literal) },
   "timestamp with time zone": { family: "instant", as: "datetime", ops: ORDERED, takes: (literal) => typeof literal === "string" && instantOf(literal) !== null },

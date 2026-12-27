@@ -28,9 +28,9 @@ describe("a transition", () => {
   });
 
   it("PA-007 the names of the states are data and stay letter for letter", () => {
-    const [odd, capital] = [state("on'loan; --"), state(" ON_LOAN ")];
+    const [odd, capital] = [state("on'loan; \\ --"), state(" ON_LOAN ")];
     const { transitions } = loansOf({ machines: [machine([event("take", { from: [odd, capital], to: odd }), event("lose", { to: capital, from: [odd] })], { states: [odd, capital] })] });
-    expect(transitions.map(({ from, to }) => [from, to])).toStrictEqual([[["on'loan; --", " ON_LOAN "], "on'loan; --"], [["on'loan; --"], " ON_LOAN "]]);
+    expect(transitions.map(({ from, to }) => [from, to])).toStrictEqual([[["on'loan; \\ --", " ON_LOAN "], "on'loan; \\ --"], [["on'loan; \\ --"], " ON_LOAN "]]);
   });
   it("PA-007 control: an aggregate without a machine has no transition", () => {
     expect([loansOf({}).transitions, loansOf({ machines: [machine([])] }).transitions]).toStrictEqual([[], []]);

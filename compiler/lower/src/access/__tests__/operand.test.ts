@@ -30,6 +30,14 @@ describe("operandOf", () => {
     expect(problems).toStrictEqual([]);
   });
 
+  it("PA-017 a field whose name is no name is reported where the path stands, on both rows, and its text goes nowhere", () => {
+    for (const [path, row] of [[{ root: "actor", field: field('x"; drop table loans; --', desk.type) }, "actor"], [{ root: "row", hops: [], field: field('x"; drop table loans; --', desk.type) }, "target"]] as const) {
+      const found: LoweringProblem[] = [];
+      expect(operandOf(path, namer((problem) => found.push(problem)), at("here"))).toStrictEqual({ k: "column", row, column: "_" });
+      expect(found.map((problem) => [problem.id, problem.at])).toStrictEqual([["PK1", at("here")]]);
+    }
+  });
+
   it("PA-002 throws for a path over one reference or two, and names the field", () => {
     for (const hops of [[hop("book_id")], [hop("book_id"), hop("shelf_id")]]) expect(() => lowered({ root: "row", hops, field: status })).toThrow("the path to status goes over a reference");
   });

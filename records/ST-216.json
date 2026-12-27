@@ -34,6 +34,36 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "7c61900b051bbc94450c127e338cbed3a5c3518c"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "076820e00edb864852c21843505d37849b4f805741f7e5c907626443357a9de1"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "848cb0eb45aadd5b24f729e9c84090390afcb406"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "43222346adce72c1034ccfcfd58fb97c0a87fe8b23c7d0d55b0c7f097ac88d42"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "6e2c3cc4e138dd3793df12bec98afe5c37a8a5a9"
   }
  ]
 }

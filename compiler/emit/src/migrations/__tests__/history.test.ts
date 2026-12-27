@@ -27,7 +27,7 @@ describe("the base revision", () => {
   });
   it("MI-018 control: a new one after the last is none, and against a revision without migrations everything is new", () => {
     expect(toldOf([...files, byHand("20270101000091_x.sql")])).toEqual([]);
-    expect(toldOf(files, { state: "available", ref: "empty", files: [] })).toEqual([]);
+    expect(toldOf([...files, byHand("README.md"), byHand("hand.sql")], { state: "available", ref: "empty", files: [] })).toEqual([]);
   });
 
   it("MI-019 a revision that cannot be read is an error, also where the working tree has no migration", () => {

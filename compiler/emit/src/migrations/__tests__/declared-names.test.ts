@@ -87,6 +87,8 @@ describe("the order of the files", () => {
   it("MI-006 a migration after the closing one is a finding, generated or written by hand", () => {
     expect(toldBy(names({ "function:lend": "20270101000091_lend.sql" }))).toEqual(["MG2 91_lend.sql"]);
     expect(toldBy(names(), LIBRARY, { files: [byHand("20270101000091_hand.sql")] })).toEqual(["MG2 91_hand.sql"]);
+    expect(toldBy(names(), LIBRARY, { files: [byHand("202701010000900_hand.sql")] }), "before it by name, after it by number").toEqual(["MG2 900_hand.sql"]);
+    expect(toldBy(names(), LIBRARY, { files: [byHand("2027010100009_hand.sql")] }), "before it by number, after it by name").toEqual(["MG2 9_hand.sql"]);
   });
   it("MI-006 control: one before it is none", () => {
     expect(toldBy(names(), LIBRARY, { files: [byHand("20270101000089_hand.sql")] })).toEqual([]);
@@ -97,7 +99,10 @@ describe("the order of the files", () => {
   });
   it("MI-007 two files with one number are a finding: a tool that applies migrations knows a file by its number", () => {
     expect(toldBy(names({ "function:lend": "20270101000020_lend.sql", "table:loans": "20270101000020_a.sql", "policy_set:loans": "20270101000020_a.sql" }))).toEqual(["MG2 20_a.sql", "MG2 20_lend.sql"]);
-    for (const hand of ["_hand.sql", "-hand.sql", ".sql", "x_hand.sql", "\n_hand.sql"]) expect(toldBy(names(), LIBRARY, { files: [byHand(`20270101000030${hand}`)] })).toEqual(["MG2 30_lend.sql"]);
+    for (const hand of ["_hand.sql", "-hand.sql", ".sql", "x_hand.sql", "\n_hand.sql", "_a\nb.sql"]) expect(toldBy(names(), LIBRARY, { files: [byHand(`20270101000030${hand}`)] })).toEqual(["MG2 30_lend.sql"]);
+  });
+  it("MI-007 the number is a number: a zero before it does not make another one", () => {
+    expect(toldBy(names(), LIBRARY, { files: [byHand("020270101000030_hand.sql")] })).toEqual(["MG2 30_lend.sql"]);
   });
   it("MI-007 a file that is not generated is told as that", () => {
     expect(toMigrations(LIBRARY, names(), { files: [byHand(FILES["function:lend"])] }).findings.map(({ message }) => message)).toEqual(["20270101000030_lend.sql has this number, and is not a generated file: it was written by hand, or its first line or its line ends were changed."]);

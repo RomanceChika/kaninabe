@@ -39,5 +39,5 @@ const inBase = (name: string): QName => ({ schema: "base", name: fixedIdent(name
 export const CLOCK: MadeFunction = madeFunction(inBase("clock"), [], []);
 /** Raises the refusal of an operation. Only the owner may call it, and the functions of the operations run as the owner. */
 export const REFUSE_OPERATION: MadeFunction = madeFunction(inBase("refuse_operation"), ["text", "text", "text"], []);
-/** Raises the refusal of a list. A list runs under the rights of its reader, so a reader must be able to run this too. It tells nothing. */
+/** Raises the refusal of a list. A list with `via: 'rls'` runs under the rights of its reader, so a reader must be able to run this too. It tells nothing. */
 export const REFUSE_READER: MadeFunction = madeFunction(inBase("refuse_reader"), ["text"], ["authenticated"]);

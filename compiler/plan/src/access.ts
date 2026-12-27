@@ -29,7 +29,7 @@ export interface AccessGrants {                                                 
   readonly sweep: { readonly schemas: readonly SchemaSlot[] };                                 // the permission sweep: every undeclared function in these schemas loses EXECUTE (R36, F4)
   readonly sequences: 'none_for_surface_roles'; readonly schemaCreate: 'none_for_surface_roles'; readonly temp: 'none_for_surface_roles_and_public';
   readonly exposure: { readonly exposedSchemas: readonly ['exposed']; readonly otherApis: 'dropped'; readonly publicationTables: 'none' } }
-/** Made by `finalGrants` only, after the last plan that makes a function. `emit/sql` and `lower/worlds` read the same value. */
+/** Made by `finalGrants` only, after the last plan that makes a function. `emit/sql` and `checkClosed` of `lower` read the same value. */
 export interface FunctionGrant extends MadeFunction { readonly handWritten: boolean }
 /** What the owner of the functions does to a table. Row level security holds for the owner too, so each of these is a policy, and what is not listed fails. `lock` is `for share` and `for update` without a change of the row. */
 export interface OwnerAccess { readonly table: QName; readonly does: readonly ('select' | 'lock' | 'update' | 'insert')[] }

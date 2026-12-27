@@ -76,10 +76,10 @@ describe("rider paths: the place and the host place", () => {
     expect(said(rider(), [...units, unit("R", "root", "H")])).toEqual(["R: its place is tools/arch, and the table of the units says no one place"]);
   });
 
-  it("judges each of two rows of one id", () => {
-    const rows = [rider({ paths: ["**"] }), rider()];
+  it("judges each of two rows of one id, whichever comes first", () => {
+    const rows = [rider({ paths: ["**"] }), rider({ paths: ["tools/**"] })];
     const found = riderPathFindings({ rule: "a rule", rows }, { rule: "a rule", otherPlaces: OTHER_PLACES, units }, architecture);
-    expect(found.map((f) => f.message)).toEqual([notOf("tools/arch", "**")]);
+    expect(found.map((f) => f.message)).toEqual([notOf("tools/arch", "**"), notOf("tools/arch", "tools/**")]);
   });
 
   it("takes the place of the host itself when the host has a host too", () => {

@@ -1,0 +1,8 @@
+{
+ "record": 1,
+ "id": "ST-207",
+ "kind": "stopper",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=opus",
+ "unit": "ST-207",
+ "rounds": []
+}

@@ -24,10 +24,14 @@ describe("the base revision", () => {
     for (const hand of ["-x.sql", ".sql"]) expect(toldOf([...files, byHand(`20270101000090${hand}`)])).toEqual([`MG2 90${hand}`]);
     const short = byHand("2027010100009_x.sql");
     expect(toldOf([...files, short, byHand("20270101000095_new.sql")], { state: "available", ref: "applied", files: [...files, short] }), "before it by name, after it by number").toEqual(["MG2 95_new.sql"]);
+    const long = byHand("202701010000900_x.sql");
+    expect(toldOf([...files, long, byHand("20270101000095_new.sql")], { state: "available", ref: "applied", files: [...files, long] }), "before it by number, after it by name").toEqual(["MG2 95_new.sql"]);
   });
   it("MI-018 control: a new one after the last is none, and against a revision without migrations everything is new", () => {
     expect(toldOf([...files, byHand("20270101000091_x.sql")])).toEqual([]);
     expect(toldOf([...files, byHand("README.md"), byHand("hand.sql")], { state: "available", ref: "empty", files: [] })).toEqual([]);
+    const early = byHand("90071992547409929_x.sql");
+    expect(toldOf([early, byHand("90071992547409930_x.sql")], { state: "available", ref: "applied", files: [early] }), "numbers of more digits than a double has").toEqual([]);
   });
 
   it("MI-019 a revision that cannot be read is an error, also where the working tree has no migration", () => {

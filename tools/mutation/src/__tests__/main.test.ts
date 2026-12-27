@@ -102,6 +102,24 @@ describe("a run that should have happened and did not", () => {
   });
 });
 
+describe("a tree that changes while Stryker runs", () => {
+  const run = ended({ [A]: [KILLED, { ...KILLED, line: 2 }, { ...KILLED, line: 3 }] });
+
+  it.each<[string, NonNullable<World["after"]>]>([
+    ["a file is edited", { status: ` M ${A}\0` }],
+    ["a file is added", { status: "?? packages/x/src/__tests__/new.test.ts\0" }],
+    ["another commit is checked out", { head: "c".repeat(40) }],
+  ])("gives no list when %s", async (_name, after) => {
+    const r = await start({ changes: [`M${A}`], run, after });
+    expect([r.code, r.first]).toEqual([2, "流れていない: 流している間に木が変わった。もう一度流す"]);
+    expect(r.text).toContain(`- \`${A}\`: `);
+  });
+
+  it("gives the list when nothing changed", async () => {
+    expect((await start({ changes: [`M${A}`], run, after: {} })).code).toBe(0);
+  });
+});
+
 describe("an input that cannot be read", () => {
   it.each<[string, World, string]>([
     ["the table is not in the base", { table: undefined }, "tools/gate/security-paths.tsv"],

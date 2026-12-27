@@ -3,5 +3,6 @@
 `tools/mutation` runs Stryker on the changed TypeScript files of `compiler/`, `packages/` and `conformance/` that `tools/gate/security-paths.tsv` lists. Every other listed path is written out as not run, with its reason.
 
 - **What it lets through.** A weak test of a listed file under `tools/`, `framework/` or `legacy/`, or of SQL, a workflow, a table or a shell script, is not shown by this program. A file that only the database tests guard ends as not run too. The controls made by hand stay for all of them.
+- **A test that shares a place with others.** Stryker runs the tests of several changes at the same time. A test that writes to a fixed path or listens on a fixed port can then fail because of its neighbour, and a change that no test sees reads as found. No test of the three trees does this today, and no check stops the first one that does.
 - **Nobody is reminded.** No CI job starts the program, so a strict pull request can be merged without its list.
-- **Where it closes.** The second point closes with the workflow that starts the program (ST-216). For the first, the trees are reconsidered after the first five pull requests that used it.
+- **Where it closes.** The last point closes with the workflow that starts the program (ST-216). For the first point, the trees are reconsidered after the first five pull requests that used it.

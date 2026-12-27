@@ -10,11 +10,14 @@ export interface World {
   readonly changes?: readonly string[];
   readonly table?: string | undefined;
   readonly status?: string | undefined;
+  /** What git says once Stryker has run, when it is not what it said before. */
+  readonly after?: { readonly status?: string; readonly head?: string };
   readonly fork?: string | undefined;
   /** The text of each file at HEAD. */
   readonly files?: Readonly<Record<string, string>>;
   /** What became of Stryker; a text is what the start of it threw. */
   readonly run?: Run | string;
+  readonly head?: string;
 }
 
 export interface Mutant {
@@ -47,9 +50,13 @@ export const reportOf = (files: Readonly<Record<string, string>>, mutants: Reado
 
 /** The answers of git, one per command. A part of the world that is named and `undefined` is a command that fails. */
 const answers: Readonly<Record<string, (world: World, args: readonly string[]) => string | undefined>> = {
-  "rev-parse": (_world, args) => `${args.at(-1)?.startsWith("HEAD") === true ? HEAD : BASE}\n`,
+  "rev-parse": ({ head = HEAD }, args) => `${args.at(-1)?.startsWith("HEAD") === true ? head : BASE}\n`,
   "merge-base": (world) => ({ fork: `${FORK}\n`, ...world }).fork,
-  show: (world) => ({ table: TABLE, ...world }).table,
+  show: (world, args) => {
+    const [commit, path = ""] = (args.at(-1) ?? "").split(":");
+    if (commit === BASE && path === "tools/gate/security-paths.tsv") return ({ table: TABLE, ...world }).table;
+    return commit === HEAD ? world.files?.[path] : undefined;
+  },
   status: (world) => ({ status: "", ...world }).status,
   diff: ({ changes = [] }, args) =>
     args.includes("--name-status") ? changes.map((c) => `${c.slice(0, 1)}\0${c.slice(1)}\0`).join("") : "@@ -0,0 +1,99 @@\n",
@@ -64,12 +71,7 @@ export const worldIo = (world: World) => {
   const io: Io = {
     git: (args) => {
       asked.push(args);
-      return answers[args[0] ?? ""]?.(world, args);
-    },
-    read: (path) => {
-      const text = world.files?.[path];
-      if (text === undefined) throw new Error(`no file ${path}`);
-      return text;
+      return answers[args[0] ?? ""]?.(started.length === 0 ? world : { ...world, ...world.after }, args);
     },
     run: (paths) => {
       started.push(paths);

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, readlinkSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,9 +37,13 @@ const startAlone = (tree: SampleTree, base: string) => {
 
 const loopMark = ({ root }: SampleTree): string => path.join(root, ".build/looping");
 
-/** A test that never ends and never gives the processor back. It leaves a mark when it is there. */
-const endlessTest = (tree: SampleTree): string =>
-  `import { writeFileSync } from "node:fs";\nimport { it } from "vitest";\nimport "../decide.ts";\nit("does not end", () => {\n  writeFileSync(${JSON.stringify(loopMark(tree))}, "");\n  for (;;);\n});\n`;
+/** Both name the function under test: Stryker runs a test only when its file imports a changed one. */
+const AT_ONCE = "decide !== undefined";
+const IN_A_CHANGE = 'decide("guest", 3) === "allow"';
+
+/** A test that never ends and never gives the processor back when `condition` holds. It leaves a mark when it is there. */
+const endlessTest = (tree: SampleTree, condition = AT_ONCE): string =>
+  `import { writeFileSync } from "node:fs";\nimport { it } from "vitest";\nimport { decide } from "../decide.ts";\nit("does not end", () => {\n  if (!(${condition})) return;\n  writeFileSync(${JSON.stringify(loopMark(tree))}, "");\n  for (;;);\n});\n`;
 
 const folderOf = (pid: string): string => {
   try {
@@ -113,9 +117,13 @@ describe("Stryker, really run on a small tree", () => {
     expect(await nodeIo(tree.root, 5, path.join(tree.root, "no-node")).run([SOURCE])).toEqual({ kind: "not-started" });
   });
 
-  it.each(["SIGINT", "SIGTERM"] as const)("stops Stryker and its processes on %s", async (signal) => {
+  it.each([
+    ["SIGINT", "the first run of the tests", AT_ONCE],
+    ["SIGHUP", "the first run of the tests", AT_ONCE],
+    ["SIGTERM", "the tests of a change", IN_A_CHANGE],
+  ] as const)("stops Stryker and its processes on %s during %s", async (signal, _phase, condition) => {
     const tree = newTree();
-    tree.write(TEST, endlessTest(tree));
+    tree.write(TEST, endlessTest(tree, condition));
     const base = tree.withChange();
     const before = process.listenerCount(signal);
     const running = start(tree, base);
@@ -129,6 +137,42 @@ describe("Stryker, really run on a small tree", () => {
 });
 
 const OTHER = "packages/sample/src/other.ts";
+
+describe("Stryker, stopped or hindered by others", () => {
+  it("gives no list and leaves no process when Stryker alone is killed", async () => {
+    const tree = newTree();
+    tree.write(TEST, endlessTest(tree, IN_A_CHANGE));
+    const running = start(tree, tree.withChange());
+    await vi.waitUntil(() => existsSync(loopMark(tree)), { timeout: 20_000 });
+    const [stryker] = processesIn(tree).filter((pid) => readFileSync(`/proc/${pid}/status`, "utf8").includes(`PPid:\t${process.pid}\n`));
+    process.kill(Number(stryker), "SIGKILL");
+    const r = await running;
+    expect([r.code, r.first]).toEqual([2, "流れていない: Stryker が途中で止められた"]);
+    await vi.waitUntil(() => processesIn(tree).length === 0, { timeout: 2_000 });
+  });
+
+  it("gives no list when a file is edited while it runs", async () => {
+    const tree = newTree();
+    const base = tree.withChange();
+    const io = nodeIo(tree.root);
+    const written: string[] = [];
+    const run = async (paths: readonly string[]) => {
+      const ended = await io.run(paths);
+      writeFileSync(path.join(tree.root, SOURCE), "export {};\n");
+      return ended;
+    };
+    expect(await main([base], { ...io, run, out: (text) => written.push(text) })).toBe(2);
+    expect(written.join("").split("\n")[0]).toBe("流れていない: 流している間に木が変わった。もう一度流す");
+  });
+
+  it("gives a reason without a path of the machine when its folder cannot be made", async () => {
+    const tree = newTree();
+    tree.write(".build", "\n");
+    const r = await start(tree, tree.withChange());
+    expect([r.code, r.first]).toEqual([2, "流れていない: file か process を扱えない(ENOTDIR)"]);
+    expect(r.lines.join("\n")).not.toContain(tree.root);
+  });
+});
 
 describe("the diff that the program reads with git", () => {
   it.each<[string, (tree: SampleTree) => void]>([

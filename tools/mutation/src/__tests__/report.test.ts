@@ -84,7 +84,7 @@ describe("what is left", () => {
 
 describe("a file without a verdict", () => {
   it.each<[string, readonly Mutant[], string]>([
-    ["nothing that can be changed", [], "変えられる所が無い"],
+    ["nothing that can be changed", [], "変えられる所が無いか、Stryker の報告に載っていない"],
     ["no test that reaches it", [{ line: 1, status: "NoCoverage" }, { line: 2, status: "NoCoverage" }], "判定の出た変更が無い(NoCoverage 2)"],
     ...["RuntimeError", "CompileError", "Ignored", "X"].map((status): [string, readonly Mutant[], string] => [`only changes that are ${status}`, [{ line: 1, status }], `判定の出た変更が無い(${status} 1)`]),
     ["only changes that ran out of time", [{ line: 1, status: "Timeout" }, { line: 2, status: "NoCoverage" }], "判定の出た変更が無い(NoCoverage 1、Timeout 1)"],
@@ -96,7 +96,7 @@ describe("a file without a verdict", () => {
     const text = reportOf({ [PATH]: SOURCE }, { [PATH]: [KILLED, { line: 2, status: "NoCoverage" }, { line: 3, status: "Timeout" }] });
     const { ran, notRun } = judgeFiles(readReport(text), ["packages/x/src/types.ts", PATH]);
     expect(ran).toEqual([{ path: PATH, lines: [1, 2, 3] }]);
-    expect(notRun).toEqual([{ path: "packages/x/src/types.ts", reason: "変えられる所が無い" }]);
+    expect(notRun).toEqual([{ path: "packages/x/src/types.ts", reason: "変えられる所が無いか、Stryker の報告に載っていない" }]);
   });
 });
 

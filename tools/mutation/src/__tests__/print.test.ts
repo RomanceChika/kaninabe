@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { codeCell, rowLines } from "../print.ts";
+import { codeCell, notRunSection, rowLines, untouchedSection } from "../print.ts";
 
 describe("a cell of the table", () => {
   it.each([
     ["plain text", "a < b", "`a < b`"],
     ["a line end", "{\n  a;\r\n}", "`{↵  a;↵}`"],
+    ["a carriage return alone", "a\rb", "`a↵b`"],
     ["a vertical bar", "a || b", "`a \\|\\| b`"],
     ["a backquote", "`x`", "`` `x` ``"],
     ["a run of backquotes", "a```b", "```` a```b ````"],
@@ -19,6 +20,8 @@ describe("a cell of the table", () => {
   it("cuts a long text and says so", () => {
     expect(codeCell("x".repeat(120))).toBe(`\`${"x".repeat(120)}\``);
     expect(codeCell("x".repeat(121))).toBe(`\`${"x".repeat(120)}\`…`);
+    expect(codeCell(`${"x".repeat(119)}\r\ny`)).toBe(`\`${"x".repeat(119)}↵\`…`);
+    expect(codeCell(`${"x".repeat(119)}😀`)).toBe(`\`${"x".repeat(119)}😀\``);
   });
 });
 
@@ -29,4 +32,11 @@ it("has the same number of cells in every row, whatever a change holds, and an e
     "|---|---|---|---|---|---|---|---|",
     "| `a.ts` | 3 | M | `` a \\| `b`↵c `` | (空) | Survived | 2 |  |",
   ]);
+});
+
+it("never cuts a path, and writes it in a list as it is", () => {
+  const path = `packages/${"x".repeat(120)}/a|b.ts`;
+  expect(rowLines([{ path, line: 1, mutatorName: "M", before: "a", after: "b", status: "Survived", count: 1 }])[2]).toContain(`/a\\|b.ts\``);
+  expect(notRunSection([{ path, reason: "r" }]).at(-1)).toBe(`- \`${path}\`: r`);
+  expect(untouchedSection([{ path, lines: [1, 2] }]).at(-1)).toBe(`- \`${path}\`: 1, 2`);
 });

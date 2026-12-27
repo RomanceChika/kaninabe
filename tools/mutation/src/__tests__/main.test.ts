@@ -107,7 +107,8 @@ describe("a tree that changes while Stryker runs", () => {
 
   it.each<[string, NonNullable<World["after"]>]>([
     ["a file is edited", { status: ` M ${A}\0` }],
-    ["a file is added", { status: "?? packages/x/src/__tests__/new.test.ts\0" }],
+    ["a file is added", { others: "packages/x/src/__tests__/new.test.ts\0" }],
+    ["git is told not to look at a file", { tracked: `h ${A}\0` }],
     ["another commit is checked out", { head: "c".repeat(40) }],
   ])("gives no list when %s", async (_name, after) => {
     const r = await start({ changes: [`M${A}`], run, after });
@@ -127,7 +128,9 @@ describe("an input that cannot be read", () => {
     ["there is no merge base", { fork: undefined }, "git merge-base"],
     ["the state of the work tree is unknown", { status: undefined }, "git status"],
     ["a change is not committed", { status: ` M ${A}\0` }, "commit していない変更が在る。commit してから流す"],
-    ["a test file is not tracked", { status: "?? packages/x/src/__tests__/new.test.ts\0" }, "commit していない変更が在る。commit してから流す"],
+    ["a test file is not tracked", { others: "packages/x/src/__tests__/new.test.ts\0" }, "commit していない変更が在る。commit してから流す"],
+    ["the files that are not tracked are unknown", { others: undefined }, "git ls-files"],
+    ["the tracked files are unknown", { tracked: undefined }, "git ls-files"],
   ])("exits with 2 before anything runs when %s", async (_name, world, words) => {
     for (const changes of [[`M${A}`], []]) {
       const r = await start({ changes, ...world });

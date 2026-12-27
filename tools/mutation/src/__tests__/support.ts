@@ -10,8 +10,11 @@ export interface World {
   readonly changes?: readonly string[];
   readonly table?: string | undefined;
   readonly status?: string | undefined;
+  /** The files that are not tracked, and every tracked file with the letter that git gives it. */
+  readonly others?: string | undefined;
+  readonly tracked?: string | undefined;
   /** What git says once Stryker has run, when it is not what it said before. */
-  readonly after?: { readonly status?: string; readonly head?: string };
+  readonly after?: { readonly status?: string; readonly others?: string; readonly tracked?: string; readonly head?: string };
   readonly fork?: string | undefined;
   /** The text of each file at HEAD. */
   readonly files?: Readonly<Record<string, string>>;
@@ -58,6 +61,7 @@ const answers: Readonly<Record<string, (world: World, args: readonly string[]) =
     return commit === HEAD ? world.files?.[path] : undefined;
   },
   status: (world) => ({ status: "", ...world }).status,
+  "ls-files": (world, args) => (args.includes("--others") ? ({ others: "", ...world }).others : ({ tracked: "H a.ts\0H b.ts\0", ...world }).tracked),
   diff: ({ changes = [] }, args) =>
     args.includes("--name-status") ? changes.map((c) => `${c.slice(0, 1)}\0${c.slice(1)}\0`).join("") : "@@ -0,0 +1,99 @@\n",
 };

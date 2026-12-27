@@ -185,6 +185,18 @@ describe("the diff that the program reads with git", () => {
       tree.git("config", "status.showUntrackedFiles", "no");
       tree.write("packages/sample/src/__tests__/new.test.ts", "\n");
     }],
+    ["a test file is not tracked and the exclude file of this machine hides it", (tree) => {
+      tree.write(".git/info/exclude", "new.test.ts\n");
+      tree.write("packages/sample/src/__tests__/new.test.ts", "\n");
+    }],
+    ["git was told to assume that a changed file is unchanged", (tree) => {
+      tree.git("update-index", "--assume-unchanged", TEST);
+      tree.write(TEST, "\n");
+    }],
+    ["git was told to skip a changed file", (tree) => {
+      tree.git("update-index", "--skip-worktree", TEST);
+      tree.write(TEST, "\n");
+    }],
   ])("asks for a commit when %s", async (_name, change) => {
     const tree = newTree();
     const base = tree.withChange();

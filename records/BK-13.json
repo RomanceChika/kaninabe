@@ -60,6 +60,24 @@
     "brief-gap": 2
    },
    "brief": "8eb828299e4dfc2471de336cadda13edfa22d227b3b26588c0ce24baf920ac1f"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "7d9063d9b4d3e81eb07d6ca93b3c0c4dac2247db00a5b9ee311a76aa8d706d20"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "7d9063d9b4d3e81eb07d6ca93b3c0c4dac2247db00a5b9ee311a76aa8d706d20"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "038462e77a5313c2960c36e28c5c79b2afa9d4ef"
   }
  ]
 }

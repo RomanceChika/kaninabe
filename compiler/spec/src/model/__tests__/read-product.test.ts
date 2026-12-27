@@ -94,6 +94,9 @@ describe("product.md", () => {
     const paths = ["", ".", ".."].flatMap((part) => [part, `${part}/a`, `a/${part}`, `a/${part}/b`, `${part}/${part}`, `a/b/${part}`]).filter((path) => path !== "");
     for (const path of paths) expect([path, answer(product("specs: docs/specs", `specs: "${path}"`)), answer(product("closing: 090_privileges.sql", `closing: "${path}"`))]).toStrictEqual([path, ["P4 roots.specs"], ["P4 migrations.closing"]]);
   });
+  it("SM-017 and SM-026 refuse a letter outside of ASCII, also one that folds to a letter of ASCII", () => {
+    for (const one of ["\u017f", "é", "の", "٣"]) expect([one, answer(product("specs: docs/specs", `specs: "docs/${one}"`)), answer(product("closing: 090_privileges.sql", `closing: "a${one}"`)), answer(product("id: product-roots", `id: "a${one}"`))]).toStrictEqual([one, ["P4 roots.specs"], ["P4 migrations.closing"], ["P4 id"]]);
+  });
   it("SM-017 control: a part may begin and end with a dot, and hold several", () => {
     for (const path of [".docs", "docs.", "a..b", "...", "a/.b/c."]) expect([path, answer(product("specs: docs/specs", `specs: "${path}"`)), answer(product("closing: 090_privileges.sql", `closing: "${path}"`))]).toStrictEqual([path, "ok", "ok"]);
   });

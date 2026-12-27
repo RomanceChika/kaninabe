@@ -84,7 +84,7 @@ describe("the groups", () => {
     const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: text });
     expect([groups.domain, findings.map(({ at }) => at.file)]).toStrictEqual([{ state: "blocked", reason: "invalid" }, [file, PRODUCT_FILE]]);
   });
-  it.each<readonly [string, Record<string, string>]>([["no file at all", {}], ["prose alone", { "docs/specs/domain/README.md": PROSE }], ["an empty file", { "docs/specs/domain/a.md": "", "docs/specs/a.md": "" }], ["a document of another group beside it", { "docs/specs/nightly.md": JOB }], ["files that are refused beside it", { "docs/specs/a.txt": "", "docs/specs/a.md": "Notes\n\n----\n", "docs/specs/b.md": document("doc_type: fee_spec"), "docs/specs/c.md": UNREADABLE }]])("SM-020 a domain with %s is missing, and the product is told so", (_title, files) => {
+  it.each<readonly [string, Record<string, string>]>([["no file at all", {}], ["prose alone", { "docs/specs/domain/README.md": PROSE }], ["prose without a name before the ending", { "docs/specs/domain/.md": PROSE }], ["an empty file", { "docs/specs/domain/a.md": "", "docs/specs/a.md": "" }], ["a document of another group beside it", { "docs/specs/nightly.md": JOB }], ["files that are refused beside it", { "docs/specs/a.txt": "", "docs/specs/a.md": "Notes\n\n----\n", "docs/specs/b.md": document("doc_type: fee_spec"), "docs/specs/c.md": UNREADABLE }]])("SM-020 a domain with %s is missing, and the product is told so", (_title, files) => {
     const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), ...files });
     expect([spec, groups.domain, findings.map(placeOf).filter((place) => place.includes(PRODUCT_FILE))]).toStrictEqual([null, { state: "blocked", reason: "missing" }, [`P7 ${PRODUCT_FILE} `, TABLES_UNREAD]]);
   });
@@ -156,11 +156,14 @@ describe("what stands below the root of the specs", () => {
     for (const sign of charactersOutside(/[A-Za-z0-9]/u)) expect([sign, ends(`${sign}doc_type${sign}: x`)]).toStrictEqual([sign, ["P0 "]]);
     for (const count of [3, 4, 5, 6, 40, 100]) expect([count, ends("-".repeat(count))]).toStrictEqual([count, ["P0 "]]);
   });
-  it("SM-023 takes every sign that Unicode has in one unit for a sign", () => {
-    const signs = Array.from({ length: 0x10000 }, (_, code) => String.fromCodePoint(code)).filter((one) => /[\p{P}\p{S}\p{M}\p{Cf}]/u.test(one));
-    expect(signs.length).toBeGreaterThan(4000);
-    const isSeen = (line: string): boolean => sightOf(`# Notes\n\n${line}\n`).length === 1;
-    expect(signs.filter((sign) => !isSeen(`${sign}doc_type${sign}: x`))).toStrictEqual([]);
+  it("SM-023 takes everything for a sign that is neither a letter nor a number, and only that", () => {
+    // Without the two ends of a line and the halves of a pair, which are no characters.
+    const characters = Array.from({ length: 0x10000 }, (_, code) => String.fromCodePoint(code)).filter((one) => !/[\n\r\p{Cs}]/u.test(one));
+    const [others, signs] = [characters.filter((one) => /[\p{L}\p{N}]/u.test(one)), characters.filter((one) => !/[\p{L}\p{N}]/u.test(one))];
+    expect([others.length > 40_000, signs.length > 10_000]).toStrictEqual([true, true]);
+    expect(signs.filter((sign) => sightOf(`${sign}doc_type: x\n`).length !== 1 || sightOf(`doc_type${sign}: x\n`).length !== 1)).toStrictEqual([]);
+    // Nothing is found, so all of them may stand in one file.
+    expect(sightOf(others.flatMap((one) => [`${one}doc_type: x`, `doc_type${one}: x`]).join("\n"))).toStrictEqual([]);
   });
   it("SM-023 sees a kind and a line of dashes behind any number of blanks and signs, in every spelling and with every end of a line", () => {
     for (const count of [0, 1, 2, 3, 4, 5, 7, 8, 40]) for (const blank of [" ", "\t"]) for (const line of ["---", "doc_type: x", "- > doc_type : x"]) expect([count, line, sightOf(`Text.\n${blank.repeat(count)}${line}\n`)]).toStrictEqual([count, line, ["P0 "]]);

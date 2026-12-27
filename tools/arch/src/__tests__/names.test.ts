@@ -57,6 +57,12 @@ describe("a name that is no relative path, in a file of a module", () => {
     },
   );
 
+  it.each(FORMS)("is red on the empty name in %s: in a source, in a test and in tools/", (_form, source) => {
+    expect(checks(SOURCE_FILE, "", source)).toEqual(["import-name-form"]);
+    expect(checks(TEST_FILE, "", source)).toEqual(["import-name-unknown"]);
+    expect(checks(TOOL_FILE, "", source)).toEqual(["tools-import-module"]);
+  });
+
   it.each(["listed", "listed/a", "listed/a/b.js", "@scope/listed", "@scope/listed/a.js", "node:fs", "node:fs/promises", "node:test"])("control: is silent on %s", (name) => {
     expect(checks(SOURCE_FILE, name)).toEqual([]);
     expect(checks(TEST_FILE, name)).toEqual([]);
@@ -134,6 +140,18 @@ describe("a name in a file of tools/", () => {
 describe("a computed name in a file of tools/", () => {
   it("is not judged", () => {
     expect(importFindings(TOOL_FILE, "const a = async () => import(name);", ctx)).toEqual([]);
+  });
+
+  it("differs from a refused name, which the finding prints on one line", () => {
+    const messages = importFindings(TOOL_FILE, `import ${JSON.stringify("x\ny\u001b")};`, ctx).map((f) => f.message);
+    expect(messages).toEqual([expect.stringContaining(String.raw`"x\ny\u001b"`)]);
+  });
+});
+
+describe("a require", () => {
+  it("is named by its text, the empty one too, and a computed one is not", () => {
+    const messages = importFindings(TEST_FILE, 'require("a"); require(""); require(name);', ctx).map((f) => f.message);
+    expect(messages).toEqual(['require("a"): use import', 'require(""): use import', "require(...): use import"]);
   });
 });
 

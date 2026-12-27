@@ -188,9 +188,9 @@ describe("the name of a unit, in both readers", () => {
     return { ...tree, unitImports: { ...tree.unitImports, "lint-config": { [unit]: [] } } };
   };
 
-  it.each(["a/b", "..", "../sample", "Sample", "sample ", "-sample", "sample-", "", "a.b"])("is red on %j", (unit) => {
+  it.each(["a/b", "..", "../sample", "Sample", "sample ", "-sample", "sample-", "sample\n", "", "a.b"])("is red on %j", (unit) => {
     expect(violations(withUnit(unit)).map((v) => v.trimEnd())).toEqual([`form of unit name lint-config ${unit}`.trimEnd()]);
-    expect(treeSchema.safeParse(withUnit(unit)).error?.issues.map((i) => i.path.slice(-2))).toContainEqual(["units", 0]);
+    expect(treeSchema.safeParse(withUnit(unit)).error?.issues.map((i) => i.path.slice(-2)) ?? []).toContainEqual(["units", 0]);
   });
 
   it.each(["s", "sample", "sample-2"])("control: is green on %j", (unit) => {

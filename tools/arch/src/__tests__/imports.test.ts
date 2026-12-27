@@ -34,6 +34,12 @@ describe("readImports (brief S0-1a, 12.5)", () => {
     ]);
   });
 
+  it("tells a name that is no string literal from a literal without a character", () => {
+    const read = (source: string): (readonly [specifier: string, computed: boolean])[] => readImports(source, "a.ts").map((i) => [i.specifier, "computed" in i]);
+    expect(read(`import "";\nconst m = await import("");\nconst x = require("");`)).toEqual([["", false], ["", false], ["", false]]);
+    expect(read("const m = await import(name);\nconst x = require(name);\nconst y = require();")).toEqual([["", true], ["", true], ["", true]]);
+  });
+
   it("reads the type `import(...)`, alone and inside another type", () => {
     expect(kinds(`type A = import("./a.ts").A;\nconst f = (x: readonly import("./b.ts").B[]): typeof import("./c.ts") => x;`)).toEqual([
       ["type-import", "./a.ts"],

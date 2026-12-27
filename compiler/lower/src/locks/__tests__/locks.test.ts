@@ -1,5 +1,5 @@
 import { planLocks } from "@kaninabe/lower/locks";
-import { toCanonicalJson } from "@kaninabe/base/findings";
+import { checkId, toCanonicalJson } from "@kaninabe/base/findings";
 import { functionKey, idOf, numberedRow, paramName } from "@kaninabe/plan";
 import type { AccessPlan, CondOrConst, ForeignKeyPlan, LockReason, Operand, QName, RolePlan, SchemaPlan, TableAccess, TablePlan, TriggerPlan, WriteShape } from "@kaninabe/plan";
 import { describe, expect, it } from "vitest";
@@ -11,12 +11,14 @@ interface Change { readonly schema?: SchemaPlan; readonly access?: AccessPlan; r
 /** The plans as they come from elsewhere: two equal names in them are never one object. */
 const apart = (input: Parameters<typeof planLocks>[0]): Parameters<typeof planLocks>[0] => JSON.parse(JSON.stringify(input));
 const planned = ({ schema = LIBRARY, access = ROLES, write = {} }: Change = {}): ReturnType<typeof planLocks> => planLocks(apart({ schema, access, write: { ...GIVE_BACK, ...write } }));
-/** What is said about the change, or `planned` when it gets exactly the two locks of its tables and its target, and no finding. */
+/** What is said about the change, or `planned` when the whole answer is the one of its tables, its target and its place: two locks, or one lock and `PL2`. */
 const answerTo = (change: Change): string => {
   try {
-    const { actorTable, table, target } = { ...GIVE_BACK, ...change.write };
+    const { actorTable, table, target, at } = { ...GIVE_BACK, ...change.write };
     const answer = toCanonicalJson(planned(change));
-    return actorTable !== null && target !== null && answer === toCanonicalJson(locksOf(actorTable, table, target)) ? "planned" : answer;
+    if (actorTable === null || target === null) return answer;
+    const whole = toCanonicalJson(actorTable) === toCanonicalJson(table) ? sharedLockOf(target, at) : locksOf(actorTable, table, target);
+    return answer === toCanonicalJson(whole) ? "planned" : answer;
   } catch (error) {
     return error instanceof Error ? error.message : "no error";
   }
@@ -28,6 +30,14 @@ const ACTOR_ROW = { by: "id", value: { k: "actor_id" } } as const;
 const locksOf = (actorTable: QName, table: QName, target: Operand): ReturnType<typeof planLocks> => ({
   plan: { statements: [{ table: actorTable, mode: "share", rows: [ACTOR_ROW], orderById: false, why: ["actor"] }, { table, mode: "update", rows: [{ by: "id", value: target }], orderById: false, why: ["target"] }] },
   problems: [],
+});
+/** The answer for a change of a row of `members`, the actor's own table. */
+const sharedLockOf = (target: Operand, at: WriteShape["at"]): ReturnType<typeof planLocks> => ({
+  plan: { statements: [{ table: MEMBERS, mode: "update", rows: [ACTOR_ROW, { by: "id", value: target }], orderById: true, why: ["actor", "target"] }] },
+  problems: [{
+    id: checkId("PL2"), class: "unsupported", at, subject: { kind: "table", id: "members" }, message: "An operation on `members` also reads the actor's own row from it, to judge the role.",
+    fix: "This version does not support it: move the state that the operation changes to another entity than the actor `members`, or ground the roles in a field of another entity.",
+  }],
 });
 
 describe("the locks of a change of one row", () => {
@@ -63,19 +73,11 @@ describe("the locks of a change of one row", () => {
 
 describe("a change of the actor's own table", () => {
   it("PL-003 it is a finding, and the plan holds both rows in one lock for the update", () => {
-    expect(planned({ write: { table: MEMBERS } })).toStrictEqual({
-      plan: { statements: [{ table: MEMBERS, mode: "update", rows: [ACTOR_ROW, { by: "id", value: TARGET }], orderById: true, why: ["actor", "target"] }] },
-      problems: [{
-        id: "PL2", class: "unsupported", at: GIVE_BACK.at, subject: { kind: "table", id: "members" }, message: "An operation on `members` also reads the actor's own row from it, to judge the role.",
-        fix: "This version does not support it: move the state that the operation changes to another entity than the actor `members`, or ground the roles in a field of another entity.",
-      }],
-    });
+    expect(planned({ write: { table: MEMBERS } })).toStrictEqual(sharedLockOf(TARGET, GIVE_BACK.at));
   });
   it("PL-003 the finding stands at the place of the write, and the lock takes the target that the write names", () => {
     const [at, target] = [{ file: "docs/specs/domain/member/member.state_spec.md", pointer: "events[1]" }, { k: "param", name: LOAN_ID }] as const;
-    const answer = planned({ write: { table: MEMBERS, at, target } });
-    expect(answer.problems.map((problem) => problem.at)).toStrictEqual([at]);
-    expect(answer.plan.statements.map(({ rows }) => rows)).toStrictEqual([[ACTOR_ROW, { by: "id", value: target }]]);
+    expect(planned({ write: { table: MEMBERS, at, target } })).toStrictEqual(sharedLockOf(target, at));
   });
   it("PL-003 control: a table with the same name in another schema is another table", () => {
     const other = named("members", "exposed");
@@ -170,7 +172,7 @@ describe("what this version does not lock for", () => {
   });
   it("PL-006 control: every ground and gate on the same table gets its locks, each one alone too", () => {
     const whole = roleOf("keeper", { g: "actor_row", actorTable: MEMBERS, claim: claimOf(MEMBERS) }, [claimOf(MEMBERS)]);
-    for (const roles of [[LIBRARIAN], [MEMBER], [whole], [LIBRARIAN, MEMBER, whole]]) expect(answerTo({ access: accessOf(...roles) })).toBe("planned");
+    for (const table of [LOANS, MEMBERS]) for (const roles of [[LIBRARIAN], [MEMBER], [whole], [LIBRARIAN, MEMBER, whole]]) expect(answerTo({ access: accessOf(...roles), write: { table } })).toBe("planned");
   });
 
   it("PL-006 it throws when the table of the actor is not one that the spec makes", () => {
@@ -203,7 +205,7 @@ describe("what this version does not lock for", () => {
     ...tables.flatMap((actorTable) => [null, ...claims].map((claim) => [{ g: "actor_row", actorTable, claim }, [actorTable, ...(claim === null ? [] : [claim.actorTable])]] as const)),
   ];
   const gateSets = [[], ...claims.map((claim) => [claim]), ...claims.flatMap((first) => claims.map((second) => [first, second]))];
-  it.each(grounds)("PL-004 PL-006 every table that a role is judged on counts, whatever the ground and the gates beside it: %j", (ground, ofGround) => {
+  it.each(grounds)("PL-003 PL-004 PL-006 every table that a role is judged on counts, whatever the ground and the gates beside it: %j", (ground, ofGround) => {
     for (const gates of gateSets) {
       const judged = [...ofGround, ...gates.map((gate) => gate.actorTable)];
       const names = [
@@ -211,7 +213,7 @@ describe("what this version does not lock for", () => {
         ...(judged.includes(MEMBERS) ? [] : ["an actor in a table that no role is judged on: members"]),
         ...(judged.some((table) => table !== MEMBERS) ? ["a role that is judged on a row of another table"] : []),
       ];
-      expect(answerTo({ access: accessOf(roleOf("keeper", ground, gates)) })).toBe(names.length === 0 ? "planned" : refusedFor(names.join(", nor for ")));
+      for (const table of [LOANS, MEMBERS]) expect(answerTo({ access: accessOf(roleOf("keeper", ground, gates)), write: { table } })).toBe(names.length === 0 ? "planned" : refusedFor(names.join(", nor for ")));
     }
   });
 
@@ -230,13 +232,14 @@ describe("what this version does not lock for", () => {
       [`the condition of a reader of ${scope} beside a filter`, (operand: Operand): Partial<TableAccess> => ({ reads: [readOf({ scope, when: when(operand), filters: [condOn(own)] })] })] as const,
     ]),
   ];
-  const withRules = (rules: Partial<TableAccess>, table: QName = LOANS): AccessPlan => ({ ...ROLES, tables: [rulesOf(LOANS), rulesOf(table, rules)] });
+  const withRules = (rules: Partial<TableAccess>, table: QName = LOANS): AccessPlan => ({ ...ROLES, tables: [rulesOf(LOANS), rulesOf(MEMBERS), rulesOf(table, rules)] });
+  const deep: Operand = { k: "reach", from: "target", steps: [{ table: BOOKS, via }, { table: MEMBERS, via }], column: via };
   it.each(places)("PL-007 it throws when %s reads another row than the written one and the row of the actor, though the caller names no such guard", (_place, rules) => {
     const others = ([numberedRow("guard", 0), numberedRow("lock", 2), "new", "old"] as const).map((row): Operand => ({ k: "column", row, column: field("is_lent") }));
-    for (const operand of [parent, change(parent), change(change(parent)), ...others]) expect(answerTo({ access: withRules(rules(operand)) })).toBe(refusedFor("a rule that reads another row"));
+    for (const table of [LOANS, MEMBERS]) for (const operand of [parent, deep, change(parent), change(change(parent)), ...others]) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe(refusedFor("a rule that reads another row"));
   });
   it.each(places)("PL-007 control: %s that reads the row itself, the actor, the time or a change gets its locks", (_place, rules) => {
-    for (const operand of [own, { ...own, row: "actor" }, change(own), { k: "actor_id" }, { k: "now" }] as const) expect(answerTo({ access: withRules(rules(operand)) })).toBe("planned");
+    for (const table of [LOANS, MEMBERS]) for (const operand of [own, { ...own, row: "actor" }, change(own), { k: "actor_id" }, { k: "now" }] as const) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe("planned");
   });
   it("PL-007 it throws for a table that no rule of access is about", () => {
     const none = refusedFor("a table without rules of access: loans");
@@ -314,8 +317,13 @@ describe("what this version does not lock for", () => {
 
   it.each([MEMBERS, LOANS])("PL-008 a parent in $name is refused as any other: its row is not the one that is locked", (table) => {
     const steps = [{ table, via }];
-    expect(answerTo({ write: { occParents: steps } })).toBe(refusedFor("the state of a parent"));
-    expect(answerTo({ write: { guardReads: [{ steps }] } })).toBe(refusedFor("a guard that reads a parent"));
+    for (const some of [steps, [...steps, { table: BOOKS, via }]]) {
+      expect(answerTo({ write: { occParents: some } })).toBe(refusedFor("the state of a parent"));
+      for (const guardReads of [[{ steps: some }], [{ steps }, { steps: some }]]) expect(answerTo({ write: { guardReads } })).toBe(refusedFor("a guard that reads a parent"));
+    }
+    const twice = [{ column: via, references: table, value: TARGET }, { column: via, references: BOOKS, value: TARGET }];
+    expect(answerTo({ write: { writtenRefs: twice } })).toBe(refusedFor("a reference that is written"));
+    for (const createKey of [TARGET, own, change(TARGET), { k: "literal", type: "uuid", value: null }] as const) expect(answerTo({ write: { createKey } })).toBe(refusedFor("the key of a creation"));
     for (const value of [TARGET, { k: "literal", type: "uuid", value: null }] as const) expect(answerTo({ write: { writtenRefs: [{ column: via, references: table, value }] } })).toBe(refusedFor("a reference that is written"));
     expect(answerTo({ access: withRules({ transitions: [moveOf(when({ k: "reach", from: "target", steps, column: via }))] }) })).toBe(refusedFor("a rule that reads another row"));
   });
@@ -410,15 +418,17 @@ describe("what this version does not lock for", () => {
     ["rules that read the row, the actor, the time, or never hold", { rules: { creates: [ruleOf(when(own)), ruleOf({ c: "never" })], deletes: [ruleOf(when({ k: "actor_id" }))], reads: [readOf({ filters: [condOn({ k: "now" }), condOn(own)] }), readOf({ when: when(own) })] } }],
     ["rules of another table that read a parent", { otherRules: [rulesOf(BOOKS, { reads: [readOf({ when: when(parent) })] })] }],
   ];
+  /** The first is refused when the write is to the table of the actor: it is then a table that is written. */
   const ofActor: readonly (readonly [string, Part])[] = [
     ["an actor's table with everything but its origin", { actor: { appendOnly: true, foreignKeys: [freezing], triggers: [triggerOf(MEMBERS, "update")] } }],
     ["only the role that asks for no more than the row", { roles: [MEMBER] }],
+    ["only the role that asks for a value of the row", { roles: [LIBRARIAN] }],
     ["two gates on the actor's table", { roles: [roleOf("keeper", claimOf(MEMBERS), [claimOf(MEMBERS), claimOf(MEMBERS, ["chief"])])] }],
   ];
-  it("PL-001 control: what stands beside the write changes nothing about its locks, each alone and all at once", () => {
-    const beside = [...besideOf(LOANS), ...ofActor];
-    for (const [what, part] of beside) expect([what, answerTo(made(LOANS, [part]))]).toStrictEqual([what, "planned"]);
-    expect(answerTo(made(LOANS, beside.map(([, part]) => part)))).toBe("planned");
+  it.each([LOANS, MEMBERS])("PL-001 PL-003 control: what stands beside a write to $name changes nothing about its answer, each alone and all at once", (table) => {
+    const beside = [...besideOf(table), ...ofActor.slice(table === MEMBERS ? 1 : 0)];
+    for (const [what, part] of beside) expect([what, answerTo(made(table, [part]))]).toStrictEqual([what, "planned"]);
+    expect(answerTo(made(table, beside.map(([, part]) => part)))).toBe("planned");
   });
   it.each([LOANS, MEMBERS])("PL-003 PL-004 each shape is refused by its name for a write to $name, alone and with everything that may stand beside it", (table) => {
     const beside = besideOf(table).map(([, part]) => part);

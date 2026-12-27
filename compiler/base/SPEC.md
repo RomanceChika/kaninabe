@@ -89,6 +89,8 @@
 - AR-031: `read` returns the content as the record gives it: CRLF and a leading BOM are kept.
 - AR-032: `relPath` and `treeOf` keep the Unicode normalisation form of a path: a key in NFD is not found by its NFC spelling, nor the other way round.
 - AR-033: `SchemaObject.reapply` takes the value `create` and no other: the type check refuses `replace`, `guarded_create` and `reassert`.
+- AR-034: `objectId` returns the kind, `:` and the key of a schema object, for every `SchemaObjectKind`.
+- AR-035: `objectId` throws unless the key is one or more words of `a` to `z`, `0` to `9`, `_`, `.`, `,`, `(`, `)`, `[` and `]`, with one space between two words. So an id is one line, and two different pairs of a kind and a key never share an id.
 
 ## Not promised
 

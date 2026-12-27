@@ -87,7 +87,7 @@ chosen: one id grammar K5; rejected: B's `/^[A-Z]{1,2}\d+…/` because it refuse
 
 ## 2. `base`, unit `artifact` — `compiler/base/artifact` (prefix AR; the former modules artifact and ports)
 
-Landed: `compiler/base/src/artifact/index.ts`: `RelPath`, `relPath`, `FileTree`, `treeOf`, `sha256Of`, `TreeSource`, `PlannedWrite`, `WriteRefusalReason`, `WriteRefusal`, `WritePort`, `WorkingMigrations`, `BaseRevision`, `HistoryPort`, `OutputRole`, `FileArtifact`, `BlockArtifact`, `ObjectId`, `SchemaObjectKind`, `SchemaObject`, `Artifact`, `OutputClaim`
+Landed: `compiler/base/src/artifact/index.ts`: `RelPath`, `relPath`, `FileTree`, `treeOf`, `sha256Of`, `TreeSource`, `PlannedWrite`, `WriteRefusalReason`, `WriteRefusal`, `WritePort`, `WorkingMigrations`, `BaseRevision`, `HistoryPort`, `OutputRole`, `FileArtifact`, `BlockArtifact`, `ObjectId`, `objectId`, `SchemaObjectKind`, `SchemaObject`, `Artifact`, `OutputClaim`
 
 ```ts
 // ---- file tree (read side) ----
@@ -124,6 +124,7 @@ export type OutputRole =                                                        
 export interface FileArtifact { kind: 'file'; role: OutputRole; key: string; text: string; emitter: string }      // [data] addressed by (role, key); no path (R18)
 export interface BlockArtifact { kind: 'block'; doc: RelPath; marker: string; text: string; emitter: string }     // [data] body of a spec document only; never front matter (R25)
 export type ObjectId = string & { __object: never };                               // 'table:base.loans', 'function:exposed.create_loan(uuid,jsonb)', 'acl:closing'
+export function objectId(kind: SchemaObjectKind, key: string): ObjectId;               // `kind:key`; throws unless the key is words of a-z 0-9 _ . , ( ) [ ] with one space between them
 export type SchemaObjectKind = 'schema' | 'table' | 'constraint' | 'index' | 'sequence' | 'trigger' | 'function' | 'policy_set' | 'view' | 'acl' | 'acl_sweep' | 'exposure';
 export interface SchemaObject {                                                    // [data]
   kind: 'schema-object'; id: ObjectId; objectKind: SchemaObjectKind;

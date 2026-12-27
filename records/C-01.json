@@ -265,6 +265,18 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1
+   },
+   "commit": "304597d6fddeb22ff864c7514591d9659adb1e7c",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

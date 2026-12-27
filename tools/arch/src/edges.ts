@@ -64,8 +64,8 @@ const isForTools = (file: string, name: string, ctx: Context): boolean => {
 };
 
 /** A computed name says nothing to look up. */
-const fromTools = (file: string, ref: ImportRef, ctx: Context): Finding[] =>
-  ref.specifier === "" || isForTools(file, ref.specifier, ctx) ? [] : [finding("tools-import-module", file, `tools/ imports no module of the tree, and names what it imports in plain characters: ${ref.specifier}`)];
+const fromTools = (file: string, { specifier, computed }: ImportRef, ctx: Context): Finding[] =>
+  computed === true || isForTools(file, specifier, ctx) ? [] : [finding("tools-import-module", file, `tools/ imports no module of the tree, and names what it imports in plain characters: ${JSON.stringify(specifier)}`)];
 
 const checkModuleEdge = (file: string, from: Target, to: Target, ctx: Context): Finding[] => {
   if (from.module === to.module) return [];
@@ -116,24 +116,24 @@ const checkRelative = (file: string, name: string, from: Target, ctx: Context): 
 const checkOutsideName = (file: string, name: string, ctx: Context): Finding[] =>
   isOutsideName(name, ctx.packages) ? [] : [finding("import-name-unknown", file, `${JSON.stringify(name)} is no relative path in plain characters, no part of Node written node:<name>, no module and no package that the root package.json lists with a version`)];
 
-const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): Finding[] => {
-  if (ref.specifier.startsWith(PREFIX)) {
-    const to = named(ref.specifier, ctx);
-    if (to === undefined) return [finding("import-not-in-table", file, `${ref.specifier} is not a module of the table`)];
-    if (to.noRoot) return [finding("module-root-not-in-table", file, `${ref.specifier}: ${to.module} has no root entry`)];
-    if (to.unknownUnit) return [finding("unit-name-not-in-table", file, `${ref.specifier} names no unit or entry of ${to.module}`)];
-    return [...checkEdge(file, from, to, ctx), ...checkEntryFile(file, ref.specifier, to, ctx)];
+const fromModule = (file: string, name: string, from: Target, ctx: Context): Finding[] => {
+  if (name.startsWith(PREFIX)) {
+    const to = named(name, ctx);
+    if (to === undefined) return [finding("import-not-in-table", file, `${name} is not a module of the table`)];
+    if (to.noRoot) return [finding("module-root-not-in-table", file, `${name}: ${to.module} has no root entry`)];
+    if (to.unknownUnit) return [finding("unit-name-not-in-table", file, `${name} names no unit or entry of ${to.module}`)];
+    return [...checkEdge(file, from, to, ctx), ...checkEntryFile(file, name, to, ctx)];
   }
-  return isPlainPath(ref.specifier) ? checkRelative(file, ref.specifier, from, ctx) : checkOutsideName(file, ref.specifier, ctx);
+  return isPlainPath(name) ? checkRelative(file, name, from, ctx) : checkOutsideName(file, name, ctx);
 };
 
 /** The names that the check reads. Node decodes or drops other characters (`%5F`, a tab), so that the text would not say what is loaded. */
 const isPlain = (name: string): boolean => (isRelative(name) ? isPlainPath(name) : isPlainName(name));
 
 /** A file of a module that is no test names what it imports in a form that the check reads, and imports no file under `__tests__/`. */
-const fromSource = (file: string, ref: ImportRef): Finding[] => {
-  if (!isPlain(ref.specifier)) return [finding("import-name-form", file, `${ref.specifier === "" ? "import(...) of a computed name" : JSON.stringify(ref.specifier)}: name a relative path, a package or node:<name>, as a string literal in plain characters`)];
-  return ref.specifier.split("/").includes("__tests__") ? [finding("test-file-import", file, `${ref.specifier} is a file of the tests; only a test imports it`)] : [];
+const fromSource = (file: string, { specifier, computed }: ImportRef): Finding[] => {
+  if (!isPlain(specifier)) return [finding("import-name-form", file, `${computed === true ? "import(...) of a computed name" : JSON.stringify(specifier)}: name a relative path, a package or node:<name>, as a string literal in plain characters`)];
+  return specifier.split("/").includes("__tests__") ? [finding("test-file-import", file, `${specifier} is a file of the tests; only a test imports it`)] : [];
 };
 
 const targetOfOwner = (owner: PathClass): Target | undefined => {
@@ -146,12 +146,12 @@ export const importFindings = (file: string, source: string, ctx: Context): Find
   const owner = classify(file, ctx.table);
   const from = targetOfOwner(owner);
   const refs = readImports(source, file);
-  const required = refs.filter((r) => r.kind === "require").map((r) => finding("require-used", file, `${r.specifier === "" ? "require(...)" : `require("${r.specifier}")`}: use import`));
+  const required = refs.filter((r) => r.kind === "require").map((r) => finding("require-used", file, `${r.computed === true ? "require(...)" : `require("${r.specifier}")`}: use import`));
   const others = refs.filter((r) => r.kind !== "require");
   if (from === undefined) return [...required, ...others.flatMap((r) => fromTools(file, r, ctx))];
   const isTest = owner.class === "test";
   const forms = isTest ? [] : others.flatMap((r) => fromSource(file, r));
   /** A computed name says nothing to look up, and a name in a refused form is already named. */
-  const readable = (r: ImportRef): boolean => r.specifier !== "" && (isTest || r.specifier.startsWith(PREFIX) || isPlain(r.specifier));
-  return [...required, ...forms, ...others.filter(readable).flatMap((r) => fromModule(file, r, from, ctx))];
+  const isReadable = ({ specifier, computed }: ImportRef): boolean => computed !== true && (isTest || specifier.startsWith(PREFIX) || isPlain(specifier));
+  return [...required, ...forms, ...others.filter(isReadable).flatMap((r) => fromModule(file, r.specifier, from, ctx))];
 };

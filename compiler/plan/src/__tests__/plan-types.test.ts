@@ -82,7 +82,7 @@ describe("the entry", () => {
     ].sort());
   });
   it("PK-016 control: what is left for a later PR is not there", () => {
-    expect(["finalGrants", "defenseFloorProblems", "DEFENSE_FLOOR"].filter((name) => name in plan)).toStrictEqual([]);
+    expect(["finalGrants", "ROW_NAMES", "defenseFloorProblems", "DEFENSE_FLOOR"].filter((name) => name in plan)).toStrictEqual([]);
   });
 });
 

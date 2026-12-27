@@ -31,7 +31,7 @@ module `plan` が外に約束する振る舞いを、1 行に 1 つ書きます�
 ## 型
 
 - PK-015: 型は、`ident` を通っていない名前(引数の名前と、番号の付いた行の名前も)、`expr` を通っていない数と小数、閉じた集合の外の PostgreSQL の型、array の array、plan が与えられない権限と、plan への書き込みを、compile の時に拒む。この module の test は、`plan.type-control.ts` が名指す見本と、`string`、`number`、`any`、`unknown` と書かれた欄の一覧(`plan-types.test.ts`)を見る。ほかの全部の欄の型の形は、`tools/book` が design book と比べる。
-- PK-016: entry point が export する値は、design book の §9 と §13 のうち、いま在るものだけである。`finalGrants`、`defenseFloorProblems` と、`contract` から再び export する 3 行はまだ無い。
+- PK-016: entry point が export する値は、design book の §9 と §13 のうち、いま在るものだけである。`finalGrants`、`ROW_NAMES`、`defenseFloorProblems` と、`contract` から再び export する 3 行はまだ無い。
 - PK-017: `FormatId` は、contract の `FORMATS` の key と同じである。
 
 ## function の中の名前
@@ -47,6 +47,6 @@ module `plan` が外に約束する振る舞いを、1 行に 1 つ書きます�
 - 数の範囲は、`typedValue` だけが見る。`fixedNumber` と `WholeNumber` は、4 byte に入らない integer、負の `limit`、範囲の外の `start` を止めない。
 - 仕様の文のままのものは、`initial_state` の値、enum の値の list、`ClaimGround.values`、遷移の `from` と `to`、`refuseErased` と `PostCheck` の `word`、`ColumnPlan.comment`、`Cond.source`、`QueryPlan` の `path`、`field`、`name`、`machine`、`boundedBy` である。
 - `PlatformProfile` の文(`schemas`、`roles`、`objectOwner`、`functionCreators`、`actorId`、`exposure`、`SqlFragment` など)は、platform の module が書く。仕様の文は入らない。
-- 引数の名前と列の名前は、重なることがある。`ident` は `p_` で始まる列の名前を受け、この module は、重なりをどこでも止めない。`language sql` の function の中では、引数を名前で書くと、列に結ばれることがある。function の名前で修飾しても、その名前で指せる行の集まり(table、別名、CTE など)が文の中に在れば、同じである。必ず引数に結ばれる書き方は、SQL を書く側が決める。
+- `ident` は、`p_` で始まる名前も受ける。引数の名前と列の名前の重なりは、この module では止めない。`language sql` の function の中では、重なると、引数が列に結ばれることがある。止める所は design book の §7(`P4`)と §13(`PG2`、`PG3`)、引数の書き方は §19.3 に在る。
 - `idOf` は何も確かめない。仕様を読む側が確かめた後に使う。
 - `maxBodyBytes` と規則の `index` は、SQL に書かないので、ただの数である。

@@ -83,7 +83,7 @@ describe("the names inside a function", () => {
     for (const name of ["id", "p", "pid", "x_p_id", "__", "actor_id"]) expect(() => paramName(fixedIdent(name))).toThrow(`the name of a parameter starts with p_: "${name}"`);
     for (const index of [-1, 0.5, 1e21, NaN, Infinity, -Infinity]) for (const kind of ["guard", "lock"] as const) expect(() => numberedRow(kind, index)).toThrow(`no number of a row: ${index}`);
   });
-  it("PK-018 the prefix does not keep a parameter apart from a column: a field may have it too", () => {
+  it("PK-018 ident takes a name with the prefix: this module does not keep a column apart from a parameter", () => {
     expect(ident("p_actor_id", at)).toBe(paramName(fixedIdent("p_actor_id")));
   });
   it("PK-018 control: a name with the prefix and a count are taken, and so is the _ that stands for a name that was reported", () => {

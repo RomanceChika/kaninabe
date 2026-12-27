@@ -51,6 +51,27 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "a7e5ea95544d70d28efe8a362e3f92b75845a678"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "1441de63e82c2c9862171b8ffadacdc8aa27fff8",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "1441de63e82c2c9862171b8ffadacdc8aa27fff8",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

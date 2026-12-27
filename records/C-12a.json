@@ -192,6 +192,24 @@
     "test-gap": 1
    },
    "commit": "f0207e155dc92e55f6131d94094ac6567ab77891"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "4d56fd2dbc1a5949a74b58b9778b5baab5f89b0d"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "4d56fd2dbc1a5949a74b58b9778b5baab5f89b0d"
   }
  ]
 }

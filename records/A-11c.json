@@ -114,6 +114,24 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "f1071c3d17c9392733962192b27c1da4ad183e8f"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "f1071c3d17c9392733962192b27c1da4ad183e8f",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

@@ -115,7 +115,7 @@ DB の失敗を、操作の拒否、不変条件の違反、設定の誤り、�
 - RT-071: role、premise、state、guard の順に見て、最初の拒否だけを返す。
 - RT-072: 対象を見せる条件(`visibleTo`)は、role が合うもののうち 1 つでも成り立てばよい。見せない対象への答えは、対象が無い時と同じ `role_forbidden`。条件の無い規則(`when` が `null`)で見える人にだけ、無い対象を `target_missing` と答える。条件の在る規則は、対象が無ければ成り立たない。
 - RT-073: `forbidden` は、event のどれかの行の `by` に在る role を全部、表の順に 1 回ずつ名指す。今の状態から行える role だけを名指すことはしない(状態を教えないため)。ほかの種類の拒否は role を名指さない。
-- RT-074: 見た状態と今の状態が違う時と、どちらかが無い時は `stale`。`expected` が `null` なら比べない。今の状態からは行えない role の人にも、違う状態を見ていたなら `stale` と答える(event をどの状態からも起こせない人は、その前に `role_forbidden`)。
+- RT-074: 見た状態と今の状態が違う時と、どちらかの欄が無い時は `stale`(両方が `null` なら同じ)。`expected` が `null` なら比べない。今の状態からは行えない role の人にも、違う状態を見ていたなら `stale` と答える(event をどの状態からも起こせない人は、その前に `role_forbidden`)。
 - RT-075: 無い事実の上では許さない。状態が無い時は `invalid_from`。
 - RT-076: 許す時は、当たった行の次の状態と effects と、engine の `permit` を返す。拒否は `permit` を持たない。
 - RT-077: 状態遷移でない段と、`rolesOf` が作ったのでない role の一覧では止まる。
@@ -123,8 +123,8 @@ DB の失敗を、操作の拒否、不変条件の違反、設定の誤り、�
 `decideAffordance`(画面に操作を出すか):
 
 - RT-078: 同じ事実なら、executor の `decide` と同じ答えになる。見た状態との比較だけは無く、決まらない条件の言葉は、画面には `guard_unknown`、executor の答えでは `guard_unsatisfied` である(RT-090)。event を起こせる role を 1 つも持たない人には、値の形を見る前に `forbidden` と答えるのも同じである。
-- RT-079: `settled` は、行か状態が無いために拒んだ時と、事実(列、時刻)が無いために条件が決まらない時に `false`。行が無くても、role だけで決まる拒否は `true`。その事実が在っても答えが変わらない場合や、ほかの拒否に変わるだけの場合も `false` にする。それ以外は `true` で、欠けた事実が拒否を変えることは無い。
-- RT-080: 画面が渡した値を、executor と同じ検査で、列の型ごとに見る。違う形の値と、UTC でない時刻は `FactError` で止まり、答えにしない(RT-078 の、role を持たない人への `forbidden` が先)。文面に値は出ない。無い列は事実が無いものとする。plan が名指さない列は見ない。
+- RT-079: `settled` は、行か状態の列が無いために拒んだ時と、事実(列、時刻)が無いために条件が決まらない時に `false`。行が無くても、role だけで決まる拒否は `true`。その事実が在っても答えが変わらない場合や、ほかの拒否に変わるだけの場合も `false` にする。それ以外は `true` で、欠けた事実が拒否を変えることは無い。
+- RT-080: 画面が渡した値を、executor と同じ検査で、列の型ごとに見る。違う形の値と、UTC でない時刻は `FactError` で止まり、答えにしない(RT-078 の、role を持たない人への `forbidden` が先)。文面に値は出ない。`null` は、どの型の列でも空の値として通す(RT-088 も同じ)。無い列は事実が無いものとする。plan が名指さない列は見ない。
 - RT-081: 答えの `Affordance` は凍っていて、操作の id を持ち、`permit` を持たない。手で書いた object は代入できず、`Permit` にも代入できない。
 
 ## entry point `./executor`
@@ -133,7 +133,7 @@ DB の失敗を、操作の拒否、不変条件の違反、設定の誤り、�
 
 どの plan を走らせるか:
 
-- RT-082: 走らせるのは、人が、見た状態を渡して、対象の 1 行の状態を 1 回変える plan だけ。ほかの形は、`runPlan(id)`、`decide(id)`、`decideAffordance` のどれでも、command を受け取る前、何も読まない前に、同じ 1 か所で止まる。呼び出しは、対象の id、見た状態、次の状態、event を、違う名前で 1 回ずつ送る。条件が使う値は全部 plan が 1 回ずつ、出どころと同じ名前で名指し(`now` は時計、`actor.id` は実行者だけの名前)、その列は全部読む。条件は、engine が DB と同じ答えを出す比べ方だけである: 両側の列の型が同じ組(uuid、文、真偽値、整数、日付、日時)で、日時には `as: "datetime"` が在り、ほかには無く、uuid と真偽値は `==` と `!=` だけ、固定の値はその型の形をしている(`guardSource` だけが在って `guard` の無い行、`numeric` と `jsonb` の列、`contains`、`decimal`、候補の無い `in` は止まる)。状態の列は `text` で、読む列は全部、形を検査できる型を持つ(`jsonb` は止まる)。event の行は 1 つ以上在り、effects を持たず、1 つの状態から出る行は 1 つで、次の状態は前の状態と違う。event の行と `visibleTo` の規則は、`roles.gates` に在る role を 1 つ以上名指し、行の状態は機械の `states` に在る。引数の名前に、実行者を運ぶ名前(`p_actor_` で始まるもの、`p_on_behalf_of`)は使えない。function は、plan set の signature が送る引数と同じものを受ける。読む行、段、答えは同じ対象のものである。止まる形は test の閉じた一覧のとおりで、`manual` と `composite` の呼び出し、second factor、invariant の hook、computes を含む。plan と段と、その中の object の欄は、止める、使う、見せるだけ、のどれかに全部分けてある。まだ作っていない形を持つ plan が set の中に在るだけでは止まらない。
+- RT-082: 走らせるのは、人が、見た状態を渡して、対象の 1 行の状態を 1 回変える plan だけ。ほかの形は、`runPlan(id)`、`decide(id)`、`decideAffordance` のどれでも、command を受け取る前、何も読まない前に、同じ 1 か所で止まる。呼び出しは、対象の id、見た状態、次の状態、event を、違う名前で 1 回ずつ送る。条件が使う値は全部 plan が、1 つの名前につき 1 回だけ、出どころと同じ名前で名指し(`now` は時計、`actor.id` は実行者だけの名前)、その列は全部読む。条件は、engine が DB と同じ答えを出す比べ方だけである: 両側の列の型が同じ組(uuid、文、真偽値、整数、日付、日時)で、日時には `as: "datetime"` が在り、ほかには無く、uuid と真偽値は `==` と `!=` だけ、固定の値はその型の形をしている(日時は UTC でなくてもよい。`guardSource` だけが在って `guard` の無い行、`numeric` と `jsonb` の列、`contains`、`decimal`、候補の無い `in` は止まる)。状態の列は `text` で、読む列は全部、形を検査できる型を持つ(`jsonb` は止まる)。event の行は 1 つ以上在り、effects を持たず、1 つの状態から出る行は 1 つで、次の状態は前の状態と違う。event の行と `visibleTo` の規則は、role を 1 つ以上名指し、名指す role は全部 `roles.gates` に在り、行の状態は機械の `states` に在る。引数の名前に、実行者を運ぶ名前(`p_actor_` で始まるもの、`p_on_behalf_of`)は使えない。function は、plan set の signature が送る引数と同じものを受ける。読む行、段、答えは同じ対象のものである。止まる形は test の閉じた一覧のとおりで、`manual` と `composite` の呼び出し、second factor、invariant の hook、computes を含む。plan と段と、その中の object の欄は、止める、使う、見せるだけ、のどれかに全部分けてある。まだ作っていない形を持つ plan が set の中に在るだけでは止まらない。
 - RT-083: set に無い操作の id と、key と plan の id が違う操作では止まる。継承した名前は無いのと同じ。
 - RT-084: 版の違う plan set では、`createExecutor` も `decideAffordance` も `PlanVersionError` で止まる。
 - RT-093: contract の `call.kind` か段の `kind` に種類が増えると、作ったかどうかをここに書くまで compile が通らない。
@@ -148,7 +148,7 @@ DB の失敗を、操作の拒否、不変条件の違反、設定の誤り、�
 - RT-090: 同じ出来事には、runtime が見つけても DB が見つけても、同じ `ActionError` を返す。guard の `unknown` は、成り立たないのと同じ文で答える。
 - RT-111: DB に送る引数は、検査した id、検査した状態、plan が持つ状態と event の文だけ。実行者の id は引数に入れず、封じた識別で渡す。
 - RT-091: DB の成功の答えが、頼んだ対象の id と、頼んだ次の状態を持つ時だけ成功とする。違えば `temporarily_unavailable` で、`commit` は `unknown`。
-- RT-128: 失敗の答えは、書けたかどうかについて分かっていること(`commit`)と、`classifyDbFailure` の分けた種類を落とさない。知らない失敗の `commit` は `commitOfDbError` の答え。状態の変更に無い段(`resend`)の拒否は、知らない失敗とする。port が `commit` を知らない語で答えたか、答えない時は `unknown`。
+- RT-128: 失敗の答えは、書けたかどうかについて分かっていること(`commit`)と、`classifyDbFailure` の分けた種類を落とさない。DB が断った知らない失敗の `commit` は `commitOfDbError` の答えで、port が `transport_failed` か `unknown_failure` と言う時は、port の言う `commit`。状態の変更に無い段(`resend`)の拒否は、知らない失敗とする。port が `commit` を知らない語で答えたか、答えない時は `unknown`。
 - RT-092: port が投げた error はそのまま上へ渡す。やり直さない。
 
 ## entry point `./ports` と `./result`

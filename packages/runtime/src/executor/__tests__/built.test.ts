@@ -271,13 +271,14 @@ describe("a plan that is not built", () => {
     for (const set of moved) for (const enter of entrances(set)) expect(enter).toThrow(JUDGE);
   });
   it("RT-082 a condition that lost the column it compares with is not judged by another column in its place", () => {
-    for (const path of ["loan.borrower_id", "loan.due_at"]) {
-      const when: GuardData = untyped({ kind: "compare", path, op: "==", rhs: { kind: "path" }, ...(path === "loan.due_at" ? { as: "datetime" } : {}) });
-      for (const set of [guarded(when), stepWith({ visibleTo: [...step.visibleTo, { by: ["chief"], when }] })]) for (const enter of entrances(set)) expect(enter, path).toThrow(NAME);
-    }
+    const lost = [{ path: "loan.borrower_id" }, { path: "loan.due_at", as: "datetime" }].map((one): GuardData => untyped({ kind: "compare", op: "==", rhs: { kind: "path" }, ...one }));
+    for (const when of lost) for (const set of [guarded(when), stepWith({ visibleTo: [...step.visibleTo, { by: ["chief"], when }] })]) for (const enter of entrances(set)) expect(enter, JSON.stringify(when)).toThrow(NAME);
   });
   it("RT-082 a flag that the plan lost is not read as false", () => {
     for (const [what, set] of [["a step that repeats", stepWith({ repeat: untyped(undefined) })], ["a step on the actor's own row", stepWith({ self: untyped(null) })], [FUNCTION, described({ onBehalfOf: untyped(undefined) })]] as const) for (const enter of entrances(set)) expect(enter, what).toThrow(what);
+  });
+  it("RT-082 a fixed value is of the type of its column, up to the last value that the type has", () => {
+    for (const [type, value, stops] of [["integer", 2147483647, false], ["integer", -2147483648, false], ["integer", 2147483648, true], ["integer", -2147483649, true], ["bigint", 2147483648, false]] as const) for (const enter of entrances(comparing([type, "<", value]))) (stops ? expect(enter, String(value)) : expect(enter, String(value)).not).toThrow(stops ? JUDGE : undefined);
   });
   it("RT-082 every form in the list of what is not built has a plan above, and the other way round", () => {
     expect([...new Set(PLANS.map(([what]) => what))].sort()).toStrictEqual([...NOT_BUILT].sort());

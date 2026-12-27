@@ -21,6 +21,16 @@
     "design-error": 2
    },
    "commit": "f9e612c516f34400bf177409859db725507045c2"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 2,
+    "design-error": 1
+   },
+   "commit": "5d9a6b1f7721a66dfe2e1ac48f6751ce74b49729"
   }
  ]
 }

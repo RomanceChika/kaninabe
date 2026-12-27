@@ -34,7 +34,7 @@ const twins = lines.flatMap((line) => (line.startsWith("// twin ") ? [line.slice
 describe("the types", () => {
   it("PK-015 refuse a name, a number or a decimal that nothing has checked, a type outside the closed set, and an access that a plan cannot give", () => {
     expect(written.filter(({ at }) => !found.includes(at)).map(({ name }) => name)).toStrictEqual([]);
-    expect(written.length).toBe(35);
+    expect(written.length).toBe(36);
   });
   it("PK-015 control: the checked twin of each compiles, and there is no other error", () => {
     expect(twins).toStrictEqual(written.map(({ name }) => name));

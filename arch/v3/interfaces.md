@@ -1223,7 +1223,7 @@ export function restrict(plan: QueryPlans, scope: Scope): QueryPlans;
 export function empty(): QueryPlans;
 // ---- the types below live in module `plan`; the functions above live in this lower unit ----
 export interface QueryPlans { queries: QueryPlan[] }
-export interface QueryPlan { id: QueryId; fn: MadeFunction; aggregate: AggregateName; source: QName;        // the API view (via 'rls') or the base table (via 'privileged')
+export interface QueryPlan { id: QueryId; fn: MadeFunction; aggregate: AggregateName; source: QName & { schema: 'base' };        // the table of the aggregate; no list reads a view
   via: 'rls' | 'privileged'; returns: 'one' | 'many'; forRoles: RoleId[];
   params: { name: string; kind: ValueKind; from: 'caller' | 'actor' }[];
   where: Cond[]; scopeCondition: Cond | null;                                       // required when via is 'privileged' (two-layer model); absence is a lowering problem
@@ -1234,7 +1234,30 @@ export interface QueryPlan { id: QueryId; fn: MadeFunction; aggregate: Aggregate
 ```
 `paging: cursor` reads 50 rows at a time. The number is fixed: the spec has no key for it, and `lower/query` writes it into `paging.limit`.
 
-Findings: `PQ1` a role in `for` may read no row of the table; `PQ2` a query returns every row and does not say why they are few; `PQ3` the function of a list is declared in the document of another table; `PQ4` a function that reads a list is declared with another shape than `list`.
+Findings: `PQ1` a role in `for` is named by no entry of `TableAccess.reads` of the table (one finding for each such role: with `for: [a, b]` where only `a` is named, one for `b`, also when the same reader holds `a`; the function asks for each role by its helper, and only a role that a policy asks for has one); `PQ2` a query returns every row and does not say why they are few; `PQ3` the function of a list is declared in the document of another table; `PQ4` a function that reads a list is declared with another shape than `list`.
+
+**What a list reads.** A list reads the table of its aggregate, and never a view. The API schema has no view of a table: the only way to read a list is the function `fn`, which the compiler makes from the query. Its name is `list_` and the id of the query, in the schema `exposed`. Its one argument, `p_after`, has the type `text[]`: the values of `orderBy` in the last row of the part before, or `null` for the first part. It stands beside those of `params`, which are none in the first slice. Only `authenticated` may run the function. Two guards stand behind it, one for rows and one for columns:
+
+- *Rows.* The function runs under the rights of the reader, so the policies of the table say which rows there are. In the same statement it asks whether the reader holds a role of `forRoles`.
+- *Columns.* The reader has `select` on the table and no `usage` on the base schema, so no statement of a reader can name the table: only a generated function reads it for the reader (its body is `begin atomic`, which holds the table itself and not its name). The body of that function gives out the columns of `QueryPlan.columns`, and no other.
+
+**What is planned.** `planQueries` plans a query that has all of these, and throws for any other that `CompleteSpec` can hold, whether a screen uses the query or not. The one exception is `PQ2`, below. Nothing of a query is left out in silence.
+
+- *Kind.* `via: 'rls'`, `returns: 'many'` and `paging: 'cursor'`; no scope condition, no parameter, no include, and `boundedBy` is null. One call gives at most 50 rows.
+- *Place.* The aggregate is one of the spec, and no other query has the same id. `SchemaPlan` has the table of the aggregate, in the schema `base`, with a column for every field that the query names.
+- *Readers.* `for` names at least one role, each a role of the spec, and none twice.
+- *Hidden fields.* No read rule of the table hides a field, whatever role the rule is for. The policies of all the roles of a reader are joined with *or*, so a row can come from the rule of a role that `for` does not name.
+- *Columns.* Each is a field of the aggregate, none is named twice, and the machine of a state column is one of the aggregate.
+- *Order.* Each key is a field that the list shows, none is named twice, and the last is `id`. The column of each in `SchemaPlan` is not `nullable` and is of a `SqlScalarType`: a cursor cannot follow another.
+- *Conditions.* Each is an expression of the position `query_filter`, and every path in it is a field of the row itself. A path over a reference, of the actor (`actor.id` too) and `now` throw. The clock and the row of the actor are out of the reach of a list. Who sees which rows is no condition of a list but a read rule of the table: "only the own rows" is `when: borrower_id == actor.id` there, which `lower/access` puts into the policy.
+
+The exception is a finding and no throw: `paging: 'none'` with `boundedBy: null`, where the rest but the order fits, is `PQ2`, and the query is left out of `queries`, whatever other finding it has. The order is not looked at, nor the columns that only the order names. A query with only `PQ1`, `PQ3`, `PQ4` or a name that is none (`PK1`, section 9) stays in `queries`; no plan with a finding is used. `nullable` of a column is that of the column in `SchemaPlan`. `SchemaPlan.views` stays empty: no unit of the first slice makes a view.
+
+The unit that lets one more shape in changes this list. The one that lets a hidden field in first decides a guard in the database that holds also where `usage` on the base schema is given by mistake.
+
+Condition of completion for the unit after which `readSpec` first returns a `complete` that is not null: every query that a document can write and that does not fit this list is a finding there, so that whoever writes a document never meets a throw of `planQueries`.
+
+chosen: a list reads the table through its function; rejected: a view of the API schema with `security_invoker`. A view needs the same `select` for the reader, so it guards no column better, and it is a second entrance, where nobody asks for the role in `for`.
 
 ## 15. `lower/catalog` — `compiler/lower/catalog` (prefix PC). Layer: ops. Its plan types live in `plan`
 

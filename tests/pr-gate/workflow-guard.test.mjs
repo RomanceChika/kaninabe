@@ -169,7 +169,7 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
   it('passes the real workflows, and says how many files it read and how many are privileged', () => {
     const r = guard(fixture());
     assert.equal(r.status, 0, r.out);
-    assert.ok(/^workflow-guard: passed \(3 workflow files, 2 on a privileged event\)$/m.test(r.out), r.out);
+    assert.ok(/^workflow-guard: passed \(4 workflow files, 2 on a privileged event\)$/m.test(r.out), r.out);
   });
 
   it('passes a head that adds a workflow with ordinary names and events', () => {

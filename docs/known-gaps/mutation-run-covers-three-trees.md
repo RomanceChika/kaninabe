@@ -1,10 +1,11 @@
-# The mutation run covers three trees, and no CI job starts it
+# The mutation run covers three trees, and its result stops no merge
 
-`tools/mutation` runs Stryker on the changed TypeScript files of `compiler/`, `packages/` and `conformance/` that `tools/gate/security-paths.tsv` lists. Every other listed path is written out as not run, with its reason.
+`tools/mutation` runs Stryker on the changed TypeScript files of `compiler/`, `packages/` and `conformance/` that `tools/gate/security-paths.tsv` lists. Every other listed path is written out as not run, with its reason. The workflow `mutation` starts it on every pull request and puts the list into the summary of the run.
 
 - **What it lets through.** A weak test of a listed file under `tools/`, `framework/` or `legacy/`, or of SQL, a workflow, a table or a shell script, is not shown by this program. A file that only the database tests guard ends as not run too. The controls made by hand stay for all of them.
 - **A test that shares a place with others.** Stryker runs the tests of several changes at the same time. A test that writes to a fixed path or listens on a fixed port can then fail because of its neighbour, and a change that no test sees reads as found. No test of the three trees does this today, and no check stops the first one that does.
 - **A change taken back while it runs.** The program compares HEAD and the uncommitted changes before and after Stryker runs. A file that is edited after the start and put back before the end is not seen, and the list can then be about the edited text. A path that `.gitignore` names, such as an installed package, is not compared at all.
 - **A line that git and the parser count differently.** A file that holds a carriage return alone, U+2028 or U+2029 has other line numbers in the parser than in git, so a changed line can be missing from the lines that need a control made by hand. No file of the three trees holds one today.
-- **Nobody is reminded.** No CI job starts the program, so a strict pull request can be merged without its list.
-- **Where it closes.** The last point closes with the workflow that starts the program (ST-216). For the first point, the trees are reconsidered after the first five pull requests that used it.
+- **Nobody has to read it.** The workflow is not a required check, and it is green whatever is left on the list, so a strict pull request can be merged with a list that nobody read, or with a red run.
+- **A file that no change can be judged on turns the run red.** When the only listed files of a pull request hold types alone, or are guarded by the database tests alone, the run is red as it is after a fault. The summary names the files, but when no test runs for them it gives the same reason as for a test that fails before any change is made (Stryker ended with exit 1). Only the log of the job, which holds what Stryker wrote, tells the two apart.
+- **Where it closes.** After the first five pull requests with a file to run, from the numbers in their summaries, it is decided which trees are added, whether more left changes than before turn the run red, and whether the check is required.

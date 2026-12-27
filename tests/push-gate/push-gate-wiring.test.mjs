@@ -1130,7 +1130,10 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
         stops(runGate(sb, ['--mode', 'general', '--all']), 2, 'push-gate: could not count the commits');
       });
       it('a wc -l that fails inside the scan-public step stops the gate with that step named', () => {
-        shimFail('wc', '-l', 1);
+        // (the steps before it count with wc too: only a count of a list that scan-public made fails)
+        rmSync(path.join(sb.bin, 'wc'), { force: true });
+        writeFileSync(path.join(sb.bin, 'wc'), `#!/bin/sh\ncase "$(${which('readlink')} /proc/$$/fd/0)" in */layers.raw.l) exit 1 ;; esac\nexec ${which('wc')} "$@"\n`);
+        chmodSync(path.join(sb.bin, 'wc'), 0o755);
         stops(runGate(sb, ['--mode', 'general', '--all']), 2, 'push-gate: step scan-public could not run (exit 2)');
       });
       it('a wc that fails on the size of a commit text does not bypass the 64 KiB bound: the gate exits 2', () => {
@@ -1142,7 +1145,7 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
         shimFail('wc', '-l', 1);
         const p = spawnSync('/bin/sh', [scanPublic], { cwd: sb.repo, encoding: 'utf8', env: sb.env({ SCAN_WORDS_FILE: sb.words }) });
         assert.equal(p.status, 2, p.stdout + p.stderr);
-        said(p, 'scan: could not count lines');
+        said(p, 'scan: could not read the files of the commits');
         said(p, 'scan-public: ERROR');
       });
     });

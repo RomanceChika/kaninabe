@@ -61,12 +61,12 @@ function scan(args = [], { words = `${WORD}\n@docs/ ${SCOPED}\n`, list = '', ext
   return { status: r.status, out, places: [...out.matchAll(/^ {2}at (.*)$/gm)].map((m) => m[1]).sort() };
 }
 
-/** A commit object written byte for byte (git commit turns a byte that is not UTF-8 into a letter). */
-const raw = (message, author = 'Tester <tester@users.noreply.github.com>') => {
+/** A commit object written byte for byte (git commit turns a byte that is not UTF-8 into a letter); a character of `author` and `committer` is one byte. */
+const raw = (message, author = 'Tester <tester@users.noreply.github.com>', committer = 'Tester <tester@users.noreply.github.com>') => {
   const parent = spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
-  const head = `tree ${git('write-tree')}\n${parent ? `parent ${parent}\n` : ''}author ${author} 1700000000 +0000\ncommitter Tester <tester@users.noreply.github.com> 1700000000 +0000\n\n`;
+  const head = `tree ${git('write-tree')}\n${parent ? `parent ${parent}\n` : ''}author ${author} 1700000000 +0000\ncommitter ${committer} 1700000000 +0000\n\n`;
   const f = path.join(dir, 'object');
-  writeFileSync(f, Buffer.concat([Buffer.from(head), ...message.map((p) => Buffer.from(p))]));
+  writeFileSync(f, Buffer.concat([Buffer.from(head, 'latin1'), ...message.map((p) => Buffer.from(p))]));
   const id = git('hash-object', '-w', '-t', 'commit', f);
   git('update-ref', 'refs/heads/main', id);
   assert.ok(readFileSync(f).equals(spawnSync('git', ['cat-file', 'commit', id], { cwd: repo }).stdout));
@@ -401,6 +401,150 @@ describe('scan-public: what a tree by tree reading finds is found', () => {
     assert.equal(scan().status, 0, 'control: with the content it is clean');
     const id = git('rev-parse', 'HEAD:b.txt');
     rmSync(path.join(repo, '.git/objects', id.slice(0, 2), id.slice(2)));
+    const r = scan();
+    assert.equal(r.status, 2, r.out);
+    assert.ok(r.out.includes('scan-public: ERROR') && !r.out.includes('clean'), r.out);
+  });
+
+  it('ONCE-35: a folder that is not in the repository stops the scan (2), although the files before it are listed', () => {
+    commit({ 'a.txt': 'one\n', 'd/f.txt': `${WORD}\n` });
+    assert.equal(scan().status, 1, 'control: with the folder the word in it is found');
+    const id = git('rev-parse', 'HEAD:d');
+    rmSync(path.join(repo, '.git/objects', id.slice(0, 2), id.slice(2)));
+    const r = scan([git('rev-parse', 'HEAD~1')]);
+    assert.equal(r.status, 2, r.out);
+    assert.ok(r.out.includes('scan-public: ERROR') && !r.out.includes('clean'), r.out);
+  });
+  it('ONCE-36: an author name and an author address with a byte that is not UTF-8 are read', () => {
+    raw(['one\n'], 'n\xff <someone@users.noreply.github.com>');
+    assert.equal(scan().status, 0, 'control: the byte alone is clean');
+    const name = raw(['two\n'], `n\xff${['Cla', 'ude'].join('')} <someone@users.noreply.github.com>`);
+    const mail = raw(['three\n'], 'Tester <some\xffone@users.noreply.github.com>');
+    const r = scan();
+    assert.equal(r.status, 1, r.out);
+    assert.deepEqual([...r.out.matchAll(/^author or committer not allowed in (.*)$/gm)].map((m) => m[1]).sort(), [name, mail].sort());
+  });
+  it('ONCE-37: in a word pattern, one character may stand for a letter outside ASCII in a commit message', () => {
+    raw(['about zz\u00e9\u00e9gate\n']);
+    assert.equal(scan([], { words: 'zz.gate\n' }).status, 0, 'control: two letters are not one');
+    const bad = raw(['about zz\u00e9gate\n']); raw(['after\n']);
+    const r = scan([], { words: 'zz.gate\n' });
+    assert.equal(r.status, 1, r.out);
+    assert.ok(r.out.includes(`word list: commit message or author of ${bad}\n`), r.out);
+  });
+  it('ONCE-38: a co-author line with a byte that is not UTF-8 is red when the owner is known too', () => {
+    const line = (login) => ['s\n\nCo-authored-by: n', [0xff], ` <1+${login}@users.noreply.github.com>\n`];
+    raw(['one\n']); raw(['s\n\nCo-authored-by: n <1+owner@users.noreply.github.com>\n']);
+    assert.equal(scan([], { extra: { SCAN_OWNER: 'owner' } }).status, 0, 'control: the line of the owner without such a byte is clean');
+    const bad = raw(line('someone')); raw(['three\n']);
+    const r = scan([], { extra: { SCAN_OWNER: 'owner' } });
+    assert.equal(r.status, 1, r.out);
+    assert.ok(r.out.includes(`attribution line in ${bad}\n`), r.out);
+  });
+
+  describe('ONCE-39: every awk that is installed reads all the files, not only the first', () => {
+    const AWKS = ['gawk', 'mawk', 'original-awk', 'busybox'].map((name) => [name, path.join('/usr/bin', name)]).filter(([, p]) => existsSync(p));
+    const use = (name, p) => {
+      rmSync(path.join(bin, 'awk'), { force: true });
+      writeFileSync(path.join(bin, 'awk'), `#!/bin/sh\nexec ${p} ${name === 'busybox' ? 'awk ' : ''}"$@"\n`);
+      chmodSync(path.join(bin, 'awk'), 0o755);
+    };
+    it('(guard) at least one awk is installed here', () => assert.ok(AWKS.length > 0));
+    for (const [name, p] of AWKS) {
+      it(`with awk = ${name}: a word in the last file of the first commit and in the last file of a later one, and a name with a line break`, () => {
+        use(name, p);
+        commit({ 'a.txt': 'one\n', 'b.txt': 'two\n' });
+        assert.equal(scan().status, 0, 'control: without the word it is clean');
+        const first = commit({ 'y.txt': 'three\n', 'z.txt': `${WORD}\n` });
+        const later = commit({ 'c.txt': 'four\n', 'd.txt': 'five\n', 'zz.txt': `${WORD}\n` });
+        const r = scan([git('rev-parse', 'HEAD~2')]);
+        assert.equal(r.status, 1, r.out);
+        assert.deepEqual(r.places, ['z.txt:1', 'zz.txt:1'], r.out);
+        assert.deepEqual(named(r.out, 'word list'), { [first.slice(0, 8)]: 1, [later.slice(0, 8)]: 1 });
+        commitRaw({ 'bad\nname.txt': 'x\n' });
+        const broken = scan();
+        assert.equal(broken.status, 2, broken.out);
+        assert.ok(broken.out.includes('scan: a file name has a control character'), broken.out);
+      });
+      it(`with awk = ${name}: a file whose folder was a file before, with a backslash in its name`, () => {
+        use(name, p);
+        commit({ d: 'one\n' });
+        git('rm', '-q', 'd'); git('commit', '-q', '-m', 'remove');
+        commitRaw({ 'd/x\\y': 'two\n' });
+        const ok = scan();
+        assert.equal(ok.status, 0, `control: without the word it is clean ${ok.out}`);
+        commitRaw({ 'd/x\\y': `${WORD}\n` });
+        const r = scan();
+        assert.equal(r.status, 1, r.out);
+        assert.equal(r.places.length, 1, r.out);
+      });
+      it(`with awk = ${name}: the gate reads all the files too, and an unreadable one that is the last of the tree is red`, () => {
+        use(name, p);
+        commit({ 'a.txt': 'one\n', 'b.txt': 'two\n' });
+        const ok = general();
+        assert.equal(ok.status, 0, `control: without such a file it passes ${ok.out}`);
+        commit({ 'c.txt': 'three\n', 'z.bin': 'x\0y' });
+        git('commit', '-q', '--allow-empty', '-m', 'nothing');
+        const r = general('--base', git('rev-parse', 'HEAD~1'));
+        assert.equal(r.status, 1, r.out);
+        assert.ok(r.out.includes('unreadable file(s) in the tree of HEAD: 1'), r.out);
+      });
+    }
+  });
+  describe('ONCE-40: an awk that reads less of a list of files than there is stops the scan (2)', () => {
+    // a reader is known by the list it is given, and by a variable that only it has when two read a list of the same name
+    const FAULTS = {
+      'the files of the first commit': { args: '-v c=', file: 'layers.raw.l', cut: '$d' },
+      'the files that the commits change': { args: '-v want=1 ', file: 'layers.raw.l', cut: 'N;$!P;$!D;$d' },
+      'the files that a commit changes, for the unreadable ones': { args: '', file: 'ur.range.raw.l', cut: 'N;$!P;$!D;$d', run: general },
+      'the files of the tree, for the unreadable ones': { args: '', file: 'ur.tree.raw.l', cut: '$d', run: general },
+    };
+    const faulty = ({ args, file }, script) => {
+      rmSync(path.join(bin, 'awk'), { force: true });
+      writeFileSync(path.join(bin, 'awk'), `#!/bin/sh\ncase "$*" in *'${args}'*'/${file}')\n  for f; do :; done\n  echo x >> '${path.join(dir, 'hits')}'\n  sed '${script}' "$f" > "$f.cut" && cat "$f.cut" > "$f" ;;\nesac\nexec ${find('awk', SYSTEM)} "$@"\n`);
+      chmodSync(path.join(bin, 'awk'), 0o755);
+    };
+    for (const [label, fault] of Object.entries(FAULTS)) {
+      it(`${label}: the last one is not read`, () => {
+        const run = fault.run ?? scan;
+        commit({ 'b.txt': 'two\n', 'c.txt': 'three\n' });
+        faulty(fault, '');
+        const ok = run();
+        assert.equal(ok.status, 0, `control: the same wrapper that cuts nothing is clean ${ok.out}`);
+        assert.ok(existsSync(path.join(dir, 'hits')), 'the wrapper saw that reader');
+        faulty(fault, fault.cut);
+        const r = run();
+        assert.equal(r.status, 2, r.out);
+        assert.ok(/scan-public: ERROR|step unreadable could not run/.test(r.out) && !/clean|passed/.test(r.out), r.out);
+      });
+    }
+  });
+
+  it('ONCE-41: a range without a commit is clean, and nothing after that is said', () => {
+    const r = scan([git('rev-parse', 'HEAD')]);
+    assert.equal(r.status, 0, r.out);
+    assert.equal(r.out, 'scan-public: clean\n');
+    raw([`about ${WORD}\n`]);
+    assert.equal(scan([git('rev-parse', 'HEAD~1')]).status, 1, 'control: one commit in the range is read');
+  });
+  it('ONCE-42: the name of an AI as the committer, with an address that is allowed, is red', () => {
+    raw(['one\n']);
+    assert.equal(scan().status, 0, 'control: without that name it is clean');
+    const bad = raw(['two\n'], undefined, `${['Cla', 'ude'].join('')} <someone@users.noreply.github.com>`); raw(['three\n']);
+    const r = scan();
+    assert.equal(r.status, 1, r.out);
+    assert.deepEqual([...r.out.matchAll(/^author or committer not allowed in (.*)$/gm)].map((m) => m[1]), [bad]);
+  });
+  it('ONCE-43: turning a list into lines fails half way: the scan stops (2)', () => {
+    commit({ 'b.txt': 'two\n', 'c.txt': `${WORD}\n` });
+    const tr = (fault) => {
+      rmSync(path.join(bin, 'tr'), { force: true });
+      writeFileSync(path.join(bin, 'tr'), `#!/bin/sh\ncase "$1" in '\\n\\000') ${fault} ;; esac\nexec ${find('tr', SYSTEM)} "$@"\n`);
+      chmodSync(path.join(bin, 'tr'), 0o755);
+    };
+    tr(':');
+    assert.equal(scan().status, 1, 'control: the same wrapper without a fault finds the word');
+    tr(`${find('tr', SYSTEM)} "$@" > "$0.out"; head -n 3 "$0.out"; exit 1`);
     const r = scan();
     assert.equal(r.status, 2, r.out);
     assert.ok(r.out.includes('scan-public: ERROR') && !r.out.includes('clean'), r.out);

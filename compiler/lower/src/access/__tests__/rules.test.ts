@@ -1,5 +1,7 @@
+import type { GuardData } from "@kaninabe/contract/plan";
+import type { CondOrConst } from "@kaninabe/plan";
 import { describe, expect, it } from "vitest";
-import type { Aggregate, ReadRule } from "@kaninabe/spec/model";
+import type { Aggregate, Event, ReadRule, SpecExpr } from "@kaninabe/spec/model";
 import { aggregate, at, borrower, clerk, desk, entityOf, event, expr, field, librarian, loansOf, lost, machine, member, NO_ACCESS, onLoan, pages, planned, read, reads, ref, returned, role, specOf, state, status } from "./library.ts";
 
 // C-08a, arch/v3/interfaces.md section 13: who may do what, and who sees which row.
@@ -7,6 +9,9 @@ import { aggregate, at, borrower, clerk, desk, entityOf, event, expr, field, lib
 const shelfState = field("shelf_state", { kind: "state", machine: "shelf" });
 const ALWAYS = { c: "always" };
 const everybody = [ref(librarian), ref(clerk), ref(member)];
+
+const sourceOf = (when: CondOrConst): string | null => (when.c === "cond" ? when.cond.source : null);
+const limitOf = (guard: GuardData | null): unknown => (guard?.kind === "compare" && guard.rhs.kind === "literal" ? guard.rhs.value : null);
 
 describe("a transition", () => {
   it("PA-007 keeps every part of its event, in the order of the spec", () => {
@@ -44,7 +49,12 @@ describe("a condition", () => {
       ["borrower_id", { k: "column", row: "target", column: "borrower_id" }], ["actor.id", { k: "actor_id" }], ["actor.desk", { k: "column", row: "actor", column: "desk" }],
       ["due_at", { k: "column", row: "target", column: "due_at" }], ["now", { k: "now" }],
     ]);
-    expect([Object.entries(kinds), source, ast.kind]).toStrictEqual([[["borrower_id", "ref"], ["actor.id", "ref"], ["actor.desk", "enum"], ["due_at", "datetime"], ["now", "datetime"]], GUARD, "or"]);
+    expect(ast).toStrictEqual({
+      kind: "or",
+      left: { kind: "and", left: { kind: "compare", path: "borrower_id", op: "!=", rhs: { kind: "path", path: "actor.id" }, span: { offset: 1, length: 23 } }, right: { kind: "compare", path: "actor.desk", op: "==", rhs: { kind: "symbol", value: "front" }, span: { offset: 29, length: 19 } } },
+      right: { kind: "compare", path: "due_at", op: "<", rhs: { kind: "path", path: "now" }, span: { offset: 53, length: 12 } },
+    });
+    expect([Object.entries(kinds), source]).toStrictEqual([[["borrower_id", "ref"], ["actor.id", "ref"], ["actor.desk", "enum"], ["due_at", "datetime"], ["now", "datetime"]], GUARD]);
   });
 
   it("PA-008 the condition of a read rule reaches every role that the rule names", () => {
@@ -54,8 +64,22 @@ describe("a condition", () => {
     for (const { when: sql, guard } of seen) {
       expect(guard).toStrictEqual({ kind: "compare", path: "status", op: "==", rhs: { kind: "literal", value: "on_loan" } });
       if (sql.c !== "cond") throw new Error("no condition");
+      expect(sql.cond.ast).toStrictEqual({ kind: "compare", path: "status", op: "==", rhs: { kind: "symbol", value: "on_loan" }, span: { offset: 0, length: 17 } });
       expect([Object.entries(sql.cond.bind), sql.cond.source]).toStrictEqual([[["status", { k: "column", row: "target", column: "status" }]], "status == on_loan"]);
     }
+  });
+
+  it("PA-008 each rule and each event keeps its own condition, whatever stands beside it", () => {
+    const when = (source: string): Partial<ReadRule> => ({ when: expr(source, "reads_when") });
+    const seen = loansOf(reads(read("a", when("pages > 1")), read("b"), read("c", when("pages > 3")), read("c", { by: [ref(clerk)], ...when("pages > 4") }), read("d", { by: [ref(member), ref(clerk)], ...when("pages > 5") }))).reads;
+    expect(seen.map(({ rule, role: id, when: sql, guard }) => [rule, id, sourceOf(sql), limitOf(guard)])).toStrictEqual([
+      ["a", "librarian", "pages > 1", 1], ["b", "librarian", null, null], ["c", "librarian", "pages > 3", 3], ["c", "clerk", "pages > 4", 4], ["d", "member", "pages > 5", 5], ["d", "clerk", "pages > 5", 5],
+    ]);
+    const guarded = (id: string, source: string | null): Event => event(id, { guard: source === null ? null : expr(source, "guard") });
+    const { transitions } = loansOf({ entity: entityOf("loan", [status, pages, shelfState]), machines: [machine([guarded("e", "pages > 1"), guarded("f", null), guarded("g", "pages > 3")]), machine([guarded("h", "pages > 4"), guarded("i", "pages > 5")], { name: "shelf", field: shelfState })] });
+    expect(transitions.map(({ event: id, rule }) => [id, sourceOf(rule.when), limitOf(rule.guard), rule.guardSource])).toStrictEqual([
+      ["e", "pages > 1", 1, "pages > 1"], ["f", null, null, null], ["g", "pages > 3", 3, "pages > 3"], ["h", "pages > 4", 4, "pages > 4"], ["i", "pages > 5", 5, "pages > 5"],
+    ]);
   });
 
   it("PA-008 control: a rule without a condition always holds, and has none at run time", () => {
@@ -153,6 +177,9 @@ describe("what is not lowered", () => {
 
   it("PA-010 a rule with `scope: none` is checked like the others", () => {
     expect(() => loansOf(reads(read("loan_none", { scope: "none", by: [ref(role("stranger"))] })))).toThrow("the list of the roles does not hold the stranger");
+    expect(() => loansOf(reads(read("loan_none", { scope: "none", by: [ref(clerk), ref(clerk)] })))).toThrow("the rule loan_none names one role twice");
+    expect(() => loansOf({ entity: entityOf("loan", []), ...reads(read("loan_none", { scope: "none", when: expr("pages > 1", "reads_when") })) })).toThrow("loan does not hold the pages that is named here");
+    for (const scope of ["all", "none"] as const) expect(() => loansOf(reads(read("loan_read", { scope }), read("loan_read", { scope: "none" })))).toThrow("two read rules of loan have one id for one role");
     expect(() => loansOf(reads(read("loan_none", { scope: "none", when: expr("pages > 1", "guard") })))).toThrow("a condition that was checked as `guard` stands as `reads_when`");
   });
 
@@ -163,12 +190,17 @@ describe("what is not lowered", () => {
     const loan = aggregate("loan", "loans", { machines: [machine([event("return_item", { by: [], guard: expr("actor.desk == front", "guard") })])] });
     expect(() => planned(specOf([], [own, loan]))).toThrow("the row of the actor does not hold the desk that is named here");
     expect(() => planned(specOf([], [loan]))).toThrow("the row of the actor does not hold the desk that is named here");
-    expect(() => loansOf(reads(read("loan_read", { when: expr("pages > 1", "reads_when") })))).not.toThrow();
+    const target = { key: "desk", segments: ["desk"], type: { kind: "enum", values: ["front"], nullable: false, resolved: { root: "row", hops: [], field: desk } } } as const;
+    const swapped: SpecExpr = { ...expr("pages > 1", "guard"), ast: { kind: "compare", path: target, op: "==", rhs: { kind: "symbol", value: "front" }, span: { offset: 0, length: 13 } } };
+    expect(() => loansOf({ machines: [machine([event("return_item", { guard: swapped })])] })).toThrow("loan does not hold the desk that is named here");
     expect(() => loansOf({ entity: entityOf("loan", []), ...reads(read("loan_read", { when: expr("pages > 1", "reads_when") })) })).toThrow("loan does not hold the pages that is named here");
   });
 
   it("PA-022 a machine on a field of another aggregate, and an event from or to a state of another machine throw", () => {
     expect(() => loansOf({ machines: [machine([event("return_item")], { field: { ...status } })] })).toThrow("loan does not hold the status that is named here");
+    const shelf = machine([], { name: "shelf", field: shelfState, states: [state("open")] });
+    const entity = entityOf("loan", [status, shelfState]);
+    for (const change of [{ from: [...shelf.states] }, { to: shelf.states[0] ?? onLoan }]) expect(() => loansOf({ entity, machines: [machine([event("return_item", change)]), shelf] })).toThrow("loan does not hold the open that is named here");
     for (const change of [{ from: [onLoan, state("lost")] }, { to: state("returned") }]) expect(() => loansOf({ machines: [machine([event("return_item", change)])] })).toThrow("loan does not hold the");
   });
 

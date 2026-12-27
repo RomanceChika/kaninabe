@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Aggregate, CompleteSpec, Role } from "@kaninabe/spec/model";
-import { aggregate, at, clerk, desk, entityOf, isLibrarian, librarian, loansOf, machine, member, planned, read, reads, ref, role, specOf, staff, status } from "./library.ts";
+import { aggregate, at, clerk, desk, entityOf, event, isLibrarian, librarian, loansOf, machine, member, planned, read, reads, ref, role, specOf, staff, status } from "./library.ts";
 
 // C-08a, arch/v3/interfaces.md section 13: who holds which role, and by what.
 
@@ -36,6 +36,7 @@ describe("the grounds", () => {
     expect(() => planned(both([librarian, role("head", { implies: [ref(librarian)] })]))).toThrow("the role head implies a role or has a binding");
     expect(() => planned(both([role("owner", { binding: { value: "borrower_id == actor.id", origin: at("binding") } })]))).toThrow("the role owner implies a role or has a binding");
     expect(() => planned(both([{ ...member, implies: [ref(librarian)] }]))).toThrow("the role member implies a role or has a binding");
+    expect(() => planned(both([{ ...member, binding: { value: "borrower_id == actor.id", origin: at("binding") } }]))).toThrow("the role member implies a role or has a binding");
     expect(() => planned(both([role("bare", { claim: null })]))).toThrow("the role bare has no claim");
     expect(() => planned(both([{ ...librarian, kind: "authenticated_default" }]))).toThrow("the role librarian is held by everybody with a row and has a claim");
   });
@@ -84,13 +85,20 @@ describe("what a role and a rule name", () => {
     const everybody = { ...member, id: "librarian" };
     const loan = aggregate("loan", "loans", reads(read("loan_read")));
     expect(() => planned(both([everybody], [staff, loan]))).toThrow("the list of the roles does not hold the librarian that is named here");
+    const moved = aggregate("loan", "loans", { machines: [machine([event("return_item", { by: [ref(librarian)] })])] });
+    expect(() => planned(both([everybody], [staff, moved]))).toThrow("the list of the roles does not hold the librarian that is named here");
   });
 
-  it("PA-022 control: each passes with the field and the role of this spec", () => {
-    const other = { ...isLibrarian };
-    const own = aggregate("staff", "staff_members", { isActor: true, entity: entityOf("staff", [other]) });
-    const odd = role("librarian", { claim: { aggregate: ref(own), field: ref(other), values: null } });
-    expect(planned(both([odd], [own, aggregate("loan", "loans", reads(read("loan_read", { by: [ref(odd)] })))])).plan.tables[1]?.policies).toHaveLength(1);
+  it("PA-022 control: a claim passes with the field of this row", () => {
+    const own = { ...isLibrarian };
+    const people = aggregate("staff", "staff_members", { isActor: true, entity: entityOf("staff", [own]) });
+    expect(planned(both([role("odd", { claim: { aggregate: ref(people), field: ref(own), values: null } })], [people])).plan.roles).toHaveLength(1);
+  });
+
+  it("PA-022 control: a rule and an event pass with the role of this spec", () => {
+    const everybody = { ...member, id: "librarian" };
+    const loan = aggregate("loan", "loans", { ...reads(read("loan_read", { by: [ref(everybody)] })), machines: [machine([event("return_item", { by: [ref(everybody)] })])] });
+    expect(planned(both([everybody], [staff, loan])).plan.tables[1]?.policies).toHaveLength(1);
   });
 });
 

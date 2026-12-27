@@ -26,7 +26,7 @@ entry point `./access`。だれがどの role を持つか、だれにどの行�
 - PA-010: 読む規則は、名指した role ごとに 1 つの読み方になり、`scope: none` の規則は、ほかの規則と同じに確かめたうえで、何も作らない。読み方の 1 つごとに、同じ順で、同じ規則と role を名指す policy が 1 つ在る。
 - PA-011: policy は、ログインした人(`authenticated`)への、`select` だけの、許す policy である。
 - PA-012: この版が plan にしない規則が仕様に在れば、落とさずに throw する。行の作成、書き込み、削除の規則、集約の binding、filter や隠す列を持つ読む規則、`own`、`context`、知らない scope、集約にも framework にも属さないか両方に属する table が、これに当たる。
-- PA-013: 仕様が宣言していない role を名指す規則、同じ role を 2 回名指す規則、1 つの集約の中で規則の id と role の組が重なる読む規則、1 つの集約の中で(状態機械が違っても)id が重なる event では throw する。後の plan は規則を id で引くので、重なると、片方の条件がもう片方に使われる。
+- PA-013: 仕様が宣言していない role を名指す規則、同じ role を 2 回名指す規則、1 つの集約の中で規則の id と role の組が重なる読む規則(`scope: none` の規則も数える)、1 つの集約の中で(状態機械が違っても)id が重なる event では throw する。後の plan は規則を id で引くので、重なると、片方の条件がもう片方に使われる。
 - PA-022: 名指されたものは、名前ではなく、その場所に在る同じ node であることで確かめ、違えば throw する。claim の列は実行者の集約の項目、規則の role は仕様の role、条件の path の列は、その行の集約(`actor` なら実行者の集約)の項目、状態機械の列はその集約の項目、event の状態はその状態機械の状態、table の集約は仕様の集約である。
 
 ### function と権限
@@ -38,7 +38,7 @@ entry point `./access`。だれがどの role を持つか、だれにどの行�
 ### 問題と全体
 
 - PA-017: database の名前にできない名前(table、列、policy、function)は、投げずに、書かれた場所を持つ `PK1` になる。plan は続けて作り、問題を全部並べる。
-- PA-018: login の session を終わらせられる platform の profile では、`PA1`(`unsupported`)を返す。
+- PA-018: login の session を終わらせられる platform の profile では、`PA1`(`unsupported`)を、plan とほかの問題と一緒に返す。
 - PA-019: 渡された仕様を変えない。plan は仕様の node を持たず、同じ仕様からはいつも同じ plan になる。
 - PA-020: `restrict` は、どの範囲でも plan をそのまま返す(権限を一部だけ入れることは無い)。`empty` は、role も table も無い仕様の plan と同じである。
 - PA-021: entry point が export する値は `operandOf`、`planAccess`、`empty`、`restrict` だけである。design book の §13 の `splitActorTerms` はまだ無い。
@@ -51,5 +51,7 @@ entry point `./access`。だれがどの role を持つか、だれにどの行�
 - event が記録する列、消す列、境界の表、仕様の invariants や操作の入力など、この plan に行き先の無い項目は見ない。それを plan にする unit が見る。
 - throw は、仕様を読む側が止めるはずの仕様が届いたことを言う。利用者に見せる finding ではない。
 - 問題が 1 つでも在る時の plan は、使えない(名前の代わりに `_` が入る)。渡す側が `problems` を見て止める。
+- 集約の名前が重ならないことは、仕様を読む側が決める。plan の table は、集約の名前と table の名前の両方を持つ。
+- `global` の role は、実行者の状態を見ない。実行者の集約が状態機械を持っていても、claim の列だけで決まる(仕様がそう書いている)。
 - table、列、function の名前が互いに重なることは、`lower/schema` の `PS1` と、`finalGrants` の `PG1` と `PG3` が見る。
 - PostgreSQL で実際に許可と拒否がこの plan のとおりになることは、`emit/sql` と `conformance` の test が見る。

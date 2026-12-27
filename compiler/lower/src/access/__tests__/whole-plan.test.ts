@@ -53,6 +53,7 @@ describe("the grants", () => {
 
   it("PA-022 a table of an aggregate that the spec does not hold throws", () => {
     expect(() => planned(specOf([], [staff], [tableDecl("books", null, book)]))).toThrow("the spec does not hold the book that is named here");
+    expect(() => planned(specOf([], [staff], [tableDecl("staff_members", null, { ...staff })]))).toThrow("the spec does not hold the staff that is named here");
   });
 
   it("PA-022 control: a table of an aggregate of the spec passes", () => {
@@ -114,6 +115,14 @@ describe("the problems", () => {
     }]);
   });
 
+  it("PA-018 the plan and the other problems come with it", () => {
+    const spec = specOf([librarian], [staff, aggregate("loan", "Loans", reads(read("loan_read")))]);
+    const found = planAccess(spec, { ...PROFILE, sessionAliveExpr: { sql: "auth.session_alive()" } });
+    const plain = planAccess(spec, PROFILE);
+    expect(found.problems.map(({ id }) => id)).toStrictEqual(["PA1", ...plain.problems.map(({ id }) => id)]);
+    expect([plain.problems.length > 0, found.plan]).toStrictEqual([true, plain.plan]);
+  });
+
   it("PA-018 control: a platform that knows no sessions has no problem", () => {
     expect(planAccess(library, PROFILE).problems).toStrictEqual([]);
   });
@@ -133,11 +142,11 @@ const objectsIn = (value: unknown, found = new Set<unknown>()): Set<unknown> => 
 };
 
 describe("the plan as a whole", () => {
-  it("PA-019 the spec stays as it was, holds no node of the plan's own, and gives the same plan again", () => {
+  it("PA-019 the spec stays as it was, the plan holds no node of it, and the same spec gives the same plan again", () => {
     frozen(library);
     const [first, second] = [planned(library), planned(library)];
     expect(toCanonicalJson(first)).toBe(toCanonicalJson(second));
-    const nodes = [...library.roles, ...library.aggregates, ...library.aggregates.flatMap(({ access, entity, machines }) => [access, entity, ...access.reads, ...machines, ...machines.flatMap(({ events, states }) => [...events, ...states])])];
+    const nodes = [...library.roles, ...library.aggregates, ...library.aggregates.flatMap(({ access, entity, machines }) => [access, entity, ...entity.fields, ...access.reads, ...machines, ...machines.flatMap(({ events, states }) => [...events, ...states])])];
     const held = objectsIn(first);
     expect(nodes.filter((node) => held.has(node))).toStrictEqual([]);
   });

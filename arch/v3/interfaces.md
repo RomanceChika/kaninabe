@@ -1185,9 +1185,9 @@ export function finalGrants(plans: Plans, handWritten?: readonly MadeFunction[])
 
 Finding `PA1`: the platform can end a login session and no policy asks for that yet (`unsupported`).
 
-`planAccess` throws, used or not, for what `CompleteSpec` can hold and `lower/access` does not lower yet: another ground of a role, `implies`, a rule for creating, writing or deleting, a filter, a hidden field, a read scope other than `all` and `none`, a path over a reference, and a default role of an actor whose row has states. It throws too when a name leads to a part that is not in its place, and when one id would stand for two rules. Nothing is left out in silence, for a condition that is left out shows more than the document says. The unit that lowers one of them takes its throw away. The whole list is in `compiler/lower/SPEC.md`.
+`planAccess` throws, used or not, for what `CompleteSpec` can hold and `lower/access` does not lower yet: another ground of a role, `implies`, a rule for creating, writing or deleting, a filter, a hidden field, a read scope other than `all` and `none`, a path over a reference, and a default role of an actor whose row has states. It throws too when a name leads to a part that is not in its place, and when one id would stand for two rules. No role, rule or condition is left out in silence, for one that is left out shows more than the document says. The unit that lowers one of them takes its throw away. The whole list is in `compiler/lower/SPEC.md`.
 
-Condition of completion for the unit after which `readSpec` first returns a `complete` that is not null: every case in that list that a document can write is a finding there, so that who writes a document never meets a throw of `planAccess`.
+Condition of completion for the unit after which `readSpec` first returns a `complete` that is not null: every case in that list that a document can write is a finding there, so that whoever writes a document never meets a throw of `planAccess`.
 
 Findings of `finalGrants`, beside `PG1` (section 9), both of class `invalid`:
 

@@ -234,6 +234,18 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "0e6a42f0518faa69046d02d3916659de4784b35c"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "rule-changed": 1
+   },
+   "commit": "4e51391a2a51fe519f2ce8587033fdf2a9765cd6",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

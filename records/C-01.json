@@ -246,6 +246,25 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "cbe6b66a83d6f52d8873940d0457b5fd9e05bba6"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "rule-changed": 1,
+    "withdrawn": 1
+   },
+   "commit": "cbe6b66a83d6f52d8873940d0457b5fd9e05bba6",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

@@ -24,11 +24,14 @@ const saidOf = (input: Parameters<typeof planLocks>[0], run: typeof planLocks): 
     return error instanceof Error ? error.message : "no error";
   }
 };
+/** Other functions and other places in the specs: they are only written into what is said. */
+const FUNCTIONS = [functionKey(named("a"), []), functionKey(named("edit_member", "exposed"), ["uuid", "text", "jsonb"]), functionKey(named("loans"), ["uuid"])];
 /** What is said about the change. It is one answer when no other place is looked at, and whatever stands in the places that decide nothing about the locks. */
 const answerTo = (change: Change): string => {
   const input = inputOf(change);
   const watched = saidOf(input, (given) => lookingOnlyWhereItMay(planLocks, given));
-  return [...new Set([watched, ...fillingsOf(input).map((plans) => saidOf({ ...input, ...plans }, planLocks))])].join(" or ");
+  const elsewhere = FUNCTIONS.map((fn) => saidOf({ ...input, write: { ...input.write, fn, at: { file: "docs/specs/other.md", pointer: fn } } }, planLocks).replace(`No locks are planned for ${fn}:`, `No locks are planned for ${input.write.fn}:`));
+  return [...new Set([watched, ...elsewhere, ...fillingsOf(input).map((plans) => saidOf({ ...input, ...plans }, planLocks))])].join(" or ");
 };
 const HEAD = "No locks are planned for exposed.apply_loan_transition(uuid): ";
 const refusedFor = (what: string): string => `${HEAD}this version does not lock for ${what}.`;
@@ -85,6 +88,9 @@ describe("the locks of a change of one row", () => {
     const reads = [readOf({ when: when({ k: "now" }) })];
     const given = apart(inputOf({ access: { ...ROLES, tables: [rulesOf(LOANS, { reads })] } }));
     expect(() => lookingOnlyWhereItMay(look, given)).toThrow(new Error(`The locks do not depend on ${place}.`));
+    const catching = (input: typeof given): unknown => { try { return look(input); } catch { return "caught"; } };
+    expect(() => lookingOnlyWhereItMay(catching, given)).toThrow(new Error(`The locks do not depend on ${place}.`));
+    expect(() => lookingOnlyWhereItMay((input) => { catching(input); throw new Error("another"); }, given)).toThrow(new Error(`The locks do not depend on ${place}.`));
     expect(() => lookingOnlyWhereItMay(({ access }) => structuredClone(access), given)).toThrow("could not be cloned");
     expect(lookingOnlyWhereItMay(({ access }) => access, given)).toStrictEqual(given.access);
   });
@@ -276,7 +282,7 @@ describe("what this version does not lock for", () => {
   const withRules = (rules: Partial<TableAccess>, table: QName = LOANS): AccessPlan => ({ ...ROLES, tables: [rulesOf(LOANS), rulesOf(MEMBERS), rulesOf(table, rules)] });
   const deep: Operand = { k: "reach", from: "target", steps: [{ table: BOOKS, via }, { table: MEMBERS, via }], column: via };
   it.each(places)("PL-007 it throws when %s reads another row than the written one and the row of the actor, though the caller names no such guard", (_place, rules) => {
-    const others = ([numberedRow("guard", 0), numberedRow("lock", 2), "new", "old"] as const).map((row): Operand => ({ k: "column", row, column: field("is_lent") }));
+    const others = ([numberedRow("guard", 0), numberedRow("lock", 2), numberedRow("guard", 10), "new", "old"] as const).map((row): Operand => ({ k: "column", row, column: field("is_lent") }));
     for (const table of [LOANS, MEMBERS]) for (const operand of [parent, deep, change(parent), change(change(parent)), ...others]) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe(refusedFor("a rule that reads another row"));
   });
   it.each(places)("PL-007 control: %s that reads the row itself, the actor, the time or a change gets its locks", (_place, rules) => {

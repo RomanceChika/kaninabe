@@ -63,10 +63,11 @@ entry point `./locks`。操作の function が、判定と書き込みの前に�
 
 - PL-001: `planLocks` は、1 つの行を変える操作に、2 つの lock をこの順で返す。初めが実行者自身の行で `share`、次が変わる行で `update` である。table の名前は順を変えない。
 - PL-002: 渡された plan を変えない。同じ入力には同じ答えを返す。答えを決めるのは、入力の次の欄だけで、ほかの欄は読まない。
-  - `schema`: `tables` と `frameworkTables` の table の、`name`、`origin`、`triggers` の数、`appendOnly`、`foreignKeys` の `refuseErased` の `freezesPersonal`。
-  - `access.tables`: `table`(名前)と、作成、書き込み、削除、遷移、読む規則の `when`、読む規則の `filters`。条件の中では `bind` の値の `k`、`row`、`onAbsent` だけを読む。
+  - `schema`: `tables` と `frameworkTables` の table の、`name`、`origin`、`appendOnly`、`foreignKeys` の `refuseErased` の `freezesPersonal` の値と、`triggers` が在るか。
+  - `access.tables`: `table`(名前)と、作成、書き込み、削除、遷移、読む規則の `when`、読む規則の `filters`。条件の中では `bind` の値の `k`、`row`、`onAbsent` だけを読む。`bind` の中の名前と数は、答えを決めない。
   - `access.roles`: 根拠(`ground`)の `g`、`actorTable`、`claim` の `actorTable` と、`gates` の `actorTable`。
-  - `write`: `table`、`actorTable`、`kind`、`target`、`occParents`、`guardReads`、`writtenRefs` の数、`createKey` が在るか、`captures`。`fn` と `at` は、throw の文と finding の場所に写すだけである。
+  - `write`: `table`、`actorTable`、`kind`、`target` の `k`、`captures` の値と、`occParents`、`guardReads`、`writtenRefs`、`createKey` が在るか。
+  - 写すだけの欄: `write` の `fn` は throw の文に、`at` は finding の場所に、`target` は lock の行に、そのまま写す。値は答えを決めない。
 - PL-003: 変わる行の table と実行者の table が同じなら、finding `PL2`(`unsupported`)を 1 つ返す。場所は `WriteShape` の `at` である。返す plan は、その table の 2 つの行を 1 つの `update` の lock に持つ。PL-004 から PL-007 が throw する形では、throw が先で、`PL2` は出ない。
 - PL-004: 骨格 1 の操作に無い形は、見つけた分の名前を、PL-005 から PL-007 の分も含めて全部挙げて throw する。作成と削除、引数が名指さない行、行か実行者の table の無い操作、親の状態、親を読む guard、書かれる参照、作成の key、書き換える前の値の控え(`captures`)である。
 - PL-005: 変わる行の table が、仕様から作った table として schema の plan に無い時、trigger を持つ時、`appendOnly` の時、参照の先の持ち主が消えると個人の列が凍る時(`freezesPersonal`)は throw する。同じ名前の table が、仕組みの table の中も含めて 2 つ在れば、全部を見る。

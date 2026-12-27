@@ -61,8 +61,24 @@ const everyRule = (fill: (rule: LoweredRule) => Partial<LoweredRule>): ((plans: 
   return everyAccess((one) => ({ ...one, creates: one.creates.map(filled), writes: one.writes.map(filled), deletes: one.deletes.map(filled), transitions: one.transitions.map((move) => ({ ...move, rule: filled(move.rule) })) }));
 };
 const everyRead = (fill: (read: ReadVisibility) => Partial<ReadVisibility>): ((plans: Plans) => Plans) => everyAccess((one) => ({ ...one, reads: one.reads.map((read) => ({ ...read, ...fill(read) })) }));
+/** The conditions of these plans with other names for their values, or with more values: only what a value is decides. */
+const everyBind = (rename: (bind: Cond["bind"]) => Cond["bind"]): ((plans: Plans) => Plans) => {
+  const inCond = (cond: Cond): Cond => ({ ...cond, bind: rename(cond.bind) });
+  const inWhen = <T extends { readonly when: CondOrConst }>(rule: T): T => ({ ...rule, when: rule.when.c === "cond" ? { c: "cond", cond: inCond(rule.when.cond) } : rule.when });
+  return everyAccess((one) => ({
+    ...one, creates: one.creates.map(inWhen), writes: one.writes.map(inWhen), deletes: one.deletes.map(inWhen), transitions: one.transitions.map((move) => ({ ...move, rule: inWhen(move.rule) })),
+    reads: one.reads.map((read) => ({ ...inWhen(read), filters: read.filters.map(inCond) })),
+  }));
+};
+const namedAfter = (name: (index: number) => string) => (bind: Cond["bind"]): Cond["bind"] => Object.fromEntries(Object.values(bind).map((operand, index) => [name(index), operand]));
+const NOW: Operand = { k: "now" };
 /** The places of the plans that decide nothing about the locks, each with a value. A guard stands beside a condition, and not beside a rule that always or never holds. */
 const FILLS: readonly ((plans: Plans) => Plans)[] = [
+  everyBind(namedAfter((index) => ["id", "due_at"][index] ?? `field${String(index)}`)),
+  everyBind(namedAfter((index) => ["state", "is_lent"][index] ?? `member${String(index)}`)),
+  everyBind(namedAfter((index) => `actor.branch.field${String(index)}`)),
+  everyBind(namedAfter((index) => `loan.book.field${String(index)}`)),
+  everyBind((bind) => ({ "actor.now": NOW, before: NOW, ...bind, "loan.now": NOW, after: NOW })),
   everyRule(({ when: { c } }) => (c === "cond" ? { guard: GUARD } : {})),
   everyRule(({ when: condition }) => (condition.c === "cond" ? { guardSource: condition.cond.source } : {})),
   everyRule(() => ({ by: [LIBRARIAN.id, MEMBER.id] })),
@@ -88,25 +104,44 @@ export const fillingsOf = (plans: Plans): readonly Plans[] => {
   return [plans, ...FILLS.map((fill) => fill(plans)), withAll(FILLS), ...FILLS.map((left) => withAll(FILLS.filter((fill) => fill !== left)))];
 };
 
-const nameAt = (place: string): readonly string[] => [place, `${place}.schema`, `${place}.name`];
-const conditionAt = (place: string): readonly string[] => ["bind", "bind.*", "bind.*.k", "bind.*.row", "bind.*.onAbsent"].map((name) => `${place}.${name}`);
-const ruleAt = (place: string): readonly string[] => [`${place}.when`, `${place}.when.c`, `${place}.when.cond`, ...conditionAt(`${place}.when.cond`)];
+const nameAt = (place: string): readonly string[] => [`${place}.schema`, `${place}.name`];
+const under = (place: string, names: readonly string[]): readonly string[] => names.map((name) => `${place}.${name}`);
 const [ONE, ROLE] = ["access.tables[]", "access.roles[]"];
-/** Every place of the input that may decide the locks. `[]` is any entry of a list, `*` any name of a condition, and an operand inside another stands where the outer one does. */
-const MAY_DECIDE: ReadonlySet<string> = new Set([
-  "schema", "schema.tables", "schema.frameworkTables",
-  ...["schema.tables[]", "schema.frameworkTables[]"].flatMap((table) => [...nameAt(`${table}.name`), ...["origin", "triggers", "appendOnly", "foreignKeys", "foreignKeys[].refuseErased", "foreignKeys[].refuseErased.freezesPersonal"].map((name) => `${table}.${name}`)]),
-  "access", "access.tables", "access.roles", ...nameAt(`${ONE}.table`),
-  ...["creates", "writes", "deletes", "transitions", "reads", "transitions[].rule", "reads[].filters"].map((name) => `${ONE}.${name}`),
-  ...["creates[]", "writes[]", "deletes[]", "transitions[].rule", "reads[]"].flatMap((name) => ruleAt(`${ONE}.${name}`)), ...conditionAt(`${ONE}.reads[].filters[]`),
-  `${ROLE}.gates`, ...nameAt(`${ROLE}.gates[].actorTable`), `${ROLE}.ground`, `${ROLE}.ground.g`, ...nameAt(`${ROLE}.ground.actorTable`), `${ROLE}.ground.claim`, ...nameAt(`${ROLE}.ground.claim.actorTable`),
-  "write", ...["fn", "kind", "target", "target.k", "occParents", "guardReads", "writtenRefs", "createKey", "captures", "at"].map((name) => `write.${name}`), ...nameAt("write.table"), ...nameAt("write.actorTable"),
-]);
-/** What a function answers when it may look at these places of its input alone. A look at any other place, or at which names there are, throws and says the place. The answer may be read in full. */
+const TABLES = ["schema.tables[]", "schema.frameworkTables[]"];
+const RULES = ["creates[]", "writes[]", "deletes[]", "transitions[].rule", "reads[]"].map((name) => `${ONE}.${name}`);
+const CONDITIONS = [...RULES.map((rule) => `${rule}.when.cond`), `${ONE}.reads[].filters[]`];
+/** Every place of the input that may be looked at, by what it is for. `[]` is any entry of a list, `*` any name of a condition, and an operand inside another stands where the outer one does. */
+const PLACES = {
+  /** Only the way to other places. The lengths of the lists are varied by the test of three entries. */
+  way: [
+    "schema", "schema.tables", "schema.frameworkTables", ...TABLES.flatMap((table) => under(table, ["name", "foreignKeys", "foreignKeys[].refuseErased"])),
+    "access", "access.tables", "access.roles", ...under(ONE, ["table", "creates", "writes", "deletes", "transitions", "transitions[].rule", "reads", "reads[].filters"]), ...RULES.flatMap((rule) => under(rule, ["when", "when.cond"])),
+    ...under(ROLE, ["ground", "ground.actorTable", "ground.claim", "ground.claim.actorTable", "gates", "gates[].actorTable"]), "write", "write.table",
+  ],
+  /** The value decides: the tests give every value that differs. */
+  value: [
+    ...TABLES.flatMap((table) => [...nameAt(`${table}.name`), ...under(table, ["origin", "appendOnly", "foreignKeys[].refuseErased.freezesPersonal"])]),
+    ...nameAt(`${ONE}.table`), ...RULES.map((rule) => `${rule}.when.c`), ...CONDITIONS.flatMap((condition) => under(condition, ["bind.*.k", "bind.*.row", "bind.*.onAbsent"])),
+    `${ROLE}.ground.g`, ...["ground.actorTable", "ground.claim.actorTable", "gates[].actorTable"].flatMap((name) => nameAt(`${ROLE}.${name}`)),
+    ...under("write", ["kind", "captures", "target.k"]), ...nameAt("write.table"), ...nameAt("write.actorTable"),
+  ],
+  /** Only whether something is there decides. A look at what it is, is refused. */
+  presence: [...TABLES.map((table) => `${table}.triggers`), ...under("write", ["target", "actorTable", "occParents", "guardReads", "writtenRefs", "createKey"])],
+  /** The names decide nothing, and cannot be hidden from who reads the values: `fillingsOf` changes them and their number. */
+  names: CONDITIONS.flatMap((condition) => under(condition, ["bind", "bind.*"])),
+  /** Written into what is said, and nothing else: every answer is asked for with other values too. */
+  copied: ["write.fn", "write.at"],
+} as const;
+const MAY_DECIDE: ReadonlySet<string> = new Set(Object.values(PLACES).flat());
+/** What a function answers when it may look at these places of its input alone. A look at any other place, or at which names there are, throws and says the place, also when the function catches the error. The names of the values of a condition are the exception: `fillingsOf` varies them. The answer may be read in full. */
 export const lookingOnlyWhereItMay = <I extends object, O>(run: (input: I) => O, input: I): O => {
   let isRunning = true;
+  const refused: Error[] = [];
   const look = (place: string): void => {
-    if (isRunning && !MAY_DECIDE.has(place)) throw new Error(`The locks do not depend on ${place}.`);
+    if (!isRunning || MAY_DECIDE.has(place)) return;
+    const error = new Error(`The locks do not depend on ${place}.`);
+    refused.push(error);
+    throw error;
   };
   const watched = <T extends object>(whole: T, at: string): T => {
     const placeOf = (key: string | symbol): string => (at.endsWith(".bind") ? `${at}.*` : `${at}${at === "" ? "" : "."}${String(key)}`).replaceAll(/(?:\.onAbsent)+/gu, ".onAbsent").replace(/\.onAbsent\./u, ".");
@@ -133,7 +168,15 @@ export const lookingOnlyWhereItMay = <I extends object, O>(run: (input: I) => O,
       },
     });
   };
-  const answer = run(watched(input, ""));
+  const answered = (): O => {
+    try {
+      return run(watched(input, ""));
+    } catch (error) {
+      throw refused[0] ?? error;
+    }
+  };
+  const answer = answered();
   isRunning = false;
+  if (refused[0] !== undefined) throw refused[0];
   return answer;
 };

@@ -65,7 +65,7 @@ describe("a condition", () => {
       expect(guard).toStrictEqual({ kind: "compare", path: "status", op: "==", rhs: { kind: "literal", value: "on_loan" } });
       if (sql.c !== "cond") throw new Error("no condition");
       expect(sql.cond.ast).toStrictEqual({ kind: "compare", path: "status", op: "==", rhs: { kind: "symbol", value: "on_loan" }, span: { offset: 0, length: 17 } });
-      expect([Object.entries(sql.cond.bind), sql.cond.source]).toStrictEqual([[["status", { k: "column", row: "target", column: "status" }]], "status == on_loan"]);
+      expect([Object.entries(sql.cond.bind), Object.entries(sql.cond.kinds), sql.cond.source]).toStrictEqual([[["status", { k: "column", row: "target", column: "status" }]], [["status", "enum"]], "status == on_loan"]);
     }
   });
 
@@ -140,6 +140,7 @@ describe("what is not lowered", () => {
     const filter = expr("borrower_id == actor.id", "query_filter");
     for (const scope of ["all", "none"] as const) {
       expect(() => loansOf(reads(read("loan_read", { scope, filters: [filter] })))).toThrow("the read rule loan_read has filters or hidden fields");
+      expect(() => loansOf(reads(read("loan_read_all"), read("loan_read", { scope, filters: [filter] })))).toThrow("the read rule loan_read has filters or hidden fields");
       expect(() => loansOf(reads(read("loan_read", { scope, hidden: [ref(desk)] })))).toThrow("the read rule loan_read has filters or hidden fields");
     }
     for (const scope of ["own", "context"] as const) expect(() => loansOf(reads(read("loan_read", { scope, by: [] })))).toThrow(`the read rule loan_read has the scope "${scope}"`);
@@ -179,7 +180,7 @@ describe("what is not lowered", () => {
     expect(() => loansOf(reads(read("loan_none", { scope: "none", by: [ref(role("stranger"))] })))).toThrow("the list of the roles does not hold the stranger");
     expect(() => loansOf(reads(read("loan_none", { scope: "none", by: [ref(clerk), ref(clerk)] })))).toThrow("the rule loan_none names one role twice");
     expect(() => loansOf({ entity: entityOf("loan", []), ...reads(read("loan_none", { scope: "none", when: expr("pages > 1", "reads_when") })) })).toThrow("loan does not hold the pages that is named here");
-    for (const scope of ["all", "none"] as const) expect(() => loansOf(reads(read("loan_read", { scope }), read("loan_read", { scope: "none" })))).toThrow("two read rules of loan have one id for one role");
+    for (const [first, second] of [["all", "none"], ["none", "all"], ["none", "none"]] as const) expect(() => loansOf(reads(read("loan_read", { scope: first }), read("loan_read", { scope: second })))).toThrow("two read rules of loan have one id for one role");
     expect(() => loansOf(reads(read("loan_none", { scope: "none", when: expr("pages > 1", "guard") })))).toThrow("a condition that was checked as `guard` stands as `reads_when`");
   });
 
@@ -198,6 +199,7 @@ describe("what is not lowered", () => {
 
   it("PA-022 a machine on a field of another aggregate, and an event from or to a state of another machine throw", () => {
     expect(() => loansOf({ machines: [machine([event("return_item")], { field: { ...status } })] })).toThrow("loan does not hold the status that is named here");
+    for (const wrong of [shelfState, desk]) expect(() => loansOf({ entity: entityOf("loan", [wrong]), machines: [machine([event("return_item")], { field: wrong })] })).toThrow(`the field ${wrong.name} of loan does not hold the state of loan`);
     const shelf = machine([], { name: "shelf", field: shelfState, states: [state("open")] });
     const entity = entityOf("loan", [status, shelfState]);
     for (const change of [{ from: [...shelf.states] }, { to: shelf.states[0] ?? onLoan }]) expect(() => loansOf({ entity, machines: [machine([event("return_item", change)]), shelf] })).toThrow("loan does not hold the open that is named here");

@@ -39,10 +39,12 @@ const PATHS: ReadonlyMap<string, PathType<ResolvedPath>> = new Map<string, PathT
   ["actor.desk", { kind: "enum", values: ["front", "back", "archive"], nullable: false, resolved: { root: "actor", field: desk } }],
   ["now", { kind: "datetime", nullable: false, resolved: { root: "now" } }],
 ]);
-export const expr = (source: string, position: PositionName): SpecExpr => {
+/** `more` are paths for this one condition, before those of the library. */
+export const expr = (source: string, position: PositionName, more: Readonly<Record<string, PathType<ResolvedPath>>> = {}): SpecExpr => {
   const read = typeExpr<ResolvedPath>(source, {
     resolve: (segments) => {
-      const type = PATHS.get(segments.join("."));
+      const key = segments.join(".");
+      const type = more[key] ?? PATHS.get(key);
       return type === undefined ? { ok: false, reason: "no such path" } : { ok: true, type };
     },
   }, position);

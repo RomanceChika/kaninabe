@@ -39,6 +39,7 @@ describe("the grounds", () => {
     expect(() => planned(both([{ ...member, binding: { value: "borrower_id == actor.id", origin: at("binding") } }]))).toThrow("the role member implies a role or has a binding");
     expect(() => planned(both([role("bare", { claim: null })]))).toThrow("the role bare has no claim");
     expect(() => planned(both([{ ...librarian, kind: "authenticated_default" }]))).toThrow("the role librarian is held by everybody with a row and has a claim");
+    expect(() => planned(both([{ ...clerk, kind: "authenticated_default" }]))).toThrow("the role clerk is held by everybody with a row and has a claim");
   });
 
   it("PA-004 a claim on a row that is not the actor's throws, also on one that says it is and is not in the spec", () => {

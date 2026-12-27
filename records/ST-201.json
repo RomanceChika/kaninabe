@@ -106,6 +106,18 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "86e0c52f22ebac2975579ff5930b09b0e31f0823"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "3051c2009fb71577d37dbca176647426f05f10305ab32adb8091b4f4d04dc90b"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "c0ad88c4224f23aaf15f0b448ff15f1b94481be9"
   }
  ]
 }

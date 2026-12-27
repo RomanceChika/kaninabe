@@ -58,6 +58,8 @@ const symbols = (): readonly ts.Symbol[] => {
 };
 const declared = (symbol: ts.Symbol): ts.Symbol => ((symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : program.getTypeChecker().getAliasedSymbol(symbol));
 const exported = (): readonly string[] => symbols().map((s) => s.name).toSorted();
+/** The files that declare the specification. The other files of the unit read documents into it, and what they keep to themselves is no part of it. */
+const typeFiles = (): readonly ts.SourceFile[] => program.getSourceFiles().filter(({ fileName }) => /\/spec\/src\/model\/(?:types|frames)\.ts$/u.test(fileName));
 /** What the types of the unit are written with, beside keys, unions and lists: the generic types of the language, and the forms that can hide a key (a mapped type, an index signature, a tuple). */
 const formsOf = (): readonly string[] => {
   const forms = new Set<string>();
@@ -66,7 +68,7 @@ const formsOf = (): readonly string[] => {
     if (ts.isTypeReferenceNode(node) && (program.getTypeChecker().getSymbolAtLocation(node.typeName)?.declarations ?? []).some((d) => program.isSourceFileDefaultLibrary(d.getSourceFile()))) forms.add(node.typeName.getText());
     ts.forEachChild(node, visit);
   };
-  for (const file of program.getSourceFiles()) if (file.fileName.includes("/spec/src/model/") && file !== source) visit(file);
+  for (const file of typeFiles()) visit(file);
   return [...forms].toSorted();
 };
 /** What the references of the unit point at: the type argument of every `Ref`, but for the one in the declaration of `Ref` itself. */
@@ -76,7 +78,7 @@ const targetsOf = (): readonly string[] => {
     if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "Ref") targets.add((node.typeArguments ?? []).map((type) => type.getText()).join());
     ts.forEachChild(node, visit);
   };
-  for (const file of program.getSourceFiles()) if (file.fileName.includes("/spec/src/model/") && file !== source) visit(file);
+  for (const file of typeFiles()) visit(file);
   return [...targets].toSorted();
 };
 interface Key {
@@ -122,6 +124,7 @@ const keysOf = (): readonly Key[] => {
   for (const symbol of symbols()) open(symbol);
   return [...keys.values()];
 };
+const VALUES = ["KINDS", "PLACEMENTS", "aggregateOf", "keysOf", "parseDoc", "readProduct", "readSpec", "subjectOf", "tableNameOf", "wantedGlobs"];
 const TYPES = [
   "Acceptance", "Access", "AccessRule", "Action", "ActionInput", "Aggregate", "Blocked", "BoundaryRow", "CompleteSpec", "Entity", "Event", "Field", "FieldType", "GroupStatus", "Held", "Hop",
   "IndexDecl", "Invariant", "KindGroup", "Machine", "MigrationFile", "Origin", "Placement", "Product", "ProductDecl", "Query", "ReadResult", "ReadRule", "Ref", "ResolvedPath", "Role",
@@ -129,9 +132,14 @@ const TYPES = [
 ];
 
 describe("the entry", () => {
-  it("SM-001 exports the types of the book and three functions, and nothing else", () => {
-    expect(exported()).toStrictEqual([...TYPES, "aggregateOf", "subjectOf", "tableNameOf"]);
-    expect(Object.keys(model).toSorted()).toStrictEqual(["aggregateOf", "subjectOf", "tableNameOf"]);
+  it("SM-001 exports the types of the book, the two tables and the functions, and nothing else", () => {
+    expect(exported()).toStrictEqual([...TYPES, "RawDoc", ...VALUES].toSorted());
+    expect(Object.keys(model).toSorted()).toStrictEqual(VALUES);
+  });
+  it("SM-001 the types of a specification stand in the two files that the tests below look through", () => {
+    const files = new Set(typeFiles());
+    expect(files.size).toBe(2);
+    expect(symbols().filter((symbol) => declared(symbol).declarations?.some((node) => files.has(node.getSourceFile())) === true).map(({ name }) => name).toSorted()).toStrictEqual([...TYPES]);
   });
 
   it("SM-001 control: a kind that no module reads yet has no name here", () => {

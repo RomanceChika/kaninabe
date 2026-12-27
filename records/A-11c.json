@@ -1,0 +1,9 @@
+{
+ "record": 1,
+ "id": "A-11c",
+ "kind": "module",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "A-11c",
+ "place": "spec/model",
+ "rounds": []
+}

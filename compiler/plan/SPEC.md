@@ -30,7 +30,7 @@ module `plan` が外に約束する振る舞いを、1 行に 1 つ書きます�
 
 ## 型
 
-- PK-015: 型は、`ident` を通っていない名前(引数の名前と、番号の付いた行の名前も)、`expr` を通っていない数と小数、閉じた集合の外の PostgreSQL の型、array の array、plan が与えられない権限と、plan への書き込みを、compile の時に拒む。この module の test は、`plan.type-control.ts` が名指す見本と、`string`、`number`、`any`、`unknown` と書かれた欄の一覧(`plan-types.test.ts`)を見る。ほかの全部の欄の型の形は、`tools/book` が design book と比べる。
+- PK-015: 型は、`ident` を通っていない名前(引数の名前と、番号の付いた行の名前も)、`expr` を通っていない数と小数、閉じた集合の外の PostgreSQL の型、array の array、plan が与えられない権限、`base` の外の schema から読む一覧(`QueryPlan.source`)と、plan への書き込みを、compile の時に拒む。この module の test は、`plan.type-control.ts` が名指す見本と、`string`、`number`、`any`、`unknown` と書かれた欄の一覧(`plan-types.test.ts`)を見る。ほかの全部の欄の型の形は、`tools/book` が design book と比べる。
 - PK-016: entry point が export する値は、design book の §9 と §13 のうち、いま在るものだけである。`finalGrants`、`ROW_NAMES`、`defenseFloorProblems` と、`contract` から再び export する 3 行はまだ無い。
 - PK-017: `FormatId` は、contract の `FORMATS` の key と同じである。
 

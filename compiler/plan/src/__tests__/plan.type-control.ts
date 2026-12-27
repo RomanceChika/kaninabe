@@ -15,6 +15,7 @@ declare const whole: WholeNumber;
 declare const decimal: DecimalText;
 type Ceiling = Extract<TriggerPlan, { family: "ceiling" }>["max"];
 type Limit = Extract<QueryPlan["paging"], { kind: "cursor" }>["limit"];
+type Source = QueryPlan["source"];
 
 // control name-from-text TS2322
 // @ts-expect-error
@@ -172,6 +173,12 @@ export const freeLimit: Limit = 50;
 // twin query-limit
 export const checkedLimit: Limit = whole;
 
+// control list-of-a-view TS2322
+// @ts-expect-error
+export const viewRead: Source = { schema: "exposed", name };
+// twin list-of-a-view
+export const tableRead: Source = { schema: "base", name };
+
 // control ground-said-by-caller TS2322
 // @ts-expect-error
 export const saidByCaller: RoleGround = { g: "session", kind: "authenticated" };
@@ -237,4 +244,5 @@ export const fixed: readonly [
   Same<FunctionPlan["security"] | HelperPlan["security"], "definer">, Same<FunctionPlan["executors"], readonly ["privileged"]>, Same<FunctionPlan["searchPath"], "">, Same<Fixed<"update">, true>, Same<Fixed<"delete">, true>,
   Same<SpecIds, { readonly aggregate: AggregateName; readonly role: RoleId; readonly rule: RuleId; readonly event: EventId; readonly operation: OperationId; readonly query: QueryId;
     readonly invariant: InvariantId; readonly effect: EffectId; readonly job: JobId; readonly screen: ScreenId }>, Same<Extract<SpecIds[keyof SpecIds], Ident>, never>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true];
+  Same<Source["schema"], "base">, Same<Source["name"], Ident>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

@@ -87,6 +87,21 @@
     "process": 1
    },
    "commit": "b76af38ace80f6617ccfd568a2edc9cd2fc6c37a"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "process": 1
+   },
+   "commit": "14c23164bf10981920351f8276ffc64833be6bb1"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "14c23164bf10981920351f8276ffc64833be6bb1"
   }
  ]
 }

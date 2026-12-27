@@ -1,6 +1,6 @@
 import type { SchemaObject, WorkingMigrations } from "@kaninabe/base/artifact";
 import type { Finding } from "@kaninabe/base/findings";
-import { isMigrationName, numberOf, type DeclaredName } from "./names.ts";
+import { isAfter, isMigrationName, numberOf, type DeclaredName } from "./names.ts";
 import { report } from "./report.ts";
 
 export interface Placed {
@@ -79,7 +79,7 @@ export function checkOrder(placed: readonly Placed[], working: WorkingMigrations
   if (again.length > 0) return again;
   return [
     ...checkDependencies(placed),
-    ...[...files.keys(), ...byHand].filter((file) => closing !== undefined && file > closing).map((file) =>
+    ...[...files.keys(), ...byHand].filter((file) => closing !== undefined && isAfter(file, closing)).map((file) =>
       report("MG2", { file, at: files.get(file)?.at, message: `This migration comes after ${closing}, which closes the privileges.`, fix: "Declare a later name for the closing migration." })),
     ...[...files.values()].flatMap(ofOneNumber),
   ];

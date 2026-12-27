@@ -87,3 +87,53 @@ export const fillingsOf = (plans: Plans): readonly Plans[] => {
   const withAll = (fills: typeof FILLS): Plans => fills.reduce((before, fill) => fill(before), plans);
   return [plans, ...FILLS.map((fill) => fill(plans)), withAll(FILLS), ...FILLS.map((left) => withAll(FILLS.filter((fill) => fill !== left)))];
 };
+
+const nameAt = (place: string): readonly string[] => [place, `${place}.schema`, `${place}.name`];
+const conditionAt = (place: string): readonly string[] => ["bind", "bind.*", "bind.*.k", "bind.*.row", "bind.*.onAbsent"].map((name) => `${place}.${name}`);
+const ruleAt = (place: string): readonly string[] => [`${place}.when`, `${place}.when.c`, `${place}.when.cond`, ...conditionAt(`${place}.when.cond`)];
+const [ONE, ROLE] = ["access.tables[]", "access.roles[]"];
+/** Every place of the input that may decide the locks. `[]` is any entry of a list, `*` any name of a condition, and an operand inside another stands where the outer one does. */
+const MAY_DECIDE: ReadonlySet<string> = new Set([
+  "schema", "schema.tables", "schema.frameworkTables",
+  ...["schema.tables[]", "schema.frameworkTables[]"].flatMap((table) => [...nameAt(`${table}.name`), ...["origin", "triggers", "appendOnly", "foreignKeys", "foreignKeys[].refuseErased", "foreignKeys[].refuseErased.freezesPersonal"].map((name) => `${table}.${name}`)]),
+  "access", "access.tables", "access.roles", ...nameAt(`${ONE}.table`),
+  ...["creates", "writes", "deletes", "transitions", "reads", "transitions[].rule", "reads[].filters"].map((name) => `${ONE}.${name}`),
+  ...["creates[]", "writes[]", "deletes[]", "transitions[].rule", "reads[]"].flatMap((name) => ruleAt(`${ONE}.${name}`)), ...conditionAt(`${ONE}.reads[].filters[]`),
+  `${ROLE}.gates`, ...nameAt(`${ROLE}.gates[].actorTable`), `${ROLE}.ground`, `${ROLE}.ground.g`, ...nameAt(`${ROLE}.ground.actorTable`), `${ROLE}.ground.claim`, ...nameAt(`${ROLE}.ground.claim.actorTable`),
+  "write", ...["fn", "kind", "target", "target.k", "occParents", "guardReads", "writtenRefs", "createKey", "captures", "at"].map((name) => `write.${name}`), ...nameAt("write.table"), ...nameAt("write.actorTable"),
+]);
+/** What a function answers when it may look at these places of its input alone. A look at any other place, or at which names there are, throws and says the place. The answer may be read in full. */
+export const lookingOnlyWhereItMay = <I extends object, O>(run: (input: I) => O, input: I): O => {
+  let isRunning = true;
+  const look = (place: string): void => {
+    if (isRunning && !MAY_DECIDE.has(place)) throw new Error(`The locks do not depend on ${place}.`);
+  };
+  const watched = <T extends object>(whole: T, at: string): T => {
+    const placeOf = (key: string | symbol): string => (at.endsWith(".bind") ? `${at}.*` : `${at}${at === "" ? "" : "."}${String(key)}`).replaceAll(/(?:\.onAbsent)+/gu, ".onAbsent").replace(/\.onAbsent\./u, ".");
+    const isList = Array.isArray(whole);
+    return new Proxy(whole, {
+      get: (target, key, receiver) => {
+        const value: unknown = Reflect.get(target, key, receiver);
+        if (!isList) look(placeOf(key));
+        return typeof value === "object" && value !== null ? watched(value, isList ? `${at}[]` : placeOf(key)) : value;
+      },
+      has: (target, key) => {
+        if (!isList) look(placeOf(key));
+        return Reflect.has(target, key);
+      },
+      getOwnPropertyDescriptor: (target, key) => {
+        const found = Reflect.getOwnPropertyDescriptor(target, key);
+        if (!isList) look(placeOf(key));
+        const value: unknown = found?.value;
+        return found !== undefined && typeof value === "object" && value !== null ? { ...found, value: watched(value, isList ? `${at}[]` : placeOf(key)) } : found;
+      },
+      ownKeys: (target) => {
+        if (!isList && !at.endsWith(".bind")) look(`the names in ${at}`);
+        return Reflect.ownKeys(target);
+      },
+    });
+  };
+  const answer = run(watched(input, ""));
+  isRunning = false;
+  return answer;
+};

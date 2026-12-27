@@ -3,7 +3,7 @@ import { checkId, toCanonicalJson } from "@kaninabe/base/findings";
 import { functionKey, idOf, numberedRow, paramName } from "@kaninabe/plan";
 import type { AccessPlan, CondOrConst, ForeignKeyPlan, LockReason, Operand, QName, RolePlan, SchemaPlan, TableAccess, TablePlan, TriggerPlan, WriteShape } from "@kaninabe/plan";
 import { describe, expect, it } from "vitest";
-import { accessOf, BOOKS, claimOf, condOn, field, fillingsOf, GIVE_BACK, LIBRARIAN, LIBRARY, LOANS, MEMBER, MEMBERS, moveOf, named, readOf, roleOf, ROLES, ruleOf, rulesOf, schemaOf, tableOf, TARGET, triggerOf, when } from "./library.ts";
+import { accessOf, BOOKS, claimOf, condOn, field, fillingsOf, GIVE_BACK, LIBRARIAN, LIBRARY, LOANS, lookingOnlyWhereItMay, MEMBER, MEMBERS, moveOf, named, readOf, roleOf, ROLES, ruleOf, rulesOf, schemaOf, tableOf, TARGET, triggerOf, when } from "./library.ts";
 
 const LOAN_ID = paramName(field("p_loan_id"));
 
@@ -11,12 +11,12 @@ interface Change { readonly schema?: SchemaPlan; readonly access?: AccessPlan; r
 /** The plans as they come from elsewhere: two equal names in them are never one object. */
 const apart = (input: Parameters<typeof planLocks>[0]): Parameters<typeof planLocks>[0] => JSON.parse(JSON.stringify(input));
 const inputOf = ({ schema = LIBRARY, access = ROLES, write = {} }: Change): Parameters<typeof planLocks>[0] => ({ schema, access, write: { ...GIVE_BACK, ...write } });
-const planned = (change: Change = {}): ReturnType<typeof planLocks> => planLocks(apart(inputOf(change)));
+const planned = (change: Change = {}): ReturnType<typeof planLocks> => lookingOnlyWhereItMay(planLocks, apart(inputOf(change)));
 /** What is said about the change, or `planned` when the whole answer is the one of its tables, its target and its place: two locks, or one lock and `PL2`. */
-const saidOf = (input: Parameters<typeof planLocks>[0]): string => {
+const saidOf = (input: Parameters<typeof planLocks>[0], run: typeof planLocks): string => {
   try {
     const { actorTable, table, target, at } = input.write;
-    const answer = toCanonicalJson(planLocks(apart(input)));
+    const answer = toCanonicalJson(run(apart(input)));
     if (actorTable === null || target === null) return answer;
     const whole = toCanonicalJson(actorTable) === toCanonicalJson(table) ? sharedLockOf(table, target, at) : locksOf(actorTable, table, target);
     return answer === toCanonicalJson(whole) ? "planned" : answer;
@@ -24,10 +24,11 @@ const saidOf = (input: Parameters<typeof planLocks>[0]): string => {
     return error instanceof Error ? error.message : "no error";
   }
 };
-/** What is said about the change. It is one answer, whatever stands in the places that decide nothing about the locks. */
+/** What is said about the change. It is one answer when no other place is looked at, and whatever stands in the places that decide nothing about the locks. */
 const answerTo = (change: Change): string => {
   const input = inputOf(change);
-  return [...new Set(fillingsOf(input).map((plans) => saidOf({ ...input, ...plans })))].join(" or ");
+  const watched = saidOf(input, (given) => lookingOnlyWhereItMay(planLocks, given));
+  return [...new Set([watched, ...fillingsOf(input).map((plans) => saidOf({ ...input, ...plans }, planLocks))])].join(" or ");
 };
 const HEAD = "No locks are planned for exposed.apply_loan_transition(uuid): ";
 const refusedFor = (what: string): string => `${HEAD}this version does not lock for ${what}.`;
@@ -58,6 +59,34 @@ describe("the locks of a change of one row", () => {
       expect(planned({ schema, access, write: { table, actorTable } })).toStrictEqual(locksOf(actorTable, table, TARGET));
     }
     expect(planned({ write: { table: BOOKS } })).toStrictEqual(locksOf(MEMBERS, BOOKS, TARGET));
+  });
+  /** A look at a place that decides nothing, in every way that a program can look: by its name, and without saying one. */
+  const looks: readonly (readonly [string, string, (input: ReturnType<typeof inputOf>) => unknown])[] = [
+    ["its name", "access.helpers", ({ access }) => access.helpers],
+    ["its name in an entry of a list", "access.tables[].aggregate", ({ access }) => access.tables.filter(({ aggregate }) => aggregate === null)],
+    ["its name inside a place that may be looked at", "access.tables[].reads[].when.cond.kinds", ({ access }) => access.tables.flatMap(({ reads }) => reads.map((read) => (read.when.c === "cond" ? read.when.cond.kinds : null)))],
+    ["in", "schema.tables[].exclusions", ({ schema }) => schema.tables.some((table) => "exclusions" in table)],
+    ["Object.hasOwn", "schema.views", ({ schema }) => Object.hasOwn(schema, "views")],
+    ["Object.getOwnPropertyDescriptor", "access.grants", ({ access }) => Object.getOwnPropertyDescriptor(access, "grants")],
+    ["Object.getOwnPropertyDescriptor of a list", "schema.tables[].toJSON", ({ schema }) => JSON.stringify(Object.getOwnPropertyDescriptor(schema.tables, 0)?.value)],
+    ["Object.keys", "the names in access", ({ access }) => Object.keys(access)],
+    ["Object.values", "the names in write", ({ write }) => Object.values(write)],
+    ["Object.entries", "the names in schema", ({ schema }) => Object.entries(schema)],
+    ["Reflect.ownKeys", "the names in access.roles[]", ({ access }) => access.roles.map((role) => Reflect.ownKeys(role))],
+    ["a spread", "the names in write", ({ write }) => ({ ...write })],
+    ["the rest of a pattern", "the names in schema", ({ schema: { tables, ...rest } }) => [tables, rest]],
+    ["Object.assign", "the names in access", ({ access }) => Object.assign({}, access)],
+    ["for in", "the names in schema.tables[]", ({ schema }) => { for (const table of schema.tables) for (const name in table) return name; return null; }],
+    ["JSON.stringify", "schema.toJSON", ({ schema }) => JSON.stringify(schema)],
+    ["JSON.stringify of a list", "schema.tables[].toJSON", ({ schema }) => JSON.stringify(schema.tables)],
+    ["a text", "write.Symbol(Symbol.toPrimitive)", ({ write }) => String(write)],
+  ];
+  it.each(looks)("PL-002 control: a look through %s at a place that must not decide the locks is an error", (_way, place, look) => {
+    const reads = [readOf({ when: when({ k: "now" }) })];
+    const given = apart(inputOf({ access: { ...ROLES, tables: [rulesOf(LOANS, { reads })] } }));
+    expect(() => lookingOnlyWhereItMay(look, given)).toThrow(new Error(`The locks do not depend on ${place}.`));
+    expect(() => lookingOnlyWhereItMay(({ access }) => structuredClone(access), given)).toThrow("could not be cloned");
+    expect(lookingOnlyWhereItMay(({ access }) => access, given)).toStrictEqual(given.access);
   });
   it("PL-002 the plans that were given stay as they were, and the same input gives the same locks", () => {
     const own = (name: string): CondOrConst => when({ k: "column", row: "target", column: field(name) });
@@ -483,6 +512,26 @@ describe("what this version does not lock for", () => {
       if (first !== second && !(isOfActor(first) && isOfActor(second))) expect(answerTo(made(table, [one, other]))).toBe(namesOf(table, [first, second]));
     }
     for (const [first, one] of shapes) for (const [second, other] of shapes) if (first !== second) expect(answerTo(made(table, [one, other]))).toBe(namesOf(table, [first, second]));
+  });
+  it.each([LOANS, MEMBERS])("PL-004 lists of three change no answer for a write to $name, and three of a shape are refused like one", (table) => {
+    const three = <T>(one: T): readonly T[] => [one, one, one];
+    const rule = ruleOf(when(own));
+    const long: Part = {
+      table: { foreignKeys: three({ ...freezing, refuseErased: null }) }, others: three(tableOf(BOOKS)), framework: three(tableOf(jobs, { origin: "framework" })), otherRules: three(rulesOf(BOOKS)),
+      rules: { creates: three(rule), writes: three(rule), deletes: three(rule), transitions: three(moveOf(when(own))), reads: three(readOf({ when: when(own), filters: three(condOn(own)) })) },
+      roles: three(roleOf("keeper", claimOf(MEMBERS), three(claimOf(MEMBERS)))),
+    };
+    expect(answerTo(made(table, [long]))).toBe("planned");
+    for (const [name, part] of [...shapesOf(table), ...insteadOf(table)]) if (part.roles?.length !== 0) expect(answerTo(made(table, [long, part]))).toBe(namesOf(table, [name]));
+    const many: readonly (readonly [string, Part])[] = [
+      ["the state of a parent", { write: { occParents: three({ table: BOOKS, via }) } }],
+      ["a guard that reads a parent", { write: { guardReads: three({ steps: [{ table: BOOKS, via }] }) } }],
+      ["a reference that is written", { write: { writtenRefs: three({ column: via, references: BOOKS, value: TARGET }) } }],
+      [`a table with a trigger: ${table.name}`, { table: { triggers: three(triggerOf(table, "update")) } }],
+      [`a table whose personal columns are frozen by an owner: ${table.name}`, { table: { foreignKeys: three(freezing) } }],
+      ["a rule that reads another row", { rules: { writes: three(ruleOf(when(parent))) } }],
+    ];
+    for (const [name, part] of many) expect(answerTo(made(table, [long, { otherRules: three(rulesOf(table)) }, part]))).toBe(namesOf(table, [name]));
   });
   it.each(["framework", "hand_written"] as const)("PL-004 every name is said when one table of the origin %s has all that a table can have", (origin) => {
     const answer = answerTo(withTable({ origin, ...triggered, appendOnly: true, foreignKeys: [freezing] }));

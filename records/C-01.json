@@ -277,6 +277,19 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "design-error": 1,
+    "test-gap": 1
+   },
+   "commit": "221760b4445c172b091a660811b25a3dd9e9d155",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

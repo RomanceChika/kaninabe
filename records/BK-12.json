@@ -72,6 +72,21 @@
    "config": [
     "arch/v3/interfaces.md"
    ]
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "95b233b3d2246e70b0ceeea95efb3bf62cb21235"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "95b233b3d2246e70b0ceeea95efb3bf62cb21235",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

@@ -10,4 +10,4 @@ export interface WriteShape { readonly fn: FunctionKey; readonly table: QName; r
   readonly createKey: Operand | null; readonly captures: boolean; readonly at: SourceLoc }
 export type LockReason = 'target' | 'actor' | 'occ_parent' | 'guard_parent' | 'create_key' | 'closure_trigger' | 'closure_cascade' | 'trigger_decl' | 'copy_source' | 'ref_anchor' | 'erased_link' | 'frozen_owner';
 export interface LockStatement { readonly table: QName; readonly mode: 'share' | 'update'; readonly rows: readonly RowSelector[]; readonly orderById: boolean; readonly why: readonly LockReason[] }
-export interface LockPlan { readonly statements: readonly LockStatement[] } // the actor's table first, then by qualified table name in byte order; one statement per table; strongest mode wins
+export interface LockPlan { readonly statements: readonly LockStatement[] } // the actor row first, then by qualified table name in byte order; one statement per table; strongest mode wins

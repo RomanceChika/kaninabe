@@ -51,7 +51,7 @@ export interface BodyPlan {                // fields are stages; emit/sql prints
   readonly captures: readonly { readonly name: 'before'; readonly columns: readonly Ident[]; readonly of: 'target' }[];                  // always after the locks
   readonly preWrite: readonly PreWrite[];
   readonly write: WritePlan;
-  readonly classify: readonly { readonly stage: Stage; readonly test: 'premises' | 'state_pairs' | 'role' | 'visible' | 'guard' | 'resend' | 'race' }[];    // zero-row classification; sequence = OperationPlan.order
+  readonly classify: readonly { readonly stage: Stage; readonly test: 'premises' | 'state_pairs' | 'role' | 'visible' | 'guard' | 'resend' | 'race' }[];    // classification of the refusal; sequence = OperationPlan.order
   readonly postChecks: readonly PostCheck[];                 // erased link, frozen owner, recreated-after-delete: after role and guard classification
   readonly audit: AuditPlan; readonly calls: readonly CallPlan[]; readonly effects: { readonly source: 'param' | 'none'; readonly gate: readonly Ident[] | null };
   readonly inbound: { readonly eventIdTable: QName; readonly onConflict: 'ignore' | 'refuse' } | null;         // kind 'inbound': record and transition in this one function (one transaction)

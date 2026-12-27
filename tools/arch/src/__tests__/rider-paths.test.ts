@@ -76,12 +76,26 @@ describe("rider paths: the place and the host place", () => {
     expect(said(rider(), [...units, unit("R", "root", "H")])).toEqual(["R: its place is tools/arch, and the table of the units says no one place"]);
   });
 
-  it("judges every row of the table and names the id of each", () => {
-    const rows = [rider({ hostPlace: "root" }), rider({ row: "S", hostPlace: "root" })];
-    const table = { rule: "a rule", otherPlaces: OTHER_PLACES, units: [...units, unit("S", "tools/arch", "H")] };
+  it("takes the place of the host itself when the host has a host too", () => {
+    expect(said(rider(), [unit("G", "root"), unit("H", "runtime", "G"), unit("R", "tools/arch", "H")])).toEqual([]);
+  });
+
+  it("judges the place, the host place and the paths of every row, and names the id of each", () => {
+    const rows = [
+      rider({ hostPlace: "root" }),
+      rider({ row: "S", place: "root", hostPlace: "root", paths: ["tools/gate/**"] }),
+      rider({ row: "T", paths: ["**"] }),
+      rider({ row: "U", place: "root" }),
+    ];
+    const table = { rule: "a rule", otherPlaces: OTHER_PLACES, units: [...units, ...["S", "T", "U"].map((id) => unit(id, "tools/arch", "H"))] };
     expect(riderPathFindings({ rule: "a rule", rows }, table, architecture).map((f) => f.message)).toEqual([
       "R: its host place is root, and the table of the units says runtime",
+      "S: its place is root, and the table of the units says tools/arch",
       "S: its host place is root, and the table of the units says runtime",
+      "S: tools/gate/** is not a path of the place root",
+      "T: ** is not a path of the place tools/arch",
+      "U: its place is root, and the table of the units says tools/arch",
+      "U: tools/arch/** is not a path of the place root",
     ]);
   });
 });
@@ -108,6 +122,9 @@ describe("rider paths: the paths of a place", () => {
     ["tools/arch", "tools/arch/*"],
     ["tools/arch", "tools/arch/** "],
     ["tools/arch", "./tools/arch/**"],
+    ["tools/arch", " tools/arch/**"],
+    ["tools/arch", "!tools/arch/**"],
+    ["tools/arch", "tools/Arch/**"],
     ["tools/arch", "tools/arch/../gate/**"],
     ["tools/arch", "tools/**"],
     ["tools/arch", "**"],

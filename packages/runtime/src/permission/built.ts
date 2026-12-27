@@ -116,8 +116,8 @@ const planFault = (set: PlanSet, plan: RunPlan): NotBuilt | undefined => {
 };
 
 const stepFault = (set: PlanSet, step: RunStep): NotBuilt | undefined => {
-  if (step.repeat) return "a step that repeats";
-  if (step.self) return "a step on the actor's own row";
+  if (step.repeat !== false) return "a step that repeats";
+  if (step.self !== false) return "a step on the actor's own row";
   if (step.roleFacts.length > 0) return "a role that depends on the target";
   if (!areGlobal(set, step)) return "a role that the role tables do not have";
   if (step.unresolvableRoles.length > 0) return "a role that nobody can hold";
@@ -177,7 +177,7 @@ const isOneTarget = ({ plan, step, read }: Built): boolean => step.op === plan.i
 /** Whether the function takes what is sent, and who acts, and nothing else. */
 const isDescribed = (set: PlanSet, { plan, params }: Built): boolean => {
   const signature = Object.hasOwn(set.functions, plan.rpc) ? set.functions[plan.rpc] : undefined;
-  return signature !== undefined && signature.identity && !signature.onBehalfOf && sameKeys(signature.params, params.map(({ name }) => name));
+  return signature !== undefined && signature.identity && signature.onBehalfOf === false && sameKeys(signature.params, params.map(({ name }) => name));
 };
 
 /** Whether a second call finds the state that the first one left, and not the one that was seen. */

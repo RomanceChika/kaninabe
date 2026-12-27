@@ -3,25 +3,31 @@ import { checkId, toCanonicalJson } from "@kaninabe/base/findings";
 import { functionKey, idOf, numberedRow, paramName } from "@kaninabe/plan";
 import type { AccessPlan, CondOrConst, ForeignKeyPlan, LockReason, Operand, QName, RolePlan, SchemaPlan, TableAccess, TablePlan, TriggerPlan, WriteShape } from "@kaninabe/plan";
 import { describe, expect, it } from "vitest";
-import { accessOf, BOOKS, claimOf, condOn, field, GIVE_BACK, LIBRARIAN, LIBRARY, LOANS, MEMBER, MEMBERS, moveOf, named, readOf, roleOf, ROLES, ruleOf, rulesOf, schemaOf, tableOf, TARGET, triggerOf, when } from "./library.ts";
+import { accessOf, BOOKS, claimOf, condOn, field, fillingsOf, GIVE_BACK, LIBRARIAN, LIBRARY, LOANS, MEMBER, MEMBERS, moveOf, named, readOf, roleOf, ROLES, ruleOf, rulesOf, schemaOf, tableOf, TARGET, triggerOf, when } from "./library.ts";
 
 const LOAN_ID = paramName(field("p_loan_id"));
 
 interface Change { readonly schema?: SchemaPlan; readonly access?: AccessPlan; readonly write?: Partial<WriteShape> }
 /** The plans as they come from elsewhere: two equal names in them are never one object. */
 const apart = (input: Parameters<typeof planLocks>[0]): Parameters<typeof planLocks>[0] => JSON.parse(JSON.stringify(input));
-const planned = ({ schema = LIBRARY, access = ROLES, write = {} }: Change = {}): ReturnType<typeof planLocks> => planLocks(apart({ schema, access, write: { ...GIVE_BACK, ...write } }));
+const inputOf = ({ schema = LIBRARY, access = ROLES, write = {} }: Change): Parameters<typeof planLocks>[0] => ({ schema, access, write: { ...GIVE_BACK, ...write } });
+const planned = (change: Change = {}): ReturnType<typeof planLocks> => planLocks(apart(inputOf(change)));
 /** What is said about the change, or `planned` when the whole answer is the one of its tables, its target and its place: two locks, or one lock and `PL2`. */
-const answerTo = (change: Change): string => {
+const saidOf = (input: Parameters<typeof planLocks>[0]): string => {
   try {
-    const { actorTable, table, target, at } = { ...GIVE_BACK, ...change.write };
-    const answer = toCanonicalJson(planned(change));
+    const { actorTable, table, target, at } = input.write;
+    const answer = toCanonicalJson(planLocks(apart(input)));
     if (actorTable === null || target === null) return answer;
     const whole = toCanonicalJson(actorTable) === toCanonicalJson(table) ? sharedLockOf(table, target, at) : locksOf(actorTable, table, target);
     return answer === toCanonicalJson(whole) ? "planned" : answer;
   } catch (error) {
     return error instanceof Error ? error.message : "no error";
   }
+};
+/** What is said about the change. It is one answer, whatever stands in the places that decide nothing about the locks. */
+const answerTo = (change: Change): string => {
+  const input = inputOf(change);
+  return [...new Set(fillingsOf(input).map((plans) => saidOf({ ...input, ...plans })))].join(" or ");
 };
 const HEAD = "No locks are planned for exposed.apply_loan_transition(uuid): ";
 const refusedFor = (what: string): string => `${HEAD}this version does not lock for ${what}.`;

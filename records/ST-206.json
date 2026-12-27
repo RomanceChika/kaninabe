@@ -240,6 +240,15 @@
         "brief-gap": 1
       },
       "commit": "fd2a86c6c79c6d894501d92b53212d04fcdf1378"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "failure-path": 1
+      },
+      "commit": "c71e2b20c9da42e14497cb1cf42fd2cc2508e871"
     }
   ]
 }

@@ -78,48 +78,62 @@ describe("a name that is no relative path, in a file of a module", () => {
   });
 });
 
-describe("a relative path, in every way that it is read", () => {
-  it.each(["../../../spec/src/index.ts", "./%2e%2e/%2E%2E/../spec/src/index.ts", ".\\..\\..\\..\\spec\\src\\index.ts", "./.\t./../../spec/src/index.ts", "./.\n./../../spec/src/index.ts", "./.\r./../../spec/src/index.ts", "./a?/../../../../spec/src/index.ts", "../../../spec/src/index.ts?a", "../../../spec/src/index.ts#a", "../../../spec/src/index.ts?/../../../lower/src/schema/a.ts", "../../../spec/src/index.ts#/../../../lower/src/schema/a.ts", "../../../spec/src/index.ts?\u2028/../../../lower/src/schema/a.ts"])(
-    "is red in a test on %j, which leads to another module",
-    (name) => {
-      expect(checks(TEST_FILE, `../${name}`)).toEqual(["relative-escape"]);
-    },
-  );
+/** Relative paths in another form than names of letters, digits, `_`, `.` and `-` with one `/` between them. */
+const OTHER_PATHS = [
+  "./%2e%2e/a.ts", "./a%20b.ts", "./a%2fb.ts", "./100%.ts", ".\\a.ts", "..\\a.ts", "./a\\b.ts", "./.\t./a.ts", "./.\n./a.ts", "./.\r./a.ts", "./a?/../b.ts", "./a.ts?raw", "./a.ts?\u2028/b.ts", "./a.ts#a",
+  "./a//b.ts", ".//a.ts", "../..//a.ts", "./a//", "./a b.ts", "./é.ts", "./a:b.ts", "./@a.ts", "./a.ts ", "./a.ts\n",
+];
 
-  it("reads a path that starts with `.\\` as a relative path", () => {
-    expect(checks(TEST_FILE, ".\\..\\..\\..\\..\\spec\\src\\index.ts")).toEqual(["relative-escape"]);
-    expect(checks(TEST_FILE, "..\\%2e%2e\\%2e%2e\\%2e%2e\\spec\\src\\index.ts")).toEqual(["relative-escape"]);
-    expect(checks(TEST_FILE, ".\\a.ts")).toEqual([]);
+describe("a relative path", () => {
+  it.each(OTHER_PATHS)("is red on %j, in a test, in a source and in a file of tools/", (name) => {
+    expect(checks(TEST_FILE, name)).toEqual(["import-name-unknown"]);
+    expect(checks(SOURCE_FILE, name)).toEqual(["import-name-form"]);
+    expect(checks(TOOL_FILE, name)).toEqual(["tools-import-module"]);
   });
 
-  it("is red in a source by its form and by where it leads, and so is an alias", () => {
-    expect(checks(SOURCE_FILE, "../../../spec/src/a%20b.ts")).toEqual(["import-name-form", "relative-escape"]);
+  it.each([".", ".."])("is red on %j in a test and in a source, and in a file of tools/", (name) => {
+    expect(checks(TEST_FILE, name)).toEqual(["import-name-unknown"]);
+    expect(checks(SOURCE_FILE, name)).toEqual(["import-name-form"]);
+    expect(checks(TOOL_FILE, name)).toEqual(["tools-import-module"]);
+  });
+
+  it("is red in a test when it leads to another module, and holds the edge between two units to the table", () => {
+    expect(checks(TEST_FILE, "../../../../spec/src/index.ts")).toEqual(["relative-escape"]);
+    expect(checks(TEST_FILE, "./a/../../../../../spec/src/index.ts")).toEqual(["relative-escape"]);
+    expect(checks(TEST_FILE, "../../query/index.ts")).toEqual(["unit-import-not-in-table"]);
+  });
+
+  it("is red in a source by its form alone, and an alias by its form and by what it names", () => {
+    expect(checks(SOURCE_FILE, "../../../spec/src/a%20b.ts")).toEqual(["import-name-form"]);
     expect(checks(SOURCE_FILE, "@kaninabe/spec%20")).toEqual(["import-name-form", "import-not-in-table"]);
   });
 
-  it("holds the edge between two units to the table in every reading", () => {
-    expect(checks(TEST_FILE, "../../query/index.ts")).toEqual(["unit-import-not-in-table"]);
-    expect(checks(TEST_FILE, "../%2e%2e/query/index.ts")).toEqual(["unit-import-not-in-table"]);
-  });
-
-  it.each(["./a.ts", "../a.ts", "./a%20b.ts", "./a.ts?raw", "./100%.ts", "..", "."])("control: is silent in a test on %j, which stays in the unit", (name) => {
+  it.each(["./a.ts", "../a.ts", "./a-b_c.D2.ts", "./b/a.ts", "./b/../a.ts", "./b/", "./", "../", "./.a"])("control: is silent on %j, which stays in the unit, in a test, a source and a file of tools/", (name) => {
     expect(checks(TEST_FILE, name)).toEqual([]);
+    expect(checks(TOOL_FILE, name)).toEqual([]);
+    expect(checks(SOURCE_FILE, name)).toEqual([]);
   });
 });
 
 describe("a name in a file of tools/", () => {
   it.each(dirs)("is red on every path into %s and into what the build writes of it", (dir) => {
-    for (const name of [dir, `${dir}/src/index.ts`, `/${dir}/src/index.ts`, `.build/${dir}/src/index.d.ts`, `../../../${dir}/src/index.ts`, `../../../.build/${dir}/src/index.d.ts`, `../%2e%2e/../${dir}/src/index.ts`]) {
+    for (const name of [dir, `${dir}/src/index.ts`, `/${dir}/src/index.ts`, `.build/${dir}/src/index.d.ts`, `../../../${dir}/src/index.ts`, `../../../.build/${dir}/src/index.d.ts`, `./a/../../../../${dir}/src/index.ts`]) {
       expect(checks(TOOL_FILE, name), name).toEqual(["tools-import-module"]);
     }
   });
 
-  it.each(["../../../../elsewhere/compiler/spec/src/index.ts", "listed/../../compiler/spec/src/index.ts", "listed/%2e%2e/a.ts", "/a.ts", "//a.ts", "file:///a.ts", "FILE:///a.ts", " file:///a.ts", "  file:///a.ts", "\u0001file:///a.ts", "f\ti\tle:///a.ts", "git+ssh://a/b.js", "../../../..", "../../../../", "data:text/javascript,1", "Node:fs"])("is red on %j", (name) => {
+  it.each(["../../../../elsewhere/compiler/spec/src/index.ts", "listed/../../compiler/spec/src/index.ts", "listed/%2e%2e/a.ts", "/a.ts", "//a.ts", "file:///a.ts", "FILE:///a.ts", " file:///a.ts", "  file:///a.ts", "\u0001file:///a.ts", "f\ti\tle:///a.ts", "git+ssh://a/b.js", "../../../..", "../../../../", "unlisted/a:b.js", "unlisted/a%20b.js", "unlisted\\a.js", "é", "#a", "data:text/javascript,1", "Node:fs"])("is red on %j", (name) => {
     expect(checks(TOOL_FILE, name)).toEqual(["tools-import-module"]);
   });
 
-  it.each(["listed", "unlisted/a.js", "node:fs", "./a.ts", "../../shared/src/schemas.ts", "../../../package.json", "../../../compilers/a.ts", "../../../x/.build/compiler/a.ts", "../../../compiler/.build/spec/a.ts", "unlisted/a:b.js", "../../..", "../../../.build/tools/a.d.ts"])("control: is silent on %s", (name) => {
+  it.each(["listed", "unlisted/a.js", "node:fs", "./a.ts", "../../shared/src/schemas.ts", "../../../package.json", "../../../compilers/a.ts", "../../../x/.build/compiler/a.ts", "../../../compiler/.build/spec/a.ts", "@scope/unlisted/a.js", "../../..", "../../../.build/tools/a.d.ts"])("control: is silent on %s", (name) => {
     expect(checks(TOOL_FILE, name)).toEqual([]);
+  });
+});
+
+describe("a computed name in a file of tools/", () => {
+  it("is not judged", () => {
+    expect(importFindings(TOOL_FILE, "const a = async () => import(name);", ctx)).toEqual([]);
   });
 });
 

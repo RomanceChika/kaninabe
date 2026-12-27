@@ -202,9 +202,9 @@ describe("importFindings, the form of a name", () => {
     expect(checks(SOURCE_FILE, `import "${name}";`)).toEqual([]);
   });
 
-  it("does not hold tools/ or a test to it", () => {
-    expect(checks("tools/arch/src/a.ts", 'import "./a%20b.ts";')).toEqual([]);
-    expect(checks(TEST_FILE, 'import "./a%20b.ts";')).toEqual([]);
+  it("is not what is red in a test or in tools/, where the name has checks of their own", () => {
+    expect(checks("tools/arch/src/a.ts", 'import "./a%20b.ts";')).toEqual(["tools-import-module"]);
+    expect(checks(TEST_FILE, 'import "./a%20b.ts";')).toEqual(["import-name-unknown"]);
   });
 });
 

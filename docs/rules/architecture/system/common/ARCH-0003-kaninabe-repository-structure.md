@@ -106,7 +106,7 @@ decisions: [ADR-0026]
 - 同じ module の別の unit を import できるのは `unitImports` に載せた組だけである。 [出典: DECIDED (v3 design, R90)、`interfaces.md` K4] [検査: unit-import-not-in-table]
 - 親に許された依存からも `unitBans` の分を除く。 [出典: `module-tree.json`] [検査: unit-ban]
 - library unit の外への依存は `libraryUnitImports` に絞る。 [出典: `module-tree.json`] [検査: library-unit-import]
-- `tools/` は木の module を、別名でも、module の file への path でも import しない。build が module から書いた物への path、絶対 path、`node:` の外の URL、repository の外への path、`.` か `..` の部分を持つ package の名前も書かない。 [出典: `tools/arch/src/edges.ts`] [検査: tools-import-module]
+- `tools/` は木の module を、別名でも、module の file への path でも import しない。build が module から書いた物への path、絶対 path、`node:` の外の URL、repository の外への path、`.` か `..` の部分を持つ package の名前も書かない。名前は、英数字と `_`、`.`、`-`、`/` だけで書く(ほかに使えるのは、scope の `@` と `node:` の `:`)。 [出典: `tools/arch/src/edges.ts`] [検査: tools-import-module]
 - import を調べる検査は、文字列の literal で書かれた import だけを見る。変数で組んだ `import()` の指定は見ない。 [出典: `tools/arch/src/imports.ts`] [未検査: known-gaps]
 - `contract` はほかの package に依存させない。製品で動く code から `testkit` と開発の道具を呼ばない。 [出典: DECIDED (v3 design, P9)、`interfaces.md` §24・§26] [未検査: known-gaps]
 

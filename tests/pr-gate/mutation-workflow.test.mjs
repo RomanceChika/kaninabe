@@ -38,7 +38,7 @@ jobs:
         env:
           BASE_REF: \${{ github.base_ref }}
         shell: bash
-        run: node tools/mutation/src/cli.ts "refs/remotes/origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"`;
+        run: env -u GITHUB_STEP_SUMMARY node tools/mutation/src/cli.ts "refs/remotes/origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"`;
 
 /** The lines that are neither blank nor a comment. No command of the file is longer than its line, so a line that starts with `#` is a comment. */
 const codeOf = (text) => text.split('\n').filter((line) => !/^\s*(#|$)/.test(line)).join('\n');
@@ -70,6 +70,10 @@ describe('mutation.yml: the mutation run of a pull request', () => {
   it('writes what the program prints to the log and to the summary, and is green when the program is', () => {
     const lines = 'tools/mutation/src/cli.ts\nrefs/remotes/origin/dev\n';
     assert.deepEqual(runLastStep(0, 'dev'), { status: 0, log: lines, summary: lines });
+  });
+
+  it('keeps the summary from the program, because Vitest would add a report of its own there for every change', () => {
+    assert.equal(runLastStep(0, 'dev', 'echo "${GITHUB_STEP_SUMMARY-unset}"').log, 'unset\n');
   });
 
   it('is red when the program is, and still writes the summary', () => {

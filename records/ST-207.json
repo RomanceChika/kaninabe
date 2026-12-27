@@ -142,6 +142,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "ce7b47064628f208828e942f08a55a18cc7592f4"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "c2f3bc7efb390d4ce369d899762f3956ffc7e349",
+   "config": [
+    "package.json"
+   ]
   }
  ]
 }

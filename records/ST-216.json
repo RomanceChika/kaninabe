@@ -64,6 +64,39 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "6e2c3cc4e138dd3793df12bec98afe5c37a8a5a9"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "8e7c3e56c2bc2336e1f41c87c455086ba95d2454",
+   "config": [
+    ".github/workflows/mutation.yml"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "commit": "8e7c3e56c2bc2336e1f41c87c455086ba95d2454",
+   "config": [
+    ".github/workflows/mutation.yml"
+   ]
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "1fd39b4982beab7f002f2e5108297c77f5beb17762380f01f886604898d5641f"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "bd9fa80fcf261e03274d9e902aeed28de49a126e"
   }
  ]
 }

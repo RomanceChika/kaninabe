@@ -102,6 +102,16 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "14c23164bf10981920351f8276ffc64833be6bb1"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "aca7174d9e40252bf09011fe59c49d6a629c2f45",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "scripts/privileged-workflows.tsv"
+   ]
   }
  ]
 }

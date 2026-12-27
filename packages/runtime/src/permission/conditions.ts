@@ -33,8 +33,9 @@ const WAYS: Readonly<Record<SqlScalarType, Way | null>> = {
   jsonb: null,
 };
 
-const comparisonFault = ({ path, as, ops, literals, other }: { readonly path: string; readonly as: Compare["as"]; readonly ops: readonly string[]; readonly literals: readonly Literal[]; readonly other?: string }, typeOf: TypeOf): ConditionFault | undefined => {
-  const [left, right] = [typeOf(path), typeOf(other ?? path)];
+/** `other`: the path of the other side, for a literal the same path. The caller always names it: one that a plan lost is no name of a fact. */
+const comparisonFault = ({ path, other, as, ops, literals }: { readonly path: string; readonly other: string; readonly as: Compare["as"]; readonly ops: readonly string[]; readonly literals: readonly Literal[] }, typeOf: TypeOf): ConditionFault | undefined => {
+  const [left, right] = [typeOf(path), typeOf(other)];
   if (left === undefined || right === undefined) return "a condition on a fact that the plan does not name";
   const way = WAYS[left];
   const isJudged = way !== null && WAYS[right]?.family === way.family && as === way.as && ops.every((op) => way.ops.includes(op)) && literals.every(way.takes);
@@ -42,8 +43,8 @@ const comparisonFault = ({ path, as, ops, literals, other }: { readonly path: st
 };
 
 const compareFault = ({ path, as, op, rhs }: Compare, typeOf: TypeOf): ConditionFault | undefined => {
-  if (rhs.kind === "literal") return comparisonFault({ path, as, ops: [op], literals: [rhs.value] }, typeOf);
-  return rhs.kind === "path" ? comparisonFault({ path, as, ops: [op], literals: [], other: rhs.path }, typeOf) : unlisted(rhs);
+  if (rhs.kind === "literal") return comparisonFault({ path, other: path, as, ops: [op], literals: [rhs.value] }, typeOf);
+  return rhs.kind === "path" ? comparisonFault({ path, other: rhs.path, as, ops: [op], literals: [] }, typeOf) : unlisted(rhs);
 };
 
 /** Compiles only while every kind has a case before it. */
@@ -59,7 +60,7 @@ const faultOf = (node: GuardData, typeOf: TypeOf): ConditionFault | undefined =>
     case "compare":
       return compareFault(node, typeOf);
     case "in":
-      return node.values.length === 0 ? "a condition that is not judged yet" : comparisonFault({ path: node.path, as: node.as, ops: ["=="], literals: node.values }, typeOf);
+      return node.values.length === 0 ? "a condition that is not judged yet" : comparisonFault({ path: node.path, other: node.path, as: node.as, ops: ["=="], literals: node.values }, typeOf);
     case "contains":
       return "a condition that is not judged yet";
     default:

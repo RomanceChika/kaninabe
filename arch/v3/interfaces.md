@@ -1526,6 +1526,8 @@ export function emitDocs(inputs: DocsSlices): BlockArtifact[];                  
 
 ### 19.6 `emit/migrations` — `compiler/emit/migrations` (prefix MI). Library unit: imports `base` only
 
+Landed: `compiler/emit/src/migrations/index.ts`: `NamingStrategy`, `declaredNames`, `objectsOf`, `toMigrations`, `checkHistory`
+
 ```ts
 interface DeclaredName { key: string; file: string; explicit: boolean; at: SourceLoc }
 export interface NamingStrategy { kind: 'declared'; names: DeclaredName[] }                 // [data] key `${objectKind}:${group}` → file name. The minter (later) is another `kind`

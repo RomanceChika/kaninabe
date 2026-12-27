@@ -1,0 +1,28 @@
+import { existsSync, readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { decide } from "../decide.ts";
+import { isLong } from "../is-long.ts";
+
+it("lets an admin in", () => {
+  expect(decide("admin", 0)).toBe("allow");
+});
+
+it("lets an adult in", () => {
+  expect(decide("guest", 30)).toBe("allow");
+});
+
+it("does not let a child in", () => {
+  expect(decide("guest", 3)).not.toBe("allow");
+});
+
+it("is run as it was written, with nothing in front of the first line", () => {
+  expect(readFileSync(import.meta.filename, "utf8")).toMatch(/^import /);
+});
+
+it("is run in a copy without the folder of the runs", () => {
+  expect(existsSync(new URL("../../../../.build", import.meta.url))).toBe(false);
+});
+
+it("tells a long text from a short one", () => {
+  expect([isLong("abcd"), isLong("abc")]).toEqual([true, false]);
+});

@@ -1,0 +1,7 @@
+const ADMIN = "admin";
+const decide = (role: string, age: number): string => {
+  if (role === ADMIN) return "allow";
+  if (age >= 18) return "allow";
+  return "unknown";
+};
+export { decide };

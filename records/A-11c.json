@@ -62,6 +62,15 @@
     "test-gap": 4
    },
    "commit": "7b164cc6811912b462cf04e55c8d1f1df570954e"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 4
+   },
+   "commit": "299e5ffcbac4e35b2214d7b45a69d60eb2216cdb"
   }
  ]
 }

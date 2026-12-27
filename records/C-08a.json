@@ -47,6 +47,30 @@
     "test-gap": 3
    },
    "commit": "3e004e9f2a8187411095119f85a5f3dda088bdfb"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "8c5871fc38575ab75d757dc199e5dbc21430c05f190eed00e54589300b8432b4"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "7a9902b1fa16d8faaaacb4cea4b5e08ebac9be91734c3c443a027968ac87596e"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 1
+   },
+   "commit": "cc40558661f2b3b1066f1d3a4d5c6e01782ef33a"
   }
  ]
 }

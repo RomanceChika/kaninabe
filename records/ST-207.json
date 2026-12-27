@@ -127,6 +127,15 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "b939721e038ac816c5a43436b25e02ce25282918"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 2
+   },
+   "commit": "895c02da8422d13c082966a3a5a590f042c150c5"
   }
  ]
 }

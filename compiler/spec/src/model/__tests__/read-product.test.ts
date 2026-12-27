@@ -7,7 +7,7 @@ import { KINDS, keysOf, parseDoc, PLACEMENTS, readProduct, wantedGlobs } from "@
 import { OPS_KINDS } from "@kaninabe/spec/ops";
 import { PRODUCT_KINDS } from "@kaninabe/spec/product";
 import { UI_KINDS } from "@kaninabe/spec/ui";
-import { changed, FILES, LOAN, placeOf, PRODUCT_FILE, productOf, type Change } from "./staffed.ts";
+import { changed, LOAN, placeOf, PRODUCT_FILE, productOf, textOf, type Change } from "./staffed.ts";
 
 // A-11c, arch/v3/interfaces.md sections 5.3 and 7: the table of the kinds, their places, and `product.md`.
 
@@ -29,13 +29,13 @@ describe("the table of the kinds", () => {
   it("SM-012 control: a kind without a schema is not in it", () => expect(Object.keys(KINDS)).not.toContain("invariant_spec"));
 
   it("SM-013 parseDoc and keysOf read the schema of the kind", () => {
-    expect(parseDoc("entity_spec", FILES[LOAN] ?? "", LOAN)).toStrictEqual(parseWith(KINDS.entity_spec.body, FILES[LOAN] ?? "", LOAN));
+    expect(parseDoc("entity_spec", textOf(LOAN), LOAN)).toStrictEqual(parseWith(KINDS.entity_spec.body, textOf(LOAN), LOAN));
     expect(keysOf("entity_spec")).toStrictEqual(keysOfSchema(KINDS.entity_spec.body));
     expect(keysOf("entity_spec").length).toBeGreaterThan(0);
   });
   it("SM-013 control: another kind has other keys, and does not read the document", () => {
     expect(keysOf("role_spec")).not.toStrictEqual(keysOf("entity_spec"));
-    expect(parseDoc("role_spec", FILES[LOAN] ?? "", LOAN).ok).toBe(false);
+    expect(parseDoc("role_spec", textOf(LOAN), LOAN).ok).toBe(false);
   });
 });
 
@@ -71,7 +71,7 @@ describe("product.md", () => {
   it("SM-016 control: without `migrations` it is null", () => expect(productOf(product("migrations:\n  opening: 001_schemas.sql\n  closing: 090_privileges.sql\n", "")).migrations).toBeNull());
 
   it.each<readonly [string, string, readonly string[]]>([
-    ["prose", "# Library\n", ["P0 doc_type"]], ["an empty file", "", ["P0 doc_type"]], ["an unknown kind, whatever follows", `${product("product_roots", "fee_spec")}---\n`, ["SYN2 doc_type"]], ["another kind", FILES[LOAN] ?? "", ["P0 doc_type"]],
+    ["prose", "# Library\n", ["P0 doc_type"]], ["an empty file", "", ["P0 doc_type"]], ["an unknown kind, whatever follows", `${product("product_roots", "fee_spec")}---\n`, ["SYN2 doc_type"]], ["another kind", textOf(LOAN), ["P0 doc_type"]],
     ["a second block", `${text()}---\ndoc_type: role_spec\n---\n`, ["P0 ", "P0 "]], ["a line of dashes in prose", `${text()}---\n`, ["P0 "]], ["a block behind prose", `# Library\n${text()}`, ["P0 ", "P0 ", "P0 doc_type"]],
     ["a key that is not there", product("scope: common\n", ""), ["SYN4 scope"]], ["a key that is unknown", product("scope: common\n", "scope: common\nowner: me\n"), ["SYN3 owner"]],
     ["two keys that are wrong", product("scope: common\n", "owner: me\n"), ["SYN3 owner", "SYN4 scope"]], ["a wrong key and a second block", `${product("scope: common\n", "")}---\n`, ["P0 "]],

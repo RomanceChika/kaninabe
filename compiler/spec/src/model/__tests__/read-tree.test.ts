@@ -3,7 +3,7 @@ import { sortFindings, type Finding } from "@kaninabe/base/findings";
 import { relPath, treeOf, type FileTree } from "@kaninabe/base/artifact";
 import { parseDoc, readProduct, readSpec, type KindGroup } from "@kaninabe/spec/model";
 import { sniffKind } from "@kaninabe/spec/syntax";
-import { ALWAYS, document, FILES, found, foundIn, LOAN, LOAN_ACCESS, LOAN_STATES, placeOf, PRODUCT_FILE, productOf, read, readFiles, ROLES, STAFF, STAFF_ACCESS, TABLES_UNREAD, type Change } from "./staffed.ts";
+import { ALWAYS, document, FILES, found, foundIn, LOAN, LOAN_ACCESS, LOAN_STATES, placeOf, PRODUCT_FILE, productOf, read, readFiles, ROLES, STAFF, STAFF_ACCESS, TABLES_UNREAD, textOf, type Change } from "./staffed.ts";
 
 // A-11c, arch/v3/interfaces.md section 7: which documents are read, and what happens to everything else.
 
@@ -50,7 +50,7 @@ describe("the groups", () => {
     expect(complete).toBeNull();
     expect(findings.some(({ severity }) => severity === "error")).toBe(true);
   });
-  it("SM-019 a product without tables is told so", () => expect(found(uses())).toStrictEqual([`P7 ${PRODUCT_FILE} `]));
+  it("SM-019 a product without tables is told so", () => expect(found(uses())).toStrictEqual([`P7 ${PRODUCT_FILE} `, `no ${TABLES_UNREAD}`]));
   it("SM-019 control: with tables that is not said", () => expect(found()).toStrictEqual([]));
 
   it("SM-020 every document of the domain is an error in this version, and there is no specification", () => {
@@ -59,68 +59,81 @@ describe("the groups", () => {
     expect([spec, groups.domain, findings.filter(({ severity }) => severity !== "error")]).toStrictEqual([null, { state: "blocked", reason: "invalid" }, []]);
   });
   it.each([ROLES, STAFF, LOAN, LOAN_STATES, LOAN_ACCESS])("SM-020 one document of the domain is enough (%s), and nothing asks for the others", (file) => {
-    const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: FILES[PRODUCT_FILE] ?? "", [file]: FILES[file] ?? "" });
+    const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: textOf(file) });
     expect([spec, groups.domain, findings.map(placeOf)]).toStrictEqual([null, { state: "blocked", reason: "invalid" }, [`P5 ${file} doc_type`, TABLES_UNREAD]]);
   });
-  it.each<readonly [string, string, string]>([["of the domain beside it", "docs/specs/moved.md", FILES[LOAN] ?? ""], ["of the domain without a schema", "docs/specs/rules.md", document("doc_type: invariant_spec")], ["of another group in it", "docs/specs/domain/nightly.md", JOB], ["with another ending in it", "docs/specs/domain/loan.yaml", ""], ["of a kind that nobody knows in it", "docs/specs/domain/fee.md", document("doc_type: fee_spec")], ["that cannot be read as YAML in it", "docs/specs/domain/fee.md", UNREADABLE], ["of prose with a line of dashes in it", "docs/specs/domain/fee.md", "# Fees\n\n---\n"]])("SM-020 a file %s makes the domain invalid too, and no document is asked for", (_title, file, text) => {
-    const { groups, findings } = readFiles({ [PRODUCT_FILE]: FILES[PRODUCT_FILE] ?? "", [file]: text });
+  it.each<readonly [string, string, string]>([["of the domain beside it", "docs/specs/moved.md", textOf(LOAN)], ["of the domain without a schema", "docs/specs/rules.md", document("doc_type: invariant_spec")], ["of another group in it", "docs/specs/domain/nightly.md", JOB], ["with another ending in it", "docs/specs/domain/loan.yaml", ""], ["of a kind that nobody knows in it", "docs/specs/domain/fee.md", document("doc_type: fee_spec")], ["that cannot be read as YAML in it", "docs/specs/domain/fee.md", UNREADABLE], ["of prose with a line of dashes in it", "docs/specs/domain/fee.md", "# Fees\n\n---\n"]])("SM-020 a file %s makes the domain invalid too, and no document is asked for", (_title, file, text) => {
+    const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: text });
     expect([groups.domain, findings.map(({ at }) => at.file)]).toStrictEqual([{ state: "blocked", reason: "invalid" }, [file, PRODUCT_FILE]]);
   });
   it.each<readonly [string, Record<string, string>]>([["no file at all", {}], ["prose alone", { "docs/specs/domain/README.md": PROSE }], ["a document of another group beside it", { "docs/specs/nightly.md": JOB }], ["files that are refused beside it", { "docs/specs/a.txt": "", "docs/specs/a.md": "Notes\n\n----\n", "docs/specs/b.md": document("doc_type: fee_spec"), "docs/specs/c.md": UNREADABLE }]])("SM-020 a domain with %s is missing, and the product is told so", (_title, files) => {
-    const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: FILES[PRODUCT_FILE] ?? "", ...files });
+    const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), ...files });
     expect([spec, groups.domain, findings.map(placeOf).filter((place) => place.includes(PRODUCT_FILE))]).toStrictEqual([null, { state: "blocked", reason: "missing" }, [`P7 ${PRODUCT_FILE} `, TABLES_UNREAD]]);
   });
   it("SM-020 control: prose in the domain is no document", () => expect(read(["docs/specs/domain/README.md", PROSE]).findings.map(placeOf)).toStrictEqual(ALWAYS));
 
   it("SM-021 a declaration made by hand is held to the same rules", () => {
-    const decl = productOf(FILES[PRODUCT_FILE] ?? "");
+    const decl = productOf(textOf(PRODUCT_FILE));
     const read_ = (changes: Partial<typeof decl>): readonly string[] => readSpec({ ...decl, ...changes }, treeOf(FILES)).findings.map(placeOf);
     for (const implemented of [["loan"], []]) expect(read_({ implemented })).toStrictEqual([...ALWAYS.slice(0, -1), `P5 ${PRODUCT_FILE} implemented`, TABLES_UNREAD]);
     for (const specs of [null, "../specs", "docs/*"]) expect(read_({ roots: { ...decl.roots, specs } })).toStrictEqual([`P7 ${PRODUCT_FILE} `, `P7 ${PRODUCT_FILE} `, TABLES_UNREAD]);
   });
+  it("SM-021 names the places that the declaration gives", () => {
+    const decl = productOf(textOf(PRODUCT_FILE));
+    const { findings } = readSpec({ ...decl, implemented: [], uses: ["jobs"], $at: "all", at: { id: "a", implemented: "b", uses: ["c"] } }, treeOf({}));
+    expect(findings.map(placeOf)).toStrictEqual([`P7 ${PRODUCT_FILE} all`, `P7 ${PRODUCT_FILE} all`, `P5 ${PRODUCT_FILE} b`, `P5 ${PRODUCT_FILE} c`]);
+  });
   it("SM-021 control: a declaration that names a root is read below it", () => {
-    const decl = productOf(FILES[PRODUCT_FILE] ?? "");
-    expect(readSpec({ ...decl, roots: { ...decl.roots, specs: "docs" } }, treeOf({ "docs/domain/loan.md": FILES[LOAN] ?? "" })).findings.map(placeOf)).toStrictEqual(["P5 docs/domain/loan.md doc_type", TABLES_UNREAD]);
+    const decl = productOf(textOf(PRODUCT_FILE));
+    expect(readSpec({ ...decl, roots: { ...decl.roots, specs: "docs" } }, treeOf({ "docs/domain/loan.md": textOf(LOAN) })).findings.map(placeOf)).toStrictEqual(["P5 docs/domain/loan.md doc_type", TABLES_UNREAD]);
   });
 });
 
 describe("what stands below the root of the specs", () => {
   it.each<readonly [string, string, string, string]>([
-    ["a file with another ending", "docs/specs/domain/loan.yaml", "", "P0 "], ["a file with a longer ending", "docs/specs/loan.mdx", FILES[LOAN] ?? "", "P0 "], ["a file with an ending in capitals", "docs/specs/domain/fine.MD", FILES[LOAN] ?? "", "P0 "], ["a file beside the domain with another ending", "docs/specs/notes.txt", "", "P0 "],
-    ["a document in no place", "docs/specs/loan.md", FILES[LOAN] ?? "", "P0 doc_type"], ["a document of a group that is not read yet", "docs/specs/backend/jobs.md", JOB, "P5 doc_type"], ["a directory that only begins like the domain", "docs/specs/domains/loan.md", FILES[LOAN] ?? "", "P0 doc_type"],
-    ["one in the domain", "docs/specs/domain/nightly.md", JOB, "P5 doc_type"], ["the product a second time", "docs/specs/domain/product.md", FILES[PRODUCT_FILE] ?? "", "P0 doc_type"],
+    ["a file with another ending", "docs/specs/domain/loan.yaml", "", "P0 "], ["a file with a longer ending", "docs/specs/loan.mdx", textOf(LOAN), "P0 "], ["a file with an ending that ends so", "docs/specs/notes.rmd", PROSE, "P0 "], ["a document in a file for prose", "docs/specs/domain/README.md", textOf(LOAN_ACCESS), "P5 doc_type"],
+    ["a document in a file for a template", "docs/specs/domain/template.access_spec.md", textOf(LOAN_ACCESS), "P5 doc_type"], ["a document in a hidden file", "docs/specs/domain/.loan.md", textOf(LOAN), "P5 doc_type"], ["a document in a hidden directory", "docs/specs/.old/loan.md", textOf(LOAN), "P0 doc_type"], ["a file with an ending in capitals", "docs/specs/domain/fine.MD", textOf(LOAN), "P0 "], ["a file beside the domain with another ending", "docs/specs/notes.txt", "", "P0 "],
+    ["a document in no place", "docs/specs/loan.md", textOf(LOAN), "P0 doc_type"], ["a document of a group that is not read yet", "docs/specs/backend/jobs.md", JOB, "P5 doc_type"], ["a directory that only begins like the domain", "docs/specs/domains/loan.md", textOf(LOAN), "P0 doc_type"],
+    ["one in the domain", "docs/specs/domain/nightly.md", JOB, "P5 doc_type"], ["the product a second time", "docs/specs/domain/product.md", textOf(PRODUCT_FILE), "P0 doc_type"],
     ["a kind that has no schema yet", "docs/specs/domain/rules.md", document("doc_type: invariant_spec", "scope: common", "id: rules"), "P5 doc_type"],
     ["the same kind beside the domain", "docs/specs/rules.md", document("doc_type: invariant_spec", "scope: common", "id: rules"), "P0 doc_type"],
-    ["the product in a directory of its name", "docs/specs/product.md/one.md", FILES[PRODUCT_FILE] ?? "", "P0 doc_type"], ["a guide to a directory", "docs/specs/guide.md", document("doc_type: directory_guide"), "P5 doc_type"], ["a block that cannot be read, whatever follows,", "docs/specs/fee.md", `${UNREADABLE}---\ndoc_type: job_spec\n---\n`, "SYN1 ?"], ["an unknown kind, whatever follows,", "docs/specs/fee.md", `${document("doc_type: fee_spec")}---\ndoc_type: job_spec\n---\n`, "SYN2 doc_type"], ["an unknown kind", "docs/specs/domain/fee.md", document("doc_type: fee_spec"), "SYN2 doc_type"],
+    ["the product in a directory of its name", "docs/specs/product.md/one.md", textOf(PRODUCT_FILE), "P0 doc_type"], ["a guide to a directory", "docs/specs/guide.md", document("doc_type: directory_guide"), "P5 doc_type"], ["a block that cannot be read, whatever follows,", "docs/specs/fee.md", `${UNREADABLE}---\ndoc_type: job_spec\n---\n`, "SYN1 ?"], ["an unknown kind, whatever follows,", "docs/specs/fee.md", `${document("doc_type: fee_spec")}---\ndoc_type: job_spec\n---\n`, "SYN2 doc_type"], ["an unknown kind", "docs/specs/domain/fee.md", document("doc_type: fee_spec"), "SYN2 doc_type"],
   ])("SM-022 names %s", (_title, file, text, finding) => {
-    const { findings } = read([file, text]);
-    expect(findings.map(placeOf).filter((place) => !ALWAYS.includes(place))).toStrictEqual([finding.replace(" ", ` ${file} `)]);
+    expect(found([file, text])).toStrictEqual([finding.replace(" ", ` ${file} `)]);
   });
-  it("SM-022 the domain is the one right below the root: a directory of that name further down is another place", () => expect(found([LOAN, null], ["docs/specs/backend/domain/loan.md", FILES[LOAN] ?? ""])).toStrictEqual(["P0 docs/specs/backend/domain/loan.md doc_type"]));
+  it("SM-022 the domain is the one right below the root: a directory of that name further down is another place", () => expect(found([LOAN, null], ["docs/specs/backend/domain/loan.md", textOf(LOAN)])).toStrictEqual(["P0 docs/specs/backend/domain/loan.md doc_type", `no P5 ${LOAN} doc_type`]));
   it("SM-022 control: prose and a file outside of the root are fine, and a directory of the domain is the domain", () => {
-    expect(found(["docs/specs/README.md", PROSE], ["docs/specs/domain/README.md", PROSE], ["docs/notes.txt", ""], ["docs/specs2/loan.md", FILES[LOAN] ?? ""], ["docs/specs/domain/desk/chair.md", FILES[LOAN] ?? ""])).toStrictEqual(["P5 docs/specs/domain/desk/chair.md doc_type"]);
+    expect(found(["docs/specs/README.md", PROSE], ["docs/specs/domain/README.md", PROSE], ["docs/notes.txt", ""], ["docs/specs2/loan.md", textOf(LOAN)], ["docs/specs/domain/desk/chair.md", textOf(LOAN)])).toStrictEqual(["P5 docs/specs/domain/desk/chair.md doc_type"]);
   });
 
   it.each<readonly [string, string, readonly string[]]>([
     ["a second block", "---\ndoc_type: entity_spec\n---\n", ["P0 ", "P0 "]], ["a second block without a kind", "---\nentity: fine\n---\n", ["P0 "]], ["one line of dashes", "text\n\n----\n", ["P0 "]], ["a line of dashes with spaces", "  ---  \n", ["P0 "]], ["a long line of dashes between tabs", "\t--------\tend\n", ["P0 "]], ["a line of dashes with a separator of lines that is no end of one", "--- a\u2028b\n", ["P0 "]],
     ["a second block whose dashes have a comment", "--- # second\nentity: fee\n--- # end\n", ["P0 "]], ["two kinds", "doc_type: entity_spec\n\ndoc_type: role_spec\n", ["P0 "]], ["a kind without the line in its name", "doctype: entity_spec\n", ["P0 "]], ["a kind with a hyphen in its name", "doc-type: entity_spec\n", ["P0 "]],
     ["a second block after line ends of an old kind", "text\r---\rdoc_type: access_spec\r---\r", ["P0 ", "P0 "]], ["a kind with a blank in its name", "Doc type: entity_spec\n", ["P0 "]], ["a kind in a code block", "```\ndoc_type: entity_spec\n```\n", ["P0 "]], ["a kind with quotes in capitals", "\"DOC_TYPE\": entity_spec\n", ["P0 "]],
-  ])("SM-023 names %s behind the block of a document", (_title, tail, findings) => expect(foundIn(LOAN, [LOAN, `${FILES[LOAN] ?? ""}${tail}`])).toStrictEqual(findings));
-  it.each(["  doc_type: entity_spec", "- doc_type: entity_spec", "**doc_type**: entity_spec", "_doc_type_: entity_spec", "> `doc_type` : entity_spec", "# doc_type: entity_spec"])("SM-023 names a kind behind blanks and signs, as in %j", (line) => expect(foundIn(LOAN, [LOAN, `${FILES[LOAN] ?? ""}${line}\n`])).toStrictEqual(["P0 "]));
-  it.each(["\"doc\\u005ftype\": entity_spec", "? doc_type\n: entity_spec"])("SM-023 names a kind behind a block that writes its own as %j", (key) => expect(foundIn(LOAN, [LOAN, `${(FILES[LOAN] ?? "").replace("doc_type: entity_spec", key)}doc_type: access_spec\n`])).toStrictEqual(["P0 "]));
-  it("SM-023 names a block that stands behind prose, where it would be taken for prose itself", () => expect(foundIn("docs/specs/domain/fine.md", ["docs/specs/domain/fine.md", `# Fines\n\n${FILES[LOAN] ?? ""}`])).toStrictEqual(["P0 ", "P0 "]));
+  ])("SM-023 names %s behind the block of a document", (_title, tail, findings) => expect(foundIn(LOAN, [LOAN, `${textOf(LOAN)}${tail}`])).toStrictEqual(findings));
+  it.each(["  doc_type: entity_spec", "- doc_type: entity_spec", "**doc_type**: entity_spec", "_doc_type_: entity_spec", "> `doc_type` : entity_spec", "# doc_type: entity_spec"])("SM-023 names a kind behind blanks and signs, as in %j", (line) => expect(foundIn(LOAN, [LOAN, `${textOf(LOAN)}${line}\n`])).toStrictEqual(["P0 "]));
+  it.each(["\"doc\\u005ftype\": entity_spec", "? doc_type\n: entity_spec"])("SM-023 names a kind behind a block that writes its own as %j", (key) => expect(foundIn(LOAN, [LOAN, `${textOf(LOAN).replace("doc_type: entity_spec", key)}doc_type: access_spec\n`])).toStrictEqual(["P0 "]));
+  it.each([ROLES, STAFF, LOAN_STATES, LOAN_ACCESS])("SM-023 looks behind the block of every document of the domain (%s), which stays one", (file) => expect(foundIn(file, [file, `${textOf(file)}---\n`])).toStrictEqual(["P0 "]));
+  it("SM-023 looks behind the block of a document of another kind and of one in another place too, and says both", () => {
+    expect(found(["docs/specs/a.md", `${JOB}---\n`], ["docs/specs/b.md", `${textOf(LOAN)}---\n`])).toStrictEqual(["P0 docs/specs/a.md ", "P5 docs/specs/a.md doc_type", "P0 docs/specs/b.md ", "P0 docs/specs/b.md doc_type"]);
+  });
+  it("SM-023 names a block that stands behind prose, where it would be taken for prose itself", () => expect(foundIn("docs/specs/domain/fine.md", ["docs/specs/domain/fine.md", `# Fines\n\n${textOf(LOAN)}`])).toStrictEqual(["P0 ", "P0 "]));
   it("SM-023 begins to look right behind the block", () => expect(foundIn(LOAN, [LOAN, "---\n\n# Library", "---\ndoc_type: access_spec"])).toStrictEqual(["P0 "]));
   it("SM-023 control: a blank behind the closing line, and a sentence that begins with the word, are fine", () => expect(found([LOAN, "---\n\n# Library", "---  \n\ndoc_type names the kind."])).toStrictEqual([]));
   it("SM-023 control: dashes that are a part of a line do not end the block, nor do they begin another", () => expect(found([LOAN, "id: loan-entity", "id: loan-entity\n# ---"], ["docs/specs/README.md", "# Notes\n\nA text ---\n---more\n"])).toStrictEqual([]));
   it("SM-023 names one line of dashes in prose, whatever follows", () => expect(foundIn("docs/specs/domain/fine.md", ["docs/specs/domain/fine.md", "# Fines\n\nentity: fine\n---\nMore.\n"])).toStrictEqual(["P0 "]));
-  it("SM-023 control: a line of stars, a table and the word in a sentence are prose", () => expect(found([LOAN, `${FILES[LOAN] ?? ""}***\n\n| a |\n|---|\n| b |\n\nThe key \`doc_type\` names the kind.\nThe block says doc_type: entity_spec here.\nこの文書の doc_type: は種類を示す。\ndoc_type は種類: の名前。\n1. doc_type: names the kind.\ndoc_type 2: a name.\n`])).toStrictEqual([]));
+  it("SM-023 control: a line of stars, a table and the word in a sentence are prose", () => expect(found([LOAN, `${textOf(LOAN)}***\n\n| a |\n|---|\n| b |\n\nThe key \`doc_type\` names the kind.\nThe block says doc_type: entity_spec here.\nこの文書の doc_type: は種類を示す。\ndoc_type は種類: の名前。\n1. doc_type: names the kind.\ndoc_type 2: a name.\n`])).toStrictEqual([]));
 
   it.each(["docs/specs/domain", "docs/specs/domain/loan.md", "docs/specs", "docs"])("SM-024 a path of the domain that cannot be read (%s) is named, and a domain without a document is invalid then", (path) => {
-    const { groups, findings } = readFiles({ [PRODUCT_FILE]: FILES[PRODUCT_FILE] ?? "" }, withUnreadable(path));
+    const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE) }, withUnreadable(path));
     expect([groups.domain, findings.map(placeOf)]).toStrictEqual([{ state: "blocked", reason: "invalid" }, [`P7 ${path} `, TABLES_UNREAD]]);
   });
+  it("SM-024 the documents that can be read are named beside the path that cannot", () => {
+    const { findings } = readFiles(FILES, withUnreadable("docs/specs/domain/x"));
+    expect(findings.map(placeOf)).toStrictEqual([...ALWAYS.slice(0, -1), "P7 docs/specs/domain/x ", TABLES_UNREAD]);
+  });
   it("SM-024 every listed file that gives no text is named, and makes the domain invalid when it stands there", () => {
-    const silent = (...paths: readonly string[]) => readFiles({ [PRODUCT_FILE]: FILES[PRODUCT_FILE] ?? "", ...Object.fromEntries(paths.map((path) => [path, ""])) }, (files) => ({ ...treeOf(files), read: () => null }));
+    const silent = (...paths: readonly string[]) => readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), ...Object.fromEntries(paths.map((path) => [path, ""])) }, (files) => ({ ...treeOf(files), read: () => null }));
     expect([silent(LOAN, STAFF), silent("docs/specs/a.md")].map(({ groups, findings }) => [groups.domain, findings.map(placeOf)])).toStrictEqual([
       [{ state: "blocked", reason: "invalid" }, [`P7 ${LOAN} `, `P7 ${STAFF} `, TABLES_UNREAD]], [{ state: "blocked", reason: "missing" }, ["P7 docs/specs/a.md ", `P7 ${PRODUCT_FILE} `, TABLES_UNREAD]],
     ]);
@@ -130,22 +143,22 @@ describe("what stands below the root of the specs", () => {
     expect(findings.map(placeOf).filter((place) => !ALWAYS.includes(place))).toStrictEqual(["P0 docs/specs/a.png "]);
   });
   it("SM-024 control: a path beside the domain is named and is not of the domain, and one outside of the root is not named", () => {
-    const { groups, findings } = readFiles({ [PRODUCT_FILE]: FILES[PRODUCT_FILE] ?? "" }, withUnreadable("docs/specs/backend", "docs/spec", "docs/specs2", "docs/specs/domains", "docs/specs/product.md", "app"));
-    expect([groups.domain, findings.map(placeOf)]).toStrictEqual([{ state: "blocked", reason: "missing" }, ["P7 docs/specs/backend ", "P7 docs/specs/domains ", "P7 docs/specs/product.md ", `P7 ${PRODUCT_FILE} `, TABLES_UNREAD]]);
+    const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE) }, withUnreadable("docs/specs/backend", "docs/spec", "docs/specs2", "docs/specs/dom", "docs/specs/domains", "docs/specs/product.md", "app"));
+    expect([groups.domain, findings.map(placeOf)]).toStrictEqual([{ state: "blocked", reason: "missing" }, ["P7 docs/specs/backend ", "P7 docs/specs/dom ", "P7 docs/specs/domains ", "P7 docs/specs/product.md ", `P7 ${PRODUCT_FILE} `, TABLES_UNREAD]]);
   });
 
   const BROKEN: readonly Change[] = [uses("jobs"), ["docs/specs/x.txt", ""], ["docs/specs/a.md", JOB], ["docs/specs/domain/z.txt", ""]];
   it("SM-025 the findings are sorted, wherever they were found", () => {
     const { findings } = read(...BROKEN);
     expect(findings).toStrictEqual(sortFindings(findings));
-    const product = readProduct((FILES[PRODUCT_FILE] ?? "").replace("id: product-roots", "id: Product").replace("specs: docs/specs", "specs: /").replace("closing: 090_privileges.sql", "closing: /"));
+    const product = readProduct(textOf(PRODUCT_FILE).replace("id: product-roots", "id: Product").replace("specs: docs/specs", "specs: /").replace("closing: 090_privileges.sql", "closing: /"));
     expect(product.findings.map(({ at }) => at.pointer)).toStrictEqual(["id", "migrations.closing", "roots.specs"]);
   });
   it("SM-025 control: there are some of the product, of the domain and of files beside it", () => expect(new Set(found(...BROKEN))).toStrictEqual(new Set([`P7 ${PRODUCT_FILE} `, "P0 docs/specs/x.txt ", "P5 docs/specs/a.md doc_type", "P0 docs/specs/domain/z.txt "])));
 
   it("SM-027 every finding names its owner, the product or a file, and the word that it is about, and says what to do", () => {
-    const decl = productOf(FILES[PRODUCT_FILE] ?? "");
-    const tree = { ...treeOf({ "docs/specs/a.txt": "", "docs/specs/b.md": JOB, "docs/specs/c.md": FILES[LOAN] ?? "", "docs/specs/d.md": "----\ndoc_type: x\n", "docs/specs/domain/e.md": FILES[LOAN] ?? "", "docs/specs/f.md": "" }), unreadable: withUnreadable("docs/specs/g")({}).unreadable };
+    const decl = productOf(textOf(PRODUCT_FILE));
+    const tree = { ...treeOf({ "docs/specs/a.txt": "", "docs/specs/b.md": JOB, "docs/specs/c.md": textOf(LOAN), "docs/specs/d.md": "----\ndoc_type: x\n", "docs/specs/domain/e.md": textOf(LOAN), "docs/specs/f.md": "" }), unreadable: withUnreadable("docs/specs/g")({}).unreadable };
     const { findings } = readSpec({ ...decl, uses: ["jobs"], implemented: ["loan"] }, { ...tree, read: (path) => (path === "docs/specs/f.md" ? null : tree.read(path)) });
     const empty = readSpec({ ...decl, roots: { ...decl.roots, specs: null } }, treeOf({})).findings;
     const rows: readonly (readonly [string, string])[] = [
@@ -163,9 +176,9 @@ describe("what stands below the root of the specs", () => {
     expect(saysOf(readProduct(JOB).findings, ["`product_roots`"])).toStrictEqual([[`P0 file ${PRODUCT_FILE} doc_type`, true]]);
   });
   it("SM-027 control: a finding of the module `syntax` is passed on as it is", () => {
-    const text = (FILES[PRODUCT_FILE] ?? "").replace("scope: common\n", "");
+    const text = textOf(PRODUCT_FILE).replace("scope: common\n", "");
     expect(readProduct(text).findings).toStrictEqual(parseDoc("product_roots", text, PRODUCT_FILE).findings);
     expect(read(["docs/specs/fee.md", UNREADABLE]).findings.filter(({ check }) => check === "SYN1")).toStrictEqual(sniffKind(UNREADABLE, "docs/specs/fee.md").findings);
   });
-  it("SM-027 control: without the change there is no such finding", () => expect([found(), readProduct(FILES[PRODUCT_FILE] ?? "").findings]).toStrictEqual([[], []]));
+  it("SM-027 control: without the change there is no such finding", () => expect([found(), readProduct(textOf(PRODUCT_FILE)).findings]).toStrictEqual([[], []]));
 });

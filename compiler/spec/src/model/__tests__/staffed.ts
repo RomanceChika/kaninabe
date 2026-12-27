@@ -22,6 +22,7 @@ export const FILES: Readonly<Record<string, string>> = {
   [LOAN_STATES]: document("doc_type: state_spec", "scope: common", "id: loan-states", "state_machine: loan", "states:", "  - id: on_loan", "  - id: returned", "initial: on_loan", "final: [returned]", "events:", "  - id: return_item", "    from: [on_loan]", "    to: returned", "    by: [librarian]", "    guard: true"),
   [LOAN_ACCESS]: document("doc_type: access_spec", "scope: common", "id: loan-access", "entity: loan", "reads:", "  - by: librarian", "    scope: all", "    when: state == on_loan"),
 };
+export const textOf = (file: string): string => FILES[file] ?? "";
 
 /** One change of a file: a part that stands in it once, and what stands there instead. `null` as the file takes it away, and a text makes a new one. */
 export type Change = readonly [file: string, from: string, to: string] | readonly [file: string, whole: string | null];
@@ -53,7 +54,10 @@ export const read = (...changes: readonly Change[]): ReadResult => readFiles(cha
 
 /** What this version says of the library as it is: it reads no table and resolves no document of the domain yet. */
 export const ALWAYS: readonly string[] = [...Object.keys(FILES).filter((file) => file !== PRODUCT_FILE).toSorted().map((file) => `P5 ${file} doc_type`), TABLES_UNREAD];
-/** The findings of a changed library that the library as it is does not have. */
-export const found = (...changes: readonly Change[]): readonly string[] => read(...changes).findings.map(placeOf).filter((place) => !ALWAYS.includes(place));
+/** How the findings of a changed library differ from those of the library as it is: the new ones, and `no …` for each that is not there any more, so that neither can go unseen. */
+export function found(...changes: readonly Change[]): readonly string[] {
+  const places = read(...changes).findings.map(placeOf);
+  return [...places.filter((place) => !ALWAYS.includes(place)), ...ALWAYS.filter((place) => !places.includes(place)).map((place) => `no ${place}`)];
+}
 /** Findings of one file, as `check pointer`. */
 export const foundIn = (file: string, ...changes: readonly Change[]): readonly string[] => found(...changes).map((place) => place.replace(` ${file} `, " "));

@@ -4,6 +4,7 @@ import type { Finding } from "./finding.ts";
 import { globMatches } from "./glob.ts";
 import type { ScopeInput } from "./input.ts";
 import { securityFixFindings } from "./security-fix.ts";
+import { hasTreeForm } from "./tree-files.ts";
 
 /** The names of the files from which npm takes settings, a lockfile, an install step or the list of a package by itself, in lower case (ST-219). This repository keeps none of them. */
 export const NPM_FILES: readonly string[] = Object.freeze([".npmrc", "npmrc", "npm-shrinkwrap.json", "yarn.lock", "binding.gyp", ".npmignore"]);
@@ -27,11 +28,18 @@ const frozenFindings = (paths: readonly string[], architecture: Architecture): F
 
 /**
  * `gate freeze`: a PR may change only paths on the allowlist of `architecture.json`; a frozen path needs the one
- * exception kind, `frozen-security-fix`, with two reviewer lines and a test path (brief S0-2a, 4.2). A file of
- * `NPM_FILES` and a path with a `node_modules` folder are refused in every place and for every kind, before the kind is looked at (ST-219).
+ * exception kind, `frozen-security-fix`, with two reviewer lines and a test path (brief S0-2a, 4.2). Two rules hold in every
+ * place and for every kind, before the kind is looked at: a file of `NPM_FILES` and a path with a `node_modules` folder are refused
+ * (ST-219), and a path of the v3 tree has one of the forms of `tree-files.ts` (ST-221). A path is named by the first rule that refuses it.
  */
 export const freeze = (input: ScopeInput, architecture: Architecture): Finding[] => {
-  const npm = input.paths.filter(isNpmFile).map((p) => finding("npm-file", p, `${p} is a file that npm reads by itself; no PR may change one`));
-  const rest = input.kind === "frozen-security-fix" ? securityFixFindings(input) : frozenFindings(input.paths.filter((p) => !isNpmFile(p)), architecture);
-  return [...npm, ...rest];
+  const dirs = architecture.tree.modules.map((m) => m.dir);
+  const npm = input.paths.filter(isNpmFile);
+  const formless = input.paths.filter((p) => !isNpmFile(p) && !hasTreeForm(p, dirs));
+  const others = input.paths.filter((p) => !npm.includes(p) && !formless.includes(p));
+  return [
+    ...npm.map((p) => finding("npm-file", p, `${p} is a file that npm reads by itself; no PR may change one`)),
+    ...formless.map((p) => finding("tree-file", p, `${p} has none of the forms that a file of the v3 tree may have (tools/gate/src/tree-files.ts)`)),
+    ...(input.kind === "frozen-security-fix" ? securityFixFindings(input) : frozenFindings(others, architecture)),
+  ];
 };

@@ -23,7 +23,12 @@ describe("gate judge reads the carry gate of a carry PR (brief GT-1)", () => {
     const { out, all } = carry({ [ONE.from]: TEXT }, { [ONE.to]: TEXT });
     expect(out).toEqual([]);
     expect(gateLine(all)).toBe("gate carry: green");
-    expect(all.at(-1)).toBe("gate judge: green");
+  });
+
+  it("is red on a move of the list when the destination has none of the forms of the v3 tree, and on nothing else (ST-221)", () => {
+    const { code, all } = carry({ [ONE.from]: TEXT }, { [ONE.to]: TEXT });
+    expect(all.filter((l) => !l.endsWith(": green")).map((l) => l.replace(/: tools.*/, ""))).toEqual(["gate collect: wrote facts.json and scope.json", `tree-file ${ONE.to}`, "gate freeze: 1 finding(s)", "gate judge: red"]);
+    expect(code).toBe(1);
   });
 
   it("is red when one line of the destination is edited", () => {

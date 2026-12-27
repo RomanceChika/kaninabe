@@ -4,7 +4,7 @@
  * not a comment is the line below. The text of the command is then run in bash, with a program in the place of node, to show what the job does.
  */
 import { strict as assert } from 'node:assert';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -38,16 +38,19 @@ jobs:
         env:
           BASE_REF: \${{ github.base_ref }}
         shell: bash
-        run: node tools/mutation/src/cli.ts "origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"`;
+        run: node tools/mutation/src/cli.ts "refs/remotes/origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"`;
 
 /** The lines that are neither blank nor a comment. No command of the file is longer than its line, so a line that starts with `#` is a comment. */
 const codeOf = (text) => text.split('\n').filter((line) => !/^\s*(#|$)/.test(line)).join('\n');
 
-/** The last step in bash, as the runner starts it for `shell: bash`, with a node that prints its arguments and ends with `code`. */
-const runLastStep = (code, baseRef) => {
+const PRINT = `printf '%s\\n' "$@"`;
+
+/** The last step in bash, as the runner starts it for `shell: bash`, in a new directory that `prepare` fills, with a node that runs `body` and ends with `code`. */
+const runLastStep = (code, baseRef, body = PRINT, prepare = () => undefined) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'mutation-workflow-'));
   try {
-    writeFileSync(path.join(dir, 'node'), `#!/bin/sh\nprintf '%s\\n' "$@"\nexit ${code}\n`, { mode: 0o755 });
+    prepare(dir);
+    writeFileSync(path.join(dir, 'node'), `#!/bin/sh\n${body}\nexit ${code}\n`, { mode: 0o755 });
     const summary = path.join(dir, 'summary');
     const command = codeOf(readFileSync(FILE, 'utf8')).split('\n').at(-1).replace(/^ +run: /, '');
     const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', command], { cwd: dir, encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, BASE_REF: baseRef, GITHUB_STEP_SUMMARY: summary } });
@@ -65,18 +68,34 @@ describe('mutation.yml: the mutation run of a pull request', () => {
   });
 
   it('writes what the program prints to the log and to the summary, and is green when the program is', () => {
-    const lines = 'tools/mutation/src/cli.ts\norigin/dev\n';
+    const lines = 'tools/mutation/src/cli.ts\nrefs/remotes/origin/dev\n';
     assert.deepEqual(runLastStep(0, 'dev'), { status: 0, log: lines, summary: lines });
   });
 
   it('is red when the program is, and still writes the summary', () => {
     const { status, summary } = runLastStep(2, 'dev');
     assert.equal(status, 2);
-    assert.match(summary, /origin\/dev/);
+    assert.match(summary, /refs\/remotes\/origin\/dev/);
   });
 
   it('takes the name of the base branch as one word of data', () => {
-    assert.equal(runLastStep(0, 'a b$(echo c);d').log, 'tools/mutation/src/cli.ts\norigin/a b$(echo c);d\n');
+    assert.equal(runLastStep(0, 'a b$(echo c);d').log, 'tools/mutation/src/cli.ts\nrefs/remotes/origin/a b$(echo c);d\n');
+  });
+
+  it('names the commit of the base branch when a tag has the name origin/<branch>', () => {
+    let branch;
+    const { log } = runLastStep(0, 'dev', 'git rev-parse --verify --quiet "$2^{commit}"', (dir) => {
+      const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const commit = (message) => {
+        git('-c', 'user.name=x', '-c', 'user.email=x', 'commit', '-q', '--allow-empty', '-m', message);
+        return git('rev-parse', 'HEAD');
+      };
+      git('init', '-q');
+      branch = commit('the base branch');
+      git('update-ref', 'refs/remotes/origin/dev', branch);
+      git('update-ref', 'refs/tags/origin/dev', commit('the tag'));
+    });
+    assert.equal(log, `${branch}\n`);
   });
 
   it('gives the program its whole limit of time and five minutes for the steps before it, so that the job never ends a run without its list', () => {

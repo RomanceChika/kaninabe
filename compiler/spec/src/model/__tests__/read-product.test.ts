@@ -90,6 +90,13 @@ describe("product.md", () => {
     expect(paths.length).toBeGreaterThan(80);
     for (const path of paths) expect([path, answer(product("specs: docs/specs", `specs: ${JSON.stringify(path)}`)), answer(product("closing: 090_privileges.sql", `closing: ${JSON.stringify(path)}`))]).toStrictEqual([path, ["P4 roots.specs"], ["P4 migrations.closing"]]);
   });
+  it("SM-017 refuses a part that is empty, `.` or `..`, wherever it stands", () => {
+    const paths = ["", ".", ".."].flatMap((part) => [part, `${part}/a`, `a/${part}`, `a/${part}/b`, `${part}/${part}`, `a/b/${part}`]).filter((path) => path !== "");
+    for (const path of paths) expect([path, answer(product("specs: docs/specs", `specs: "${path}"`)), answer(product("closing: 090_privileges.sql", `closing: "${path}"`))]).toStrictEqual([path, ["P4 roots.specs"], ["P4 migrations.closing"]]);
+  });
+  it("SM-017 control: a part may begin and end with a dot, and hold several", () => {
+    for (const path of [".docs", "docs.", "a..b", "...", "a/.b/c."]) expect([path, answer(product("specs: docs/specs", `specs: "${path}"`)), answer(product("closing: 090_privileges.sql", `closing: "${path}"`))]).toStrictEqual([path, "ok", "ok"]);
+  });
   it("SM-017 refuses every group that is there again, at its own place", () => expect(answer(product("  - data_tables", "  - jobs\n  - queries\n  - queries\n  - jobs"))).toStrictEqual(["P6 uses[2]", "P6 uses[3]"]));
   it("SM-017 control: two files of one name in two directories are two", () => expect(answer(text([PRODUCT_FILE, "opening: 001_schemas.sql", "opening: first/001.sql"], [PRODUCT_FILE, "closing: 090_privileges.sql", "closing: last/001.sql"]))).toBe("ok"));
 
@@ -98,6 +105,11 @@ describe("product.md", () => {
   });
   it("SM-026 refuses every other character of ASCII in an id", () => {
     for (const one of charactersOutside(/[a-z0-9_-]/u)) expect([one, answer(product("id: product-roots", `id: ${JSON.stringify(`a${one}b`)}`))]).toStrictEqual([one, ["P4 id"]]);
+  });
+  it("SM-026 refuses a joint at an end, two joints in a row and a digit in front, whichever they are", () => {
+    const [joints, digits] = [["-", "_"], [..."0123456789"]];
+    const pairs = joints.flatMap((one) => joints.map((other) => `a${one}${other}b`));
+    for (const id of [...joints.flatMap((one) => [`${one}a`, `a${one}`, `a${one}b${one}`]), ...pairs, ...digits.flatMap((digit) => [`${digit}a`, `${digit}-a`])]) expect([id, answer(product("id: product-roots", `id: "${id}"`))]).toStrictEqual([id, ["P4 id"]]);
   });
   it("SM-026 control: takes an id of one letter, of parts and of a word of the expressions", () => {
     for (const id of ["library", "l", "my_library", "my-library-2", "constructor", "now"]) expect([id, answer(product("id: product-roots", `id: ${id}`))]).toStrictEqual([id, "ok"]);

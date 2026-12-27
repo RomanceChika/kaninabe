@@ -27,6 +27,9 @@ const said = (rows: readonly (readonly [string, string])[]): readonly (readonly 
 /** The tree with paths that the shell could not read. */
 const withUnreadable = (...paths: readonly string[]) => (files: Readonly<Record<string, string>>): FileTree => ({ ...treeOf(files), unreadable: paths.flatMap((text) => { const path = relPath(text); return path === null ? [] : [{ path, reason: "no permission" }]; }) });
 
+/** The findings about one file beside the domain, as `check pointer`. */
+const sightOf = (text: string): readonly string[] => readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), "docs/specs/a.md": text }).findings.filter(({ at }) => at.file === "docs/specs/a.md").map(({ check, at }) => `${check} ${at.pointer ?? "?"}`);
+
 describe("the groups", () => {
   it.each(GROUPS)("SM-018 `%s` in `uses` is not supported yet: it is blocked and the finding names it", (group) => {
     const { groups, findings } = read(uses(...new Set<KindGroup>([group, "data_tables"])));
@@ -70,11 +73,18 @@ describe("the groups", () => {
     const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: textOf(file) });
     expect([spec, groups.domain, findings.map(placeOf)]).toStrictEqual([null, { state: "blocked", reason: "invalid" }, [`P5 ${file} doc_type`, TABLES_UNREAD]]);
   });
+  it.each(Object.entries(SAID))("SM-020 a document of the kind `%s` that is alone makes the domain invalid in its directory, and beside it when it is of the domain", (kind, [inside, beside]) => {
+    const alone = (file: string) => { const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: document(`doc_type: ${kind}`) }); return [groups.domain, findings.map(placeOf)]; };
+    const [invalid, missing] = [{ state: "blocked", reason: "invalid" }, { state: "blocked", reason: "missing" }];
+    const isOfDomain = inside === "P5" && beside === "P0";
+    expect(alone("docs/specs/domain/one.md")).toStrictEqual([invalid, [`${inside} docs/specs/domain/one.md doc_type`, TABLES_UNREAD]]);
+    expect(alone("docs/specs/one.md")).toStrictEqual([isOfDomain ? invalid : missing, [`${beside} docs/specs/one.md doc_type`, ...(isOfDomain ? [] : [`P7 ${PRODUCT_FILE} `]), TABLES_UNREAD]]);
+  });
   it.each<readonly [string, string, string]>([["of the domain beside it", "docs/specs/moved.md", textOf(LOAN)], ["of the domain without a schema", "docs/specs/rules.md", document("doc_type: invariant_spec")], ["of another group in it", "docs/specs/domain/nightly.md", JOB], ["with another ending in it", "docs/specs/domain/loan.yaml", ""], ["of a kind that nobody knows in it", "docs/specs/domain/fee.md", document("doc_type: fee_spec")], ["that cannot be read as YAML in it", "docs/specs/domain/fee.md", UNREADABLE], ["of prose with a line of dashes in it", "docs/specs/domain/fee.md", "# Fees\n\n---\n"]])("SM-020 a file %s makes the domain invalid too, and no document is asked for", (_title, file, text) => {
     const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: text });
     expect([groups.domain, findings.map(({ at }) => at.file)]).toStrictEqual([{ state: "blocked", reason: "invalid" }, [file, PRODUCT_FILE]]);
   });
-  it.each<readonly [string, Record<string, string>]>([["no file at all", {}], ["prose alone", { "docs/specs/domain/README.md": PROSE }], ["a document of another group beside it", { "docs/specs/nightly.md": JOB }], ["files that are refused beside it", { "docs/specs/a.txt": "", "docs/specs/a.md": "Notes\n\n----\n", "docs/specs/b.md": document("doc_type: fee_spec"), "docs/specs/c.md": UNREADABLE }]])("SM-020 a domain with %s is missing, and the product is told so", (_title, files) => {
+  it.each<readonly [string, Record<string, string>]>([["no file at all", {}], ["prose alone", { "docs/specs/domain/README.md": PROSE }], ["an empty file", { "docs/specs/domain/a.md": "", "docs/specs/a.md": "" }], ["a document of another group beside it", { "docs/specs/nightly.md": JOB }], ["files that are refused beside it", { "docs/specs/a.txt": "", "docs/specs/a.md": "Notes\n\n----\n", "docs/specs/b.md": document("doc_type: fee_spec"), "docs/specs/c.md": UNREADABLE }]])("SM-020 a domain with %s is missing, and the product is told so", (_title, files) => {
     const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), ...files });
     expect([spec, groups.domain, findings.map(placeOf).filter((place) => place.includes(PRODUCT_FILE))]).toStrictEqual([null, { state: "blocked", reason: "missing" }, [`P7 ${PRODUCT_FILE} `, TABLES_UNREAD]]);
   });
@@ -146,6 +156,20 @@ describe("what stands below the root of the specs", () => {
     for (const sign of charactersOutside(/[A-Za-z0-9]/u)) expect([sign, ends(`${sign}doc_type${sign}: x`)]).toStrictEqual([sign, ["P0 "]]);
     for (const count of [3, 4, 5, 6, 40, 100]) expect([count, ends("-".repeat(count))]).toStrictEqual([count, ["P0 "]]);
   });
+  it("SM-023 takes every sign that Unicode has in one unit for a sign", () => {
+    const signs = Array.from({ length: 0x10000 }, (_, code) => String.fromCodePoint(code)).filter((one) => /[\p{P}\p{S}\p{M}\p{Cf}]/u.test(one));
+    expect(signs.length).toBeGreaterThan(4000);
+    const isSeen = (line: string): boolean => sightOf(`# Notes\n\n${line}\n`).length === 1;
+    expect(signs.filter((sign) => !isSeen(`${sign}doc_type${sign}: x`))).toStrictEqual([]);
+  });
+  it("SM-023 sees a kind and a line of dashes behind any number of blanks and signs, in every spelling and with every end of a line", () => {
+    for (const count of [0, 1, 2, 3, 4, 5, 7, 8, 40]) for (const blank of [" ", "\t"]) for (const line of ["---", "doc_type: x", "- > doc_type : x"]) expect([count, line, sightOf(`Text.\n${blank.repeat(count)}${line}\n`)]).toStrictEqual([count, line, ["P0 "]]);
+    for (const end of ["\n", "\r\n", "\r"]) for (const key of ["doc_type", "doctype", "doc-type", "doc type"]) for (const spelled of [key, key.toUpperCase(), key.replace("d", "D").replace("t", "T")]) expect([end, spelled, sightOf(`Text.${end}${spelled}: x${end}Text.${end}---${end}`)]).toStrictEqual([end, spelled, ["P0 ", "P0 "]]);
+  });
+  it("SM-023 control: a letter or a digit in front makes a sentence, and a block may close with blanks behind its dashes", () => {
+    for (const front of ["a", "Z", "1", "é", "の", "٣", "字 ", "1. "]) expect([front, sightOf(`${front}doc_type: x\n`)]).toStrictEqual([front, []]);
+    expect(found([LOAN, "---\n\n# Library", "--- \t \n\n# Library"])).toStrictEqual([]);
+  });
   it("SM-023 control: one dash or two, and dashes behind a separator that ends no line, are fine", () => expect(found([LOAN, `${textOf(LOAN)}-\n--\n-- end\na\u2028---\n`])).toStrictEqual([]));
   it("SM-023 names a block that stands behind prose, where it would be taken for prose itself", () => expect(foundIn("docs/specs/domain/fine.md", ["docs/specs/domain/fine.md", `# Fines\n\n${textOf(LOAN)}`])).toStrictEqual(["P0 ", "P0 "]));
   it("SM-023 begins to look right behind the block", () => expect(foundIn(LOAN, [LOAN, "---\n\n# Library", "---\ndoc_type: access_spec"])).toStrictEqual(["P0 "]));
@@ -157,6 +181,10 @@ describe("what stands below the root of the specs", () => {
   it.each(["docs/specs/domain", "docs/specs/domain/loan.md", "docs/specs", "docs"])("SM-024 a path of the domain that cannot be read (%s) is named, and a domain without a document is invalid then", (path) => {
     const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE) }, withUnreadable(path));
     expect([groups.domain, findings.map(placeOf)]).toStrictEqual([{ state: "blocked", reason: "invalid" }, [`P7 ${path} `, TABLES_UNREAD]]);
+  });
+  it("SM-024 the message has the reason that the shell gives, whatever it is", () => {
+    const unreadable = ["no permission", "is a link"].map((reason) => ({ ...treeOf(FILES), unreadable: withUnreadable("docs/specs/x")({}).unreadable.map((row) => ({ ...row, reason })) }));
+    expect(unreadable.map((tree) => readSpec(productOf(textOf(PRODUCT_FILE)), tree).findings.filter(({ check }) => check === "P7").map(({ message }) => message.replace(/.*: /u, "")))).toStrictEqual([["no permission"], ["is a link"]]);
   });
   it("SM-024 the documents that can be read are named beside the path that cannot", () => {
     const { findings } = readFiles(FILES, withUnreadable("docs/specs/domain/x"));

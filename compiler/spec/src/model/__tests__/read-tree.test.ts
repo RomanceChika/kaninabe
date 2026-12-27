@@ -157,10 +157,10 @@ describe("what stands below the root of the specs", () => {
     for (const count of [3, 4, 5, 6, 40, 100]) expect([count, ends("-".repeat(count))]).toStrictEqual([count, ["P0 "]]);
   });
   it("SM-023 takes everything for a sign that is neither a letter nor a number, and only that", () => {
-    // Without the two ends of a line and the halves of a pair, which are no characters.
-    const characters = Array.from({ length: 0x10000 }, (_, code) => String.fromCodePoint(code)).filter((one) => !/[\n\r\p{Cs}]/u.test(one));
+    // Every character of Unicode without the two ends of a line and the halves of a pair, and above U+FFFF only some of those that are private or not assigned: they are a million, and each is read alone.
+    const characters = Array.from({ length: 0x110000 }, (_, code) => String.fromCodePoint(code)).filter((one) => !/[\n\r\p{Cs}]/u.test(one) && (one.length === 1 || !/[\p{Cn}\p{Co}]/u.test(one) || (one.codePointAt(0) ?? 0) % 0x3ff === 0));
     const [others, signs] = [characters.filter((one) => /[\p{L}\p{N}]/u.test(one)), characters.filter((one) => !/[\p{L}\p{N}]/u.test(one))];
-    expect([others.length > 40_000, signs.length > 10_000]).toStrictEqual([true, true]);
+    expect([others.length > 100_000, signs.length > 15_000]).toStrictEqual([true, true]);
     expect(signs.filter((sign) => sightOf(`${sign}doc_type: x\n`).length !== 1 || sightOf(`doc_type${sign}: x\n`).length !== 1)).toStrictEqual([]);
     // Nothing is found, so all of them may stand in one file.
     expect(sightOf(others.flatMap((one) => [`${one}doc_type: x`, `doc_type${one}: x`]).join("\n"))).toStrictEqual([]);

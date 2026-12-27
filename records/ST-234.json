@@ -51,6 +51,15 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "brief": "97a7d99c1fe540b01b4970eddf774624c4f11f30cdf0070045fcd89c4b11ab4c"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "da808ecb6ff4d94416c8fa21262bb84be1f3fa04",
+      "config": [
+        "architecture.json"
+      ]
     }
   ]
 }

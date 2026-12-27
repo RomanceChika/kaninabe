@@ -244,33 +244,8 @@
     "stage": 1
    },
    {
-    "row": "C-02a",
-    "host": "C-06a",
-    "stage": 1
-   },
-   {
     "row": "ST-14",
     "host": "C-06a",
-    "stage": 1
-   },
-   {
-    "row": "C-03a",
-    "host": "C-08a",
-    "stage": 1
-   },
-   {
-    "row": "CQ-01",
-    "host": "C-28a",
-    "stage": 1
-   },
-   {
-    "row": "CL-01",
-    "host": "C-12a",
-    "stage": 1
-   },
-   {
-    "row": "C-04a",
-    "host": "C-11a",
     "stage": 1
    },
    {

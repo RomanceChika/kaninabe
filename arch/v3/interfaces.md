@@ -901,19 +901,21 @@ The V21 transition-system builder lives in `rules` (R9). With no solver the verd
 
 ## 9. `plan` — `compiler/plan` (prefix PK). The intermediate representation: shared types and constructors (the former `plan`), plus the plan types of sections 12–18
 
+Landed: `compiler/plan/src/index.ts`: `Ident`, `ident`, `SchemaSlot`, `PlatformRoleSlot`, `QName`, `PgElement`, `PgType`, `FunctionKey`, `functionKey`, `MadeFunction`, `madeFunction`, `expectedKeyOf`, `AggregateName`, `RoleId`, `RuleId`, `EventId`, `OperationId`, `QueryId`, `InvariantId`, `EffectId`, `JobId`, `ScreenId`, `SpecIds`, `idOf`, `NumberedRow`, `numberedRow`, `RowAlias`, `ReachStep`, `ParamName`, `paramName`, `TypedValue`, `typedValue`, `fixedNumber`, `Operand`, `Cond`, `CondOrConst`, `LoweringProblem`, `Lowered`, `fixedIdent`, `namer`, `primaryKeyOf`, `recordOf`, `condOf`
+
 `plan` re-exports from `contract` the names the compiler side names through it (so `pipeline`, which does not import `contract`, can name them). The three `export … from` lines that open the block below are those re-exports, and they are the only ones of `plan`; the declarations are in section 4.
 
 ```ts
 export type { RouteClass, RouteClasses, BrowserDefenseData } from '@kaninabe/contract/plan';
 export { DEFENSE_FLOOR } from '@kaninabe/contract/plan';
 export type { TestData } from '@kaninabe/contract/test-data';
-export type Ident = string & { __ident: never };                                   // a PostgreSQL identifier: non-empty, ≤ 63 UTF-8 bytes
+export type Ident = string & { __ident: never };                                   // a PostgreSQL identifier: a to z, 0 to 9 and _, no digit in front, ≤ 63 bytes, no name of a system column, not 63 times _
 export function ident(text: string, at: SourceLoc): Ident | LoweringProblem;       // the only constructor
 export type SchemaSlot = 'base' | 'exposed' | 'platform_auth';                     // the profile maps slots to names
 export type PlatformRoleSlot = 'anonymous' | 'authenticated' | 'privileged' | 'api_connector';
 export interface QName { schema: SchemaSlot; name: Ident }
-export type PgType = SqlScalarType
-  | { array: PgType } | { rowOf: QName } | { range: 'tstzrange' | 'daterange' };
+export type PgElement = SqlScalarType | { rowOf: QName } | { range: 'tstzrange' | 'daterange' };
+export type PgType = PgElement | { array: PgElement };                             // no array of an array: PostgreSQL has one type for every number of dimensions, so one function would have two keys
 export type FunctionKey = string & { __fn: never };                                // 'exposed.create_loan(uuid,jsonb)': QName + canonical argument types
 export function functionKey(name: QName, args: readonly PgType[]): FunctionKey;
 export interface MadeFunction { key: FunctionKey; name: QName; args: PgType[]; executors: PlatformRoleSlot[] }
@@ -926,18 +928,29 @@ export type RuleId = string & { __rule: never };         export type EventId = s
 export type OperationId = string & { __op: never };      export type QueryId = string & { __query: never };
 export type InvariantId = string & { __inv: never };     export type EffectId = string & { __effect: never };
 export type JobId = string & { __job: never };           export type ScreenId = string & { __screen: never };
-export function idOf<B extends string>(text: string): B;                           // identity cast; callable only inside `plan` and `lower` (lint `arch/no-brand-assertion` bans `as` to a brand everywhere)
+export interface SpecIds { aggregate: AggregateName; role: RoleId; rule: RuleId; event: EventId; operation: OperationId; query: QueryId;
+  invariant: InvariantId; effect: EffectId; job: JobId; screen: ScreenId }
+export function idOf<K extends keyof SpecIds>(_kind: K, text: string): SpecIds[K]; // identity cast to an id of the spec: the kind decides the type, so no caller can ask for a name or a checked value; callable only inside `plan` and `lower` (lint `arch/no-brand-assertion` bans `as` to a brand everywhere)
 
-export type RowAlias = 'target' | 'actor' | 'new' | 'old' | `guard${number}` | `lock${number}`;
+export type NumberedRow = Ident & { __row: never };                                // 'guard0', 'lock2'
+export function numberedRow(kind: 'guard' | 'lock', index: number): NumberedRow;   // the only constructor: throws for a number that is no count
+export type RowAlias = 'target' | 'actor' | 'new' | 'old' | NumberedRow;
 export interface ReachStep { table: QName; via: Ident }
-export type ParamName = string & { __param: never };                               // 'p_…'; fixed names come from contract PARAMS
+export type ParamName = Ident & { __param: never };                                // 'p_…'; fixed names come from contract PARAMS
+export function paramName(name: Ident): ParamName;                                 // the only constructor: throws for a name without the prefix, but for the `_` of `namer`
+/** A constant with its type in SQL. A number and a decimal are of the checked types of `expr` (section 6), so no unchecked number reaches SQL. */
+export type TypedValue =
+  | { type: 'boolean'; value: boolean } | { type: 'integer' | 'bigint'; value: WholeNumber } | { type: 'numeric'; value: DecimalText }
+  | { type: 'uuid' | 'text' | 'timestamp with time zone' | 'date' | 'jsonb'; value: string };
+export function typedValue(type: SqlScalarType, value: string | number | boolean): TypedValue | null;   // null: no value of the type, by the forms of `expr` (section 6) and, for jsonb, the one spelling that JavaScript writes. A number is never read out of a text, nor a text out of a number
+export function fixedNumber(value: number): WholeNumber;                           // for a number that the framework writes itself or that a reader has checked: throws for any other
 /** A value in SQL. There is no 'session' operand: an actor attribute in SQL is a column of the locked actor row (R36, F5). */
 export type Operand =
   | { k: 'column'; row: RowAlias; column: Ident }
   | { k: 'reach'; from: RowAlias; steps: ReachStep[]; column: Ident }              // scalar subquery along foreign keys
   | { k: 'param'; name: ParamName }
   | { k: 'change'; param: ParamName; key: Ident; type: PgType; onAbsent: Operand } // value of a change-set key
-  | { k: 'literal'; value: string | number | boolean | null; type: PgType }
+  | ({ k: 'literal' } & (TypedValue | { type: SqlScalarType; value: null }))
   | { k: 'actor_id' } | { k: 'now' };
 export interface Cond { ast: Node<string>;                                         // expr AST whose path positions are keys of `bind`
   bind: Readonly<Record<string, Operand>>; kinds: Readonly<Record<string, ValueKind>>; source: string } // source: the spec text, for comments and messages only
@@ -949,8 +962,8 @@ export interface LoweringProblem {                                              
   legacy?: string;                       // the legacy check id this problem replaces (R20)
 }
 export interface Lowered<P> { plan: P; problems: LoweringProblem[] }               // the result of every plan function (R12)
-export function fixedIdent(text: string): Ident;
-export function namer(problems: LoweringProblem[]): (text: string, at: SourceLoc) => Ident;
+export function fixedIdent(text: string): Ident;                                   // for a name that the framework writes itself: throws for any other
+export function namer(report: (problem: LoweringProblem) => void): (text: string, at: SourceLoc) => Ident;   // `ident` that reports a bad name once for each place and gives `_` for it
 export function primaryKeyOf({ name }: { name: QName }): string;
 export function recordOf<T>(entries: Iterable<[string, T]>): Readonly<Record<string, T>>;
 export function condOf<R>(expr: Expr<R>, operandOf: (path: TypedPath<R>) => Operand): Cond;
@@ -967,6 +980,8 @@ Findings of the constructors of this module: `PK1` a text cannot be a database n
 ---
 
 ## 10. Platform profile (`plan`), placement (`base`, unit `artifact`), and target descriptors (`pipeline`) (R90: the former module target-api is divided by what each type is)
+
+Landed: `compiler/plan/src/index.ts`: `SqlFragment`, `ActorIdSource`, `FunctionCreator`, `PlatformProfile`
 
 Where each type of this section lives (the text of the types is unchanged):
 
@@ -1058,6 +1073,8 @@ chosen: `evidence` layouts are fields of the targets (area B says "supplied by t
 
 ## 12. `lower/schema` — `compiler/lower/schema` (prefix PS). Layer: data. Its plan types live in `plan`
 
+Landed: `compiler/plan/src/index.ts`: `SchemaPlan`, `TablePlan`, `ColumnPlan`, `DefaultPlan`, `FormatId`, `ConstraintPlan`, `IndexReason`, `IndexPlan`, `ForeignKeyPlan`, `ExclusionPlan`, `SequencePlan`, `TriggerLock`, `TriggerPlan`, `RowSelector`, `ApiViewPlan`, `MigrationName`, `MigrationNameTable`
+
 ```ts
 // entry: .
 export function planSchema(spec: CompleteSpec, profile: PlatformProfile): Lowered<SchemaPlan>;
@@ -1076,17 +1093,17 @@ export interface TablePlan {
 }
 export interface ColumnPlan { name: Ident; field: string | null; type: PgType; nullable: boolean; default: DefaultPlan | null;
   suppliedBy: 'input' | 'db' | 'system' | 'copy' | 'derive'; personal: boolean | null; hiddenBy: RuleId[]; comment: string | null }
-export type DefaultPlan = { d: 'literal'; value: string | number | boolean } | { d: 'now' } | { d: 'gen_uuid' } | { d: 'initial_state'; value: string } | { d: 'nextval'; sequence: QName };
+export type DefaultPlan = ({ d: 'literal' } & TypedValue) | { d: 'now' } | { d: 'gen_uuid' } | { d: 'initial_state'; value: string } | { d: 'nextval'; sequence: QName };
 export type FormatId = 'url' | 'email' | 'slug';                                   // regex text lives once, in contract FORMATS
 export type ConstraintPlan = { name: Ident; invariant: InvariantId | null } & (     // one vocabulary: CHECK (emit/sql) and zod (emit/ts). TS may be stricter, never looser
-  | { c: 'max_length'; column: Ident; max: number } | { c: 'range'; column: Ident; min: number | null; max: number | null }
+  | { c: 'max_length'; column: Ident; max: WholeNumber } | { c: 'range'; column: Ident; min: WholeNumber | null; max: WholeNumber | null }
   | { c: 'enum'; column: Ident; values: string[] } | { c: 'calendar'; column: Ident; type: 'date' | 'timestamp with time zone' } | { c: 'finite'; column: Ident } | { c: 'pattern'; column: Ident; format: FormatId } | { c: 'row'; cond: Cond });
 export type IndexReason = 'declared' | 'uniqueness' | 'foreign_key' | 'query' | 'dedupe';
 export interface IndexPlan { name: Ident; columns: Ident[]; unique: boolean; where: Cond | null; reason: IndexReason[] }
 export interface ForeignKeyPlan { name: Ident; column: Ident; references: QName; onDelete: 'restrict' | 'cascade' | 'set_null' | 'set_default' | 'no_action';
   refuseErased: { erasedFlag: Ident; word: string; freezesPersonal: boolean } | null }
 export interface ExclusionPlan { name: Ident; keys: Ident[]; range: [Ident, Ident]; where: Cond | null; invariant: InvariantId | null }     // half-open, gist
-export interface SequencePlan { name: QName; ownedBy: { table: QName; column: Ident } | null; start: number | null }
+export interface SequencePlan { name: QName; ownedBy: { table: QName; column: Ident } | null; start: WholeNumber | null }
 export interface TriggerLock { table: QName; via: Ident; mode: 'share' | 'update' }
 export type TriggerPlan = { name: Ident; fn: MadeFunction; table: QName; timing: 'before' | 'after' | 'constraint_deferred';
     events: ('insert' | 'update' | 'delete' | 'truncate')[]; ofColumns: Ident[]; when: Cond | null; invariant: InvariantId | null;
@@ -1096,7 +1113,7 @@ export type TriggerPlan = { name: Ident; fn: MadeFunction; table: QName; timing:
   | { family: 'derive'; column: Ident; rule: 'tail_number' | 'offset' | 'append' }
   | { family: 'freeze'; columns: Ident[]; unless: Cond | null }
   | { family: 'refuse_truncate' }
-  | { family: 'ceiling'; scope: Ident[]; max: number | Operand; countWhere: Cond | null }
+  | { family: 'ceiling'; scope: Ident[]; max: WholeNumber | Operand; countWhere: Cond | null }
   | { family: 'ref'; end: 'owner' | 'counterpart'; cond: Cond; anchor: QName }
   | { family: 'cross'; other: QName; join: [Ident, Ident][]; cond: Cond });
 export type RowSelector = { by: 'id'; value: Operand } | { by: 'fk'; column: Ident; pointsAt: Operand } | { by: 'path'; steps: ReachStep[]; pointsAt: Operand };
@@ -1111,6 +1128,8 @@ Finding `PS1`: one name is given to two things of a schema (tables, views, seque
 
 
 ## 13. `lower/access` — `compiler/lower/access` (prefix PA). Layer: access. Security core. Its plan types live in `plan`
+
+Landed: `compiler/plan/src/index.ts`: `AccessPlan`, `RolePlan`, `RoleGround`, `ClaimGround`, `LoweredRule`, `TableAccess`, `ReadVisibility`, `PolicyPlan`, `HelperPlan`, `AccessGrants`, `FunctionGrant`, `OwnerAccess`, `GrantsPlan`, `CLOCK`, `REFUSE_OPERATION`, `REFUSE_READER`
 
 ```ts
 // entry: .
@@ -1189,6 +1208,8 @@ chosen: grants typed so that a surface role can only hold `select` and the privi
 
 ## 14. `lower/query` — `compiler/lower/query` (prefix PQ). Layer: data. Its plan types live in `plan`
 
+Landed: `compiler/plan/src/index.ts`: `QueryPlans`, `QueryPlan`
+
 ```ts
 // entry: .
 export function planQueries(spec: CompleteSpec, access: AccessPlan, schema: SchemaPlan): Lowered<QueryPlans>;
@@ -1203,13 +1224,15 @@ export interface QueryPlan { id: QueryId; fn: MadeFunction; aggregate: Aggregate
   columns: { path: string; column: Ident; field: string; nullable: boolean; kind: ValueKind; machine: string | null }[];
   includes: { name: string; steps: ReachStep[]; columns: Ident[] }[];
   orderBy: { column: Ident; direction: 'asc' | 'desc'; type: SqlScalarType }[];
-  paging: { kind: 'none'; boundedBy: string } | { kind: 'cursor'; limit: number }; origin: SourceLoc }
+  paging: { kind: 'none'; boundedBy: string } | { kind: 'cursor'; limit: WholeNumber }; origin: SourceLoc }
 ```
 `paging: cursor` reads 50 rows at a time. The number is fixed: the spec has no key for it, and `lower/query` writes it into `paging.limit`.
 
 Findings: `PQ1` a role in `for` may read no row of the table; `PQ2` a query returns every row and does not say why they are few; `PQ3` the function of a list is declared in the document of another table; `PQ4` a function that reads a list is declared with another shape than `list`.
 
 ## 15. `lower/catalog` — `compiler/lower/catalog` (prefix PC). Layer: ops. Its plan types live in `plan`
+
+Landed: `compiler/plan/src/index.ts`: `CatalogPlan`, `DocFacts`, `DocFact`, `InboundDecl`
 
 ```ts
 // entry: .
@@ -1235,6 +1258,8 @@ It does not own role tables, system entries, actor policy or the plan set (R13).
 
 ## 16. `lower/locks` — `compiler/lower/locks` (prefix PL). Join unit: access, data. Security core. Its plan types live in `plan`
 
+Landed: `compiler/plan/src/index.ts`: `WriteShape`, `LockReason`, `LockStatement`, `LockPlan`
+
 Pure algebra over a schema plan, an access plan and a write shape. It reads no Spec.
 
 ```ts
@@ -1256,6 +1281,8 @@ No `restrict`: a lock plan is a part of a `FunctionPlan`, not a slice.
 The actor row is locked first. A role that does not depend on the target (`global`, `authenticated_default`) is judged on that lock, and only a caller who holds it goes on to lock the target, so a caller without the role never waits for the target. An operation that also reads the actor's own row from the table it writes is `unsupported` (finding `PL2`): the decision judges the very row that its lock returned, two rows of one table come back together, and nothing tells them apart yet.
 
 ## 17. `lower/operation` — `compiler/lower/operation` (prefix PO). Join unit: domain, access, data, ops. Security core. Its plan types live in `plan`
+
+Landed: `compiler/plan/src/index.ts`: `OperationPlans`, `OperationPlan`, `InputPlan`, `AffordanceRule`, `EntryPlan`, `SystemOrigin`, `AuthzPlan`, `ResendPlan`, `FunctionPlan`, `ParamPlan`, `ParamRole`, `BodyPlan`, `Validation`, `PreWrite`, `WritePlan`, `WriteWhere`, `Premise`, `PostCheck`, `AuditPlan`, `CallPlan`, `ManualOperation`
 
 ```ts
 // entry: .

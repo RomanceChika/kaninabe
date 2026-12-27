@@ -68,7 +68,7 @@ entry point と source:
 
 - RT-042: 人の実行者は、session の id と認証の強さと、`policy.sessionFields` の欄だけを持つ。session の profile も、行のほかの欄も入らない。session も行も、`resolve()` のたびに 1 回読み、前の答えを使い回さない。
 - RT-043: session に人がいなければ anonymous で、行は読まない。人の行が無ければ、`claims` が `null` の人になる(anonymous にはしない)。
-- RT-044: session か DB の error はそのまま投げる。id が小文字の uuid でない時は、行を読む前に止まる。行を読む口が、行でも `null` でもないもの(`undefined`、`false`、文、list など)を返した時は、policy に欄が無くても止まる。policy の欄が行自身に無い時、欄の値が文、有限の数、真偽値、`null` のどれでもない時、認証の強さが 2 つの語のどちらでもない時も止まる。文面に値は出ない。
+- RT-044: session か DB の error はそのまま投げる。id が小文字の uuid でない時は、行を読む前に止まる。行を読む口が、行でも `null` でもないもの(`undefined`、`false`、文、list など)を返した時は、policy に欄が無くても止まる。policy の欄が行自身に無い時、欄の値が文、有限の数、真偽値、`null` のどれでもない時、人のいる session で、認証の強さが 2 つの語のどちらでもない時も止まる。文面に値は出ない。
 
 実行者:
 

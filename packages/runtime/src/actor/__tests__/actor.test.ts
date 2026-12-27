@@ -306,6 +306,12 @@ describe("rolesOf", () => {
     expect([held({}, twice("north", "south")), held({}, twice("south", "north")), held({}, twice("north", "north"))]).toStrictEqual([[], [], ["member"]]);
   });
 
+  it("RT-047 the role of everybody and the other roles are judged apart, and by the tables that are given", () => {
+    const person = forgeActor.human(ANN, claims({ status: "left", is_librarian: true }));
+    expect(rolesOf({ roles }, person).roles).toStrictEqual(["librarian"]);
+    expect(rolesOf({ roles: { ...roles, claims: [] } }, person).roles).toStrictEqual([]);
+  });
+
   it("RT-047 a role brings along every role it implies, also the role of everybody", () => {
     const all = ["chief", "clerk", "librarian", "member"];
     const table = { implications: { chief: all }, gates: Object.fromEntries(all.map((role) => [role, []])), authenticated: null, claims: [] };

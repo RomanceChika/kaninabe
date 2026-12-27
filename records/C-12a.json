@@ -261,6 +261,21 @@
     "test-gap": 1
    },
    "commit": "3dd06b43e0d6701d7f26b059a4de81641c390c91"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "6f9fd4fdfdf0bda0216e188c432377822869252e"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "6f9fd4fdfdf0bda0216e188c432377822869252e",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

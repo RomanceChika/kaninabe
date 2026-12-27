@@ -342,6 +342,13 @@ describe("what this version does not lock for", () => {
     expect(answerTo({ schema: schemaOf(tableOf(log), tableOf(MEMBERS)) })).toBe(refusedFor("a table that the spec does not make: loans"));
   });
 
+  it("PL-005 PL-006 a table whose name is the beginning of another is another table", () => {
+    const [loan, member] = [named("loan"), named("member")];
+    expect(answerTo({ schema: schemaOf(tableOf(loan), tableOf(MEMBERS)) })).toBe(refusedFor("a table that the spec does not make: loans"));
+    expect(answerTo({ access: { ...ROLES, tables: [rulesOf(loan)] } })).toBe(refusedFor("a table without rules of access: loans"));
+    for (const claim of [claimOf(member), claimOf(named("members_log"))]) expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("keeper", claim)) })).toBe(refusedFor("a role that is judged on a row of another table"));
+  });
+
   const [triggered, referring] = [{ triggers: [triggerOf(LOANS, "update")] }, { writtenRefs: [{ column: via, references: BOOKS, value: TARGET }] }] as const;
   const freezing: ForeignKeyPlan = { name: field("loans_member"), column: via, references: MEMBERS, onDelete: "restrict", refuseErased: { erasedFlag: field("is_erased"), word: "member_erased", freezesPersonal: true } };
   const withTable = (change: Partial<TablePlan>): Change => ({ schema: schemaOf(tableOf(LOANS, change), tableOf(MEMBERS)) });

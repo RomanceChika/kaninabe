@@ -192,6 +192,29 @@ describe("what this version does not lock for", () => {
     expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("other", { g: "binding", table: MEMBERS, column: via, hops: [] })) })).toBe(notOwn);
   });
 
+  const EXPOSED_MEMBERS = named("members", "exposed");
+  const tables = [MEMBERS, BOOKS, EXPOSED_MEMBERS];
+  const claims = tables.map((table) => claimOf(table));
+  /** Every ground of a role with the tables whose row it is judged on, and every set of up to two gates with theirs. */
+  const grounds: readonly (readonly [RolePlan["ground"], readonly QName[]])[] = [
+    [{ g: "session", kind: "system" }, []],
+    [{ g: "binding", table: MEMBERS, column: field("book_id"), hops: [] }, []],
+    ...claims.map((claim) => [claim, [claim.actorTable]] as const),
+    ...tables.flatMap((actorTable) => [null, ...claims].map((claim) => [{ g: "actor_row", actorTable, claim }, [actorTable, ...(claim === null ? [] : [claim.actorTable])]] as const)),
+  ];
+  const gateSets = [[], ...claims.map((claim) => [claim]), ...claims.flatMap((first) => claims.map((second) => [first, second]))];
+  it.each(grounds)("PL-004 PL-006 every table that a role is judged on counts, whatever the ground and the gates beside it: %j", (ground, ofGround) => {
+    for (const gates of gateSets) {
+      const judged = [...ofGround, ...gates.map((gate) => gate.actorTable)];
+      const names = [
+        ...(ofGround.length === 0 ? ["a role that is not judged on the actor's own row"] : []),
+        ...(judged.includes(MEMBERS) ? [] : ["an actor in a table that no role is judged on: members"]),
+        ...(judged.some((table) => table !== MEMBERS) ? ["a role that is judged on a row of another table"] : []),
+      ];
+      expect(answerTo({ access: accessOf(roleOf("keeper", ground, gates)) })).toBe(names.length === 0 ? "planned" : refusedFor(names.join(", nor for ")));
+    }
+  });
+
   const parent: Operand = { k: "reach", from: "target", steps: [{ table: BOOKS, via }], column: field("is_lent") };
   const own: Operand = { k: "column", row: "target", column: field("due_at") };
   const change = (onAbsent: Operand): Operand => ({ k: "change", param: LOAN_ID, key: via, type: "uuid", onAbsent });
@@ -413,7 +436,15 @@ describe("what this version does not lock for", () => {
       expect(others.length).toBeLessThan(shapes.length);
       expect(answerTo(made(table, [...others.map(([, other]) => other), part]))).toBe(namesOf(table, [...others.map((shape) => shape[0]), name]));
     }
+    const isOfActor = (name: string): boolean => name.startsWith("an actor");
+    for (const [first, one] of insteadOf(table)) for (const [second, other] of insteadOf(table)) {
+      if (first !== second && !(isOfActor(first) && isOfActor(second))) expect(answerTo(made(table, [one, other]))).toBe(namesOf(table, [first, second]));
+    }
     for (const [first, one] of shapes) for (const [second, other] of shapes) if (first !== second) expect(answerTo(made(table, [one, other]))).toBe(namesOf(table, [first, second]));
+  });
+  it.each(["framework", "hand_written"] as const)("PL-004 every name is said when one table of the origin %s has all that a table can have", (origin) => {
+    const answer = answerTo(withTable({ origin, ...triggered, appendOnly: true, foreignKeys: [freezing] }));
+    expect(answer).toBe(namesOf(LOANS, shapesOf(LOANS).map(([name]) => name).filter((name) => name.startsWith("a table"))));
   });
   it("PL-004 a shape that is there twice is named once, and the function is the one of the write", () => {
     const twice = { ...triggered, appendOnly: true, foreignKeys: [freezing, freezing] };

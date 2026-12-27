@@ -82,7 +82,7 @@ steps:
       - "仕様の意味が変わる書き直しが要る(先に仕様の PR にする。この PR はそれが merge されるまで止める)"
       - "仕様の木に触れていないのに、出力に意味の差分が出る"
   - id: minimal-fix
-    do: "新しい版に追従するために要る最小の実装の修正を入れる。基準(仕様・test・test が読むもの)と実装の両方に触れるときは、基準の commit を先に積み、PR の本文の ## Review に基準の commit の記録を書く。"
+    do: "新しい版に追従するために要る最小の実装の修正と、新しい版の検査が読む product の表の形の追従(意味を変えない範囲)を入れる。基準(仕様・test・test が読むもの)と実装の両方に触れるときは、基準の commit を先に積み、PR の本文の ## Review に基準の commit の記録を書く。"
     done_when:
       - command: "sh kaninabe/scripts/classify-paths.sh --list basis-paths.tsv --range $(git merge-base origin/dev HEAD) HEAD --quiet"
         expect: "最後の行の件数で basis と implementation がどちらも 1 以上なら、PR の本文の ## Review に基準の commit の記録(basis の行)がある。どちらかが 0 なら、記録は要らない"
@@ -98,7 +98,7 @@ steps:
       - command: "git status --porcelain"
         expect: "何も出ない(生成し直した結果が commit に入っている)"
   - id: keep-alone
-    do: "pin の PR に入れるのは、pin(submodule と .gitmodules)と、新しい版に追従するために要るものだけにする。入れてよいのは、意味を変えない仕様の書き直し、生成し直した生成物、追従に要る最小の実装の修正、setup の段が求める依存の差分(framework の依存・peer の変化に追従するための product の lockfile の更新と、README が求めるときの product の manifest への追記)である。それ以外の依存の更新・CI や検査の変更・ほかの目的の変更は混ぜない。"
+    do: "pin の PR に入れるのは、pin(submodule と .gitmodules)と、新しい版に追従するために要るものだけにする。入れてよいのは、意味を変えない仕様の書き直し、生成し直した生成物、追従に要る最小の実装の修正、新しい版の検査が読む product の表の形の追従(意味を変えない範囲)、setup の段が求める依存の差分(framework の依存・peer の変化に追従するための product の lockfile の更新と、README が求めるときの product の manifest への追記)である。それ以外の依存の更新・CI や検査の変更・ほかの目的の変更は混ぜない。"
     done_when:
       - command: "git diff --no-renames --name-only $(git merge-base origin/dev HEAD) HEAD"
         expect: "出た path が、pin の path と、この playbook の move・setup・rewrite-spec・minimal-fix・regenerate の段で変えたものだけである"

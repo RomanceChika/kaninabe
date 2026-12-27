@@ -224,6 +224,22 @@
         "docs/rules/process/common/playbooks/review.md",
         "docs/rules/process/common/standards/push-and-merge.md"
       ]
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "ec4aa25c954b8e7a269a1dc11d3b9d3d30a77508c43ae102ad945797c8aa1abd"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "failure-path": 1,
+        "brief-gap": 1
+      },
+      "commit": "fd2a86c6c79c6d894501d92b53212d04fcdf1378"
     }
   ]
 }

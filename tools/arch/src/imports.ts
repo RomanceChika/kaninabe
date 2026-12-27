@@ -5,13 +5,13 @@ export type ImportKind = "import" | "type-import" | "export-from" | "dynamic" | 
 export interface ImportRef {
   readonly kind: ImportKind;
   readonly specifier: string;
+  /** Set only when the name is no string literal: the specifier is then `""`, as it is for a literal without a character. */
+  readonly computed?: true;
 }
 
 /** `require`, `import x = require(...)` and `import(...)` have no specifier the check can name when the argument is not a string literal: the reference is read all the same. */
-const NO_SPECIFIER = "";
-
-const specifierOf = (argument: ts.Expression | undefined): string =>
-  argument !== undefined && ts.isStringLiteralLike(argument) ? argument.text : NO_SPECIFIER;
+const nameOf = (argument: ts.Expression | undefined): Omit<ImportRef, "kind"> =>
+  argument !== undefined && ts.isStringLiteralLike(argument) ? { specifier: argument.text } : { specifier: "", computed: true };
 
 const callKind = (call: ts.CallExpression): ImportKind | undefined => {
   if (call.expression.kind === ts.SyntaxKind.ImportKeyword) return "dynamic";
@@ -27,7 +27,7 @@ const declarationRef = (node: ts.Node): ImportRef | undefined => {
     return { kind: "export-from", specifier: node.moduleSpecifier.text };
   }
   if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
-    return { kind: "require", specifier: specifierOf(node.moduleReference.expression) };
+    return { kind: "require", ...nameOf(node.moduleReference.expression) };
   }
   return undefined;
 };
@@ -37,7 +37,7 @@ const callRef = (node: ts.Node): ImportRef | undefined => {
   if (!ts.isCallExpression(node)) return undefined;
   const kind = callKind(node);
   if (kind === undefined) return undefined;
-  return { kind, specifier: specifierOf(node.arguments[0]) };
+  return { kind, ...nameOf(node.arguments[0]) };
 };
 
 /** The reference that a type `import("...")` or a `declare module "..."` makes. The argument of the first is a string literal in every source that compiles. */
@@ -50,7 +50,7 @@ const refOf = (node: ts.Node): ImportRef | undefined => declarationRef(node) ?? 
 
 /** The references of the `/// <reference ... />` lines. A `path` is relative to the file even when it does not start with a dot. */
 const headRefs = (file: ts.SourceFile): ImportRef[] => [
-  ...file.referencedFiles.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: /^[./]/.test(fileName) ? fileName : `./${fileName}` })),
+  ...file.referencedFiles.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: /^[./\\]/.test(fileName) ? fileName : `./${fileName}` })),
   ...file.typeReferenceDirectives.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: fileName })),
 ];
 

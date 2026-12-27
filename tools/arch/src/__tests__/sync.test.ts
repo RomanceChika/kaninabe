@@ -87,8 +87,10 @@ describe("arch sync (brief S0-1a, 3 and 12)", () => {
     expect(tsconfig("conformance/tsconfig.json").exclude).toContain("reference");
   });
 
-  it("holds the compiler settings of brief 12.2 in tsconfig.base.json, with a baseUrl for the paths", () => {
-    expect(tsconfig("tsconfig.base.json").compilerOptions).toMatchObject({
+  it("holds the compiler settings of brief 12.2 in tsconfig.base.json, and no baseUrl: a name is looked up from the root by no setting", () => {
+    const options = tsconfig("tsconfig.base.json").compilerOptions;
+    expect(Object.keys(options ?? {})).not.toContain("baseUrl");
+    expect(options).toMatchObject({
       module: "NodeNext",
       moduleResolution: "NodeNext",
       target: "ES2023",
@@ -97,7 +99,6 @@ describe("arch sync (brief S0-1a, 3 and 12)", () => {
       noUncheckedIndexedAccess: true,
       verbatimModuleSyntax: true,
       allowImportingTsExtensions: true,
-      baseUrl: ".",
     });
   });
 
@@ -111,7 +112,7 @@ describe("arch sync (brief S0-1a, 3 and 12)", () => {
     expect(aliasesSchema.parse(JSON.parse(text("vitest.v3.aliases.json")))).toEqual(expected);
     const paths = tsconfig("tsconfig.base.json").compilerOptions?.paths ?? {};
     expect(Object.fromEntries(Object.entries(paths).map(([name, list]) => [name, list]))).toEqual(
-      Object.fromEntries(Object.entries(expected).map(([name, entry]) => [name, [entry]])),
+      Object.fromEntries(Object.entries(expected).map(([name, entry]) => [name, [`./${entry}`]])),
     );
   });
 });

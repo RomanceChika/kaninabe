@@ -76,6 +76,8 @@ export const plants: Readonly<Record<string, Plant>> = {
   "test-imports-test-file": quiet((s) => withFile(s, "compiler/lower/src/schema/__tests__/uses-helper.test.ts", 'import "./helper.ts";\nimport "../../__tests__/world.ts";\n')),
   "source-imports-computed-name": addFile("compiler/lower/src/schema/loads.ts", "export const load = async (name: string): Promise<unknown> => import(name);\n"),
   "source-imports-literal-name": quiet((s) => withFile(s, "compiler/lower/src/schema/loads.ts", 'export const load = async (): Promise<unknown> => import("./index.ts");\n')),
+  "source-imports-unlisted-name": unitFile("compiler/expr/src/uses-unlisted.ts", "unlisted"),
+  "source-imports-listed-package": quiet((s) => withFile(edit(s, "package.json", (t) => JSON.stringify({ ...parsePackage(t), dependencies: { listed: "1.0.0" } })), "compiler/expr/src/uses-listed.ts", 'import "listed";\n')),
   "require-call": addFile("compiler/expr/src/r.ts", 'const b = require("node:fs");\n'),
   "node-builtin-import": quiet((s) => withFile(s, "compiler/expr/src/fs.ts", 'import "node:fs";\n')),
   "solver-removed": { apply: (s) => withoutTree(s, "compiler/solver"), offender: "compiler/solver" },

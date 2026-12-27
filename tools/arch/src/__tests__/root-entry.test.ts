@@ -75,7 +75,7 @@ describe("arch sync and a module without a root entry", () => {
     expect(Object.keys(aliases)).not.toContain("@kaninabe/contract");
     expect(Object.keys(paths)).not.toContain("@kaninabe/contract");
     expect([aliases["@kaninabe/contract/plan"], aliases["@kaninabe/contract/test-data"]]).toEqual([PLAN, DATA]);
-    expect([paths["@kaninabe/contract/plan"], paths["@kaninabe/contract/test-data"]]).toEqual([[PLAN], [DATA]]);
+    expect([paths["@kaninabe/contract/plan"], paths["@kaninabe/contract/test-data"]]).toEqual([[`./${PLAN}`], [`./${DATA}`]]);
   });
 
   it("control: changes no other row, the root rows of the other modules among them", () => {
@@ -88,7 +88,7 @@ describe("arch sync and a module without a root entry", () => {
 });
 
 const judge = (a: Architecture, file: string, specifier: string): Finding[] =>
-  importFindings(file, `import "${specifier}";\n`, { architecture: a, table: pathTableOf(a), files: new Set(["packages/contract/src/index.ts", "packages/contract/src/plan/index.ts"]) });
+  importFindings(file, `import "${specifier}";\n`, { architecture: a, table: pathTableOf(a), files: new Set(["packages/contract/src/index.ts", "packages/contract/src/plan/index.ts"]), packages: new Set() });
 
 describe("an import of the root name of a module without a root entry", () => {
   it.each(["packages/runtime/src/a.ts", "packages/contract/src/plan/a.ts"])("is red in %s, and names the file and the specifier", (file) => {
@@ -119,7 +119,7 @@ const moduleAs = (module: string, root: "none" | "rootless"): Architecture =>
 describe("root: false on a module other than contract", () => {
   const INDEX = "packages/runtime/src/index.ts";
   const importOfRoot = (a: Architecture): Finding[] =>
-    importFindings("packages/hosts/next/src/a.ts", 'import "@kaninabe/runtime";\n', { architecture: a, table: pathTableOf(a), files: new Set([INDEX]) });
+    importFindings("packages/hosts/next/src/a.ts", 'import "@kaninabe/runtime";\n', { architecture: a, table: pathTableOf(a), files: new Set([INDEX]), packages: new Set() });
 
   it("writes no row for its root name", () => {
     const { aliases, paths } = namesOf(moduleAs("runtime", "rootless"));
@@ -129,7 +129,7 @@ describe("root: false on a module other than contract", () => {
 
   it("control: writes the row when the module has its root", () => {
     const { aliases, paths } = namesOf(moduleAs("runtime", "none"));
-    expect([aliases["@kaninabe/runtime"], paths["@kaninabe/runtime"]]).toEqual([INDEX, [INDEX]]);
+    expect([aliases["@kaninabe/runtime"], paths["@kaninabe/runtime"]]).toEqual([INDEX, [`./${INDEX}`]]);
   });
 
   it("is red on an import of its root name", () => {

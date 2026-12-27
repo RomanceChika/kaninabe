@@ -11,11 +11,11 @@ const reason = z.string().regex(/\p{L}/u);
  */
 const entryName = z.string().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\/[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/);
 
-/** The name of a module: one word of an entry name. With a `/` it could be the name of an entry of another module. */
-const moduleName = z.string().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/);
+/** The name of a module or of a unit: one word of an entry name. With a `/` it could be the name of an entry. */
+const word = z.string().regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/);
 
 const moduleRow = z.strictObject({
-  name: moduleName,
+  name: word,
   division: z.enum(["contract", "compiler", "runtime", "conformance"]),
   group: z.enum(["adapter", "host"]).optional(),
   side: z.enum(["driven", "driving"]).optional(),
@@ -23,7 +23,7 @@ const moduleRow = z.strictObject({
   dir: name,
   visibility: z.enum(["public", "library", "internal"]),
   imports: nameList,
-  units: nameList,
+  units: z.array(word),
   entries: z.array(entryName).optional(),
   /** `false`: the module has no root entry, so `@kaninabe/<name>` names nothing. */
   root: z.literal(false).optional(),

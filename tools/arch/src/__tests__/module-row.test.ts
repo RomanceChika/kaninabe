@@ -42,8 +42,8 @@ describe("the allowed imports of a shipped module, in module-tree-check.py", () 
 });
 
 describe("the allowed imports of a compiler module, in module-tree-check.py", () => {
-  it.each(namesIn("compiler"))("is red on every shipped module, in the row of %s", (module) => {
-    const shipped = namesIn("runtime");
+  it.each(namesIn("compiler"))("is red on every shipped module and on every module of conformance, in the row of %s", (module) => {
+    const shipped = namesIn("runtime", "conformance");
     expect(shipped).toContain("runtime");
     const said = violations(importing(module, ...shipped)).filter((v) => v.startsWith("compiler imports shipped "));
     expect(said).toEqual(shipped.map((other) => `compiler imports shipped ${module} ${other}`));
@@ -52,6 +52,20 @@ describe("the allowed imports of a compiler module, in module-tree-check.py", ()
   it("control: is green when a compiler module may import one more compiler module", () => {
     const run = python(importing("evidence", "expr"));
     expect([run.status, run.err]).toEqual([0, ""]);
+  });
+});
+
+describe("the modules that few may import, in module-tree-check.py", () => {
+  const importers = (imported: string, message: string): string[] =>
+    real.modules.map((m) => m.name).filter((name) => name !== imported && violations(importing(name, imported)).includes(message.replace("%s", name)));
+
+  it("is red on an import of conformance in the row of every other module", () => {
+    expect(importers("conformance", "conformance imported by %s")).toEqual(real.modules.map((m) => m.name).filter((name) => name !== "conformance"));
+  });
+
+  it("is red on an import of reference in the row of every other module but conformance", () => {
+    expect(importers("reference", "reference imported by %s")).toEqual(real.modules.map((m) => m.name).filter((name) => name !== "reference" && name !== "conformance"));
+    expect(rowOf("conformance")["imports"]).toContain("reference");
   });
 });
 
@@ -168,6 +182,45 @@ describe("the name of a module, in both readers", () => {
   });
 });
 
+describe("the name of a unit, in both readers", () => {
+  const withUnit = (unit: string): unknown => {
+    const tree = treeRow("lint-config", (m) => ({ ...m, units: [unit] }));
+    return { ...tree, unitImports: { ...tree.unitImports, "lint-config": { [unit]: [] } } };
+  };
+
+  it.each(["a/b", "..", "../sample", "Sample", "sample ", "-sample", "sample-", "sample\n", "", "a.b"])("is red on %j", (unit) => {
+    expect(violations(withUnit(unit)).map((v) => v.trimEnd())).toEqual([`form of unit name lint-config ${unit}`.trimEnd()]);
+    expect(treeSchema.safeParse(withUnit(unit)).error?.issues.map((i) => i.path.slice(-2)) ?? []).toContainEqual(["units", 0]);
+  });
+
+  it.each(["s", "sample", "sample-2"])("control: is green on %j", (unit) => {
+    const run = python(withUnit(unit));
+    expect([run.status, run.err]).toEqual([0, ""]);
+    expect(treeSchema.safeParse(withUnit(unit)).success).toBe(true);
+  });
+});
+
+describe("the group of a module in the directory of a group, in module-tree-check.py", () => {
+  const inside = (dir: string, more: Row = {}): NamedRow => ({ ...rowOf("lint-config"), name: "sample", dir, imports: [], pattern: "Port and adapter.", ...more });
+
+  it.each(["packages/adapters", "packages/adapters/sample", "packages/adapters/sample/deep", "packages/hosts", "packages/hosts/sample"])("is red on a row without a group in %s, and that is the only violation", (dir) => {
+    expect(violations(withRows(inside(dir)))).toEqual(["group row sample"]);
+  });
+
+  it("is red on a row of the other group", () => {
+    expect(violations(withRows(inside("packages/adapters/sample", { name: "host-sample", group: "host", side: "driving" })))).toEqual(["group row host-sample", "group row host-sample"]);
+  });
+
+  it.each([
+    ["packages/adapters/sample", { name: "adapter-sample", group: "adapter", side: "driven" }],
+    ["packages/hosts/sample", { name: "host-sample", group: "host", side: "driving" }],
+    ["packages/adapters-sample", {}],
+  ])("control: is green on %s with the row of that place", (dir, more) => {
+    const run = python(withRows(inside(dir, more)));
+    expect([run.status, run.err]).toEqual([0, ""]);
+  });
+});
+
 describe("a name with no row and a value outside the table", () => {
   it.each(["plan ", "Plan", "nope"])("is red in module-tree-check.py on the import of %j", (name) => {
     expect(violations(importing("lint-config", name))).toEqual([`unknown import lint-config ${name}`]);
@@ -176,6 +229,11 @@ describe("a name with no row and a value outside the table", () => {
   it("is red in module-tree-check.py on another value of division", () => {
     const tree = treeRow("lint-config", (m) => ({ ...m, division: "Runtime" }));
     expect(violations(tree)).toContain("division of another directory lint-config Runtime packages/lint-config");
+  });
+
+  it.each(["Runtime", "", null])("is red in module-tree-check.py on the division %j with an empty directory", (division) => {
+    const tree = treeRow("lint-config", (m) => ({ ...m, division, dir: "" }));
+    expect(violations(tree).map((v) => v.split(" lint-config")[0])).toContain("division of another directory");
   });
 
   it.each(["division", "tier"])("is red in the schema on another value of %s", (key) => {

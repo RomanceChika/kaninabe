@@ -36,7 +36,7 @@ decisions: [ADR-0026]
 - `<dir>/tsconfig.json` と、module を置く木の根ごとの `package.json` は `arch sync` の出力に合わせる。根の型の設定・test の別名の表・`architecture.json` も同じである。 [出典: DECIDED (v3 design, R119)、`tools/arch/src/sync.ts`] [検査: generated-drift]
 - test は `__tests__/<名>.test.ts` に、そこで読む fixture も同じ `__tests__/` の下に置く。どの入口を確かめるかは [test の書き方](./test-structure.md) で決める。 [出典: ARCH-0002、`basis-paths.tsv`、`vitest.v3.config.mts`] [未検査: known-gaps]
 - `__tests__/` の外の file は、`__tests__/` の下の file を、型だけの import も含めて import しない。`__tests__/` の外の file が import する名前は、文字列リテラルで、相対 path、package の名前、`node:<名前>` のどれかで書く。使う字は、英数字と `_`、`.`、`-`、`/`、scope の付く package の名前の先頭の `@` と、`node:` の `:` だけである。 [出典: NEW DECISION(module に入る code と、それを確かめる file を分け、何を import するかを検査が文字のまま読めるようにするため)、`tools/arch/src/edges.ts`] [検査: test-file-import] [検査: import-name-form]
-- module の file が import する、書いてある名前は、test の file でも、相対 path、`@kaninabe/<module>` で始まる別名、Node の module(`node:<名前>`)、根の `package.json` に版で載せた package のどれかである。package の名前のあとに `.` と `..` の部分を書かない。木の根からの path では import しない。 [出典: NEW DECISION(module の境目を、名前の書き方に依らず表で判定するため)、`tools/arch/src/edges.ts`] [検査: import-name-unknown]
+- module の file が import する、書いてある名前は、test の file でも、相対 path、`@kaninabe/<module>` で始まる別名、Node の module(`node:<名前>`)、根の `package.json` に版で載せた package のどれかである。package の名前のあとに `.` と `..` の部分を書かない。木の根からの path では import しない。検査が見るのは書いてある名前だけで、package の名前で何が install されるかは見ない。 [出典: NEW DECISION(module の境目を、書いてある名前から表で判定するため)、`tools/arch/src/edges.ts`] [検査: import-name-unknown]
 - 決まりの文書と、判定の値を持つ表の置き場は [ARCH-0002](../../../architecture/system/common/ARCH-0002-sources-of-the-framework.md) の「構成」で引く。 [出典: ARCH-0002] [未検査: known-gaps]
 
 ### program を足す場合

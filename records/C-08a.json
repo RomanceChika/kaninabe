@@ -1,0 +1,34 @@
+{
+ "record": 1,
+ "id": "C-08a",
+ "kind": "module",
+ "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+ "unit": "C-08a",
+ "place": "lower/access",
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 3
+   },
+   "brief": "93c91ef949fe987947428ace972765ed419f6b26db2cc80df4fa494c63d3b448"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 4
+   },
+   "brief": "ecabd163c7f613a2e3394d5bec6d6539802251c2a82f9096f32d754a19d8239c"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "8c5871fc38575ab75d757dc199e5dbc21430c05f190eed00e54589300b8432b4"
+  }
+ ]
+}

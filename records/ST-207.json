@@ -109,6 +109,24 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "660e7d1ff17f4269afb5878bbaec76a54904f68c"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "fbe7e952be2041460408c8857e44d318b0bbac08cf563ae3d89f9d0042c1d915"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "clear",
+   "brief": "fbe7e952be2041460408c8857e44d318b0bbac08cf563ae3d89f9d0042c1d915"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "b939721e038ac816c5a43436b25e02ce25282918"
   }
  ]
 }

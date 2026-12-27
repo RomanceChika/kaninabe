@@ -101,10 +101,10 @@ export const FORMS: Readonly<Record<string, { readonly good: readonly GuardValue
   boolean: { good: [true, false, null], bad: ["true", "yes", 1, 0] },
   integer: { good: [0, -2147483648, 2147483647, null], bad: [1.5, "1", 2147483648, -2147483649, Number.NaN, Number.POSITIVE_INFINITY, true] },
   bigint: { good: [0, 9007199254740991, null], bad: [9007199254740992, 1.5, "1", Number.NaN] },
-  numeric: { good: [1.5, "12345678901234567890.12", "-0.1", null], bad: ["NaN", "Infinity", "1e3", "", " 1", ".5", "1.", Number.NaN, Number.POSITIVE_INFINITY, true] },
-  date: { good: ["2028-02-29", null], bad: ["2027-02-29", "2027-1-1", "0000-01-01", "2027-01-01T00:00:00Z", "", 5] },
+  numeric: { good: [1.5, "12", "12345678901234567890.12", "-0.1", null], bad: ["NaN", "Infinity", "1e3", "", " 1", ".5", "1.", Number.NaN, Number.POSITIVE_INFINITY, true, ["12"]] },
+  date: { good: ["2028-02-29", null], bad: ["2027-02-29", "2027-1-1", "0000-01-01", "2027-01-01T00:00:00Z", "", 5, ["2027-01-01"]] },
   "timestamp with time zone": {
     good: ["2027-01-10T00:00:00Z", "2027-01-10T00:00:00.123456+00:00", null],
-    bad: ["2027-01-10T09:00:00+09:00", "2027-01-10T00:00:00-00:00", "2027-01-10T00:00:00", "2027-01-10 00:00:00+00", "2027-02-30T00:00:00Z", "infinity", "soon", "2027-01-10T00:00:00Z\n", 5],
+    bad: ["2027-01-10T09:00:00+09:00", "2027-01-10T00:00:00-00:00", "2027-01-10T00:00:00", "2027-01-10 00:00:00+00", "2027-02-30T00:00:00Z", "infinity", "soon", "2027-01-10T00:00:00Z\n", 5, ["2027-01-10T00:00:00Z"]],
   },
 };

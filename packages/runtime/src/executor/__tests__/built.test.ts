@@ -270,6 +270,12 @@ describe("a plan that is not built", () => {
     expect(moved.length).toBeGreaterThan(APART.length);
     for (const set of moved) for (const enter of entrances(set)) expect(enter).toThrow(JUDGE);
   });
+  it("RT-082 a condition that lost the column it compares with is not judged by another column in its place", () => {
+    for (const path of ["loan.borrower_id", "loan.due_at"]) {
+      const when: GuardData = untyped({ kind: "compare", path, op: "==", rhs: { kind: "path" }, ...(path === "loan.due_at" ? { as: "datetime" } : {}) });
+      for (const set of [guarded(when), stepWith({ visibleTo: [...step.visibleTo, { by: ["chief"], when }] })]) for (const enter of entrances(set)) expect(enter, path).toThrow(NAME);
+    }
+  });
   it("RT-082 every form in the list of what is not built has a plan above, and the other way round", () => {
     expect([...new Set(PLANS.map(([what]) => what))].sort()).toStrictEqual([...NOT_BUILT].sort());
   });
@@ -305,6 +311,14 @@ describe("a plan that is not built", () => {
     for (const enter of entrances(stepWith({ rules: { ...rules, machine: { ...rules.machine, transitions: [...transitions, other] } } }))) expect(enter, "what another event says does not matter").not.toThrow();
     for (const enter of entrances(ofActors({ kind: "actor" }))) expect(enter).not.toThrow();
     for (const claimFacts of [[], [{ role: "chief", field: "rank", values: ["chief", "head"] }], [{ role: "member", field: "status", values: ["active"] }]]) for (const enter of entrances(stepWith({ claimFacts }))) expect(enter).not.toThrow();
+  });
+  it("RT-082 a role of everybody who signed in is no ground for a claim when the set has none, or asks nothing for it", () => {
+    for (const authenticated of [null, { role: "member", condition: null }]) {
+      const roles = { ...setWith().roles, authenticated };
+      for (const enter of entrances(setWith({}, { roles }))) expect(enter).not.toThrow();
+      const asking = setWith({ steps: [{ ...step, claimFacts: [{ role: "member", field: "status", values: ["active"] }] }] }, { roles });
+      for (const enter of entrances(asking)) expect(enter).toThrow(ROLE);
+    }
   });
 
   it("RT-083 stops for an operation that the set does not have, or has under the name of another", () => {

@@ -4,5 +4,36 @@
  "kind": "stopper",
  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
  "unit": "ST-216",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "0cb7b79bd5558fede80c60a830e13228e0f6b339791d5b007dd9e8850fce5c2c"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "491ad5c2e42338b678dd91e41d661b3d71ea0c859b50d48458963f3425161e00"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "b06bf4d785e67c32f8b73f68928cf82c9a4c2b50e8c3d7b30a8e5b70e0d27831"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "7c61900b051bbc94450c127e338cbed3a5c3518c"
+  }
+ ]
 }

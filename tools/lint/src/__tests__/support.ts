@@ -2,7 +2,7 @@ import tseslint from "typescript-eslint";
 import { Linter } from "eslint";
 import plugin from "../index.ts";
 
-export type RuleName = "file-name" | "file-class" | "no-history-comment" | "doc-path-exists" | "value-in-sql" | "sql-outside" | "made-sql" | "dynamic-sql";
+export type RuleName = "file-name" | "file-class" | "no-history-comment" | "doc-path-exists" | "value-in-sql" | "sql-outside" | "made-sql" | "dynamic-sql" | "import-only";
 
 /** The messages that one rule of the plugin gives for one source text that is read under `file`. */
 export const lint = (rule: RuleName, code: string, file = "src/example.ts", options: readonly unknown[] = []): string[] => {

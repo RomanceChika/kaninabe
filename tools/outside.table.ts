@@ -280,7 +280,7 @@ export const outside = [
   { name: "typecheck:spec-tools", summary: "Type-checks the legacy tools.", args: [{ name: "options", summary: "options handed on to tsc", optional: true, repeat: true }], when: ["ci", "hand"] },
   { name: "v3:arch", summary: "Runs `arch check` through quiet.", args: [], when: ["commit", "ci", "hand"] },
   { name: "v3:db", summary: "Runs all the tests of the v3 tree that need a PostgreSQL server (`*.db.test.ts`) through quiet, which hands no extra argument on, on the server that `V3_DB_URL` and `V3_DB_MAJOR` name.", args: [], when: ["ci", "hand"] },
-  { name: "v3:lint", summary: "Runs the failing lint of the v3 tree (the rows of `tools/lint-limits.table.ts` whose effect is `fail`, the cleanliness rules of `tools/lint` among them, and its SQL rules) through quiet, which hands no extra argument on.", args: [], when: ["ci", "hand"] },
+  { name: "v3:lint", summary: "Runs the failing lint of the v3 tree (the rows of `tools/lint-limits.table.ts` whose effect is `fail`, the cleanliness rules of `tools/lint` among them, and its rules on the code of the modules) through quiet, which hands no extra argument on.", args: [], when: ["ci", "hand"] },
   { name: "v3:test", summary: "Runs all the tests of the v3 tree, but those that need a PostgreSQL server, with coverage through quiet, which hands no extra argument on.", args: [], when: ["ci", "hand"] },
   { name: "v3:typecheck", summary: "Type-checks the v3 tree through quiet.", args: [{ name: "options", summary: "options and arguments handed on to tsc through quiet", optional: true, repeat: true }], when: ["commit", "ci", "hand"] },
   {

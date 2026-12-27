@@ -16,7 +16,10 @@ const newTree = (): SampleTree => {
 };
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const { root } of trees.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const tree of trees.splice(0)) {
+    for (const pid of processesIn(tree)) process.kill(Number(pid), "SIGKILL"); // only a red test leaves one
+    rmSync(tree.root, { recursive: true, force: true });
+  }
 });
 
 const start = async (tree: SampleTree, base: string, seconds?: number) => {

@@ -74,7 +74,7 @@ if [ "$rc" -ne 0 ]; then echo "scan: git rev-list failed (exit $rc)"; echo "scan
 scan_stop() { echo "scan: $1"; echo "scan-public: ERROR"; exit 2; }
 wc_lines "$commits" || scan_io_failed
 commits_n=$wc_v
-[ "$commits_n" != 0 ] || scan_finish scan-public 0
+[ "$commits_n" != 0 ] || { scan_finish scan-public 0; exit 0; }
 
 # ---- the files ----
 L=$ng_work/layers

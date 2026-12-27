@@ -106,6 +106,10 @@ wc_num() {
   while :; do case $wc_v in ' '*) wc_v=${wc_v# } ;; *) break ;; esac; done
   case $wc_v in '' | *[!0-9]*) return 1 ;; esac
 }
+# nl_lines <file>: git's NUL-ended output as lines in <file>.l (a line break inside a name becomes \001, a control character that the readers
+# look for), with their number in $wc_v. Not every awk can split at a NUL.
+# A reader that makes a list from it compares the lines it saw with this count, so an awk that reads less is a failed step. Returns 1 when a step fails.
+nl_lines() { tr '\n\000' '\001\n' < "$1" > "$1.l" 2>/dev/null && wc_num -l "$1.l"; }
 # wc_lines <file>: sets $wc_v to the number of lines of a LIST, counting an unterminated last line too (`wc -l` counts line breaks, and
 # `read` drops an unterminated last line, so counting with wc would make a loop and its expected count agree on a skipped entry).
 # A list loop compares the lines it processed with this count: a list whose last line has no line break is a difference (exit 2).
@@ -242,16 +246,16 @@ neutral_layers() {
   wc_lines "$2.pairs" || return 1
   if [ "$wc_v" != 0 ]; then
     neutral_git diff-tree --stdin --always -r -z --raw --no-renames --no-abbrev --no-ext-diff < "$2.pairs" > "$2.raw" 2>/dev/null || return 1
-    nl_rc=0
-    LC_ALL=C awk -v RS='\0' -v want="$wc_v" '
+    nl_want=$wc_v; nl_lines "$2.raw" || return 1; nl_rc=0
+    LC_ALL=C awk -v want="$nl_want" -v lines="$wc_v" '
       meta != "" { if ($0 ~ /[\001-\037\177]/) { bad = 3; exit 3 }
         if (split(meta, a, " ") != 5) { bad = 4; exit 4 }
         if (substr(a[2], 1, 3) == "100") print c "\t" a[2] " " a[4] "\t" $0
         meta = ""; next }
       substr($0, 1, 1) == ":" { if (c == "") { bad = 4; exit 4 } meta = $0; next }
       { if (length($0) != 40 || $0 !~ /^[0-9a-f]+$/) { bad = 4; exit 4 } c = $0; seen++ }
-      END { if (!bad && (meta != "" || seen != want)) exit 4 }
-    ' "$2.raw" >> "$2.intro" || nl_rc=$?
+      END { if (!bad && (meta != "" || seen != want || NR != lines)) exit 4 }
+    ' "$2.raw.l" >> "$2.intro" || nl_rc=$?
     case $nl_rc in 0) ;; 3) return 3 ;; *) return 1 ;; esac
   fi
   wc_lines "$2.full" || return 1; nl_expect=$wc_v; nl_seen=0
@@ -263,13 +267,14 @@ neutral_layers() {
       nl_tree=$(neutral_git rev-parse --verify -q "$nl_c^{tree}" 2>/dev/null) || return 1
       [ "$nl_tree" = "$ng_empty" ] || return 1
     fi
-    nl_rc=0
-    LC_ALL=C awk -v RS='\0' -v c="$nl_c" '
+    nl_lines "$2.raw" || return 1; nl_rc=0
+    LC_ALL=C awk -v c="$nl_c" -v lines="$wc_v" '
       { i = index($0, "\t"); p = substr($0, i + 1)
-        if (!i || split(substr($0, 1, i - 1), a, " ") != 3) { exit 4 }
-        if (p ~ /[\001-\037\177]/) exit 3
+        if (!i || split(substr($0, 1, i - 1), a, " ") != 3) { bad = 4; exit 4 }
+        if (p ~ /[\001-\037\177]/) { bad = 3; exit 3 }
         if (substr(a[1], 1, 3) == "100") print c "\t" a[1] " " a[3] "\t" p }
-    ' "$2.raw" >> "$2.intro" || nl_rc=$?
+      END { if (!bad && NR != lines) exit 4 }
+    ' "$2.raw.l" >> "$2.intro" || nl_rc=$?
     case $nl_rc in 0) ;; 3) return 3 ;; *) return 1 ;; esac
   done < "$2.full"
   [ "$nl_seen" = "$nl_expect" ] || return 1
@@ -280,7 +285,7 @@ neutral_layers() {
       if (key in have) next
       have[key] = 1; e[++n] = key; path[n] = $3; ver[n] = ++count[$3]
       p = $3
-      while (match(p, /\/[^\/]*$/)) { p = substr(p, 1, RSTART - 1); if (p in dir) break; dir[p] = 1 } }
+      while (match(p, "/[^/]*$")) { p = substr(p, 1, RSTART - 1); if (p in dir) break; dir[p] = 1 } }
     END { for (i = 1; i <= n; i++) {
         d = 0; if (path[i] in dir) d = split(path[i], a, "/")
         l = d "." ver[i]; if (!(l in num)) num[l] = ++layers
@@ -308,12 +313,13 @@ neutral_layers() {
   # read back: every distinct file is in the trees that were written
   LC_ALL=C awk -v e="$ng_empty" '{ print e " " $0 }' "$2.trees" > "$2.pairs" || return 1
   neutral_git diff-tree --stdin -r -z --raw --no-renames --no-abbrev --no-ext-diff < "$2.pairs" > "$2.raw" 2>/dev/null || return 1
-  LC_ALL=C awk -v RS='\0' -v want="$nl_files" '
+  nl_lines "$2.raw" || return 1
+  LC_ALL=C awk -v want="$nl_files" '
     name { name = 0; next }
-    { sub(/^[^\n]*\n/, "") }   # (the line `empty-tree layer` that comes before the first file of a layer)
+    { sub(/^[^\001]*\001/, "") }   # (the line `empty-tree layer` that comes before the first file of a layer)
     substr($0, 1, 1) == ":" { n++; name = 1 }
     END { if (n != want) exit 1 }
-  ' "$2.raw" || return 1
+  ' "$2.raw.l" || return 1
 }
 
 # ---- the exclusion list (scripts/scan-exclusions.tsv) and the checks that read it ----
@@ -416,8 +422,8 @@ keys_count() {
 # be read, 3 for a file name that cannot be named.
 unr_commit_cands() {
   neutral_git diff-tree -c --root -r --no-renames -z --no-commit-id --no-ext-diff "$1" > "$2.raw" 2>/dev/null || return 2
-  uc_rc=0
-  LC_ALL=C awk -v RS='\0' -v c="$1" -v nf="$2.names" '
+  nl_lines "$2.raw" || return 2; uc_rc=0
+  LC_ALL=C awk -v c="$1" -v nf="$2.names" -v lines="$wc_v" '
     NR % 2 == 1 { meta = $0; next }
     { if ($0 ~ /[\001-\037\177]/) { bad = 1; exit 3 }
       print $0 >> nf
@@ -427,15 +433,15 @@ unr_commit_cands() {
       mode = a[nc + 1]
       if (mode == "000000" || mode == "120000" || mode == "160000") next
       print c "\t" a[2 * nc + 2] "\t" $0 }
-    END { if (!bad && NR % 2 != 0) exit 4 }
-  ' "$2.raw" >> "$2" || uc_rc=$?
+    END { if (!bad && (NR % 2 != 0 || NR != lines)) exit 4 }
+  ' "$2.raw.l" >> "$2" || uc_rc=$?
   case $uc_rc in 0) return 0 ;; 3) return 3 ;; *) return 2 ;; esac
 }
 # unr_tree_cands <tree> <cands>: appends `tree TAB blob TAB path` for every regular file of the tree. Returns 2 / 3 as above.
 unr_tree_cands() {
   neutral_git ls-tree -r -z "$1" > "$2.raw" 2>/dev/null || return 2
-  uc_rc=0
-  LC_ALL=C awk -v RS='\0' -v nf="$2.names" '
+  nl_lines "$2.raw" || return 2; uc_rc=0
+  LC_ALL=C awk -v nf="$2.names" -v lines="$wc_v" '
     { i = index($0, "\t")
       if (!i) { bad = 2; exit 4 }
       p = substr($0, i + 1)
@@ -444,7 +450,8 @@ unr_tree_cands() {
       if (split(substr($0, 1, i - 1), a, " ") != 3) { bad = 2; exit 4 }
       if (a[2] != "blob" || a[1] == "120000") next
       print "tree\t" a[3] "\t" p }
-  ' "$2.raw" >> "$2" || uc_rc=$?
+    END { if (!bad && NR != lines) exit 4 }
+  ' "$2.raw.l" >> "$2" || uc_rc=$?
   case $uc_rc in 0) return 0 ;; 3) return 3 ;; *) return 2 ;; esac
 }
 # unr_names_utf8 <names>: the names that the two readers above wrote (one per line, no control character in any): returns 0 when every

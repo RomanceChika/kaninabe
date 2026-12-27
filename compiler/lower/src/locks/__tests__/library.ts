@@ -16,7 +16,7 @@ export const triggerOf = (table: QName, event: "insert" | "update" | "delete"): 
 });
 
 export const field = (name: string): Ident => fixedIdent(name);
-export const claimOf = (actorTable: QName): Extract<RoleGround, { g: "claim" }> => ({ g: "claim", actorTable, field: field("is_librarian"), values: null });
+export const claimOf = (actorTable: QName, values: readonly string[] | null = null): Extract<RoleGround, { g: "claim" }> => ({ g: "claim", actorTable, field: field(values === null ? "is_librarian" : "rank"), values });
 export const roleOf = (id: string, ground: RoleGround, gates: RolePlan["gates"] = []): RolePlan => ({ id: idOf("role", id), ground, gates });
 export const LIBRARIAN = roleOf("librarian", claimOf(MEMBERS));
 export const MEMBER = roleOf("member", { g: "actor_row", actorTable: MEMBERS, claim: null });

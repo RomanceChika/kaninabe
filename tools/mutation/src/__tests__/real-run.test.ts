@@ -35,8 +35,11 @@ const startAlone = (tree: SampleTree, base: string) => {
   return { code: child.status, first: lines[0], lines, log: child.stderr };
 };
 
-/** A test that never ends and never gives the processor back. */
-const ENDLESS = 'import { it } from "vitest";\nimport "../decide.ts";\nit("does not end", () => {\n  for (;;);\n});\n';
+const loopMark = ({ root }: SampleTree): string => path.join(root, ".build/looping");
+
+/** A test that never ends and never gives the processor back. It leaves a mark when it is there. */
+const endlessTest = (tree: SampleTree): string =>
+  `import { writeFileSync } from "node:fs";\nimport { it } from "vitest";\nimport "../decide.ts";\nit("does not end", () => {\n  writeFileSync(${JSON.stringify(loopMark(tree))}, "");\n  for (;;);\n});\n`;
 
 const folderOf = (pid: string): string => {
   try {
@@ -57,6 +60,7 @@ describe("Stryker, really run on a small tree", () => {
     const tree = newTree();
     tree.write("stryker.config.json", '{ "timeoutMS": -100000, "mutator": { "excludedMutations": ["StringLiteral", "EqualityOperator"] } }\n');
     tree.write(".build/mutation/run-old/report.json", '{ "files": {} }\n');
+    tree.write(".build/mutation/run-old/copy/sandbox-a/node_modules/a/index.js", "\n");
     const r = startAlone(tree, tree.withChange());
     expect([r.code, r.first]).toEqual([0, "変更 17 通り、残り 2 件、時間切れ 0 件、流れていない 0 件"]);
     expect(r.lines.filter((l) => l.startsWith(`| \`${SOURCE}`))).toEqual(LEFT);
@@ -89,7 +93,7 @@ describe("Stryker, really run on a small tree", () => {
 
   it("stops at its own limit of time, and leaves nothing behind", async () => {
     const tree = newTree();
-    tree.write(TEST, ENDLESS);
+    tree.write(TEST, endlessTest(tree));
     const base = tree.withChange();
     const before = readdirSync(tree.root);
     const r = await start(tree, base, 3);
@@ -111,11 +115,11 @@ describe("Stryker, really run on a small tree", () => {
 
   it.each(["SIGINT", "SIGTERM"] as const)("stops Stryker and its processes on %s", async (signal) => {
     const tree = newTree();
-    tree.write(TEST, ENDLESS);
+    tree.write(TEST, endlessTest(tree));
     const base = tree.withChange();
     const before = process.listenerCount(signal);
     const running = start(tree, base);
-    await vi.waitUntil(() => processesIn(tree).length > 1, { timeout: 10_000 }); // Stryker and a process of the tests
+    await vi.waitUntil(() => existsSync(loopMark(tree)), { timeout: 20_000 });
     process.emit(signal, signal);
     const r = await running;
     expect([r.code, r.first]).toEqual([2, "流れていない: Stryker が途中で止められた"]);

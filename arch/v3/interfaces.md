@@ -566,6 +566,7 @@ Landed: `compiler/spec/src/access/index.ts`: `ACCESS_KINDS`
 Landed: `compiler/spec/src/data/index.ts`: `DATA_KINDS`
 Landed: `compiler/spec/src/ops/index.ts`: `OPS_KINDS`
 Landed: `compiler/spec/src/ui/index.ts`: `UI_KINDS`
+Landed: `compiler/spec/src/model/index.ts`: `KINDS`, `RawDoc`, `parseDoc`, `keysOf`
 
 Everything here is independent of the 22 schemas: the unit holds the schema language and applies a schema it is handed. It never holds the schema of a kind.
 
@@ -749,7 +750,7 @@ chosen: `TypedPath.key` join rule and decimal as text (this book, review finding
 
 ## 7. `spec`, unit `model` — `compiler/spec/model` (prefix SM)
 
-Landed: `compiler/spec/src/model/index.ts`: `KindGroup`, `Placement`, `ProductDecl`, `SystemMigrations`, `MigrationFile`, `TableMigration`, `ReadResult`, `GroupStatus`, `Blocked`, `Slot`, `Origin`, `Ref`, `ResolvedPath`, `Hop`, `SpecExpr`, `Held`, `Spec`, `CompleteSpec`, `Product`, `Role`, `Aggregate`, `Entity`, `Field`, `FieldType`, `State`, `Machine`, `Event`, `BoundaryRow`, `AccessRule`, `ReadRule`, `Access`, `Invariant`, `Action`, `ActionInput`, `Query`, `TableDecl`, `TestCase`, `Acceptance`, `IndexDecl`, `ScreenRead`, `ScreenPart`, `ScreenNav`, `ScreenDecl`, `ScreenCatalogDecl`, `ScreenCatalog`, `aggregateOf`, `tableNameOf`, `subjectOf`
+Landed: `compiler/spec/src/model/index.ts`: `KindGroup`, `Placement`, `ProductDecl`, `SystemMigrations`, `MigrationFile`, `TableMigration`, `ReadResult`, `GroupStatus`, `Blocked`, `Slot`, `Origin`, `Ref`, `ResolvedPath`, `Hop`, `SpecExpr`, `Held`, `Spec`, `CompleteSpec`, `Product`, `Role`, `Aggregate`, `Entity`, `Field`, `FieldType`, `State`, `Machine`, `Event`, `BoundaryRow`, `AccessRule`, `ReadRule`, `Access`, `Invariant`, `Action`, `ActionInput`, `Query`, `TableDecl`, `TestCase`, `Acceptance`, `IndexDecl`, `ScreenRead`, `ScreenPart`, `ScreenNav`, `ScreenDecl`, `ScreenCatalogDecl`, `ScreenCatalog`, `aggregateOf`, `tableNameOf`, `subjectOf`, `PLACEMENTS`, `readProduct`, `wantedGlobs`, `readSpec`
 
 ```ts
 export type KindGroup = 'actions' | 'queries' | 'data_tables' | 'notifications' | 'jobs' | 'config' | 'auth' | 'guarantees'

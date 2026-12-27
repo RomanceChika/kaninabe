@@ -97,6 +97,24 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "bd9fa80fcf261e03274d9e902aeed28de49a126e"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "19eb5ec000efd44cdd877b2bcfe6642748b9006b",
+   "config": [
+    ".github/workflows/mutation.yml"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "19eb5ec000efd44cdd877b2bcfe6642748b9006b",
+   "config": [
+    ".github/workflows/mutation.yml"
+   ]
   }
  ]
 }

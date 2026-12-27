@@ -244,57 +244,12 @@
    ]
   },
   {
-   "row": "C-02a",
-   "place": "lower/schema",
-   "hostPlace": "lower/schema",
-   "paths": [
-    "compiler/lower/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
    "row": "ST-14",
    "place": "tools/types-scan",
    "hostPlace": "lower/schema",
    "paths": [
     "tools/types-scan/**",
     "tools/plants/types-scan/**"
-   ]
-  },
-  {
-   "row": "C-03a",
-   "place": "lower/access",
-   "hostPlace": "lower/access",
-   "paths": [
-    "compiler/lower/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
-   "row": "CQ-01",
-   "place": "lower/query",
-   "hostPlace": "lower/query",
-   "paths": [
-    "compiler/lower/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
-   "row": "CL-01",
-   "place": "lower/locks",
-   "hostPlace": "lower/locks",
-   "paths": [
-    "compiler/lower/**",
-    "arch/v3/interfaces.md"
-   ]
-  },
-  {
-   "row": "C-04a",
-   "place": "lower/operation",
-   "hostPlace": "lower/operation",
-   "paths": [
-    "compiler/lower/**",
-    "arch/v3/interfaces.md"
    ]
   },
   {

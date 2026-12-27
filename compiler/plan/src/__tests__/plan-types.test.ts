@@ -59,7 +59,7 @@ const looseFields = (): readonly string[] => {
 
 describe("the fields", () => {
   const BRANDS = "Ident FunctionKey AggregateName RoleId RuleId EventId OperationId QueryId InvariantId EffectId JobId ScreenId";
-  // What the platform writes, what a spec says in its own words, and what is only read by people. Whoever prints one of them in SQL quotes it.
+  // What the platform writes, what a spec says in its own words, and what is only read by people. Whoever prints one of them as a text in SQL quotes it; `SqlFragment.sql` and `reloadStatements` are SQL already.
   const PLATFORM = `ActorIdSource.claim ActorIdSource.setting FunctionCreator.reason FunctionCreator.role PlatformProfile.id PlatformProfile.objectOwner PlatformProfile.roles PlatformProfile.schemas PlatformProfile.sessionClaimsPath
     PlatformProfile.exposure.otherApiExtensions PlatformProfile.exposure.reason PlatformProfile.exposure.reloadStatements PlatformProfile.exposure.schemasSetting PlatformProfile.roleMembers.member PlatformProfile.roleMembers.of
     PlatformProfile.roleMembers.reason PlatformProfile.sessionToken.algorithm PlatformProfile.sessionToken.format PlatformProfile.sessionToken.issuer PlatformProfile.sessionToken.scope SqlFragment.sql`;

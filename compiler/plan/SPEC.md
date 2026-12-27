@@ -40,7 +40,7 @@ module `plan` が外に約束する振る舞いを、1 行に 1 つ書きます�
 
 ## 約束しないこと
 
-型が `string` の欄の中身は、この module の型がどれも確かめない。SQL まで届くと分かっているものは、次のとおりである。SQL を書く側は、文の値をいつも引用し、comment に書く文の改行を除く。
+型が `string` の欄の中身は、この module の型がどれも確かめない。SQL まで届くと分かっているものは、次のとおりである。SQL を書く側は、文の値をいつも引用し、comment に書く文の改行を除く。`SqlFragment.sql` と `reloadStatements` は、それ自体が SQL なので、引用しない。
 
 - `TypedValue` の文の値(uuid、text、date、日時、jsonb)は、`typedValue` を通さず手で object を書けば、確かめていない文も入る。
 - `Cond.ast` の literal の文(`text` と `symbol`)は、`typeExpr` を通さず手で木を書けば、確かめていない文も入る。

@@ -18,10 +18,10 @@ const collected = (): { readonly name: ReturnType<typeof namer>; readonly found:
 };
 
 describe("a name of the database", () => {
-  it("PK-001 ident refuses every text that PostgreSQL would fold, cut, need quotes for or read as more than a name", () => {
+  it("PK-001 ident refuses every text that PostgreSQL would fold, cut or read as more than a name", () => {
     expect(BAD.filter((text) => typeof ident(text, at) === "string")).toStrictEqual([]);
   });
-  it("PK-001 control: a lower-case name of at most 63 bytes comes back unchanged", () => {
+  it("PK-001 control: a lower-case name of at most 63 bytes comes back unchanged, a reserved word too", () => {
     expect(GOOD.map((text) => ident(text, at))).toStrictEqual(GOOD);
   });
 

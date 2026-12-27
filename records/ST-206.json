@@ -249,6 +249,17 @@
         "failure-path": 1
       },
       "commit": "c71e2b20c9da42e14497cb1cf42fd2cc2508e871"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "0ea2f5651320f916a3a41dc0d11ee27a03b3bbb4",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/review.md",
+        "docs/rules/process/common/standards/push-and-merge.md"
+      ]
     }
   ]
 }

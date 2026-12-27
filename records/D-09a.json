@@ -163,6 +163,36 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "f43ce82250074f70a5b8e4e278277bb28c7e90a7"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "a413d2631a21651466eb126e93619470db2f87f4",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "implementation-defect": 1
+   },
+   "commit": "d8fee2af3644bcd60568aec5c916e5597eca2847",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "ced6e996953020190ea159f3a23b5a9c7fa273b7",
+   "config": [
+    "arch/v3/interfaces.md"
+   ]
   }
  ]
 }

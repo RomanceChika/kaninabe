@@ -211,6 +211,9 @@ describe("what stands below the root of the specs", () => {
     expect(block).toContain("doc_type: entity_spec");
     expect(foundIn(LOAN, [LOAN, `---${block}---`])).toStrictEqual([]);
   });
+  it("SM-023 reads a document behind one U+FEFF, and takes one behind two for a block that stands elsewhere", () => {
+    expect([1, 2].map((count) => foundIn(LOAN, [LOAN, `${"\u{FEFF}".repeat(count)}${textOf(LOAN)}`]))).toStrictEqual([[], ["P0 ", "P0 ", "no P5 doc_type"]]);
+  });
   it("SM-023 control: dashes that are a part of a line do not end the block, nor do they begin another", () => expect(found([LOAN, "id: loan-entity", "id: loan-entity\n# ---"], ["docs/specs/README.md", "# Notes\n\nA text ---\n---more\n"])).toStrictEqual([]));
   it("SM-023 names one line of dashes in prose, whatever follows", () => expect(foundIn("docs/specs/domain/fine.md", ["docs/specs/domain/fine.md", "# Fines\n\nentity: fine\n---\nMore.\n"])).toStrictEqual(["P0 "]));
   it("SM-023 control: a line of stars, a table and the word in a sentence are prose", () => expect(found([LOAN, `${textOf(LOAN)}***\n\n| a |\n|---|\n| b |\n\nThe key \`doc_type\` names the kind.\nThe block says doc_type: entity_spec here.\nこの文書の doc_type: は種類を示す。\ndoc_type は種類: の名前。\n1. doc_type: names the kind.\ndoc_type 2: a name.\n`])).toStrictEqual([]));

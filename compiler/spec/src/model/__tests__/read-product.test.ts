@@ -72,7 +72,7 @@ describe("product.md", () => {
 
   it.each<readonly [string, string, readonly string[]]>([
     ["prose", "# Library\n", ["P0 doc_type"]], ["an empty file", "", ["P0 doc_type"]], ["an unknown kind, whatever follows", `${product("product_roots", "fee_spec")}---\n`, ["SYN2 doc_type"]], ["another kind", textOf(LOAN), ["P0 doc_type"]],
-    ["a second block", `${text()}---\ndoc_type: role_spec\n---\n`, ["P0 ", "P0 "]], ["a line of dashes in prose", `${text()}---\n`, ["P0 "]], ["a block behind prose", `# Library\n${text()}`, ["P0 ", "P0 ", "P0 doc_type"]],
+    ["a second block", `${text()}---\ndoc_type: role_spec\n---\n`, ["P0 ", "P0 "]], ["a block behind two U+FEFF", `\u{FEFF}\u{FEFF}${text()}`, ["P0 ", "P0 ", "P0 doc_type"]], ["a line of dashes in prose", `${text()}---\n`, ["P0 "]], ["a block behind prose", `# Library\n${text()}`, ["P0 ", "P0 ", "P0 doc_type"]],
     ["a key that is not there", product("scope: common\n", ""), ["SYN4 scope"]], ["a key that is unknown", product("scope: common\n", "scope: common\nowner: me\n"), ["SYN3 owner"]],
     ["two keys that are wrong", product("scope: common\n", "owner: me\n"), ["SYN3 owner", "SYN4 scope"]], ["a wrong key and a second block", `${product("scope: common\n", "")}---\n`, ["P0 "]],
     ["a group that is written twice", product("  - data_tables", "  - data_tables\n  - data_tables"), ["P6 uses[1]"]],
@@ -84,7 +84,7 @@ describe("product.md", () => {
   it.each<readonly [string, string, readonly string[]]>([
     ["opening: 001_schemas.sql", "opening: ../001_schemas.sql", ["P4 migrations.opening"]], ["closing: 090_privileges.sql", "closing: /090_privileges.sql", ["P4 migrations.closing"]], ["closing: 090_privileges.sql", "closing: 001_schemas.sql", ["P6 migrations.closing"]], ["opening: 001_schemas.sql\n  closing: 090_privileges.sql", "opening: \"*.sql\"\n  closing: \"{a,b}.sql\"", ["P4 migrations.closing", "P4 migrations.opening"]],
   ])("SM-017 refuses, in place of `%s`, `%s`", (from, to, findings) => expect(answer(product(from, to))).toStrictEqual(findings));
-  it.each<readonly [string, string]>([["as it is", text()], ["with a line of stars in prose", `${text()}***\n`], ["with CRLF", text().replaceAll("\n", "\r\n")], ["with migrations in a directory", product("opening: 001_schemas.sql", "opening: first/001_schemas.sql")], ["with a root of digits and signs", product("specs: docs/specs", "specs: Docs-2/my_specs.v1")], ["with a root of one part", product("specs: docs/specs", "specs: s")]])("SM-017 control: reads the file %s", (_title, source) => expect(answer(source)).toBe("ok"));
+  it.each<readonly [string, string]>([["as it is", text()], ["behind one U+FEFF", `\u{FEFF}${text()}`], ["with a line of stars in prose", `${text()}***\n`], ["with CRLF", text().replaceAll("\n", "\r\n")], ["with migrations in a directory", product("opening: 001_schemas.sql", "opening: first/001_schemas.sql")], ["with a root of digits and signs", product("specs: docs/specs", "specs: Docs-2/my_specs.v1")], ["with a root of one part", product("specs: docs/specs", "specs: s")]])("SM-017 control: reads the file %s", (_title, source) => expect(answer(source)).toBe("ok"));
   it("SM-017 refuses every character of ASCII that a path is not made of, wherever the shell might read it in its own way", () => {
     const paths = charactersOutside(/[\w./-]/u).flatMap((one) => [`docs/a${one}b`, `${one}a`, `a${one}`]);
     expect(paths.length).toBeGreaterThan(80);

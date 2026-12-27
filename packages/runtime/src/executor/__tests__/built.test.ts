@@ -276,6 +276,9 @@ describe("a plan that is not built", () => {
       for (const set of [guarded(when), stepWith({ visibleTo: [...step.visibleTo, { by: ["chief"], when }] })]) for (const enter of entrances(set)) expect(enter, path).toThrow(NAME);
     }
   });
+  it("RT-082 a flag that the plan lost is not read as false", () => {
+    for (const [what, set] of [["a step that repeats", stepWith({ repeat: untyped(undefined) })], ["a step on the actor's own row", stepWith({ self: untyped(null) })], [FUNCTION, described({ onBehalfOf: untyped(undefined) })]] as const) for (const enter of entrances(set)) expect(enter, what).toThrow(what);
+  });
   it("RT-082 every form in the list of what is not built has a plan above, and the other way round", () => {
     expect([...new Set(PLANS.map(([what]) => what))].sort()).toStrictEqual([...NOT_BUILT].sort());
   });

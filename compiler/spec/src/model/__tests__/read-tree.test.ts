@@ -108,7 +108,7 @@ describe("the groups", () => {
   });
   it("SM-021 a group without a place of its own is named at the product", () => {
     const decl = productOf(textOf(PRODUCT_FILE));
-    expect(readSpec({ ...decl, $at: "all", at: { ...decl.at, uses: [] } }, treeOf(FILES)).findings.map(placeOf)).toContain(`P5 ${PRODUCT_FILE} all`);
+    expect(readSpec({ ...decl, $at: "all", at: { ...decl.at, uses: [] } }, treeOf(FILES)).findings.map(placeOf)).toStrictEqual([...ALWAYS.slice(0, -1), `P5 ${PRODUCT_FILE} all`]);
   });
   it("SM-021 control: a declaration that names a root is read below it", () => {
     const decl = productOf(textOf(PRODUCT_FILE));

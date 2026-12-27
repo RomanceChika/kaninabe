@@ -100,7 +100,10 @@ describe("product.md", () => {
   it("SM-017 control: a part may begin and end with a dot, and hold several", () => {
     for (const path of [".docs", "docs.", "a..b", "...", "a/.b/c."]) expect([path, answer(product("specs: docs/specs", `specs: "${path}"`)), answer(product("closing: 090_privileges.sql", `closing: "${path}"`))]).toStrictEqual([path, "ok", "ok"]);
   });
-  it("SM-017 refuses every group that is there again, at its own place", () => expect(answer(product("  - data_tables", "  - jobs\n  - queries\n  - queries\n  - jobs"))).toStrictEqual(["P6 uses[2]", "P6 uses[3]"]));
+  it.each<readonly [string, readonly string[]]>([["jobs queries queries jobs", ["P6 uses[2] uses[1]", "P6 uses[3] uses[0]"]], ["jobs jobs queries", ["P6 uses[1] uses[0]"]], ["queries jobs jobs", ["P6 uses[2] uses[1]"]], ["jobs queries jobs jobs config", ["P6 uses[2] uses[0]", "P6 uses[3] uses[0]"]]])("SM-017 refuses every group of `%s` that is there again, at its own place, and names the first one", (groups, places) => {
+    const { findings } = readProduct(product("  - data_tables", groups.split(" ").map((group) => `  - ${group}`).join("\n")));
+    expect(findings.map(({ check, at, message }) => `${check} ${at.pointer ?? "?"} ${/at `([^`]*)`/u.exec(message)?.[1] ?? "?"}`)).toStrictEqual(places);
+  });
   it("SM-017 control: two files of one name in two directories are two", () => expect(answer(text([PRODUCT_FILE, "opening: 001_schemas.sql", "opening: first/001.sql"], [PRODUCT_FILE, "closing: 090_privileges.sql", "closing: last/001.sql"]))).toBe("ok"));
 
   it("SM-026 refuses an id that is spelled in another way", () => {

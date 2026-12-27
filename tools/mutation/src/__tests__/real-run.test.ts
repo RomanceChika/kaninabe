@@ -44,10 +44,10 @@ describe("Stryker, really run on a small tree", () => {
     tree.write("stryker.config.json", '{ "timeoutMS": -100000, "mutator": { "excludedMutations": ["StringLiteral", "EqualityOperator"] } }\n');
     tree.write(".build/mutation/run-old/report.json", '{ "files": {} }\n');
     const r = startAlone(tree, tree.withChange());
-    expect([r.code, r.first]).toEqual([0, "変更 12 通り、残り 2 件、時間切れ 0 件、流れていない 0 件"]);
+    expect([r.code, r.first]).toEqual([0, "変更 17 通り、残り 2 件、時間切れ 0 件、流れていない 0 件"]);
     expect(r.lines.filter((l) => l.startsWith(`| \`${SOURCE}`))).toEqual(LEFT);
     expect(r.lines).toContain(`- \`${SOURCE}\`: 6, 7`);
-    expect(r.log).toContain("Instrumented 1 source file(s) with 12 mutant(s)");
+    expect(r.log).toContain("Instrumented 2 source file(s) with 17 mutant(s)");
     expect(readdirSync(path.join(tree.root, ".build/mutation"))).toEqual(["run-old"]);
   });
 
@@ -70,7 +70,7 @@ describe("Stryker, really run on a small tree", () => {
     expect(r.lines.some((l) => l.startsWith(`- \`${SOURCE}\`: `))).toBe(true);
     tree.write(TEST, passing);
     tree.commit();
-    expect((await start(tree, base)).first).toBe("変更 12 通り、残り 2 件、時間切れ 0 件、流れていない 1 件"); // the one is the test file, which changed too
+    expect((await start(tree, base)).first).toBe("変更 17 通り、残り 2 件、時間切れ 0 件、流れていない 1 件"); // the one is the test file, which changed too
   });
 
   it("stops at its own limit of time, and leaves nothing behind", async () => {
@@ -196,6 +196,15 @@ describe("the command line", () => {
       process.argv = argv;
       process.exitCode = exitCode;
     }
+  });
+
+  it("passes on the base that it is given", () => {
+    const child = spawnSync(process.execPath, [cli, "no-such-branch"], { encoding: "utf8" });
+    expect([child.status, child.stdout]).toEqual([2, "流れていない: git rev-parse no-such-branch が読めない\n"]);
+  });
+
+  it("reads the clock of the machine", () => {
+    expect(Math.abs(nodeIo().now() - Date.now())).toBeLessThan(60_000);
   });
 
   it("runs on this repository", () => {

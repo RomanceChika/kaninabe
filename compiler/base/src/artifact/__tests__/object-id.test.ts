@@ -30,13 +30,21 @@ describe("objectId", () => {
     expect(ids).toEqual([`function:${lend}`, "trigger:library.loans.closed", "acl:closing", "table:a"]);
   });
 
-  it("AR-035: takes lower-case letters, digits and _ . , ( ) [ ] at every place of the key, a space between two words, and no other character", () => {
+  it("AR-035: takes lower-case letters, digits and _ . , ( ) [ ] at every place of a word, a space between two words, and no other character", () => {
     const chars = Array.from({ length: 256 }, (_, code) => String.fromCharCode(code));
     const taken = (place: (char: string) => string): string => chars.filter((char) => accepts(place(char))).join("");
-    for (const place of [(char: string) => `${char}a`, (char: string) => `a${char}`, (char: string) => char]) expect(taken(place)).toBe(ALLOWED);
-    expect(taken((char) => `a${char}a`)).toBe(` ${ALLOWED}`);
-    expect(["\u2028", "\uff41", "\uff11", "\ud800", "\u{1f4d6}"].filter((char) => accepts(`a${char}a`) || accepts(char))).toEqual([]);
+    for (const place of [(char: string) => char, (char: string) => `${char}a`, (char: string) => `a${char}`, (char: string) => `a ${char}a`, (char: string) => `a a${char}`]) expect(taken(place)).toBe(ALLOWED);
+    for (const place of [(char: string) => `a${char}a`, (char: string) => `a a${char}a`]) expect(taken(place)).toBe(` ${ALLOWED}`);
+    expect(["\u2028", "\uff41", "\uff11", "\ud800", "\u{1f4d6}"].filter((char) => accepts(`a${char}a`) || accepts(`a ${char}a`) || accepts(char))).toEqual([]);
     expect(accepts("a".repeat(100_000))).toBe(true);
+  });
+
+  it("AR-035: takes a key exactly when every word between its spaces is one, for all keys of up to five of these characters", () => {
+    const keys = [""];
+    for (const key of keys) if (key.length < 5) keys.push(...["a", ".", " ", ":", "\n", "A"].map((char) => key + char));
+    expect(keys).toHaveLength(9331);
+    const isRight = (key: string): boolean => key.split(" ").every((word) => word !== "" && Array.from(word).every((char) => ALLOWED.includes(char)));
+    expect(keys.filter((key) => accepts(key) !== isRight(key))).toEqual([]);
   });
 
   it.each(["", " ", " a", "a ", "a  b", "library.loans\n-- x", "a\n"])("AR-035: throws on the key %j", (key) => {

@@ -34,7 +34,7 @@ function groundOf(role: Role, actor: Aggregate | null, name: Name): RoleGround {
       return claimOf(role, actor, name);
     case "authenticated_default":
       if (role.claim !== null) throw new Error(`the role ${role.id} is held by everybody with a row and has a claim, which access does not lower yet`);
-      if (actor.machines.length > 0) throw new Error(`the role ${role.id} is held by everybody with a row, and the row of the actor has states: a condition on the state is not lowered yet`);
+      if (actor.entity.fields.some(({ type }) => type.kind === "state")) throw new Error(`the role ${role.id} is held by everybody with a row, and the row of the actor has states: a condition on the state is not lowered yet`);
       return { g: "actor_row", actorTable: tableOf(actor, name), claim: null };
     default:
       throw new Error(`the role ${role.id} is of the kind ${JSON.stringify(role.kind)}, which access does not lower yet`);

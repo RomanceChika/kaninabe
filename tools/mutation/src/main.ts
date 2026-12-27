@@ -37,7 +37,11 @@ const ask = (io: Io, args: readonly string[], what: string): string => {
 
 const commitOf = (io: Io, name: string): string => ask(io, ["rev-parse", "--verify", "--quiet", `${name}^{commit}`], `rev-parse ${name}`).trim();
 
-const isCommitted = (io: Io): boolean => ask(io, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"], "status") === "";
+/** `git status` alone leaves out the files that a setting of this machine hides, and Stryker copies those too. An entry that git was told not to look at has another letter than `H`. */
+const isCommitted = (io: Io): boolean =>
+  ask(io, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--ignore-submodules=none"], "status") === "" &&
+  ask(io, ["ls-files", "--others", "--exclude-per-directory=.gitignore", "-z"], "ls-files") === "" &&
+  ask(io, ["ls-files", "-v", "-z"], "ls-files").split("\0").every((entry) => entry === "" || entry.startsWith("H "));
 
 const DIFF = ["diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--text", "--inter-hunk-context=0"];
 

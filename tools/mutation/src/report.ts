@@ -43,7 +43,7 @@ const textAt = (source: string, { start, end }: Mutant["location"]): string => {
 const hasVerdict = ({ status }: Mutant): boolean => status === "Killed" || status === "Survived";
 
 const undecided = (mutants: readonly Mutant[]): string => {
-  if (mutants.length === 0) return "変えられる所が無い";
+  if (mutants.length === 0) return "変えられる所が無いか、Stryker の報告に載っていない";
   const counts = new Map<string, number>();
   for (const { status } of mutants) counts.set(status, (counts.get(status) ?? 0) + 1);
   const parts = [...counts].map(([status, count]) => `${status} ${count}`).sort();

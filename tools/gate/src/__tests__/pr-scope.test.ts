@@ -183,7 +183,7 @@ const riderCases: readonly Case[] = [
   },
   {
     name: "a path of the host's own module that a rider glob also covers is not a rider path: no extra reviewer",
-    given: input({ kind: "module", place: "spec/model", unit: "A-11a", paths: [src("compiler/spec", "model/a.ts")], reviewerLines: 1 }),
+    given: input({ kind: "module", place: "spec/model", unit: "A-11c", paths: [src("compiler/spec", "model/a.ts")], reviewerLines: 1 }),
     expected: [],
     silentFor: ["reviewers"],
   },

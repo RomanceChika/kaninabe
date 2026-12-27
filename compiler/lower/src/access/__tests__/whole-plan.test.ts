@@ -44,6 +44,7 @@ describe("the grants", () => {
     expect(names(specOf([], [staff], []))).toStrictEqual(["staff_members"]);
     expect(names(specOf([], [staff]))).toStrictEqual(["staff_members"]);
     expect(names(specOf([], [], [EVENTS]))).toStrictEqual(["domain_events"]);
+    expect(names(specOf([], [], [tableDecl("audit_log", "domain_events", null)]))).toStrictEqual(["domain_events"]);
   });
 
   it("PA-012 a table that belongs to nothing or to two throws, for the plan has no line for it", () => {

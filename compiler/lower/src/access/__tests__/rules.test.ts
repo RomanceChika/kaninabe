@@ -15,12 +15,12 @@ const limitOf = (guard: GuardData | null): unknown => (guard?.kind === "compare"
 
 describe("a transition", () => {
   it("PA-007 keeps every part of its event, in the order of the spec", () => {
-    const take = event("return_item", { by: [ref(clerk), ref(librarian)], from: [lost, onLoan], effects: ["mail_borrower", "log_return"] });
+    const take = event("return_item", { by: [ref(librarian), ref(clerk)], from: [onLoan, lost], recordsActor: [ref(borrower)], recordsTime: [ref(pages)], clears: [ref(pages)], effects: ["mail_borrower", "log_return"] });
     const lose = event("report_lost", { to: lost, by: [] });
     const table = loansOf({ machines: [machine([take, lose]), machine([event("shelve")], { name: "shelf", field: shelfState })], entity: entityOf("loan", [status, shelfState]) });
     const rule = { index: 0, actorBound: [], when: ALWAYS, guard: null, guardSource: null, fields: null };
     expect(table.transitions).toStrictEqual([
-      { event: "return_item", machine: "loan", stateColumn: "status", from: ["lost", "on_loan"], to: "returned", rule: { ...rule, id: "return_item", by: ["clerk", "librarian"], effects: ["mail_borrower", "log_return"], origin: at("events.return_item") } },
+      { event: "return_item", machine: "loan", stateColumn: "status", from: ["on_loan", "lost"], to: "returned", rule: { ...rule, id: "return_item", by: ["librarian", "clerk"], effects: ["mail_borrower", "log_return"], origin: at("events.return_item") } },
       { event: "report_lost", machine: "loan", stateColumn: "status", from: ["on_loan"], to: "lost", rule: { ...rule, id: "report_lost", by: [], effects: [], origin: at("events.report_lost") } },
       { event: "shelve", machine: "shelf", stateColumn: "shelf_state", from: ["on_loan"], to: "returned", rule: { ...rule, id: "shelve", by: ["librarian"], effects: [], origin: at("events.shelve") } },
     ]);
@@ -71,7 +71,8 @@ describe("a condition", () => {
 
   it("PA-008 each rule and each event keeps its own condition, whatever stands beside it", () => {
     const when = (source: string): Partial<ReadRule> => ({ when: expr(source, "reads_when") });
-    const seen = loansOf(reads(read("a", when("pages > 1")), read("b"), read("c", when("pages > 3")), read("c", { by: [ref(clerk)], ...when("pages > 4") }), read("d", { by: [ref(member), ref(clerk)], ...when("pages > 5") }))).reads;
+    const { reads: seen, policies } = loansOf(reads(read("a", when("pages > 1")), read("b"), read("c", when("pages > 3")), read("c", { by: [ref(clerk)], ...when("pages > 4") }), read("d", { by: [ref(member), ref(clerk)], ...when("pages > 5") })));
+    expect(policies.map(({ using }) => using)).toStrictEqual(seen.map(({ rule, role: id }) => ({ role: id, visibility: rule })));
     expect(seen.map(({ rule, role: id, when: sql, guard }) => [rule, id, sourceOf(sql), limitOf(guard)])).toStrictEqual([
       ["a", "librarian", "pages > 1", 1], ["b", "librarian", null, null], ["c", "librarian", "pages > 3", 3], ["c", "clerk", "pages > 4", 4], ["d", "member", "pages > 5", 5], ["d", "clerk", "pages > 5", 5],
     ]);

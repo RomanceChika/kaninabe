@@ -1,6 +1,6 @@
 import type { PathType } from "@kaninabe/expr";
 import type { CondOrConst, TableAccess } from "@kaninabe/plan";
-import type { Aggregate, Field, ResolvedPath } from "@kaninabe/spec/model";
+import type { Aggregate, Field, Hop, ResolvedPath } from "@kaninabe/spec/model";
 import { describe, expect, it } from "vitest";
 import { aggregate, at, desk, entityOf, event, expr, field, librarian, loansOf, machine, member, NO_ACCESS, planned, read, reads, ref, specOf, staff, status } from "./library.ts";
 
@@ -47,6 +47,15 @@ describe("two tables", () => {
       const kinds = tables.slice(1).map((table) => [table.aggregate, table.reads[0]?.when.c, table.reads[0]?.guard === null, table.transitions[0]?.rule.when.c, table.transitions[0]?.rule.guard === null]);
       expect(Object.fromEntries(kinds.map(([name, ...rest]) => [name, rest]))).toStrictEqual({ book: ["always", true, "always", true], loan: ["cond", false, "cond", false] });
     }
+  });
+
+  it("PA-002 a rule whose condition goes over a reference throws, also when the aggregate has the field itself", () => {
+    const over = (hops: readonly Hop[]): typeof PATHS => ({ "renewed_from.status": { kind: "enum", values: ["on_loan", "returned"], nullable: false, resolved: { root: "row", hops, field: status } } });
+    const renewed = over([{ from: "loan", via: "renewed_from", to: "loan" }]);
+    const source = "renewed_from.status == returned";
+    expect(() => loansOf({ machines: [machine([event("renew", { guard: expr(source, "guard", renewed) })])] })).toThrow("the path to status goes over a reference");
+    expect(() => loansOf(reads(read("loan_read", { when: expr(source, "reads_when", renewed) })))).toThrow("the path to status goes over a reference");
+    expect(bindOf(loansOf(reads(read("loan_read", { when: expr(source, "reads_when", over([])) }))).reads[0]?.when)).toStrictEqual([["renewed_from.status", { k: "column", row: "target", column: "status" }]]);
   });
 
   it("PA-022 a condition on a field of the row, named as one of who acts, throws, with or without the people who act", () => {

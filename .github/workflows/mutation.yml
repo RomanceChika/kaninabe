@@ -30,4 +30,4 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
-        run: node tools/mutation/src/cli.ts "origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: node tools/mutation/src/cli.ts "refs/remotes/origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"

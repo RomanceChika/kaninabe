@@ -1788,6 +1788,10 @@ Landed: `packages/runtime/src/refusal/index.ts`: `classifyDbFailure`, `commitOfD
 
 Landed: `packages/runtime/src/result/index.ts`: `Result`, `FieldIssue`, `ActionError`, `ActionResult`
 
+Landed: `packages/runtime/src/permission/index.ts`: `Affordance`, `AffordanceFacts`, `AffordanceDecision`, `decideAffordance`, `StepFacts`, `StepDecision`, `decideStep`
+
+Landed: `packages/runtime/src/executor/index.ts`: `PlanVersionError`, `createExecutor`, `FactError`, `RunPlanDeps`, `RunPlanCommand`, `PlanResult`, `StepAllowed`, `Decided`, `Executor`
+
 Entries: `./engine`, `./actor`, `./actor/wire`, `./actor/forge`, `./executor`, `./entry`, `./permission`, `./refusal`, `./result`, `./ports`, `./log`, `./route`, `./input`, `./url`, `./datetime`, `./markdown`. No root entry. No jobs worker in v3.0 (R37).
 
 ```ts

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-// D-08a, arch/v3/interfaces.md section 22: what the entries ./actor, ./actor/wire, ./actor/forge, ./ports, ./refusal and ./result export, and what their types refuse (entries.type-control.ts).
+// arch/v3/interfaces.md section 22: what the entries ./actor, ./actor/wire, ./actor/forge, ./executor, ./permission, ./ports, ./refusal and ./result export, and what their types refuse (entries.type-control.ts).
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../../../..");
@@ -14,6 +14,8 @@ const ENTRIES: Readonly<Record<string, readonly string[]>> = {
   actor: ["Actor", "ActorShape", "Assurance", "Claims", "ResolvedRoles", "WireIdentity", "createActorResolver", "rolesOf"],
   "actor/wire": ["OpenedIdentity", "openIdentity", "wireArguments"],
   "actor/forge": ["forgeActor", "sealIdentity"],
+  executor: ["Decided", "Executor", "FactError", "PlanResult", "PlanVersionError", "RunPlanCommand", "RunPlanDeps", "StepAllowed", "createExecutor"],
+  permission: ["Affordance", "AffordanceDecision", "AffordanceFacts", "StepDecision", "StepFacts", "decideAffordance", "decideStep"],
   ports: ["ActorRowReader", "Clock", "CommitOutcome", "DbFailure", "FactReader", "FactScalar", "Json", "ListCaller", "RpcCallOptions", "RpcCaller", "RpcReturn", "SessionReader"],
   refusal: ["classifyDbFailure", "commitOfDbError"],
   result: ["ActionError", "ActionResult", "FieldIssue", "Result"],
@@ -67,7 +69,7 @@ describe("the entries", () => {
   });
 
   it("RT-040 control: every control line fails with its own diagnostic, and no other line does", () => {
-    expect(written.length).toBe(5);
+    expect(written.length).toBe(8);
     expect([...found].sort()).toStrictEqual(written.map(({ at }) => at).sort());
   });
 
@@ -88,6 +90,11 @@ describe("the types that nobody writes by hand", () => {
 
   it("RT-053 an actor is not taken where an identity is sent", () => {
     expect(refused("call-as-an-actor")).toStrictEqual(["call-as-an-actor"]);
+  });
+
+  it("RT-081 an affordance written by hand does not compile, and neither one nor a refusal gives a permit", () => {
+    const names = ["affordance-by-hand", "affordance-as-a-permit", "permit-of-a-refusal"];
+    expect(refused(...names)).toStrictEqual(names);
   });
 
   it("RT-053 control: the real ones compile", () => {

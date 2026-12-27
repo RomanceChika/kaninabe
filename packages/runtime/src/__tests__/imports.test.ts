@@ -33,10 +33,13 @@ const ACTOR = "packages/runtime/src/actor";
 const DOORS: ReadonlyMap<string, readonly string[]> = new Map([
   ["forge", ["packages/testkit/"]],
   ["wire", ["packages/adapters/postgrest/"]],
+  ["identity", ["packages/runtime/src/permission/", "packages/runtime/src/executor/"]],
+  ["seal", ["packages/runtime/src/executor/"]],
 ]);
 
 /** The path that a text names, without its extension and without `index`: whatever way it is written, one file has one name. */
-const targetOf = (file: string, text: string): string => {
+const targetOf = (file: string, written: string): string => {
+  const text = written.replaceAll("\\", "/");
   const path = text.startsWith(".") ? relative(root, resolve(root, dirname(file), text)).split(sep).join("/") : posix.normalize(text).replace(/^@kaninabe\/runtime\/actor(?=\/|$)/u, ACTOR);
   return path.replace(/(?:\.d)?\.[cm]?[jt]sx?$/u, "").replace(/\/(?:index)?$/u, "");
 };
@@ -51,6 +54,18 @@ const doorsOf = (file: string, text: string): string[] =>
     return door === undefined || mayName(file, door) ? [] : [door];
   });
 
+/** What the two folders that decide may take from the files that also make an actor and roles: only what reads them. */
+const READERS: ReadonlyMap<string, readonly string[]> = new Map([[`${ACTOR}/identity`, ["shapeOf", "rolesIn"]], [`${ACTOR}/seal`, ["identityOf"]]]);
+
+/** The names that a source takes from those files beyond the readers. Whatever is no import of single names takes all of them. */
+const makersOf = (file: string, text: string): string[] => {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const plain = source.statements.flatMap((one) => (ts.isImportDeclaration(one) && ts.isStringLiteral(one.moduleSpecifier) && one.importClause?.name === undefined && one.importClause?.namedBindings !== undefined && ts.isNamedImports(one.importClause.namedBindings) ? [{ from: one.moduleSpecifier.text, names: one.importClause.namedBindings.elements.map(({ name, propertyName }) => (propertyName ?? name).text) }] : []));
+  const named = texts(file, text).filter((one) => READERS.has(targetOf(file, one)));
+  const taken = plain.filter(({ from }) => READERS.has(targetOf(file, from)));
+  return [...(named.length === taken.length ? [] : ["*"]), ...taken.flatMap(({ from, names }) => names.filter((name) => !(READERS.get(targetOf(file, from)) ?? []).includes(name)))];
+};
+
 const importsOf = (file: string, text: string): string[] => ts.preProcessFile(text, true, true).importedFiles.map(({ fileName }) => fileName).filter((name) => {
   const target = relative(root, resolve(root, dirname(file), name)).split(sep).join("/");
   return name !== PLAN && !(name.startsWith(".") && target.startsWith("packages/runtime/src/") && !isTest(target));
@@ -60,8 +75,8 @@ const read = (file: string): string => readFileSync(join(root, file), "utf8");
 
 describe("the sources of the new entries", () => {
   it("RT-041 import the contract plan and files of the runtime, and nothing else", () => {
-    const sources = ["actor", "ports", "refusal", "result"].flatMap((entry) => under(`packages/runtime/src/${entry}`));
-    expect(sources.length).toBeGreaterThanOrEqual(8);
+    const sources = ["actor", "executor", "permission", "ports", "refusal", "result"].flatMap((entry) => under(`packages/runtime/src/${entry}`));
+    expect(sources.length).toBeGreaterThanOrEqual(15);
     expect(sources.flatMap((file) => importsOf(file, read(file)).map((name) => `${file}: ${name}`))).toStrictEqual([]);
   });
 
@@ -80,6 +95,18 @@ describe("the files that make and open an identity", () => {
     expect(sources.flatMap((file) => doorsOf(file, read(file)).map((door) => `${file}: ${door}`))).toStrictEqual([]);
   });
 
+  it("RT-054 the two folders that decide take only what reads an actor, and nothing that makes one", () => {
+    const sources = ["permission", "executor"].flatMap((folder) => under(`packages/runtime/src/${folder}`));
+    expect(sources.flatMap((file) => makersOf(file, read(file)).map((name) => `${file}: ${name}`))).toStrictEqual([]);
+  });
+
+  it("RT-054 control: finds a maker, whatever way it is taken", () => {
+    const from = '"../actor/identity.ts"';
+    const found = (text: string): string => makersOf("packages/runtime/src/executor/a.ts", text).join();
+    for (const [text, names] of [[`import { makeActor } from ${from};`, "makeActor"], [`import { shapeOf, resolved as rolesIn } from ${from};`, "resolved"], [`import * as all from ${from};`, "*"], [`export * from ${from};`, "*"], [`const a = await import(${from});`, "*"], ['import { seal } from "../actor/seal.ts";', "seal"]] as const) expect(found(text), text).toBe(names);
+    expect(found(`import { shapeOf } from ${from}; import { identityOf } from "../actor/seal.ts";`)).toBe("");
+  });
+
   it("RT-054 control: finds every way to name them, and takes the two that may", () => {
     const forge = "@kaninabe/runtime/actor/forge";
     const found = (file: string, text: string): string => doorsOf(file, text).join();
@@ -89,6 +116,8 @@ describe("the files that make and open an identity", () => {
     for (const [name, end] of ["seal", "identity", "helper", "forge", "wire"].flatMap((one) => ["", ".ts", ".js", ".mjs", ".d.ts"].map((ending) => [one, ending] as const))) expect(found("packages/runtime/src/entry/index.ts", `export * from "../actor/${name}${end}";`), name + end).toBe(name);
     expect(found("packages/runtime/src/actor/index.ts", 'import { forgeActor } from "./forge/index.ts";')).toBe("forge");
     for (const text of ["packages/runtime/src/ports/../actor/forge/index.ts", "packages/runtime/src/actor/./forge", "packages/runtime/src/actor/forge/", "./packages/../packages//runtime/src/actor/forge", "@kaninabe/runtime/ports/../actor/forge", "@kaninabe/runtime/actor/./forge"]) expect(found(text.startsWith("./") ? "a.ts" : "packages/runtime/src/actor/index.ts", `export * from "${text}";`), text).toBe("forge");
+    for (const text of ["..\\actor\\forge\\index.ts", "..\\actor/forge", ".\\..\\actor\\forge", "@kaninabe\\runtime\\actor\\forge"]) expect(found("packages/runtime/src/entry/index.ts", `export * from ${JSON.stringify(text)};`), text).toBe("forge");
+    for (const [folder, doors] of [["permission", "seal,wire,forge"], ["executor", "wire,forge"]]) expect(["identity", "seal", "wire", "forge"].map((door) => found(`packages/runtime/src/${folder}/a.ts`, `export * from "../actor/${door}.ts";`)).filter((door) => door !== "").join(), folder).toBe(doors);
     expect(found("packages/hosts/next/src/a.ts", 'import { forgeActor } from "./__tests__/f.ts";')).toBe("a test");
     expect(found("packages/runtime/src/actor/index.ts", 'import { makeActor } from "./identity.ts";')).toBe("");
     expect(found("packages/adapters/postgrest/src/a.ts", 'import { a } from "@kaninabe/runtime/actor/wire";')).toBe("");

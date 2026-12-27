@@ -6,12 +6,15 @@ import { finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import { readImports } from "./imports.ts";
 import type { ImportRef } from "./imports.ts";
+import { asWritten, hasDotPart, isAbsolute, isOutsideName, isRelative, readingsOf } from "./names.ts";
 
 export interface Context {
   readonly architecture: Architecture;
   readonly table: PathTable;
   /** The paths of the snapshot: an imported entry must have its file among them. */
   readonly files: ReadonlySet<string>;
+  /** The packages that the root `package.json` lists with a version. */
+  readonly packages: ReadonlySet<string>;
 }
 
 /** Where an import points: a module, and the unit of that module when the specifier or path names one. */
@@ -50,8 +53,12 @@ const relative = (file: string, specifier: string, ctx: Context): Target | undef
 
 const keyOf = (module: string, unit: string): string => `${module}/${unit}`;
 
+/** Whether a path from the root is a place that tools/ does not read by an import: a module, what the build writes of one, or a place outside the repository. */
+const isBarred = (place: string, ctx: Context): boolean => `${place}/`.startsWith("../") || moduleNameOf(place.replace(/^\.build\//, ""), ctx.table) !== undefined;
+
 const reachesModule = (file: string, specifier: string, ctx: Context): boolean =>
-  specifier.startsWith(PREFIX) || (specifier.startsWith(".") && relative(file, specifier, ctx) !== undefined);
+  specifier.startsWith(PREFIX) ||
+  readingsOf(specifier).some((name) => (isRelative(name) ? isBarred(path.join(path.dirname(file), name), ctx) : isAbsolute(name) || hasDotPart(name) || isBarred(name, ctx)));
 
 const fromTools = (file: string, ref: ImportRef, ctx: Context): Finding[] =>
   reachesModule(file, ref.specifier, ctx) ? [finding("tools-import-module", file, `tools/ imports no module of the tree: ${ref.specifier}`)] : [];
@@ -96,6 +103,15 @@ const checkEntryFile = (file: string, specifier: string, to: Target, ctx: Contex
   return [finding("entry-file-missing", file, `${specifier} is an entry, but ${to.entryFile} does not exist`)];
 };
 
+const checkRelative = (file: string, name: string, from: Target, ctx: Context): Finding[] => {
+  const to = relative(file, name, ctx);
+  if (to?.module === from.module) return checkEdge(file, from, to, ctx);
+  return [finding("relative-escape", file, `${name} leaves the directory of ${from.module}; name the module instead`)];
+};
+
+const checkOutsideName = (file: string, name: string, ctx: Context): Finding[] =>
+  isOutsideName(name, ctx.packages) ? [] : [finding("import-name-unknown", file, `${JSON.stringify(name)} is no relative path, no part of Node written node:<name>, no module and no package that the root package.json lists with a version`)];
+
 const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): Finding[] => {
   if (ref.specifier.startsWith(PREFIX)) {
     const to = named(ref.specifier, ctx);
@@ -104,10 +120,8 @@ const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): F
     if (to.unknownUnit) return [finding("unit-name-not-in-table", file, `${ref.specifier} names no unit or entry of ${to.module}`)];
     return [...checkEdge(file, from, to, ctx), ...checkEntryFile(file, ref.specifier, to, ctx)];
   }
-  if (!ref.specifier.startsWith(".")) return [];
-  const to = relative(file, ref.specifier, ctx);
-  if (to?.module === from.module) return checkEdge(file, from, to, ctx);
-  return [finding("relative-escape", file, `${ref.specifier} leaves the directory of ${from.module}; name the module instead`)];
+  if (!isRelative(asWritten(ref.specifier))) return checkOutsideName(file, ref.specifier, ctx);
+  return readingsOf(ref.specifier).map((name) => checkRelative(file, name, from, ctx)).find((found) => found.length > 0) ?? [];
 };
 
 /** The names that the check reads: a relative path, `node:<name>` or the name of a package, in plain characters. Node decodes or drops others (`%5F`, a tab), so that the text would not say what is loaded. */
@@ -132,6 +146,9 @@ export const importFindings = (file: string, source: string, ctx: Context): Find
   const required = refs.filter((r) => r.kind === "require").map((r) => finding("require-used", file, `${r.specifier === "" ? "require(...)" : `require("${r.specifier}")`}: use import`));
   const others = refs.filter((r) => r.kind !== "require");
   if (from === undefined) return [...required, ...others.flatMap((r) => fromTools(file, r, ctx))];
-  const tests = owner.class === "test" ? [] : others.flatMap((r) => fromSource(file, r));
-  return [...required, ...tests, ...others.flatMap((r) => fromModule(file, r, from, ctx))];
+  const isTest = owner.class === "test";
+  const forms = isTest ? [] : others.flatMap((r) => fromSource(file, r));
+  /** A computed name says nothing to look up, and a name in a refused form is already named. */
+  const readable = (r: ImportRef): boolean => r.specifier !== "" && (isTest || isRelative(r.specifier) || r.specifier.startsWith(PREFIX) || PLAIN_NAME.test(r.specifier));
+  return [...required, ...forms, ...others.filter(readable).flatMap((r) => fromModule(file, r, from, ctx))];
 };

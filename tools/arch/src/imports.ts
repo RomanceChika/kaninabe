@@ -50,7 +50,7 @@ const refOf = (node: ts.Node): ImportRef | undefined => declarationRef(node) ?? 
 
 /** The references of the `/// <reference ... />` lines. A `path` is relative to the file even when it does not start with a dot. */
 const headRefs = (file: ts.SourceFile): ImportRef[] => [
-  ...file.referencedFiles.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: /^[./]/.test(fileName) ? fileName : `./${fileName}` })),
+  ...file.referencedFiles.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: /^[./\\]/.test(fileName) ? fileName : `./${fileName}` })),
   ...file.typeReferenceDirectives.map(({ fileName }): ImportRef => ({ kind: "type-import", specifier: fileName })),
 ];
 

@@ -15,7 +15,6 @@ const BASE_OPTIONS = {
   verbatimModuleSyntax: true,
   allowImportingTsExtensions: true,
   skipLibCheck: true,
-  baseUrl: ".",
 };
 
 /** Name → index file of every module that has a root entry, every named unit and every entry, relative to the repository root. */
@@ -65,7 +64,7 @@ export const sync = (architecture: Architecture): Record<string, string> => {
     "architecture.json": json({ tree: architecture.tree, gate: architecture.gate }),
     "vitest.v3.aliases.json": json(aliases),
     "tsconfig.base.json": json({
-      compilerOptions: { ...BASE_OPTIONS, paths: Object.fromEntries(Object.entries(aliases).map(([name, entry]) => [name, [entry]])) },
+      compilerOptions: { ...BASE_OPTIONS, paths: Object.fromEntries(Object.entries(aliases).map(([name, entry]) => [name, [`./${entry}`]])) },
     }),
     "tsconfig.json": json({ files: [], references: [...modules.map((m) => ({ path: m.dir })), { path: "tools" }] }),
   };

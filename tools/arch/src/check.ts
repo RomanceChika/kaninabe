@@ -10,6 +10,7 @@ import type { Context } from "./edges.ts";
 import { finding } from "./finding.ts";
 import type { Finding, Snapshot } from "./finding.ts";
 import { gitBoundaryFindings } from "./git-boundary.ts";
+import { packagesOf } from "./names.ts";
 import { riderPathFindings } from "./rider-paths.ts";
 import { scriptDirect } from "./script-direct.ts";
 import { sync } from "./sync.ts";
@@ -86,7 +87,7 @@ const bookDrift = (files: Snapshot, architecture: Architecture): Finding[] => {
  */
 export const check = (files: Snapshot, paths: readonly string[]): Finding[] => {
   const architecture = architectureOf(files);
-  const ctx: Context = { architecture, table: pathTableOf(architecture), files: new Set(Object.keys(files)) };
+  const ctx: Context = { architecture, table: pathTableOf(architecture), files: new Set(Object.keys(files)), packages: packagesOf(files["package.json"] ?? "{}") };
   const found = [
     ...moduleStructure(files, ctx),
     ...outsideTable(files, ctx.table),

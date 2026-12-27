@@ -39,8 +39,8 @@ The local ESLint rules of the v3 tree that ESLint and its plugins do not already
 ### arch/doc-path-exists (LC-020..LC-023)
 
 - LC-020: the rule takes one option, `{ tree: string[] }`: the paths of the files of the repository, relative to its root. Without it, or with another shape, the rule refuses to run (the configuration is invalid).
-- LC-021: a path-shaped token of a comment (it begins at the start of the text or after a character that cannot be part of a path: a token cut out of the middle of a longer path, a token that starts with `./` or `../`, and the name of a package that starts with `@`, is not judged) that starts with `docs/`, `compiler/`, `packages/`, `tools/`, `arch/` or `conformance/` must be a file of `tree`, or a folder that holds one (a prefix of a path at a `/` boundary, with or without the last `/`). Otherwise it is an error that names the token.
-- LC-022: a sentence mark that ends the token (`.`, `,`, `;`, `:`, `)`) is not part of it.
+- LC-021: a path-shaped token of a comment (it begins at the start of the text or after any character but a letter or a digit of ASCII, `_`, `.`, `/`, `@` and `-`, so one after `「` or a letter outside ASCII is judged: a token cut out of the middle of a longer path, a token that starts with `./` or `../`, and the name of a package that starts with `@`, is not judged) that starts with `docs/`, `compiler/`, `packages/`, `tools/`, `arch/` or `conformance/` must be a file of `tree`, or a folder that holds one (a prefix of a path at a `/` boundary, with or without the last `/`). Otherwise it is an error that names the token. A token goes on over letters and digits, `_`, `.`, `/`, `-` and every character outside ASCII but white space, so a word that follows a path without a space is read as part of it.
+- LC-022: a sentence mark that ends the token (`.`, `,`, `;`, `:`, `)`, and any punctuation outside ASCII) is not part of it.
 - LC-023: a token inside a URL (`https://…`) is not judged.
 
 ### arch/file-class (LC-030..LC-032)
@@ -75,7 +75,7 @@ The local ESLint rules of the v3 tree that ESLint and its plugins do not already
 - LC-081: silent are `execute function`, `execute on`, `execute to`, and the name of the right: `'execute'` in its own quotes inside a text, and the string `"execute"` alone.
 - LC-082: the one sweep is silent: in `statement.ts`, once in the file, `execute pg_catalog.format('…', pg_catalog.current_database());`, where the format holds no `%` but `%I` and `%L` and no gap of the template. A second one, `%s`, another file, or text put on after the call is an error.
 
-### arch/import-only (LC-090..LC-094)
+### arch/import-only (LC-090..LC-095)
 
 The code that a module runs is what the module table, `arch check` and a reader see in its imports. So a file names what it uses from outside itself in an import, and the rest comes from two closed lists in `src/import-only.table.ts`. The lists hold for every module, so a row is added, with the change that needs it, only for what any module may use. What one module alone needs waits for a permission of that module in the table.
 
@@ -83,7 +83,8 @@ The code that a module runs is what the module table, `arch check` and a reader 
 - LC-091: `import.meta` is an error, whatever is read from it.
 - LC-092: reading the member `constructor` is an error, with a dot and in a pattern. The text `constructor` is an error too. Silent are the text as an element of the list in `new Set([…])`, and the key that an object or a class declares without brackets.
 - LC-093: an import, a re-export or an `import(…)` of a part of Node is an error, unless it has a row in `builtins`, and it takes only names of that row: all of the part at once (its default, `*`, `import(…)`) is an error. A part is written with `node:`; the name without it is an error for each part.
-- LC-094: a type is not judged, because it is gone when the code runs: `typeof process` in a type, a key of an interface, `import type`, `export type`. An `import { type A }` is judged by its part of Node, because the import itself stays, but the name of the type is not looked up in the row.
+- LC-094: a type is not judged but by LC-095, because it is gone when the code runs: `typeof process` in a type, a key of an interface, `import type`, `export type`. An `import { type A }` is judged by its part of Node, because the import itself stays, but the name of the type is not looked up in the row.
+- LC-095: the name `prepareStackTrace` is an error wherever the code writes it: a member, a key, a name of its own, a whole text. A host calls the member of that name with the parts of a stack. No module needs it, so it is silent only in these places, and there wherever it stands: an interface with its name, the literal of a type (`{ … }`), the text of a type, the `typeof` of a type and the result `x is A`. Outside them it is an error in a type too: the name of a `type`, a parameter of the type of a function, a name in `import type` or `export type`.
 - The rule reads the text of one file: no types, and no other file.
 
 ## Package promise
@@ -100,6 +101,7 @@ The code that a module runs is what the module table, `arch check` and a reader 
 - SQL in a file of `compiler/` outside `compiler/emit/src/sql/`: LC-055 judges what is put into it, and nothing says that it may not stand there.
 
 - The words `review` and `round` are not markers (ruled 2026-12-24): they are words of the subject of this repository, not signs of history. This leaves the plan's word list on purpose.
+- A name that the code puts together or is given when it runs: `import-only` reads only what is written. The review looks for it (`docs/rules/process/common/standards/review-viewpoints.md`).
 - Which outside packages a module may import, and the form of the name in an import: `import-only` judges the parts of Node only.
 - The Japanese forms of the history markers; the markers in other languages.
 - A token that is not under one of the six prefixes (`README.md`, `SPEC.md`); a token with a glob.

@@ -39,6 +39,30 @@ describe("LC-021 only a token that starts as a path is judged", () => {
   });
 });
 
+describe("LC-021 a character outside ASCII is part of the path", () => {
+  const LETTERS = ["docs/rules/名前.md", "docs/é.md", "docs/a/😀.md"];
+  const wide = (text: string): string[] => lint("doc-path-exists", `// ${text}\nexport const a = 1;\n`, "src/example.ts", [{ tree: [...TREE, ...LETTERS] }]);
+
+  it.each(["docs/rules/無い.md", "docs/rules/process/ö.md", "docs/😁.md", "docs/rules/process/standard.mdの", "docs/rules/\u200b", "docs/a「b」c.md"])("names the whole of %s, whose start is a folder of the tree", (path) => {
+    expect(names(wide(`see ${path} here`), `${path}: `)).toBe(true);
+  });
+  it.each(LETTERS)("LC-021 control: is silent for %s, which the tree has", (path) => {
+    expect(wide(`see ${path} here`)).toEqual(SILENT);
+  });
+  it.each(["“", "「", "は", "é", "—"])("judges a path right after %s, which does not make it the middle of a longer one", (before) => {
+    expect(names(wide(`see ${before}docs/missing.md`), "docs/missing.md: ")).toBe(true);
+    expect(wide(`see ${before}docs/rules/名前.md`)).toEqual(SILENT);
+  });
+  it.each(["\u3000", "\u00a0"])("LC-021 control: a space outside ASCII ends the path (%j)", (space) => {
+    expect(wide(`see docs/rules/名前.md${space}here`)).toEqual(SILENT);
+    expect(names(wide(`see docs/rules/無い.md${space}here`), "docs/rules/無い.md: ")).toBe(true);
+  });
+  it.each([..."。、」”…）—–’»！？：；・‥『』〉】〜", "。」", ".”", "”."])("LC-022 does not take the mark %s that ends a sentence as part of the path", (mark) => {
+    expect(wide(`see docs/rules/名前.md${mark}`)).toEqual(SILENT);
+    expect(names(wide(`see docs/rules/無い.md${mark}`), "docs/rules/無い.md: ")).toBe(true);
+  });
+});
+
 describe("LC-022 and LC-023 the end of the token", () => {
   it.each([".", ",", ";", ":", ")"])("does not take the mark %s that ends a sentence as part of the path", (mark) => {
     expect(doc(`(see tools/gate/src/main.ts${mark}`)).toEqual(SILENT);

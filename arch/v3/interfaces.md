@@ -1131,11 +1131,12 @@ Finding `PS1`: one name is given to two things of a schema (tables, views, seque
 ## 13. `lower/access` — `compiler/lower/access` (prefix PA). Layer: access. Security core. Its plan types live in `plan`
 
 Landed: `compiler/plan/src/index.ts`: `AccessPlan`, `RolePlan`, `RoleGround`, `ClaimGround`, `LoweredRule`, `TableAccess`, `ReadVisibility`, `PolicyPlan`, `HelperPlan`, `AccessGrants`, `FunctionGrant`, `OwnerAccess`, `GrantsPlan`, `CLOCK`, `REFUSE_OPERATION`, `REFUSE_READER`
+Landed: `compiler/lower/src/access/index.ts`: `planAccess`, `restrict`, `empty`, `operandOf`
 
 ```ts
 // entry: .
 export function planAccess(spec: CompleteSpec, profile: PlatformProfile): Lowered<AccessPlan>;
-export function restrict(plan: AccessPlan, scope: Scope): AccessPlan;              // identity for roles, grants and policies (access is never partially installed); kept so that every slice-producing unit has the same shape (SliceRow.restrict)
+export function restrict(plan: AccessPlan, _scope: Scope): AccessPlan;             // identity for roles, grants and policies (access is never partially installed); kept so that every slice-producing unit has the same shape (SliceRow.restrict)
 export function empty(): AccessPlan;
 export function splitActorTerms(cond: Cond): { actor: Cond | null; rest: Cond | null };   // conjuncts whose every path binds to the actor row | the others. Used by tenancy checks (V20, V26) only
 type Name = ReturnType<typeof namer>;
@@ -1184,6 +1185,10 @@ export function finalGrants(plans: Plans, handWritten?: readonly MadeFunction[])
 ```
 
 Finding `PA1`: the platform can end a login session and no policy asks for that yet (`unsupported`).
+
+`planAccess` throws, used or not, for what `CompleteSpec` can hold and `lower/access` does not lower yet: another ground of a role, `implies`, a rule for creating, writing or deleting, a filter, a hidden field, a read scope other than `all` and `none`, a path over a reference, and a default role of an actor whose row has states. It throws too when a name leads to a part that is not in its place, and when one id stands for two rules that a later plan could not tell apart. No role, rule or condition is left out in silence, for one that is left out shows more than the document says. The unit that lowers one of them takes its throw away. The whole list is in `compiler/lower/SPEC.md`.
+
+Condition of completion for the unit after which `readSpec` first returns a `complete` that is not null: every case in that list that a document can write is a finding there, so that whoever writes a document never meets a throw of `planAccess`.
 
 Findings of `finalGrants`, beside `PG1` (section 9), both of class `invalid`:
 

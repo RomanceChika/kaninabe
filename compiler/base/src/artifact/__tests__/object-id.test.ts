@@ -5,18 +5,25 @@ const KINDS: Record<SchemaObjectKind, true> = {
   schema: true, table: true, constraint: true, index: true, sequence: true, trigger: true, function: true, policy_set: true, view: true, acl: true, acl_sweep: true, exposure: true,
 };
 const ALLOWED = "(),.0123456789[]_abcdefghijklmnopqrstuvwxyz";
-const accepts = (key: string): boolean => {
+const ALL = Object.keys(KINDS).filter((kind): kind is SchemaObjectKind => kind in KINDS);
+const made = (kind: SchemaObjectKind, key: string): string | undefined => {
   try {
-    return objectId("table", key) === `table:${key}`;
+    return objectId(kind, key);
   } catch {
-    return false;
+    return undefined;
   }
+};
+/** False only when every kind throws. A key that is taken comes back as it was given. */
+const accepts = (key: string): boolean => {
+  const ids = ALL.map((kind) => made(kind, key));
+  if (ids.every((id) => id === undefined)) return false;
+  expect(ids).toEqual(ALL.map((kind) => `${kind}:${key}`));
+  return true;
 };
 
 describe("objectId", () => {
   it("AR-034: is the kind, a colon and the key, for every kind", () => {
-    const kinds = Object.keys(KINDS).filter((kind): kind is SchemaObjectKind => kind in KINDS);
-    expect(kinds.map((kind) => objectId(kind, "library.loans"))).toEqual(kinds.map((kind) => `${kind}:library.loans`));
+    expect(ALL.map((kind) => objectId(kind, "library.loans"))).toEqual(ALL.map((kind) => `${kind}:library.loans`));
     const types = ["uuid", "text", "boolean", "integer", "bigint", "numeric", "timestamp with time zone", "date", "jsonb", "tstzrange", "daterange", "base.loans"];
     const lend = `library.lend(${types.flatMap((type) => [type, `${type}[]`]).join(",")})`;
     const ids: ObjectId[] = [objectId("function", lend), objectId("trigger", "library.loans.closed"), objectId("acl", "closing"), objectId("table", "a")];
@@ -28,11 +35,11 @@ describe("objectId", () => {
     const taken = (place: (char: string) => string): string => chars.filter((char) => accepts(place(char))).join("");
     for (const place of [(char: string) => `${char}a`, (char: string) => `a${char}`, (char: string) => char]) expect(taken(place)).toBe(ALLOWED);
     expect(taken((char) => `a${char}a`)).toBe(` ${ALLOWED}`);
-    expect(["\u2028", "\uff41", "\ud800", "\u{1f4d6}"].filter((char) => accepts(`a${char}a`) || accepts(char))).toEqual([]);
+    expect(["\u2028", "\uff41", "\uff11", "\ud800", "\u{1f4d6}"].filter((char) => accepts(`a${char}a`) || accepts(char))).toEqual([]);
     expect(accepts("a".repeat(100_000))).toBe(true);
   });
 
   it.each(["", " ", " a", "a ", "a  b", "library.loans\n-- x", "a\n"])("AR-035: throws on the key %j", (key) => {
-    expect(() => objectId("table", key)).toThrow();
+    for (const kind of ALL) expect(() => objectId(kind, key)).toThrow();
   });
 });

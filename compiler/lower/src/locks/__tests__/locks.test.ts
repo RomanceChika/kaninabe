@@ -12,17 +12,23 @@ interface Change { readonly schema?: SchemaPlan; readonly access?: AccessPlan; r
 const apart = (input: Parameters<typeof planLocks>[0]): Parameters<typeof planLocks>[0] => JSON.parse(JSON.stringify(input));
 const inputOf = ({ schema = LIBRARY, access = ROLES, write = {} }: Change): Parameters<typeof planLocks>[0] => ({ schema, access, write: { ...GIVE_BACK, ...write } });
 const planned = (change: Change = {}): ReturnType<typeof planLocks> => lookingOnlyWhereItMay(planLocks, apart(inputOf(change)));
-/** What is said about the change, or `planned` when the whole answer is the one of its tables, its target and its place: two locks, or one lock and `PL2`. */
-const saidOf = (input: Parameters<typeof planLocks>[0], run: typeof planLocks): string => {
+/** What is said about the input, or `planned` when the whole answer is the one of its tables, its target and its place: two locks, or one lock and `PL2`. */
+const answerOf = (input: Parameters<typeof planLocks>[0], given: Parameters<typeof planLocks>[0], run: typeof planLocks): string => {
   try {
     const { actorTable, table, target, at } = input.write;
-    const answer = toCanonicalJson(run(apart(input)));
+    const answer = toCanonicalJson(run(given));
     if (actorTable === null || target === null) return answer;
     const whole = toCanonicalJson(actorTable) === toCanonicalJson(table) ? sharedLockOf(table, target, at) : locksOf(actorTable, table, target);
     return answer === toCanonicalJson(whole) ? "planned" : answer;
   } catch (error) {
     return error instanceof Error ? error.message : "no error";
   }
+};
+/** The same, and that the plans that were given stay as they were, whether locks come back, a finding, or an error. */
+const saidOf = (input: Parameters<typeof planLocks>[0], run: typeof planLocks): string => {
+  const given = apart(input);
+  const said = answerOf(input, given, run);
+  return JSON.stringify(given) === JSON.stringify(input) ? said : `the plans were changed, and: ${said}`;
 };
 /** Other functions and other places in the specs: they are only written into what is said. */
 const FUNCTIONS = [functionKey(named("a"), []), functionKey(named("edit_member", "exposed"), ["uuid", "text", "jsonb"]), functionKey(named("loans"), ["uuid"])];
@@ -285,8 +291,20 @@ describe("what this version does not lock for", () => {
     const others = ([numberedRow("guard", 0), numberedRow("lock", 2), numberedRow("guard", 10), "new", "old"] as const).map((row): Operand => ({ k: "column", row, column: field("is_lent") }));
     for (const table of [LOANS, MEMBERS]) for (const operand of [parent, deep, change(parent), change(change(parent)), ...others]) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe(refusedFor("a rule that reads another row"));
   });
-  it.each(places)("PL-007 control: %s that reads the row itself, the actor, the time or a change gets its locks", (_place, rules) => {
-    for (const table of [LOANS, MEMBERS]) for (const operand of [own, { ...own, row: "actor" }, change(own), { k: "actor_id" }, { k: "now" }] as const) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe("planned");
+  it.each(places)("PL-007 control: %s that reads the row itself, the actor, the time, a parameter, a constant or a change gets its locks", (_place, rules) => {
+    const plain: readonly Operand[] = [own, { ...own, row: "actor" }, { k: "actor_id" }, { k: "now" }, TARGET, { k: "literal", type: "text", value: "lent" }, { k: "literal", type: "uuid", value: null }];
+    for (const table of [LOANS, MEMBERS]) for (const operand of [...plain, ...plain.map(change), change(change(own))]) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe("planned");
+  });
+  it.each([LOANS, MEMBERS])("PL-007 every kind of rule with no rule, one that always holds, one that never does, one that reads the row or one that reads a parent, all together: a parent alone refuses a write to $name", (table) => {
+    const conditions: readonly (CondOrConst | null)[] = [null, { c: "always" }, { c: "never" }, when(own), when(parent)];
+    const [refused, seen] = [refusedFor("a rule that reads another row"), new Set<string>()];
+    const rules = (condition: CondOrConst | null): readonly ReturnType<typeof ruleOf>[] => (condition === null ? [] : [ruleOf(condition)]);
+    for (const creates of conditions) for (const writes of conditions) for (const deletes of conditions) for (const transition of conditions) for (const read of conditions) {
+      const access = { creates: rules(creates), writes: rules(writes), deletes: rules(deletes), transitions: transition === null ? [] : [moveOf(transition)], reads: read === null ? [] : [readOf({ when: read })] };
+      const expected = [creates, writes, deletes, transition, read].includes(conditions[4] ?? null) ? refused : "planned";
+      seen.add(`${String(saidOf(inputOf({ access: { ...ROLES, tables: [rulesOf(table, access)] }, write: { table } }), planLocks) === expected)} ${expected}`);
+    }
+    expect([...seen].toSorted()).toStrictEqual([`true ${refused}`, "true planned"]);
   });
   it("PL-007 it throws for a table that no rule of access is about", () => {
     const none = refusedFor("a table without rules of access: loans");
@@ -311,10 +329,6 @@ describe("what this version does not lock for", () => {
     ["entry of the table", [rulesOf(LOANS, { transitions: [moveOf(when(parent))] }), rulesOf(LOANS)]],
   ])("PL-007 it throws when the first %s reads another row and the last does not", (_what, tables) => {
     expect(answerTo({ access: { ...ROLES, tables } })).toBe(refusedFor("a rule that reads another row"));
-  });
-  it("PL-007 control: a parameter, a constant, and a rule that never holds get their locks", () => {
-    const operands: readonly Operand[] = [TARGET, { k: "literal", type: "text", value: "lent" }, { k: "literal", type: "uuid", value: null }, change(TARGET)];
-    for (const condition of [...operands.map((operand) => when(operand)), { c: "never" }] as const) expect(answerTo({ access: withRules({ transitions: [moveOf(condition)] }) })).toBe("planned");
   });
   it("PL-005 it throws for a trigger of every timing, for some columns, and under a condition", () => {
     const plain = triggerOf(LOANS, "update");
@@ -383,11 +397,24 @@ describe("what this version does not lock for", () => {
     expect(answerTo({ schema: schemaOf(tableOf(log), tableOf(MEMBERS)) })).toBe(refusedFor("a table that the spec does not make: loans"));
   });
 
-  it("PL-005 PL-006 a table whose name is the beginning of another is another table", () => {
-    const [loan, member] = [named("loan"), named("member")];
-    expect(answerTo({ schema: schemaOf(tableOf(loan), tableOf(MEMBERS)) })).toBe(refusedFor("a table that the spec does not make: loans"));
-    expect(answerTo({ access: { ...ROLES, tables: [rulesOf(loan)] } })).toBe(refusedFor("a table without rules of access: loans"));
-    for (const claim of [claimOf(member), claimOf(named("members_log"))]) expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("keeper", claim)) })).toBe(refusedFor("a role that is judged on a row of another table"));
+  const near = ({ schema, name }: QName): readonly QName[] => [
+    ...(["base", "exposed", "platform_auth"] as const).filter((slot) => slot !== schema).map((slot) => ({ schema: slot, name })),
+    ...[name.slice(1), name.slice(0, -1), `old_${name}`, `${name}_log`].map((other) => named(other)),
+  ];
+  it.each(near(LOANS))("PL-005 PL-007 the table $schema.$name is not the written one", (other) => {
+    expect(answerTo({ schema: schemaOf(tableOf(other), tableOf(MEMBERS)) })).toBe(refusedFor("a table that the spec does not make: loans"));
+    expect(answerTo({ access: { ...ROLES, tables: [rulesOf(other)] } })).toBe(refusedFor("a table without rules of access: loans"));
+    expect(answerTo({ schema: { ...LIBRARY, frameworkTables: [tableOf(other, { origin: "framework", appendOnly: true })] } })).toBe("planned");
+    expect(answerTo({ access: { ...ROLES, tables: [rulesOf(LOANS), rulesOf(other, { writes: [ruleOf(when(parent))] })] } })).toBe("planned");
+  });
+  it.each(near(MEMBERS))("PL-001 PL-003 PL-006 the table $schema.$name is not the one of the actor", (other) => {
+    expect(answerTo({ schema: schemaOf(tableOf(LOANS), tableOf(MEMBERS), tableOf(other)), access: { ...ROLES, tables: [rulesOf(other)] }, write: { table: other } })).toBe("planned");
+    const judged = accessOf(roleOf("member", { g: "actor_row", actorTable: other, claim: claimOf(other) }, [claimOf(other)]), roleOf("librarian", claimOf(other)));
+    expect(answerTo({ schema: schemaOf(tableOf(LOANS), tableOf(other)), access: judged, write: { actorTable: other } })).toBe("planned");
+    expect(answerTo({ schema: schemaOf(tableOf(LOANS), tableOf(MEMBERS), tableOf(other)), access: { ...judged, tables: [rulesOf(MEMBERS)] }, write: { actorTable: other, table: MEMBERS } })).toBe("planned");
+    expect(answerTo({ schema: schemaOf(tableOf(LOANS), tableOf(other)) })).toBe(refusedFor("an actor in a table that the spec does not make: members"));
+    expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("keeper", claimOf(other))) })).toBe(refusedFor("a role that is judged on a row of another table"));
+    expect(answerTo({ access: accessOf(roleOf("keeper", claimOf(other))) })).toBe(refusedFor("an actor in a table that no role is judged on: members, nor for a role that is judged on a row of another table"));
   });
 
   const [triggered, referring] = [{ triggers: [triggerOf(LOANS, "update")] }, { writtenRefs: [{ column: via, references: BOOKS, value: TARGET }] }] as const;

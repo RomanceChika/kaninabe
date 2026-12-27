@@ -90,6 +90,12 @@
     "design-error": 1
    },
    "commit": "6b1dcf854c24e340c747720cded44b548a4ef994"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "937a43f7e6165a7b6d9bef338b785f2b1baecc22"
   }
  ]
 }

@@ -1,9 +1,9 @@
 import { toCanonicalJson } from "@kaninabe/base/findings";
 import * as entry from "@kaninabe/lower/access";
 import { empty, planAccess, restrict } from "@kaninabe/lower/access";
-import type { AccessGrants } from "@kaninabe/plan";
+import type { AccessGrants, AccessPlan, Lowered } from "@kaninabe/plan";
 import { describe, expect, it } from "vitest";
-import type { CompleteSpec } from "@kaninabe/spec/model";
+import type { Aggregate, CompleteSpec } from "@kaninabe/spec/model";
 import { aggregate, at, clerk, desk, entityOf, event, expr, field, librarian, machine, member, planned, PROFILE, read, reads, ref, role, specOf, staff, status, tableDecl } from "./library.ts";
 
 // C-08a, arch/v3/interfaces.md section 13: the functions, the grants, the problems, and the plan as a whole.
@@ -92,8 +92,7 @@ describe("the problems", () => {
     expect(plan.tables).toHaveLength(3);
   });
 
-  it("PA-017 a text that is no name is never handed on as one, in a table, a column, a policy, a function or a grant", () => {
-    const text = 'x"; drop table loans; --';
+  it.each(['x"; drop table loans; --', "Loans"])("PA-017 a text that is no name is never handed on as one, in a table, a column, a policy, a function or a grant: %s", (text) => {
     const [badDesk, badStatus] = [field(text, desk.type), field(text, { kind: "state", machine: "loan" })];
     const own = aggregate("staff", text, { isActor: true, entity: entityOf("staff", [badDesk]) });
     const odd = role(text, { claim: { aggregate: ref(own), field: ref(badDesk), values: ["front"] } });
@@ -104,13 +103,30 @@ describe("the problems", () => {
     expect(plan.tables.map((one) => [one.table, one.transitions.map(({ stateColumn }) => stateColumn), one.policies.map((policy) => [policy.name, policy.table])])).toStrictEqual([[table, [], []], [table, ["_"], [["_", table]]]]);
     expect([plan.helpers.map(({ fn }) => [fn.key, fn.name]), plan.grants.tables.map((grant) => grant.table)]).toStrictEqual([[["base._()", table]], [table, table]]);
   });
-  it("PA-017 a bad name in a condition is reported at its rule", () => {
-    const guard = expr("pages > 1", "guard");
-    const badPages = field("Pages", { kind: "scalar", value: "integer" });
-    const bad = { ...guard, ast: { ...guard.ast, path: { segments: ["pages"], key: "pages", type: { kind: "integer", nullable: false, resolved: { root: "row", hops: [], field: badPages } } } } } as const;
-    if (bad.ast.kind !== "compare") throw new Error("no comparison");
-    const { problems } = planned(specOf([librarian], [staff, aggregate("loan", "loans", { entity: entityOf("loan", [status, badPages]), machines: [machine([event("return_item", { guard: { source: bad.source, position: bad.position, ast: bad.ast } })])] })]));
-    expect(problems.map(({ id, at: where }) => [id, where])).toStrictEqual([["PK1", at("events.return_item")]]);
+
+  it.each(['x"; drop table loans; --', "Staff"])("PA-017 the table of the people who act is reported once, where it stands, whatever the ground of the role: %s", (text) => {
+    const own = aggregate("staff", text, { isActor: true, entity: entityOf("staff", [desk]) });
+    const claimed = role("clerk", { claim: { aggregate: ref(own), field: ref(desk), values: ["front"] } });
+    const actorTable = { schema: "base", name: "_" };
+    for (const [one, ground] of [[member, { g: "actor_row", actorTable, claim: null }], [claimed, { g: "claim", actorTable, field: "desk", values: ["front"] }]] as const) {
+      const { plan, problems } = planned(specOf([one], [own]));
+      expect(plan.roles[0]?.ground).toStrictEqual(ground);
+      expect(problems.map(({ id, at: where }) => [id, where])).toStrictEqual([["PK1", at("aggregates.staff")]]);
+    }
+  });
+
+  it.each(['x"; drop table loans; --', "Pages"])("PA-017 a bad name in a condition is reported at its rule, and its text goes nowhere: %s", (text) => {
+    const badPages = field(text, { kind: "scalar", value: "integer" });
+    const path = { pages: { kind: "integer", nullable: false, resolved: { root: "row", hops: [], field: badPages } } } as const;
+    const loan = (change: Partial<Aggregate>): Lowered<AccessPlan> => planned(specOf([librarian], [staff, aggregate("loan", "loans", { entity: entityOf("loan", [status, badPages]), ...change })]));
+    const guarded = loan({ machines: [machine([event("return_item", { guard: expr("pages > 1", "guard", path) })])] });
+    const seen = loan(reads(read("loan_read", { when: expr("pages > 1", "reads_when", path) })));
+    for (const [{ plan, problems }, where] of [[guarded, "events.return_item"], [seen, "reads.loan_read"]] as const) {
+      const table = plan.tables[1];
+      const when = table?.transitions[0]?.rule.when ?? table?.reads[0]?.when;
+      expect(when?.c === "cond" ? Object.values(when.cond.bind) : null).toStrictEqual([{ k: "column", row: "target", column: "_" }]);
+      expect(problems.map((problem) => [problem.id, problem.at])).toStrictEqual([["PK1", at(where)]]);
+    }
   });
 
   it("PA-017 control: a spec with good names has no problem, up to the longest name", () => {

@@ -12,7 +12,7 @@ const DESK = { kind: "enum", values: ["front", "back", "archive"], nullable: fal
 const PATHS: Readonly<Record<string, PathType<ResolvedPath>>> = {
   id: { kind: "ref", nullable: false, resolved: onRow(id) }, desk: { ...DESK, resolved: onRow(desk) }, "actor.status": { kind: "enum", values: ["on_loan"], nullable: false, resolved: { root: "actor", field: status } },
 };
-const people = (change: Partial<Aggregate>): Aggregate => aggregate("staff", "staff_members", { isActor: true, entity: { ...entityOf("staff", []), fields: [id, desk, status] }, ...change });
+const people = (change: Partial<Aggregate>): Aggregate => aggregate("staff", "staff_members", { isActor: true, entity: { ...entityOf("staff", []), fields: [id, desk] }, ...change });
 const staffOf = (change: Partial<Aggregate>): TableAccess | undefined => planned(specOf([member], [people(change)])).plan.tables[0];
 const bindOf = (when: CondOrConst | undefined): unknown => (when?.c === "cond" ? Object.entries(when.cond.bind) : null);
 const onlyOwn = read("staff_read", { by: [ref(member)], when: expr("id == actor.id", "reads_when", PATHS) });
@@ -22,7 +22,7 @@ describe("the table of the people who act", () => {
     expect(bindOf(staffOf(reads(onlyOwn))?.reads[0]?.when)).toStrictEqual([["id", { k: "column", row: "target", column: "id" }], ["actor.id", { k: "actor_id" }]]);
     expect(staffOf(reads(onlyOwn))?.sessionAlive).toBe(false);
     const move = event("move", { by: [], guard: expr("desk == actor.desk", "guard", PATHS) });
-    const [table] = planned(specOf([], [people({ machines: [machine([move])] })])).plan.tables;
+    const [table] = planned(specOf([], [people({ entity: { ...entityOf("staff", []), fields: [id, desk, status] }, machines: [machine([move])] })])).plan.tables;
     expect(bindOf(table?.transitions[0]?.rule.when)).toStrictEqual([["desk", { k: "column", row: "target", column: "desk" }], ["actor.desk", { k: "column", row: "actor", column: "desk" }]]);
   });
 
@@ -66,6 +66,6 @@ describe("two tables", () => {
 
   it("PA-022 control: the same condition passes on people who have the field", () => {
     const loan = aggregate("loan", "loans", { machines: [machine([event("return_item", { by: [], guard: expr("actor.status == on_loan", "guard", PATHS) })])] });
-    expect(planned(specOf([], [people({}), loan])).problems).toStrictEqual([]);
+    expect(planned(specOf([], [people({ entity: { ...entityOf("staff", []), fields: [id, desk, status] } }), loan])).problems).toStrictEqual([]);
   });
 });

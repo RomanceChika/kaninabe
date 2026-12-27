@@ -59,6 +59,7 @@ describe("the grounds", () => {
   it("PA-004 a role for everybody with a row throws when the row of the actor has states: it would hold for who has left", () => {
     const states = aggregate("staff", "staff_members", { isActor: true, entity: entityOf("staff", [status, isLibrarian]), machines: [machine([])] });
     expect(() => planned(both([member], [states]))).toThrow("the role member is held by everybody with a row, and the row of the actor has states");
+    for (const fields of [[status], [desk, status]]) expect(() => planned(both([member], [aggregate("staff", "staff_members", { isActor: true, entity: entityOf("staff", fields) })]))).toThrow("the role member is held by everybody with a row, and the row of the actor has states");
     expect(planned(both([role("head", { claim: { aggregate: ref(states), field: ref(isLibrarian), values: null } })], [states])).plan.roles).toHaveLength(1);
     const present = role("present", { claim: { aggregate: ref(states), field: ref(status), values: ["on_loan"] } });
     expect(planned(both([present], [states])).plan.roles[0]?.ground).toStrictEqual({ g: "claim", actorTable: TABLE, field: "status", values: ["on_loan"] });

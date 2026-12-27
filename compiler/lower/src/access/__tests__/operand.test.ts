@@ -31,7 +31,7 @@ describe("operandOf", () => {
   });
 
   it("PA-017 a field whose name is no name is reported where the path stands, on both rows, and its text goes nowhere", () => {
-    for (const [path, row] of [[{ root: "actor", field: field('x"; drop table loans; --', desk.type) }, "actor"], [{ root: "row", hops: [], field: field('x"; drop table loans; --', desk.type) }, "target"]] as const) {
+    for (const odd of [field('x"; drop table loans; --', desk.type), field("Desk", desk.type)]) for (const [path, row] of [[{ root: "actor", field: odd }, "actor"], [{ root: "row", hops: [], field: odd }, "target"]] as const) {
       const found: LoweringProblem[] = [];
       expect(operandOf(path, namer((problem) => found.push(problem)), at("here"))).toStrictEqual({ k: "column", row, column: "_" });
       expect(found.map((problem) => [problem.id, problem.at])).toStrictEqual([["PK1", at("here")]]);

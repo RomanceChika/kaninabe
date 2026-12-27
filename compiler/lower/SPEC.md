@@ -14,7 +14,7 @@ entry point `./access`。だれがどの role を持つか、だれにどの行�
 ### role
 
 - PA-003: plan の `roles` は、使われていない role も含めて、仕様の role の全部を、仕様の順に持つ。`global` の根拠は、実行者の行の、claim が名指す列(値の list が在れば、そのどれかと同じこと。無ければ、真偽値の列が true であること)である。`authenticated_default` の根拠は、実行者の行が在ることである。
-- PA-004: 根拠を作れない role が 1 つでも在れば、使われていなくても throw する。`anonymous`、`system`、`contextual`、知らない種類、ほかの role を含む role、binding を持つ role、claim の無い `global`、claim の在る `authenticated_default`、実行者の集約が状態機械を持つ時の `authenticated_default`(状態の条件が無いので、辞めた人や休んでいる人にも立つ)、実行者でない集約の列の claim、実行者の集約が無い仕様の role が、これに当たる。
+- PA-004: 根拠を作れない role が 1 つでも在れば、使われていなくても throw する。`anonymous`、`system`、`contextual`、知らない種類、ほかの role を含む role、binding を持つ role、claim の無い `global`、claim の在る `authenticated_default`、実行者の行に状態の列が在る時の `authenticated_default`(状態の条件が無いので、辞めた人や休んでいる人にも立つ)、実行者でない集約の列の claim、実行者の集約が無い仕様の role が、これに当たる。
 - PA-005: 実行者の集約が 2 つ在る仕様、`authenticated_default` の role が 2 つ在る仕様、同じ名前の role が 2 つ在る仕様では throw する。
 - PA-006: `roleTables` は、全部の role を `implications` と `gates` に載せる。`implications` は自分だけ、`gates` は空の list である。`claims` は claim の role だけを、`authenticated` は `authenticated_default` の role だけを持つ。`closure` は `implications` と同じである。
 

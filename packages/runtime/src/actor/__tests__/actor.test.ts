@@ -110,6 +110,7 @@ describe("the resolver", () => {
 
   it("RT-044 control: the message of a stop holds no value of the session", async () => {
     await expect(resolverOf({ ...signedIn, userId: "secret-id" }, row).resolve()).rejects.not.toThrow("secret-id");
+    expect(await resolverOf({ ...signedIn, userId: "secret-id" }, row).resolve().catch((error: unknown) => error)).not.toHaveProperty("cause");
     for (const given of [["secret"], [{ ...row, status: "secret" }], "secret", { status: "secret" }, { ...row, status: ["secret"] }, { is_librarian: "secret" }]) {
       const stopped: unknown = await resolverOf(signedIn, given).resolve().catch(String);
       expect(stopped).toMatch(/^Error: the (?:row|field \w+) of the actor (?!.*secret)/u);
@@ -171,11 +172,11 @@ describe("an actor", () => {
   const known = (actor: Actor): unknown => rolesOf({ roles }, actor).roles;
   const everyKind = (): readonly Actor[] => [forgeActor.human(ANN, claims()), forgeActor.system(nightly, BOB), forgeActor.anonymous()];
   it.each(COPIES)("RT-046 %s of an actor is no actor", (_title, change) => {
-    for (const actor of everyKind()) expect(() => known(untyped(change(actor))), actor.kind).toThrow(NOT_MADE);
+    for (const actor of everyKind()) expect(() => known(untyped(change(actor))), actor.kind).toThrow(new Error(NOT_MADE));
   });
 
   it("RT-046 no copy of an actor is an actor", () => {
-    for (const [title, change] of COPIES) for (const actor of everyKind()) expect(() => known(untyped(change(actor))), `${title} of ${actor.kind}`).toThrow(NOT_MADE);
+    for (const [title, change] of COPIES) for (const actor of everyKind()) expect(() => known(untyped(change(actor))), `${title} of ${actor.kind}`).toThrow(new Error(NOT_MADE));
   });
 
   it("RT-046 control: the actor itself is one", () => {

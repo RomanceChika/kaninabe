@@ -132,6 +132,7 @@ describe("a broken invariant", () => {
 
   it("RT-064 the name counts when it stands on its own later in the message", () => {
     expect(read("23505", 'old_loans_one_open and "loans_one_open"')).toStrictEqual({ kind: "invariant", invariant: "INV-LOAN-001" });
+    expect(read("23505", '"loans_one_open" of "loans_one_open_log"')).toStrictEqual({ kind: "invariant", invariant: "INV-LOAN-001" });
     expect(read("23505", '"loans_due" of "loans_due_check"')).toStrictEqual({ kind: "invariant", invariant: "INV-LOAN-003" });
   });
 

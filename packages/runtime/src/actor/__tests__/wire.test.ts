@@ -21,7 +21,7 @@ describe("who travels", () => {
 
   it("RT-046 a copy of an actor gets no identity", () => {
     for (const actor of [forgeActor.human(ANN, claims()), forgeActor.system(nightly, BOB), forgeActor.anonymous()]) {
-      for (const [title, change] of COPIES) expect(() => identityOf(untyped(change(actor))), `${title} of ${actor.kind}`).toThrow("not an actor that the runtime made");
+      for (const [title, change] of COPIES) expect(() => identityOf(untyped(change(actor))), `${title} of ${actor.kind}`).toThrow(new Error("not an actor that the runtime made"));
     }
   });
 
@@ -46,7 +46,7 @@ describe("the seal", () => {
     ["a text", () => ANN],
   ];
   it("RT-104 nothing but the sealed object opens", () => {
-    for (const [title, forge] of forged) expect(() => openIdentity(untyped(forge(ann()))), title).toThrow(NOT_SEALED);
+    for (const [title, forge] of forged) expect(() => openIdentity(untyped(forge(ann()))), title).toThrow(new Error(NOT_SEALED));
   });
 
   it("RT-104 the constructor makes nothing, directly, through Reflect or in a subclass", () => {

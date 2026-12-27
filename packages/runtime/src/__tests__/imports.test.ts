@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -37,8 +37,8 @@ const DOORS: ReadonlyMap<string, readonly string[]> = new Map([
 
 /** The path that a text names, without its extension and without `index`: whatever way it is written, one file has one name. */
 const targetOf = (file: string, text: string): string => {
-  const path = text.startsWith(".") ? relative(root, resolve(root, dirname(file), text)).split(sep).join("/") : text.replace(/^@kaninabe\/runtime\/actor(?=\/|$)/u, ACTOR);
-  return path.replace(/(?:\.d)?\.[cm]?[jt]sx?$/u, "").replace(/\/index$/u, "");
+  const path = text.startsWith(".") ? relative(root, resolve(root, dirname(file), text)).split(sep).join("/") : posix.normalize(text).replace(/^@kaninabe\/runtime\/actor(?=\/|$)/u, ACTOR);
+  return path.replace(/(?:\.d)?\.[cm]?[jt]sx?$/u, "").replace(/\/(?:index)?$/u, "");
 };
 
 const mayName = (file: string, door: string): boolean => (file.startsWith(`${ACTOR}/`) ? door.split("/")[0] !== "forge" || file.startsWith(`${ACTOR}/forge/`) : (DOORS.get(door) ?? []).some((folder) => file.startsWith(folder)));
@@ -88,6 +88,7 @@ describe("the files that make and open an identity", () => {
     expect(found("packages/runtime/src/entry/index.ts", 'import { a } from "../actor/wire";')).toBe("wire");
     for (const [name, end] of ["seal", "identity", "helper", "forge", "wire"].flatMap((one) => ["", ".ts", ".js", ".mjs", ".d.ts"].map((ending) => [one, ending] as const))) expect(found("packages/runtime/src/entry/index.ts", `export * from "../actor/${name}${end}";`), name + end).toBe(name);
     expect(found("packages/runtime/src/actor/index.ts", 'import { forgeActor } from "./forge/index.ts";')).toBe("forge");
+    for (const text of ["packages/runtime/src/ports/../actor/forge/index.ts", "packages/runtime/src/actor/./forge", "packages/runtime/src/actor/forge/", "./packages/../packages//runtime/src/actor/forge", "@kaninabe/runtime/ports/../actor/forge", "@kaninabe/runtime/actor/./forge"]) expect(found(text.startsWith("./") ? "a.ts" : "packages/runtime/src/actor/index.ts", `export * from "${text}";`), text).toBe("forge");
     expect(found("packages/hosts/next/src/a.ts", 'import { forgeActor } from "./__tests__/f.ts";')).toBe("a test");
     expect(found("packages/runtime/src/actor/index.ts", 'import { makeActor } from "./identity.ts";')).toBe("");
     expect(found("packages/adapters/postgrest/src/a.ts", 'import { a } from "@kaninabe/runtime/actor/wire";')).toBe("");

@@ -88,6 +88,27 @@
     "brief-gap": 1
    },
    "commit": "0fa4189dc81effda95c09ad38e24d6237f83b7d3"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "c5f3a0085c06325ae159060ded9f5f3e2b9d0dac6c1c2f6d975204ec1de0277f"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "c5f3a0085c06325ae159060ded9f5f3e2b9d0dac6c1c2f6d975204ec1de0277f"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "660e7d1ff17f4269afb5878bbaec76a54904f68c"
   }
  ]
 }

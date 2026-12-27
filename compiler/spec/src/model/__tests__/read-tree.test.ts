@@ -53,6 +53,14 @@ describe("the groups", () => {
     expect([groups.jobs, groups.queries, groups.config]).toStrictEqual(["invalid", "missing", "invalid"].map((reason) => ({ state: "blocked", reason })));
     expect(findings.map(placeOf).filter((place) => place.includes("uses["))).toStrictEqual([0, 1, 2].map((index) => `P5 ${PRODUCT_FILE} uses[${String(index)}]`));
   });
+  it("SM-018 looks at every document for it, wherever it stands in the list", () => {
+    const kinds: readonly KindId[] = ["action_spec", "query_spec", "data_table", "notification_spec", "job_spec", "config_spec", "auth_spec", "guarantee_spec", "external_spec", "surface_spec", "screen_spec", "usecase_spec", "ux_principles_spec", "design_token_spec"];
+    for (const [shift] of kinds.entries()) {
+      const files = [...kinds.slice(shift), ...kinds.slice(0, shift)].map((kind, index): Change => [`docs/specs/${String.fromCharCode(97 + index)}.md`, document(`doc_type: ${kind}`)]);
+      const { groups } = read(uses(...GROUPS), ...files);
+      expect(GROUPS.map((group) => groups[group])).toStrictEqual(GROUPS.map(() => ({ state: "blocked", reason: "invalid" })));
+    }
+  });
   it("SM-018 control: a document of a group that is not in `uses` does not ask for it, and prose is no document", () => expect([read(["docs/specs/one.md", JOB]).groups.jobs, read(uses("jobs"), ["docs/specs/jobs.md", PROSE]).groups.jobs]).toStrictEqual([{ state: "unselected" }, { state: "blocked", reason: "missing" }]));
   it("SM-018 control: a group that is not in `uses` is not asked for", () => expect(GROUPS.filter((group) => read().groups[group].state !== "unselected")).toStrictEqual(["data_tables"]));
 
@@ -63,6 +71,15 @@ describe("the groups", () => {
   });
   it("SM-019 a product without tables is told so", () => expect(found(uses())).toStrictEqual([`P7 ${PRODUCT_FILE} `, `no ${TABLES_UNREAD}`]));
   it("SM-019 control: with tables that is not said", () => expect(found()).toStrictEqual([]));
+
+  it("SM-019 control: the tables may stand anywhere in `uses`, and each group is named at its own place", () => {
+    for (const [shift] of GROUPS.entries()) {
+      const groups = [...GROUPS.slice(shift), ...GROUPS.slice(0, shift)];
+      const ofProduct = read(uses(...groups)).findings.filter(({ at }) => at.file === PRODUCT_FILE);
+      expect(ofProduct.map(({ check, at, message }) => `${check} ${at.pointer ?? "?"} ${message.split("`")[1] ?? "?"}`).toSorted()).toStrictEqual(groups.map((group, index) => `P5 uses[${String(index)}] ${group}`).toSorted());
+    }
+  });
+  it("SM-019 without tables that is said, whatever else is in use", () => expect(found(uses(...GROUPS.filter((group) => group !== "data_tables")))).toContain(`P7 ${PRODUCT_FILE} `));
 
   it("SM-020 every document of the domain is an error in this version, and there is no specification", () => {
     const { spec, groups, findings } = read();
@@ -184,8 +201,16 @@ describe("what stands below the root of the specs", () => {
   });
   it("SM-023 control: one dash or two, and dashes behind a separator that ends no line, are fine", () => expect(found([LOAN, `${textOf(LOAN)}-\n--\n-- end\na\u2028---\n`])).toStrictEqual([]));
   it("SM-023 names a block that stands behind prose, where it would be taken for prose itself", () => expect(foundIn("docs/specs/domain/fine.md", ["docs/specs/domain/fine.md", `# Fines\n\n${textOf(LOAN)}`])).toStrictEqual(["P0 ", "P0 "]));
+  it.each(["---", "doc_type: access_spec"])("SM-023 looks at the last line too (%s), which nothing ends, behind a block and in prose", (line) => {
+    expect([foundIn(LOAN, [LOAN, `${textOf(LOAN)}${line}`]), sightOf(`# Fines\n\n${line}`), sightOf(line === "---" ? "# Fines\n---" : line)]).toStrictEqual([["P0 "], ["P0 "], ["P0 "]]);
+  });
   it("SM-023 begins to look right behind the block", () => expect(foundIn(LOAN, [LOAN, "---\n\n# Library", "---\ndoc_type: access_spec"])).toStrictEqual(["P0 "]));
   it("SM-023 control: a blank behind the closing line, and a sentence that begins with the word, are fine", () => expect(found([LOAN, "---\n\n# Library", "---  \n\ndoc_type names the kind."])).toStrictEqual([]));
+  it("SM-023 control: the block may close with the last line, which nothing ends", () => {
+    const [, block = ""] = textOf(LOAN).split(/^---$/mu);
+    expect(block).toContain("doc_type: entity_spec");
+    expect(foundIn(LOAN, [LOAN, `---${block}---`])).toStrictEqual([]);
+  });
   it("SM-023 control: dashes that are a part of a line do not end the block, nor do they begin another", () => expect(found([LOAN, "id: loan-entity", "id: loan-entity\n# ---"], ["docs/specs/README.md", "# Notes\n\nA text ---\n---more\n"])).toStrictEqual([]));
   it("SM-023 names one line of dashes in prose, whatever follows", () => expect(foundIn("docs/specs/domain/fine.md", ["docs/specs/domain/fine.md", "# Fines\n\nentity: fine\n---\nMore.\n"])).toStrictEqual(["P0 "]));
   it("SM-023 control: a line of stars, a table and the word in a sentence are prose", () => expect(found([LOAN, `${textOf(LOAN)}***\n\n| a |\n|---|\n| b |\n\nThe key \`doc_type\` names the kind.\nThe block says doc_type: entity_spec here.\nこの文書の doc_type: は種類を示す。\ndoc_type は種類: の名前。\n1. doc_type: names the kind.\ndoc_type 2: a name.\n`])).toStrictEqual([]));

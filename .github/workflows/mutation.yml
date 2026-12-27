@@ -1,0 +1,33 @@
+name: mutation
+
+# Mutation testing (Stryker, tools/mutation) on the files of a pull request that tools/gate/security-paths.tsv of the base branch lists.
+# The list of the changes that no test turned red goes into the summary of the run, for the reader of the pull request.
+# It is not a required check. It is red when there were files to run and not one of them did, never for what is left on the list.
+# It runs the code of the pull request, so it runs on `pull_request` alone, reads the repository only and is given no secret.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    # The program stops itself after 15 minutes and still writes which files did not run. The job must not stop before that.
+    timeout-minutes: 25
+    steps:
+      # The program reads HEAD and the lines of its diff, so this is the commit of the pull request, not its merge commit.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts
+      - name: List the changes that no test turned red
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        shell: bash
+        run: node tools/mutation/src/cli.ts "origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"

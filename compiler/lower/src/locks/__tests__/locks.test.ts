@@ -17,7 +17,7 @@ const answerTo = (change: Change): string => {
     const { actorTable, table, target, at } = { ...GIVE_BACK, ...change.write };
     const answer = toCanonicalJson(planned(change));
     if (actorTable === null || target === null) return answer;
-    const whole = toCanonicalJson(actorTable) === toCanonicalJson(table) ? sharedLockOf(target, at) : locksOf(actorTable, table, target);
+    const whole = toCanonicalJson(actorTable) === toCanonicalJson(table) ? sharedLockOf(table, target, at) : locksOf(actorTable, table, target);
     return answer === toCanonicalJson(whole) ? "planned" : answer;
   } catch (error) {
     return error instanceof Error ? error.message : "no error";
@@ -31,12 +31,12 @@ const locksOf = (actorTable: QName, table: QName, target: Operand): ReturnType<t
   plan: { statements: [{ table: actorTable, mode: "share", rows: [ACTOR_ROW], orderById: false, why: ["actor"] }, { table, mode: "update", rows: [{ by: "id", value: target }], orderById: false, why: ["target"] }] },
   problems: [],
 });
-/** The answer for a change of a row of `members`, the actor's own table. */
-const sharedLockOf = (target: Operand, at: WriteShape["at"]): ReturnType<typeof planLocks> => ({
-  plan: { statements: [{ table: MEMBERS, mode: "update", rows: [ACTOR_ROW, { by: "id", value: target }], orderById: true, why: ["actor", "target"] }] },
+/** The answer for a change of a row of the actor's own table. */
+const sharedLockOf = (table: QName, target: Operand, at: WriteShape["at"]): ReturnType<typeof planLocks> => ({
+  plan: { statements: [{ table, mode: "update", rows: [ACTOR_ROW, { by: "id", value: target }], orderById: true, why: ["actor", "target"] }] },
   problems: [{
-    id: checkId("PL2"), class: "unsupported", at, subject: { kind: "table", id: "members" }, message: "An operation on `members` also reads the actor's own row from it, to judge the role.",
-    fix: "This version does not support it: move the state that the operation changes to another entity than the actor `members`, or ground the roles in a field of another entity.",
+    id: checkId("PL2"), class: "unsupported", at, subject: { kind: "table", id: table.name }, message: `An operation on \`${table.name}\` also reads the actor's own row from it, to judge the role.`,
+    fix: `This version does not support it: move the state that the operation changes to another entity than the actor \`${table.name}\`, or ground the roles in a field of another entity.`,
   }],
 });
 
@@ -45,7 +45,7 @@ describe("the locks of a change of one row", () => {
     expect(planned()).toStrictEqual(locksOf(MEMBERS, LOANS, TARGET));
   });
   it("PL-001 control: the names of the tables do not decide the order, and what is written decides the second lock", () => {
-    const [first, last] = [named("a"), named("z")];
+    const [first, last] = [named("a", "exposed"), named("z")];
     const schema = schemaOf(tableOf(first), tableOf(last));
     for (const [actorTable, table] of [[first, last], [last, first]] as const) {
       const access = { ...accessOf(roleOf("member", claimOf(actorTable))), tables: [rulesOf(table)] };
@@ -73,11 +73,17 @@ describe("the locks of a change of one row", () => {
 
 describe("a change of the actor's own table", () => {
   it("PL-003 it is a finding, and the plan holds both rows in one lock for the update", () => {
-    expect(planned({ write: { table: MEMBERS } })).toStrictEqual(sharedLockOf(TARGET, GIVE_BACK.at));
+    expect(planned({ write: { table: MEMBERS } })).toStrictEqual(sharedLockOf(MEMBERS, TARGET, GIVE_BACK.at));
   });
   it("PL-003 the finding stands at the place of the write, and the lock takes the target that the write names", () => {
     const [at, target] = [{ file: "docs/specs/domain/member/member.state_spec.md", pointer: "events[1]" }, { k: "param", name: LOAN_ID }] as const;
-    expect(planned({ write: { table: MEMBERS, at, target } })).toStrictEqual(sharedLockOf(target, at));
+    expect(planned({ write: { table: MEMBERS, at, target } })).toStrictEqual(sharedLockOf(MEMBERS, target, at));
+  });
+  it("PL-003 the finding and the lock are of the table that is written, whatever its name and schema", () => {
+    for (const table of [BOOKS, named("staff", "exposed")]) {
+      const access = { ...accessOf(roleOf("keeper", claimOf(table))), tables: [rulesOf(table)] };
+      expect(planned({ schema: schemaOf(tableOf(table)), access, write: { table, actorTable: table } })).toStrictEqual(sharedLockOf(table, TARGET, GIVE_BACK.at));
+    }
   });
   it("PL-003 control: a table with the same name in another schema is another table", () => {
     const other = named("members", "exposed");
@@ -357,6 +363,19 @@ describe("what this version does not lock for", () => {
   it("PL-008 each reason of the design for a lock is planned or refused by name, and none is left out", () => {
     expect(new Set(planned().plan.statements.flatMap(({ why }) => why))).toStrictEqual(new Set(Object.entries(REASONS).flatMap(([reason, line]) => (line === "planned" ? [reason] : []))));
     for (const line of Object.values(REASONS)) if (line !== "planned") expect(answerTo(line[0])).toBe(refusedFor(line[1]));
+  });
+
+  it("PL-008 control: what comes near a reason and does not need its lock leaves the two that are planned", () => {
+    const near: readonly Change[] = [
+      withTable({ foreignKeys: [{ ...freezing, refuseErased: null }] }),
+      withTable({ foreignKeys: [{ ...freezing, onDelete: "cascade", refuseErased: { erasedFlag: field("is_erased"), word: "member_erased", freezesPersonal: false } }] }),
+      { schema: schemaOf(tableOf(LOANS), tableOf(MEMBERS), tableOf(BOOKS, { triggers: [triggerOf(BOOKS, "update")] })) },
+      { write: { kind: "update", occParents: [], guardReads: [], writtenRefs: [], createKey: null } },
+    ];
+    for (const change of near) {
+      expect(answerTo(change)).toBe("planned");
+      expect(planned(change).plan.statements.map(({ why }) => why)).toStrictEqual([["actor"], ["target"]]);
+    }
   });
 
   /** One thing about the plans, for a write to the table that is given. `null` takes the entry of the table away. */

@@ -10,6 +10,7 @@ import type { Context } from "./edges.ts";
 import { finding } from "./finding.ts";
 import type { Finding, Snapshot } from "./finding.ts";
 import { gitBoundaryFindings } from "./git-boundary.ts";
+import { riderPathFindings } from "./rider-paths.ts";
 import { scriptDirect } from "./script-direct.ts";
 import { sync } from "./sync.ts";
 import { tables } from "./tables.ts";
@@ -19,6 +20,8 @@ export type { Finding, Snapshot } from "./finding.ts";
 
 const TREE = "arch/v3/module-tree.json";
 const GATE = "arch/v3/gate-data.json";
+const RIDERS = "arch/v3/rider-paths.json";
+const UNITS = "arch/v3/work-units.json";
 const BOOK = "arch/v3/interfaces.md";
 const TREES = ["compiler/", "packages/", "conformance/"];
 const SOURCE = /\.(?:ts|mts|cts|tsx|js|mjs|cjs|jsx)$/;
@@ -94,6 +97,7 @@ export const check = (files: Snapshot, paths: readonly string[]): Finding[] => {
     ...scriptDirect(files),
     ...toolFindings(files, paths, tables),
     ...designHashFindings(files, paths),
+    ...riderPathFindings(JSON.parse(read(files, RIDERS)), JSON.parse(read(files, UNITS)), architecture),
   ];
   return found.sort((a, b) => a.path.localeCompare(b.path) || a.check.localeCompare(b.check));
 };

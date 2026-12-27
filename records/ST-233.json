@@ -1,0 +1,96 @@
+{
+  "record": 1,
+  "id": "ST-233",
+  "kind": "stopper",
+  "cast": "default",
+  "unit": "ST-233",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "39c3c5522045b838cc65ec10f57ea5bae11cecb81f5132f775840bdb71db8d7b"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "39c3c5522045b838cc65ec10f57ea5bae11cecb81f5132f775840bdb71db8d7b",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/512#issuecomment-8118161695"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "39c3c5522045b838cc65ec10f57ea5bae11cecb81f5132f775840bdb71db8d7b"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "fe061f635c040a6b0bb03a6bea66fdfdee265aa3"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2
+      },
+      "commit": "d5c976d200895ea9203cbe731f66b7229e606ffd"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "fb8d0b425ae8bb678a68f5cb1320cbacb1d16660"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "a9d4d92225a1802092c28106953555c9e914b3d8"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "b14075c8ce6d8088168d9ad35d3d373862b30a18"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "0cbc659122a12ec492dde994bffe2cbad61ccfa3"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "0cbc659122a12ec492dde994bffe2cbad61ccfa3",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/515#issuecomment-8119834715"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "0cbc659122a12ec492dde994bffe2cbad61ccfa3"
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "0cbc659122a12ec492dde994bffe2cbad61ccfa3",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/515#issuecomment-8120388169"
+    }
+  ]
+}

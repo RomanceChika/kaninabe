@@ -5,5 +5,22 @@
  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
  "unit": "A-11c",
  "place": "spec/model",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "01cb46362a04eb5a25c7b75cf3e60cc1aa9345286afc4b3fc5274053c4cd662a"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "test-gap": 2,
+    "design-error": 2
+   },
+   "commit": "f9e612c516f34400bf177409859db725507045c2"
+  }
+ ]
 }

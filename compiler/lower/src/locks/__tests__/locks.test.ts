@@ -581,6 +581,38 @@ describe("what this version does not lock for", () => {
     ];
     for (const [name, part] of many) expect(answerTo(made(table, [long, { otherRules: three(rulesOf(table)) }, part]))).toBe(namesOf(table, [name]));
   });
+  it.each([0, 1, 2])("PL-004 in every list of three, the one entry at place %i that gets no locks is enough", (place) => {
+    const alone = <T>(bad: T, good: readonly [T, T]): readonly T[] => [...good.slice(0, place), bad, ...good.slice(place)];
+    const parentRule = "a rule that reads another row";
+    const conditions = [[{ c: "always" }, { c: "never" }], [{ c: "never" }, when(own)], [when(own), { c: "always" }]] as const satisfies readonly (readonly [CondOrConst, CondOrConst])[];
+    const lists: readonly (readonly [string, (table: QName) => Part])[] = [
+      ...conditions.flatMap(([one, other]) => {
+        const three = alone<CondOrConst>(when(parent), [one, other]);
+        return [{ creates: three.map(ruleOf) }, { writes: three.map(ruleOf) }, { deletes: three.map(ruleOf) }, { transitions: three.map(moveOf) }, { reads: three.map((condition) => readOf({ when: condition })) }].map((rules) => [parentRule, () => ({ rules })] as const);
+      }),
+      [parentRule, () => ({ rules: { reads: [readOf({ filters: alone(condOn(parent), [condOn(own), condOn(own)]) })] } })],
+      [parentRule, () => ({ rules: { reads: alone(readOf({ filters: [condOn(parent)] }), [readOf({}), readOf({ filters: [condOn(own)] })]) } })],
+      [parentRule, () => ({ rules: { writes: [ruleOf(when(...alone<Operand>(parent, [own, { k: "now" }])))] } })],
+      ["a role that is judged on a row of another table", () => ({ roles: alone(roleOf("keeper", claimOf(BOOKS)), [LIBRARIAN, MEMBER]) })],
+      ["a role that is judged on a row of another table", () => ({ roles: [roleOf("keeper", claimOf(MEMBERS), alone(claimOf(BOOKS), [claimOf(MEMBERS), claimOf(MEMBERS, ["chief"])]))] })],
+      ["a role that is not judged on the actor's own row", () => ({ roles: alone(roleOf("system", { g: "session", kind: "system" }), [LIBRARIAN, MEMBER]) })],
+    ];
+    for (const [name, part] of lists) for (const table of [LOANS, MEMBERS]) expect(answerTo(made(table, [part(table)]))).toBe(namesOf(table, [name]));
+    const [plain, blank] = [{ ...freezing, refuseErased: null }, tableOf(LOANS)];
+    const tables: readonly (readonly [string, readonly TablePlan[]])[] = [
+      ["a table with a trigger: loans", alone(tableOf(LOANS, triggered), [blank, blank])],
+      ["a table that only grows: loans", alone(tableOf(LOANS, { appendOnly: true }), [blank, blank])],
+      ["a table that is written by hand or by the framework: loans", alone(tableOf(LOANS, { origin: "hand_written" }), [blank, blank])],
+      ["a table whose personal columns are frozen by an owner: loans", alone(tableOf(LOANS, { foreignKeys: [freezing] }), [blank, blank])],
+      ["a table whose personal columns are frozen by an owner: loans", [tableOf(LOANS, { foreignKeys: alone<ForeignKeyPlan>(freezing, [plain, plain]) })]],
+    ];
+    for (const [name, those] of tables) {
+      expect(answerTo({ schema: schemaOf(...those, tableOf(MEMBERS)) })).toBe(refusedFor(name));
+      expect(answerTo({ schema: { ...LIBRARY, frameworkTables: those } })).toBe(refusedFor(name));
+    }
+    expect(answerTo({ schema: schemaOf(tableOf(LOANS), ...alone(tableOf(MEMBERS, { origin: "hand_written" }), [tableOf(MEMBERS), tableOf(MEMBERS)])) })).toBe(refusedFor(NOT_MADE));
+    expect(answerTo({ access: { ...ROLES, tables: alone(rulesOf(LOANS, { transitions: [moveOf(when(parent))] }), [rulesOf(LOANS), rulesOf(LOANS)]) } })).toBe(refusedFor(parentRule));
+  });
   it.each(["framework", "hand_written"] as const)("PL-004 every name is said when one table of the origin %s has all that a table can have", (origin) => {
     const answer = answerTo(withTable({ origin, ...triggered, appendOnly: true, foreignKeys: [freezing] }));
     expect(answer).toBe(namesOf(LOANS, shapesOf(LOANS).map(([name]) => name).filter((name) => name.startsWith("a table"))));

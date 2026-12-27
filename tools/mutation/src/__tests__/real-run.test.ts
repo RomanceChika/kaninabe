@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +34,20 @@ const startAlone = (tree: SampleTree, base: string) => {
   const lines = child.stdout.split("\n");
   return { code: child.status, first: lines[0], lines, log: child.stderr };
 };
+
+/** A test that never ends and never gives the processor back. */
+const ENDLESS = 'import { it } from "vitest";\nimport "../decide.ts";\nit("does not end", () => {\n  for (;;);\n});\n';
+
+const folderOf = (pid: string): string => {
+  try {
+    return readlinkSync(`/proc/${pid}/cwd`);
+  } catch {
+    return ""; // it has ended, or it is not ours
+  }
+};
+
+/** The processes that still work in the tree. */
+const processesIn = ({ root }: SampleTree): string[] => readdirSync("/proc").filter((name) => /^\d+$/.test(name) && folderOf(name).startsWith(root));
 
 /** Found by reading the sample and its tests, not by running them. */
 const LEFT = [`| \`${SOURCE}\` | 4 | EqualityOperator | \`age >= 18\` | \`age > 18\` | Survived | 1 |  |`, `| \`${SOURCE}\` | 5 | StringLiteral | \`"unknown"\` | \`""\` | Survived | 1 |  |`];
@@ -75,13 +89,14 @@ describe("Stryker, really run on a small tree", () => {
 
   it("stops at its own limit of time, and leaves nothing behind", async () => {
     const tree = newTree();
-    tree.write(TEST, 'import { it } from "vitest";\nimport "../decide.ts";\nit("does not end", () => new Promise(() => {}), 600_000);\n');
+    tree.write(TEST, ENDLESS);
     const base = tree.withChange();
     const before = readdirSync(tree.root);
     const r = await start(tree, base, 3);
     expect([r.code, r.first]).toEqual([2, "流れていない: 道具の時間の上限を過ぎた"]);
     expect(readdirSync(tree.root).filter((name) => name !== ".build")).toEqual(before);
     expect(readdirSync(path.join(tree.root, ".build/mutation"))).toEqual([]);
+    await vi.waitUntil(() => processesIn(tree).length === 0, { timeout: 2_000 });
   });
 
   it("has a limit of 15 minutes when nobody gives one", () => {
@@ -94,16 +109,18 @@ describe("Stryker, really run on a small tree", () => {
     expect(await nodeIo(tree.root, 5, path.join(tree.root, "no-node")).run([SOURCE])).toEqual({ kind: "not-started" });
   });
 
-  it("stops Stryker when it is told to stop", async () => {
+  it.each(["SIGINT", "SIGTERM"] as const)("stops Stryker and its processes on %s", async (signal) => {
     const tree = newTree();
+    tree.write(TEST, ENDLESS);
     const base = tree.withChange();
-    const before = process.listenerCount("SIGTERM");
+    const before = process.listenerCount(signal);
     const running = start(tree, base);
-    await vi.waitUntil(() => process.listenerCount("SIGTERM") > before, { timeout: 10_000 });
-    process.emit("SIGTERM", "SIGTERM");
+    await vi.waitUntil(() => processesIn(tree).length > 1, { timeout: 10_000 }); // Stryker and a process of the tests
+    process.emit(signal, signal);
     const r = await running;
     expect([r.code, r.first]).toEqual([2, "流れていない: Stryker が途中で止められた"]);
-    expect(process.listenerCount("SIGTERM")).toBe(before);
+    expect(process.listenerCount(signal)).toBe(before);
+    await vi.waitUntil(() => processesIn(tree).length === 0, { timeout: 2_000 });
   });
 });
 
@@ -156,8 +173,9 @@ describe("the diff that the program reads with git", () => {
     tree.write(".gitattributes", "*.ts -diff\n");
     tree.git("config", "diff.external", "false");
     tree.git("config", "color.ui", "always");
+    tree.git("config", "diff.interHunkContext", "10");
     const base = tree.commit();
-    tree.write(SOURCE, readFileSync(path.join(tree.root, SOURCE), "utf8").replace("export { decide };", "export { decide, decide as check };"));
+    tree.write(SOURCE, readFileSync(path.join(tree.root, SOURCE), "utf8").replace("export { decide };", "export { decide, decide as check };").replace('"admin"', '"head"'));
     tree.write(OTHER, "export const a = 1;\nexport const b = 2;\n");
     tree.commit();
     const report = reportOf({}, { [SOURCE]: [{ line: 1, status: "Killed" }], [OTHER]: [{ line: 1, status: "Killed" }] });
@@ -203,8 +221,12 @@ describe("the command line", () => {
     expect([child.status, child.stdout]).toEqual([2, "流れていない: git rev-parse no-such-branch が読めない\n"]);
   });
 
-  it("reads the clock of the machine", () => {
-    expect(Math.abs(nodeIo().now() - Date.now())).toBeLessThan(60_000);
+  it("reads a clock that counts milliseconds", async () => {
+    const { now } = nodeIo();
+    const before = now();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(now() - before).toBeGreaterThan(50);
+    expect(now() - before).toBeLessThan(20_000);
   });
 
   it("runs on this repository", () => {

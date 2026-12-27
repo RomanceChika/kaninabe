@@ -5,7 +5,7 @@ import type { AggregateName, Cond, Ident, MadeFunction, QName, QueryId, ReachSte
 
 export interface QueryPlans { readonly queries: readonly QueryPlan[] }
 export interface QueryPlan { readonly id: QueryId; readonly fn: MadeFunction;
-  readonly aggregate: AggregateName; readonly source: QName;                                                      // the API view (via 'rls') or the base table (via 'privileged')
+  readonly aggregate: AggregateName; readonly source: QName & { readonly schema: 'base' }; // the table of the aggregate; no list reads a view
   readonly via: 'rls' | 'privileged'; readonly returns: 'one' | 'many'; readonly forRoles: readonly RoleId[];
   readonly params: readonly { readonly name: string; readonly kind: ValueKind; readonly from: 'caller' | 'actor' }[];
   readonly where: readonly Cond[]; readonly scopeCondition: Cond | null;                                       // required when via is 'privileged' (two-layer model); absence is a lowering problem

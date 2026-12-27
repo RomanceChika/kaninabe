@@ -3,7 +3,7 @@ import { checkId, toCanonicalJson } from "@kaninabe/base/findings";
 import { functionKey, idOf, numberedRow, paramName } from "@kaninabe/plan";
 import type { AccessPlan, CondOrConst, ForeignKeyPlan, LockReason, Operand, QName, RolePlan, SchemaPlan, TableAccess, TablePlan, TriggerPlan, WriteShape } from "@kaninabe/plan";
 import { describe, expect, it } from "vitest";
-import { accessOf, BOOKS, claimOf, condOn, field, fillingsOf, GIVE_BACK, LIBRARIAN, LIBRARY, LOANS, lookingOnlyWhereItMay, MEMBER, MEMBERS, moveOf, named, readOf, roleOf, ROLES, ruleOf, rulesOf, schemaOf, tableOf, TARGET, triggerOf, when } from "./library.ts";
+import { accessOf, BOOKS, claimOf, condOn, field, filledOf, fillingsOf, GIVE_BACK, LIBRARIAN, LIBRARY, LOANS, lookingOnlyWhereItMay, MEMBER, MEMBERS, moveOf, named, readOf, roleOf, ROLES, ruleOf, rulesOf, schemaOf, tableOf, TARGET, triggerOf, when } from "./library.ts";
 
 const LOAN_ID = paramName(field("p_loan_id"));
 
@@ -38,6 +38,11 @@ const answerTo = (change: Change): string => {
   const watched = saidOf(input, (given) => lookingOnlyWhereItMay(planLocks, given));
   const elsewhere = FUNCTIONS.map((fn) => saidOf({ ...input, write: { ...input.write, fn, at: { file: "docs/specs/other.md", pointer: fn } } }, planLocks).replace(`No locks are planned for ${fn}:`, `No locks are planned for ${input.write.fn}:`));
   return [...new Set([watched, ...elsewhere, ...fillingsOf(input).map((plans) => saidOf({ ...input, ...plans }, planLocks))])].join(" or ");
+};
+/** What is said when no other place is looked at, and when all the places that decide nothing are filled: the two that see the most, for the tests with thousands of inputs. */
+const saidTwice = (change: Change): readonly string[] => {
+  const input = inputOf(change);
+  return [saidOf(input, (given) => lookingOnlyWhereItMay(planLocks, given)), saidOf({ ...input, ...filledOf(input) }, planLocks)];
 };
 const HEAD = "No locks are planned for exposed.apply_loan_transition(uuid): ";
 const refusedFor = (what: string): string => `${HEAD}this version does not lock for ${what}.`;
@@ -289,22 +294,32 @@ describe("what this version does not lock for", () => {
   const deep: Operand = { k: "reach", from: "target", steps: [{ table: BOOKS, via }, { table: MEMBERS, via }], column: via };
   it.each(places)("PL-007 it throws when %s reads another row than the written one and the row of the actor, though the caller names no such guard", (_place, rules) => {
     const others = ([numberedRow("guard", 0), numberedRow("lock", 2), numberedRow("guard", 10), "new", "old"] as const).map((row): Operand => ({ k: "column", row, column: field("is_lent") }));
-    for (const table of [LOANS, MEMBERS]) for (const operand of [parent, deep, change(parent), change(change(parent)), ...others]) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe(refusedFor("a rule that reads another row"));
+    for (const table of [LOANS, MEMBERS]) for (const operand of [parent, deep, change(parent), change(change(parent)), change(change(change(parent))), ...others]) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe(refusedFor("a rule that reads another row"));
   });
   it.each(places)("PL-007 control: %s that reads the row itself, the actor, the time, a parameter, a constant or a change gets its locks", (_place, rules) => {
     const plain: readonly Operand[] = [own, { ...own, row: "actor" }, { k: "actor_id" }, { k: "now" }, TARGET, { k: "literal", type: "text", value: "lent" }, { k: "literal", type: "uuid", value: null }];
     for (const table of [LOANS, MEMBERS]) for (const operand of [...plain, ...plain.map(change), change(change(own))]) expect(answerTo({ access: withRules(rules(operand), table), write: { table } })).toBe("planned");
   });
-  it.each([LOANS, MEMBERS])("PL-007 every kind of rule with no rule, one that always holds, one that never does, one that reads the row or one that reads a parent, all together: a parent alone refuses a write to $name", (table) => {
-    const conditions: readonly (CondOrConst | null)[] = [null, { c: "always" }, { c: "never" }, when(own), when(parent)];
-    const [refused, seen] = [refusedFor("a rule that reads another row"), new Set<string>()];
-    const rules = (condition: CondOrConst | null): readonly ReturnType<typeof ruleOf>[] => (condition === null ? [] : [ruleOf(condition)]);
-    for (const creates of conditions) for (const writes of conditions) for (const deletes of conditions) for (const transition of conditions) for (const read of conditions) {
-      const access = { creates: rules(creates), writes: rules(writes), deletes: rules(deletes), transitions: transition === null ? [] : [moveOf(transition)], reads: read === null ? [] : [readOf({ when: read })] };
-      const expected = [creates, writes, deletes, transition, read].includes(conditions[4] ?? null) ? refused : "planned";
-      seen.add(`${String(saidOf(inputOf({ access: { ...ROLES, tables: [rulesOf(table, access)] }, write: { table } }), planLocks) === expected)} ${expected}`);
+  it.each([LOANS, MEMBERS])("PL-002 PL-007 every kind of rule with no rule, one that always holds, one that never does, one that reads the row or one that reads a parent, all together: a parent alone refuses a write to $name", (table) => {
+    const always: CondOrConst = { c: "always" };
+    const each: readonly (readonly CondOrConst[])[] = [[], [always], [{ c: "never" }], [when(own)], [when(parent)]];
+    const [reading, refused, wrong] = [each[4] ?? [], refusedFor("a rule that reads another row"), new Set<string>()];
+    const pairs = each.flatMap((one) => each.map((other) => [one, other] as const));
+    for (const [creates, writes] of pairs) for (const [deletes, transitions] of pairs) for (const reads of each) {
+      const kinds = [creates, writes, deletes, transitions, reads];
+      const rules = { creates: creates.map(ruleOf), writes: writes.map(ruleOf), deletes: deletes.map(ruleOf), transitions: transitions.map(moveOf), reads: reads.map((one) => readOf({ when: one })) };
+      const change: Change = { access: { ...ROLES, tables: [rulesOf(table, rules)] }, write: { table } };
+      const expected = kinds.includes(reading) ? refused : "planned";
+      for (const answer of kinds.flat().length < 3 ? [answerTo(change)] : saidTwice(change)) if (answer !== expected) wrong.add(`${JSON.stringify(kinds.map((one) => each.indexOf(one)))}: ${answer}`);
     }
-    expect([...seen].toSorted()).toStrictEqual([`true ${refused}`, "true planned"]);
+    expect([...wrong]).toStrictEqual([]);
+  });
+  it.each(["all", "own", "context"] as const)("PL-002 PL-007 a rule that reads %s with every condition and every filter: a parent in either refuses, though the condition always or never holds", (scope) => {
+    for (const condition of [{ c: "always" }, { c: "never" }, when(own), when(parent)] as const) for (const filters of [[], [own], [parent], [own, parent], [parent, own]]) for (const table of [LOANS, MEMBERS]) {
+      const reads = [readOf({ scope, when: condition, filters: filters.map((operand) => condOn(operand)) })];
+      const readsParent = filters.includes(parent) || (condition.c === "cond" && JSON.stringify(condition) === JSON.stringify(when(parent)));
+      expect(answerTo({ access: { ...ROLES, tables: [rulesOf(table, { reads })] }, write: { table } })).toBe(readsParent ? refusedFor("a rule that reads another row") : "planned");
+    }
   });
   it("PL-007 it throws for a table that no rule of access is about", () => {
     const none = refusedFor("a table without rules of access: loans");

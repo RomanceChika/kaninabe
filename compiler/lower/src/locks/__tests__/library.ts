@@ -98,11 +98,10 @@ const FILLS: readonly ((plans: Plans) => Plans)[] = [
   ({ schema, access }) => ({ schema: { ...schema, sequences: [{ name: named("loans_number"), ownedBy: null, start: null }] }, access }),
   ({ schema, access }) => ({ schema, access: { ...access, closure: { [LIBRARIAN.id]: [LIBRARIAN.id, MEMBER.id], [MEMBER.id]: [MEMBER.id] } } }),
 ];
+/** The same plans with all these places filled. */
+export const filledOf = (plans: Plans, fills = FILLS): Plans => fills.reduce((before, fill) => fill(before), plans);
 /** The same plans with these places as they are, each filled alone, all filled, and all but one. */
-export const fillingsOf = (plans: Plans): readonly Plans[] => {
-  const withAll = (fills: typeof FILLS): Plans => fills.reduce((before, fill) => fill(before), plans);
-  return [plans, ...FILLS.map((fill) => fill(plans)), withAll(FILLS), ...FILLS.map((left) => withAll(FILLS.filter((fill) => fill !== left)))];
-};
+export const fillingsOf = (plans: Plans): readonly Plans[] => [plans, ...FILLS.map((fill) => fill(plans)), filledOf(plans), ...FILLS.map((left) => filledOf(plans, FILLS.filter((fill) => fill !== left)))];
 
 const nameAt = (place: string): readonly string[] => [`${place}.schema`, `${place}.name`];
 const under = (place: string, names: readonly string[]): readonly string[] => names.map((name) => `${place}.${name}`);

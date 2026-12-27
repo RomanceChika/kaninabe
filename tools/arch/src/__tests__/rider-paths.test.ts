@@ -76,6 +76,12 @@ describe("rider paths: the place and the host place", () => {
     expect(said(rider(), [...units, unit("R", "root", "H")])).toEqual(["R: its place is tools/arch, and the table of the units says no one place"]);
   });
 
+  it("judges each of two rows of one id", () => {
+    const rows = [rider({ paths: ["**"] }), rider()];
+    const found = riderPathFindings({ rule: "a rule", rows }, { rule: "a rule", otherPlaces: OTHER_PLACES, units }, architecture);
+    expect(found.map((f) => f.message)).toEqual([notOf("tools/arch", "**")]);
+  });
+
   it("takes the place of the host itself when the host has a host too", () => {
     expect(said(rider(), [unit("G", "root"), unit("H", "runtime", "G"), unit("R", "tools/arch", "H")])).toEqual([]);
   });
@@ -133,6 +139,10 @@ describe("rider paths: the paths of a place", () => {
     ["spec/domain", "compiler/**"],
     ["spec/domain", "arch/v3/**"],
     ["spec/domain", "arch/v3/module-tree.json"],
+    ["runtime", "packages/runtime/src/**"],
+    ["runtime", "packages/adapters/**"],
+    ["runtime", "packages/**"],
+    ["runtime", "arch/v3/**"],
   ])("is red on a row of %s with the path %j", (place, path) => {
     expect(saidOfPaths(place, [path])).toEqual([notOf(place, path)]);
   });
@@ -151,6 +161,7 @@ describe("rider paths: the paths of a place", () => {
     ["two places", "tools/arch + root", "tools/arch/**"],
     ["a tool below another directory", "x/tools/arch", "tools/arch/**"],
     ["a unit that its module does not have", "base/nope", "compiler/base/**"],
+    ["a unit of another module", "base/domain", "compiler/base/**"],
     ["a module whose directory holds another module", "conformance", "conformance/**"],
   ])("gives no path to %s", (_name, place, path) => {
     expect(saidOfPaths(place, [path, BOOK])).toEqual([notOf(place, path), notOf(place, BOOK)]);
@@ -162,9 +173,9 @@ describe("rider paths: the paths of a place", () => {
     expect(saidOfPaths("expr", ["compiler/expr/**"], { ...architecture, tree: { ...tree, modules } })).toEqual([]);
   });
 
-  it("gives no path to a unit of a module whose directory holds another module", () => {
+  it.each(["compiler/spec/plan", "compiler/spec/a/plan"])("gives no path to a unit of a module whose directory holds another module at %s", (dir) => {
     const { tree } = architecture;
-    const modules = tree.modules.map((m) => (m.name === "plan" ? { ...m, dir: "compiler/spec/plan" } : m));
+    const modules = tree.modules.map((m) => (m.name === "plan" ? { ...m, dir } : m));
     expect(saidOfPaths("spec/domain", ["compiler/spec/**"], { ...architecture, tree: { ...tree, modules } })).toEqual([notOf("spec/domain", "compiler/spec/**")]);
   });
 });

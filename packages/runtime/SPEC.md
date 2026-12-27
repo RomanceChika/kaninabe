@@ -53,6 +53,63 @@ entry point と source:
 - RT-036: `decimal` でも `datetime` でもない `as` が guard のどこかに在れば、RT-034 と同じ。
 - RT-037: 形の崩れた node(`null`、`kind` か要る欄が欠けたもの)は、それだけの guard でも、それを `not` で包んだ guard でも許さない。`unknown` になるか、throw する(どちらになるかは約束しない)。要る欄が欠けた node を一部に持つ guard は、値の無い比較と同じで、`or` の反対側が真の時など、ほかの部分だけで決まれば許すことがある。
 
+## entry point `./actor`、`./actor/wire`、`./actor/forge`
+
+だれが実行者で、どの role を持ち、だれとして DB に送るか。迷う時は止めるか、role を持たない側に倒す。
+
+entry point と source:
+
+- RT-040: `./actor`、`./actor/wire`、`./actor/forge`、`./ports`、`./refusal`、`./result` の export は、design book の §22 の block のうち `Landed:` の行に名前のあるものだけで、宣言は design book のとおり(`readonly` を足す)。
+- RT-041: この 6 つの source が import するのは、`@kaninabe/contract/plan` と runtime の file だけ。
+- RT-053: 手で書いた object は、型 `Actor`、`ResolvedRoles`、`WireIdentity` に代入できない。`Actor` は `RpcCaller` の identity に渡せない。
+- RT-054: `packages/` と `compiler/` の test でない source のうち、`./actor/forge` を名指すのは `packages/testkit/` だけ、`./actor/wire` を名指すのは `packages/runtime/src/actor/` と `packages/adapters/postgrest/` だけ、`actor/` の中のほかの file(`seal.ts`、`identity.ts` など)を名指すのは `packages/runtime/src/actor/` だけ。拡張子の書き方は問わない。test の file を名指す source も無い(test が持つ `./actor/forge` を渡せるため)。使う所を足す PR が、この一覧に行を足す。
+
+`createActorResolver`(session から実行者を作る):
+
+- RT-042: 人の実行者は、session の id と認証の強さと、`policy.sessionFields` の欄だけを持つ。session の profile も、行のほかの欄も入らない。session も行も、`resolve()` のたびに 1 回読み、前の答えを使い回さない。
+- RT-043: session に人がいなければ anonymous で、行は読まない。人の行が無ければ、`claims` が `null` の人になる(anonymous にはしない)。
+- RT-044: session か DB の error はそのまま投げる。id が小文字の uuid でない時は、行を読む前に止まる。行を読む口が、行でも `null` でもないもの(`undefined`、`false`、文、list など)を返した時は、policy に欄が無くても止まる。policy の欄が行自身に無い時、欄の値が文、有限の数、真偽値、`null` のどれでもない時、人のいる session で、認証の強さが 2 つの語のどちらでもない時も止まる。文面に値は出ない。
+
+実行者:
+
+- RT-045: 実行者は中の object まで凍っていて、元の object をあとで変えても変わらない。欄は 1 回だけ読み、検査した値だけを持つ。人の id と、system entry が代わりに動く人の id は、小文字の uuid だけ。
+- RT-046: runtime が作った object そのものだけが実行者。spread、複製、JSON の往復、継承、`Proxy`、手で書いた object は、`rolesOf` と識別を作る所で止まる。
+- RT-103: system entry と anonymous は、いつも `actorId: null` として DB に送る。`onBehalfOf` が実行者の id になることは無い。
+
+`rolesOf`:
+
+- RT-102: 行の無い人(`claims` が `null`)、anonymous、system entry は、role を 1 つも持たない。role は、その gate が全部成り立つ時だけ持つ(行のある全員に付く role も、ほかの role が含む role も同じ)。gate の表に行の無い role を引くと止まる。gate の無い role は、空の list を持つ。
+- RT-047: `values` の無い条件は、欄が `true` の時だけ成り立つ。`values` の在る条件は、欄の文がその 1 つと同じ時だけ成り立つ(文でない値は、文に直して比べない)。行自身の欄だけを見る。持つ role が含む role も持つ。答えに同じ role は 2 度出ない。
+- RT-048: 対象の行で決まる role(`roleFacts`、`claimFacts`)の在る操作を `subject` に渡すと、だれが聞いても止まる(まだ作っていない)。無い操作では、`subject` は答えを変えない。
+- RT-049: 答えの object は凍っている。`rolesOf` が作った object そのものだけを、runtime は role の一覧として読む。
+
+封じた識別(`WireIdentity`):
+
+- RT-104: 封じた object そのものだけが開く。構造の同じ object、`{}`、複製、JSON の往復、`Proxy`、継承した object、`Reflect.construct`、subclass では開かない。`JSON.stringify` は `{}` で、key は見えず、object も prototype も constructor も凍っている。
+- RT-105: 封じる時に、各欄を 1 回だけ読んで検査する。人は小文字の uuid と認証の強さの両方を持ち、人でなければ両方 `null`。検査した値だけが開く。
+
+`wireArguments`:
+
+- RT-050: 答えは、宣言された引数と、封じた識別の id(`p_actor_id`)だけを持つ、凍った写し。識別を取らない function には、識別を足さない。
+- RT-051: 次のどれでも、送る前に止まる。宣言に無い function。引数の過不足、名前の違い、signature に 2 度載った名前、`undefined`、継承だけの引数、symbol の key。引数としての `p_actor_*` と `p_on_behalf_of`(signature に載っていても)。識別の過不足。封じていない識別。`onBehalfOf` を取る function(まだ作っていない)。文面に引数の値は出ない。
+- RT-052: 引数は 1 回だけ読む。封じる所から答えまで、array の method と反復子、`Object.entries`、`fromEntries`、`keys`、`assign` を使わない(書き換えられても、送る値は変わらない)。
+
+## entry point `./refusal`
+
+DB の失敗を、操作の拒否、不変条件の違反、設定の誤り、知らない失敗に分ける。
+
+- RT-061: 拒否の code で、message が、その種類の prefix と操作の id だけでできていて、detail が contract の `readRefusal` の読む文の時、種類、段、語を返す。
+- RT-062: 拒否の code でも、message か detail がそのとおりでなければ `undefined`(知らない失敗)。
+- RT-063: `23514` で detail が trigger の拒否の形なら、その不変条件と、trigger の名前と、数を返す。不変条件が `invariantMessages` に無い時と、ほかの code の時は、この detail を読まない。
+- RT-064: class 23(列の名前を言う `23502` を除く)で、message の中に `invariantMessages` の名前が 1 つの名前として在れば、その不変条件を返す。より長い名前の一部、2 つの不変条件に当たる message、名前の無い message は `undefined`。detail と hint には利用者の値が入るので、名前を探さない。
+- RT-065: `UC500` で message が操作の id と同じ時だけ、`misconfigured`(DB の設定の誤り)を返す。違えば `undefined`。
+- RT-066: 操作の function の呼び出しに server が答えた失敗について、`commitOfDbError` は、class 22、23、42 と、`P0001`、`40001`、`40P01`、`55P03`、`UC403`、`UC409`、`UC412`、`UC500` に `not_committed` を返す。1 回の呼び出しが 1 つの transaction で、途中で commit しない時、どれも transaction が戻ったと言い切れる。`classifyDbFailure` の分類には依らない。
+- RT-067: ほかの code と、SQLSTATE の形でない文には `unknown` を返す(接続、停止、取り消し、内部の error は、書けたかもしれない)。
+
+## entry point `./ports` と `./result`
+
+- RT-070: 型だけを export する。
+
 ## 呼ぶ側が守ること
 
 値の種類は、値の出どころで検査する。engine は検査済みの値を受ける。guard は `datetime` と `decimal` のほかの種類を運ばないので、種類の違いが実行時の型に出ない値(真偽値の列に来た文 `yes`、日付でない文など)を、engine は見分けられない。受け入れる範囲の外の値は、手前で拒む。
@@ -63,8 +120,15 @@ entry point と source:
 - 今の時刻: RT-029 の形の文を渡す。
 - 画面が持つ値: 表示の判定(permission)が、DB の行と同じ検査をする。まだ無い(docs/known-gaps/runtime-affordance-facts-not-checked.md)。
 - 利用者の入力は、env に入れない。
+- `commitOfDbError` に渡すのは、その操作の function の呼び出しに、PostgreSQL の server が失敗として答えた SQLSTATE だけ。接続が切れた、待つ時間が切れた、答えた相手が DB か分からない、別の呼び出しの答えである時は、渡さずに、adapter が `transport_failed` か `unknown_failure` とし、書けていないと言い切れなければ `commit` を `unknown` にする。
+- 1 回の呼び出しは、1 つの transaction にする。中で commit する function を呼ぶと、RT-066 の答えは正しくない。
+- `roles.gates`: 全部の role を載せる。gate の無い role には空の list を書く。
+- `invariantMessages`: 不変条件を守る制約と trigger の全部を載せる。載せないと、その違反は知らない失敗として答える。`match` は制約か trigger の名前で、table の名前と同じにしない。
 
 ## 約束しないこと
 
 - 1 つの event に、同じ状態から出る行が 2 つ在る表への答え。この表を止める `assertValidTable` はまだ無いので、それまでは表を作る側が作らない。
 - `permit` の中身と、型を偽った `permit` を実行時に見つけること。
+- `rolesOf` の `roles` の順。
+- 引数の値の中身の検査(`NaN`、class の instance、深い入れ子)。executor が呼ぶ前に行う(まだ無い)。
+- 1 つの request で作った実行者を、別の request で使った時の答え。実行者は 1 つの request の中だけで使う。

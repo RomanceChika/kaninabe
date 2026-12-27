@@ -852,6 +852,8 @@ export function subjectOf(node: { origin: Origin }, kind: SubjectKind, id: strin
 
 Resolve findings: `P0` a document in a wrong place; `P3` a name that does not resolve; `P4` a value that is wrong; `P5` a legal text that this version does not support; `P6` a second declaration of one name; `P7` something that must be there and is not, or cannot be read.
 
+**No field has the name of a parameter.** A field whose name starts with `PARAMS.prefix` (`p_`, section 4.1) is `P4`: in the body of a function a column of that name would be read in place of the parameter (section 19.3, "A parameter and a column"). `spec` does not import `contract`, so the unit `model` holds the text of the prefix itself. Condition of completion for the unit that lands the reading of the entities: a field `p_actor_id` stops with `P4`, and the fields `p` and `price` pass. Condition of completion for `lower/schema`, the first unit that imports both modules: a test sees that the two texts are the same: `readSpec` answers with `P4` for the field `PARAMS.prefix` with `x` behind it, and accepts the field made in the same way from the prefix without its last character. Were the two texts ever to differ in spite of it, `PG2` (section 13) would still stop the plans.
+
 Slot rules: `unselected` = `uses` does not list the group; `blocked/missing` = listed, no document; `blocked/invalid` = a document of the group has an error finding; `blocked/depends` = a group it resolves into is blocked (no further finding); `loaded` includes an empty catalog. One broken document blocks its own group only, so unrelated checks still run (R6).
 
 chosen: three-state slots and `complete: CompleteSpec | null` (area A, R6); rejected: "spec is null iff a front-end error; no check runs" (area B).
@@ -1155,11 +1157,25 @@ export interface GrantsPlan extends Omit<AccessGrants, 'sweep'> {               
 export const CLOCK: MadeFunction;
 export const REFUSE_OPERATION: MadeFunction;
 export const REFUSE_READER: MadeFunction;
+/** Every name by which a set of rows can go in the body of a generated function, beside the numbered rows of `RowAlias` and the names of the tables and views. `emit/sql` takes its names from here. */
+export const ROW_NAMES = ['target', 'actor', 'new', 'old', 'excluded', 'moment', 'judged', 'written', 'recorded', 'one', 'page', 'a', 'l', 'r', 't'] as const;
 interface Plans { schema: SchemaPlan; access: AccessPlan; queries: QueryPlans; operations: Pick<OperationPlans, 'functions'> }
 export function finalGrants(plans: Plans, handWritten?: readonly MadeFunction[]): Lowered<GrantsPlan>;
 ```
 
 Finding `PA1`: the platform can end a login session and no policy asks for that yet (`unsupported`).
+
+Findings of `finalGrants`, beside `PG1` (section 9), both of class `invalid`:
+
+- `PG2`: the name of a column starts with `PARAMS.prefix`. It looks at every column of every table and view of `SchemaPlan`, those of the framework included. `subject` is `{ kind: 'table', id }` with the name of the table without its schema (for a view, of the table it is over). `at` is the first `provenance` of the table (for a view, of the table it is over), and `fix` asks for another name of the field. For a table of the framework, `at` is `product.md`, and `fix` says that the fault is in the framework and not in the spec.
+- `PG3`: a function that has a parameter goes by the name of a table or a view, in whatever schema, by a name of `ROW_NAMES`, or by that of a numbered row (`guard0`, `lock0`). It looks at every function that a plan makes; a function without a parameter has nothing to mistake. `subject` is that of `PG1`: `{ kind: 'product', id }` with the key of the function. For a table or a view, `at` is as for `PG2`, and `fix` asks for another name of the table, or of the machine or query that the function is named after. For the other two, `at` is `product.md`, and `fix` asks for another name of the machine or query.
+
+Section 19.3 says why they are needed. Two things are not seen here: the columns of a table with `origin: 'hand_written'` (its plan has none), and the body of a function written by hand. The first slice has neither; the unit that lets one in says how its names are compared.
+
+The provider of the slice `schema.objects` (basis `lowering`) is the caller of `finalGrants`. It hands on the problems, and does not call `emitSchema` when there is one. `finishVerify` computes this slice in every run, whichever checks the request names and also where no check needs it. So the two findings are in the answer of `verify`, `blocksGenerate` is true, and `planGenerate` writes nothing (section 20). Conditions of completion:
+
+- for the unit that lands `finalGrants`: `PG2` for a column of a table of the spec, of a table of the framework and of a view; `PG3` for a function named as a table, as a view, as each name of `ROW_NAMES` and as a numbered row; and the same function without a parameter passes;
+- for the unit that lands the provider: with a registry that has no check, and `PG2` or `PG3` in the plans, the answer of `finishVerify` has the finding and `exit` 1, and `writes` of `planGenerate` is empty.
 
 **Authority model.** The grounds of a role are a closed list: `global` (a claim in the actor's row), `authenticated_default` (the actor's row exists, and its condition), `contextual` (a binding of the target row and the actor), `anonymous`, `system`. A declaration of a role without a ground is an error, used or not. The caller never names a role: no argument, test input or adapter carries roles, and there is no role that is trusted because the caller says so. The first vertical slice (the skeleton) lowers `global` and `authenticated_default` only: `anonymous`, `system`, `contextual` and `implies` stop at the spec stage with an `unsupported` finding. A machine declares each event once; transitions of one event with different `by` stop at the spec stage with a finding.
 
@@ -1444,6 +1460,7 @@ Fixed properties (promises in the SPEC): every function `set search_path = ''` a
 | a statement | a closed list of forms, one constructor each; no way takes free text |
 | names | every name is written with its schema; every function and every migration starts from an empty `search_path` |
 | values | runtime, adapter and testkit send values as parameters; a constant of a spec is written by the one literal constructor only |
+| a parameter in a body | one function prints it, always with the name of its function in front; the bare name stands only in the argument list of `create function` |
 | types and numbers | `PgType`, numbers and decimals come from a closed set or a checked value type |
 | path → `Operand` | an exhaustive case split over types divided by the root of the path; no default "column" |
 | `security definer` | the owner is a role without a login; `execute` is revoked from `public` in the file that makes the function |
@@ -1451,6 +1468,23 @@ Fixed properties (promises in the SPEC): every function `set search_path = ''` a
 | operation function | one form of body (`begin atomic`); PL/pgSQL only in a closed list: the refusing functions and the trigger functions of the record table |
 
 The functions of the framework, made for every product: `app.clock`, `app.refuse_operation(text, text, text)` (no role may call it) and `app.refuse_reader(text)`.
+
+**A parameter and a column.** In a `begin atomic` body PostgreSQL reads a name as a column wherever a column fits, and as a parameter only where none does. It gives no error. So a bare `p_actor_id` is a column as soon as a table in the statement has a column of that name, and the rule about the actor then compares two columns of one row. `<function>.p_actor_id` is a column too, where a set of rows in the statement goes by the name of the function and has such a column. `$1` is no way out: it is the parameter when the function is made, but PostgreSQL prints the stored body with `<function>.p_actor_id` in its place, so after a dump and a restore it can be a column (run on PostgreSQL 16: the same call gave no row before the restore and a row of another person after it). There are two guards, and both are needed:
+
+1. *No name is shared.* The name of every parameter starts with `PARAMS.prefix`: a body takes a parameter only as a `ParamName`, and the parameter of a list is the name in `QueryPlan.params` with the prefix in front. No column has such a name: not a field (`P4`, section 7), not a column of a table or a view (`PG2`, section 13), and not a column that a CTE, a subquery or a call in `from` gives out in a body. PostgreSQL also names a column after a parameter by itself, for more forms than the bare parameter (`case … else <parameter> end` is one). So in a select list and in a `returning` list, every item but a column on its own is given a name with `as`, and that name does not start with the prefix.
+2. *Every parameter is qualified.* `emit/sql` writes it as `<function>.p_…`. The name of the function is none by which a set of rows goes (`PG3`). For that, every set of rows in the body of a function with a parameter (a table, a CTE, a subquery, a call in `from`) is given a name of `ROW_NAMES` or a numbered row; the target of an `insert` may keep the name of its table. This guard alone is not enough: PostgreSQL gives a repeated name a number when it prints a body (`l_1`), which no list here can hold.
+
+`emitPredicate` prints no function, so it throws for a condition with an operand that is written as a parameter: `param`, `change` or `actor_id`. The statements of `emitProbes` are no functions either; their parameters are the `$1` of a statement that is sent, and no list of columns can take their place.
+
+Conditions of completion for each unit of `emit/sql` that lands functions with parameters (the operations, the lists):
+
+- in the text of every generated function, every name in the argument list starts with the prefix. Any other name that starts with it stands right behind the name of the function; the name of a table or of a function behind its schema does not count;
+- in the text of every generated function with a parameter, every set of rows goes by a name of `ROW_NAMES` or a numbered row, but for the target of an `insert`;
+- in the same text, every item of a select list or of a `returning` list is a column on its own, or has a name behind `as` that does not start with the prefix. The control, an item `case when … then … else <parameter> end` without `as`, turns this test red.
+
+Condition of completion for the unit that first runs generated functions on a database in `conformance`. `emit` does not import `testkit`, so the test stands there, and `conformance` needs `plan` and `lower` among its imports first:
+
+- on a real PostgreSQL, with plans that `P4` and `PG2` would stop, printed by `emitSchema`: the units of `lower` make them from a spec, and the test then adds the columns. Where a table has a column of the name of every parameter, the answers are those of the table without them, and an actor who may not act is refused. The answers are the same after every function is made again from the text that `pg_get_functiondef` gives, which is the body that `pg_dump` writes. Three controls, each a change of the printed text or, for the name of the function, of the plan, turn this test red: a parameter without the name of its function; `$1` in a function that has the name of a set of rows in its body, after it is made again; and a qualified parameter in such a function, which `PG3` stops.
 
 **Isolation level (not yet run in the prototype).** An operation function refuses, at the head of its body, a transaction whose isolation level is not `read committed`. A row the function reads without locking it (for example, a row of another table inside a read rule) is read from an old snapshot under `repeatable read` or `serializable`. Every operation function refuses: there is no case by function. The refusal is SQLSTATE `MISCONFIGURED_CODE` of `contract/plan` (`UC500`). An operation function raises it for this refusal and for nothing else, and PostgreSQL has no code of its own that starts with `U`. It is raised through `app.refuse_operation`, whose arguments are the SQLSTATE, the message and the detail. Its message is the operation id and nothing else, its detail is empty, and it has no stage and no word (it is not a refusal of the domain). The caller gets `misconfigured`: the same call fails again until the setting is changed, so neither the runtime nor the adapter sends it again. A refused call writes nothing. A list (a function that only reads) does not refuse. Inside `read committed`, the later of two calls on the same row at the same time is refused by its stage, as before. Condition of completion for the unit that lands the operation functions: every operation function, called under `repeatable read` and under `serializable`, is refused with `UC500` and writes nothing.
 

@@ -6,7 +6,7 @@ import { finding } from "./finding.ts";
 import type { Finding } from "./finding.ts";
 import { readImports } from "./imports.ts";
 import type { ImportRef } from "./imports.ts";
-import { asWritten, hasDotPart, isAbsolute, isOutsideName, isRelative, readingsOf } from "./names.ts";
+import { hasDotPart, isOutsideName, isPlainName, isPlainPath, isRelative } from "./names.ts";
 
 export interface Context {
   readonly architecture: Architecture;
@@ -56,12 +56,16 @@ const keyOf = (module: string, unit: string): string => `${module}/${unit}`;
 /** Whether a path from the root is a place that tools/ does not read by an import: a module, what the build writes of one, or a place outside the repository. */
 const isBarred = (place: string, ctx: Context): boolean => `${place}/`.startsWith("../") || moduleNameOf(place.replace(/^\.build\//, ""), ctx.table) !== undefined;
 
-const reachesModule = (file: string, specifier: string, ctx: Context): boolean =>
-  specifier.startsWith(PREFIX) ||
-  readingsOf(specifier).some((name) => (isRelative(name) ? isBarred(path.join(path.dirname(file), name), ctx) : isAbsolute(name) || hasDotPart(name) || isBarred(name, ctx)));
+/** Whether a file of tools/ may import the name: a plain relative path, or a plain name without a part `.` or `..`, that leads to no such place. */
+const isForTools = (file: string, name: string, ctx: Context): boolean => {
+  if (name.startsWith(PREFIX)) return false;
+  if (isRelative(name)) return isPlainPath(name) && !isBarred(path.join(path.dirname(file), name), ctx);
+  return isPlainName(name) && !hasDotPart(name) && !isBarred(name, ctx);
+};
 
+/** A computed name says nothing to look up. */
 const fromTools = (file: string, ref: ImportRef, ctx: Context): Finding[] =>
-  reachesModule(file, ref.specifier, ctx) ? [finding("tools-import-module", file, `tools/ imports no module of the tree: ${ref.specifier}`)] : [];
+  ref.specifier === "" || isForTools(file, ref.specifier, ctx) ? [] : [finding("tools-import-module", file, `tools/ imports no module of the tree, and names what it imports in plain characters: ${ref.specifier}`)];
 
 const checkModuleEdge = (file: string, from: Target, to: Target, ctx: Context): Finding[] => {
   if (from.module === to.module) return [];
@@ -110,7 +114,7 @@ const checkRelative = (file: string, name: string, from: Target, ctx: Context): 
 };
 
 const checkOutsideName = (file: string, name: string, ctx: Context): Finding[] =>
-  isOutsideName(name, ctx.packages) ? [] : [finding("import-name-unknown", file, `${JSON.stringify(name)} is no relative path, no part of Node written node:<name>, no module and no package that the root package.json lists with a version`)];
+  isOutsideName(name, ctx.packages) ? [] : [finding("import-name-unknown", file, `${JSON.stringify(name)} is no relative path in plain characters, no part of Node written node:<name>, no module and no package that the root package.json lists with a version`)];
 
 const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): Finding[] => {
   if (ref.specifier.startsWith(PREFIX)) {
@@ -120,16 +124,15 @@ const fromModule = (file: string, ref: ImportRef, from: Target, ctx: Context): F
     if (to.unknownUnit) return [finding("unit-name-not-in-table", file, `${ref.specifier} names no unit or entry of ${to.module}`)];
     return [...checkEdge(file, from, to, ctx), ...checkEntryFile(file, ref.specifier, to, ctx)];
   }
-  if (!isRelative(asWritten(ref.specifier))) return checkOutsideName(file, ref.specifier, ctx);
-  return readingsOf(ref.specifier).map((name) => checkRelative(file, name, from, ctx)).find((found) => found.length > 0) ?? [];
+  return isPlainPath(ref.specifier) ? checkRelative(file, ref.specifier, from, ctx) : checkOutsideName(file, ref.specifier, ctx);
 };
 
-/** The names that the check reads: a relative path, `node:<name>` or the name of a package, in plain characters. Node decodes or drops others (`%5F`, a tab), so that the text would not say what is loaded. */
-const PLAIN_NAME = /^(?:\.{1,2}\/|node:|@?[A-Za-z0-9])[\w./-]*$/;
+/** The names that the check reads. Node decodes or drops other characters (`%5F`, a tab), so that the text would not say what is loaded. */
+const isPlain = (name: string): boolean => (isRelative(name) ? isPlainPath(name) : isPlainName(name));
 
 /** A file of a module that is no test names what it imports in a form that the check reads, and imports no file under `__tests__/`. */
 const fromSource = (file: string, ref: ImportRef): Finding[] => {
-  if (!PLAIN_NAME.test(ref.specifier)) return [finding("import-name-form", file, `${ref.specifier === "" ? "import(...) of a computed name" : JSON.stringify(ref.specifier)}: name a relative path, a package or node:<name>, as a string literal in plain characters`)];
+  if (!isPlain(ref.specifier)) return [finding("import-name-form", file, `${ref.specifier === "" ? "import(...) of a computed name" : JSON.stringify(ref.specifier)}: name a relative path, a package or node:<name>, as a string literal in plain characters`)];
   return ref.specifier.split("/").includes("__tests__") ? [finding("test-file-import", file, `${ref.specifier} is a file of the tests; only a test imports it`)] : [];
 };
 
@@ -149,6 +152,6 @@ export const importFindings = (file: string, source: string, ctx: Context): Find
   const isTest = owner.class === "test";
   const forms = isTest ? [] : others.flatMap((r) => fromSource(file, r));
   /** A computed name says nothing to look up, and a name in a refused form is already named. */
-  const readable = (r: ImportRef): boolean => r.specifier !== "" && (isTest || isRelative(r.specifier) || r.specifier.startsWith(PREFIX) || PLAIN_NAME.test(r.specifier));
+  const readable = (r: ImportRef): boolean => r.specifier !== "" && (isTest || r.specifier.startsWith(PREFIX) || isPlain(r.specifier));
   return [...required, ...forms, ...others.filter(readable).flatMap((r) => fromModule(file, r, from, ctx))];
 };

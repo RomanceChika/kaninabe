@@ -18,18 +18,14 @@ export const packagesOf = (text: string): ReadonlySet<string> => {
 /** A path that starts at the directory of the file. */
 export const isRelative = (name: string): boolean => /^\.{1,2}(?:\/|$)/.test(name);
 
-/** A name as Node reads a URL: without the spaces before it and the tabs and line ends in it, without what follows `?` or `#`, and with `%xx` as its character. */
-const decoded = (name: string): string =>
-  name.replace(/^[\0- ]+|[\t\n\r]/g, "").replace(/[?#].*$/s, "").replace(/%([0-9a-f]{2})/gi, (_all, code: string) => String.fromCharCode(Number.parseInt(code, 16)));
+/**
+ * A relative path in the one form that every reader (TypeScript, Node, vitest) takes for the same file: names of letters, digits, `_`, `.`
+ * and `-`, with one `/` between them. The check looks up only such a path and refuses every other one, so that it needs no reader of its own.
+ */
+export const isPlainPath = (name: string): boolean => /^\.{1,2}\/(?:[\w.-]+\/)*[\w.-]*$/.test(name);
 
-/** A name as TypeScript reads it: character by character, `\` as `/`. */
-export const asWritten = (name: string): string => name.replaceAll("\\", "/");
-
-/** The paths that a name stands for: as TypeScript reads it, and as Node reads it (a URL). */
-export const readingsOf = (name: string): readonly string[] => [...new Set([asWritten(name), decoded(asWritten(name))])];
-
-/** Whether the name is a path from the root of the machine or a URL: what it leads to is not said by the repository. */
-export const isAbsolute = (name: string): boolean => name.startsWith("/") || (/^[a-z][a-z0-9+.-]*:/i.test(name) && !name.startsWith("node:"));
+/** The form of the other names that the check reads: `node:<name>`, or the name of a package and a path inside it. */
+export const isPlainName = (name: string): boolean => /^(?:node:|@?[A-Za-z0-9])[\w./-]*$/.test(name);
 
 /** Whether the name has a part `.` or `..`, which leads out of the package that the name starts with. */
 export const hasDotPart = (name: string): boolean => name.split("/").some((part) => part === "." || part === "..");

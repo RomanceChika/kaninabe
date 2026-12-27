@@ -11,6 +11,7 @@ const free = (name: string): string => `\`${name}\` is not made in this file and
 const part = (name: string): string => `\`${name}\` is a part of Node without a row in \`import-only.table.ts\``;
 const use = (name: string): string => `\`${name}\` of \`node:crypto\` is not in its row in \`import-only.table.ts\``;
 const CONSTRUCTOR = "the member `constructor`";
+const HOOK = "the name `prepareStackTrace`";
 const TEXT = "the text `constructor` outside `new Set([…])`";
 
 const rows = new Set<string>(names);
@@ -67,6 +68,13 @@ describe("LC-090 a name that the file does not make itself", () => {
     ["a static block", "export class A { static { x; } }"],
     ["the value of an enum", "enum A { B = x }"],
     ["a namespace", "namespace N { x; }"],
+    ["a `satisfies`", "export const a = x satisfies unknown;"],
+    ["a `!`", "export const a = x!;"],
+    ["a cast in front", "export const a = <unknown>x;"],
+    ["the value of an `accessor`", "export class A { accessor a = x; }"],
+    ["the default value of a parameter property", "export class A { constructor(readonly a = x) {} }"],
+    ["a `++`", "x++;"],
+    ["a `delete`", "delete x.a;"],
   ])("is an error in %s, and its control makes the name first", (_, code) => {
     expect(said(code)).toEqual([free("x")]);
     expect(found(`import { x } from "./x.ts";\n${code}`)).toEqual(SILENT);
@@ -124,7 +132,7 @@ describe("LC-091 `import.meta`", () => {
 });
 
 describe("LC-092 the member `constructor`", () => {
-  it.each(["f.constructor;", "f?.constructor;", "f.constructor.constructor.name;", "const { constructor: c } = f;", "f.\\u0063onstructor;", "const { constructor } = f;", "const { a: { constructor: c } } = f;", "let c; ({ constructor: c } = f);", "for (const { constructor: c } of f) c;", "const g = ({ constructor: c }) => c;"])("is an error in %s, and its control reads another member", (code) => {
+  it.each(["f.constructor;", "f?.constructor;", "f.constructor.constructor.name;", "const { constructor: c } = f;", "f.\\u0063onstructor;", "const { constructor } = f;", "const { a: { constructor: c } } = f;", "let c; ({ constructor: c } = f);", "for (const { constructor: c } of f) c;", "const g = ({ constructor: c }) => c;", "f.constructor = 1;", "delete f.constructor;", "export class A extends f { a(): unknown { return super.constructor; } }"])("is an error in %s, and its control reads another member", (code) => {
     const whole = `import { f } from "./f.ts"; ${code}`;
     expect(new Set(said(whole))).toEqual(new Set([CONSTRUCTOR]));
     expect(found(whole.replaceAll(/constructor|\\u0063onstructor/g, "other"))).toEqual(SILENT);
@@ -166,6 +174,7 @@ describe("LC-093 a part of Node", () => {
   });
   it.each([
     ['import { a } from "node:crypto";', ["a"]],
+    ['import { createhash } from "node:crypto";', ["createhash"]],
     ['import { a as createHash } from "node:crypto";', ["a"]],
     ['import { "a" as createHash } from "node:crypto";', ["a"]],
     ['import { default as a } from "node:crypto";', ["default"]],
@@ -207,5 +216,16 @@ describe("LC-094 a type", () => {
   });
   it("is silent for the name of a type of the language that has no row as a value, and for `implements`", () => {
     expect(found("export type A = Function; export class B implements Iterable2 {} interface Iterable2 {}")).toEqual(SILENT);
+  });
+});
+
+describe("LC-095 the name `prepareStackTrace`", () => {
+  it.each(["Error.prepareStackTrace = f;", "Error?.prepareStackTrace;", "Error['prepareStackTrace'] = f;", "Error[`prepareStackTrace`] = f;", "Error.prepare\\u0053tackTrace = f;", "Error['prepare\\u0053tackTrace'] = f;", "Error[`prepare\\u0053tackTrace`] = f;", "const { prepareStackTrace: a } = Error;", "const { prepareStackTrace } = Error;", "Object.assign(Error, { prepareStackTrace: f });", "Object.assign(Error, { 'prepareStackTrace': f });", "Object.assign(Error, { ['prepareStackTrace']: f });", "Object.assign(Error, { prepareStackTrace() {} });", "Object.assign(Error, { get prepareStackTrace() { return f; } });", "Reflect.set(Error, 'prepareStackTrace', f);", "Object.defineProperty(Error, `prepareStackTrace`, { value: f });", "export const a = new Set(['prepareStackTrace']);", "export class A { static prepareStackTrace = f; }", "export class A { static prepareStackTrace(): void {} }", "export class A { static accessor prepareStackTrace = f; }", "export function prepareStackTrace(): void {}", "export { f as prepareStackTrace };", "export { f as 'prepareStackTrace' };", "export { prepareStackTrace } from './g.ts';", "import type { prepareStackTrace } from './g.ts';", "export type { prepareStackTrace } from './g.ts';", "export type prepareStackTrace = 1;", "export type A = (prepareStackTrace: unknown) => void;"])("is an error in %s, and its control has another name", (code) => {
+    const whole = `import { f } from "./f.ts"; ${code}`;
+    expect(new Set(said(whole))).toEqual(new Set([HOOK]));
+    expect(found(whole.replaceAll(/prepare(?:S|\\u0053)tackTrace/g, "other"))).toEqual(SILENT);
+  });
+  it.each(["export interface A { prepareStackTrace: unknown }", "export type A = { prepareStackTrace: unknown };", "export interface prepareStackTrace {}", "export interface A { a(prepareStackTrace: unknown): void }", "export type A = { a: (prepareStackTrace: unknown) => void };", "export const f = (x: unknown): x is { prepareStackTrace: 1 } => x === 1;", "export type A = 'prepareStackTrace';", "export type A = typeof Error.prepareStackTrace;", "export const a = 'the prepareStackTrace';", "export const a = `prepareStackTrace${1}`;", "export const a = { preparestacktrace: 1, prepareStackTraces: 2 };", "Error.stackTraceLimit = 1;"])("LC-095 control: is silent for %s", (code) => {
+    expect(found(code)).toEqual(SILENT);
   });
 });

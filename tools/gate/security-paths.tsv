@@ -3,8 +3,24 @@ compiler/emit/src/migrations/**	the maker of the migrations that a product appli
 compiler/spec/src/access/**	the reader of the access declarations: a declaration that it drops is a permission nobody checks
 compiler/lower/src/access/**	the step that turns the access declarations into the plan of roles, policies and grants
 compiler/rules/src/access/**	the checks that refuse a wrong access declaration
+compiler/base/src/findings/**	the judgement which declarations are in the scope of a plan: an error drops a declaration in silence
+compiler/expr/src/**	the reader and the evaluator of the conditions: an error changes what a condition means
+compiler/spec/src/syntax/**	the reader that refuses an unknown key and a wrong form: what it lets through is a declaration that is dropped in silence
+compiler/spec/src/product/**	the reader of which groups of the specs are read and how far they are built: an error drops declarations in silence
+compiler/spec/src/domain/**	the reader of who may do an operation and under which condition: a declaration that it drops is a permission nobody checks
+compiler/spec/src/data/**	the reader of who may ask for a list, of a list that goes around the policies, and of the condition that then narrows it
+compiler/spec/src/model/**	the step that resolves the roles, the conditions and the access declarations: an error points at another role or column
+compiler/lower/src/schema/**	the step that decides which views and columns the API shows, and under whose rights
+compiler/lower/src/query/**	the step that decides who may ask for a list, and that keeps the condition of a list that goes around the policies
+compiler/lower/src/catalog/**	the step that decides which entries over HTTP need someone who is signed in
+compiler/lower/src/operation/**	the step that puts the roles, the conditions and the callers into the plan of an operation
+compiler/lower/src/locks/**	the locks that keep the rows of a decision unchanged until the write
+compiler/plan/src/**	the maker of the privileges of every function, and of the names that may stand in SQL
+packages/contract/src/plan/**	the order of the stages of a decision, and the names of the arguments that the SQL and the runtime share
 packages/runtime/src/actor/**	the only maker of an actor, and the form in which an identity goes to the database
 packages/runtime/src/permission/**	the permission decision of the runtime
+packages/runtime/src/engine/**	the decision to allow or refuse, from the roles, the state and the conditions
+packages/runtime/src/executor/**	the runner that asks for the decision and writes nothing after a refusal
 packages/adapters/postgrest/src/**	the adapter that carries the identity to the database functions
 packages/adapters/supabase-session/src/**	the adapter that reads who is signed in from a session
 framework/runtime/src/operation/actor/**	the maker of an actor and of the identity that goes to the database, in the runtime in use today

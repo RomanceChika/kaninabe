@@ -100,7 +100,7 @@
 {"id":"A-08c","release":"3.0","stage":1,"kind":"contract","place":"expr","code":120,"tests":40,"carried":0,"docs":0,"deps":["A-01","D-01a"],"sizeClass":"normal","host":"A-08"},
 {"id":"C-01","release":"3.0","stage":1,"kind":"contract","place":"plan","code":300,"tests":260,"carried":0,"docs":0,"deps":["A-08c"],"sizeClass":"normal"},
 {"id":"ST-13","release":"3.0","stage":1,"kind":"stopper","place":"tools/types-scan","code":150,"tests":200,"carried":0,"docs":0,"deps":[],"sizeClass":"normal","host":"C-06a"},
-{"id":"E-01a","release":"3.0","stage":1,"kind":"contract","place":"plan","code":70,"tests":20,"carried":0,"docs":0,"deps":["A-02","B-01"],"sizeClass":"normal","host":"E-02"},
+{"id":"E-01a","release":"3.0","stage":1,"kind":"contract","place":"plan","code":70,"tests":20,"carried":0,"docs":0,"deps":["A-02","B-01","C-01"],"sizeClass":"normal","host":"E-02"},
 {"id":"SL-1p-artifact","release":"3.0","stage":1,"kind":"contract","place":"base/artifact","code":70,"tests":20,"carried":0,"docs":0,"deps":["A-02","B-01"],"sizeClass":"normal","host":"E-02"},
 {"id":"SL-1p-pipeline","release":"3.0","stage":1,"kind":"contract","place":"pipeline","code":60,"tests":20,"carried":0,"docs":0,"deps":["A-02","B-01"],"sizeClass":"normal","host":"E-02"},
 {"id":"A-10a","release":"3.0","stage":1,"kind":"contract","place":"spec/model","code":90,"tests":20,"carried":0,"docs":0,"deps":["A-08c","A-03a"],"sizeClass":"normal"},

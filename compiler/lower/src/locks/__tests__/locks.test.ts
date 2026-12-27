@@ -1,6 +1,6 @@
 import { planLocks } from "@kaninabe/lower/locks";
 import { toCanonicalJson } from "@kaninabe/base/findings";
-import { idOf, numberedRow, paramName } from "@kaninabe/plan";
+import { functionKey, idOf, numberedRow, paramName } from "@kaninabe/plan";
 import type { AccessPlan, CondOrConst, ForeignKeyPlan, LockReason, Operand, QName, RolePlan, SchemaPlan, TableAccess, TablePlan, TriggerPlan, WriteShape } from "@kaninabe/plan";
 import { describe, expect, it } from "vitest";
 import { accessOf, BOOKS, claimOf, condOn, field, GIVE_BACK, LIBRARIAN, LIBRARY, LOANS, MEMBER, MEMBERS, moveOf, named, readOf, roleOf, ROLES, ruleOf, rulesOf, schemaOf, tableOf, TARGET, triggerOf, when } from "./library.ts";
@@ -8,7 +8,9 @@ import { accessOf, BOOKS, claimOf, condOn, field, GIVE_BACK, LIBRARIAN, LIBRARY,
 const LOAN_ID = paramName(field("p_loan_id"));
 
 interface Change { readonly schema?: SchemaPlan; readonly access?: AccessPlan; readonly write?: Partial<WriteShape> }
-const planned = ({ schema = LIBRARY, access = ROLES, write = {} }: Change = {}): ReturnType<typeof planLocks> => planLocks({ schema, access, write: { ...GIVE_BACK, ...write } });
+/** The plans as they come from elsewhere: two equal names in them are never one object. */
+const apart = (input: Parameters<typeof planLocks>[0]): Parameters<typeof planLocks>[0] => JSON.parse(JSON.stringify(input));
+const planned = ({ schema = LIBRARY, access = ROLES, write = {} }: Change = {}): ReturnType<typeof planLocks> => planLocks(apart({ schema, access, write: { ...GIVE_BACK, ...write } }));
 /** What is said about the change, or `planned` when it gets exactly the two locks of its tables and its target, and no finding. */
 const answerTo = (change: Change): string => {
   try {
@@ -160,10 +162,9 @@ describe("what this version does not lock for", () => {
     }
     expect(answerTo({ write: { actorTable: BOOKS } })).toBe(refusedFor(`an actor in a table that no role is judged on: books, nor for ${elsewhere}`));
     for (const claim of [claimOf(BOOKS), claimOf(BOOKS, ["chief", "keeper"])]) {
-      for (const role of [roleOf("keeper", claim), roleOf("keeper", claimOf(MEMBERS), [claim])]) expect(answerTo({ access: accessOf(LIBRARIAN, role) })).toBe(refusedFor(elsewhere));
+      for (const role of [roleOf("keeper", claim), roleOf("keeper", claimOf(MEMBERS), [claim]), roleOf("keeper", { g: "actor_row", actorTable: MEMBERS, claim })]) expect(answerTo({ access: accessOf(LIBRARIAN, role) })).toBe(refusedFor(elsewhere));
     }
     expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("keeper", { g: "actor_row", actorTable: BOOKS, claim: null })) })).toBe(refusedFor(elsewhere));
-    expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("keeper", { g: "actor_row", actorTable: MEMBERS, claim: claimOf(BOOKS) })) })).toBe(refusedFor(elsewhere));
     expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("keeper", claimOf(MEMBERS), [claimOf(BOOKS)])) })).toBe(refusedFor(elsewhere));
     expect(answerTo({ access: accessOf(LIBRARIAN, roleOf("keeper", claimOf(named("members", "exposed")))) })).toBe(refusedFor(elsewhere));
   });
@@ -200,7 +201,11 @@ describe("what this version does not lock for", () => {
     ["a rule that writes", (operand) => ({ writes: [ruleOf(when(own, operand))] })],
     ["a rule that deletes", (operand) => ({ deletes: [ruleOf(when(operand))] })],
     ...(["all", "own", "context"] as const).map((scope) => [`a rule that reads ${scope}`, (operand: Operand): Partial<TableAccess> => ({ reads: [readOf({}), readOf({ scope, when: when(operand) })] })] as const),
-    ["a filter of a reader", (operand) => ({ reads: [readOf({}), readOf({ filters: [condOn(own), condOn(operand)] })] })],
+    ...(["all", "own", "context"] as const).flatMap((scope) => [
+      [`a filter of a reader of ${scope}`, (operand: Operand): Partial<TableAccess> => ({ reads: [readOf({}), readOf({ scope, filters: [condOn(own), condOn(operand)] })] })] as const,
+      [`a filter of a reader of ${scope} beside a condition`, (operand: Operand): Partial<TableAccess> => ({ reads: [readOf({ scope, when: when(own), filters: [condOn(operand)] })] })] as const,
+      [`the condition of a reader of ${scope} beside a filter`, (operand: Operand): Partial<TableAccess> => ({ reads: [readOf({ scope, when: when(operand), filters: [condOn(own)] })] })] as const,
+    ]),
   ];
   const withRules = (rules: Partial<TableAccess>, table: QName = LOANS): AccessPlan => ({ ...ROLES, tables: [rulesOf(LOANS), rulesOf(table, rules)] });
   it.each(places)("PL-007 it throws when %s reads another row than the written one and the row of the actor, though the caller names no such guard", (_place, rules) => {
@@ -284,12 +289,12 @@ describe("what this version does not lock for", () => {
     expect(answerTo({ schema: { ...LIBRARY, frameworkTables: [second] } })).toBe(refused);
   });
 
-  it("PL-008 a parent in the table of the actor is refused as any other: its row is not the one of the actor", () => {
-    const toMembers = [{ table: MEMBERS, via }];
-    expect(answerTo({ write: { occParents: toMembers } })).toBe(refusedFor("the state of a parent"));
-    expect(answerTo({ write: { guardReads: [{ steps: toMembers }] } })).toBe(refusedFor("a guard that reads a parent"));
-    expect(answerTo({ write: { writtenRefs: [{ column: via, references: MEMBERS, value: TARGET }] } })).toBe(refusedFor("a reference that is written"));
-    expect(answerTo({ access: withRules({ transitions: [moveOf(when({ k: "reach", from: "target", steps: toMembers, column: field("is_librarian") }))] }) })).toBe(refusedFor("a rule that reads another row"));
+  it.each([MEMBERS, LOANS])("PL-008 a parent in $name is refused as any other: its row is not the one that is locked", (table) => {
+    const steps = [{ table, via }];
+    expect(answerTo({ write: { occParents: steps } })).toBe(refusedFor("the state of a parent"));
+    expect(answerTo({ write: { guardReads: [{ steps }] } })).toBe(refusedFor("a guard that reads a parent"));
+    for (const value of [TARGET, { k: "literal", type: "uuid", value: null }] as const) expect(answerTo({ write: { writtenRefs: [{ column: via, references: table, value }] } })).toBe(refusedFor("a reference that is written"));
+    expect(answerTo({ access: withRules({ transitions: [moveOf(when({ k: "reach", from: "target", steps, column: via }))] }) })).toBe(refusedFor("a rule that reads another row"));
   });
   it("PL-006 it looks at the gates of a role that needs nothing but the row of the actor", () => {
     expect(answerTo({ access: accessOf(roleOf("member", { g: "actor_row", actorTable: MEMBERS, claim: null }, [claimOf(BOOKS)])) })).toBe(refusedFor("a role that is judged on a row of another table"));
@@ -354,11 +359,21 @@ describe("what this version does not lock for", () => {
     ["a role that is not judged on the actor's own row", { roles: [LIBRARIAN, roleOf("system", { g: "session", kind: "system" })] }],
     ["a role that is judged on a row of another table", { roles: [LIBRARIAN, roleOf("keeper", claimOf(BOOKS))] }],
   ];
-  const [NOT_MADE, LAST] = ["an actor in a table that the spec does not make: members", "a role that is judged on a row of another table"];
+  const NOT_MADE = "an actor in a table that the spec does not make: members";
+  /** The shapes that cannot meet every other: what each takes the place of. */
+  const insteadOf = (table: QName): readonly (readonly [string, Part, (name: string) => boolean])[] => [
+    ["a write of the kind delete", { write: { kind: "delete" } }, (name) => name.startsWith("a write")],
+    [`a table that the spec does not make: ${table.name}`, { table: null }, (name) => /a table with a trigger|only grows|frozen/u.test(name)],
+    [`a table without rules of access: ${table.name}`, { rules: null }, (name) => name.startsWith("a rule")],
+    ["an actor without a table", { write: { actorTable: null } }, (name) => name.startsWith("a role that is judged on a row")],
+    ["an actor in a table that no role is judged on: members", { roles: [] }, (name) => name.startsWith("a role")],
+  ];
+  const order = ["a write of", "a target", "the state", "a guard", "a reference", "the key", "a row that", "a table that the", "a table that is", "a table with a", "a table that only", "a table whose", "a table without", "a rule", "a role that is not", "an actor without", "an actor in a table that the", "an actor in a table that no", "a role that is judged"];
+  const placeOf = (name: string): number => order.findIndex((start) => name.startsWith(start));
   /** The whole answer for these shapes. A table that is not of the spec is named twice when it is the actor's too. */
   const namesOf = (table: QName, names: readonly string[]): string => {
-    const actorToo = table === MEMBERS && names.some((name) => name.startsWith("a table that is written by hand")) ? [NOT_MADE] : [];
-    return refusedFor([...shapesOf(table).map(([name]) => name).filter((name) => name !== LAST && names.includes(name)), ...actorToo, ...names.filter((name) => name === LAST)].join(", nor for "));
+    const actorToo = table === MEMBERS && !names.includes("an actor without a table") && names.some((name) => /^a table that (?:the spec|is written)/u.test(name)) ? [NOT_MADE] : [];
+    return refusedFor([...names, ...actorToo].toSorted((a, b) => placeOf(a) - placeOf(b)).join(", nor for "));
   };
 
   /** What is beside the shape that gets its locks, and changes nothing about them. */
@@ -388,13 +403,23 @@ describe("what this version does not lock for", () => {
       expect(answerTo(made(table, [part]))).toBe(namesOf(table, [name]));
       expect(answerTo(made(table, [...beside, part]))).toBe(namesOf(table, [name]));
     }
-    expect(answerTo(made(table, [{ rules: null }]))).toBe(refusedFor(`a table without rules of access: ${table.name}`));
-    expect(answerTo(made(table, [{ roles: [] }]))).toBe(refusedFor("an actor in a table that no role is judged on: members"));
-    expect(answerTo(made(table, [{ table: null }]))).toBe(refusedFor([`a table that the spec does not make: ${table.name}`, ...(table === MEMBERS ? [NOT_MADE] : [])].join(", nor for ")));
+    for (const [name, part] of insteadOf(table)) expect(answerTo(made(table, [part]))).toBe(namesOf(table, [name]));
   });
   it.each([LOANS, MEMBERS])("PL-004 every name is said when all shapes meet, and when any two do, for a write to $name", (table) => {
     const shapes = shapesOf(table);
     expect(answerTo(made(table, shapes.map(([, part]) => part)))).toBe(namesOf(table, shapes.map(([name]) => name)));
+    for (const [name, part, isReplaced] of insteadOf(table)) {
+      const others = shapes.filter((shape) => !isReplaced(shape[0]));
+      expect(others.length).toBeLessThan(shapes.length);
+      expect(answerTo(made(table, [...others.map(([, other]) => other), part]))).toBe(namesOf(table, [...others.map((shape) => shape[0]), name]));
+    }
     for (const [first, one] of shapes) for (const [second, other] of shapes) if (first !== second) expect(answerTo(made(table, [one, other]))).toBe(namesOf(table, [first, second]));
+  });
+  it("PL-004 a shape that is there twice is named once, and the function is the one of the write", () => {
+    const twice = { ...triggered, appendOnly: true, foreignKeys: [freezing, freezing] };
+    const schema = schemaOf(tableOf(LOANS, twice), tableOf(LOANS, twice), tableOf(MEMBERS));
+    const access = accessOf(roleOf("one", claimOf(BOOKS)), roleOf("other", claimOf(BOOKS)), LIBRARIAN);
+    const fn = functionKey(named("lend", "exposed"), ["uuid", "text"]);
+    expect(answerTo({ schema, access, write: { fn } })).toBe("No locks are planned for exposed.lend(uuid,text): this version does not lock for a table with a trigger: loans, nor for a table that only grows: loans, nor for a table whose personal columns are frozen by an owner: loans, nor for a role that is judged on a row of another table.");
   });
 });

@@ -17,7 +17,9 @@ for k,what in(("name","module"),("dir","directory")):
 PLACE={"contract":r"packages/contract","runtime":r"packages(/[a-z0-9-]+)+","compiler":r"compiler(/[a-z0-9-]+)+","conformance":r"conformance(/[a-z0-9-]+)*"}
 for n,m in M.items():
     if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?",n): bad("form of module name",n)
-    if not re.fullmatch(PLACE.get(m["division"],""),m["dir"]): bad("division of another directory",n,m["division"],m["dir"])
+    for u in m["units"]:
+        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?",u): bad("form of unit name",n,u)
+    if not re.fullmatch(PLACE.get(m["division"],r"(?!)"),m["dir"]): bad("division of another directory",n,m["division"],m["dir"])
 for n,m in M.items():
     for x in m["imports"]:
         if x not in M: bad("unknown import",n,x); continue
@@ -33,7 +35,7 @@ for n,m in M.items():
     if m["tier"]=="shared" and not said(m.get("pattern")): bad("shared part without pattern",n)
     if m["visibility"] not in("public","library","internal"): bad("visibility",n)
     for pre,grp,side,root in(("adapter-","adapter","driven","packages/adapters/"),("host-","host","driving","packages/hosts/")):
-        if n.startswith(pre) or m.get("group")==grp:
+        if n.startswith(pre) or m.get("group")==grp or (m["dir"]+"/").startswith(root):
             if not(n.startswith(pre) and m.get("group")==grp and m.get("side")==side and m["dir"]==root+n[len(pre):] and said(m.get("pattern"))): bad("group row",n)
             if grp=="adapter" and any(M.get(x,{}).get("group") for x in m["imports"]): bad("adapter imports host or adapter",n)
             if grp=="host" and any(M.get(x,{}).get("group")=="host" for x in m["imports"]): bad("host imports host",n)

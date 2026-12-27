@@ -5,7 +5,7 @@ import { importFindings } from "../edges.ts";
 import type { Context } from "../edges.ts";
 import { architecture, checkAll, greenSnapshot, withFile } from "./fixtures.ts";
 
-const contextOf = (a: Architecture, files: readonly string[] = []): Context => ({ architecture: a, table: pathTableOf(a), files: new Set(files) });
+const contextOf = (a: Architecture, files: readonly string[] = []): Context => ({ architecture: a, table: pathTableOf(a), files: new Set(files), packages: new Set(["zod", "typescript", "@scope/pkg"]) });
 const real = contextOf(architecture);
 const checks = (file: string, source: string, ctx: Context = real): string[] => importFindings(file, source, ctx).map((f) => f.check);
 
@@ -99,10 +99,13 @@ describe("importFindings, the files of the tests", () => {
     "../schema/__tests__/helper.ts",
     "../../src/__tests__/helper.ts",
     "./sub/__tests__/helper.ts",
-    "compiler/lower/src/schema/__tests__/helper.ts",
     "./__tests__",
   ])("is red on the path %s", (path) => {
     expect(checks(SOURCE_FILE, `import "${path}";`)).toEqual(["test-file-import"]);
+  });
+
+  it("is red on a path from the root to a file of the tests, as a file of the tests and as a name that stands for nothing", () => {
+    expect(checks(SOURCE_FILE, 'import "compiler/lower/src/schema/__tests__/helper.ts";')).toEqual(["test-file-import", "import-name-unknown"]);
   });
 
   it.each(["./__tests__.ts", "./my__tests__/helper.ts", "./__tests__x/helper.ts", "./tests/helper.ts", "./__test__/helper.ts", "./helper.test.ts"])("is silent on the path %s, which only looks alike", (path) => {
@@ -245,7 +248,8 @@ describe("importFindings, the borders of the two checks of a source", () => {
 
   it("allows a letter, a digit, `.` and `@` as the first character of a name, and no other ASCII character", () => {
     const ascii = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code));
-    const allowed = ascii.filter((c) => checks(SOURCE_FILE, `import ${JSON.stringify(`${c}./a`)};`).length === 0 || checks(SOURCE_FILE, `import ${JSON.stringify(`${c}a`)};`).length === 0);
+    const hasForm = (name: string): boolean => !checks(SOURCE_FILE, `import ${JSON.stringify(name)};`).includes("import-name-form");
+    const allowed = ascii.filter((c) => hasForm(`${c}./a`) || hasForm(`${c}a`));
     expect(allowed.join("")).toBe(".0123456789@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
   });
 

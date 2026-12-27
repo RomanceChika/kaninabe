@@ -112,7 +112,7 @@ describe("the form of an entry name, in module-tree-check.py", () => {
 });
 
 const judge = (file: string, specifier: string, files: readonly string[], a: Architecture = architecture): Finding[] =>
-  importFindings(file, `import "${specifier}";\n`, { architecture: a, table: pathTableOf(a), files: new Set(files) });
+  importFindings(file, `import "${specifier}";\n`, { architecture: a, table: pathTableOf(a), files: new Set(files), packages: new Set() });
 const ENGINE = "packages/runtime/src/engine/index.ts";
 
 describe("an import of an entry", () => {

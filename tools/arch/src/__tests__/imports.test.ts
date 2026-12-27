@@ -66,6 +66,10 @@ describe("readImports (brief S0-1a, 12.5)", () => {
     ]);
   });
 
+  it("leaves the path of a triple-slash reference that starts with a backslash as it is written", () => {
+    expect(kinds(String.raw`/// <reference path="\a\b.ts" />`)).toEqual([["type-import", String.raw`\a\b.ts`]]);
+  });
+
   it("reads `require` with a string literal", () => {
     expect(kinds(`const x = require("@kaninabe/base");`)).toEqual([["require", "@kaninabe/base"]]);
   });

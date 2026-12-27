@@ -1265,6 +1265,7 @@ It does not own role tables, system entries, actor policy or the plan set (R13).
 ## 16. `lower/locks` — `compiler/lower/locks` (prefix PL). Join unit: access, data. Security core. Its plan types live in `plan`
 
 Landed: `compiler/plan/src/index.ts`: `WriteShape`, `LockReason`, `LockStatement`, `LockPlan`
+Landed: `compiler/lower/src/locks/index.ts`: `planLocks`
 
 Pure algebra over a schema plan, an access plan and a write shape. It reads no Spec.
 

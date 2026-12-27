@@ -56,3 +56,22 @@ entry point `./access`。だれがどの role を持つか、だれにどの行�
 - `global` の role は、実行者の状態を見ない。実行者の集約が状態機械を持っていても、claim の列だけで決まる(仕様がそう書いている)。
 - table、列、function の名前が互いに重なることは、`lower/schema` の `PS1` と、`finalGrants` の `PG1` と `PG3` が見る。
 - PostgreSQL で実際に許可と拒否がこの plan のとおりになることは、`emit/sql` と `conformance` の test が見る。
+
+## locks
+
+entry point `./locks`。操作の function が、判定と書き込みの前に、どの行をどの強さでどの順に lock するかの plan を作る。仕様は読まず、schema の plan、権限の plan、書き込みの形を読む。出どころは design book の §16。受けるのは、骨格 1 の操作の、引数が名指す 1 つの行の更新だけである。
+
+- PL-001: `planLocks` は、1 つの行を変える操作に、2 つの lock をこの順で返す。初めが実行者自身の行で `share`、次が変わる行で `update` である。table の名前は順を変えない。
+- PL-002: 渡された plan を変えない。同じ入力には同じ答えを返す。
+- PL-003: 変わる行の table と実行者の table が同じなら、finding `PL2`(`unsupported`)を 1 つ返す。場所は `WriteShape` の `at` である。返す plan は、その table の 2 つの行を 1 つの `update` の lock に持つ。PL-004 から PL-007 が throw する形では、throw が先で、`PL2` は出ない。
+- PL-004: 骨格 1 の操作に無い形は、見つけた分の名前を、PL-005 から PL-007 の分も含めて全部挙げて throw する。作成と削除、引数が名指さない行、行か実行者の table の無い操作、親の状態、親を読む guard、書かれる参照、作成の key、書き換える前の値の控え(`captures`)である。
+- PL-005: 変わる行の table が、仕様から作った table として schema の plan に無い時、trigger を持つ時、`appendOnly` の時、参照の先の持ち主が消えると個人の列が凍る時(`freezesPersonal`)は throw する。同じ名前の table が、仕組みの table の中も含めて 2 つ在れば、全部を見る。
+- PL-006: 実行者の table が、仕様から作った table として schema の plan に無い時(同じ名前の片方が違う時も)、その table で判定する role が 1 つも無い時、ほかの table の行か、実行者の行でないもので判定する role が在る時は throw する。
+- PL-007: 変わる行の table の権限の規則(読む規則とその filter を含む)が権限の plan に無い時と、規則のどれかの条件が、変わる行と実行者の行のほかの行(親の行、番号の付いた行、`new`、`old`)を読む時は throw する。`guardReads` が空でも同じ。
+- PL-008: 設計書の `LockReason` の 12 個は、どれも、lock になるか(`actor` と `target`)、それが要る入力を名前を挙げて throw するかの、どちらかである。
+
+### 約束しないこと
+
+- lock を取る SQL は書かない。SQL を書くのは `emit/sql` である。
+- `PL2` と一緒に返す plan は、SQL にしてよい plan ではない。problem が在る plan を SQL にしないのは、呼ぶ側と `pipeline` である。
+- 渡された `WriteShape` が、操作の仕様と合っているかは、PL-005 から PL-007 が言うことのほかは見ない。対象の引数がどの引数か(`p_id` か)も見ない。

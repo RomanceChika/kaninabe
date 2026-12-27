@@ -5,5 +5,61 @@
  "cast": "default",
  "unit": "BK-13",
  "place": "plan",
- "rounds": []
+ "rounds": [
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "e81b3969e0c83bb8527736bd102e0df443b9e8123bcbbb790ef0deac3d545f60"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "098d22eb327cc60d7a09124debdc50d9820072674ba50def166d50bb0bfadadc"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "5de12ec6706e4eeaf3e53d2c33b93a70020245b54a9371db863648a7e33a9184"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "28cd7d55ed129127bcc698460c6fff61d5907953c990977e5cc460e77ef73d97"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-b",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 1
+   },
+   "brief": "28cd7d55ed129127bcc698460c6fff61d5907953c990977e5cc460e77ef73d97",
+   "answer": "https://github.com/RomanceChika/kaninabe/issues/502#issuecomment-8113919248"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "brief": "8eb828299e4dfc2471de336cadda13edfa22d227b3b26588c0ce24baf920ac1f"
+  },
+  {
+   "scope": "brief",
+   "role": "reviewer-a",
+   "verdict": "findings",
+   "causes": {
+    "brief-gap": 2
+   },
+   "brief": "8eb828299e4dfc2471de336cadda13edfa22d227b3b26588c0ce24baf920ac1f"
+  }
+ ]
 }

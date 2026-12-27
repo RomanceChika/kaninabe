@@ -80,13 +80,17 @@ describe("the groups", () => {
     expect(alone("docs/specs/domain/one.md")).toStrictEqual([invalid, [`${inside} docs/specs/domain/one.md doc_type`, TABLES_UNREAD]]);
     expect(alone("docs/specs/one.md")).toStrictEqual([isOfDomain ? invalid : missing, [`${beside} docs/specs/one.md doc_type`, ...(isOfDomain ? [] : [`P7 ${PRODUCT_FILE} `]), TABLES_UNREAD]]);
   });
-  it.each<readonly [string, string, string]>([["of the domain beside it", "docs/specs/moved.md", textOf(LOAN)], ["of the domain without a schema", "docs/specs/rules.md", document("doc_type: invariant_spec")], ["of another group in it", "docs/specs/domain/nightly.md", JOB], ["with another ending in it", "docs/specs/domain/loan.yaml", ""], ["of a kind that nobody knows in it", "docs/specs/domain/fee.md", document("doc_type: fee_spec")], ["that cannot be read as YAML in it", "docs/specs/domain/fee.md", UNREADABLE], ["of prose with a line of dashes in it", "docs/specs/domain/fee.md", "# Fees\n\n---\n"]])("SM-020 a file %s makes the domain invalid too, and no document is asked for", (_title, file, text) => {
+  it.each<readonly [string, string, string]>([["of the domain beside it", "docs/specs/moved.md", textOf(LOAN)], ["of the domain without a schema", "docs/specs/rules.md", document("doc_type: invariant_spec")], ["of another group in it", "docs/specs/domain/nightly.md", JOB], ["with another ending in it", "docs/specs/domain/loan.yaml", ""], ["with the path of the directory", "docs/specs/domain", ""], ["of a kind that nobody knows in it", "docs/specs/domain/fee.md", document("doc_type: fee_spec")], ["that cannot be read as YAML in it", "docs/specs/domain/fee.md", UNREADABLE], ["of prose with a line of dashes in it", "docs/specs/domain/fee.md", "# Fees\n\n---\n"]])("SM-020 a file %s makes the domain invalid too, and no document is asked for", (_title, file, text) => {
     const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: text });
     expect([groups.domain, findings.map(({ at }) => at.file)]).toStrictEqual([{ state: "blocked", reason: "invalid" }, [file, PRODUCT_FILE]]);
   });
   it.each<readonly [string, Record<string, string>]>([["no file at all", {}], ["prose alone", { "docs/specs/domain/README.md": PROSE }], ["prose without a name before the ending", { "docs/specs/domain/.md": PROSE }], ["an empty file", { "docs/specs/domain/a.md": "", "docs/specs/a.md": "" }], ["a document of another group beside it", { "docs/specs/nightly.md": JOB }], ["files that are refused beside it", { "docs/specs/a.txt": "", "docs/specs/a.md": "Notes\n\n----\n", "docs/specs/b.md": document("doc_type: fee_spec"), "docs/specs/c.md": UNREADABLE }]])("SM-020 a domain with %s is missing, and the product is told so", (_title, files) => {
     const { spec, groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), ...files });
     expect([spec, groups.domain, findings.map(placeOf).filter((place) => place.includes(PRODUCT_FILE))]).toStrictEqual([null, { state: "blocked", reason: "missing" }, [`P7 ${PRODUCT_FILE} `, TABLES_UNREAD]]);
+  });
+  it.each(["docs/specs/Domain/x.txt", "docs/specs/DOMAIN/x.txt", "docs/specs/backend/domain/x.txt"])("SM-020 a file that is refused in a directory of nearly the same name or place (%s) leaves the domain missing", (file) => {
+    const { groups, findings } = readFiles({ [PRODUCT_FILE]: textOf(PRODUCT_FILE), [file]: "" });
+    expect([groups.domain, findings.map(placeOf)]).toStrictEqual([{ state: "blocked", reason: "missing" }, [`P0 ${file} `, `P7 ${PRODUCT_FILE} `, TABLES_UNREAD]]);
   });
   it("SM-020 control: prose in the domain is no document", () => expect(read(["docs/specs/domain/README.md", PROSE]).findings.map(placeOf)).toStrictEqual(ALWAYS));
 
@@ -102,6 +106,10 @@ describe("the groups", () => {
     expect(findings.map(placeOf)).toStrictEqual([`P7 ${PRODUCT_FILE} all`, `P7 ${PRODUCT_FILE} all`, `P5 ${PRODUCT_FILE} b`, `P5 ${PRODUCT_FILE} c`]);
     expect(readSpec({ ...decl, $at: "all", roots: { ...decl.roots, specs: null } }, treeOf({})).findings.map(placeOf)).toStrictEqual([`P7 ${PRODUCT_FILE} all`, `P7 ${PRODUCT_FILE} all`, TABLES_UNREAD]);
   });
+  it("SM-021 a group without a place of its own is named at the product", () => {
+    const decl = productOf(textOf(PRODUCT_FILE));
+    expect(readSpec({ ...decl, $at: "all", at: { ...decl.at, uses: [] } }, treeOf(FILES)).findings.map(placeOf)).toContain(`P5 ${PRODUCT_FILE} all`);
+  });
   it("SM-021 control: a declaration that names a root is read below it", () => {
     const decl = productOf(textOf(PRODUCT_FILE));
     expect(readSpec({ ...decl, roots: { ...decl.roots, specs: "docs" } }, treeOf({ "docs/domain/loan.md": textOf(LOAN) })).findings.map(placeOf)).toStrictEqual(["P5 docs/domain/loan.md doc_type", TABLES_UNREAD]);
@@ -113,6 +121,7 @@ describe("what stands below the root of the specs", () => {
     ["a file with another ending", "docs/specs/domain/loan.yaml", "", "P0 "], ["a file with a longer ending", "docs/specs/loan.mdx", textOf(LOAN), "P0 "], ["a file with an ending that ends so", "docs/specs/notes.rmd", PROSE, "P0 "], ["a document in a file for prose", "docs/specs/domain/README.md", textOf(LOAN_ACCESS), "P5 doc_type"],
     ["a document in a file for a template", "docs/specs/domain/template.access_spec.md", textOf(LOAN_ACCESS), "P5 doc_type"], ["a document in a hidden file", "docs/specs/domain/.loan.md", textOf(LOAN), "P5 doc_type"], ["a document in a hidden directory", "docs/specs/.old/loan.md", textOf(LOAN), "P0 doc_type"], ["a file with an ending in capitals", "docs/specs/domain/fine.MD", textOf(LOAN), "P0 "], ["a file beside the domain with another ending", "docs/specs/notes.txt", "", "P0 "],
     ["a document in no place", "docs/specs/loan.md", textOf(LOAN), "P0 doc_type"], ["a document of a group that is not read yet", "docs/specs/backend/jobs.md", JOB, "P5 doc_type"], ["a directory that only begins like the domain", "docs/specs/domains/loan.md", textOf(LOAN), "P0 doc_type"],
+    ["a directory of the name in other letters", "docs/specs/Domain/loan.md", textOf(LOAN), "P0 doc_type"], ["a directory of the name in capitals", "docs/specs/DOMAIN/loan.md", textOf(LOAN), "P0 doc_type"],
     ["one in the domain", "docs/specs/domain/nightly.md", JOB, "P5 doc_type"], ["the product a second time", "docs/specs/domain/product.md", textOf(PRODUCT_FILE), "P0 doc_type"],
     ["a kind that has no schema yet", "docs/specs/domain/rules.md", document("doc_type: invariant_spec", "scope: common", "id: rules"), "P5 doc_type"],
     ["the same kind beside the domain", "docs/specs/rules.md", document("doc_type: invariant_spec", "scope: common", "id: rules"), "P0 doc_type"],
@@ -239,6 +248,9 @@ describe("what stands below the root of the specs", () => {
   it("SM-027 control: a finding of the module `syntax` is passed on as it is", () => {
     const text = textOf(PRODUCT_FILE).replace("scope: common\n", "");
     expect(readProduct(text).findings).toStrictEqual(parseDoc("product_roots", text, PRODUCT_FILE).findings);
+    const bare = document("doc_type: product_roots");
+    expect(parseDoc("product_roots", bare, PRODUCT_FILE).findings.length).toBeGreaterThan(2);
+    expect(readProduct(bare).findings).toStrictEqual(sortFindings(parseDoc("product_roots", bare, PRODUCT_FILE).findings));
     expect(read(["docs/specs/fee.md", UNREADABLE]).findings.filter(({ check }) => check === "SYN1")).toStrictEqual(sniffKind(UNREADABLE, "docs/specs/fee.md").findings);
   });
   it("SM-027 control: without the change there is no such finding", () => expect([found(), readProduct(textOf(PRODUCT_FILE)).findings]).toStrictEqual([[], []]));

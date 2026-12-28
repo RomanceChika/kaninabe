@@ -46,9 +46,9 @@
 | ログを出す | [logging.md](docs/rules/process/backend/system/standards/conventions/logging.md) |
 | どのサービスに何を載せるか | [ARCH-0001](docs/rules/architecture/system/common/ARCH-0001-compute-placement.md) |
 | 造語を足す・綴りを改める | [term-ledger-writing.md](docs/rules/process/common/specification/standards/term-ledger-writing.md)(造語は台帳に載せてから使う) |
-| PBI を切って SBI を進める(PBI の brief・SBI の plan・PR) | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「PBI を切って SBI を進める」の行([work-flow.md](docs/rules/process/common/playbooks/work-flow.md))+ [work-item-forms.md](docs/rules/process/common/standards/work-item-forms.md)(PBI の brief・SBI の plan・PR 本文の形) |
+| PBI を切って SBI を進める(PBI の brief・plan・PR) | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「PBI を切って SBI を進める」の行([work-flow.md](docs/rules/process/common/playbooks/work-flow.md))+ [work-item-forms.md](docs/rules/process/common/standards/work-item-forms.md)(PBI の brief・PR 本文の形) |
 | unit の list を決める | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「unit の list を決める」の行([plan-units.md](docs/rules/process/common/playbooks/plan-units.md)) |
-| 作業を計画する・brief を書く | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「作業を計画する」の行 + [brief-writing.md](docs/rules/process/common/standards/brief-writing.md)(brief の目的と項目、確定の条件) |
+| 作業を計画する・brief を書く | [playbook の台帳](docs/rules/process/common/playbook-ledger.md) の「作業を計画する」の行 + [brief-writing.md](docs/rules/process/common/standards/brief-writing.md)(書けるもの、足りている時、review で言えること)。plan は [plan-writing.md](docs/rules/process/common/standards/plan-writing.md) |
 | PR を出す・review を頼む・CI の起動を変える・merge する | [development-flow.md](docs/rules/process/common/development-flow.md)(どの検査を・どこで・いつ回すか。merge の条件) |
 | セキュリティ review の観点 | [security-viewpoints.md](docs/rules/process/common/standards/security-viewpoints.md)(観点の一覧と、権限・SQL・RLS を見るときの指し先) |
 | 元ネタ(owner の言葉・原則の下書き)を `docs/intake/` に置く・決まりに仕分ける | [docs/intake/README.md](docs/intake/README.md) + [rule-generation-workflow.md](docs/rules/meta/playbooks/rule-generation-workflow.md) の段 `receive` と `triage`(元ネタは規範ではなく、どの層からも `norms` で引けない) |
@@ -123,6 +123,7 @@ Node.js 24 以上が要ります。
 
 ### やること
 
+- `brief` と `plan` の round では、この節の指摘の決まりではなく、[brief-writing.md](docs/rules/process/common/standards/brief-writing.md) の「review で言えること」だけに従う。
 - PR のコメントで頼まれたことに、日本語で答える。頼まれた観点を優先し、ほかに穴を見つけたらそれも書く。観点を頼まれていなければ、下の観点で差分全体を見る。
 - 細かいところまで指摘してよい(命名・言い回し・読みにくさも歓迎)。とくに見てほしいのは: 仕様と実装・生成物の食い違い、検査がすり抜ける入力、権限・RLS・SQL の穴、secret の漏れ、テストが実際には何も確かめていない箇所、壊れる場合分け。
 - 答えは、直すもの(指摘。merge の前に直すもの。重さは【重大】か【普通】)、確認質問、気づき(重さは【細かい】。直さなくても何も誤らないもの)の 3 種類に分け、指摘と気づきは先頭に重さを付ける。直すものが無ければ、確認質問と気づきがあっても「指摘なし」と書ける(分け方は [development-flow.md](docs/rules/process/common/development-flow.md) の「review」の「答えの種類。」)。

@@ -174,27 +174,3 @@ describe("brief-run on the light form (ST-122)", () => {
     expect(output).not.toContain("light form");
   });
 });
-
-describe("the skeleton of the light form in brief-writing.md (ST-122)", () => {
-  const standard = readFileSync(new URL("../../../../docs/rules/process/common/standards/brief-writing.md", import.meta.url), "utf8");
-  const skeleton = [...standard.matchAll(/^```text\n([^]*?)^```$/gm)].map((m) => m[1] ?? "")[2] ?? "";
-  const bodies: Readonly<Record<string, string>> = Object.fromEntries(
-    light.split(/^(?=## )/m).slice(1).map((s) => [s.split("\n")[0] ?? "", s]));
-  const head = skeleton.slice(0, skeleton.indexOf("## "))
-    .replace("<unit>", "ST-99").replace("<変更がすることを 1 行で>", "a change").replace("<数>", "1")
-    .replace("Cast: <cast の名前か、役ごとの名指し>\n\n", "").replace("<YYYY-MM-DDThh:mmZ>", "2026-12-24T00:00Z")
-    .replace("<kind>", "stopper").replace("<none か unit の id>", "none");
-  const headings = skeleton.split("\n").filter((l) => l.startsWith("## "));
-
-  it("gives a brief that the check accepts", () => {
-    expect(headings).toEqual(Object.keys(bodies));
-    expect(rules(head + headings.map((h) => bodies[h]).join(""))).toEqual([]);
-  });
-
-  it("asks each of its headings", () => {
-    expect(headings).toHaveLength(4);
-    for (const left of headings) {
-      expect(rules(head + headings.filter((h) => h !== left).map((h) => bodies[h]).join("")), left).not.toEqual([]);
-    }
-  });
-});

@@ -5,16 +5,15 @@ norms: [PRIN-0012, PRIN-0013, PRIN-0011]
 decisions: [ADR-0022]
 ---
 
-# PBI の brief と SBI の plan の形
+# PBI の brief と PR 本文の形
 
-PBI の brief、SBI の plan、PR 本文の形と、plan の「テストの場合」の固定の項目を定める規約。
+PBI の brief(Issue の本文)と PR 本文の形を定める規約。
 
 ## 目的・スコープ
 
-- **目的:** 何を・なぜ作るか(PBI の brief)と、どう作り、何で確かめるか(SBI の plan)を、短い決まった形で書かせる。plan の全部の文に出典か理由を付けさせ、確かめていないことと、上に聞くことを、実装の前に 0 にさせる。
-- **語:** PBI(Product Backlog Item。製品に足す価値の 1 まとまり。終わりの確かめ方で閉じる)、SBI(Sprint Backlog Item。PR 1 本で終わる作業)、ポスト planning(PR を作る前に、別 session が plan と差分を照らす読み)。
-- **スコープ:** [playbook の台帳](../playbook-ledger.md) の行「PBI を切って SBI を進める」の手順で進める PBI と SBI。unit の brief(`docs/handoffs/<unit>.md` の `## 1. Goal` などの見出しの形)は、[brief-writing.md](./brief-writing.md) が持つ。
-- **形の使い分け:** 台帳の行「PBI を切って SBI を進める」で進める SBI の plan はこの規約の形で書き、行「作業を計画する」に従う unit の brief は brief-writing.md の軽い形のまま書く(行「作業を計画する」の `brief` の round は SBI の plan も使うが、使うのは round の段だけで、形の選び方は指さない)。
+- **目的:** 何を・なぜ作るか(PBI の brief)と、PR が何をしたか(PR 本文)を、短い決まった形で書かせる。
+- **語:** PBI(Product Backlog Item。製品に足す価値の 1 まとまり。終わりの確かめ方で閉じる)、SBI(Sprint Backlog Item。PR 1 本で終わる作業)。
+- **スコープ:** [playbook の台帳](../playbook-ledger.md) の行「PBI を切って SBI を進める」の手順で進める PBI と SBI。SBI の brief と plan は [brief-writing.md](./brief-writing.md) と [plan-writing.md](./plan-writing.md) が持つ。
 
 ## ルール
 
@@ -34,126 +33,33 @@ PBI: <id> <題>
 ```
 
 - 目的の次に、owner がこれを知らないまま進むと後で手戻りになる点があれば、1 文で書く。手戻りを防ぐためで、埋める欄ではない(無ければ何も書かない)。
-- 1 本の SBI で済む PBI は、切ることと分割の comment を省いて SBI の plan に進む。
+- 1 本の SBI で済む PBI は、切ることと分割の comment を省いて SBI の brief に進む。
+- Issue を作ったら、番号と題を `plan/pbis.yaml` に 1 行足す(SBI の brief の `parent` が指す。変えるのも消すのもできず、題は id を除き、brief の文と同じ字で 40 字まで、1 つの PR で 3 行まで)。
 - 具体例は、題材の中でそのまま動く test にする。文章だけの具体例を別に溜めない。
-- 行 `出典:` は必須で、private のものは一般の言い方で書き、出典は `private` とだけ書く(path を公開の Issue に書かない)。PBI の brief は strategist、SBI の plan の依頼と試作の依頼も strategist が埋める。「無い」と書くときは、探した語を書く(探さずに「無い」と書けない形にする)。ある場合は、SBI の plan の最初の [事実] が、旧のものを実際に動かして見た結果になる。参考にするか作り直すかは plan の [決定] に書く(移植ではなく正しく作る。ただし、見ずに作らない)。機械が見るのは行があることだけで(これから入れる。known gap)、中身が正しいかは plan review の役が読む。
-
-### SBI の plan
-
-plan を書く担当が書く。1 PR につき 1 つ。置き場は `docs/handoffs/<SBI>.md` で、先頭の行のあとに `## plan` から始まる見出しを置く。
-
-```text
-# Brief <SBI>: <変更がすることを 1 行で>
-
-Version <数>.
-
-Cast: <cast の名前か、役ごとの名指し>
-
-Started: <YYYY-MM-DDThh:mmZ>
-
-Kind: <kind>
-
-Needs: <none か、先に merge が要る SBI の id>
-
-## plan
-親: <PBI の Issue 番号>  受け持つ所: <この PR が、PBI のどこを受け持つか 1 行>
-触る file: <path の一覧>
-
-[事実] <調べて分かったこと>  ← <出典: file:行@commit か、実行した command と結果>
-[決定] <決めたこと>  ← <決めた役と日付。元が [質問] なら、その質問を角括弧なしで写す。理由 1 行と、効く範囲>
-[裁量] <担当が決めたこと>  ← <理由 1 行>
-[未確認] <まだ確かめていないこと>  ← <確かめ方>
-[質問] <仕様の選択で上に聞くこと>  ← <聞く相手>
-
-## 具体例
-<1 つの場面が、最初から最後までどう動くか>
-
-## テストの場合
-<項目> | <入力 → 期待する結果> | <対: 1 か所変えた入力 → 結果の変わり方>
-<項目> | 不要 | <理由 1 行>
-
-## 完了条件
-[決定] <条件>  ← <決めた役と日付>   赤: <この条件が通らない誤った入力と、確かめた結果>
-```
-
-- 先頭の行は、[brief-writing.md](./brief-writing.md) の「軽い形」の先頭と同じ行・順・値である(`Cast:` はあるときだけ。`Needs:` は必須)。先に merge が要る SBI は先頭の行 `Needs:` だけに書き、`## plan` の中には書かない。
-- 見出しは `## plan`、`## 具体例`、`## テストの場合`、`## 完了条件` を、この順に 1 回ずつ持つ。`## 具体例` と `## テストの場合` は、下の決まりが省けると言うときだけ省く。ほかの `## ` の見出しは持たず、コードの囲みも書かない。
-- 文章の行は、5 つのタグのどれかを付け、同じ行に出典か理由を書く。欄の行(`親:`、`触る file:`、「テストの場合」の表の行)と `## 具体例` の本文は、タグを付けない(欄の行は空欄で見る)。
-- [未確認] と [質問] は、plan review に出す前に 0 にする。0 になった plan が 100 点である。
-- 実物を調べて、owner が知らないと後で手戻りになる点が見つかったら、[質問] に書く(基準は、上の「PBI の brief」の目的の次の箇条)。
-- 具体例は、動きが変わる SBI だけが書く。5〜10 行で、だめな場面を 1 つ含める。書けない所は、`## plan` の [未確認] か [質問] の行にする。設定や文書だけの SBI は、`## 具体例` を節ごと省く。
-- 完了条件の各行に、誤った入力で赤になる確認(`赤:`)を付ける。小さい SBI は、完了条件を 3 行までにしてよい(タグと `赤:` は残す)。
-- 作業の順は、必要なら [決定] の行で書く。
-- 公開 repository なので、製品名と個人名を書かない(役の名前だけ)。出典に private のものを使うときは、一般の言い方で内容を文にして写し、出典は `private` とだけ書く。private の名前や、その中身が推測できる語は書かない(公開 repository なので、安全な側に倒す)。
-- 全部の plan の [決定] を grep で集められる。
-
-### テストの場合
-
-`## テストの場合` に、次の 13 項目を、この順で全部置く。各項目に行を 1 つ以上書く。入りようが無い項目は `不要` と理由 1 行を書く。
-
-| 項目 | 何を書くか |
-|---|---|
-| 正常系 | 約束どおりの入力と結果。正しい入力の種類ごと(複数の入口、別の形の正しい入力) |
-| 異常系 | 拒否・失敗されるべき入力と、返すもの |
-| 境界値 | 閾値・上限・個数の、境目とその外(各 1) |
-| 空と無し | 空、0 件、欠けた欄、存在しない対象 |
-| 重複と順序 | 同じものが 2 回、順序の入れ替え、複数あるとき |
-| 文字と大きさ | 絶対 path と相対 path、記号、長い値、大文字小文字、部分一致 |
-| 状態 | 起こせない遷移を起こしたとき拒否されること |
-| 権限 | できない役が試したとき |
-| 同時実行 | 同時に 2 つ走ったとき |
-| 途中の失敗 | 途中で落ちたとき・取得に失敗したとき、成功と見分けが付くこと |
-| 日時 | 境目の時刻、時刻帯、期限切れ |
-| 回帰 | 前の版が扱えていた入力、いま動いている物が新しい検査を通ること |
-| 列挙の全数 | 「全部」「一覧」と言う所に、実際の全数と、1 つ足したら赤になる確かめ |
-
-- 1 行は、test の 1 組(約束どおりの例と、1 か所だけ変えた対)である。題に id を書き、対は `<id> control` とする形は、[test-structure.md](./test-structure.md) の T1 が持つ。行ごとに例と対を持つ決まりは T2 が持つ。この規約では定義し直さない。
-- `赤:` と別物である。`赤:` は完了条件が弱くないかを見る。この表は、入力の場合の抜けを見る。
+- 行 `出典:` は必須で、private のものは一般の言い方で書き、出典は `private` とだけ書く(path を公開の Issue に書かない)。「無い」と書くときは、探した語を書く(探さずに「無い」と書けない形にする)。ある場合は、旧のものを実際に動かして見てから plan を書く(移植ではなく正しく作る。ただし、見ずに作らない)。
 
 ### PR 本文
 
 ```text
 親: <PBI> / <SBI>
 触った file: <差分から作る一覧>
-完了条件と結果: <plan の各行と、検査の結果>
-[決定] と [裁量]: <plan から原文のまま写す>
+完了条件と結果: <`gate done-when <unit>` の出力>
+決めたこと: <担当が goal と `scope` を変えずに決めたこと。無ければ書かない>
 意図: <AI が書く 1〜3 文>
 ```
 
 - 触った file の一覧は差分から作る。AI が書くのは意図だけである。
 - 決まり(`## Procedure` など)と、公開してよいかの読みは、[push-and-merge.md](./push-and-merge.md) と [development-flow.md](../development-flow.md) が先に効く。
 
-### 軽い SBI
-
-次の 4 つが全部成り立つ SBI は、plan review・ポスト planning の「完了条件ごとの照らし合わせ」・「テストの場合」の 13 項目の表を省ける。reviewer-a の `full` の round(ポスト planning の段が行う、PR の前の読み)・unit の brief の `brief` の round・PR review・gate・CI・公開の前の読みは省かない。
-
-- 変える file が、`docs/rules` と `docs/specs` の外の文書だけである。`docs/rules` は何行でも軽くしない。
-- 変える file に、`tools/gate/ai-tool-config.tsv` の list に当たる path(`AGENTS.md` など、agent が code として読む file)を含まない。
-- `git diff --numstat` の足した行と消した行の合計が 60 以下である(どの PR にも入る `records/<id>.json` と `docs/handoffs/<SBI>.md` は、file の数にも行数にも数えない)。
-- export の名前の集合が変わらない。
-
-条件のどれかが外れたとき、または PR review で【重大】が出たときは、普通の SBI に戻す。
-
 ## 検証方法
 
 | 確かめること | 手段 |
 |---|---|
-| plan のタグの付け忘れ、[質問] と [未確認] の残り、`親:` の欠け、「テストの場合」の空欄と理由の無い「不要」 | 検査はまだ無い。最初に入れる 3 つの検査の 1 つめとして入れる(これから)。入るまでは plan review の役が読む |
-| [事実] の出典の file と commit の実在 | 検査はまだ無い(これから入れる)。入るまでは plan review の役が読む |
-| PR 本文の「触った file の一覧」が差分と一致すること | 検査はまだ無い(これから入れる)。入るまではポスト planning の役が読む |
-| [事実] の中身と `赤:` が正しいこと | 機械は見ない。plan review の役の抜き取りで見る |
-| 軽い SBI の条件(文書だけ・list に当たらない・60 行以下・export が不変) | 検査はまだ無い。reviewer-a の `full` の round が、差分の path・list・`git diff --numstat` で照らす |
-| 行 `出典:` が PBI の brief と依頼にあること | 検査はまだ無い(これから入れる)。入るまでは plan review の役が読む |
-| 手順書の段 `pr` の「件数が減らない round が 1 回あれば止める」 | 検査はまだ無い。PR を作る役が、記録の round を数えて確かめる |
-| plan の先頭の行が決まりのとおりであること、`## plan` と `## 完了条件` を持つこと、見出しがこの順で、同じ見出しが 2 つ無く、知らない見出しが無いこと | 関門の `brief-form` の検査(`gate judge`。`## plan` が欠けた file は、unit の brief の形として読まれて赤になる) |
-| `## テストの場合` が欠けていてよいこと(軽い SBI だけが省く)、`## 具体例` が欠けていてよいこと(動きが変わる SBI は書く) | gate は、欠けを見ない(省けるかは差分で決まり、plan の本文からは決まらない)。plan review の役が読む(軽い SBI は plan review を省くので、reviewer-a の `full` の round が読む。手元では playbook work-flow の段 plan の `done_when` が `## テストの場合` を数える) |
-| 「触る file」の外の変更が無いこと | 検査はまだ無い(新しい形の plan では、`brief-scope` は何も見ない)。入るまではポスト planning の役が読む |
-
-この表の「検査はまだ無い」は、known gap(`docs/known-gaps/work-flow-checks-not-built.md`)に載せてある。
+| PBI の Issue の番号と題が `plan/pbis.yaml` に在ること | `gate unit-form` |
+| 行 `出典:` が PBI の brief に在ること、PR 本文の「触った file の一覧」が差分と一致すること | 検査はまだ無い([known gap](../../../../known-gaps/work-flow-checks-not-built.md))。前者は strategist が投稿の前に、後者はポスト planning の役が読む |
 
 ## 関連ドキュメント
 
 - [playbook の台帳](../playbook-ledger.md) — この形を使って進める手順は、行「PBI を切って SBI を進める」から引く
-- [brief-writing.md](./brief-writing.md) — unit の brief の形と、plan と共通の先頭の行
-- [test-structure.md](./test-structure.md) — test の 1 組の形(T1・T2)
+- [brief-writing.md](./brief-writing.md)、[plan-writing.md](./plan-writing.md) — SBI の brief と plan
 - [PRIN-0012](../../../principles/common/PRIN-0012-follow-written-procedures.md) — 作業は書かれた手順に従う

@@ -1,0 +1,24 @@
+brief: 1
+id: ST-239
+parent: 519
+kind: stopper
+goal:
+  - brief と plan を書く人と読む人の文書には、要ることだけが在る
+  - 決まりの文書は、gate が判定する形と受け入れの条件だけを言う
+  - 文書に載せる key の表は、検査の schema から出した表と同じである
+scope:
+  touches:
+    - AGENTS.md
+    - docs/known-gaps.md
+    - docs/known-gaps/
+    - docs/rules/architecture/system/common/
+    - docs/rules/decisions/common/ADR-0023-slots-and-bindings.md
+    - docs/rules/meta/standards/frontmatter_policy.md
+    - docs/rules/process/common/
+    - tests/rule-hierarchy/
+    - tools/gate/src/__tests__/
+  not_ours:
+    - ST-238
+stops:
+  - merge の条件を緩めないと進めない
+  - 実装から merge までの段を変えないと進めない

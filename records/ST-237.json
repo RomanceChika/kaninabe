@@ -223,6 +223,12 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "dd37819e93463151bc0cf708a9bf2d9969bb8440"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "aa843b4af912cae0bc402bb7496a5f9018626476"
     }
   ]
 }

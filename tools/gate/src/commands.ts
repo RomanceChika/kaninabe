@@ -45,7 +45,7 @@ const carryCommand = (file: string, io: Io): Finding[] => {
 };
 
 /** What the judge of the forms reads from the base. */
-export const baseTexts = (io: Io): BaseTexts => ({ pbis: io.read(PBIS, true), book: need(io, BOOK) });
+export const baseTexts = (io: Io): BaseTexts => ({ pbis: io.read(PBIS, true), book: need(io, BOOK), units: need(io, "arch/v3/work-units.json") });
 
 export const findingsOf = (command: FindingCommand, file: string, io: Io): Finding[] => {
   if (command === "brief-scope" || command === "brief-form") {

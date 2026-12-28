@@ -15,6 +15,8 @@ const PART = /^(?:\*\*|[A-Za-z0-9._][A-Za-z0-9._-]*(?:\*[A-Za-z0-9._-]*)?|\*[A-Z
 const SECTION = /^[0-9]{1,2}(?:\.[0-9]{1,2}){0,3}$/;
 const PATH_MOST = 160;
 const NAME_MOST = 60;
+/** The most characters of the goals and the stops of a brief together: more is a procedure, an example or a reason, whatever the characters are. */
+const TEXT_MOST = 240;
 
 const partFits = (part: string): boolean => part !== "." && part !== ".." && part.length <= NAME_MOST && PART.test(part);
 
@@ -104,6 +106,8 @@ export const readForm = (name: FormName, text: string): Read => {
   const errors = errorsOf(field, read.tree, "");
   if (errors.length > 0) return { errors };
   const value = plain(read.tree);
+  const { length } = Object.entries(value).flatMap(([key, own]) => (key === "goal" || key === "stops" ? Object.values(own) : [])).join("");
+  if (length > TEXT_MOST) return { errors: [`(top): ${length} characters of text, at most ${TEXT_MOST}`] };
   return render(field, value, "").slice(1) === text ? { value } : { errors: ["(top): not in the written form (the order of the keys, the spaces)"] };
 };
 

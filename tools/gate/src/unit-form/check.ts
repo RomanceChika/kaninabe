@@ -2,7 +2,6 @@ import { BOOK } from "../book-rule.ts";
 import { checks } from "../done-when/checks.table.ts";
 import { finding } from "../finding.ts";
 import type { Finding } from "../finding.ts";
-import { isTestPath } from "../glob.ts";
 import type { ScopeInput } from "../input.ts";
 import { holdsAt } from "./read.ts";
 import { PBIS, briefPath, isOwnPaper, isUnitForm, paperOf, placeError, planPath } from "./papers.ts";
@@ -13,10 +12,11 @@ import type { Brief, Plan } from "./typed.ts";
 /** Every rule id of `gate unit-form`: the form of a file, a reference that is not there, a file in a place that is closed, a question that is left. */
 export const unitFormRuleIds = ["unit-form", "unit-ref", "unit-place", "unit-open"] as const;
 
-/** What the base says: the text of the list of the parents, and the text of the book. */
+/** What the base says: the text of the list of the parents, of the book, and of the table of the units. */
 export interface BaseTexts {
   readonly pbis: string | undefined;
   readonly book: string;
+  readonly units: string;
 }
 
 type Papers = NonNullable<ScopeInput["papers"]>;
@@ -52,7 +52,7 @@ const sectionError = (entry: string, has: HasSection): string | undefined => {
 
 const isRuleDocument = (path: string): boolean => path.startsWith("docs/rules/") && path.endsWith(".md");
 /** The documents beside those of the rules that a pull request may add. */
-const NEW_DOCUMENT = /(?:^|\/)(?:SPEC|README|SKILL)\.md$|^docs\/(?:known-gaps|intake)\/[^/]+\.md$|^docs\/specs\/.+\.md$|^plan\/forecasts\/[0-9]+\.md$|\/fixtures\/.+\.[a-z]+$/;
+const NEW_DOCUMENT = /(?:^|\/)(?:SPEC|README|SKILL)\.md$|^docs\/(?:known-gaps|intake)\/[^/]+\.md$|^docs\/specs\/.+\.md$|^plan\/forecasts\/.+\.md$|\/fixtures\/.+\.[a-z]+$/;
 /** A file that a program reads. */
 const MACHINE = /\.(?:[cm]?[jt]sx?|json|sql|sh|tsv|ya?ml|toml|css|py|gyp|sha256|snap|lock)$|(?:^|\/)\.(?:gitignore|gitattributes|gitleaksignore|nvmrc)$|^\.githooks\/[a-z-]+$/;
 /** The files of the site in `docs/`. Every other file of `docs/` is a document. */
@@ -65,17 +65,18 @@ const isPlainPath = (entry: string): boolean => !/[#*]/.test(entry);
 const isContentPlace = (entry: string, added: ReadonlySet<string>): boolean => {
   if (!isPlainPath(entry) || entry === BOOK) return false;
   if (entry.endsWith("/")) return entry.endsWith("/__tests__/");
-  return !isDocument(entry) || isTestPath(entry) || isRuleDocument(entry) || NEW_DOCUMENT.test(entry) || !added.has(entry);
+  return !isDocument(entry) || isRuleDocument(entry) || NEW_DOCUMENT.test(entry) || !added.has(entry);
 };
 const isDesignPlace = (entry: string): boolean => {
   const { path, section } = partsOf(entry);
   return path === BOOK ? section !== undefined : !path.includes("*") && isRuleDocument(path);
 };
 
-const briefErrors = (brief: Brief, unit: string, kind: string, parents: ReadonlySet<string>, has: HasSection, missing: readonly string[]): string[] => [
+const briefErrors = (brief: Brief, unit: string, kind: string, parents: ReadonlySet<string>, has: HasSection, missing: readonly string[], units: string): string[] => [
   ...(brief.id === unit ? [] : ["id: not the name of the file"]),
   ...(parents.has(brief.parent) ? [] : [`parent: not in ${PBIS}`]),
   ...(brief.kind === kind ? [] : ["kind: not the kind of the record"]),
+  ...brief.notOurs.flatMap((id, i) => (missing.includes(id) && !units.includes(`"${id}"`) ? [`scope.not_ours[${i}]: no unit of the base`] : [])),
   ...brief.touches.flatMap((entry, i) => {
     const error = missing.includes(entry) ? "names a place that is not there" : sectionError(entry, has);
     return error === undefined ? [] : [`scope.touches[${i}]: ${error}`];
@@ -129,7 +130,7 @@ const questionErrors = (questions: readonly string[], plan: string, brief = ""):
   questions.flatMap((at, i) => (holdsAt("plan", plan, at) || holdsAt("brief", brief, at) ? [] : [`questions[${i}].at: names a key that holds nothing`]));
 
 /** The findings of the brief or the plan of the unit; the file of another unit may not change at all. */
-const fileFindings = (path: string, text: string, input: ScopeInput, papers: Papers, parents: ReadonlySet<string>, sections: ReadonlySet<string>): Finding[] => {
+const fileFindings = (path: string, text: string, input: ScopeInput, papers: Papers, parents: ReadonlySet<string>, sections: ReadonlySet<string>, units: string): Finding[] => {
   if (!isUnitForm(input.unit, path)) return [];
   const unit = String(input.unit);
   const all = (rule: "unit-form" | "unit-ref", errors: readonly string[]): Finding[] => errors.map((error) => finding(rule, path, error));
@@ -138,7 +139,7 @@ const fileFindings = (path: string, text: string, input: ScopeInput, papers: Pap
   const has: HasSection = building ? (section) => sections.has(section) : addable(sections);
   if (path === briefPath(unit)) {
     const read = readBrief(text);
-    return "errors" in read ? all("unit-form", read.errors) : all("unit-ref", briefErrors(read.value, unit, input.kind, parents, has, missing));
+    return "errors" in read ? all("unit-form", read.errors) : all("unit-ref", briefErrors(read.value, unit, input.kind, parents, has, missing, units));
   }
   const read = readPlan(text);
   if ("errors" in read) return all("unit-form", read.errors);
@@ -157,9 +158,9 @@ const unnamedFiles = (input: ScopeInput, papers: Papers): Finding[] => {
   const read = input.unit === undefined ? undefined : readPlan(textOf(papers, planPath(input.unit)) ?? "");
   const { contentAt, designAt }: Pick<Plan, "contentAt" | "designAt"> = read !== undefined && "value" in read ? read.value : { contentAt: [], designAt: [] };
   const isNamed = (path: string): boolean => contentAt.includes(path) || designAt.includes(path) || (TEST_FILE.test(path) && contentAt.some((entry) => entry.endsWith("/") && path.startsWith(entry)));
-  const asked = (path: string, status: string): boolean => (status === "A" ? input.kind !== "carry" && !path.startsWith("records/") : isDocument(path));
+  const asked = (path: string, status: string): boolean => (status === "A" ? input.kind !== "carry" && !path.startsWith("records/") : isDocument(path) || path === PBIS);
   return papers.changes
-    .filter(({ path, status }) => status !== "D" && path !== BOOK && path !== PBIS && paperOf(path) === undefined && asked(path, status) && placeError(path) === undefined && !isNamed(path))
+    .filter(({ path, status }) => status !== "D" && path !== BOOK && paperOf(path) === undefined && asked(path, status) && placeError(path) === undefined && !isNamed(path))
     .map(({ path }) => finding("unit-place", path, "a file is added or a document is changed that the plan does not name"));
 };
 
@@ -212,7 +213,7 @@ export const unitForm = (input: ScopeInput, base: BaseTexts): Finding[] => {
   if (papers === undefined) return [];
   const { known, found } = parentsOf(papers, base.pbis);
   const sections = new Set([...sectionsOf(base.book), ...papers.sections]);
-  return [...placeFindings(papers.changes, input.unit), ...unnamedFiles(input, papers), ...unnamedSections(input, papers), ...found, ...papers.files.flatMap(({ path, text }) => fileFindings(path, text, input, papers, known, sections))];
+  return [...placeFindings(papers.changes, input.unit), ...unnamedFiles(input, papers), ...unnamedSections(input, papers), ...found, ...papers.files.flatMap(({ path, text }) => fileFindings(path, text, input, papers, known, sections, base.units))];
 };
 
 /** The path of the plan that a run of its checks reads, and the checks it names; an error when the plan or its brief is not of the form. */

@@ -1,12 +1,14 @@
 import { globMatches } from "../glob.ts";
+import { OLD, briefPath } from "./papers.ts";
 import { partsOf } from "./touches.ts";
 
 /** A new name is a name and not a sentence. */
 const NEW_NAME_MOST = 30;
 
-/** The entries of a brief and a plan that name paths. */
+/** The entries of a brief and a plan that name paths, and the ids of the units beside this one. */
 export interface Named {
   readonly touches: readonly string[];
+  readonly notOurs: readonly string[];
   readonly designAt: readonly string[];
   readonly contentAt: readonly string[];
   readonly targets: readonly string[];
@@ -25,14 +27,14 @@ const fixedParts = (entry: string): string[] => {
 /**
  * The entries that name a place that cannot be there, before anything is built. Each entry of the scope brings at most one new folder or file, inside a folder
  * of the base; what a plan names stands in such a folder, or under the new one in folders whose names the tree already uses. A document of a design change is
- * there, or is content. A name that the base does not have is short.
+ * there at the base. A name that the base does not have is short. A unit beside this one has a brief.
  */
-export const misplaced = ({ touches, designAt, contentAt, targets }: Named, before: readonly string[], after: readonly string[]): string[] => {
+export const misplaced = ({ touches, notOurs, designAt, contentAt, targets }: Named, before: readonly string[], after: readonly string[]): string[] => {
   const folders = foldersOf([...before, ...after]);
   const names = new Set([...folders].map((folder) => folder.slice(folder.lastIndexOf("/") + 1)));
   const atBase = new Set([...before, ...foldersOf(before)]);
   const short = (entry: string): boolean =>
-    partsOf(entry).path.split("/").every((part, i, parts) => part.replaceAll("*", "").length <= NEW_NAME_MOST || atBase.has(parts.slice(0, i + 1).join("/")));
+    partsOf(entry).path.split("/").every((part, i, parts) => part.length <= NEW_NAME_MOST || atBase.has(parts.slice(0, i + 1).join("/")));
   const stands = (entry: string): boolean => folders.has(fixedParts(entry).slice(0, -1).join("/"));
   const brought = touches.filter(stands).map((entry) => `${fixedParts(entry).join("/")}/`);
   const underNew = (entry: string): boolean => {
@@ -40,10 +42,11 @@ export const misplaced = ({ touches, designAt, contentAt, targets }: Named, befo
     return brought.some((own) => folder.startsWith(own) && folder.slice(own.length).split("/").every((part) => part === "" || names.has(part)));
   };
   const planned = (entry: string): boolean => short(entry) && (stands(entry) || underNew(entry));
-  const files = new Set(after);
+  const files = new Set(before);
   return [
     ...touches.filter((entry) => !short(entry) || !atBase.has(fixedParts(entry).slice(0, -1).join("/")) || !partsOf(entry).path.split("/").slice(fixedParts(entry).length, -1).every((part) => [...names].some((name) => globMatches(part, name)))),
     ...[...contentAt, ...targets].filter((entry) => !planned(entry)),
-    ...designAt.filter((entry) => !files.has(partsOf(entry).path) && !(contentAt.includes(entry) && planned(entry))),
+    ...designAt.filter((entry) => !files.has(partsOf(entry).path)),
+    ...notOurs.filter((id) => !files.has(briefPath(id)) && !files.has(`${OLD}${id}.md`)),
   ];
 };

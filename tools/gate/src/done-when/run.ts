@@ -4,8 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { execute } from "../brief-run/runner.ts";
 import { baseTexts, couldNotRun, usage } from "../commands.ts";
-import { blobBytes, entryAt, textOf } from "../collect/facts.ts";
-import { required } from "../collect/read.ts";
+import { paperAt } from "../collect/papers.ts";
 import { gitReader } from "../git-read/reader.ts";
 import type { GitRead } from "../git-read/reader.ts";
 import type { Local } from "../local-pass/local.ts";
@@ -24,26 +23,13 @@ const quoted = (word: string): string => `'${word}'`;
 
 const commandOf = (id: string, target: readonly string[]): string => [...checks.filter((check) => check.id === id).flatMap(({ argv }) => argv), ...target].map(quoted).join(" ");
 
-const RUNNERS = /^(?:vitest\.v3\.config\.mts|tsconfig\.base\.json|tools\/tsconfig\.json|legacy\/spec-tools\/package\.json|tools\/(?:arch\/src\/eslint\.config\.mjs|quiet\/src\/(?!.*__tests__).*))$/;
 const scriptsSchema = z.object({ scripts: z.record(z.string(), z.string()).default({}) });
 
-/** What a check of the table runs, as one text: the script of the root with those that npm would run around it, the settings of npm and of the programs that it calls with the program that calls them (`RUNNERS`; what `arch sync` writes is left to `v3:arch`), and the file that its words name. */
-const definitionOf = (id: string, read: (path: string) => string | undefined, before: readonly string[]): string => {
-  const words = checks.filter((check) => check.id === id).flatMap(({ argv }) => argv);
-  const { scripts } = scriptsSchema.parse(JSON.parse(String(read("package.json"))));
-  const isScript = words[0] === "npm";
-  const named = isScript ? ["pre", "", "post"].map((around) => scripts[`${around}${String(words[2])}`]) : [];
-  const files = isScript ? before.filter((file) => RUNNERS.test(file)) : words.filter((word) => /\.(?:py|mts)$/.test(word));
-  return JSON.stringify([...named, ...[".npmrc", "legacy/spec-tools/.npmrc", ...files].map((file) => read(file))].map((text) => text ?? null));
-};
-
-/** The reader of the files of the commit that the work started from. */
-const readerOfBase = (git: GitRead): ((path: string) => string | undefined) => {
-  const base = baseOf(git);
-  return (path) => {
-    const entry = entryAt(git, base, path);
-    return entry === null ? undefined : textOf(blobBytes(git, entry.object));
-  };
+/** What npm runs for a check of the table: the script of the root, and those around it. A check that is no script of the root has none. */
+const scriptsOf = (id: string, root: string | undefined): string => {
+  const [program, , name] = checks.filter((check) => check.id === id).flatMap(({ argv }) => argv);
+  const { scripts } = scriptsSchema.parse(JSON.parse(String(root)));
+  return JSON.stringify(program === "npm" ? ["pre", "", "post"].map((around) => scripts[`${around}${String(name)}`] ?? null) : []);
 };
 
 const run = async (unit: string, local: Local, io: Io, git: GitRead): Promise<number> => {
@@ -58,12 +44,11 @@ const run = async (unit: string, local: Local, io: Io, git: GitRead): Promise<nu
   io.out(`done-when sha256 ${createHash("sha256").update(paperText(planPath(unit))).digest("hex")}`);
   const dir = path.join(".build/logs/done-when", unit);
   mkdirSync(path.join(root.value, dir), { recursive: true });
-  const atBase = readerOfBase(git);
-  const before = required(git.treeListing(baseOf(git))).map((entry) => entry.path);
+  const [now, atBase] = [io.read("package.json"), paperAt(git, baseOf(git), "package.json").text];
   let code = 0;
   for (const [i, { check, target }] of named.entries()) {
-    if (definitionOf(check, (file) => io.read(file), before) !== definitionOf(check, atBase, before)) {
-      io.out(`done_when[${i}] ${check} red: not run, its definition is not that of the base`);
+    if (scriptsOf(check, now) !== scriptsOf(check, atBase)) {
+      io.out(`done_when[${i}] ${check} red: not run, its script is not that of the base`);
       code = 1;
       continue;
     }

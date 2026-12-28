@@ -3,7 +3,7 @@ export const BRIEFS = "plan/briefs/";
 export const PLANS = "plan/plans/";
 export const PBIS = "plan/pbis.yaml";
 /** The briefs of the earlier forms: kept as they are, none is added and none is changed. */
-const OLD = "docs/handoffs/";
+export const OLD = "docs/handoffs/";
 
 export const briefPath = (unit: string): string => `${BRIEFS}${unit}.yaml`;
 export const planPath = (unit: string): string => `${PLANS}${unit}.yaml`;
@@ -22,7 +22,7 @@ export const paperOf = (path: string): { readonly form: "brief" | "plan"; readon
 };
 
 /** Every form that a file under `plan/` may have. */
-const PLAN_FILES = /^plan\/(?:dates\.json|stage-exit\.json|pbis\.yaml|exit-records\/[0-9]+\.json|forecasts\/[0-9]+\.md|briefs\/[A-Za-z0-9-]+\.yaml|plans\/[A-Za-z0-9-]+\.yaml)$/;
+const PLAN_FILES = /^plan\/(?:dates\.json|stage-exit\.json|pbis\.yaml|exit-records\/[0-9]\.json|forecasts\/[0-9]\.md|briefs\/[A-Za-z0-9-]+\.yaml|plans\/[A-Za-z0-9-]+\.yaml)$/;
 
 /** Why a path that a change adds or edits may not be there, or undefined. */
 export const placeError = (path: string): string | undefined => {

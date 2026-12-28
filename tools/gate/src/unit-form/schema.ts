@@ -30,14 +30,14 @@ const BRIEF: readonly Key[] = [
   { name: "id", field: { is: "id" }, holds: "unit の id。file の名前と同じ" },
   { name: "parent", field: { is: "issue" }, holds: "親の PBI の Issue の番号。`plan/pbis.yaml` に在る" },
   { name: "kind", field: { is: "word", of: KINDS }, holds: "PR の種類。記録の `kind` と同じ" },
-  { name: "goal", field: list(text(60), 1, 3), holds: "merge の後に成り立つこと", asks: "親の目的に合うか" },
+  { name: "goal", field: list(text(60), 1, 3), holds: "merge の後に成り立つこと。`stops` と合わせて 240 字まで", asks: "親の目的に合うか" },
   {
     name: "scope",
     field: {
       is: "map",
       keys: [
         { name: "touches", field: list({ is: "path" }, 1, 20), holds: "差分が収まる path。設計書は `#` の後に節の番号を書ける", asks: "goal に要る所だけか" },
-        { name: "not_ours", field: list({ is: "id" }, 0, 12), holds: "隣の unit の id", asks: "隣の unit との境目が合うか" },
+        { name: "not_ours", field: list({ is: "id" }, 0, 12), holds: "隣の unit の id。base に在るもの", asks: "隣の unit との境目が合うか" },
       ],
     },
     holds: "権限の範囲",
@@ -90,7 +90,7 @@ const PBIS: readonly Key[] = [
         is: "map",
         keys: [
           { name: "issue", field: { is: "issue" }, holds: "Issue の番号" },
-          { name: "title", field: text(60), holds: "Issue の題" },
+          { name: "title", field: text(40), holds: "Issue の題" },
         ],
       },
       1,

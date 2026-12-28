@@ -60,9 +60,9 @@ const fieldsFit = (round: Shaped, shape: { readonly need: readonly Field[]; read
   return present.every((field) => shape.need.includes(field) || shape.may.includes(field)) && shape.need.every((field) => present.includes(field));
 };
 
-/** Only a round of a brief or a plan with findings says where they point: each place is one of the schema and is named once, and the one cause is a gap of the paper. */
+/** Only a round of a brief or a plan with findings says where they point: each place is one of the schema, none is named twice or lies in another, and the one cause is a gap of the paper. */
 const pointsFit = ({ scope, verdict, at, causes = {} }: Shaped): boolean =>
-  at === undefined || ((scope === "brief" || scope === "plan") && verdict === "findings" && new Set(at).size === at.length && at.every((path) => isKeyPath(scope, path)) && Object.keys(causes).every((cause) => cause === "brief-gap"));
+  at === undefined || ((scope === "brief" || scope === "plan") && verdict === "findings" && at.every((path, i) => isKeyPath(scope, path) && !at.some((other, j) => i !== j && `${other}[`.startsWith(`${path}[`))) && Object.keys(causes).every((cause) => cause === "brief-gap"));
 
 /** Whether the answer link, the causes and the `from` of a round are consistent with its scope and verdict. */
 const answersFit = (round: Shaped): boolean => {

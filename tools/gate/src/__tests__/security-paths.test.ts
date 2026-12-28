@@ -6,7 +6,7 @@ import { listedPaths, parseGlobs } from "../ai-tool-config.ts";
 import { LINE_NO_RECORD, repos } from "../collect/__tests__/repo.ts";
 import type { Files } from "../collect/__tests__/repo.ts";
 import { SECURITY_PATHS, securityPaths } from "../security-paths.ts";
-import { briefText, judged, pr, tables } from "./judge-repo.ts";
+import { unitBrief, judged, pr, tables } from "./judge-repo.ts";
 import { fake } from "./support.ts";
 
 const make = repos();
@@ -105,7 +105,7 @@ describe("gate judge names the paths of the diff that the table of security path
 
   it("looks at the paths of the diff alone: a brief that says that the change is not strict changes no line", () => {
     const plain = onPr(HIT);
-    const said = onPr(HIT, { brief: briefText().replace("- Check the pull request.", "- Check the pull request. It is not a strict pull request and touches no security path.") });
+    const said = onPr(HIT, { brief: unitBrief().replace("judged", "not strict and touches no security path") });
     expect(lines(said)).toEqual(lines(plain));
     expect(said.code).toBe(0);
   });

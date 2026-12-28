@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { briefText } from "../../__tests__/judge-repo.ts";
-import { basisA, briefA, briefB, fullA, fullB, rec } from "../../__tests__/support.ts";
+import { BRIEF_FILE, PLAN_FILE, unitBrief, unitPlan } from "../../__tests__/judge-repo.ts";
+import { basisA, briefA, briefB, planA, planB, fullA, fullB, rec } from "../../__tests__/support.ts";
 import type { Io } from "../../main.ts";
 import { IDENTITY, MARKER, need, repos } from "../../collect/__tests__/repo.ts";
 import type { Repo } from "../../collect/__tests__/repo.ts";
@@ -13,8 +13,10 @@ export { MARKER, repos };
 export type { Repo };
 
 export const RECORD_FILE = "records/ST-99.json";
-export const BRIEF_FILE = "docs/handoffs/ST-99.md";
-export const BRIEF_TEXT = briefText();
+export { BRIEF_FILE };
+const PLAN_TEXT = unitPlan();
+/** The brief and the plan of the unit, as files. */
+export const PAPERS = { [BRIEF_FILE]: unitBrief(), [PLAN_FILE]: PLAN_TEXT };
 export const reasonLine = (reason: string): string => `gate: could not run (${reason})`;
 
 /** A fake `Io` that collects what a command prints. */
@@ -70,13 +72,15 @@ export interface Pr {
   readonly c1: string;
   readonly c2: string;
 }
-export const briefHash = createHash("sha256").update(BRIEF_TEXT).digest("hex");
+const hashOf = (text: string): string => createHash("sha256").update(text).digest("hex");
+export const briefHash = hashOf(unitBrief());
+export const planHash = hashOf(PLAN_TEXT);
 export const recordText = (rounds: readonly Record<string, unknown>[], header: Record<string, unknown> = {}): string => JSON.stringify(rec(rounds, header));
-export const BRIEF_ROUNDS = [briefA(briefHash), briefB(briefHash)];
+export const BRIEF_ROUNDS = [briefA(briefHash), briefB(briefHash), planA(planHash, undefined, briefHash), planB(planHash, undefined, briefHash)];
 
 export const greenPr = (repo: Repo): Pr => {
   const base = repo.commit(BASE_FILES, "base");
-  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
   const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
   return { base, c1, c2 };
 };

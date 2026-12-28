@@ -27,7 +27,7 @@ const run = async (plan: string, words: readonly string[] = ["ST-99"], brief: st
   writeFileSync(path.join(repo.dir, "node_modules/.bin/vitest"), '#!/bin/sh\necho "$@"\n', { mode: 0o755 });
   const out: string[] = [];
   const io = { ...nodeIo(repo.dir), out: (line: string) => void out.push(line) };
-  const code = await main(["done-when", ...words], io, undefined, realLocal(repo.dir, process.env), undefined, undefined, doneWhen);
+  const code = await main(["done-when", ...words], io, undefined, realLocal(repo.dir, process.env), undefined, doneWhen);
   return { code, out, dir: repo.dir };
 };
 
@@ -63,7 +63,7 @@ describe("gate done-when", () => {
     expect(await run(unitPlan(), ["ST-99"], null)).toMatchObject({ code: 2, out: [expect.stringContaining("plan/briefs/ST-99.yaml")] });
     const out: string[] = [];
     const io = { ...nodeIo(tmpdir()), out: (line: string) => void out.push(line) };
-    expect(await main(["done-when", "ST-99"], io, undefined, realLocal(tmpdir(), process.env), undefined, undefined, doneWhen)).toBe(2);
+    expect(await main(["done-when", "ST-99"], io, undefined, realLocal(tmpdir(), process.env), undefined, doneWhen)).toBe(2);
     expect(out).toEqual(["gate: could not run (cannot determine work tree root)"]);
     expect(main(["done-when", "ST-99"], io)).toBe(2);
   });

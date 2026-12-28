@@ -10,6 +10,7 @@ import { bookSections } from "./book.ts";
 import { carryOf } from "./carry.ts";
 import type { CarryList } from "../carry/list.ts";
 import { gitReader, type GitRead } from "../git-read/reader.ts";
+import { papersOf } from "./papers.ts";
 import { required } from "./read.ts";
 import { REASONS } from "./reasons.ts";
 import { sizeOf } from "./size.ts";
@@ -46,6 +47,7 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
   const sections = paths.includes(BOOK) ? bookSections(git, facts) : [];
   const size = sizeOf(git, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
   const carry = record.kind === "carry" ? carryOf(git, facts, paths, sources.carryList) : undefined;
+  const changes = changesOf(git, facts, paths);
   const open = fullRounds(chainOf(facts), record.rounds).length;
   return {
     kind: record.kind,
@@ -53,7 +55,8 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
     ...(record.place === undefined ? {} : { place: record.place }),
     ...(record.unit === undefined ? {} : { unit: record.unit }),
     paths,
-    ...(briefText === undefined ? {} : { briefScope: { text: briefText, changes: changesOf(git, facts, paths) } }),
+    ...(briefText === undefined ? {} : { briefScope: { text: briefText, changes } }),
+    papers: papersOf(git, facts, record.unit, changes),
     ...(carry === undefined ? {} : { carry }),
     bookSections: sections,
     ...size,

@@ -84,7 +84,7 @@ const GAPS = "docs/known-gaps/";
 
 /**
  * A module or contract PR carries the brief of its own unit and its plan (the unit of its record) and a new known gap
- * (a `.md` file directly in `docs/known-gaps/`, which is a stopper path); a sample PR carries the brief of its own unit only (ST-171).
+ * (a `.md` file directly in `docs/known-gaps/`, which is a stopper path); a sample PR carries the papers of its own unit only (ST-171).
  * An add (status `A`) counts, and an edit of the brief or the plan, and a PR with no file changes keeps the answer of its kind (ST-142).
  */
 const ownPaper = (path: string, run: Run): boolean => {

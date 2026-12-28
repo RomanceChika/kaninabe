@@ -1,13 +1,16 @@
 import { answerParts } from "./record.ts";
 import type { Round } from "./record.ts";
 
+/** A round that reads the brief or the plan, before there is a pull request. */
+export const isPaperRound = (round: Round): boolean => round.scope === "brief" || round.scope === "plan";
+
 /**
- * Whether the answer comments of the rounds rise strictly in the order of the rounds. A brief round is left out: its answer may be a comment
+ * Whether the answer comments of the rounds rise strictly in the order of the rounds. The round of a brief or a plan is left out: its answer may be a comment
  * of an issue, so its number is not one of this PR. The rule `answer` of `gate review-record` and the checks before a commit and before a
  * push (ST-114) all use this one function, so that they cannot differ about the order.
  */
 export const answersInOrder = (rounds: readonly Round[]): boolean => {
-  const ids = rounds.filter((round) => round.scope !== "brief" && round.scope !== "plan" && round.answer !== "").map((round) => answerParts(round.answer).id);
+  const ids = rounds.filter((round) => !isPaperRound(round) && round.answer !== "").map((round) => answerParts(round.answer).id);
   return ids.every((id, i) => ids.slice(0, i).every((earlier) => earlier < id));
 };
 

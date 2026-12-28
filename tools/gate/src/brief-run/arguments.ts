@@ -1,8 +1,13 @@
 import { splitArguments } from "../../../shared/src/commands.ts";
 import { times } from "../brief-form.ts";
-import { commands } from "../commands.table.ts";
 
-const row = commands.find((c) => c.name === "brief-run");
+const row = {
+  name: "brief-run",
+  summary: "",
+  args: [{ name: "brief path", summary: "" }],
+  options: ["--items", "--when", "--only", "--var", "--timeout"].map((name) => ({ name, summary: "", value: "value" })),
+  when: ["hand"] as const,
+};
 const positive = /^[1-9][0-9]*$/;
 /** The form of a variable name of a command (brief-writing.md, `brief-run`). */
 export const NAME = "[A-Z][A-Z0-9_]*";
@@ -30,7 +35,7 @@ const given = (options: ReadonlyMap<string, readonly string[]>, name: string): s
 
 /** The options and the one file of the words, or undefined when they are not words of the command, have no single file, or repeat an option other than `--var`. */
 const splitWords = (words: readonly string[]) => {
-  const parsed = row && splitArguments(row, words);
+  const parsed = splitArguments(row, words);
   if (!parsed || parsed.positional.length !== 1) return undefined;
   if ([...parsed.options].some(([name, values]) => name !== "--var" && values.length !== 1)) return undefined;
   return { options: parsed.options, file: parsed.positional[0] };

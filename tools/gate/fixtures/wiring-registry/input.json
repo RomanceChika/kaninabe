@@ -6,7 +6,7 @@
   "reviewerLines": 0,
   "paths": [
     "compiler/cli/src/registry/rows.ts",
-    "docs/handoffs/W-1.md",
+    "plan/briefs/W-1.yaml",
     "records/W-1.json"
   ]
 }

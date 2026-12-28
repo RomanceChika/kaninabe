@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { KINDS } from "../input.ts";
 import { CAUSES, answerParts, readRecord, recordSchema } from "../record.ts";
-import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, linkA, linkB, planA, rd, rec } from "./support.ts";
+import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, planA, rd, rec } from "./support.ts";
 import type { Raw } from "./support.ts";
 
+const linkA = (brief: string, from: string): Raw => rd("brief", "reviewer-a", { brief, from });
+const linkB = (brief: string, from: string): Raw => rd("brief", "reviewer-b", { brief, from });
 const REPO_FOR_TEST = "owner/name";
 const ok = (value: unknown): boolean => recordSchema.safeParse(value).success;
 const withRound = (round: Raw): Raw => rec([round]);
@@ -31,8 +33,10 @@ describe("the record (brief S0-2b1, 4.1)", () => {
     for (const kind of KINDS) expect(ok(rec([], { kind }))).toBe(true);
     expect(ok(rec([], { kind: "feature" }))).toBe(false);
     expect(ok(rec([], { unit: undefined, place: undefined }))).toBe(true);
-    expect(ok(rec([], { place: "tools/gate" }))).toBe(true);
-    expect(ok(rec([], { place: "" }))).toBe(false);
+    expect(ok(rec([], { kind: "module", place: "tools/gate" }))).toBe(true);
+    expect(ok(rec([], { kind: "sample", place: "labs" }))).toBe(true);
+    expect(ok(rec([], { place: "tools/gate" }))).toBe(false);
+    expect(ok(rec([], { kind: "module", place: "" }))).toBe(false);
   });
 
   it("accepts cast as a name of the form [a-z0-9]+, and leaves an absent key absent (ST-32, 4.1)", () => {
@@ -226,6 +230,7 @@ describe("(l) config in the record schema (ST-63)", () => {
     ["empty list", []],
     ["empty path", ["AGENTS.md", ""]],
     ["repeated path", ["AGENTS.md", "other", "AGENTS.md"]],
+    ["words", ["AGENTS.md is read"]], ["161 characters", ["a".repeat(161)]],
     ["scalar", "AGENTS.md"],
     ["null", null],
     ["non-string member", ["AGENTS.md", 1]],
@@ -257,6 +262,7 @@ describe("the place that a finding about a brief or a plan points at", () => {
     expect(readRecord(`${text}\n`)).toBeDefined();
     expect(readRecord(text.replace('"id"', '"id": "more words",\n  "id"'))).toBeUndefined();
     expect(readRecord("{")).toBeUndefined();
+    expect(['"process":1', '"process":1,"__proto__":"more words"'].map((causes) => readRecord(JSON.stringify(rec([fullA(H(1), { process: 1 })])).replace('"process":1', causes)) === undefined)).toEqual([false, true]);
   });
 
   it("refuses a round of a plan that does not name the brief", () => {

@@ -189,7 +189,7 @@ describe("the facts of one commit object (brief ST-33, 4.3)", () => {
     const got = objectFactsOf(w.sys, sha, [w.parent]);
     expect(got).toMatchObject({ form: "plain", author: A, committer: person("Other", "other@example.com") });
     const chain: ChainFacts = {
-      base: w.parent, head: sha, mergeBase: w.parent, records: [], netDiff: [], brief: null,
+      base: w.parent, head: sha, mergeBase: w.parent, records: [], netDiff: [], brief: null, plan: null, pointed: [],
       commits: [{ sha, parents: [w.parent], paths: [], record: null, form: got.form, author: { ...got.author }, committer: { ...got.committer }, keys: [...got.keys] }],
     };
     const found = commitIdentityFindings(chain, { author: A, committer: A, refusedKeys: ["co-authored-by"] });

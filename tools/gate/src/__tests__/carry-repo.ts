@@ -5,7 +5,7 @@ import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { CARRY_LIST } from "../carry/list.ts";
 import { REPOSITORY, RECORD } from "../collect/__tests__/repo.ts";
 import type { Repo } from "../collect/__tests__/repo.ts";
-import { BRIEF, tables, withScope } from "./judge-repo.ts";
+import { BRIEF_FILE, PLAN_FILE, both, tables, unitBrief, unitPlan } from "./judge-repo.ts";
 
 // Support of the tests of `gate carry` through `gate judge`: a repository with a carry PR, made with real git (brief GT-1, item 8.1).
 
@@ -16,8 +16,6 @@ export const PG = { from: "framework/runtime/testing/pg", to: "packages/testkit/
 
 /** A file: its text, and whether it is executable. */
 export type Put = string | { readonly text: string; readonly exec: true };
-
-const SCOPE = ["## 4. Scope", "", "- may change: `tools/closed-surface/**`, `packages/testkit/**`", "- must not change: none", "- named:", "", "| path | change | why named |", "|---|---|---|", `| ${BRIEF} | add | the brief |`, `| ${RECORD} | add | the record |`].join("\n");
 
 /** Writes the files into the work tree (an executable file gets the mode 755 on disk) without committing. */
 export const put = (repo: Repo, files: Readonly<Record<string, Put | null>>): void => {
@@ -46,12 +44,12 @@ const recordText = (rounds: readonly object[]): string => `${JSON.stringify({ re
  * rounds that clear the review record. Returns the base and the head. Nothing but the move can make any gate red.
  */
 export const carryPr = (repo: Repo, base: Readonly<Record<string, Put | null>>, head: Readonly<Record<string, Put | null>>): [string, string] => {
-  put(repo, { "base.txt": "b\n", ...base });
+  put(repo, { "base.txt": "b\n", "packages/base.txt": "b\n", ...base });
   const from = repo.commit();
-  const text = withScope(SCOPE, "carry");
-  const digest = createHash("sha256").update(text).digest("hex");
-  const briefRounds = ["reviewer-a", "reviewer-b"].map((role) => ({ scope: "brief", role, verdict: "clear", brief: digest }));
-  put(repo, { [BRIEF]: text, [RECORD]: recordText(briefRounds), ...head });
+  const papers = { [BRIEF_FILE]: unitBrief("carry", ["tools/closed-surface/", "packages/"]), [PLAN_FILE]: unitPlan().replace(/content_at:\n(?:  - .*\n)+(?=done_when)/, "content_at: []\n") };
+  const [brief, plan] = Object.values(papers).map((text) => createHash("sha256").update(text).digest("hex"));
+  const briefRounds = [...both("brief", { brief }), ...both("plan", { brief, plan })];
+  put(repo, { ...papers, [RECORD]: recordText(briefRounds), ...head });
   const moved = repo.commit();
   const rounds = [
     ...briefRounds,

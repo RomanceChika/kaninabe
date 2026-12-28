@@ -3,6 +3,7 @@
   "exit": 1,
   "findings": [
     { "rule": "full-round", "path": "reviewer-a" },
-    { "rule": "full-round", "path": "reviewer-b" }
+    { "rule": "full-round", "path": "reviewer-b" },
+    { "rule": "unit-missing", "path": "(record)" }
   ]
 }

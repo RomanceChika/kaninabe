@@ -63,6 +63,7 @@ describe("step 2 and step 4: a record-only commit and the shape of a record", ()
     ["not UTF-8 (valid JSON when decoded without a check)", "records/ST-1.json", Buffer.concat([Buffer.from('"'), Buffer.from([0xff]), Buffer.from('"')]), "not JSON"],
     ["a schema error", "records/ST-1.json", JSON.stringify({ record: 2 }), schemaMessage],
     ["an id that is not the file's", "records/ST-2.json", RECORD, "the id and the unit of the record are the id of its file"],
+    ["a key that is there twice", "records/ST-1.json", RECORD.replace('"kind"', '"unit":"ST-1","kind"'), "not in the written form of a record (a key twice, the spaces)"],
     ["a unit that is not the id", "records/ST-1.json", JSON.stringify({ record: 1, id: "ST-1", unit: "ST-2", kind: "stopper", rounds: [] }), "the id and the unit of the record are the id of its file"],
   ])("finding: %s", (_name, path, text, message) => {
     const r = go(withBlobs([path], { [path]: text }));

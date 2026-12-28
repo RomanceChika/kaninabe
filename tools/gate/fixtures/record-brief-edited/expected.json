@@ -1,5 +1,7 @@
 {
   "command": "review-record",
-  "exit": 0,
-  "findings": []
+  "exit": 1,
+  "findings": [
+    { "rule": "plan-round", "path": "(pr)" }
+  ]
 }

@@ -13,7 +13,7 @@ describe("PR facts, the schema (brief S0-2b1, 4.2)", () => {
   it("accepts the facts of the clear chain, with and without a record path", () => {
     expect(ok(clear())).toBe(true);
     const bare: Step[] = [{ paths: ["a.ts"], record: null }];
-    expect(ok(facts(bare, { recordPath: undefined, records: [], brief: null }))).toBe(true);
+    expect(ok(facts(bare, { recordPath: undefined, records: [], brief: null, plan: null }))).toBe(true);
   });
 
   it("refuses an unknown key, at the top and in a commit, a record and the brief", () => {
@@ -21,7 +21,7 @@ describe("PR facts, the schema (brief S0-2b1, 4.2)", () => {
     expect(ok(clear({ extra: 1 }))).toBe(false);
     expect(ok(clear({ commits: [{ ...commits[0], extra: 1 }, ...commits.slice(1)] }))).toBe(false);
     expect(ok(clear({ records: [{ path: RECORD_PATH, status: "added", extra: 1 }] }))).toBe(false);
-    expect(ok(clear({ brief: { sha256: "e".repeat(64), extra: 1 } }))).toBe(false);
+    expect(ok(clear({ brief: { sha256: "e".repeat(64), extra: 1 }, plan: null }))).toBe(false);
   });
 
   it.each([
@@ -34,7 +34,7 @@ describe("PR facts, the schema (brief S0-2b1, 4.2)", () => {
     ["a pull request number of zero", { pr: 0 }],
     ["a pull request number that is a fraction", { pr: 1.5 }],
     ["no commits", { commits: [] }],
-    ["a brief that is not 64 hex", { brief: { sha256: "e".repeat(63) } }],
+    ["a brief that is not 64 hex", { brief: { sha256: "e".repeat(63) }, plan: null }],
     ["a brief that is missing", { brief: undefined }],
     ["a record path outside records/", { recordPath: "docs/ST-99.json" }],
     ["a record entry outside records/", { records: [{ path: "docs/x.json", status: "added" }] }],
@@ -61,7 +61,7 @@ describe("PR facts, the schema (brief S0-2b1, 4.2)", () => {
 
   it("refuses a record text without a record path (the file is not there when there is no path)", () => {
     expect(ok(clear({ recordPath: undefined }))).toBe(false);
-    expect(ok(facts([{ paths: ["a.ts"], record: rec([]) }], { recordPath: undefined, records: [], brief: null }))).toBe(false);
+    expect(ok(facts([{ paths: ["a.ts"], record: rec([]) }], { recordPath: undefined, records: [], brief: null, plan: null }))).toBe(false);
   });
 });
 

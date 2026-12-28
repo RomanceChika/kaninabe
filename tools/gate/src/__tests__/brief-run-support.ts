@@ -8,7 +8,7 @@ import { expect, onTestFinished } from "vitest";
 import { gitIn } from "../collect/__tests__/repo.ts";
 import { briefText } from "./judge-repo.ts";
 
-const cli = path.resolve(import.meta.dirname, "../cli.ts");
+const cli = path.resolve(import.meta.dirname, "brief-run-entry.ts");
 export const facts = ["--items", "7"];
 export const touch = 'touch "$MARK"';
 

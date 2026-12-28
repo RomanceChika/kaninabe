@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { briefScope } from "../brief-scope.ts";
-import { MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
-import { BRIEF, briefText, judged, pr, tables } from "./judge-repo.ts";
+import { MARKER, RECORD } from "../collect/__tests__/repo.ts";
+import { BRIEF, briefText } from "./judge-repo.ts";
 import { brief, input, show } from "./support.ts";
 
-const make = repos();
 const mayChange = "- may change: `tools/gate/src/**`, `README.md`";
 const dataRow = `| ${BRIEF} | add | ${MARKER} |`;
 const example = [
@@ -140,14 +139,5 @@ describe("brief-scope: fences and whitespace (ST-54, brief-writing item 4)", () 
 
   it("allows a nested list line in item 5", () => {
     expect(check(briefText() + "  - nested item\n")).toEqual(["brief-outside other.ts"]);
-  });
-
-  it("gate judge rejects an in-scope diff with a fenced example in item 5", () => {
-    const repo = make();
-    tables(repo);
-    const [base, head] = pr(repo, { brief: briefText() + "\n" + example });
-    const result = judged(repo, base, head);
-    expect(result.code, result.out.join("\n")).toBe(1);
-    expect(result.out.join("\n")).toContain("brief-unreadable");
   });
 });

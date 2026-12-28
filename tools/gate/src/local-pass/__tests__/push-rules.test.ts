@@ -80,8 +80,8 @@ describe("pushRules: the findings a head must be free of before a push (ST-26, 4
     ["answers out of order", plain([briefA(), briefB(), basisA(H(1)), fullA(H(2)), fullB(H(2), 12), intentB(H(2), 11)])],
     ["no unit", plain(green(), { header: { unit: undefined } })],
     ["a record that is malformed", plain("not json")],
-    ["no record file", facts([{ paths: ["src/a.ts"], record: null }, { paths: ["src/b.ts"], record: null }], { recordPath: undefined, records: [], brief: null })],
-    ["the brief file missing", plain(green(), { over: { brief: null } })],
+    ["no record file", facts([{ paths: ["src/a.ts"], record: null }, { paths: ["src/b.ts"], record: null }], { recordPath: undefined, records: [], brief: null, plan: null })],
+    ["the brief file missing", plain(green(), { over: { brief: null, plan: null } })],
     ["a rewritten round", facts([
       { paths: ["tools/gate/src/c1.ts", "records/ST-99.json"], record: rec([briefA(), briefB()]) },
       { paths: ["records/ST-99.json"], record: rec([briefB(), briefA()]) },

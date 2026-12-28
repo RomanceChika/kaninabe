@@ -4,15 +4,12 @@ import { collect } from "./collect/collect.ts";
 import type { Made } from "./collect/collect.ts";
 import type { Sys } from "./collect/sys.ts";
 import { findingsOf, reasonOf, report } from "./commands.ts";
-import type { FindingCommand as AnyCommand } from "./commands.ts";
+import type { FindingCommand } from "./commands.ts";
 import type { Finding } from "./finding.ts";
 import { loadFacts } from "./load-facts.ts";
 import type { Io } from "./main.ts";
 import { reviewRecordWaiting } from "./review-input.ts";
 import { securityPaths } from "./security-paths.ts";
-
-/** The judging commands that `judge` runs. `unit-form` is not one of them yet. */
-type FindingCommand = Exclude<AnyCommand, "unit-form">;
 
 /** What one gate came to: no finding, a finding, could not run, or was not asked for. */
 export type Step = "green" | "red" | "could-not-run" | "not-run";
@@ -40,7 +37,7 @@ export const verdictOf = ({ collect: collected, steps }: Outcomes): Verdict => {
   return all.includes("red") ? { line: "gate judge: red", code: 1 } : { line: "gate judge: green", code: 0 };
 };
 
-const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" } };
+const FAILED: Outcomes = { collect: "failed", steps: { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "unit-form": "not-run", carry: "not-run" } };
 
 /** Where a run reads from and whether it is a run for a draft pull request: the facts file, and `draft`. */
 interface RunInput {
@@ -118,7 +115,7 @@ const gates = (made: Made, io: Io): Outcomes & { readonly held: number } => {
     freeze: scoped("freeze", scope, io, run),
     "pr-scope": scoped("pr-scope", scope, io, run),
     "brief-scope": scoped("brief-scope", scope, io, run),
-    "brief-form": scoped("brief-form", scope, io, run),
+    "unit-form": scoped("unit-form", scope, io, run),
     carry: scoped("carry", scope, io, run),
   };
   const all = Object.values(ran);
@@ -130,7 +127,7 @@ const gates = (made: Made, io: Io): Outcomes & { readonly held: number } => {
       freeze: ran.freeze.step,
       "pr-scope": ran["pr-scope"].step,
       "brief-scope": ran["brief-scope"].step,
-      "brief-form": ran["brief-form"].step,
+      "unit-form": ran["unit-form"].step,
       carry: ran.carry.step,
     },
     held: all.reduce((n, { held }) => n + held, 0),

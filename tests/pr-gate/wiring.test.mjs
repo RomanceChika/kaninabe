@@ -691,6 +691,9 @@ const FIX = (() => {
   cpSync(path.join(repoRoot, '.github/workflows'), path.join(seed, '.github/workflows'), { recursive: true });
   mkdirSync(path.join(seed, 'docs'));
   writeFileSync(path.join(seed, 'docs/seed.md'), 'seed\n');
+  for (const dir of ['plan', 'arch/v3']) mkdirSync(path.join(seed, dir), { recursive: true });
+  writeFileSync(path.join(seed, 'plan/pbis.yaml'), 'pbis:\n  - issue: 1\n    title: The gate\n');
+  writeFileSync(path.join(seed, 'arch/v3/work-units.json'), '{}');
   g(seed, 'add', '-A'); g(seed, 'commit', '-q', '-m', 'base');
   const base = g(seed, 'rev-parse', 'HEAD');
   const branch = (name, commits) => {
@@ -1571,7 +1574,7 @@ exit ${status}
  * (the scripts, the list of basis paths, the workflows). Steps A and B are not run: their effect is made by `pre` (a link to the Node that
  * runs this test, and a link to the node_modules of this repository's root, which holds zod; made in the work copy, never in a commit: a link
  * of that name is not ignored by git). The branches are built with records written by this test.
- *   green      basis commit (brief, record with two clear brief rounds, a test), record-only commit (a clear basis round), implementation
+ *   green      basis commit (brief, record with a clear round of each, a test), record-only commit (a clear basis round), implementation
  *              commit (a workflow), record-only commit (clear full rounds of both reviewers and a clear intent round)
  *   open       the same without the last commit
  *   norecord   no record file at all
@@ -1581,60 +1584,39 @@ exit ${status}
  *   merged     green and the base branch, moved on by one commit, merged into it
  */
 const UNIT = 'S0-2b4b';
-const BRIEF_PATH = `docs/handoffs/${UNIT}.md`;
+const BRIEF_PATH = `plan/briefs/${UNIT}.yaml`;
+const PLAN_PATH = `plan/plans/${UNIT}.yaml`;
 const RECORD_PATH = `records/${UNIT}.json`;
-const BRIEF_TEXT = `# Brief ${UNIT}: Exercise the gate
-Version 1.
-Started: 2026-12-14T00:55Z
-Kind: stopper
-
-## 1. Goal
-- Check the pull request.
-## 2. Base
-- dev: 0123456789abcdef0123456789abcdef01234567
-- needs: none
-## 3. Read
-- none
-## 4. Scope
-
-- may change: \`${RECORD_PATH}\`, \`legacy/x.txt\`
-- must not change: none
-- named:
-
-| path | change | why named |
-|---|---|---|
-| ${BRIEF_PATH} | add | The fixture brief |
-| tests/pr-gate/x.test.mjs | add | The basis test |
-| .github/workflows/extra.yml | add | The implementation workflow |
-
-## 5. Commits
-
-- Add tests before the implementation.
-## 6. Procedure
-- none
-## 7. Facts
-- command: \`git status\`
-  expected: clean
-  measured: clean
-## 8. Done when
-1. command: \`npm test\`
-   expected: green
-   fails when: a test fails
-   when: before the push
-## 9. Review points
-- none
-## 10. Left to the implementer
-- none
-## 11. Not in this unit
-- none
-## 12. Stops
-- none
+const BRIEF_TEXT = `brief: 1
+id: ${UNIT}
+parent: 1
+kind: stopper
+goal:
+  - Check the pull request
+scope:
+  touches:
+    - tests/pr-gate/x.test.mjs
+    - .github/workflows/
+  not_ours: []
+stops: []
 `;
+const PLAN_TEXT = `plan: 1
+brief: ${UNIT}
+design_changes: []
+content_at:
+  - tests/pr-gate/x.test.mjs
+  - .github/workflows/extra.yml
+done_when:
+  - check: test:bin
+questions: []
+`;
+const PAPERS = { [BRIEF_PATH]: BRIEF_TEXT, [PLAN_PATH]: PLAN_TEXT };
 const BRIEF_SHA = hexOf(BRIEF_TEXT);
 const PR_NUMBER = 42;
 const answer = (n) => `https://github.com/${REPO}/pull/${PR_NUMBER}#issuecomment-${n}`;
 const recordText = (rounds) => `${JSON.stringify({ record: 1, id: UNIT, unit: UNIT, kind: 'stopper', rounds }, null, 1)}\n`;
-const briefRounds = () => [{ scope: 'brief', role: 'reviewer-a', verdict: 'clear', brief: BRIEF_SHA }, { scope: 'brief', role: 'reviewer-b', verdict: 'clear', brief: BRIEF_SHA }];
+const briefRounds = () => [{ scope: 'brief', brief: BRIEF_SHA }, { scope: 'plan', brief: BRIEF_SHA, plan: hexOf(PLAN_TEXT) }]
+  .flatMap((round, i) => ['reviewer-a', 'reviewer-b'].map((role) => ({ ...round, role, verdict: 'clear', ...(role === 'reviewer-b' ? { answer: answer(i + 1) } : {}) })));
 const EXTRA_WORKFLOW = 'name: extra\non: pull_request\npermissions:\n  contents: read\njobs:\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n';
 
 let realFixture;
@@ -1655,6 +1637,10 @@ const real = () => {
   writeFileSync(path.join(seed, 'bindings.yaml'), withIdentity(readFileSync(path.join(seed, 'bindings.yaml'), 'utf8')));
   mkdirSync(path.join(seed, 'docs'));
   writeFileSync(path.join(seed, 'docs/seed.md'), 'seed\n');
+  for (const dir of ['plan', 'arch/v3', 'tests/pr-gate']) mkdirSync(path.join(seed, dir), { recursive: true });
+  writeFileSync(path.join(seed, 'tests/pr-gate/seed.md'), 'seed\n');
+  writeFileSync(path.join(seed, 'plan/pbis.yaml'), 'pbis:\n  - issue: 1\n    title: The gate\n');
+  writeFileSync(path.join(seed, 'arch/v3/work-units.json'), '{}');
   g(seed, 'add', '-A'); g(seed, 'commit', '-q', '-m', 'base');
   const base = g(seed, 'rev-parse', 'HEAD');
   const commit = (files, message = 'c') => {
@@ -1672,7 +1658,7 @@ const real = () => {
   const heads = {};
   // green and open
   start('green');
-  const first = commit({ [BRIEF_PATH]: BRIEF_TEXT, [RECORD_PATH]: recordText(briefRounds()), 'tests/pr-gate/x.test.mjs': '// one line\n' });
+  const first = commit({ ...PAPERS, [RECORD_PATH]: recordText(briefRounds()), 'tests/pr-gate/x.test.mjs': '// one line\n' });
   const basisRound = { scope: 'basis', role: 'reviewer-a', verdict: 'clear', commit: first };
   commit({ [RECORD_PATH]: recordText([...briefRounds(), basisRound]) });
   const impl = commit({ '.github/workflows/extra.yml': EXTRA_WORKFLOW });
@@ -1688,13 +1674,13 @@ const real = () => {
   heads.merged = g(seed, 'rev-parse', 'HEAD');
   // no record, a record that is not JSON, the implementation before the record of the basis round
   start('norecord');
-  commit({ [BRIEF_PATH]: BRIEF_TEXT, 'tests/pr-gate/x.test.mjs': '// one line\n' });
+  commit({ ...PAPERS, 'tests/pr-gate/x.test.mjs': '// one line\n' });
   heads.norecord = commit({ '.github/workflows/extra.yml': EXTRA_WORKFLOW });
   start('notjson');
-  commit({ [BRIEF_PATH]: BRIEF_TEXT, [RECORD_PATH]: 'not json\n', 'tests/pr-gate/x.test.mjs': '// one line\n' });
+  commit({ ...PAPERS, [RECORD_PATH]: 'not json\n', 'tests/pr-gate/x.test.mjs': '// one line\n' });
   heads.notjson = commit({ '.github/workflows/extra.yml': EXTRA_WORKFLOW });
   start('early');
-  const e1 = commit({ [BRIEF_PATH]: BRIEF_TEXT, [RECORD_PATH]: recordText(briefRounds()), 'tests/pr-gate/x.test.mjs': '// one line\n' });
+  const e1 = commit({ ...PAPERS, [RECORD_PATH]: recordText(briefRounds()), 'tests/pr-gate/x.test.mjs': '// one line\n' });
   const e3 = commit({ '.github/workflows/extra.yml': EXTRA_WORKFLOW });
   commit({ [RECORD_PATH]: recordText([...briefRounds(), { scope: 'basis', role: 'reviewer-a', verdict: 'clear', commit: e1 }]) });
   heads.early = commit({ [RECORD_PATH]: recordText([...briefRounds(), { scope: 'basis', role: 'reviewer-a', verdict: 'clear', commit: e1 }, ...full(e3)]) });

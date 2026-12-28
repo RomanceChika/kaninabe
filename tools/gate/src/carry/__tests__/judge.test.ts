@@ -62,7 +62,7 @@ const cases: readonly Case[] = [
   },
   {
     name: "the brief and the record of the unit go beside the move",
-    changes: [...LEGAL, add("docs/handoffs/KR-9.md", 90), add("records/KR-9.json", 91)],
+    changes: [...LEGAL, add("plan/briefs/KR-9.yaml", 90), add("records/KR-9.json", 91)],
     expected: [],
   },
   {
@@ -151,8 +151,8 @@ const cases: readonly Case[] = [
   },
   {
     name: "a path that is not in the list is named, beside a good move",
-    changes: [...LEGAL, add("unlisted/z.ts", 6), add("docs/handoffs/KR-8.md", 1), add("records/KR-8.json", 1)],
-    expected: ["carry-path unlisted/z.ts", "carry-path docs/handoffs/KR-8.md", "carry-path records/KR-8.json"],
+    changes: [...LEGAL, add("unlisted/z.ts", 6), add("plan/briefs/KR-8.yaml", 1), add("records/KR-8.json", 1)],
+    expected: ["carry-path unlisted/z.ts", "carry-path plan/briefs/KR-8.yaml", "carry-path records/KR-8.json"],
     red: ["carry-path"],
   },
   {
@@ -163,7 +163,7 @@ const cases: readonly Case[] = [
   },
   {
     name: "a PR with only the brief and the record has no move",
-    changes: [add("docs/handoffs/KR-9.md", 90), add("records/KR-9.json", 91)],
+    changes: [add("plan/briefs/KR-9.yaml", 90), add("records/KR-9.json", 91)],
     expected: ["carry-empty (pr)"],
     red: ["carry-empty"],
   },

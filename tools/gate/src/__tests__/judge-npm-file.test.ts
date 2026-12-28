@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LINE_BOTH, repos } from "../collect/__tests__/repo.ts";
 import type { Repo } from "../collect/__tests__/repo.ts";
-import { BRIEF, judged, pr, tables } from "./judge-repo.ts";
+import { BRIEF_FILE, judged, pr, tables } from "./judge-repo.ts";
 
 const make = repos();
 const DIR = "tools/gate/src/__tests__";
@@ -13,10 +13,13 @@ const FILE = `${DIR}/binding.gyp`;
 const changing = (repo: Repo, change: (dir: string) => void): Repo => ({
   ...repo,
   commit: (files, message, who) => {
-    if (files?.[BRIEF] !== undefined) change(repo.dir);
+    if (files?.[BRIEF_FILE] !== undefined) change(repo.dir);
     return repo.commit(files, message, who);
   },
 });
+
+/** The lines about the plan: a path that no plan can name is not in it. */
+const UNIT_FORM = /^(?:unit-place |gate unit-form)/;
 
 const add = (name: string) => (dir: string): void => {
   mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
@@ -28,7 +31,7 @@ describe("gate judge is red on a file that npm reads by itself, however the diff
     ["added", false, FILE, add(FILE)],
     ["added in a folder with other characters", false, `${DIR}/日 \"本'/binding.gyp`, add(`${DIR}/日 \"本'/binding.gyp`)],
     ["added in the folder of npm", false, `${DIR}/node_modules/a.js`, add(`${DIR}/node_modules/a.js`)],
-    ["renamed to another name", true, FILE, (dir: string) => { renameSync(path.join(dir, FILE), path.join(dir, DIR, "b.txt")); }],
+    ["renamed to another name", true, FILE, (dir: string) => { renameSync(path.join(dir, FILE), path.join(dir, DIR, "b.tsv")); }],
     ["deleted", true, FILE, (dir: string) => { unlinkSync(path.join(dir, FILE)); }],
     ["changed in its mode only", true, FILE, (dir: string) => { chmodSync(path.join(dir, FILE), 0o755); }],
   ])("%s", (_how, inBase, name, change) => {
@@ -36,10 +39,10 @@ describe("gate judge is red on a file that npm reads by itself, however the diff
     tables(repo);
     if (inBase) repo.commit({ [FILE]: "a\n" });
     const a = judged(repo, ...pr(changing(repo, change)));
-    expect(a.out).toEqual([
+    expect(a.out.filter((line) => !UNIT_FORM.test(line))).toEqual([
       LINE_BOTH, "gate review-record: green", "gate basis: green",
       `npm-file ${name}: ${name} is a file that npm reads by itself; no PR may change one`, "gate freeze: 1 finding(s)",
-      "gate pr-scope: green", "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: red",
+      "gate pr-scope: green", "gate brief-scope: green", "gate carry: green", "gate judge: red",
     ]);
     expect(a.code).toBe(1);
   });
@@ -64,7 +67,7 @@ describe("gate judge is red on a file that npm reads by itself, however the diff
   it("control: the same pull request without such a file is green", () => {
     const repo = make();
     tables(repo);
-    const a = judged(repo, ...pr(changing(repo, add(`${DIR}/binding.gyp.md`))));
+    const a = judged(repo, ...pr(changing(repo, add(`${DIR}/binding.gyp.tsv`)), { adds: [`${DIR}/binding.gyp.tsv`] }));
     expect(a.out.at(-1)).toBe("gate judge: green");
     expect(a.code).toBe(0);
   });

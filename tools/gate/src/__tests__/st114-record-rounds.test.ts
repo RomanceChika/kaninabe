@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, BRIEF_TEXT, LIST_PATH, LIST_TEXT, OK, RECORD_FILE, capture, localOf, reasonLine, recordText } from "../local-pass/__tests__/support.ts";
+import { BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, PAPERS, LIST_PATH, LIST_TEXT, OK, RECORD_FILE, capture, localOf, reasonLine, recordText } from "../local-pass/__tests__/support.ts";
 import { check } from "../local-pass/check.ts";
 import { run } from "../local-pass/run.ts";
 import { fakeHook, fakeIo, STAGED, RECORDS, blob, done, listing } from "../pre-commit/__tests__/support.ts";
@@ -161,6 +161,16 @@ describe("gate pre-commit: the rounds a commit adds name a commit of the history
   });
 });
 
+describe("gate pre-commit: a staged round on a brief or a plan (ST-238)", () => {
+  const onBrief = { scope: "brief", role: "reviewer-b", brief: "e".repeat(64) };
+  it.each([
+    ["findings without a place", { ...onBrief, verdict: "findings", causes: { "brief-gap": 1 }, answer: link(1) }, "a round of a brief or a plan names in `at` the key of each finding"],
+    ["a round of reviewer-b without its answer", { ...onBrief, verdict: "clear" }, "a round of reviewer-b on a brief or a plan links its answer"],
+  ])("red: %s", (_name, round, message) => {
+    expect(commitWith(mine([round]), {}).out).toEqual(RED(`rounds[0]: ${message}`));
+  });
+});
+
 // ---- before a push: `gate local-pass check` over the head of a PR ----
 const RULE = (out: readonly string[]): string[] => out.filter((line) => !line.startsWith("gate local-pass check")).map((line) => present(line.split(":")[0]));
 const NAMES_OF = (out: readonly string[]): string[] => RULE(out).map((line) => present(line.split(" ")[0]));
@@ -181,7 +191,7 @@ const pushOf = (repo: Repo, head: string) => {
 const built = (listed = true, baseFiles: Files = BASE_FILES, between?: (c1: string) => readonly Record<string, unknown>[]): Built => {
   const repo = make();
   const base = repo.commit(baseFiles, "base");
-  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
   if (between) repo.commit({ [RECORD_FILE]: recordText(between(c1)) }, "record");
   const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", ...(listed ? { "AGENTS.md": "instructions\n" } : {}) }, "implementation");
   expect(run(base, OK, localOf(repo), capture().io, plan(repo, base).reader)).toBe(0);
@@ -241,8 +251,9 @@ describe("gate local-pass check: the answers are in order", () => {
   });
   it("silent: comments that rise; a brief round with the answer of an issue comes before and is not counted", () => {
     const b = built();
-    const brief = rd("brief", "reviewer-b", { ...briefB(), answer: link(900, "issues") });
-    const head = record(b, [...BRIEF_ROUNDS, brief, basisA(b.c1), withConfig(fullA(b.c2)), withConfig(fullB(b.c2, 10)), intentB(b.c2, 11)]);
+    const [, brief, planA, planB] = BRIEF_ROUNDS;
+    const again = [{ ...brief, answer: link(900, "issues") }, { ...planA }, { ...planB, answer: link(901, "issues") }];
+    const head = record(b, [...BRIEF_ROUNDS, ...again, basisA(b.c1), withConfig(fullA(b.c2)), withConfig(fullB(b.c2, 10)), intentB(b.c2, 11)]);
     expect(pushOf(b.repo, head)).toEqual(GREEN_PUSH);
   });
 });
@@ -319,7 +330,7 @@ describe("gate local-pass check: a round that a commit adds names a commit of th
   it("silent: the first version of the record carries a round of an older chain as history after a restack", () => {
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
-    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA("4".repeat(40))]) }, "basis");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA("4".repeat(40))]) }, "basis");
     const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
     expect(run(base, OK, localOf(repo), capture().io, plan(repo, base).reader)).toBe(0);
     const head = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA("4".repeat(40)), basisA(c1), fullA(c2)]) }, "record");
@@ -329,7 +340,7 @@ describe("gate local-pass check: a round that a commit adds names a commit of th
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
     repo.commit({ "tools/gate/src/b.ts": "export const b = 1;\n" }, "before the record");
-    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
     repo.commit({ [RECORD_FILE]: "not json\n" }, "malformed");
     const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
     expect(run(base, OK, localOf(repo), capture().io, plan(repo, base).reader)).toBe(0);
@@ -340,7 +351,7 @@ describe("gate local-pass check: a round that a commit adds names a commit of th
   it("red: the same order of commits, and the last version adds a round that names a commit that is not of the PR", () => {
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
-    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
     repo.commit({ [RECORD_FILE]: "not json\n" }, "malformed");
     const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
     expect(run(base, OK, localOf(repo), capture().io, plan(repo, base).reader)).toBe(0);
@@ -359,7 +370,7 @@ describe("gate local-pass check: the list of the merge base", () => {
   it("a list that is a link at the merge base is not readable", () => {
     const repo = make();
     const base = repo.commit(BASE_FILES, "base", {}, { [LIST_PATH]: repo.file("elsewhere.tsv", "120000") });
-    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
     const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
     expect(run(base, OK, localOf(repo), capture().io, plan(repo, base).reader)).toBe(0);
     const head = repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(c1), fullA(c2)]) }, "record");
@@ -376,7 +387,7 @@ describe("gate local-pass check: the list of the merge base", () => {
   it("the list of the merge base is the one that counts, not the list of the head", () => {
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
-    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
     repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", "AGENTS.md": "instructions\n" }, "implementation");
     // the head's own list does not name AGENTS.md; the merge base's list still does, so reviewer-a's round without config is still refused
     const c3 = repo.commit({ [LIST_PATH]: "**/CLAUDE.md\tinstructions\n" }, "the list changes");
@@ -397,7 +408,7 @@ describe("pushRoundRules", () => {
   const LISTED = new Set(["AGENTS.md"]);
   it("has no finding for a head whose record is not readable, or that has none (`pushRules` says so)", () => {
     expect(pushRoundRules(chainOf(plain("not json")), LISTED)).toEqual([]);
-    const none = factsOf([{ paths: ["src/a.ts"], record: null }, { paths: ["src/b.ts"], record: null }], { recordPath: undefined, records: [], brief: null });
+    const none = factsOf([{ paths: ["src/a.ts"], record: null }, { paths: ["src/b.ts"], record: null }], { recordPath: undefined, records: [], brief: null, plan: null });
     expect(pushRoundRules(chainOf(none), LISTED)).toEqual([]);
   });
   it("has no finding for chain facts with no commit", () => {

@@ -10,14 +10,14 @@ import type { Collected, Outcomes, Step } from "../judge.ts";
 import type { Io } from "../main.ts";
 import { sysWith } from "./support.ts";
 import { main } from "../main.ts";
-import { BRIEF, briefText, judged, pr, tables } from "./judge-repo.ts";
+import { BRIEF_FILE, PLAN_FILE, judged, pr, tables, unitBrief, unitPlan } from "./judge-repo.ts";
 
 const make = repos();
 
 // ---- the exported function: one case per row of the table, and the precedence of the rows (brief S0-2b4a, 4.6) ----
-const steps = (over: Partial<Outcomes["steps"]> = {}): Outcomes["steps"] => ({ "review-record": "green", basis: "green", freeze: "green", "pr-scope": "green", "brief-scope": "green", "brief-form": "green", carry: "green", ...over });
+const steps = (over: Partial<Outcomes["steps"]> = {}): Outcomes["steps"] => ({ "review-record": "green", basis: "green", freeze: "green", "pr-scope": "green", "brief-scope": "green", "unit-form": "green", carry: "green", ...over });
 const outcome = (collected: Collected, over: Partial<Outcomes["steps"]> = {}): Outcomes => ({ collect: collected, steps: steps(over) });
-const NOT_RUN: Outcomes["steps"] = { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" };
+const NOT_RUN: Outcomes["steps"] = { "review-record": "not-run", basis: "not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "unit-form": "not-run", carry: "not-run" };
 const COULD_NOT = { line: "gate judge: could not run", code: 2 };
 const NO_SCOPE = { line: "gate judge: could not run (no scope although review-record is green)", code: 2 };
 const RED = { line: "gate judge: red", code: 1 };
@@ -29,27 +29,27 @@ describe("the verdict of a run (brief S0-2b4a, 4.6)", () => {
     expect(verdictOf({ collect: "failed", steps: steps({ basis: "red" }) })).toEqual(COULD_NOT);
   });
 
-  it.each(["review-record", "basis", "freeze", "pr-scope", "brief-scope", "brief-form", "carry"] as const)("row 2: a gate that could not run (%s) is could not run, beside the other gates", (gate) => {
+  it.each(["review-record", "basis", "freeze", "pr-scope", "brief-scope", "unit-form", "carry"] as const)("row 2: a gate that could not run (%s) is could not run, beside the other gates", (gate) => {
     const others: Step = gate === "basis" ? "red" : "green";
     expect(verdictOf(outcome("facts-and-scope", { [gate]: "could-not-run", ...(gate === "basis" ? {} : { basis: others }) }))).toEqual(COULD_NOT);
   });
 
   it("row 2 beats red and the third row", () => {
     expect(verdictOf(outcome("facts-and-scope", { basis: "red", freeze: "could-not-run" }))).toEqual(COULD_NOT);
-    expect(verdictOf(outcome("facts", { basis: "could-not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" }))).toEqual(COULD_NOT);
+    expect(verdictOf(outcome("facts", { basis: "could-not-run", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "unit-form": "not-run", carry: "not-run" }))).toEqual(COULD_NOT);
   });
 
   it("row 3: no scope although review-record earned nothing is a fixed line and exit 2", () => {
-    expect(verdictOf(outcome("facts", { freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" }))).toEqual(NO_SCOPE);
+    expect(verdictOf(outcome("facts", { freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "unit-form": "not-run", carry: "not-run" }))).toEqual(NO_SCOPE);
   });
 
   it("row 3 beats the findings of basis", () => {
-    expect(verdictOf(outcome("facts", { basis: "red", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" }))).toEqual(NO_SCOPE);
+    expect(verdictOf(outcome("facts", { basis: "red", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "unit-form": "not-run", carry: "not-run" }))).toEqual(NO_SCOPE);
   });
 
   it("row 4: a finding of any gate is red, also when no scope was written and review-record is red", () => {
-    for (const gate of ["review-record", "basis", "freeze", "pr-scope", "brief-scope", "brief-form", "carry"] as const) expect(verdictOf(outcome("facts-and-scope", { [gate]: "red" }))).toEqual(RED);
-    expect(verdictOf(outcome("facts", { "review-record": "red", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "brief-form": "not-run", carry: "not-run" }))).toEqual(RED);
+    for (const gate of ["review-record", "basis", "freeze", "pr-scope", "brief-scope", "unit-form", "carry"] as const) expect(verdictOf(outcome("facts-and-scope", { [gate]: "red" }))).toEqual(RED);
+    expect(verdictOf(outcome("facts", { "review-record": "red", freeze: "not-run", "pr-scope": "not-run", "brief-scope": "not-run", "unit-form": "not-run", carry: "not-run" }))).toEqual(RED);
   });
 
   it("row 5: every gate ran and earned nothing is green", () => {
@@ -58,7 +58,7 @@ describe("the verdict of a run (brief S0-2b4a, 4.6)", () => {
 });
 
 const EARLIER_GREEN = [LINE_BOTH, "gate review-record: green", "gate basis: green", "gate freeze: green", "gate pr-scope: green"];
-const GREEN_LINES = [...EARLIER_GREEN, "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: green"];
+const GREEN_LINES = [...EARLIER_GREEN, "gate brief-scope: green", "gate unit-form: green", "gate carry: green", "gate judge: green"];
 
 describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
   it("inside item 4, prints each step in order, then green, and exits 0; the files are those of gate collect", () => {
@@ -77,7 +77,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     tables(repo);
     const [base, head] = pr(repo, { who: { committer: { name: "someone", email: "someone@example.com" } } });
     const a = judged(repo, base, head);
-    expect(a.out).toEqual([LINE_BOTH, expect.stringMatching(/^commit-identity [0-9a-f]{8}: the committer is not the identity of the bindings$/), "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: green", "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: red"]);
+    expect(a.out).toEqual([LINE_BOTH, expect.stringMatching(/^commit-identity [0-9a-f]{8}: the committer is not the identity of the bindings$/), "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: green", "gate brief-scope: green", "gate unit-form: green", "gate carry: green", "gate judge: red"]);
     expect(a.code).toBe(1);
   });
 
@@ -86,7 +86,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     tables(repo);
     const [base, head] = pr(repo, { without: "intent" });
     const a = judged(repo, base, head);
-    expect(a.out).toEqual([LINE_BOTH, expect.stringMatching(/^intent-round reviewer-b: /), "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: green", "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: red"]);
+    expect(a.out).toEqual([LINE_BOTH, expect.stringMatching(/^intent-round reviewer-b: /), "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: green", "gate brief-scope: green", "gate unit-form: green", "gate carry: green", "gate judge: red"]);
     expect(a.code).toBe(1);
   });
 
@@ -102,7 +102,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
       "gate basis: green",
       "gate freeze: green",
       "gate pr-scope: green",
-      "gate brief-scope: green", "gate brief-form: green",
+      "gate brief-scope: green", "gate unit-form: green",
       "gate carry: green",
       "gate judge: red",
     ]);
@@ -114,7 +114,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     tables(repo);
     const [base, head] = pr(repo, { without: "full-a" });
     const a = judged(repo, base, head);
-    expect(a.out.filter((l) => l.startsWith("gate "))).toEqual([LINE_BOTH, "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: 1 finding(s)", "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: red"]);
+    expect(a.out.filter((l) => l.startsWith("gate "))).toEqual([LINE_BOTH, "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: green", "gate pr-scope: 1 finding(s)", "gate brief-scope: green", "gate unit-form: green", "gate carry: green", "gate judge: red"]);
     expect(a.code).toBe(1);
   });
 
@@ -123,7 +123,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     tables(repo);
     const [base, head] = pr(repo, { basis: { "README.md": "changed\n" } });
     const a = judged(repo, base, head);
-    expect(a.out.filter((l) => l.startsWith("gate "))).toEqual([LINE_BOTH, "gate review-record: green", "gate basis: green", "gate freeze: 1 finding(s)", "gate pr-scope: 1 finding(s)", "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: red"]);
+    expect(a.out.filter((l) => l.startsWith("gate "))).toEqual([LINE_BOTH, "gate review-record: green", "gate basis: green", "gate freeze: 1 finding(s)", "gate pr-scope: 1 finding(s)", "gate brief-scope: green", "gate unit-form: 1 finding(s)", "gate carry: green", "gate judge: red"]);
     expect(a.out).toContainEqual(expect.stringMatching(/^frozen-path README\.md: /));
     expect(a.code).toBe(1);
   });
@@ -142,7 +142,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
       "gate basis: green",
       "gate freeze: not run (no scope)",
       "gate pr-scope: not run (no scope)",
-      "gate brief-scope: not run (no scope)", "gate brief-form: not run (no scope)",
+      "gate brief-scope: not run (no scope)", "gate unit-form: not run (no scope)",
       "gate carry: not run (no scope)",
       "gate judge: red",
     ]);
@@ -155,7 +155,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
     const base = repo.commit({ "base.txt": "b\n" });
     const head = repo.commit({ [RECORD]: `{ "${MARKER}"` });
     const a = judged(repo, base, head);
-    expect(a.out.filter((l) => l.startsWith("gate "))).toEqual([LINE_NO_RECORD, "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: not run (no scope)", "gate pr-scope: not run (no scope)", "gate brief-scope: not run (no scope)", "gate brief-form: not run (no scope)", "gate carry: not run (no scope)", "gate judge: red"]);
+    expect(a.out.filter((l) => l.startsWith("gate "))).toEqual([LINE_NO_RECORD, "gate review-record: 1 finding(s)", "gate basis: green", "gate freeze: not run (no scope)", "gate pr-scope: not run (no scope)", "gate brief-scope: not run (no scope)", "gate unit-form: not run (no scope)", "gate carry: not run (no scope)", "gate judge: red"]);
     expect(a.code).toBe(1);
   });
 
@@ -181,7 +181,7 @@ describe("gate judge on a repository (brief S0-2b4a, 4.6)", () => {
       expect.stringMatching(/^gate basis: could not run \(basis-paths\.tsv: /),
       "gate freeze: green",
       "gate pr-scope: green",
-      "gate brief-scope: green", "gate brief-form: green",
+      "gate brief-scope: green", "gate unit-form: green",
       "gate carry: green",
       "gate judge: could not run",
     ]);
@@ -277,20 +277,32 @@ describe("gate judge through main (brief S0-2b4a, 4.6)", () => {
   });
 });
 
-describe("gate judge compares the head brief with the record (ST-55)", () => {
-  const brief = briefText().replace("Started:", "Cast: astraimpl\nStarted:");
+describe("gate judge has a green pull request of the kinds that hold no module", () => {
   it.each([
-    ["matching cast", brief, "astraimpl", ""],
-    ["different record cast", brief, "astrareview", `brief-form-cast ${BRIEF}: line 3`],
-    ["different kind", briefText().replace("Kind: stopper", "Kind: module"), undefined, `brief-form-kind ${BRIEF}: line 4`],
-  ] as const)("%s", (_name, text, cast, finding) => {
+    ["gate-hotfix", {}, "tools/gate/src/"],
+    ["sample", { sample: true, adds: [`labs/a/${"n".repeat(25)}.json`], basis: { [`labs/a/${"n".repeat(25)}.json`]: "{}\n" } }, "labs/"],
+  ] as const)("%s", (kind, variant, touched) => {
     const repo = make();
     tables(repo);
-    const [base, head] = pr(repo, { brief: text, ...(cast ? { cast } : {}) });
+    const [base, head] = pr(repo, { ...variant, kind, brief: unitBrief(kind, [touched]) });
+    expect(judged(repo, base, head).out.at(-1)).toBe("gate judge: green");
+  });
+});
+
+describe("gate judge reads the brief and the plan of the unit", () => {
+  const asked = unitPlan().replace("questions: []", "questions:\n  - at: goal[0]");
+  it.each([
+    ["another kind than the record", { brief: unitBrief("docs") }, `unit-ref ${BRIEF_FILE}: kind: `], ["the section 10 in a scope of the section 1", { brief: unitBrief("stopper", ["tools/gate/src/", "arch/v3/interfaces.md#1"]), plan: unitPlan().replace("design_changes: []", "design_changes:\n  - at: arch/v3/interfaces.md#10\n    decides: order") }, `unit-ref ${PLAN_FILE}: design_changes[0].at: outside the scope`],
+    ["a key that the form does not have", { plan: `${unitPlan()}facts: []\n` }, `unit-form ${PLAN_FILE}: (top): 1 unknown key(s)`], ...[["plan: 1", "plan: 1\nplan: 1", "line 2: a key that is there twice"], ["questions: []", "questions: []\n  why: x", "line 10: not at the place of a key"], ["v3:test", "&a v3:test", "line 8: not a plain value"]].map(([from = "", to = "", why = ""]) => [why, { plan: unitPlan().replace(from, to) }, `unit-form ${PLAN_FILE}: ${why}`] as const), ...["a".repeat(61), "-c/a.ts", "to*ls/a.ts"].map((entry) => [`no path: ${entry}`, { plan: unitPlan(undefined, [entry]) }, `unit-form ${PLAN_FILE}: content_at[2]: not a path`] as const),
+    ["a question that is left", { plan: asked }, `unit-open ${PLAN_FILE}: `],
+  ] as const)("%s", (_name, variant, finding) => {
+    const repo = make();
+    tables(repo);
+    const [base, head] = pr(repo, variant);
     const a = judged(repo, base, head);
-    expect(a.out).toEqual(finding
-      ? [...EARLIER_GREEN, "gate brief-scope: green", finding, "gate brief-form: 1 finding(s)", "gate carry: green", "gate judge: red"]
-      : GREEN_LINES);
-    expect(a.code).toBe(finding ? 1 : 0);
+    expect(a.out.slice(0, EARLIER_GREEN.length + 1)).toEqual([...EARLIER_GREEN, "gate brief-scope: green"]);
+    expect(a.out).toContainEqual(expect.stringContaining(finding));
+    expect(a.out.slice(-3)).toEqual([expect.stringMatching(/^gate unit-form: \d finding/), "gate carry: green", "gate judge: red"]);
+    expect(a.code).toBe(1);
   });
 });

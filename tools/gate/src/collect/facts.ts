@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { recordSchema } from "../record.ts";
+import { readRecord } from "../record.ts";
 import type { RecordFile } from "../record.ts";
 import { stop } from "../load-facts.ts";
 import { objectFactsOf } from "./commit-object.ts";
@@ -8,13 +7,13 @@ import { required } from "./read.ts";
 import type { Entry } from "../git-read/parse.ts";
 import { UTF8 } from "./git.ts";
 import type { Commit } from "./history.ts";
+import { digestsOf, pointedAt } from "./papers.ts";
 import { REASONS } from "./reasons.ts";
 import type { Sys } from "./sys.ts";
 
 const MOST_PATH_BYTES = 64 * 1024 * 1024;
 const MOST_RECORD_BYTES = 16 * 1024 * 1024;
 const RECORD_BLOB = 256 * 1024;
-const BRIEF_BLOB = 1024 * 1024;
 const STATUS = { A: "added", D: "deleted", M: "modified", T: "modified" };
 
 // Framing must be valid before any path is read. Check each path before its metadata.
@@ -89,14 +88,7 @@ export const textOf = (bytes: Buffer): string => {
   }
 };
 
-const recordOf = (text: string | null): RecordFile | undefined => {
-  try {
-    const parsed = recordSchema.safeParse(JSON.parse(text ?? ""));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
-};
+const recordOf = (text: string | null): RecordFile | undefined => readRecord(text ?? "");
 
 interface PrFacts {
   /** The facts as plain data; the caller checks them against their schema. */
@@ -117,14 +109,6 @@ const recordTexts = (git: GitRead, commits: readonly Commit[], target: string): 
   return versions.map((v) => (v !== null && typeof v === "object" ? textOf(blobBytes(git, v.object)) : v));
 };
 
-/** Hash the original bytes for review-record and decode the same blob for brief-scope. */
-const briefOf = (git: GitRead, head: string, record: RecordFile | undefined): { brief: { sha256: string } | null; briefText: string | undefined } => {
-  const version = record?.unit === undefined ? null : versionAt(git, head, `docs/handoffs/${record.unit}.md`, BRIEF_BLOB);
-  if (version === null || typeof version === "string") return { brief: null, briefText: version ?? undefined };
-  const bytes = blobBytes(git, version.object);
-  return { brief: { sha256: createHash("sha256").update(bytes).digest("hex") }, briefText: textOf(bytes) };
-};
-
 /** The chain facts from git for a proven history (brief S0-2b3a, 4.3 points 6 to 10, without the identity of the PR: ST-26, 4.6). */
 export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, past: { mergeBase: string; commits: Commit[] }, git = gitReader(sys)): PrFacts => {
   const read = pathReader();
@@ -134,11 +118,11 @@ export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, 
   const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;
   const texts = only === undefined ? past.commits.map(() => null) : recordTexts(git, past.commits, only);
   const record = recordOf(texts.at(-1) ?? null);
-  const { brief, briefText } = briefOf(git, request.head, record);
+  const { briefText, ...digests } = digestsOf(git, request.head, record?.unit);
   // The objects of the commits come after every other call, one commit at a time (brief ST-33, 4.3).
   const objects = past.commits.map((commit) => objectFactsOf(sys, commit.sha, commit.parents, git));
   const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i], ...objects[i] }));
-  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, netDiff, brief };
+  const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, netDiff, ...digests, pointed: pointedAt(git, [past.mergeBase, ...past.commits.map(({ sha }) => sha)], record) };
   return { facts, record, briefText, read };
 };
 

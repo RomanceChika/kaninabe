@@ -18,20 +18,20 @@ const collect = (listing: string) => {
       if (args.includes("--raw")) return done(`:000000 100644 ${H(0)} ${H(1)} A\0${RECORD_PATH}\0`);
       if (args.includes("--numstat")) return done(`1\t0\t${RECORD_PATH}\0`);
       if (args.includes("--name-status")) return done(listing);
-      throw new Error("unexpected git call");
+      throw new Error("no other git call is planned");
     },
   };
   return scopeOf(sys, {
     facts: factsSchema.parse(plain([], { over: { netDiff: [{ path: RECORD_PATH, mode: "100644" }] } })),
-    record: recordSchema.parse(rec([])),
+    record: recordSchema.parse(rec([], { unit: undefined })),
     briefText: "## 4. Scope\n",
     read: pathReader(),
     table: pathTableOf(architecture),
   });
 };
 
-it("collect pairs the status with the path of the brief diff", () => {
-  expect(collect(`A\0${RECORD_PATH}\0`).briefScope?.changes).toEqual([{ path: RECORD_PATH, status: "A" }]);
+it("collect pairs the status with the path of the diff", () => {
+  expect(collect(`A\0${RECORD_PATH}\0`).papers?.changes).toEqual([{ path: RECORD_PATH, status: "A" }]);
 });
 
 it.each([
@@ -39,6 +39,6 @@ it.each([
   ["unknown status", `X\0${RECORD_PATH}\0`],
   ["mismatched path", "A\0other.ts\0"],
   ["extra entry", `A\0${RECORD_PATH}\0M\0other.ts\0`],
-])("collect rejects a %s in the brief diff", (_name, listing) => {
+])("collect rejects a %s in the diff", (_name, listing) => {
   expect(() => collect(listing)).toThrow(REASONS.gitRead);
 });

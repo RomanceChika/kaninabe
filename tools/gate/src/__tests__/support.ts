@@ -124,17 +124,18 @@ export const rd = (scope: string, role: string, fields: Raw = {}, causes?: Raw):
   ...(causes === undefined ? { verdict: "clear" } : { verdict: "findings", causes }),
 });
 export const briefA = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer-a", { brief: text }, causes);
-export const briefB = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer-b", { brief: text }, causes);
-/** A clear brief round that carries `from`: the version it follows (brief ST-50). */
-export const linkA = (text: string, from: string): Raw => rd("brief", "reviewer-a", { brief: text, from });
-export const linkB = (text: string, from: string): Raw => rd("brief", "reviewer-b", { brief: text, from });
+export const briefB = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer-b", { brief: text, answer: answerLink(3, "issues", REPO, 1) }, causes);
 export const planA = (text = PLAN, causes?: Raw, brief = BRIEF): Raw => rd("plan", "reviewer-a", { brief, plan: text }, causes);
+export const planB = (text = PLAN, causes?: Raw, brief = BRIEF): Raw => rd("plan", "reviewer-b", { brief, plan: text, answer: answerLink(4, "issues", REPO, 1) }, causes);
+/** The rounds that accept the brief and the plan. */
+export const papers = (): Raw[] => [briefA(), briefB(), planA(), planB()];
 export const basisA = (commit: string, causes?: Raw): Raw => rd("basis", "reviewer-a", { commit }, causes);
 export const diffA = (commit: string, since: string, causes?: Raw): Raw => rd("diff", "reviewer-a", { commit, since }, causes);
 export const fullA = (commit: string, causes?: Raw): Raw => rd("full", "reviewer-a", { commit }, causes);
 export const fullB = (commit: string, id: number, causes?: Raw): Raw => rd("full", "reviewer-b", { commit, answer: answerLink(id) }, causes);
 export const intentB = (commit: string, id: number, causes?: Raw): Raw => rd("intent", "reviewer-b", { commit, answer: answerLink(id) }, causes);
 export const FINDING: Raw = { "test-gap": 1 };
+export const GAP: Raw = { "brief-gap": 1 };
 
 /** A record file: the header of a stopper PR with a unit, unless a case changes it (an `undefined` value drops the key). */
 export const rec = (rounds: readonly Raw[], header: Raw = {}): Raw => ({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", ...header, rounds });
@@ -170,7 +171,9 @@ export const facts = (steps: readonly Step[], over: Raw = {}): Raw => ({
   recordPath: RECORD_PATH,
   records: [{ path: RECORD_PATH, status: "added" }],
   commits: steps.map((s, i) => ({ sha: H(i + 1), parents: [i === 0 ? MERGE_BASE : H(i)], paths: s.paths, record: textOf(s.record), form: "plain", author: { ...IDENTITY }, committer: { ...IDENTITY }, keys: [] })),
-  brief: { sha256: BRIEF },
+  brief: { sha256: BRIEF, parent: "1" },
+  plan: { sha256: PLAN },
+  pointed: [{ sha256: BRIEF, at: ["goal[0]"] }, { sha256: PLAN, at: ["done_when[0].check"] }],
   ...over,
 });
 
@@ -183,15 +186,15 @@ export const plain = (record: readonly Raw[] | string, options: { header?: Raw; 
 };
 
 /** The rounds that make `plain(…)` green (the head is commit 2). */
-export const green = (commit = 2): Raw[] => [briefA(), briefB(), basisA(H(1)), fullA(H(commit)), fullB(H(commit), 10), intentB(H(commit), 11)];
+export const green = (commit = 2): Raw[] => [...papers(), basisA(H(1)), fullA(H(commit)), fullB(H(commit), 10), intentB(H(commit), 11)];
 
 /** The chain of the fixture `record-clear`: tests + record, record only, source, record only, record only. `at` is the commit the full and intent rounds name. */
 export const clearSteps = (at = 3): Step[] => {
-  const r2 = [briefA(), briefB(), basisA(H(1))];
+  const r2 = [...papers(), basisA(H(1))];
   const r4 = [...r2, fullA(H(at))];
   const r5 = [...r4, fullB(H(at), 10), intentB(H(at), 11)];
   return [
-    { paths: ["tools/gate/src/__tests__/a.test.ts", RECORD_PATH], record: rec([briefA(), briefB()]) },
+    { paths: ["tools/gate/src/__tests__/a.test.ts", RECORD_PATH], record: rec(papers()) },
     { paths: [RECORD_PATH], record: rec(r2) },
     { paths: ["tools/gate/src/a.ts"], record: rec(r2) },
     { paths: [RECORD_PATH], record: rec(r4) },

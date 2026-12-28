@@ -188,6 +188,7 @@ describe("the field from of a brief round (brief ST-50)", () => {
     ["a brief round of the first reviewer with findings", rd("brief", "reviewer-a", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkA(OLD_BRIEF, "c".repeat(64))],
     ["a brief round of the second reviewer with findings", rd("brief", "reviewer-b", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkB(OLD_BRIEF, "c".repeat(64))],
     ["a question round", rd("question", "implementer", { brief: OLD_BRIEF, from: "c".repeat(64) }), rd("question", "implementer", { brief: OLD_BRIEF })],
+    ["a plan round", { ...planA(), from: "c".repeat(64) }, planA()],
     ["a basis round", rd("basis", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), basisA(H(1))],
     ["a diff round", rd("diff", "reviewer-a", { commit: H(2), since: H(1), from: "c".repeat(64) }), diffA(H(2), H(1))],
     ["a full round of the first reviewer", rd("full", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), fullA(H(1))],

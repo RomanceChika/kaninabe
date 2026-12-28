@@ -1022,7 +1022,8 @@ describe("a module or contract PR carries the brief of its own unit and a new kn
     it("takes the YAML brief and the plan of its own unit, added or edited", () => {
       for (const path of [`plan/briefs/${UNIT}.yaml`, `plan/plans/${UNIT}.yaml`]) {
         expect([judge(kind, [[path, "A"]]), judge(kind, [[path, "M"]])]).toEqual([[], []]);
-        expect([judge(kind, [[path, "D"]]), judge(kind, [[path, "A"]], { unit: "ST-901" })]).toEqual([[`${rule} ${path}`], [`${rule} ${path}`]]);
+        expect(judge(kind, [[path, "D"]])).toEqual([`${rule} ${path}`]);
+        for (const status of ["A", "M"] as const) expect(judge(kind, [[path, status]], { unit: "ST-901" })).toEqual([`${rule} ${path}`]);
       }
     });
     it("takes a new known gap without a unit: only the brief needs the unit", () => {

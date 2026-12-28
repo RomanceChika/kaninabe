@@ -139,6 +139,30 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "80b994eae03cb362a5fc269696a30bd5f3db5a0a"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 2
+      },
+      "commit": "b5d03f36f2b7cc2c467c294752a11649fae1a1bb"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "783891318d5c1103f6f322212c74528e82868d95"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "5d346e227e4069b6b7f97a491e6c6e6e89e2b9e0"
     }
   ]
 }

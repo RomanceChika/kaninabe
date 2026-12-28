@@ -7,8 +7,8 @@ import type { Field, FormName, Key } from "./schema.ts";
 /** A value that fits its field. The numbers stay the digits they were written as. */
 export type Value = string | readonly Value[] | { readonly [key: string]: Value };
 
-/** The id of a unit: one or two characters, then one or two parts that are a number with its letters, one capital letter, or two or three small ones. No word fits. */
-const ID = /^[A-Z][A-Z0-9]?(?:-(?:[A-Z]?[0-9]{1,4}(?:[a-z][0-9]?[a-z]?)?|[A-Z]|[a-z]{2,3})){1,2}$/;
+/** The id of a unit: up to three characters, then a number with its letters, one capital letter, or two or three small ones; after a number, one more such part or one word. */
+const ID = /^[A-Z][A-Z0-9]{0,2}-(?:[A-Z]|[a-z]{2,3}|[A-Z]?[0-9]{1,4}(?:[a-z][0-9]?[a-z]?)?(?:-(?:[A-Z]?[0-9]{1,4}|[A-Z]|[a-z]{2,8}))?)$/;
 const ISSUE = /^[1-9][0-9]{0,5}$/;
 /** One part of a path: `**`, or a name with at most one `*`. A part is matched alone, so no path takes long to read. */
 const PART = /^(?:\*\*|[A-Za-z0-9._][A-Za-z0-9._-]*(?:\*[A-Za-z0-9._-]*)?|\*[A-Za-z0-9._-]*)$/;
@@ -25,7 +25,7 @@ const pathError = (text: string): string | undefined => {
   return fits ? undefined : "not a path";
 };
 
-const scalarError = (field: Field, text: string): string | undefined => {
+const scalarError = (field: Exclude<Field, { is: "map" | "list" }>, text: string): string | undefined => {
   switch (field.is) {
     case "version":
       return text === "1" ? undefined : "not the version 1";
@@ -39,8 +39,6 @@ const scalarError = (field: Field, text: string): string | undefined => {
       return textError(text, field.max);
     case "word":
       return field.of.includes(text) ? undefined : "not in the list of the values";
-    default:
-      return "not a value of one line";
   }
 };
 
@@ -82,13 +80,13 @@ const plain = (tree: Tree): Value => {
 
 /** The one written form of a value that fits its field, without its first indent. */
 const render = (field: Field, value: Value, indent: string): string => {
-  if (typeof value === "string") return ` ${value}\n`;
-  if (field.is === "list" && Array.isArray(value)) {
-    if (value.length === 0) return " []\n";
-    return `\n${value.map((item: Value) => `${indent}- ${field.of.is === "map" ? render(field.of, item, `${indent}  `).slice(1 + indent.length + 2) : render(field.of, item, "").slice(1)}`).join("")}`;
+  if (typeof value === "string" || (field.is !== "list" && field.is !== "map")) return ` ${String(value)}\n`;
+  if (field.is === "list") {
+    const items: readonly Value[] = Object.values(value);
+    if (items.length === 0) return " []\n";
+    return `\n${items.map((item) => `${indent}- ${field.of.is === "map" ? render(field.of, item, `${indent}  `).slice(1 + indent.length + 2) : render(field.of, item, "").slice(1)}`).join("")}`;
   }
-  const keys = field.is === "map" ? field.keys : [];
-  return `\n${keys.flatMap((key) => {
+  return `\n${field.keys.flatMap((key) => {
     const own: Value | undefined = Object.entries(value).find(([name]) => name === key.name)?.[1];
     return own === undefined ? [] : [`${indent}${key.name}:${render(key.field, own, `${indent}  `)}`];
   }).join("")}`;

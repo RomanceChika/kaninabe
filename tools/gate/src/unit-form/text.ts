@@ -1,6 +1,6 @@
 /** What a free text may not hold, looked for after the characters that only look different are made the same (NFKC). */
 const REFUSED: readonly (readonly [form: RegExp, name: string])[] = [
-  [/[\p{C}\p{Zl}\p{Zp}\p{M}\p{Cf}]/u, "a character that cannot be seen"],
+  [/[\p{C}\p{Zl}\p{Zp}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u, "a character that cannot be seen"],
   [/[`{}<>=;\\|]|::|\(\)|[\u2190-\u21ff\u2200-\u22ff\u2500-\u25ff]/u, "code or a table character"],
   [/['"\u2018-\u201f]/u, "a quotation mark"],
   [/\p{Nd}{3}/u, "a number of three digits or more"],

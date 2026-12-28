@@ -115,8 +115,7 @@ const stepInto = ({ field, asks }: Place, step: string): Place | undefined => {
 /** Whether `at` names a place of a brief or a plan that a reader is asked about: a finding can point nowhere else. */
 export const isKeyPath = (form: "brief" | "plan", at: string): boolean => {
   if (!/^[a-z_]+(?:\[[0-9]+\]|\.[a-z_]+)*$/.test(at)) return false;
-  const steps = at.match(/\[[0-9]+\]|[a-z_]+/g) ?? [];
   let place: Place | undefined = { field: { is: "map", keys: FORMS[form] } };
-  for (const step of steps) place = place === undefined ? undefined : stepInto(place, step);
+  for (const [step] of at.matchAll(/\[[0-9]+\]|[a-z_]+/g)) place = place === undefined ? undefined : stepInto(place, step);
   return place?.asks !== undefined;
 };

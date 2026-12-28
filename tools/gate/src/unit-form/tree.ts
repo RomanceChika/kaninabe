@@ -4,10 +4,8 @@ export type Tree = string | readonly Tree[] | ReadonlyMap<string, Tree>;
 const KEY = /^([a-z_]+):(?: (.+))?$/;
 const REFUSED_START = /^[\s"'|>&*!%@`{[\]}#]/;
 
-class NotOfTheForm extends Error {}
-
 const refuse = (line: number, why: string): never => {
-  throw new NotOfTheForm(`line ${line + 1}: ${why}`);
+  throw new Error(`line ${line + 1}: ${why}`);
 };
 
 const valueOf = (text: string, line: number): Tree => {
@@ -78,7 +76,6 @@ export const readTree = (text: string): { readonly tree: Tree } | { readonly ref
     const tree = readBlock(lines, 0);
     return lines.done ? { tree } : { refused: `line ${lines.at + 1}: not at the place of a key` };
   } catch (error) {
-    if (error instanceof NotOfTheForm) return { refused: error.message };
-    throw error;
+    return { refused: String(error).replace(/^Error: /, "") };
   }
 };

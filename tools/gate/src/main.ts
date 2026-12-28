@@ -48,7 +48,7 @@ const handlersOf = <T>(io: Io, sys: Sys | undefined, local: Local | undefined, h
     "brief-scope": found("brief-scope"),
     "brief-form": found("brief-form"),
     "unit-form": found("unit-form"),
-    unit: ([unit]) => unitPapers(String(unit), io),
+    unit: ([unit]) => guarded(io, () => unitPapers(String(unit), io)),
     keys: () => (keyTable().forEach((line) => io.out(line)), 0),
     carry: found("carry"),
     "brief-run": (args) => local && briefRunner ? briefRunner(args, local, io) : usage(io),

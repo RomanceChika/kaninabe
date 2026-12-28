@@ -1,5 +1,6 @@
+import { z } from "zod";
 import { readForm } from "./read.ts";
-import type { Value } from "./read.ts";
+import type { FormName } from "./schema.ts";
 
 export interface Brief {
   readonly id: string;
@@ -18,41 +19,32 @@ export interface Plan {
 
 type Typed<T> = { readonly value: T } | { readonly errors: readonly string[] };
 
-// The form has been judged when these read it, so a key that is not there reads as empty.
-const at = (value: Value | undefined, name: string): Value | undefined => (typeof value === "object" && !Array.isArray(value) ? Object.entries(value).find(([key]) => key === name)?.[1] : undefined);
-const text = (value: Value | undefined): string => (typeof value === "string" ? value : "");
-const items = (value: Value | undefined): readonly Value[] => (Array.isArray(value) ? value : []);
+// The form has been judged when these read it: they only give its values their types.
+const text = z.string();
+const brief = z.object({ id: text, parent: text, kind: text, scope: z.object({ touches: z.array(text) }) });
+const plan = z.object({
+  brief: text,
+  design_changes: z.array(z.object({ at: text })),
+  content_at: z.array(text),
+  done_when: z.array(z.object({ check: text, target: text.exactOptional() })),
+  questions: z.array(text),
+});
+const pbis = z.object({ pbis: z.array(z.object({ issue: text, title: text })) });
 
-export const readBrief = (source: string): Typed<Brief> => {
-  const read = readForm("brief", source);
-  if ("errors" in read) return read;
-  const { value } = read;
-  return { value: { id: text(at(value, "id")), parent: text(at(value, "parent")), kind: text(at(value, "kind")), touches: items(at(at(value, "scope"), "touches")).map(text) } };
+const typed = <S, T>(form: FormName, source: string, shape: z.ZodType<S>, made: (value: S) => T): Typed<T> => {
+  const read = readForm(form, source);
+  return "errors" in read ? read : { value: made(shape.parse(read.value)) };
 };
 
-export const readPlan = (source: string): Typed<Plan> => {
-  const read = readForm("plan", source);
-  if ("errors" in read) return read;
-  const { value } = read;
-  return {
-    value: {
-      brief: text(at(value, "brief")),
-      designAt: items(at(value, "design_changes")).map((row) => text(at(row, "at"))),
-      contentAt: items(at(value, "content_at")).map(text),
-      doneWhen: items(at(value, "done_when")).map((row) => {
-        const target = at(row, "target");
-        return { check: text(at(row, "check")), ...(target === undefined ? {} : { target: text(target) }) };
-      }),
-      questions: items(at(value, "questions")).length,
-    },
-  };
-};
+export const readBrief = (source: string): Typed<Brief> => typed("brief", source, brief, ({ id, parent, kind, scope }) => ({ id, parent, kind, touches: scope.touches }));
+
+export const readPlan = (source: string): Typed<Plan> =>
+  typed("plan", source, plan, (value) => ({ brief: value.brief, designAt: value.design_changes.map(({ at }) => at), contentAt: value.content_at, doneWhen: value.done_when, questions: value.questions.length }));
 
 /** The parents that a list has: the number of each with its title. */
 export const readParents = (source: string): Typed<ReadonlyMap<string, string>> => {
-  const read = readForm("pbis", source);
+  const read = typed("pbis", source, pbis, (value) => value.pbis);
   if ("errors" in read) return read;
-  const rows = items(at(read.value, "pbis")).map((row) => [text(at(row, "issue")), text(at(row, "title"))] as const);
-  const value = new Map(rows);
-  return value.size === rows.length ? { value } : { errors: ["pbis: the same issue twice"] };
+  const value = new Map(read.value.map(({ issue, title }) => [issue, title]));
+  return value.size === read.value.length ? { value } : { errors: ["pbis: the same issue twice"] };
 };

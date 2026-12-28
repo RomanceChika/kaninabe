@@ -1,0 +1,75 @@
+{
+  "record": 1,
+  "id": "ST-240",
+  "unit": "ST-240",
+  "kind": "stopper",
+  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "dd2ad6d3971d25bbc2abc9ed819b22e692fca47b911bf68a3dec33720d37ba6d"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "dd2ad6d3971d25bbc2abc9ed819b22e692fca47b911bf68a3dec33720d37ba6d",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8167164631"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "dd2ad6d3971d25bbc2abc9ed819b22e692fca47b911bf68a3dec33720d37ba6d",
+      "plan": "a2a7c76de4552836c06b02c8aa27d0b059b8e30ac90d581ae055fcb0fa147dfd"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-b",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "at": [
+        "done_when[0].check"
+      ],
+      "brief": "dd2ad6d3971d25bbc2abc9ed819b22e692fca47b911bf68a3dec33720d37ba6d",
+      "plan": "a2a7c76de4552836c06b02c8aa27d0b059b8e30ac90d581ae055fcb0fa147dfd",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8167165933"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "dd2ad6d3971d25bbc2abc9ed819b22e692fca47b911bf68a3dec33720d37ba6d",
+      "plan": "a2a7c76de4552836c06b02c8aa27d0b059b8e30ac90d581ae055fcb0fa147dfd",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8167853864"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 3
+      },
+      "commit": "87a87e65b52f9cf9bf6e7057a3a7c8d185ef93ed"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "5b74bcb5b7f203919bbdc77309f7561dd580f056"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "22ac2caef6dce6c426e7040a68472f9cf7062989"
+    }
+  ]
+}

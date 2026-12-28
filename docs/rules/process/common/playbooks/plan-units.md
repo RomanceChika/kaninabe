@@ -45,7 +45,7 @@ steps:
       - artifact: "path:{strategist の作業の記録。読んだ決まりと、入力ごとの読まれる側と、それで決めた切り方}"
   - id: hand-over
     by: "strategist"
-    do: "受け入れられた brief と報告を、list の cast が planner に名指す actor に渡し、plan を頼む。"
+    do: "台帳の行「作業を計画する」に従って brief を書き、受け入れられた brief と報告を、list の cast が planner に名指す actor に渡し、plan を頼む。"
     done_when:
       - artifact: "report:{list の行、設計を決めた ADR か owner の説明、rows で引いた situation、existing で探した command、cut で決めた PR の切り方と順、段ごとの記録の場所}@reply"
     note: "報告は strategist の返信に置く。planner は、作業を頼まれるときに、この報告を受け取る。"

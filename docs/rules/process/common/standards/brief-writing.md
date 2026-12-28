@@ -48,6 +48,7 @@ decisions: [ADR-0022, ADR-0026]
 
 - 指摘は、表の「review の問い」を持つ key の値が誤っている時だけ出せる。記録の `at` に、指摘ごとに、読んだ版で中身の在る key の path(`scope.touches[2]` など)を書く。親の key とその中の key は、同時に書けない。
 - 読んだ版は、直す前に commit に入れる。reviewer-b の round には、答えの comment の link を書く。comment は親の PBI の Issue かその PR に置き、1 つの round にだけ使う。
+- 答えには、読んだ file の SHA-256 と、「見ていない部分は無い」か、見ていない部分とその理由を書く。
 - 「説明が足りない」「根拠が無い」「例が要る」は、指摘にも気づきにもしない。
 - 読むのは、この文書と、brief と、`not_ours` の unit の brief と、親の Issue だけである(plan の round では、plan と plan-writing.md と、この文書の「足りている時」と「review で言えること」も)。
 

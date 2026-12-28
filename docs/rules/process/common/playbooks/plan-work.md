@@ -25,8 +25,10 @@ steps:
       - "形に収まらない(brief に足さず、standard か設計書を直す unit を先に切る)"
   - id: review
     by: "strategist"
-    do: "brief を書いた者とは別の session の reviewer-a と reviewer-b に、`brief` の round を 1 回ずつ頼む。渡すのは brief の path と SHA-256 だけである。file を読めない役には、全文を親の Issue の comment に載せる。投稿する文は、先に `SCAN_WORDS_FILE=<語の一覧の file> sh scripts/scan-pr-text.sh <file>` に通す。直したら、指摘の key だけを読み直してもらう。両方が clear になったら、brief の path を planner に渡す。"
+    do: "brief を書いた者とは別の session の reviewer-a と reviewer-b に、`brief` の round を 1 回ずつ頼む。渡すのは brief の path と SHA-256 だけである。file を読めない役には、全文を親の Issue の comment に載せる。投稿する文は、先に次の走査に通す。直したら、指摘の key だけを読み直してもらう。両方が clear になったら、brief の path を planner に渡す。"
     done_when:
+      - command: "grep -qvE '^(#|@|$)' <語の一覧の file> && SCAN_WORDS_FILE=<語の一覧の file> sh scripts/scan-pr-text.sh <投稿する文の file>"
+        expect: "exit 0 で、最後の行が scan-pr-text: clean である(投稿する時だけ。投稿の前に回す。語の一覧が無い・空のときは止まる)"
       - artifact: "by-request:reviewer-a:{brief の round の clear な答え}"
       - artifact: "by-request:reviewer-b:{brief の round の clear な答え}"
     stop_if:

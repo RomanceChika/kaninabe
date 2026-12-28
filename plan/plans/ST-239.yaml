@@ -1,0 +1,42 @@
+plan: 1
+brief: ST-239
+design_changes:
+  - at: docs/rules/process/common/standards/brief-writing.md
+    decides: brief に書けるものと review で言えること
+  - at: docs/rules/process/common/development-flow.md
+    decides: brief と plan の受け入れの条件
+content_at:
+  - AGENTS.md
+  - docs/known-gaps.md
+  - docs/known-gaps/work-flow-checks-not-built.md
+  - docs/known-gaps/work-flow-not-in-ai-tool-config.md
+  - docs/rules/architecture/system/common/ARCH-0002-sources-of-the-framework.md
+  - docs/rules/architecture/system/common/ARCH-0003-kaninabe-repository-structure.md
+  - docs/rules/decisions/common/ADR-0023-slots-and-bindings.md
+  - docs/rules/meta/standards/frontmatter_policy.md
+  - docs/rules/process/common/development-flow.md
+  - docs/rules/process/common/feedback-ledger.md
+  - docs/rules/process/common/finding-ledger.md
+  - docs/rules/process/common/playbook-ledger.md
+  - docs/rules/process/common/playbooks/plan-units.md
+  - docs/rules/process/common/playbooks/plan-work.md
+  - docs/rules/process/common/playbooks/review.md
+  - docs/rules/process/common/playbooks/work-flow.md
+  - docs/rules/process/common/slot-ledger.md
+  - docs/rules/process/common/standards/README.md
+  - docs/rules/process/common/standards/brief-writing.md
+  - docs/rules/process/common/standards/feedback-loop.md
+  - docs/rules/process/common/standards/plan-writing.md
+  - docs/rules/process/common/standards/push-and-merge.md
+  - docs/rules/process/common/standards/review-viewpoints.md
+  - docs/rules/process/common/standards/team-organisation.md
+  - docs/rules/process/common/standards/work-item-forms.md
+  - tests/rule-hierarchy/brief-keys.test.mjs
+  - tests/rule-hierarchy/brief-light.test.mjs
+  - tests/rule-hierarchy/review-viewpoints.test.mjs
+done_when:
+  - check: test:bin
+  - check: v3:test
+  - check: v3:arch
+  - check: verify
+questions: []

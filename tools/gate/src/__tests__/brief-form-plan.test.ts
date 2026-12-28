@@ -152,18 +152,3 @@ describe("what the gate does not look at in a plan (ST-158, docs/known-gaps/work
     expect(existsSync(path.join(t.root, "ran"))).toBe(false);
   });
 });
-
-describe("the skeleton of the plan in work-item-forms.md (ST-158)", () => {
-  const standard = readFileSync(new URL("../../../../docs/rules/process/common/standards/work-item-forms.md", import.meta.url), "utf8");
-  const skeleton = [...standard.matchAll(/^```text\n([^]*?)^```$/gm)].map((m) => m[1] ?? "").find((s) => s.includes("\n## plan\n")) ?? "";
-  const filled = skeleton
-    .replace("<SBI>", "ST-99").replace("<変更がすることを 1 行で>", "a change").replace("<数>", "1")
-    .replace("<cast の名前か、役ごとの名指し>", "default").replace("<YYYY-MM-DDThh:mmZ>", "2026-12-24T00:00Z")
-    .replace("<kind>", "stopper").replace("<none か、先に merge が要る SBI の id>", "none");
-
-  it("is a plan that the check accepts, with the line Needs in its head only", () => {
-    expect(filled.split("\n").filter((l) => l.startsWith("## "))).toEqual(["## plan", "## 具体例", "## テストの場合", "## 完了条件"]);
-    expect(form(filled)).toEqual([]);
-    expect(skeleton.match(/Needs:/g)).toHaveLength(1);
-  });
-});

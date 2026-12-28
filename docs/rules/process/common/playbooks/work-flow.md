@@ -3,12 +3,14 @@ doc_type: process
 scope: common
 norms: [PRIN-0012, PRIN-0013, PRIN-0011]
 decisions: [ADR-0022]
-purpose: "PBI の brief から、SBI の plan、PR、merge、PBI の終わりの確認まで、1 本の流れで進め、各段に残る記録を決める。"
+purpose: "PBI の brief から、SBI の brief と plan、PR、merge、PBI の終わりの確認まで、1 本の流れで進め、各段に残る記録を決める。"
 applies_when:
   - "PBI を切って SBI を進める"
 read_first:
   - "PRIN-0012"
   - "docs/rules/process/common/standards/work-item-forms.md"
+  - "docs/rules/process/common/standards/brief-writing.md の「足りている時」と「review で言えること」"
+  - "docs/rules/process/common/standards/plan-writing.md"
   - "docs/rules/process/common/standards/team-organisation.md"
   - "docs/rules/process/common/standards/test-structure.md"
   - "docs/rules/process/common/playbook-ledger.md"
@@ -31,31 +33,34 @@ steps:
       - "依頼に無理がある、または切り方がおかしいと分かった(担当は自分で切り直さず strategist に戻す)"
   - id: plan
     by: "planner"
-    do: "SBI の着手の直前に、実物を調べて `docs/handoffs/<SBI>.md` を work-item-forms.md の「SBI の plan」の形(先頭の行と見出し)で書く。タグ・具体例・テストの場合の 13 項目・`赤:`・公開の書き方は、work-item-forms.md の形に従う。質問は、調べれば出る・一般論・実装者の裁量なら担当が決めて裁量の 1 行を書き、他の module や順番に響く・interface を変える・brief の範囲を超えるなら strategist、目的・製品の振る舞い・公開・本番・費用・secret なら strategist を通して owner に聞く(planner は owner に直接聞かない)。迷ったら後から安く変えられるかで見る。"
+    do: "受け入れられた brief を読み、実物を調べ、plan/plans/<SBI>.yaml を plan-writing.md の表の key だけで書く。brief は台帳の行「作業を計画する」で strategist が書く。決められないことは questions に書いて strategist に聞き(目的・製品の振る舞い・公開・本番・費用・secret は、strategist を通して owner に聞く)、答えが出たら消す。goal と scope を変えずに決められることは、自分で決める。"
     done_when:
-      - artifact: "report:{plan の file の path と sha256、台帳の行「作業を計画する」の brief の round での、2 つの役の clear な答えの場所}@reply"
-      - command: "for h in '## plan' '## テストの場合' '## 完了条件'; do grep -cx -- \"$h\" docs/handoffs/<SBI>.md; done"
-        expect: "1 1 1 と出る(見出しごとに 1 回ずつ。軽い SBI は `## テストの場合` が 0 でよい。gate の brief-form は `## plan` と `## 完了条件` の欠けと見出しの順を見るが、`## テストの場合` の欠けは見ないので、ここで数える)"
-      - command: "grep -c '^\\[未確認\\]\\|^\\[質問\\]' docs/handoffs/<SBI>.md"
-        expect: "0 が出る(行頭のタグだけを数える。答えの済んだ質問は、[決定] の行に角括弧なしで写す。手元の確認で、検査が入るまでのもの)"
-  - id: plan-review
-    by: "reviewer-a"
-    do: "plan を書いた担当とは別の session が、plan と親の brief を読む。分割で受け持つと決めた所に漏れが無いかと、後続の SBI が入らなくても既存の振る舞いが壊れないかを見る。旧 code に同じ目的のものがあるのに見ずに作っていないか(行 `出典:` と最初の [事実])を見る。事実の中身と `赤:` を抜き取って確かめる。軽い SBI(work-item-forms.md の「軽い SBI」)は、この段を省く。plan を書いた担当とは別の session の reviewer-a だけに頼む(reviewer-b は、commit した brief の版を、台帳の行「作業を計画する」の brief の round で読む)。直すのは planner で、reviewer は直さない。"
-    done_when:
-      - artifact: "by-request:reviewer-a:{plan review の clear な答え。軽い SBI は不要}"
+      - command: "node tools/gate/src/cli.ts unit <SBI>"
+        expect: "最後の行が gate unit: green である"
+      - command: "grep -cx 'questions: \\[\\]' plan/plans/<SBI>.yaml"
+        expect: "1 が出る"
     stop_if:
-      - "plan を書いた担当が、自分の plan を review しようとしている"
+      - "goal か scope を変えないと進めない、または stops に当たった(strategist に戻す)"
+  - id: plan-review
+    by: "planner"
+    do: "plan を書いた者とは別の session の reviewer-a と reviewer-b に、`plan` の round を 1 回ずつ頼む。渡すのは brief と plan の path と SHA-256 だけである。file を読めない役には、全文を親の Issue の comment に載せる。投稿する文は、先に `SCAN_WORDS_FILE=<語の一覧の file> sh scripts/scan-pr-text.sh <file>` に通す。直したら、指摘の key だけを読み直してもらう。"
+    done_when:
+      - artifact: "by-request:reviewer-a:{plan の round の clear な答え}"
+      - artifact: "by-request:reviewer-b:{plan の round の clear な答え}"
+    stop_if:
+      - "plan を書いた者が、自分の plan を review しようとしている"
+      - "直した後も同じ key に指摘が残る(足さずに strategist に戻す)"
   - id: implement
     by: "implementer"
-    do: "test を先に積み(basis)、reviewer-a の `basis` の round を記録だけの commit で足してから、実装を積む(development-flow.md の「進める順。」と「順番(関門が見るもの)。」。実装の commit を持たない PR(文書だけの変更)は basis の round を取らず、同じ節の「実装の commit を持たない PR の重さ。」に従う)。PR 本文の下書きを plan の完了条件と決定から作る。手元の gate を回す(CI は PR を作ってから回す。reviewer-a の `full` の round が clear になるまで push しない)。同じ赤が 2 回続いたら planner に戻す。実装で plan の前提が違うと分かったのが 2 回目なら、strategist に戻す。"
+    do: "test を先に積み(basis)、reviewer-a の `basis` の round を記録だけの commit で足してから、実装を積む(development-flow.md の「進める順。」と「順番(関門が見るもの)。」。実装の commit を持たない PR(文書だけの変更)は basis の round を取らず、同じ節の「実装の commit を持たない PR の重さ。」に従う)。PR 本文の下書きを、`gate done-when <SBI>` の出力と、自分で決めたことから作る。手元の gate を回す(CI は PR を作ってから回す。reviewer-a の `full` の round が clear になるまで push しない)。同じ赤が 2 回続いたら planner に戻す。実装で plan の前提が違うと分かったのが 2 回目なら、strategist に戻す。"
     done_when:
       - command: "node tools/gate/src/cli.ts local-pass run <base の branch の今の commit>"
         expect: "全部の step が通る"
   - id: post-planning
     by: "reviewer-a"
-    do: "reviewer-a の `full` の round として、PR を作る前に、implementer とは別の session が読む: plan の全部の完了条件に、対応する差分か検査の結果がある / plan に無い変更が無い / PR 本文の下書きが差分と一致し、決定と裁量を写している / base が動いたなら事実を取り直した。差し戻しは planner が受ける。"
+    do: "reviewer-a の `full` の round として、PR を作る前に、implementer とは別の session が読む: `gate done-when <SBI>` が緑である / 差分が brief の goal を満たす / PR 本文の下書きが差分と一致する。差し戻しは planner が受ける。"
     done_when:
-      - artifact: "report:{完了条件ごとの、対応する差分か検査の結果。plan に無い変更の有無。軽い SBI は完了条件ごとの照らし合わせを省き、reviewer-a の `full` の round の答えだけ}@reply"
+      - artifact: "report:{`gate done-when <SBI>` の出力と、reviewer-a の `full` の round の答え}@reply"
   - id: pr
     by: "implementer"
     do: "work-item-forms.md の PR 本文の形に、development-flow.md の「書かれた手順に従う」の `## Procedure` を足して、PR を作る(触った file の一覧は差分から作る。AI が書くのは意図だけ)。CI を回し、review は台帳の行「review を頼み、指摘を裁く」「framework の PR を、記録の file を読む関門で review する」に従って頼み、merge は行「PR を merge まで運ぶ」に従う。往復の数え方と止まり方は development-flow.md の「収束しないとき。」が持つ。この手順書が足す狭める条件は 1 つだけ: reviewer-a の `full` の round で残った重大と普通の件数が、前の round より減らない round が 1 回あれば、3 往復を待たずに止めて strategist に戻す。PR review の後で直したら、ポスト planning をやり直す。PR の前後は、公開 repository の安全の手順・merge の条件・reviewer の人数と独立が、push-and-merge.md と development-flow.md の規則で先に効く。この手順書は置き換えない。"
@@ -74,11 +79,10 @@ steps:
         expect: "exit 0 で、最後の行が scan-pr-text: clean である(Issue に投稿する前に実行してある)"
 stop_conditions:
   - "手順が覆わない、または段が書かれたとおりに行えない(no-procedure.md に従う)。"
-  - "plan の質問を、strategist か owner が答える前に、担当が決めようとしている。"
-  - "軽い SBI(work-item-forms.md の「軽い SBI」)の条件のどれかが外れた、または PR review で重大が出た(普通の SBI に戻す)。"
+  - "plan の `questions` に答えが無いまま、実装に進もうとしている。"
 record_in_pr:
   - "## Procedure に、この playbook の名前(work-flow)と、段ごとの結果、plan review と PR review の round の数を書く。"
-note: "この手順の前提(framework の出発点。規範ではなく、手順の向きを示す): (1) 出発点は、検証できる仕様である。正しいか分からない文章の上には、何も積まない。だから仕様は、矛盾や抜けを機械で確かめられる形(YAML)で持つ。YAML は AI が人の指示で書く。(2) code も SQL も test も、検証を通った仕様から導出する。(3) 同じ仕様を、人が読める形でも出す。人はそれで意図を確かめる。形は後から変えてよい。 検査がまだ無い決まりは、work-item-forms.md の「検証方法」と、known gap(docs/known-gaps/)が持つ。この手順書の決まりは、この note ではなく上の各 key が持つ。"
+note: "この手順の前提(framework の出発点。規範ではなく、手順の向きを示す): (1) 出発点は、検証できる仕様である。正しいか分からない文章の上には、何も積まない。だから仕様は、矛盾や抜けを機械で確かめられる形(YAML)で持つ。YAML は AI が人の指示で書く。(2) code も SQL も test も、検証を通った仕様から導出する。(3) 同じ仕様を、人が読める形でも出す。人はそれで意図を確かめる。形は後から変えてよい。 この手順書の決まりは、この note ではなく上の各 key が持つ。"
 ---
 
 # PBI から SBI の PR まで進める

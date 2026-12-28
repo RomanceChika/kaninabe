@@ -145,36 +145,6 @@ describe("the new form is read (ST-108)", () => {
   });
 });
 
-describe("the skeletons of brief-writing.md are accepted (ST-108)", () => {
-  const standard = readFileSync(new URL("../../../../docs/rules/process/common/standards/brief-writing.md", import.meta.url), "utf8");
-  const blocks = [...standard.matchAll(/^```text\n([^]*?)^```$/gm)].map((m) => m[1] ?? "");
-  const headingsOf = (block: string) => block.split("\n").filter((l) => l.startsWith("## "));
-  const build = (block: string) => headingsOf(block).map((h) => {
-    const title = h.replace(/^## [0-9]+\. /, "");
-    return section(old, title);
-  }).join("");
-  const head = old.slice(0, old.indexOf("## 1."));
-
-  // The third skeleton is the one of the light form; brief-form-light.test.ts reads it (ST-122).
-  it("has the skeleton of the new form first and the skeleton of the old form second", () => {
-    expect(blocks).toHaveLength(3);
-    expect(headingsOf(blocks[0] ?? "").map((h) => h.replace(/^## [0-9]+\. /, ""))).toEqual(required);
-    expect(headingsOf(blocks[1] ?? "")).toHaveLength(12);
-  });
-
-  it.each([0, 1])("accepts a brief built from skeleton %i", (n) => {
-    const block = blocks[n] ?? "";
-    expect(block.startsWith("# Brief <unit>:")).toBe(true);
-    expect(rules(head + build(block))).toEqual([]);
-  });
-
-  it("does not ask the new form for Commits or Review points", () => {
-    const first = blocks[0] ?? "";
-    expect(first).not.toContain("Commits");
-    expect(first).not.toContain("Review points");
-  });
-});
-
 // ST-122: the title is `# Brief <unit>: <text>` with a text that is not empty, in every form (brief-writing.md, "brief の形は"), so a
 // line separator may start the text. The same inputs run on every form that is read.
 describe.each([

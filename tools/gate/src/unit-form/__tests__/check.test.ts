@@ -8,7 +8,7 @@ import { BRIEF, PLAN } from "./support.ts";
 const B = "plan/briefs/C-16c.yaml";
 const P = "plan/plans/C-16c.yaml";
 const SOURCE = "compiler/emit/src/view/a.ts";
-const base = { pbis: "pbis:\n  - issue: 398\n    title: 骨格\n", book: "# Book\n\n## 7. View\n\n### 7.2 Columns\n" };
+const base = { pbis: "pbis:\n  - issue: 398\n    title: 骨格\n", book: "# Book\n\n## 7. View\n\n### 7.2 Columns\n", units: '{"id": "C-16d"}' };
 type Papers = NonNullable<ScopeInput["papers"]>;
 interface Case { readonly brief?: string; readonly plan?: string; readonly paths?: readonly string[]; readonly papers?: Partial<Papers>; readonly over?: Partial<ScopeInput> }
 
@@ -23,7 +23,7 @@ const changed = (path: string, status: "A" | "M" | "D" = "A"): Case => ({ papers
 
 describe("gate unit-form", () => {
   it("says nothing of a brief and a plan that name what is there", () => {
-    expect(found({})).toEqual([]);
+    for (const misplaced of [[], ["C-16d"]]) expect(found({ papers: { misplaced } })).toEqual([]);
     expect(found({ brief: BRIEF.replace("#7", "#7.2"), papers: { changes: [{ path: "arch/v3/interfaces.md", status: "M" }], changedSections: ["7.2"] } })).toEqual([]);
   });
 
@@ -31,6 +31,7 @@ describe("gate unit-form", () => {
     ["another id than the name of the file", { brief: BRIEF.replace("id: C-16c", "id: C-16b") }, `unit-ref ${B} id: `],
     ["a parent that the base does not list", { brief: BRIEF.replace("398", "399") }, `unit-ref ${B} parent: `],
     ["another kind than the record", { over: { kind: "stopper" } }, `unit-ref ${B} kind: `],
+    ["a unit that the base does not have", { brief: BRIEF.replace("C-16d", "C-16e"), papers: { misplaced: ["C-16e"] } }, `unit-ref ${B} scope.not_ours[0]: `],
     ["a scope that names nothing", { papers: { missing: ["compiler/emit/src/view/"] } }, `unit-ref ${B} scope.touches[0]: `],
     ["a check whose target is not there", { papers: { missing: ["compiler/emit/src/view/__tests__/view.test.ts"] } }, `unit-ref ${P} done_when[1].target: names a place`],
     ["content at a place that is not there", { papers: { missing: ["compiler/emit/src/view/__tests__/"] } }, `unit-ref ${P} content_at[0]: names a place`],
@@ -43,6 +44,7 @@ describe("gate unit-form", () => {
     ["content in the whole book", { plan: PLAN.replace("compiler/emit/src/view/__tests__/\n", "arch/v3/interfaces.md\n") }, `unit-ref ${P} content_at[0]: not a place`],
     ["content at a pattern", { plan: PLAN.replace("compiler/emit/src/view/__tests__/\n", "compiler/emit/src/view/*.md\n") }, `unit-ref ${P} content_at[0]: not a place`],
     ["content in a new document", { ...changed("compiler/emit/src/view/notes.md"), plan: PLAN.replace("compiler/emit/src/view/__tests__/\n", "compiler/emit/src/view/notes.md\n") }, `unit-ref ${P} content_at[0]: not a place`],
+    ["content in a new document named as a test", { ...changed("compiler/emit/src/view/a.test.md"), plan: PLAN.replace("compiler/emit/src/view/__tests__/\n", "compiler/emit/src/view/a.test.md\n") }, `unit-ref ${P} content_at[0]: not a place`],
     ["content outside the scope", { plan: PLAN.replace("  - compiler/emit/src/view/__tests__/\n", "  - compiler/emit/src/other/__tests__/\n") }, `unit-ref ${P} content_at[0]: outside`],
     ["a check without the path it takes", { plan: PLAN.replace("    target: compiler/emit/src/view/__tests__/view.test.ts\n", "") }, `unit-ref ${P} done_when[1].target: missing`],
     ["a path for a check that takes none", { plan: PLAN.replace("check: v3:test\n", "check: v3:test\n    target: compiler/emit/src/view/a.ts\n") }, `unit-ref ${P} done_when[0].target: the check takes none`],
@@ -60,16 +62,15 @@ describe("gate unit-form", () => {
   it.each([
     ["A", "docs/handoffs/C-16c.md"], ["M", "docs/Handoffs/C-16c.md"], ["A", "plan/briefs/C-16c.md"], ["A", "plan/notes/C-16c.yaml"], ["A", "compiler/emit/src/view/BRIEF.md"],
     ["A", "compiler/emit/src/view/__tests__/brief.txt"], ["A", "docs/known-gaps/brief.md"], ["M", "compiler/emit/src/view/SPEC.md"], ["A", "plan/briefs/C-16d.yaml"], ["D", "plan/plans/C-16d.yaml"],
-    ["A", "docs/rules/NOTE"], ["A", "tools/gate/x.org"], ["A", "docs/intake/x.yaml"], ["A", "compiler/emit/src/view/note.ts"], ["A", "compiler/emit/src/view/handoff-notes.yaml"],
+    ["A", "docs/rules/NOTE"], ["A", "tools/gate/x.org"], ["A", "docs/intake/x.yaml"], ["M", "plan/pbis.yaml"], ["A", "plan/forecasts/10.md", "not one of"], ["A", "plan/exit-records/10.json", "not one of"], ["A", "compiler/emit/src/view/note.ts"], ["A", "compiler/emit/src/view/handoff-notes.yaml"],
     ["A", "compiler/emit/src/view/__tests__/note.ts"], ["D", "plan/pbis.yaml"],
-  ] as const)("does not let the change %s %s in", (status, path) => {
-    expect(found(changed(path, status))).toEqual([expect.stringContaining(`unit-place ${path} `)]);
+  ] as const)("does not let the change %s %s in", (status, path, why?: string) => {
+    expect(found(changed(path, status))).toEqual([expect.stringContaining(`unit-place ${path} ${why ?? ""}`)]);
   });
 
   it("lets a question stand while only the papers of the unit change, and an earlier brief go", () => {
     expect(found({ plan: PLAN.replace("questions: []", "questions:\n  - at: goal[0]"), paths: [B, P] })).toEqual([]);
-    expect(found(changed("docs/handoffs/C-1.md", "D"))).toEqual([]);
-    for (const path of ["docs/.vitepress/config.ts", "docs/package.json", ".githooks/pre-commit", "tools/gate/security-paths.tsv"]) expect(found(changed(path, "M"))).toEqual([]);
+    for (const path of ["docs/.vitepress/config.ts", "docs/package.json", ".githooks/pre-commit", "tools/gate/security-paths.tsv", "docs/handoffs/C-1.md"]) expect(found(changed(path, path.endsWith("C-1.md") ? "D" : "M"))).toEqual([]);
   });
 
   it("admits a new document that the plan names, and a section that the change brings", () => {
@@ -112,6 +113,7 @@ describe("gate unit-form", () => {
     const list = (text: string): string[] => found({ papers: { files: [{ path: "plan/pbis.yaml", text }] } });
     expect(list(`${base.pbis}${rows(3)}`)).toEqual([]);
     expect(list(`${base.pbis}${rows(4)}`)).toEqual([expect.stringContaining("more than 3")]);
+    expect(list(`${base.pbis}${rows(1).replace("題", "題".repeat(41))}`)).toEqual([expect.stringContaining("41 characters, at most 40")]);
     expect(list(base.pbis.replace("骨格", "別の題"))).toEqual([expect.stringContaining("changed or gone")]);
   });
 

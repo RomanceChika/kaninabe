@@ -44,7 +44,7 @@ it("prints the tables of the keys, one line for each key of the two forms", () =
   const f = fake(baseFiles());
   expect(main(["keys"], f.io)).toBe(0);
   for (const key of ["goal", "scope.touches", "stops", "design_changes", "done_when"]) expect(f.out.join("\n")).toContain(`\`${key}`);
-  expect(f.out.join("\n").match(/[0-9]+〜[0-9]+ 個|[0-9]+ 字まで/g)).toEqual(["60 字まで", "1〜3 個", "1〜20 個", "0〜12 個", "40 字まで", "0〜5 個", "0〜8 個", "40 字まで", "0〜30 個", "1〜12 個", "0〜5 個"]);
+  expect(f.out.join("\n").match(/[0-9]+〜[0-9]+ 個|[0-9]+ 字まで/g)).toEqual(["240 字まで", "60 字まで", "1〜3 個", "1〜20 個", "0〜12 個", "40 字まで", "0〜5 個", "0〜8 個", "40 字まで", "0〜30 個", "1〜12 個", "0〜5 個"]);
 });
 
 it("names what is wrong, and a brief that is not there", () => {

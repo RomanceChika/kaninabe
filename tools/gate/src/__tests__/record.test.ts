@@ -243,8 +243,8 @@ describe("the place that a finding about a brief or a plan points at", () => {
     expect(ok(withRound({ ...planA(undefined, gap), at: ["design_changes[7].decides"] }))).toBe(true);
   });
 
-  /** A key that the form does not have, one of the other form, one beyond the most of a list, one that the machine judges, one under a text, the whole of a map, words after a key, no key, and one key twice. */
-  it.each([["facts"], ["done_when[0].check"], ["goal[3]"], ["parent"], ["goal[0].why"], ["scope"], ["goal[0] says too little"], [], ["goal[0]", "goal[0]"]].map((at) => [at]))("is not %j", (at) => {
+  /** A key that the form does not have, one of the other form, one beyond the most of a list, one that the machine judges, one under a text, the whole of a map, words after a key, no key, one key twice, and one in another. */
+  it.each([["facts"], ["done_when[0].check"], ["goal[3]"], ["parent"], ["goal[0].why"], ["scope"], ["goal[0] says too little"], [], ["goal[0]", "goal[0]"], ["goal[0]", "goal"], ["scope.not_ours", "scope.not_ours[1]"]].map((at) => [at]))("is not %j", (at) => {
     expect(ok(withRound({ ...briefA(OLD_BRIEF, gap), at }))).toBe(false);
   });
 

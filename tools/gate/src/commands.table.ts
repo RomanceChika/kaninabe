@@ -7,7 +7,7 @@ export const commands = [
   { name: "brief-scope", summary: "Checks the changed paths and change types of a pull request against item 4 (Scope) of its brief.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
   { name: "brief-form", summary: "Checks the form of the unit brief and compares its Kind and Cast with the pull request record.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
   { name: "unit-form", summary: "Checks that each brief and plan that a pull request changes, and those of its unit, are of the form of the schema and name what is there, and that no brief stands in another place.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
-  { name: "unit", summary: "Checks the form of the brief of a unit, and of its plan when there is one, in the work tree, and prints the SHA-256 of each.", args: [{ name: "unit", summary: "the id of the unit" }], when: ["hand"] },
+  { name: "unit", summary: "Checks the form of the brief of a unit, and of its plan when there is one, in the work tree, and prints the SHA-256 of each; while `questions` of the plan holds one, it prints `open` and exits 1.", args: [{ name: "unit", summary: "the id of the unit" }], when: ["hand"] },
   { name: "keys", summary: "Prints the tables of the keys of a brief and a plan, as brief-writing.md and plan-writing.md hold them.", args: [], when: ["hand"] },
   {
     name: "carry",

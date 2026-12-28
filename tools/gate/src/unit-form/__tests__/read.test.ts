@@ -96,6 +96,11 @@ it("reads a text of kana, kanji and letters, and a question about a key", () => 
   expect(errorsOf("plan", swapped(PLAN, "questions: []", "questions:\n  - at: scope.touches[1]\n  - at: done_when[0].check"))).toEqual([]);
 });
 
+it("takes so many characters of text in a brief and not one more", () => {
+  const brief = swapped(swapped(BRIEF, GOAL, ["あ", "い", "う"].map((one) => one.repeat(60)).join("\n  - ")), "隣の module の public API を変えないと進めない", `${"え".repeat(40)}\n  - ${"お".repeat(20)}`);
+  expect([brief, brief.replace("お", "おお")].map((text) => errorsOf("brief", text))).toEqual([[], ["(top): 241 characters of text, at most 240"]]);
+});
+
 it("tells whether a file holds something at a key", () => {
   for (const at of ["goal[0]", "scope.not_ours[0]", "stops[0]", "scope.touches"]) expect(holdsAt("brief", BRIEF, at)).toBe(true);
   for (const at of ["goal[2]", "scope.not_ours[11]", "stops[4]", "parent", "goal[0].x"]) expect(holdsAt("brief", BRIEF, at)).toBe(false);

@@ -60,7 +60,7 @@ When a tool starts:
 | `gate brief-scope <input.json>` | Checks the changed paths and change types of a pull request against item 4 (Scope) of its brief. | `input.json`: the scope input of the change | part |
 | `gate brief-form <input.json>` | Checks the form of the unit brief and compares its Kind and Cast with the pull request record. | `input.json`: the scope input of the change | part |
 | `gate unit-form <input.json>` | Checks that each brief and plan that a pull request changes, and those of its unit, are of the form of the schema and name what is there, and that no brief stands in another place. | `input.json`: the scope input of the change | part |
-| `gate unit <unit>` | Checks the form of the brief of a unit, and of its plan when there is one, in the work tree, and prints the SHA-256 of each. | `unit`: the id of the unit | hand |
+| `gate unit <unit>` | Checks the form of the brief of a unit, and of its plan when there is one, in the work tree, and prints the SHA-256 of each; while `questions` of the plan holds one, it prints `open` and exits 1. | `unit`: the id of the unit | hand |
 | `gate keys` | Prints the tables of the keys of a brief and a plan, as brief-writing.md and plan-writing.md hold them. |  | hand |
 | `gate carry <input.json>` | Judges that a carry PR adds only the destination files of one listed move, and that each is byte-equal (content and mode) to its source file at the base. | `input.json`: the scope input of the change | part |
 | `gate done-when <unit>` | Judges the brief and the plan of a unit in the work tree, runs the checks that `done_when` of the plan names, prints one line per check (green or red) and writes the output of each to a log. | `unit`: the id of the unit | hand |

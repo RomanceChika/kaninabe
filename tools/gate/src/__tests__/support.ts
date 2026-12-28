@@ -95,7 +95,7 @@ export const baseFiles = (): Record<string, string> => ({
   "tools/gate/fixtures/carry-moves.json": readRoot("tools/gate/fixtures/carry-moves.json"),
   "tools/gate/ai-tool-config.tsv": readRoot("tools/gate/ai-tool-config.tsv"),
   "basis-paths.tsv": readRoot("basis-paths.tsv"),
-  "plan/pbis.yaml": readRoot("plan/pbis.yaml"),
+  "plan/pbis.yaml": readRoot("plan/pbis.yaml"), "arch/v3/work-units.json": readRoot("arch/v3/work-units.json"),
 });
 
 // ---- the review record: builders of facts, records and rounds (brief S0-2b1). Plain data only; no module of the unit is imported. ----

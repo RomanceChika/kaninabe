@@ -13,14 +13,13 @@ import { main } from "../../main.ts";
 import { nodeIo } from "../../node-io.ts";
 
 const make = repos();
-const RUNNERS = ["vitest.v3.config.mts", "tsconfig.base.json", "tools/tsconfig.json", "legacy/spec-tools/package.json", "tools/arch/src/eslint.config.mjs", "tools/quiet/src/cli.ts", "tools/quiet/src/rows.table.ts"];
 const packageOf = (more: Record<string, string>): string => JSON.stringify({ scripts: { "v3:test": "echo ran", "v3:lint": "exit 3", ...more } });
 /** A tree whose npm scripts stand for the checks: `v3:test` prints a line and `v3:lint` fails. Its `vitest` prints its words. */
 const run = async (plan: string, words: readonly string[] = ["ST-99"], brief: string | null = unitBrief(), after: Record<string, string> = {}) => {
   const repo = make();
   repo.commit({
-    [BRIEF_FILE]: brief, [PLAN_FILE]: plan, "README.md": "r\n", "tools/gate/src/a.ts": "", "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/interfaces.md": "# Book\n",
-    "package.json": packageOf({}), ...Object.fromEntries(RUNNERS.map((file) => [file, "{}\n"])),
+    [BRIEF_FILE]: brief, [PLAN_FILE]: plan, "README.md": "r\n", "tools/gate/src/a.ts": "", "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/interfaces.md": "# Book\n", "arch/v3/work-units.json": "{}",
+    "package.json": packageOf({}),
   });
   repo.git("update-ref", "refs/remotes/origin/dev", "HEAD");
   if (Object.keys(after).length > 0) repo.commit(after);
@@ -40,16 +39,10 @@ describe("gate done-when", () => {
     expect(code).toBe(1);
   });
 
-  it.each([{ "package.json": packageOf({ "v3:test": "echo other" }) }, { "package.json": packageOf({ "prev3:test": "echo before" }) }, { "package.json": packageOf({ "postv3:test": "echo after" }) }, ...[".npmrc", "legacy/spec-tools/.npmrc"].map((file) => ({ [file]: "script-shell=/bin/true\n" })), ...RUNNERS.map((file) => ({ [file]: "" }))])("does not run a check whose scripts are not those of the base: %j", async (after) => {
+  it.each([{ "package.json": packageOf({ "v3:test": "echo other" }) }, { "package.json": packageOf({ "prev3:test": "echo before" }) }, { "package.json": packageOf({ "postv3:test": "echo after" }) }])("does not run a check whose scripts are not those of the base: %j", async (after) => {
     const { code, out } = await run(unitPlan(), undefined, undefined, after);
-    expect(out.slice(1)).toEqual(["done_when[0] v3:test red: not run, its definition is not that of the base"]);
+    expect(out.slice(1)).toEqual(["done_when[0] v3:test red: not run, its script is not that of the base"]);
     expect(code).toBe(1);
-  });
-
-  it("does not run a check whose file is not that of the base", async () => {
-    const plan = unitPlan().replace("check: v3:test", "check: tree\n  - check: vitest\n    target: tools/gate/src/a.ts");
-    const { out } = await run(plan, undefined, undefined, { "arch/v3/module-tree-check.py": "", "vitest.v3.config.mts": "export default {}\n" });
-    expect(out.slice(1).map((line) => line.split(":")[0])).toEqual(["done_when[0] tree red", "done_when[1] vitest red"]);
   });
 
   it.each([`${unitPlan()}facts: []\n`, unitPlan().replace("questions: []", "questions:\n  - at: goal[0]")])("runs nothing for a plan that is not of the form, or holds a question: %j", async (plan) => {

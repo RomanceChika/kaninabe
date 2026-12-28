@@ -17,7 +17,7 @@ it("no program of tools/ reaches the checks of the earlier forms", () => {
       if (fileName.startsWith(".") && fileName.endsWith(".ts")) reached.add(path.resolve(path.dirname(file), fileName));
     }
   }
-  expect([...reached]).toContain(path.join(SRC, "record.ts"));
+  expect([entries.includes(path.join(SRC, "cli.ts")), reached.has(path.join(SRC, "record.ts"))]).toEqual([true, true]);
   expect(OLD.filter((file) => reached.has(path.join(SRC, file)))).toEqual([]);
 });
 

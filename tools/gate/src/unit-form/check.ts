@@ -4,7 +4,8 @@ import { finding } from "../finding.ts";
 import type { Finding } from "../finding.ts";
 import { isTestPath } from "../glob.ts";
 import type { ScopeInput } from "../input.ts";
-import { PBIS, briefPath, isOwnPaper, paperOf, placeError, planPath } from "./papers.ts";
+import { holdsAt } from "./read.ts";
+import { PBIS, briefPath, isOwnPaper, isUnitForm, paperOf, placeError, planPath } from "./papers.ts";
 import { inside, partsOf } from "./touches.ts";
 import { readBrief, readParents, readPlan } from "./typed.ts";
 import type { Brief, Plan } from "./typed.ts";
@@ -22,38 +23,61 @@ type Papers = NonNullable<ScopeInput["papers"]>;
 
 export const sectionsOf = (book: string): ReadonlySet<string> => new Set([...book.matchAll(/^#{2,4} ([0-9]+(?:\.[0-9]+)*)\.? /gm)].map(([, number]) => String(number)));
 
+/** The numbers of the sections whose text differs between two versions of the book; the text before the first numbered heading is the section 0. */
+export const changedSections = (before: string, after: string): string[] => {
+  const cut = (book: string): ReadonlyMap<string, string> => {
+    const texts = new Map<string, string>();
+    for (const part of book.split(/^(?=#{2,4} [0-9]+(?:\.[0-9]+)*\.? )/m)) {
+      const number = /^#{2,4} ([0-9.]*[0-9])/.exec(part)?.[1] ?? "0";
+      texts.set(number, `${texts.get(number) ?? ""}${part}`);
+    }
+    return texts;
+  };
+  const [old, now] = [cut(before), cut(after)];
+  return [...new Set([...old.keys(), ...now.keys()])].filter((number) => (old.get(number) ?? "") !== (now.get(number) ?? ""));
+};
+
+/** Whether the book has a section, or may have it. */
+type HasSection = (section: string) => boolean;
+
+/** Before anything is built, a section that the unit will add stands under one that is there, or is the next one. */
+const addable = (sections: ReadonlySet<string>): HasSection => (section) =>
+  sections.has(section) || sections.has(section.includes(".") ? section.slice(0, section.lastIndexOf(".")) : String(Number(section) - 1));
+
 /** The section of a path is one of the book; another file has no numbered section. */
-const sectionError = (entry: string, sections: ReadonlySet<string>): string | undefined => {
+const sectionError = (entry: string, has: HasSection): string | undefined => {
   const { path, section } = partsOf(entry);
-  if (section === undefined) return undefined;
-  return path === BOOK && sections.has(section) ? undefined : "names a section that is not there";
+  return section === undefined || (path === BOOK && has(section)) ? undefined : "names a section that is not there";
 };
 
 const isRuleDocument = (path: string): boolean => path.startsWith("docs/rules/") && path.endsWith(".md");
 /** The documents beside those of the rules that a pull request may add. */
 const NEW_DOCUMENT = /(?:^|\/)(?:SPEC|README|SKILL)\.md$|^docs\/(?:known-gaps|intake)\/[^/]+\.md$|^docs\/specs\/.+\.md$|^plan\/forecasts\/[0-9]+\.md$|\/fixtures\/.+\.[a-z]+$/;
-/** A file that only a person reads. */
-const DOCUMENT = /\.(?:md|mdx|markdown|txt|text|rst|adoc|html?|rtf|pdf|docx?)$/i;
+/** A file that a program reads. */
+const MACHINE = /\.(?:[cm]?[jt]sx?|json|sql|sh|tsv|ya?ml|toml|css|py|gyp|sha256|snap|lock)$|(?:^|\/)\.(?:gitignore|gitattributes|gitleaksignore|nvmrc)$|^\.githooks\/[a-z-]+$/;
+/** The files of the site in `docs/`. Every other file of `docs/` is a document. */
+const SITE = /^docs\/(?:\.vitepress\/.+|\.gitignore|package(?:-lock)?\.json)$/;
+/** A file that only a person reads: any file that no program is known to read. */
+const isDocument = (path: string): boolean => !MACHINE.test(path) || (path.startsWith("docs/") && !SITE.test(path));
 
 const isPlainPath = (entry: string): boolean => !/[#*]/.test(entry);
-/** Where the content of a unit is written: a test, a section of the book, or a document (a new one only in the places of such documents). */
+/** Where the content of a unit is written: a file (a new document only in the places of such documents), or the folder of its tests. The book is changed by a design change only. */
 const isContentPlace = (entry: string, added: ReadonlySet<string>): boolean => {
-  const { path, section } = partsOf(entry);
-  if (path === BOOK) return section !== undefined;
-  if (!isPlainPath(entry)) return false;
-  return path.endsWith("/__tests__/") || isTestPath(path) || isRuleDocument(path) || NEW_DOCUMENT.test(path) || (DOCUMENT.test(path) && !added.has(path));
+  if (!isPlainPath(entry) || entry === BOOK) return false;
+  if (entry.endsWith("/")) return entry.endsWith("/__tests__/");
+  return !isDocument(entry) || isTestPath(entry) || isRuleDocument(entry) || NEW_DOCUMENT.test(entry) || !added.has(entry);
 };
 const isDesignPlace = (entry: string): boolean => {
   const { path, section } = partsOf(entry);
   return path === BOOK ? section !== undefined : !path.includes("*") && isRuleDocument(path);
 };
 
-const briefErrors = (brief: Brief, unit: string, kind: string | undefined, parents: ReadonlySet<string>, sections: ReadonlySet<string>, missing: readonly string[]): string[] => [
+const briefErrors = (brief: Brief, unit: string, kind: string, parents: ReadonlySet<string>, has: HasSection, missing: readonly string[]): string[] => [
   ...(brief.id === unit ? [] : ["id: not the name of the file"]),
   ...(parents.has(brief.parent) ? [] : [`parent: not in ${PBIS}`]),
-  ...(kind === undefined || brief.kind === kind ? [] : ["kind: not the kind of the record"]),
+  ...(brief.kind === kind ? [] : ["kind: not the kind of the record"]),
   ...brief.touches.flatMap((entry, i) => {
-    const error = missing.includes(entry) ? "names a place that is not there" : sectionError(entry, sections);
+    const error = missing.includes(entry) ? "names a place that is not there" : sectionError(entry, has);
     return error === undefined ? [] : [`scope.touches[${i}]: ${error}`];
   }),
 ];
@@ -61,15 +85,15 @@ const briefErrors = (brief: Brief, unit: string, kind: string | undefined, paren
 /** What the paths of a plan are judged against. */
 interface Around {
   readonly brief: Brief | undefined;
-  readonly sections: ReadonlySet<string>;
+  readonly has: HasSection;
   readonly missing: readonly string[];
   readonly added: ReadonlySet<string>;
 }
 
-const placeOf = (entry: string, { brief, sections, missing }: Around, fits: (entry: string) => boolean): string | undefined => {
+const placeOf = (entry: string, { brief, has, missing }: Around, fits: (entry: string) => boolean): string | undefined => {
   if (!fits(entry)) return "not a place that this key may name";
   if (brief !== undefined && !inside(entry, brief.touches)) return "outside the scope of the brief";
-  return missing.includes(entry) ? "names a place that is not there" : sectionError(entry, sections);
+  return missing.includes(entry) ? "names a place that is not there" : sectionError(entry, has);
 };
 
 const placed = (key: (i: number) => string, entries: readonly string[], around: Around, fits: (entry: string) => boolean): string[] =>
@@ -101,40 +125,58 @@ const briefOf = (papers: Papers, unit: string): Brief | undefined => {
 /** Whether more than the papers of the unit changes: from there on every path that the papers name is there, and no question is left. */
 const isBuilding = (input: ScopeInput): boolean => !input.paths.every((path) => isOwnPaper(input.unit, path));
 
-/** The findings of one file of the two folders. */
+const questionErrors = (questions: readonly string[], plan: string, brief = ""): string[] =>
+  questions.flatMap((at, i) => (holdsAt("plan", plan, at) || holdsAt("brief", brief, at) ? [] : [`questions[${i}].at: names a key that holds nothing`]));
+
+/** The findings of the brief or the plan of the unit; the file of another unit may not change at all. */
 const fileFindings = (path: string, text: string, input: ScopeInput, papers: Papers, parents: ReadonlySet<string>, sections: ReadonlySet<string>): Finding[] => {
-  const paper = paperOf(path);
-  if (paper === undefined) return [];
-  const formed = (errors: readonly string[]): Finding[] => errors.map((error) => finding("unit-form", path, error));
-  const referred = (errors: readonly string[]): Finding[] => errors.map((error) => finding("unit-ref", path, error));
-  const building = paper.unit === input.unit && isBuilding(input);
-  const missing = building ? papers.missing : [];
-  if (paper.form === "brief") {
+  if (!isUnitForm(input.unit, path)) return [];
+  const unit = String(input.unit);
+  const all = (rule: "unit-form" | "unit-ref", errors: readonly string[]): Finding[] => errors.map((error) => finding(rule, path, error));
+  const building = isBuilding(input);
+  const missing = [...papers.misplaced, ...(building ? papers.missing : [])];
+  const has: HasSection = building ? (section) => sections.has(section) : addable(sections);
+  if (path === briefPath(unit)) {
     const read = readBrief(text);
-    return "errors" in read ? formed(read.errors) : referred(briefErrors(read.value, paper.unit, paper.unit === input.unit ? input.kind : undefined, parents, sections, missing));
+    return "errors" in read ? all("unit-form", read.errors) : all("unit-ref", briefErrors(read.value, unit, input.kind, parents, has, missing));
   }
   const read = readPlan(text);
-  if ("errors" in read) return formed(read.errors);
+  if ("errors" in read) return all("unit-form", read.errors);
+  const added = new Set(papers.changes.filter(({ status }) => status === "A").map((change) => change.path));
   return [
-    ...referred(planErrors(read.value, paper.unit, { brief: briefOf(papers, paper.unit), sections, missing, added: new Set(papers.changes.filter(({ status }) => status === "A").map(({ path: changed }) => changed)) })),
-    ...(building && read.value.questions > 0 ? [finding("unit-open", path, "questions: a question is left, so nothing but the papers of the unit may change")] : []),
+    ...all("unit-ref", planErrors(read.value, unit, { brief: briefOf(papers, unit), has, missing, added })),
+    ...all("unit-ref", questionErrors(read.value.questions, text, textOf(papers, briefPath(unit)))),
+    ...(building && read.value.questions.length > 0 ? [finding("unit-open", path, "questions: a question is left, so nothing but the papers of the unit may change")] : []),
   ];
 };
 
-/** Text that is written in a document and not in the brief is found by no reader, so the plan names each document that is added or changed. */
-const unnamedDocuments = (input: ScopeInput, papers: Papers): Finding[] => {
+const TEST_FILE = /\/__tests__\/(?:.+\/)?[^/]+\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
+/** Text that is written elsewhere than in the brief is found by no reader, so the plan names each file that is added and each document that is changed. The files of a carry are those of its list. */
+const unnamedFiles = (input: ScopeInput, papers: Papers): Finding[] => {
   const read = input.unit === undefined ? undefined : readPlan(textOf(papers, planPath(input.unit)) ?? "");
-  const named = read !== undefined && "value" in read ? [...read.value.contentAt, ...read.value.designAt] : [];
+  const { contentAt, designAt }: Pick<Plan, "contentAt" | "designAt"> = read !== undefined && "value" in read ? read.value : { contentAt: [], designAt: [] };
+  const isNamed = (path: string): boolean => contentAt.includes(path) || designAt.includes(path) || (TEST_FILE.test(path) && contentAt.some((entry) => entry.endsWith("/") && path.startsWith(entry)));
+  const asked = (path: string, status: string): boolean => (status === "A" ? input.kind !== "carry" && !path.startsWith("records/") : isDocument(path));
   return papers.changes
-    .filter(({ path, status }) => status !== "D" && path !== BOOK && DOCUMENT.test(path) && placeError(path) === undefined && !named.includes(path))
-    .map(({ path }) => finding("unit-place", path, "a document is changed that the plan does not name"));
+    .filter(({ path, status }) => status !== "D" && path !== BOOK && path !== PBIS && paperOf(path) === undefined && asked(path, status) && placeError(path) === undefined && !isNamed(path))
+    .map(({ path }) => finding("unit-place", path, "a file is added or a document is changed that the plan does not name"));
+};
+
+/** The sections of the book that change, and that no design change of the plan names. */
+const unnamedSections = (input: ScopeInput, papers: Papers): Finding[] => {
+  const read = readPlan(textOf(papers, planPath(String(input.unit))) ?? "");
+  const named = "value" in read ? read.value.designAt.map(partsOf).filter(({ path }) => path === BOOK).map(({ section }) => String(section)) : [];
+  return papers.changedSections
+    .filter((section) => !named.some((own) => section === own || section.startsWith(`${own}.`)))
+    .map((section) => finding("unit-place", BOOK, `the section ${section} is changed, and no design change of the plan names it`));
 };
 
 /** What the change does to the closed places. */
 const placeFindings = (changes: Papers["changes"], unit: string | undefined): Finding[] =>
   changes.flatMap(({ path, status }) => {
     const another = paperOf(path) !== undefined && !isOwnPaper(unit, path) ? "the brief or the plan of another unit" : undefined;
-    const error = status !== "D" ? (placeError(path) ?? another) : path === PBIS ? "the list of the parents stays" : undefined;
+    const error = another ?? (status !== "D" ? placeError(path) : path === PBIS ? "the list of the parents stays" : undefined);
     return error === undefined ? [] : [finding("unit-place", path, error)];
   });
 
@@ -170,12 +212,12 @@ export const unitForm = (input: ScopeInput, base: BaseTexts): Finding[] => {
   if (papers === undefined) return [];
   const { known, found } = parentsOf(papers, base.pbis);
   const sections = new Set([...sectionsOf(base.book), ...papers.sections]);
-  return [...placeFindings(papers.changes, input.unit), ...unnamedDocuments(input, papers), ...found, ...papers.files.flatMap(({ path, text }) => fileFindings(path, text, input, papers, known, sections))];
+  return [...placeFindings(papers.changes, input.unit), ...unnamedFiles(input, papers), ...unnamedSections(input, papers), ...found, ...papers.files.flatMap(({ path, text }) => fileFindings(path, text, input, papers, known, sections))];
 };
 
 /** The path of the plan that a run of its checks reads, and the checks it names; an error when the plan or its brief is not of the form. */
 export const doneWhenOf = (unit: string, papers: Papers, base: BaseTexts, kind: ScopeInput["kind"]): Plan["doneWhen"] => {
-  const input: ScopeInput = { kind, unit, paths: [], papers, bookSections: [], changedLines: 0, reviewerLines: 0, sizeClass: "normal", released: [] };
+  const input: ScopeInput = { kind, unit, paths: ["(the work)"], papers, bookSections: [], changedLines: 0, reviewerLines: 0, sizeClass: "normal", released: [] };
   const [first] = unitForm(input, base);
   if (first !== undefined) throw new Error(`${first.path}: ${first.message}`);
   const read = readPlan(textOf(papers, planPath(unit)) ?? "");

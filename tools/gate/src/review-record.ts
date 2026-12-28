@@ -195,7 +195,7 @@ export const waitsForLines = (facts: ChainFacts): boolean => {
 const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {
   const given = rounds.filter((r) => r.answer !== "").map((r) => ({ r, parts: answerParts(r.answer) }));
   const place = given.some(({ parts }) => `${parts.owner}/${parts.name}`.toLowerCase() !== facts.repository.toLowerCase());
-  const number = given.some(({ r, parts }) => r.scope !== "brief" && parts.number !== String(facts.pr));
+  const number = given.some(({ r, parts }) => r.scope !== "brief" && r.scope !== "plan" && parts.number !== String(facts.pr));
   const order = !answersInOrder(rounds);
   return place || number || order ? [red("answer", PR, "an answer is of another repository or pull request, or the comments are not in order")] : [];
 };

@@ -1,25 +1,12 @@
 import { FORMS } from "./schema.ts";
 import type { Field, Key } from "./schema.ts";
 
+const SHAPES = { version: "`1`", id: "unit の id", issue: "番号", path: "path", key: "key の場所", word: "決まった語", map: "key の組" } as const;
+
 const shapeOf = (field: Field): string => {
-  switch (field.is) {
-    case "version":
-      return "`1`";
-    case "id":
-      return "unit の id";
-    case "issue":
-      return "番号";
-    case "path":
-      return "path";
-    case "text":
-      return `文 1 つ、${field.max} 字まで`;
-    case "word":
-      return "決まった語";
-    case "list":
-      return field.of.is === "map" ? `${field.least}〜${field.most} 個` : `${shapeOf(field.of)}。${field.least}〜${field.most} 個`;
-    default:
-      return "key の組";
-  }
+  if (field.is === "text") return `文 1 つ、${field.max} 字まで。使える字は、かな、漢字、英字、読点、空白、語の中のハイフンだけ`;
+  if (field.is !== "list") return SHAPES[field.is];
+  return `${field.of.is === "map" ? "" : `${shapeOf(field.of)}。`}${field.least}〜${field.most} 個`;
 };
 
 const rowsOf = (keys: readonly Key[], at: string): string[] =>

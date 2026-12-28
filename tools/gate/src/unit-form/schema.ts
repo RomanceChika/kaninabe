@@ -7,6 +7,7 @@ export type Field =
   | { readonly is: "id" }
   | { readonly is: "issue" }
   | { readonly is: "path" }
+  | { readonly is: "key" }
   | { readonly is: "text"; readonly max: number }
   | { readonly is: "word"; readonly of: readonly string[] }
   | { readonly is: "list"; readonly of: Field; readonly least: number; readonly most: number }
@@ -29,7 +30,7 @@ const BRIEF: readonly Key[] = [
   { name: "id", field: { is: "id" }, holds: "unit の id。file の名前と同じ" },
   { name: "parent", field: { is: "issue" }, holds: "親の PBI の Issue の番号。`plan/pbis.yaml` に在る" },
   { name: "kind", field: { is: "word", of: KINDS }, holds: "PR の種類。記録の `kind` と同じ" },
-  { name: "goal", field: list(text(120), 1, 3), holds: "merge の後に成り立つこと", asks: "親の目的に合うか" },
+  { name: "goal", field: list(text(60), 1, 3), holds: "merge の後に成り立つこと", asks: "親の目的に合うか" },
   {
     name: "scope",
     field: {
@@ -41,7 +42,7 @@ const BRIEF: readonly Key[] = [
     },
     holds: "権限の範囲",
   },
-  { name: "stops", field: list(text(60), 0, 5), holds: "担当が決めずに戻す所", asks: "担当が決めてはいけない所か" },
+  { name: "stops", field: list(text(40), 0, 5), holds: "担当が決めずに戻す所", asks: "担当が決めてはいけない所か" },
 ];
 
 const PLAN: readonly Key[] = [
@@ -54,7 +55,7 @@ const PLAN: readonly Key[] = [
         is: "map",
         keys: [
           { name: "at", field: { is: "path" }, holds: "決めた文を書く文書。設計書は `#` の後に節の番号を書く" },
-          { name: "decides", field: text(60), holds: "何を決めるか。決めた文は文書の差分に書く", asks: "brief の範囲の中の決めか" },
+          { name: "decides", field: text(40), holds: "何を決めるか。決めた文は文書の差分に書く", asks: "brief の範囲の中の決めか" },
         ],
       },
       0,
@@ -62,7 +63,7 @@ const PLAN: readonly Key[] = [
     ),
     holds: "設計を変える決め",
   },
-  { name: "content_at", field: list({ is: "path" }, 0, 30), holds: "中身を書く所。`SPEC.md`、test、設計書の節、文書のどれか。足すか変える文書は全部ここに書く" },
+  { name: "content_at", field: list({ is: "path" }, 0, 30), holds: "中身を書く所。足す file と、足すか変える文書は、全部ここに書く。`__tests__/` は、その folder の test の file をまとめて指す" },
   {
     name: "done_when",
     field: list(
@@ -78,7 +79,7 @@ const PLAN: readonly Key[] = [
     ),
     holds: "完了を判定する検査",
   },
-  { name: "questions", field: list(text(120), 0, 5), holds: "担当が決められないこと。空でなければ実装に進めない" },
+  { name: "questions", field: list({ is: "map", keys: [{ name: "at", field: { is: "key" }, holds: "決められない brief か plan の key" }] }, 0, 5), holds: "担当が決められない所。空でなければ実装に進めない" },
 ];
 
 const PBIS: readonly Key[] = [

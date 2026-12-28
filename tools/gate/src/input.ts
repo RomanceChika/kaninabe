@@ -31,12 +31,14 @@ export const scopeInputSchema = z.strictObject({
     text: z.string(),
     changes: z.array(z.strictObject({ path: z.string().min(1), status: z.enum(["A", "M", "D", "T"]) })),
   }).optional(),
-  /** The files that units write about themselves: every path of the diff with its status, the text of each changed brief, plan and list of the parents and of the brief and the plan of the unit, the numbers of the sections of the book of the head when the diff changes it, and the entries of the brief and the plan of the unit that name nothing. */
+  /** The files that units write about themselves: every path of the diff with its status, the text of the brief and the plan of the unit and of the changed list of the parents, the numbers of the sections of the book of the head when the diff changes it, the sections of the book that the diff changes, the entries of the brief and the plan of the unit that name nothing (`missing`), and those that name a place that cannot be there (`misplaced`). */
   papers: z.strictObject({
     changes: z.array(z.strictObject({ path: z.string().min(1), status: z.enum(["A", "M", "D", "T"]) })),
     files: z.array(z.strictObject({ path: z.string().min(1), text: z.string() })),
     sections: z.array(z.string().min(1)),
     missing: z.array(z.string().min(1)),
+    changedSections: z.array(z.string()),
+    misplaced: z.array(z.string().min(1)),
   }).optional(),
   /** Only a carry PR has it: the diff of the head against the merge base, the files of the listed source trees at the base, and the files of the listed destination trees that the base already has (`occupied`). */
   carry: z.strictObject({ changes: z.array(carryChange), sources: z.array(carrySource), occupied: z.array(z.string().min(1)) }).optional(),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Named } from "./places.ts";
 import { readForm } from "./read.ts";
 import type { FormName } from "./schema.ts";
 
@@ -14,7 +15,7 @@ export interface Plan {
   readonly designAt: readonly string[];
   readonly contentAt: readonly string[];
   readonly doneWhen: readonly { readonly check: string; readonly target?: string }[];
-  readonly questions: number;
+  readonly questions: readonly string[];
 }
 
 type Typed<T> = { readonly value: T } | { readonly errors: readonly string[] };
@@ -27,7 +28,7 @@ const plan = z.object({
   design_changes: z.array(z.object({ at: text })),
   content_at: z.array(text),
   done_when: z.array(z.object({ check: text, target: text.exactOptional() })),
-  questions: z.array(text),
+  questions: z.array(z.object({ at: text })),
 });
 const pbis = z.object({ pbis: z.array(z.object({ issue: text, title: text })) });
 
@@ -39,7 +40,7 @@ const typed = <S, T>(form: FormName, source: string, shape: z.ZodType<S>, made: 
 export const readBrief = (source: string): Typed<Brief> => typed("brief", source, brief, ({ id, parent, kind, scope }) => ({ id, parent, kind, touches: scope.touches }));
 
 export const readPlan = (source: string): Typed<Plan> =>
-  typed("plan", source, plan, (value) => ({ brief: value.brief, designAt: value.design_changes.map(({ at }) => at), contentAt: value.content_at, doneWhen: value.done_when, questions: value.questions.length }));
+  typed("plan", source, plan, (value) => ({ brief: value.brief, designAt: value.design_changes.map(({ at }) => at), contentAt: value.content_at, doneWhen: value.done_when, questions: value.questions.map(({ at }) => at) }));
 
 /** The parents that a list has: the number of each with its title. */
 export const readParents = (source: string): Typed<ReadonlyMap<string, string>> => {
@@ -47,4 +48,14 @@ export const readParents = (source: string): Typed<ReadonlyMap<string, string>> 
   if ("errors" in read) return read;
   const value = new Map(read.value.map(({ issue, title }) => [issue, title]));
   return value.size === read.value.length ? { value } : { errors: ["pbis: the same issue twice"] };
+};
+
+/** The entries of a brief and a plan that name paths; a file that is not of its form names none. */
+export const namedIn = (brief: string, plan: string): Named => {
+  const scope = readBrief(brief);
+  const planned = readPlan(plan);
+  return {
+    touches: "value" in scope ? scope.value.touches : [],
+    ...("value" in planned ? { designAt: planned.value.designAt, contentAt: planned.value.contentAt, targets: planned.value.doneWhen.flatMap((row) => row.target ?? []) } : { designAt: [], contentAt: [], targets: [] }),
+  };
 };

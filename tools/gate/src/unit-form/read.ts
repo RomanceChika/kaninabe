@@ -1,7 +1,7 @@
 import { textError } from "./text.ts";
 import { readTree } from "./tree.ts";
 import type { Tree } from "./tree.ts";
-import { FORMS } from "./schema.ts";
+import { FORMS, isKeyPath } from "./schema.ts";
 import type { Field, FormName, Key } from "./schema.ts";
 
 /** A value that fits its field. The numbers stay the digits they were written as. */
@@ -12,7 +12,7 @@ const ID = /^[A-Z][A-Z0-9]{0,2}-(?:[A-Z]|[a-z]{2,3}|[A-Z]?[0-9]{1,4}(?:[a-z][0-9
 const ISSUE = /^[1-9][0-9]{0,5}$/;
 /** One part of a path: `**`, or a name with at most one `*`. A part is matched alone, so no path takes long to read. */
 const PART = /^(?:\*\*|[A-Za-z0-9._][A-Za-z0-9._-]*(?:\*[A-Za-z0-9._-]*)?|\*[A-Za-z0-9._-]*)$/;
-const SECTION = /^[0-9]+(?:\.[0-9]+){0,3}$/;
+const SECTION = /^[0-9]{1,2}(?:\.[0-9]{1,2}){0,3}$/;
 const PATH_MOST = 160;
 const NAME_MOST = 60;
 
@@ -35,6 +35,8 @@ const scalarError = (field: Exclude<Field, { is: "map" | "list" }>, text: string
       return ISSUE.test(text) ? undefined : "not the number of an issue";
     case "path":
       return pathError(text);
+    case "key":
+      return isKeyPath("brief", text) || isKeyPath("plan", text) ? undefined : "not a place of a brief or a plan";
     case "text":
       return textError(text, field.max);
     case "word":
@@ -103,4 +105,12 @@ export const readForm = (name: FormName, text: string): Read => {
   if (errors.length > 0) return { errors };
   const value = plain(read.tree);
   return render(field, value, "").slice(1) === text ? { value } : { errors: ["(top): not in the written form (the order of the keys, the spaces)"] };
+};
+
+/** Whether a file holds something at the place of a key such as `scope.touches[2]`; a file that is not of its form holds nothing. */
+export const holdsAt = (name: "brief" | "plan", text: string, at: string): boolean => {
+  const read = readForm(name, text);
+  if ("errors" in read || !isKeyPath(name, at)) return false;
+  const steps = [...at.matchAll(/[a-z_]+|[0-9]+/g)].map(([step]) => step);
+  return steps.reduce<Value | undefined>((value, step) => (value === undefined || typeof value === "string" ? undefined : Object.entries(value).find(([key]) => key === step)?.[1]), read.value) !== undefined;
 };

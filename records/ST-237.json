@@ -187,6 +187,21 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "8a5e6bdcfe6d29d07d553d231b2572890780ae03"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 2
+      },
+      "commit": "8a5e6bdcfe6d29d07d553d231b2572890780ae03"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "747ba13f093d9c57e95c8765e08cf4d4cfba6d6e"
     }
   ]
 }

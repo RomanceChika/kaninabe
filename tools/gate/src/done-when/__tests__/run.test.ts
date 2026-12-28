@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,13 +13,15 @@ import { main } from "../../main.ts";
 import { nodeIo } from "../../node-io.ts";
 
 const make = repos();
-/** A tree whose npm scripts stand for the checks: `v3:test` prints a line and `v3:lint` fails. */
+/** A tree whose npm scripts stand for the checks: `v3:test` prints a line and `v3:lint` fails. Its `vitest` prints its words. */
 const run = async (plan: string, words: readonly string[] = ["ST-99"], brief: string | null = unitBrief()) => {
   const repo = make();
   repo.commit({
     [BRIEF_FILE]: brief, [PLAN_FILE]: plan, "README.md": "r\n", "tools/gate/src/a.ts": "", "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/interfaces.md": "# Book\n",
     "package.json": JSON.stringify({ scripts: { "v3:test": "echo ran", "v3:lint": "exit 3" } }),
   });
+  mkdirSync(path.join(repo.dir, "node_modules/.bin"), { recursive: true });
+  writeFileSync(path.join(repo.dir, "node_modules/.bin/vitest"), '#!/bin/sh\necho "$@"\n', { mode: 0o755 });
   const out: string[] = [];
   const io = { ...nodeIo(repo.dir), out: (line: string) => void out.push(line) };
   const code = await main(["done-when", ...words], io, undefined, realLocal(repo.dir, process.env), undefined, undefined, doneWhen);
@@ -43,8 +45,8 @@ describe("gate done-when", () => {
   it("gives the check that takes a path the path of the plan", async () => {
     const target = "tools/gate/src/a.ts";
     const { out, dir } = await run(unitPlan().replace("check: v3:test", `check: vitest\n    target: ${target}`));
-    expect(out[1]).toMatch(/^done_when\[0\] vitest red /);
-    expect(readFileSync(path.join(dir, ".build/logs/done-when/ST-99/0.log"), "utf8")).not.toBe("");
+    expect(out[1]).toBe("done_when[0] vitest green 0 .build/logs/done-when/ST-99/0.log");
+    expect(readFileSync(path.join(dir, ".build/logs/done-when/ST-99/0.log"), "utf8")).toBe(`run -c vitest.v3.config.mts ${target}\n`);
   });
 
   it("runs nothing without a brief, a tree of git or the interface of the processes", async () => {

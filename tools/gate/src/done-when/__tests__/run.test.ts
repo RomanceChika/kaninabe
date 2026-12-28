@@ -36,6 +36,12 @@ describe("gate done-when", () => {
     expect(code).toBe(1);
   });
 
+  it("is red when a check before a green one is", async () => {
+    const { code, out } = await run(unitPlan().replace("check: v3:test", "check: v3:lint\n  - check: v3:test"));
+    expect(out.slice(1).map((line) => line.split(" ")[2])).toEqual(["red", "green"]);
+    expect(code).toBe(1);
+  });
+
   it("runs nothing for a plan that is not of the form", async () => {
     const { code, out } = await run(`${unitPlan()}facts: []\n`);
     expect(code).toBe(2);
@@ -44,9 +50,10 @@ describe("gate done-when", () => {
 
   it("gives the check that takes a path the path of the plan", async () => {
     const target = "tools/gate/src/a.ts";
-    const { out, dir } = await run(unitPlan().replace("check: v3:test", `check: vitest\n    target: ${target}`));
+    const { code, out, dir } = await run(unitPlan().replace("check: v3:test", `check: vitest\n    target: ${target}`));
     expect(out[1]).toBe("done_when[0] vitest green 0 .build/logs/done-when/ST-99/0.log");
     expect(readFileSync(path.join(dir, ".build/logs/done-when/ST-99/0.log"), "utf8")).toBe(`run -c vitest.v3.config.mts ${target}\n`);
+    expect(code).toBe(0);
   });
 
   it("runs nothing without a brief, a tree of git or the interface of the processes", async () => {

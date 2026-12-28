@@ -1,0 +1,14 @@
+{
+  "command": "unit-form",
+  "exit": 1,
+  "findings": [
+    {
+      "rule": "unit-form",
+      "path": "plan/briefs/ST-99.yaml"
+    },
+    {
+      "rule": "unit-ref",
+      "path": "plan/plans/ST-99.yaml"
+    }
+  ]
+}

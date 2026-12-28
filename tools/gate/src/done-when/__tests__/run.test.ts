@@ -1,0 +1,53 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { checks } from "../checks.table.ts";
+import { doneWhen } from "../run.ts";
+import { GATE_USAGE } from "../../__tests__/usage.ts";
+import { BRIEF_FILE, PLAN_FILE, unitBrief, unitPlan } from "../../__tests__/judge-repo.ts";
+import { readRoot } from "../../../../shared/src/__tests__/read-root.ts";
+import { repos } from "../../collect/__tests__/repo.ts";
+import { realLocal } from "../../local-pass/local.ts";
+import { main } from "../../main.ts";
+import { nodeIo } from "../../node-io.ts";
+
+const make = repos();
+/** A tree whose npm scripts stand for the checks: `v3:test` prints a line and `v3:lint` fails. */
+const run = async (plan: string, words: readonly string[] = ["ST-99"]) => {
+  const repo = make();
+  repo.commit({
+    [BRIEF_FILE]: unitBrief(), [PLAN_FILE]: plan, "README.md": "r\n", "tools/gate/src/a.ts": "", "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/interfaces.md": "# Book\n",
+    "package.json": JSON.stringify({ scripts: { "v3:test": "echo ran", "v3:lint": "exit 3" } }),
+  });
+  const out: string[] = [];
+  const io = { ...nodeIo(repo.dir), out: (line: string) => void out.push(line) };
+  const code = await main(["done-when", ...words], io, undefined, realLocal(repo.dir, process.env), undefined, undefined, doneWhen);
+  return { code, out, dir: repo.dir };
+};
+
+describe("gate done-when", () => {
+  it("runs each check of the plan, writes its output to a log, and is red when one is", async () => {
+    const { code, out, dir } = await run(unitPlan().replace("check: v3:test", "check: v3:test\n  - check: v3:lint"));
+    expect(out.slice(1)).toEqual(["done_when[0] v3:test green 0 .build/logs/done-when/ST-99/0.log", "done_when[1] v3:lint red 3 .build/logs/done-when/ST-99/1.log"]);
+    expect(readFileSync(path.join(dir, ".build/logs/done-when/ST-99/0.log"), "utf8")).toContain("ran\n");
+    expect(code).toBe(1);
+  });
+
+  it("runs nothing for a plan that is not of the form", async () => {
+    const { code, out } = await run(`${unitPlan()}facts: []\n`);
+    expect(code).toBe(2);
+    expect(out.join("\n")).not.toContain("done_when[0]");
+  });
+
+  it.each([[[]], [["ST-99", "x"]], [["../ST-99"]]])("prints the usage for %j", async (words) => {
+    expect(await run(unitPlan(), words)).toMatchObject({ code: 2, out: GATE_USAGE });
+  });
+});
+
+it("every check of the table is a script of the root or a file that is there", () => {
+  const scripts = Object.keys(JSON.parse(readRoot("package.json")).scripts);
+  for (const { argv: [program, first, name] } of checks) {
+    if (program === "npm") expect(scripts).toContain(name);
+    if (program === "python3") expect(readRoot(String(first))).not.toBe("");
+  }
+});

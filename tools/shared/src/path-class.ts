@@ -37,8 +37,6 @@ const under = (path: string, dir: string): boolean => path === dir || path.start
 const TREES: readonly (readonly [dir: string, cls: PathClassName])[] = [
   ["arch/v3", "design"],
   ["docs/handoffs", "brief"],
-  ["plan/briefs", "brief"],
-  ["plan/plans", "brief"],
   ["plan", "plan"],
   ["docs/rules", "rules-doc"],
   ["labs", "data"],
@@ -50,6 +48,7 @@ const BOOK = "arch/v3/interfaces.md";
 
 const byPlace = (path: string): PathClassName | undefined => {
   if (path === BOOK) return "book";
+  if (/^plan\/(?:briefs|plans)\/[A-Za-z0-9-]+\.yaml$/.test(path)) return "brief";
   return TREES.find(([dir]) => under(path, dir))?.[1];
 };
 

@@ -244,6 +244,7 @@ describe("the place that a finding about a brief or a plan points at", () => {
     ["a key of the other form", { ...briefA(OLD_BRIEF, FINDING), at: ["done_when[0].check"] }, false],
     ["a place beyond the most that a list holds", { ...briefA(OLD_BRIEF, FINDING), at: ["goal[3]"] }, false],
     ["a key that the machine judges", { ...briefA(OLD_BRIEF, FINDING), at: ["parent"] }, false],
+    ["a key under a text", { ...briefA(OLD_BRIEF, FINDING), at: ["goal[0].why"] }, false],
     ["the whole of the scope", { ...briefA(OLD_BRIEF, FINDING), at: ["scope"] }, false],
     ["words after the key", { ...briefA(OLD_BRIEF, FINDING), at: ["goal[0] says too little"] }, false],
     ["an empty list", { ...briefA(OLD_BRIEF, FINDING), at: [] }, false],
@@ -257,6 +258,7 @@ describe("the place that a finding about a brief or a plan points at", () => {
     const text = JSON.stringify(rec([]), null, 2);
     expect(readRecord(`${text}\n`)).toBeDefined();
     expect(readRecord(text.replace('"id"', '"id": "more words",\n  "id"'))).toBeUndefined();
+    expect(readRecord("{")).toBeUndefined();
   });
 
   it("refuses a round of a plan that does not name the brief", () => {

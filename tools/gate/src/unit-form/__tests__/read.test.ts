@@ -42,6 +42,16 @@ describe("a brief that holds more than the form has no way in", () => {
     ["a second document", BRIEF, `${BRIEF}---\nfacts: 1\n`],
     ["a character that cannot be seen", GOAL, `作\u200bる`],
     ["a tag character", GOAL, `作る\u{e0041}`],
+    ["a filler that looks like nothing", GOAL, "\u3164\u3164"],
+    ["a blank of Braille", GOAL, "作\u2800る"],
+    ["a goal without a word", GOAL, "…"],
+    ["another version", "brief: 1", "brief: 2"],
+    ["a list where a map stands", "  touches:\n    - compiler/emit/src/view/\n    - arch/v3/interfaces.md#7\n  not_ours:\n    - C-16d\n", "  - C-16d\n"],
+    ["a value where a list stands", "  not_ours:\n    - C-16d\n", "  not_ours: C-16d\n"],
+    ["a list where a value stands", "parent: 398", "parent:\n  - 398"],
+    ["a key with nothing under it", "parent: 398", "parent:"],
+    ["a line at no place of a key", "parent: 398", "parent: 398\n    why: x"],
+    ["words after the number of an id", "C-16d", "DO-not-use"],
     ["another order of the keys", "id: C-16c\nparent: 398", "parent: 398\nid: C-16c"],
     ["an empty line", "stops:", "\nstops:"],
     ["a space at the end", "parent: 398", "parent: 398 "],
@@ -75,6 +85,10 @@ describe("a plan that holds more than the form has no way in", () => {
   ])("%s", (_name, from, to) => {
     expect(errorsOf("plan", swapped(PLAN, from, to))).not.toEqual([]);
   });
+});
+
+it.each(["C-16c", "ST-237", "S0-2b3a", "LAB-1", "UK-md", "CP-A", "SL-1t-domain", "SL-1p-pipeline"])("reads the id %s", (id) => {
+  expect(errorsOf("brief", swapped(BRIEF, "C-16d", id))).toEqual([]);
 });
 
 it("takes no longer for a path that only just does not fit", () => {

@@ -38,6 +38,9 @@ describe("gate unit-form", () => {
     ["a plan of another brief", { plan: PLAN.replace("brief: C-16c", "brief: C-16b") }, `unit-ref ${P} brief: `],
     ["a design change outside the scope", { plan: PLAN.replace("#7.2", "#9") }, `unit-ref ${P} design_changes[0].at: outside`],
     ["a design change in a file that holds no design", { plan: PLAN.replace("arch/v3/interfaces.md#7.2", "compiler/emit/src/view/notes.md") }, `unit-ref ${P} design_changes[0].at: not a place`],
+    ["a design change in a file of the rules that is no document", { brief: BRIEF.replace("#7\n", "#7\n    - docs/rules/\n"), plan: PLAN.replace("arch/v3/interfaces.md#7.2", "docs/rules/a.json") }, `unit-ref ${P} design_changes[0].at: not a place`],
+    ["content in the whole book", { plan: PLAN.replace("compiler/emit/src/view/__tests__/\n", "arch/v3/interfaces.md\n") }, `unit-ref ${P} content_at[0]: not a place`],
+    ["content at a pattern", { plan: PLAN.replace("compiler/emit/src/view/__tests__/\n", "compiler/emit/src/view/*.md\n") }, `unit-ref ${P} content_at[0]: not a place`],
     ["content in a new document", { ...changed("compiler/emit/src/view/notes.md"), plan: PLAN.replace("compiler/emit/src/view/__tests__/\n", "compiler/emit/src/view/notes.md\n") }, `unit-ref ${P} content_at[0]: not a place`],
     ["content outside the scope", { plan: PLAN.replace("  - compiler/emit/src/view/__tests__/\n", "  - compiler/emit/src/other/__tests__/\n") }, `unit-ref ${P} content_at[0]: outside`],
     ["a check without the path it takes", { plan: PLAN.replace("    target: compiler/emit/src/view/__tests__/view.test.ts\n", "") }, `unit-ref ${P} done_when[1].target: missing`],
@@ -88,6 +91,19 @@ describe("gate unit-form", () => {
     expect(list(base.pbis.replace("骨格", "別の題"))).toEqual([expect.stringContaining("changed or gone")]);
   });
 
+  it("takes the parents of the head only when the base has no list, and stops at a list of the base that is not of the form", () => {
+    const text = base.pbis;
+    const at = (pbis: string | undefined, files: Papers["files"]): string[] => unitForm(given({ papers: { files } }), { ...base, pbis }).map((f) => `${f.path} ${f.message}`);
+    expect(at(undefined, [{ path: B, text: BRIEF }, { path: "plan/pbis.yaml", text }])).toEqual([]);
+    expect(at(undefined, [{ path: B, text: BRIEF }])).toEqual([expect.stringContaining("parent: ")]);
+    expect(() => at("pbis: x\n", [])).toThrow("of the base is not of its form");
+  });
+
+  it("judges the brief and the plan of another unit without its kind, and nothing without the papers", () => {
+    expect(found({ over: { unit: undefined, kind: "stopper" }, papers: { changes: [] } })).toEqual([]);
+    expect(unitForm(input({ kind: "module", unit: "C-16c" }), base)).toEqual([]);
+  });
+
   it("judges the list of the parents of the head, and takes the parents of the base", () => {
     const files = [{ path: B, text: BRIEF.replace("398", "7") }, { path: "plan/pbis.yaml", text: "pbis:\n  - issue: 7\n    title: 新しい\n    why: x\n" }];
     expect(found({ papers: { files } })).toEqual([expect.stringContaining("unit-form plan/pbis.yaml "), expect.stringContaining(`unit-ref ${B} parent: `)]);
@@ -97,6 +113,7 @@ describe("gate unit-form", () => {
     const papers = given({}).papers ?? { changes: [], files: [], sections: [], missing: [] };
     expect(doneWhenOf("C-16c", papers, base, "module").map((row) => row.check)).toEqual(["v3:test", "vitest"]);
     expect(() => doneWhenOf("C-16c", { ...papers, files: papers.files.slice(1) }, base, "module")).toThrow("no brief of this unit");
+    expect(() => doneWhenOf("C-16c", { ...papers, files: papers.files.slice(0, 1) }, base, "module")).toThrow("is not there");
   });
 });
 
@@ -105,11 +122,16 @@ describe("gate brief-scope", () => {
   it("admits what the scope names and the papers of the unit", () => {
     expect(outside([SOURCE, B, P, "records/C-16c.json", "arch/v3/interfaces.md"], [7])).toEqual([]);
   });
+  it("admits every section when the scope names the whole book", () => {
+    expect(unitScope(given({ brief: BRIEF.replace("interfaces.md#7", "interfaces.md"), paths: ["arch/v3/interfaces.md"], over: { bookSections: [8] } }))).toEqual([]);
+  });
   it("names every other path and section", () => {
     expect(outside([SOURCE, "plan/briefs/C-16d.yaml", "docs/note.md", "arch/v3/interfaces.md"], [7, 8])).toEqual(["brief-outside plan/briefs/C-16d.yaml", "brief-outside docs/note.md", "brief-outside arch/v3/interfaces.md#8"]);
   });
   it("names a brief that cannot be read, once a path beyond the papers changes", () => {
     expect(unitScope(given({ brief: "x" })).map((f) => f.rule)).toEqual(["brief-unreadable"]);
     expect(unitScope(given({ brief: "x", paths: [B] }))).toEqual([]);
+    expect(unitScope(given({ over: { unit: undefined } })).map((f) => f.path)).toEqual(["(pr)"]);
+    expect(unitScope(input({ kind: "module", unit: "C-16c", paths: [SOURCE] }))).toEqual([]);
   });
 });

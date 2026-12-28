@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { checks } from "../checks.table.ts";
@@ -13,10 +14,10 @@ import { nodeIo } from "../../node-io.ts";
 
 const make = repos();
 /** A tree whose npm scripts stand for the checks: `v3:test` prints a line and `v3:lint` fails. */
-const run = async (plan: string, words: readonly string[] = ["ST-99"]) => {
+const run = async (plan: string, words: readonly string[] = ["ST-99"], brief: string | null = unitBrief()) => {
   const repo = make();
   repo.commit({
-    [BRIEF_FILE]: unitBrief(), [PLAN_FILE]: plan, "README.md": "r\n", "tools/gate/src/a.ts": "", "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/interfaces.md": "# Book\n",
+    [BRIEF_FILE]: brief, [PLAN_FILE]: plan, "README.md": "r\n", "tools/gate/src/a.ts": "", "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/interfaces.md": "# Book\n",
     "package.json": JSON.stringify({ scripts: { "v3:test": "echo ran", "v3:lint": "exit 3" } }),
   });
   const out: string[] = [];
@@ -37,6 +38,22 @@ describe("gate done-when", () => {
     const { code, out } = await run(`${unitPlan()}facts: []\n`);
     expect(code).toBe(2);
     expect(out.join("\n")).not.toContain("done_when[0]");
+  });
+
+  it("gives the check that takes a path the path of the plan", async () => {
+    const target = "tools/gate/src/a.ts";
+    const { out, dir } = await run(unitPlan().replace("check: v3:test", `check: vitest\n    target: ${target}`));
+    expect(out[1]).toMatch(/^done_when\[0\] vitest red /);
+    expect(readFileSync(path.join(dir, ".build/logs/done-when/ST-99/0.log"), "utf8")).not.toBe("");
+  });
+
+  it("runs nothing without a brief, a tree of git or the interface of the processes", async () => {
+    expect(await run(unitPlan(), ["ST-99"], null)).toMatchObject({ code: 2, out: [expect.stringContaining("plan/briefs/ST-99.yaml")] });
+    const out: string[] = [];
+    const io = { ...nodeIo(tmpdir()), out: (line: string) => void out.push(line) };
+    expect(await main(["done-when", "ST-99"], io, undefined, realLocal(tmpdir(), process.env), undefined, undefined, doneWhen)).toBe(2);
+    expect(out).toEqual(["gate: could not run (cannot determine work tree root)"]);
+    expect(main(["done-when", "ST-99"], io)).toBe(2);
   });
 
   it.each([[[]], [["ST-99", "x"]], [["../ST-99"]]])("prints the usage for %j", async (words) => {

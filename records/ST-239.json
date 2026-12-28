@@ -283,6 +283,18 @@
       "verdict": "clear",
       "commit": "8480811e05275810b585e0e0da5967fa414b0f09",
       "answer": "https://github.com/RomanceChika/kaninabe/pull/524#issuecomment-8162644400"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "a07eadf74d366e3915448faf5e9868c379414a61",
+      "config": [
+        "AGENTS.md",
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/review.md",
+        "docs/rules/process/common/standards/push-and-merge.md"
+      ]
     }
   ]
 }

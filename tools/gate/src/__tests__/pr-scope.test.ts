@@ -938,7 +938,7 @@ describe("a frozen-security-fix PR and the brief of its own unit (ST-111, item 1
     expect(fix([FROZEN, "plan/briefs/ST-900.yaml"], { reviewerLines: 0 })).toEqual(["reviewers (pr)", "security-fix-test (pr)"]);
   });
 
-  it("keeps the answer for the other kinds: a module or a contract does not take a brief that is changed, and a gate-hotfix and a stopper do", () => {
+  it("keeps the answer for the other kinds: a module or a contract does not take a brief when the input has no file changes, and a gate-hotfix and a stopper do", () => {
     const answer = (given: Partial<ScopeInput> & Pick<ScopeInput, "kind">): string[] =>
       brief(scope(input({ unit: "ST-900", reviewerLines: 2, paths: ["plan/briefs/ST-900.yaml"], ...given })));
     expect(answer({ kind: "module", place: "base" })).toEqual(["outside-scope plan/briefs/ST-900.yaml"]);

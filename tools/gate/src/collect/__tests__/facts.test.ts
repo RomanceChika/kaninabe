@@ -257,12 +257,12 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
 
   it("gives the places that hold something in the brief of the merge base and in that of each commit", () => {
     const repo = make();
-    const [first, second, third] = ["docs", "wiring", "carry"].map((kind) => unitBrief(kind, ["README.md"]));
+    const [first, second, third] = ["docs", "wiring", "carry"].map((kind) => unitBrief(kind, [["a", "b"].map((one) => `${one.repeat(60)}/`).join("") + "c".repeat(38)]));
     const round = { scope: "brief", role: "reviewer-a", verdict: "findings", causes: { "brief-gap": 1 }, brief: "1".repeat(64), at: ["goal[0]"] };
     const base = repo.commit({ [BRIEF_PATH]: String(first) });
     repo.commit({ [BRIEF_PATH]: String(second), [P]: recordText("base", { rounds: [round] }) });
-    const head = repo.commit({ [BRIEF_PATH]: String(third) });
-    expect(recordOf(written(attempt(repo, base, head))).pointed).toEqual([first, second, third].map((text) => ({ sha256: sha256(Buffer.from(String(text))), at: ["goal[0]"] })));
+    const [head, tip] = [repo.commit({ [BRIEF_PATH]: String(third) }), repo.git("checkout", "-q", "-b", "dev", base) + repo.commit({ [BRIEF_PATH]: null })];
+    expect(recordOf(written(attempt(repo, tip, head))).pointed).toEqual([first, second, third].map((text) => ({ sha256: sha256(Buffer.from(String(text))), at: ["goal[0]"] })));
   });
 
   it("gives null for a file above 65,536 bytes, a head record without a unit, and a malformed head record", () => {

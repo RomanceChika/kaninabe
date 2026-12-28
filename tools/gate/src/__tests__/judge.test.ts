@@ -280,7 +280,7 @@ describe("gate judge through main (brief S0-2b4a, 4.6)", () => {
 describe("gate judge has a green pull request of the kinds that hold no module", () => {
   it.each([
     ["gate-hotfix", {}, "tools/gate/src/"],
-    ["sample", { sample: true }, "labs/"],
+    ["sample", { sample: true, adds: [`labs/a/${"n".repeat(25)}.json`], basis: { [`labs/a/${"n".repeat(25)}.json`]: "{}\n" } }, "labs/"],
   ] as const)("%s", (kind, variant, touched) => {
     const repo = make();
     tables(repo);
@@ -292,8 +292,8 @@ describe("gate judge has a green pull request of the kinds that hold no module",
 describe("gate judge reads the brief and the plan of the unit", () => {
   const asked = unitPlan().replace("questions: []", "questions:\n  - at: goal[0]");
   it.each([
-    ["another kind than the record", { brief: unitBrief("docs") }, `unit-ref ${BRIEF_FILE}: kind: `],
-    ["a key that the form does not have", { plan: `${unitPlan()}facts: []\n` }, `unit-form ${PLAN_FILE}: `],
+    ["another kind than the record", { brief: unitBrief("docs") }, `unit-ref ${BRIEF_FILE}: kind: `], ["the section 10 in a scope of the section 1", { brief: unitBrief("stopper", ["tools/gate/src/", "arch/v3/interfaces.md#1"]), plan: unitPlan().replace("design_changes: []", "design_changes:\n  - at: arch/v3/interfaces.md#10\n    decides: order") }, `unit-ref ${PLAN_FILE}: design_changes[0].at: outside the scope`],
+    ["a key that the form does not have", { plan: `${unitPlan()}facts: []\n` }, `unit-form ${PLAN_FILE}: (top): 1 unknown key(s)`], ...[["plan: 1", "plan: 1\nplan: 1", "line 2: a key that is there twice"], ["questions: []", "questions: []\n  why: x", "line 10: not at the place of a key"], ["v3:test", "&a v3:test", "line 8: not a plain value"]].map(([from = "", to = "", why = ""]) => [why, { plan: unitPlan().replace(from, to) }, `unit-form ${PLAN_FILE}: ${why}`] as const), ...["a".repeat(61), "-c/a.ts", "to*ls/a.ts"].map((entry) => [`no path: ${entry}`, { plan: unitPlan(undefined, [entry]) }, `unit-form ${PLAN_FILE}: content_at[2]: not a path`] as const),
     ["a question that is left", { plan: asked }, `unit-open ${PLAN_FILE}: `],
   ] as const)("%s", (_name, variant, finding) => {
     const repo = make();

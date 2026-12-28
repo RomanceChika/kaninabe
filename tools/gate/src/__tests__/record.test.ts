@@ -230,7 +230,7 @@ describe("(l) config in the record schema (ST-63)", () => {
     ["empty list", []],
     ["empty path", ["AGENTS.md", ""]],
     ["repeated path", ["AGENTS.md", "other", "AGENTS.md"]],
-    ["words", ["AGENTS.md is read"]],
+    ["words", ["AGENTS.md is read"]], ["161 characters", ["a".repeat(161)]],
     ["scalar", "AGENTS.md"],
     ["null", null],
     ["non-string member", ["AGENTS.md", 1]],
@@ -262,6 +262,7 @@ describe("the place that a finding about a brief or a plan points at", () => {
     expect(readRecord(`${text}\n`)).toBeDefined();
     expect(readRecord(text.replace('"id"', '"id": "more words",\n  "id"'))).toBeUndefined();
     expect(readRecord("{")).toBeUndefined();
+    expect(['"process":1', '"process":1,"__proto__":"more words"'].map((causes) => readRecord(JSON.stringify(rec([fullA(H(1), { process: 1 })])).replace('"process":1', causes)) === undefined)).toEqual([false, true]);
   });
 
   it("refuses a round of a plan that does not name the brief", () => {

@@ -135,7 +135,6 @@ export const fullA = (commit: string, causes?: Raw): Raw => rd("full", "reviewer
 export const fullB = (commit: string, id: number, causes?: Raw): Raw => rd("full", "reviewer-b", { commit, answer: answerLink(id) }, causes);
 export const intentB = (commit: string, id: number, causes?: Raw): Raw => rd("intent", "reviewer-b", { commit, answer: answerLink(id) }, causes);
 export const FINDING: Raw = { "test-gap": 1 };
-/** The one cause of a finding about a brief or a plan. */
 export const GAP: Raw = { "brief-gap": 1 };
 
 /** A record file: the header of a stopper PR with a unit, unless a case changes it (an `undefined` value drops the key). */

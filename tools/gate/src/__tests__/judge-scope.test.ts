@@ -14,10 +14,10 @@ const GREEN_LINES = [...EARLIER_GREEN, "gate brief-scope: green", "gate unit-for
 describe("gate judge holds the paths of a pull request against the brief of the head", () => {
   it("is red for a single path outside the scope while all earlier gates stay green, and names no text of the brief", () => {
     const repo = ready();
-    const a = judged(repo, ...pr(repo, { basis: { "tools/metrics/src/__tests__/outside.test.ts": "// test\n" } }));
+    const a = judged(repo, ...pr(repo, { brief: unitBrief("stopper", ["README.md", "tools/gate/src/", "tools/metrics/src/__tests__/out", "tools/metrics/src/__test/"]), basis: { "tools/metrics/src/__tests__/outside.test.ts": "// test\n" } }));
     expect(a.out).toEqual([
       ...EARLIER_GREEN, "brief-outside tools/metrics/src/__tests__/outside.test.ts: outside the scope of the brief",
-      "gate brief-scope: 1 finding(s)", expect.stringContaining("unit-place tools/metrics/src/__tests__/outside.test.ts: "), "gate unit-form: 1 finding(s)", "gate carry: green", "gate judge: red",
+      "gate brief-scope: 1 finding(s)", expect.stringContaining("unit-place tools/metrics/src/__tests__/outside.test.ts: "), ...[2, 3].map((n) => expect.stringContaining(`scope.touches[${n}]: names a place`)), "gate unit-form: 3 finding(s)", "gate carry: green", "gate judge: red",
     ]);
     expect(a.code).toBe(1);
   });
@@ -63,10 +63,10 @@ describe("gate judge holds the paths of a pull request against the brief of the 
 
   it("refuses a brief of the earlier form that is added or changed, and lets one go", () => {
     const repo = ready();
-    const [base] = recordPr(repo, {}, { "docs/handoffs/ST-1.md": "a\n", "docs/handoffs/ST-2.md": "a\n" }, { unit: "ST-99" });
-    const head = repo.commit({ "docs/handoffs/ST-1.md": `${MARKER}\n`, "docs/handoffs/ST-2.md": null, "docs/handoffs/ST-3.md": "a\n" });
+    const [base] = recordPr(repo, {}, { "docs/handoffs/ST-1.md": "a\n", "docs/handoffs/ST-2.md": "a\n", "docs/Handoffs/ST-4.md": "a\n", "docs/a.yaml": "a\n", "tools/a.txt": "a\n" }, { unit: "ST-99" });
+    const head = repo.commit({ "docs/handoffs/ST-1.md": `${MARKER}\n`, "docs/handoffs/ST-2.md": null, "docs/handoffs/ST-3.md": "a\n", "docs/Handoffs/ST-4.md": "b\n", "docs/a.yaml": "b\n", "tools/a.txt": "b\n" });
     const a = judged(repo, base, head);
-    expect(a.out.filter((l) => l.startsWith("unit-place"))).toEqual(["ST-1", "ST-3"].map((id) => expect.stringContaining(`unit-place docs/handoffs/${id}.md: `)));
+    expect(a.out.filter((l) => l.startsWith("unit-place"))).toEqual([...["Handoffs/ST-4", "handoffs/ST-1", "handoffs/ST-3"].map((id) => `docs/${id}.md: the briefs of the earlier forms are closed`), "docs/a.yaml: ", "tools/a.txt: "].map((text) => expect.stringContaining(`unit-place ${text}`)));
     expect(a.out.join("\n")).not.toContain(MARKER);
   });
 

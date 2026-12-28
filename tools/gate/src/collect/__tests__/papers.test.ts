@@ -50,7 +50,7 @@ it("gives, for each version of the brief and the plan that a commit has, the pla
   const { git, shas } = at({ [BRIEF_FILE]: unitBrief(), [PLAN_FILE]: unitPlan() }, { [BRIEF_FILE]: unitBrief("docs", ["README.md"]) });
   const commits = [shas.mergeBase, shas.head];
   const read = (rounds: object[], header: object = { unit: "ST-99" }) => recordSchema.parse({ record: 1, id: "ST-99", kind: "stopper", ...header, rounds });
-  const round = { scope: "brief", role: "reviewer-a", verdict: "findings", causes: { "brief-gap": 2 }, brief: "1".repeat(64), at: ["goal[0]", "scope.touches[1]"] };
+  const round = { scope: "brief", role: "reviewer-a", verdict: "findings", causes: { "brief-gap": 2 }, brief: "1".repeat(64), at: ["goal[0]", "scope.touches[1]", "scope.not_ours", "stops"] };
   const plan = { ...round, scope: "plan", plan: "2".repeat(64), at: ["done_when[0].check", "done_when[1].check"] };
   expect(pointedAt(git, commits, read([round, round, plan]))).toEqual([
     { sha256: sha(unitBrief("docs", ["README.md"])), at: ["goal[0]"] },

@@ -118,7 +118,6 @@ const givenObjects = (given: Given, repo: Repo): void => {
     for (const name of [RECORD, "plan/briefs/ST-99.yaml", "plan/plans/ST-99.yaml", "bindings.yaml", "arch/v3/interfaces.md", "tools/gate/ai-tool-config.tsv"]) {
       given("treeEntry", [sha, name], ok(tree.get(name) ?? null));
     }
-    // The places that the scope of the brief of `judge-repo.ts` names, and the folder of each.
     for (const name of ["README.md", "tools/gate/src", "tools/gate"]) given("treeEntry", [sha, name], ok([...tree.entries()].find(([file]) => file === name || file.startsWith(`${name}/`))?.[1] ?? null));
   }
   for (const [object, bytes] of blobs) {

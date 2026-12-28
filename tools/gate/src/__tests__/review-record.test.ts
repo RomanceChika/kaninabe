@@ -302,6 +302,7 @@ const cases: readonly Case[] = [
   { name: "an intent round answer on another number", given: plain([bA, bB, basis, fA, fB, intentBwith(answerLink(11, "pull", REPO, 81))]), expected: ["answer (pr)"] },
   { name: "a brief round answer in another repository", given: plain([bA, rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", "other/name") }), ...g().slice(2)]), expected: ["answer (pr)"] },
   { name: "a brief round answer on an issue of this repository with another number", given: plain([bA, rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", REPO, 7) }), ...g().slice(2)]), expected: [], silent: ["answer"] },
+  { name: "a plan round answer on an issue, in no order with those of the pull request", given: plain([rd("plan", "reviewer-b", { brief: BRIEF, plan: BRIEF, answer: answerLink(99, "issues", REPO, 7) }), ...g()]), expected: [], silent: ["answer"] },
   { name: "comment ids that are equal", given: plain([...without(g(), 5), intentB(H(2), 10)]), expected: ["answer (pr)"] },
   { name: "comment ids that decrease", given: plain([...without(g(), 5), intentB(H(2), 9)]), expected: ["answer (pr)"] },
   { name: "comment ids in the array order, the intent round first", given: plain([bA, bB, basis, fA, intentB(H(2), 10), fullB(H(2), 11)]), expected: [], silent: ["answer"] },

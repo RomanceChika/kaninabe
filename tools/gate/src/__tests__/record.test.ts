@@ -9,7 +9,7 @@ const ok = (value: unknown): boolean => recordSchema.safeParse(value).success;
 const withRound = (round: Raw): Raw => rec([round]);
 const everyScope: Raw[] = [
   briefA(), briefB(OLD_BRIEF, FINDING), rd("brief", "reviewer-b", { brief: OLD_BRIEF, answer: answerLink(5, "issues") }),
-  planA(), { ...planA(undefined, FINDING), at: ["done_when[0].check"] },
+  planA(), { ...planA(undefined, { "brief-gap": 1 }), at: ["done_when[0].check"] },
   rd("question", "implementer", { brief: OLD_BRIEF }, { "brief-gap": 1 }),
   basisA(H(1)), diffA(H(2), H(1), { "implementation-defect": 2 }), fullA(H(2)), fullB(H(2), 10), intentB(H(2), 11),
 ];
@@ -237,21 +237,19 @@ describe("(l) config in the record schema (ST-63)", () => {
 });
 
 describe("the place that a finding about a brief or a plan points at", () => {
-  it.each([
-    ["a key of the brief", { ...briefA(OLD_BRIEF, FINDING), at: ["goal[2]", "scope.not_ours"] }, true],
-    ["a key of the plan", { ...planA(undefined, FINDING), at: ["design_changes[7].decides"] }, true],
-    ["a key that the form does not have", { ...briefA(OLD_BRIEF, FINDING), at: ["facts"] }, false],
-    ["a key of the other form", { ...briefA(OLD_BRIEF, FINDING), at: ["done_when[0].check"] }, false],
-    ["a place beyond the most that a list holds", { ...briefA(OLD_BRIEF, FINDING), at: ["goal[3]"] }, false],
-    ["a key that the machine judges", { ...briefA(OLD_BRIEF, FINDING), at: ["parent"] }, false],
-    ["a key under a text", { ...briefA(OLD_BRIEF, FINDING), at: ["goal[0].why"] }, false],
-    ["the whole of the scope", { ...briefA(OLD_BRIEF, FINDING), at: ["scope"] }, false],
-    ["words after the key", { ...briefA(OLD_BRIEF, FINDING), at: ["goal[0] says too little"] }, false],
-    ["an empty list", { ...briefA(OLD_BRIEF, FINDING), at: [] }, false],
-    ["a clear round", { ...briefA(), at: ["goal[0]"] }, false],
-    ["a round of another scope", { ...fullA(H(1), FINDING), at: ["goal[0]"] }, false],
-  ])("%s", (_name, round, accepted) => {
-    expect(ok(withRound(round))).toBe(accepted);
+  const gap = { "brief-gap": 1 };
+  it("is a key of the form of the file", () => {
+    expect(ok(withRound({ ...briefA(OLD_BRIEF, gap), at: ["goal[2]", "scope.not_ours"] }))).toBe(true);
+    expect(ok(withRound({ ...planA(undefined, gap), at: ["design_changes[7].decides"] }))).toBe(true);
+  });
+
+  /** A key that the form does not have, one of the other form, one beyond the most of a list, one that the machine judges, one under a text, the whole of a map, words after a key, no key, and one key twice. */
+  it.each([["facts"], ["done_when[0].check"], ["goal[3]"], ["parent"], ["goal[0].why"], ["scope"], ["goal[0] says too little"], [], ["goal[0]", "goal[0]"]].map((at) => [at]))("is not %j", (at) => {
+    expect(ok(withRound({ ...briefA(OLD_BRIEF, gap), at }))).toBe(false);
+  });
+
+  it("stands in no clear round, in none of another scope, and with no other cause", () => {
+    for (const round of [briefA(), fullA(H(1), gap), briefA(OLD_BRIEF, { "brief-gap": 1, process: 1 }), planA(undefined, { "implementation-defect": 1 })]) expect(ok(withRound({ ...round, at: ["goal[0]"] }))).toBe(false);
   });
 
   it("reads a record only as it is written: a key that stands twice is not one", () => {

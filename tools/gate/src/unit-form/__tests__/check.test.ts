@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { input } from "../../__tests__/support.ts";
 import type { ScopeInput } from "../../input.ts";
-import { doneWhenOf, unitForm, unitFormRuleIds } from "../check.ts";
+import { changedSections, doneWhenOf, unitForm, unitFormRuleIds } from "../check.ts";
 import { unitScope } from "../scope.ts";
 import { BRIEF, PLAN } from "./support.ts";
 
@@ -15,7 +15,7 @@ interface Case { readonly brief?: string; readonly plan?: string; readonly paths
 const given = ({ brief = BRIEF, plan = PLAN, paths = [SOURCE], papers = {}, over = {} }: Case): ScopeInput =>
   input({
     kind: "module", unit: "C-16c", paths: [...paths],
-    papers: { changes: paths.map((path) => ({ path, status: "M" })), files: [{ path: B, text: brief }, { path: P, text: plan }], sections: [], missing: [], ...papers },
+    papers: { changes: paths.map((path) => ({ path, status: "M" })), files: [{ path: B, text: brief }, { path: P, text: plan }], sections: [], missing: [], changedSections: [], misplaced: [], ...papers },
     ...over,
   });
 const found = (c: Case): string[] => unitForm(given(c), base).map((f) => `${f.rule} ${f.path} ${f.message}`);
@@ -24,6 +24,7 @@ const changed = (path: string, status: "A" | "M" | "D" = "A"): Case => ({ papers
 describe("gate unit-form", () => {
   it("says nothing of a brief and a plan that name what is there", () => {
     expect(found({})).toEqual([]);
+    expect(found({ brief: BRIEF.replace("#7", "#7.2"), papers: { changes: [{ path: "arch/v3/interfaces.md", status: "M" }], changedSections: ["7.2"] } })).toEqual([]);
   });
 
   it.each<[string, Case, string]>([
@@ -45,25 +46,30 @@ describe("gate unit-form", () => {
     ["content outside the scope", { plan: PLAN.replace("  - compiler/emit/src/view/__tests__/\n", "  - compiler/emit/src/other/__tests__/\n") }, `unit-ref ${P} content_at[0]: outside`],
     ["a check without the path it takes", { plan: PLAN.replace("    target: compiler/emit/src/view/__tests__/view.test.ts\n", "") }, `unit-ref ${P} done_when[1].target: missing`],
     ["a path for a check that takes none", { plan: PLAN.replace("check: v3:test\n", "check: v3:test\n    target: compiler/emit/src/view/a.ts\n") }, `unit-ref ${P} done_when[0].target: the check takes none`],
-    ["a question that is left while the code changes", { plan: PLAN.replace("[]\n", "\n  - 列の順をだれが決めるか\n").replace("questions: \n", "questions:\n") }, `unit-open ${P} `],
-    ["a brief in the earlier place", changed("docs/handoffs/C-16c.md"), "unit-place docs/handoffs/C-16c.md "],
-    ["a brief in the earlier place in other letters", changed("docs/Handoffs/C-16c.md", "M"), "unit-place docs/Handoffs/C-16c.md "],
-    ["a note beside the brief", changed("plan/briefs/C-16c.md"), "unit-place plan/briefs/C-16c.md "],
-    ["a new folder of plan/", changed("plan/notes/C-16c.yaml"), "unit-place plan/notes/C-16c.yaml "],
-    ["an old brief as a new document of the module", changed("compiler/emit/src/view/BRIEF.md"), "unit-place compiler/emit/src/view/BRIEF.md "],
-    ["an old brief among the tests", changed("compiler/emit/src/view/__tests__/brief.txt"), "unit-place compiler/emit/src/view/__tests__/brief.txt "],
-    ["an old brief among the known gaps", changed("docs/known-gaps/brief.md"), "unit-place docs/known-gaps/brief.md "],
-    ["more text in a document that is there", changed("compiler/emit/src/view/SPEC.md", "M"), "unit-place compiler/emit/src/view/SPEC.md "],
-    ["the brief of another unit", changed("plan/briefs/C-16d.yaml"), "unit-place plan/briefs/C-16d.yaml "],
-    ["the list of the parents taken away", changed("plan/pbis.yaml", "D"), "unit-place plan/pbis.yaml "],
+    ["a question that is left while the code changes", { plan: PLAN.replace("questions: []", "questions:\n  - at: design_changes[0].decides") }, `unit-open ${P} `],
+    ["a section of the book that no design change names", { papers: { changedSections: ["7.2", "7.2.1", "7.20"] } }, "unit-place arch/v3/interfaces.md the section 7.20 "],
+    ["a scope at a place that cannot be there", { paths: [B, P], papers: { misplaced: ["compiler/emit/src/view/"] } }, `unit-ref ${B} scope.touches[0]: `],
+    ["a question about a goal that is not there", { paths: [B, P], plan: PLAN.replace("questions: []", "questions:\n  - at: goal[2]") }, `unit-ref ${P} questions[0].at: `],
+    ["content in a folder that is not of tests", { plan: PLAN.replace("/__tests__/\n", "/\n") }, `unit-ref ${P} content_at[0]: not a place`],
   ])("names %s", (_name, c, expected) => {
     expect(found(c)).toEqual([expect.stringContaining(expected)]);
     expect(unitFormRuleIds).toContain(expected.split(" ")[0]);
   });
 
+  /** An earlier brief, a note beside the papers, a paper of another unit, a document in any ending, and a new file, each of which the plan does not name. */
+  it.each([
+    ["A", "docs/handoffs/C-16c.md"], ["M", "docs/Handoffs/C-16c.md"], ["A", "plan/briefs/C-16c.md"], ["A", "plan/notes/C-16c.yaml"], ["A", "compiler/emit/src/view/BRIEF.md"],
+    ["A", "compiler/emit/src/view/__tests__/brief.txt"], ["A", "docs/known-gaps/brief.md"], ["M", "compiler/emit/src/view/SPEC.md"], ["A", "plan/briefs/C-16d.yaml"], ["D", "plan/plans/C-16d.yaml"],
+    ["A", "docs/rules/NOTE"], ["A", "tools/gate/x.org"], ["A", "docs/intake/x.yaml"], ["A", "compiler/emit/src/view/note.ts"], ["A", "compiler/emit/src/view/handoff-notes.yaml"],
+    ["A", "compiler/emit/src/view/__tests__/note.ts"], ["D", "plan/pbis.yaml"],
+  ] as const)("does not let the change %s %s in", (status, path) => {
+    expect(found(changed(path, status))).toEqual([expect.stringContaining(`unit-place ${path} `)]);
+  });
+
   it("lets a question stand while only the papers of the unit change, and an earlier brief go", () => {
-    expect(found({ plan: PLAN.replace("questions: []", "questions:\n  - 列の順をだれが決めるか"), paths: [B, P] })).toEqual([]);
+    expect(found({ plan: PLAN.replace("questions: []", "questions:\n  - at: goal[0]"), paths: [B, P] })).toEqual([]);
     expect(found(changed("docs/handoffs/C-1.md", "D"))).toEqual([]);
+    for (const path of ["docs/.vitepress/config.ts", "docs/package.json", ".githooks/pre-commit", "tools/gate/security-paths.tsv"]) expect(found(changed(path, "M"))).toEqual([]);
   });
 
   it("admits a new document that the plan names, and a section that the change brings", () => {
@@ -71,7 +77,25 @@ describe("gate unit-form", () => {
     expect(found({ ...changed(own), plan: PLAN.replace("content_at:\n", `content_at:\n  - ${own}\n`) })).toEqual([]);
     const later = PLAN.replace("#7.2", "#7.9");
     expect(found({ plan: later })).toHaveLength(1);
+    expect(found({ plan: later, paths: [B, P] })).toEqual([]);
+    expect(found({ plan: PLAN.replace("#7.2", "#9.1"), brief: BRIEF.replace("#7", "#9"), paths: [B, P] })).toHaveLength(2);
     expect(found({ plan: later, papers: { sections: ["7.9"] } })).toEqual([]);
+  });
+
+  it("admits a new file and a new test that the plan names, and the new files of a carry", () => {
+    const own = "compiler/emit/src/view/b.ts";
+    expect(found({ ...changed(own), plan: PLAN.replace("content_at:\n", `content_at:\n  - ${own}\n`) })).toEqual([]);
+    expect(found(changed("compiler/emit/src/view/__tests__/b.test.ts"))).toEqual([]);
+    for (const path of [own, "compiler/emit/src/view/SPEC.md"]) expect(found({ ...changed(path), brief: BRIEF.replace("module", "carry"), over: { kind: "carry" } })).toEqual([]);
+    expect(found({ ...changed("compiler/emit/src/view/a.lock"), plan: PLAN.replace("content_at:\n", "content_at:\n  - compiler/emit/src/view/a.lock\n") })).toEqual([]);
+  });
+
+  it("tells which sections differ between two versions of the book", () => {
+    const book = "# Book\n\n## 7. View\na\n### 7.2 Columns\nb\n";
+    expect(changedSections(book, book)).toEqual([]);
+    expect(changedSections(book, `${book}c\n## 8. New\n`)).toEqual(["7.2", "8"]);
+    expect(changedSections(book, book.replace("# Book", "# Notes").replace("\na\n", "\n"))).toEqual(["0", "7"]);
+    expect(changedSections(book, "## 7. View\na\n")).toEqual(["0", "7.2"]);
   });
 
   it("names the paths that are not there only once more than the papers changes", () => {
@@ -110,7 +134,7 @@ describe("gate unit-form", () => {
   });
 
   it("gives the checks of a plan that has no finding, and stops at one that has", () => {
-    const papers = given({}).papers ?? { changes: [], files: [], sections: [], missing: [] };
+    const papers = given({}).papers ?? { changes: [], files: [], sections: [], missing: [], changedSections: [], misplaced: [] };
     expect(doneWhenOf("C-16c", papers, base, "module").map((row) => row.check)).toEqual(["v3:test", "vitest"]);
     expect(() => doneWhenOf("C-16c", { ...papers, files: papers.files.slice(1) }, base, "module")).toThrow("no brief of this unit");
     expect(() => doneWhenOf("C-16c", { ...papers, files: papers.files.slice(0, 1) }, base, "module")).toThrow("is not there");

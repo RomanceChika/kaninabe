@@ -36,7 +36,7 @@ plan は、何を決め、中身をどこに書き、何で終わりを判定す
 <!-- keys:end -->
 
 - `design_changes[].at` が指せるのは、base に在る `docs/rules/` の文書と、設計書(`arch/v3/interfaces.md`)の節だけである。設計書は `content_at` に書かない。
-- plan の path は、どれも `scope.touches` の中だけを指す。`content_at` に、`plan/pbis.yaml` は書き、unit 自身の brief、plan、記録は書かない。足せる文書は、`docs/rules/`、`docs/specs/`、`docs/known-gaps/`、`docs/intake/` の md と、`README.md`、`SPEC.md`、`SKILL.md` である。
+- plan の path は、どれも `scope.touches` の中だけを指す。`content_at` に、`plan/pbis.yaml` は書き、unit 自身の brief、plan、記録は書かない。足せる文書は、`docs/rules/`、`docs/specs/`、`docs/known-gaps/`、`docs/intake/`、`plan/forecasts/` の md と、`README.md`、`SPEC.md`、`SKILL.md`、folder `fixtures/` の下の file である。
 - `check` の語と、`target` を取る検査は、`tools/gate/src/done-when/checks.table.ts` に在るものだけである。
 - 事実、例、test の一覧、理由は書かない。test は test の file に、決めた文は `design_changes` が指す文書に、差分として書く。
 - 迷いは文で書かず、決められない所の key(「review の問い」を持ち、中身の在る key)を `questions` に書いて strategist に戻す。1 つでも残れば、実装に進めない。答えが出たら消す。

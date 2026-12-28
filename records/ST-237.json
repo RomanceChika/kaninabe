@@ -1,0 +1,24 @@
+{
+  "record": 1,
+  "id": "ST-237",
+  "kind": "stopper",
+  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+  "unit": "ST-237",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "235d09b991f7191cdfa311b5591dab8ec97d6eeb29fb5d4df1cc6dbad165bf68"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 3
+      },
+      "commit": "047ae1d8b3af6f36a901258e004b0638772f09cf"
+    }
+  ]
+}

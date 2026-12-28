@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KINDS } from "../input.ts";
-import { CAUSES, readRecord, answerParts, recordSchema } from "../record.ts";
-import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, planA, rd, rec } from "./support.ts";
+import { CAUSES, answerParts, readRecord, recordSchema } from "../record.ts";
+import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, linkA, linkB, planA, rd, rec } from "./support.ts";
 import type { Raw } from "./support.ts";
 
 const REPO_FOR_TEST = "owner/name";
@@ -31,8 +31,8 @@ describe("the record (brief S0-2b1, 4.1)", () => {
     for (const kind of KINDS) expect(ok(rec([], { kind }))).toBe(true);
     expect(ok(rec([], { kind: "feature" }))).toBe(false);
     expect(ok(rec([], { unit: undefined, place: undefined }))).toBe(true);
-    expect(ok(rec([], { kind: "module", place: "tools/gate" }))).toBe(true);
-    expect(ok(rec([], { kind: "module", place: "" }))).toBe(false);
+    expect(ok(rec([], { place: "tools/gate" }))).toBe(true);
+    expect(ok(rec([], { place: "" }))).toBe(false);
   });
 
   it("accepts cast as a name of the form [a-z0-9]+, and leaves an absent key absent (ST-32, 4.1)", () => {
@@ -172,6 +172,66 @@ describe("the record (brief S0-2b1, 4.1)", () => {
 
   it("splits an answer into owner, name, number and comment id", () => {
     expect(answerParts("https://github.com/O.w/N-m/pull/7#issuecomment-12345678901234567890")).toEqual({ owner: "O.w", name: "N-m", number: "7", id: 12345678901234567890n });
+  });
+});
+
+describe("the field from of a brief round (brief ST-50)", () => {
+  it.each([
+    ["a clear brief round of the first reviewer", linkA(OLD_BRIEF, "c".repeat(64))],
+    ["a clear brief round of the second reviewer", linkB(OLD_BRIEF, "c".repeat(64))],
+    ["a clear brief round of the second reviewer with an answer", rd("brief", "reviewer-b", { brief: OLD_BRIEF, from: "c".repeat(64), answer: answerLink(7, "issues") })],
+  ])("accepts from on %s", (_name, round) => {
+    expect(ok(withRound(round))).toBe(true);
+  });
+
+  it.each([
+    ["a brief round of the first reviewer with findings", rd("brief", "reviewer-a", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkA(OLD_BRIEF, "c".repeat(64))],
+    ["a brief round of the second reviewer with findings", rd("brief", "reviewer-b", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkB(OLD_BRIEF, "c".repeat(64))],
+    ["a question round", rd("question", "implementer", { brief: OLD_BRIEF, from: "c".repeat(64) }), rd("question", "implementer", { brief: OLD_BRIEF })],
+    ["a basis round", rd("basis", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), basisA(H(1))],
+    ["a diff round", rd("diff", "reviewer-a", { commit: H(2), since: H(1), from: "c".repeat(64) }), diffA(H(2), H(1))],
+    ["a full round of the first reviewer", rd("full", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), fullA(H(1))],
+    ["a full round of the second reviewer", rd("full", "reviewer-b", { commit: H(1), answer: answerLink(1), from: "c".repeat(64) }), fullB(H(1), 1)],
+    ["an intent round", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(1), from: "c".repeat(64) }), intentB(H(1), 1)],
+  ])("refuses from on %s, and accepts the round without it and a clear brief round with from", (_name, withFrom, without) => {
+    expect(ok(withRound(withFrom))).toBe(false);
+    expect(ok(withRound(without))).toBe(true);
+    expect(ok(withRound(linkA(OLD_BRIEF, "c".repeat(64))))).toBe(true);
+  });
+
+  it.each([
+    ["40 digits", "c".repeat(40)],
+    ["upper case", "C".repeat(64)],
+    ["an empty text", ""],
+  ])("refuses a from of %s, and accepts one of 64 lower-case digits", (_name, from) => {
+    expect(ok(withRound(linkA(OLD_BRIEF, from)))).toBe(false);
+    expect(ok(withRound(linkA(OLD_BRIEF, "c".repeat(64))))).toBe(true);
+  });
+});
+
+describe("(l) config in the record schema (ST-63)", () => {
+  it.each([
+    ["brief", briefA()],
+    ["question", rd("question", "implementer", { brief: OLD_BRIEF })],
+    ["basis", basisA(H(1))],
+    ["diff", diffA(H(2), H(1))],
+    ["intent", intentB(H(2), 10)],
+  ] as const)("refuses config on a %s round", (_name, round) => {
+    expect(recordSchema.safeParse(rec([round])).success).toBe(true);
+    expect(recordSchema.safeParse(rec([{ ...round, config: ["AGENTS.md"] }])).success).toBe(false);
+  });
+
+  it.each([
+    ["empty list", []],
+    ["empty path", ["AGENTS.md", ""]],
+    ["repeated path", ["AGENTS.md", "other", "AGENTS.md"]],
+    ["scalar", "AGENTS.md"],
+    ["null", null],
+    ["non-string member", ["AGENTS.md", 1]],
+  ] as const)("refuses an invalid config on either full round (%s)", (_name, config) => {
+    for (const round of [fullA(H(2)), fullB(H(2), 10)]) {
+      expect(recordSchema.safeParse(rec([{ ...round, config }])).success).toBe(false);
+    }
   });
 });
 

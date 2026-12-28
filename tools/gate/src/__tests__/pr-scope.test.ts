@@ -608,7 +608,7 @@ const otherKindCases: readonly Case[] = [
       kind: "stopper",
       reviewerLines: 2,
       paths: [
-        "tools/arch/src/x.ts", "plan/briefs/S0-2a.yaml", "arch/v3/gate-data.json", BOOK, "plan/dates.json", "docs/rules/x.md", "architecture.json",
+        "tools/arch/src/x.ts", "docs/handoffs/S0-2a.md", "arch/v3/gate-data.json", BOOK, "plan/dates.json", "docs/rules/x.md", "architecture.json",
         "compiler/base/SPEC.md", "compiler/base/tsconfig.json", "compiler/package.json", "compiler/base/src/index.ts", "compiler/lower/src/schema/index.ts",
         "conformance/src/__tests__/a.test.ts", "bindings.yaml", ".github/workflows/ci.yml",
       ],
@@ -674,7 +674,7 @@ const otherKindCases: readonly Case[] = [
   },
   {
     name: "a wiring PR: the registry, the brief and the record of its unit, nothing else",
-    given: input({ kind: "wiring", unit: "W-1", paths: [src("compiler/cli", "registry/rows.ts"), "plan/briefs/W-1.yaml", "records/W-1.json"] }),
+    given: input({ kind: "wiring", unit: "W-1", paths: [src("compiler/cli", "registry/rows.ts"), "docs/handoffs/W-1.md", "records/W-1.json"] }),
     expected: [],
     silentFor: ["wiring-path", "wiring-step-row", "registry-path"],
   },
@@ -685,10 +685,15 @@ const otherKindCases: readonly Case[] = [
     red: ["wiring-step-row"],
   },
   {
+    name: "a wiring PR with the YAML brief and the plan of its unit, and those of another",
+    given: input({ kind: "wiring", unit: "W-1", paths: ["plan/briefs/W-1.yaml", "plan/plans/W-1.yaml", "plan/briefs/W-2.yaml"] }),
+    expected: ["wiring-path plan/briefs/W-2.yaml"],
+  },
+  {
     name: "a wiring PR may touch no other path: not the node, another unit's brief or record, or the registry directory itself",
-    given: input({ kind: "wiring", unit: "W-1", paths: ["compiler/cli/src/node/a.ts", "tools/gate/src/a.ts", "plan/briefs/W-2.yaml", "records/W-2.json", "compiler/cli/src/registry"] }),
+    given: input({ kind: "wiring", unit: "W-1", paths: ["compiler/cli/src/node/a.ts", "tools/gate/src/a.ts", "docs/handoffs/W-2.md", "records/W-2.json", "compiler/cli/src/registry"] }),
     expected: [
-      "wiring-path compiler/cli/src/node/a.ts", "wiring-path tools/gate/src/a.ts", "wiring-path plan/briefs/W-2.yaml", "wiring-path records/W-2.json",
+      "wiring-path compiler/cli/src/node/a.ts", "wiring-path tools/gate/src/a.ts", "wiring-path docs/handoffs/W-2.md", "wiring-path records/W-2.json",
       "wiring-path compiler/cli/src/registry",
     ],
     red: ["wiring-path"],
@@ -702,8 +707,8 @@ const otherKindCases: readonly Case[] = [
   },
   {
     name: "a wiring PR that names no unit has no brief or record to carry",
-    given: input({ kind: "wiring", paths: ["plan/briefs/W-1.yaml", "records/W-1.json"] }),
-    expected: ["wiring-path plan/briefs/W-1.yaml", "wiring-path records/W-1.json"],
+    given: input({ kind: "wiring", paths: ["docs/handoffs/W-1.md", "records/W-1.json"] }),
+    expected: ["wiring-path docs/handoffs/W-1.md", "wiring-path records/W-1.json"],
   },
   {
     name: "a carry PR is judged by gate carry: gate pr-scope asks no path rule of it, and its size class is carry",
@@ -878,62 +883,67 @@ describe("a frozen-security-fix PR and the brief of its own unit (ST-111, item 1
   const fix = (paths: string[], over: Partial<ScopeInput> = {}): string[] => brief(scope(input({ kind: "frozen-security-fix", unit: "ST-900", reviewerLines: 2, paths, ...over })));
 
   it("allows the brief of the unit of the PR beside the frozen path and its test", () => {
-    expect(fix([FROZEN, TEST, "plan/briefs/ST-900.yaml"])).toEqual([]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md"])).toEqual([]);
   });
 
   it("allows the brief of the unit of the PR, with the record of the PR too", () => {
-    expect(fix([FROZEN, TEST, "plan/briefs/ST-900.yaml", "records/ST-900.json"])).toEqual([]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md", "records/ST-900.json"])).toEqual([]);
   });
 
-  it("names the brief of another unit", () => {
+  it("allows the YAML brief and the plan of the unit of the PR, and of no other", () => {
+    expect(fix([FROZEN, TEST, "plan/briefs/ST-900.yaml", "plan/plans/ST-900.yaml"])).toEqual([]);
     expect(fix([FROZEN, TEST, "plan/briefs/ST-901.yaml"])).toEqual(["fix-scope plan/briefs/ST-901.yaml"]);
   });
 
+  it("names the brief of another unit", () => {
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-901.md"])).toEqual(["fix-scope docs/handoffs/ST-901.md"]);
+  });
+
   it.each([
-    "plan/briefs/ST-9000.yaml",
-    "plan/briefs/ST-90.yaml",
-    "plan/briefs/ST-900.yaml.bak",
+    "docs/handoffs/ST-9000.md",
+    "docs/handoffs/ST-90.md",
+    "docs/handoffs/ST-900.md.bak",
     "docs/handoffs/ST-900.txt",
     "docs/handoffs/sub/ST-900.md",
-    "plan/briefs/README.yaml",
-    "plan/briefs/st-900.yaml",
-    "plan/briefs/ST-900.yaml/x",
+    "docs/handoffs/README.md",
+    "docs/handoffs/st-900.md",
+    "docs/handoffs/ST-900.md/x",
     "docs/handoffs/x/../ST-900.md",
   ])("names %s: only docs/handoffs/<unit>.md is the brief of the unit", (path) => {
     expect(fix([FROZEN, TEST, path])).toEqual([`fix-scope ${path}`]);
   });
 
   it("takes the unit as a text, not as a pattern", () => {
-    expect(fix([FROZEN, TEST, "plan/briefs/ST-1x1.yaml"], { unit: "ST-1.1" })).toEqual(["fix-scope plan/briefs/ST-1x1.yaml"]);
-    expect(fix([FROZEN, TEST, "plan/briefs/ST-1.1.yaml"], { unit: "ST-1.1" })).toEqual([]);
-    expect(fix([FROZEN, TEST, "plan/briefs/ST-9.yaml"], { unit: "ST-*" })).toEqual(["fix-scope plan/briefs/ST-9.yaml"]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-1x1.md"], { unit: "ST-1.1" })).toEqual(["fix-scope docs/handoffs/ST-1x1.md"]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-1.1.md"], { unit: "ST-1.1" })).toEqual([]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-9.md"], { unit: "ST-*" })).toEqual(["fix-scope docs/handoffs/ST-9.md"]);
   });
 
   it("names every brief when the input has no unit", () => {
-    const given = input({ kind: "frozen-security-fix", reviewerLines: 2, paths: [FROZEN, TEST, "plan/briefs/ST-900.yaml", "plan/briefs/undefined.yaml"] });
-    expect(brief(scope(given))).toEqual(["fix-scope plan/briefs/ST-900.yaml", "fix-scope plan/briefs/undefined.yaml"]);
+    const given = input({ kind: "frozen-security-fix", reviewerLines: 2, paths: [FROZEN, TEST, "docs/handoffs/ST-900.md", "docs/handoffs/undefined.md"] });
+    expect(brief(scope(given))).toEqual(["fix-scope docs/handoffs/ST-900.md", "fix-scope docs/handoffs/undefined.md"]);
   });
 
   it("still names the paths that are neither frozen, nor a test, nor the brief of the unit", () => {
-    expect(fix([FROZEN, TEST, "plan/briefs/ST-900.yaml", "tools/arch/src/main.ts", "docs/known-gaps.md"])).toEqual(["fix-scope tools/arch/src/main.ts", "fix-scope docs/known-gaps.md"]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md", "tools/arch/src/main.ts", "docs/known-gaps.md"])).toEqual(["fix-scope tools/arch/src/main.ts", "fix-scope docs/known-gaps.md"]);
   });
 
   it("does not take the brief for a test path: a PR with a brief and no test still wants a test", () => {
-    expect(fix([FROZEN, "plan/briefs/ST-900.yaml"])).toEqual(["security-fix-test (pr)"]);
+    expect(fix([FROZEN, "docs/handoffs/ST-900.md"])).toEqual(["security-fix-test (pr)"]);
   });
 
   it("still wants two reviewer lines and a test path, as for every frozen-security-fix (item 9 of the brief: the hook does not take these over)", () => {
-    expect(fix([FROZEN, "plan/briefs/ST-900.yaml"], { reviewerLines: 1 })).toEqual(["reviewers (pr)", "security-fix-test (pr)"]);
-    expect(fix([FROZEN, TEST, "plan/briefs/ST-900.yaml"], { reviewerLines: 1 })).toEqual(["reviewers (pr)"]);
-    expect(fix([FROZEN, "plan/briefs/ST-900.yaml"], { reviewerLines: 0 })).toEqual(["reviewers (pr)", "security-fix-test (pr)"]);
+    expect(fix([FROZEN, "docs/handoffs/ST-900.md"], { reviewerLines: 1 })).toEqual(["reviewers (pr)", "security-fix-test (pr)"]);
+    expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md"], { reviewerLines: 1 })).toEqual(["reviewers (pr)"]);
+    expect(fix([FROZEN, "docs/handoffs/ST-900.md"], { reviewerLines: 0 })).toEqual(["reviewers (pr)", "security-fix-test (pr)"]);
   });
 
   it("keeps the answer for the other kinds: no kind but frozen-security-fix takes the brief of the unit for free", () => {
     const answer = (given: Partial<ScopeInput> & Pick<ScopeInput, "kind">): string[] =>
-      brief(scope(input({ unit: "ST-900", reviewerLines: 2, paths: ["plan/briefs/ST-900.yaml"], ...given })));
-    expect(answer({ kind: "module", place: "base" })).toEqual(["outside-scope plan/briefs/ST-900.yaml"]);
-    expect(answer({ kind: "contract", place: "base" })).toEqual(["outside-contract plan/briefs/ST-900.yaml"]);
-    expect(answer({ kind: "gate-hotfix" })).toEqual(["not-gate-path plan/briefs/ST-900.yaml"]);
+      brief(scope(input({ unit: "ST-900", reviewerLines: 2, paths: ["docs/handoffs/ST-900.md"], ...given })));
+    expect(answer({ kind: "module", place: "base" })).toEqual(["outside-scope docs/handoffs/ST-900.md"]);
+    expect(answer({ kind: "contract", place: "base" })).toEqual(["outside-contract docs/handoffs/ST-900.md"]);
+    expect(answer({ kind: "gate-hotfix" })).toEqual(["not-gate-path docs/handoffs/ST-900.md"]);
     expect(answer({ kind: "stopper" })).toEqual([]);
     expect(answer({ kind: "docs" })).toEqual(["kind-not-built (pr)"]);
   });
@@ -962,7 +972,7 @@ describe("a PR of every kind that fixes a design file the scope of its kind allo
 
 describe("a module or contract PR carries the brief of its own unit and a new known gap (ST-142)", () => {
   const UNIT = "ST-900";
-  const BRIEF = `plan/briefs/${UNIT}.yaml`;
+  const BRIEF = `docs/handoffs/${UNIT}.md`;
   const GAP = "docs/known-gaps/some-gap.md";
   /** A path that neither kind allows for the place `base`. */
   const OUTSIDE = "packages/runtime/src/index.ts";
@@ -990,23 +1000,29 @@ describe("a module or contract PR carries the brief of its own unit and a new kn
       expect(judge(kind, [[BRIEF, "A"], [GAP, "A"], OUTSIDE])).toEqual([`${rule} ${OUTSIDE}`]);
     });
     it.each([
-      "plan/briefs/ST-901.yaml",
-      "plan/briefs/ST-90.yaml",
-      "plan/briefs/ST-9000.yaml",
-      "plan/briefs/st-900.yaml",
-      "plan/briefs/ST-900.yaml.bak",
+      "docs/handoffs/ST-901.md",
+      "docs/handoffs/ST-90.md",
+      "docs/handoffs/ST-9000.md",
+      "docs/handoffs/st-900.md",
+      "docs/handoffs/ST-900.md.bak",
       "docs/handoffs/ST-900.txt",
       "docs/handoffs/sub/ST-900.md",
-      "plan/briefs/ST-900.yaml/x",
-      "plan/briefs/XST-900.yaml",
+      "docs/handoffs/ST-900.md/x",
+      "docs/handoffs/XST-900.md",
       "docs/handoffs/ST-900xmd",
-      "x/plan/briefs/ST-900.yaml",
+      "x/docs/handoffs/ST-900.md",
     ])("names %s: only docs/handoffs/<unit>.md of its own unit is taken", (path) => {
       expect(judge(kind, [[path, "A"]])).toEqual([`${rule} ${path}`]);
     });
     it("names the brief of an unknown unit: a record with no unit takes no brief", () => {
-      for (const path of [BRIEF, "plan/briefs/ST-901.yaml", "plan/briefs/undefined.yaml"]) {
+      for (const path of [BRIEF, "docs/handoffs/ST-901.md", "docs/handoffs/undefined.md"]) {
         expect(judge(kind, [[path, "A"]], { unit: undefined })).toEqual([`${rule} ${path}`]);
+      }
+    });
+    it("takes the YAML brief and the plan of its own unit, added or edited", () => {
+      for (const path of [`plan/briefs/${UNIT}.yaml`, `plan/plans/${UNIT}.yaml`]) {
+        expect([judge(kind, [[path, "A"]]), judge(kind, [[path, "M"]])]).toEqual([[], []]);
+        expect([judge(kind, [[path, "D"]]), judge(kind, [[path, "A"]], { unit: "ST-901" })]).toEqual([[`${rule} ${path}`], [`${rule} ${path}`]]);
       }
     });
     it("takes a new known gap without a unit: only the brief needs the unit", () => {
@@ -1014,9 +1030,9 @@ describe("a module or contract PR carries the brief of its own unit and a new kn
     });
     it("takes each of the two by its own status: the brief added and the gap changed, and the other way round", () => {
       expect(judge(kind, [[BRIEF, "A"], [GAP, "M"]])).toEqual([`stopper-path ${GAP}`]);
-      expect(judge(kind, [[BRIEF, "M"], [GAP, "A"]])).toEqual([]);
+      expect(judge(kind, [[BRIEF, "M"], [GAP, "A"]])).toEqual([`${rule} ${BRIEF}`]);
     });
-    it.each(["D", "T"] as const)("names its own brief when its status is %s", (status) => {
+    it.each(["M", "D", "T"] as const)("names its own brief when its status is %s", (status) => {
       expect(judge(kind, [[BRIEF, status]])).toEqual([`${rule} ${BRIEF}`]);
     });
     it.each(["M", "D", "T"] as const)("names a known gap when its status is %s", (status) => {
@@ -1052,7 +1068,7 @@ describe("a module or contract PR carries the brief of its own unit and a new kn
 
   it.each([
     ["stopper", { kind: "stopper", place: "tools/gate" }, []],
-    ["gate-hotfix", { kind: "gate-hotfix" }, ["not-gate-path plan/briefs/ST-900.yaml", "not-gate-path docs/known-gaps/some-gap.md"]],
+    ["gate-hotfix", { kind: "gate-hotfix" }, ["not-gate-path docs/handoffs/ST-900.md", "not-gate-path docs/known-gaps/some-gap.md"]],
     ["wiring", { kind: "wiring" }, ["wiring-path docs/known-gaps/some-gap.md"]],
     ["frozen-security-fix", { kind: "frozen-security-fix" }, ["fix-scope docs/known-gaps/some-gap.md", "security-fix-test (pr)"]],
     ["carry", { kind: "carry" }, []],

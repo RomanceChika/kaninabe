@@ -7,7 +7,7 @@ type Row = string | readonly [string, "A" | "M" | "D" | "T"];
 const changes = (rows: readonly Row[]) => ({ text: "", changes: rows.map((r) => (typeof r === "string" ? { path: r, status: "A" as const } : { path: r[0], status: r[1] })) });
 
 const UNIT = "LAB-1";
-const BRIEF = `plan/briefs/${UNIT}.yaml`;
+const BRIEF = `docs/handoffs/${UNIT}.md`;
 const RECORD = `records/${UNIT}.json`;
 
 const judge = (place: string | undefined, rows: readonly Row[], over: Partial<ScopeInput> = {}): string[] =>
@@ -100,10 +100,15 @@ describe("gate pr-scope: a sample PR changes the files of its own place and the 
     expect(judge("labs", [...prototype, BRIEF, RECORD])).toEqual([]);
   });
 
-  it("takes the brief of its own unit, and no other brief", () => {
+  it("takes the YAML brief and the plan of its own unit, added or edited, and no other", () => {
+    expect(judge("labs", [`plan/briefs/${UNIT}.yaml`, [`plan/plans/${UNIT}.yaml`, "M"]])).toEqual([]);
+    expect(judge("labs", ["plan/briefs/LAB-2.yaml"])).toEqual(["outside-scope plan/briefs/LAB-2.yaml"]);
+  });
+
+  it("takes the brief of its own unit when it is added, and no other brief", () => {
     expect(judge("labs", [BRIEF])).toEqual([]);
-    expect(judge("labs", [[BRIEF, "M"]])).toEqual([]);
-    expect(judge("labs", [["plan/briefs/LAB-2.yaml", "A"]])).toEqual(["outside-scope plan/briefs/LAB-2.yaml"]);
+    expect(judge("labs", [[BRIEF, "M"]])).toEqual([`outside-scope ${BRIEF}`]);
+    expect(judge("labs", [["docs/handoffs/LAB-2.md", "A"]])).toEqual(["outside-scope docs/handoffs/LAB-2.md"]);
     expect(judge("labs", [BRIEF], { unit: undefined })).toEqual([`outside-scope ${BRIEF}`]);
   });
 

@@ -53,11 +53,28 @@ test('each limit that no check sees has a file of its own', () => {
   }
 });
 
-test('the scan before a post stops without a word to look for, in every playbook that has it', (t) => {
-  const folder = fileURLToPath(new URL(common + 'playbooks/', root));
-  const commands = readdirSync(folder).flatMap((file) => readFileSync(path.join(folder, file), 'utf8').split('\n'))
-    .filter((line) => line.includes('- command: ') && line.includes('scan-pr-text.sh'))
-    .map((line) => JSON.parse(line.trim().replace('- command: ', '')));
+// The steps that carry the scan command among their own checks. A step that names the rule in prose only
+// (the request of pr-to-merge.md) is not here.
+const SCANNED_STEPS = {
+  'plan-work.md': ['review'],
+  'pr-to-merge.md': ['draft'],
+  'work-flow.md': ['brief', 'split', 'plan-review', 'close'],
+};
+// A step starts at its `  - id: ` line. A command counts only as a check (`- command: ` under done_when).
+const stepsOf = (file) => read(common + 'playbooks/' + file).split('\n---\n')[0].split('\n  - id: ').slice(1)
+  .map((text) => ({ id: text.split('\n')[0].trim(), scans: scansIn(text.split('\n    done_when:\n')[1] ?? '') }));
+const scansIn = (checks) => checks.split('\n')
+  .filter((line) => line.startsWith('      - command: ') && line.includes('scan-pr-text.sh'))
+  .map((line) => JSON.parse(line.replace('      - command: ', '')));
+
+test('each listed step has the scan among its own checks, and no other step does', () => {
+  const files = readdirSync(new URL(common + 'playbooks/', root)).filter((file) => file !== 'README.md');
+  const found = files.map((file) => [file, stepsOf(file).filter((step) => step.scans.length > 0).map((step) => step.id)]);
+  assert.deepEqual(Object.fromEntries(found.filter(([, steps]) => steps.length > 0)), SCANNED_STEPS);
+});
+
+test('the scan before a post stops without a word to look for, in every step that has it', (t) => {
+  const commands = Object.keys(SCANNED_STEPS).flatMap((file) => stepsOf(file).flatMap((step) => step.scans));
   assert.ok(commands.length > 0);
   const dir = mkdtempSync(path.join(tmpdir(), 'scan-'));
   t.after(() => rmSync(dir, { recursive: true }));

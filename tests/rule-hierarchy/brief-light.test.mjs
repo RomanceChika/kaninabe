@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 // ST-122: the rules of the kinds of an answer and of the stop after three rounds have one owner each,
 // and the documents that state them agree.
@@ -46,5 +50,24 @@ test('each limit that no check sees has a file of its own', () => {
     const file = 'docs/known-gaps/' + name + '.md';
     assert.ok(existsSync(new URL(file, root)), file);
     assert.match(read(file), /^# .+\n/);
+  }
+});
+
+test('the scan before a post stops without a word to look for, in every playbook that has it', (t) => {
+  const folder = fileURLToPath(new URL(common + 'playbooks/', root));
+  const commands = readdirSync(folder).flatMap((file) => readFileSync(path.join(folder, file), 'utf8').split('\n'))
+    .filter((line) => line.includes('- command: ') && line.includes('scan-pr-text.sh'))
+    .map((line) => JSON.parse(line.trim().replace('- command: ', '')));
+  assert.ok(commands.length > 0);
+  const dir = mkdtempSync(path.join(tmpdir(), 'scan-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const files = { words: 'zzword\n', empty: '', comments: '# a\n\n', scoped: '@docs/ zzword\n', clean: 'plain\n', hit: 'has zzword\n' };
+  for (const [name, text] of Object.entries(files)) writeFileSync(path.join(dir, name), text);
+  for (const command of commands) {
+    const passes = (list, text) => spawnSync('/bin/sh', ['-c', command.replaceAll('<語の一覧の file>', path.join(dir, list))
+      .replace(/<[^<>]*file>/, path.join(dir, text))], { cwd: fileURLToPath(root) }).status === 0;
+    assert.ok(passes('words', 'clean'), command);
+    assert.ok(!passes('words', 'hit'), `a word of the list: ${command}`);
+    for (const list of ['empty', 'comments', 'scoped', 'absent']) assert.ok(!passes(list, 'clean'), `${list}: ${command}`);
   }
 });

@@ -42,11 +42,12 @@ describe("execute", () => {
     expect(performance.now() - start).toBeLessThan(3000);
   });
 
-  it("closes the input, and leaves no timer behind that would keep the program alive", async () => {
-    const timers = () => process.getActiveResourcesInfo().filter((name) => name === "Timeout").length;
-    const before = timers();
-    expect(await go("cat", { timeout: 60 })).toEqual({ code: 0, lines: 0 });
-    expect(timers()).toBe(before);
+  it("closes the input, and stops the timer of its deadline, which would keep the program alive", async () => {
+    const [started, stopped] = [vi.spyOn(globalThis, "setTimeout"), vi.spyOn(globalThis, "clearTimeout")];
+    onTestFinished(() => void vi.restoreAllMocks());
+    expect(await go("sleep 0.2; cat", { timeout: 60 })).toEqual({ code: 0, lines: 0 });
+    const timers = started.mock.results.filter((_result, i) => started.mock.calls[i]?.[1] === 60_000).map(({ value }): unknown => value);
+    expect(timers.map((timer) => stopped.mock.calls.some(([given]) => given === timer))).toEqual([true]);
   });
 
   it.each([{ PATH: "missing" }, { A: "bad\0value" }])("reports a shell that does not start: %j", async (env) => {

@@ -1,12 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { briefForm } from "../brief-form.ts";
-import { briefRun } from "../brief-run/run.ts";
-import { briefScope } from "../brief-scope.ts";
+import { briefForm, readBrief } from "../brief-form.ts";
 import { realLocal } from "../local-pass/local.ts";
 import { light } from "./brief-light-fixture.ts";
-import { tree } from "./brief-run-support.ts";
 import { BRIEF, briefText } from "./judge-repo.ts";
 import { input } from "./support.ts";
 
@@ -27,9 +24,8 @@ const scopeInput = (text: string, over: Partial<Parameters<typeof input>[0]> = {
   input({ kind: "stopper", unit: "ST-99", paths: [BRIEF, ...extra], briefScope: { text, changes: [BRIEF, ...extra].map((p) => ({ path: p, status: "A" as const })) }, ...over });
 const form = (text: string, over: Partial<Parameters<typeof input>[0]> = {}): string[] =>
   briefForm(scopeInput(text, over)).map((f) => `${f.rule} ${f.message}`);
-const scoped = (text: string, ...extra: string[]): string[] => briefScope(scopeInput(text, {}, extra)).map((f) => `${f.rule} ${f.path}`);
 
-describe("brief-form and brief-scope read the plan of an SBI (ST-158)", () => {
+describe("brief-form reads the plan of an SBI (ST-158)", () => {
   it.each([
     ["with every heading", plan],
     ["without 具体例", head + PLAN + CASES + DONE],
@@ -40,7 +36,6 @@ describe("brief-form and brief-scope read the plan of an SBI (ST-158)", () => {
     ["with a heading of level three, which is not counted", edit("正常系", "### 1. Goal\n正常系")],
   ])("accepts a plan %s", (_name, value) => {
     expect(form(value)).toEqual([]);
-    expect(scoped(value)).toEqual([]);
   });
 
   it.each([
@@ -62,7 +57,6 @@ describe("brief-form and brief-scope read the plan of an SBI (ST-158)", () => {
     ["a bare ##", head + PLAN + DONE + "\n##\n", 22],
   ])("rejects %s and names the line", (_name, value, line) => {
     expect(form(value)).toEqual([`brief-form-headings line ${line}`]);
-    expect(scoped(value, OUTSIDE)).toEqual([]);
   });
 
   it.each([
@@ -89,7 +83,6 @@ describe("brief-form and brief-scope read the plan of an SBI (ST-158)", () => {
     ["a line that ends with U+3000", edit("## 具体例\n\na\n", "## 具体例\n\na\u3000\n"), 20],
   ])("rejects %s by the rule of the whole file", (_name, value, line) => {
     expect(form(value)).toEqual([`brief-form-file line ${line}`]);
-    expect(scoped(value, OUTSIDE)).toEqual([`brief-unreadable ${BRIEF}`]);
   });
 
   it("removes the spaces and tabs at the end of a line first, as in the other forms", () => {
@@ -104,13 +97,11 @@ describe("the form of a brief that is not only a plan is decided as before (ST-1
     ["with a heading that is close to plan", head + PLAN.replace("## plan", "## Plan") + DONE],
   ])("reads a text %s as the light form, and names its first heading", (_name, value) => {
     expect(form(value)).toEqual(["brief-form-headings line 11"]);
-    expect(scoped(value)).toEqual([`brief-unreadable ${BRIEF}`]);
   });
 
   it("reads a light brief with the heading plan as the light form", () => {
     const mixed = light + "\n" + PLAN + DONE;
     expect(form(mixed)).toEqual([`brief-form-headings line ${light.split("\n").length + 1}`]);
-    expect(scoped(mixed, OUTSIDE)).toEqual([`brief-outside ${OUTSIDE}`]);
   });
 
   it("reads a brief of the items with the heading plan as the form of the items", () => {
@@ -118,14 +109,11 @@ describe("the form of a brief that is not only a plan is decided as before (ST-1
     const mixed = old.trimEnd() + "\n" + PLAN;
     expect(form(old)).toEqual([]);
     expect(form(mixed)).toEqual([`brief-form-headings line ${old.trimEnd().split("\n").length + 1}`]);
-    expect(scoped(mixed, OUTSIDE)).toEqual(scoped(old, OUTSIDE));
-    expect(scoped(mixed, OUTSIDE)).toContain(`brief-outside ${OUTSIDE}`);
   });
 
   // The number decides, whatever follows it, for each number of the items.
   it.each(Array.from({ length: 12 }, (_, i) => `## ${i + 1}.`))("takes %s beside plan as an item", (heading) => {
     expect(form(`${head}${heading} x\n\n- a\n\n${PLAN}${DONE}`)).toEqual(["brief-form-headings line 11"]);
-    expect(scoped(`${head}${PLAN}${DONE}\n${heading} x\n`)).toEqual([`brief-unreadable ${BRIEF}`]);
   });
 
   it("rejects the line Needs in a brief of the form of the items", () => {
@@ -134,21 +122,6 @@ describe("the form of a brief that is not only a plan is decided as before (ST-1
   });
 });
 
-describe("what the gate does not look at in a plan (ST-158, docs/known-gaps/work-flow-checks-not-built.md)", () => {
-  it("does not see a change outside the files of the plan, which it sees in the light form", () => {
-    expect(scoped(plan, OUTSIDE)).toEqual([]);
-    expect(scoped(light, OUTSIDE)).toEqual([`brief-outside ${OUTSIDE}`]);
-  });
-
-  it.each([
-    ["a plan", plan],
-    ["a plan with no 完了条件", head + PLAN],
-  ])("brief-run stops on %s and runs nothing", async (_name, value) => {
-    const t = tree(value.replace("[決定] a", "[決定] `touch ran`"));
-    const lines: string[] = [];
-    const code = await briefRun([t.file], realLocal(t.root, process.env), { read: () => undefined, out: (line) => lines.push(line) });
-    expect(code).toBe(2);
-    expect(lines.join("\n")).toContain("could not run");
-    expect(existsSync(path.join(t.root, "ran"))).toBe(false);
-  });
+it.each([["a plan", plan], ["the light form", light]])("reads %s without a scope input, by its form only", (_name, value) => {
+  expect(readBrief(value, (rule) => { throw new Error(rule); })).toEqual([]);
 });

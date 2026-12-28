@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { briefForm } from "../brief-form.ts";
-import { briefScope } from "../brief-scope.ts";
 import { light } from "./brief-light-fixture.ts";
-import { tree } from "./brief-run-support.ts";
 import { BRIEF } from "./judge-repo.ts";
 import { input } from "./support.ts";
 
-// ST-122: the light form of a brief has a head with the line Needs and four items. brief-form reads it, brief-run has nothing to run.
+// ST-122: the light form of a brief has a head with the line Needs and four items. brief-form reads it.
 const edit = (from: string, to: string, value = light): string => {
   expect(value).toContain(from);
   return value.replace(from, to);
@@ -141,36 +139,5 @@ describe("brief-form reads the light form (ST-122)", () => {
       .replace("## 12. Stops", "## 10. Left to the implementer\n\n- none\n\n## 11. Not in this unit\n\n- none\n\n## 12. Stops");
     expect(rules(newForm)).toEqual(found("head"));
     expect(rules(newForm.replace("Needs: none\n\n", ""))).toEqual([]);
-  });
-
-  it("is read by brief-scope as the other forms are", () => {
-    const paths = [BRIEF, "tools/gate/src/a.ts"].map((path) => ({ path, status: "A" as const }));
-    const out = briefScope(input({ kind: "stopper", unit: "ST-99", paths: [], briefScope: { text: light, changes: paths } }));
-    expect(out.map((f) => f.path)).toEqual(["tools/gate/src/a.ts"]);
-  });
-});
-
-describe("brief-run on the light form (ST-122)", () => {
-  it.each<[string[]]>([[[]], [["--items", "8"]], [["--items", "7"]]])("stops with the reason and runs nothing, with %j", (args) => {
-    const t = tree(edit("| a | b |", "| `touch ran` | b |"));
-    const { code, lines, output } = t.run([t.file, ...args]);
-    expect(code).toBe(2);
-    expect(lines[0]).toBe(t.digest);
-    expect(lines.filter((l) => l.includes("light form"))).toHaveLength(1);
-    expect(output).not.toMatch(/^[78]\.[0-9]+ (green|red|unjudged) /m);
-  });
-
-  it.each([
-    ["the head", edit("Needs: none\n\n", "")],
-    ["the headings", edit("## 12. Stops\n\n- none\n", "")],
-    ["the first line of Goal", edit("## 1. Goal\n\n- a", "## 1. Goal\n\na")],
-    ["the first line of Stops", edit("- none\n", "none\n")],
-    ["the table of Done when", edit(table, "a is b\n")],
-  ])("stops on a light brief with a broken %s as on a brief it cannot read", (_name, value) => {
-    const t = tree(value);
-    const { code, output } = t.run([t.file]);
-    expect(code).toBe(2);
-    expect(output).toContain("could not run");
-    expect(output).not.toContain("light form");
   });
 });

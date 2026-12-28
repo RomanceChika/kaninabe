@@ -1,0 +1,86 @@
+import { ChildProcess } from "node:child_process";
+import { channel } from "node:diagnostics_channel";
+import { closeSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { deadline, execute } from "../../brief-run/runner.ts";
+
+// A delayed disk error can first surface on close. Keep the real close even in that case.
+vi.mock(import("node:fs"), async (original) => {
+  const fs = await original();
+  return { ...fs, closeSync: vi.fn(fs.closeSync) };
+});
+
+const folder = (): string => {
+  const dir = mkdtempSync(path.join(tmpdir(), "runner-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+const go = (command: string, { env = process.env, timeout = 5, dir = folder() } = {}) => execute(command, dir, env, path.join(dir, "log"), timeout);
+
+describe("execute", () => {
+  it.each([
+    ["counts a last line without its end", "printf 'one\\ntwo'; exit 5", { code: 5, lines: 2 }],
+    ["reads both outputs", "echo a; echo b >&2", { code: 0, lines: 2 }],
+    ["names the signal", "kill -TERM $$", { code: 143, lines: 0, failure: "SIGTERM" }],
+  ])("%s", async (_name, command, result) => {
+    expect(await go(command)).toEqual(result);
+  });
+
+  it("stops the whole group at the deadline, so that a child does not write later", async () => {
+    const dir = folder();
+    expect(await go("(sleep 2; echo late) & wait", { timeout: 1, dir })).toEqual({ code: 124, lines: 0, failure: "timeout" });
+    expect(readFileSync(path.join(dir, "log"), "utf8")).toBe("");
+  });
+
+  it("returns at the deadline when the shell has ended and a process that left the group holds the pipe", async () => {
+    expect(await go("setsid sleep 1.3 &", { timeout: 1 })).toEqual({ code: 124, lines: 0, failure: "timeout" });
+  });
+
+  it.each([{ PATH: "missing" }, { A: "bad\0value" }])("reports a shell that does not start: %j", async (env) => {
+    expect(await go("true", { env })).toEqual({ code: 127, lines: 0, failure: "sh failed to start" });
+  });
+
+  it("reports a log that cannot be opened, one that is full, and one whose close fails", async () => {
+    const dir = folder();
+    mkdirSync(path.join(dir, "log"));
+    const failed = { code: 0, lines: 1, failure: "log write failed" };
+    expect(await go("echo lost", { dir })).toEqual(failed);
+    expect(await execute("echo full", dir, process.env, "/dev/full", 5)).toEqual(failed);
+    const real = await vi.importActual<typeof import("node:fs")>("node:fs");
+    vi.mocked(closeSync).mockImplementationOnce((fd) => {
+      real.closeSync(fd);
+      throw new Error("I/O error on close");
+    });
+    expect(await go("echo ok")).toEqual(failed);
+  });
+
+  it("reports a broken output pipe even when the shell succeeds", async () => {
+    const children = channel("child_process");
+    const breakPipe = (message: unknown) => {
+      const child: unknown = typeof message === "object" && message !== null ? Reflect.get(message, "process") : undefined;
+      if (!(child instanceof ChildProcess)) throw new Error("the diagnostics message names no child process");
+      child.once("spawn", () => child.stdout?.destroy(new Error("read failed")));
+    };
+    children.subscribe(breakPipe);
+    onTestFinished(() => children.unsubscribe(breakPipe));
+    expect(await go("true")).toEqual({ code: 0, lines: 0, failure: "log write failed" });
+  });
+});
+
+describe("deadline", () => {
+  it("fires once after a delay above the limit of one timer and not before, and not once it is cancelled", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const [stop, cancelled] = [vi.fn(), vi.fn()];
+    const limit = 2 ** 31 - 1;
+    deadline(limit + 5, stop);
+    deadline(1000, cancelled)();
+    vi.advanceTimersByTime(limit);
+    expect(stop).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+});

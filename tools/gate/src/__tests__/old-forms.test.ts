@@ -1,11 +1,16 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
-const OLD = ["brief-form.ts", "brief-light.ts", "brief-plan.ts", "brief-scope.ts", "brief-text.ts", "brief-run/arguments.ts", "brief-run/print.ts", "brief-run/run.ts", "brief-run/select.ts"];
+const OLD = ["brief-form.ts", "brief-light.ts", "brief-plan.ts", "brief-text.ts"];
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
 const SRC = path.join(ROOT, "tools/gate/src");
+
+it("the code that ran the commands of a brief and read its scope is gone; the runner stays, for gate done-when", () => {
+  expect(existsSync(path.join(SRC, "brief-scope.ts"))).toBe(false);
+  expect(readdirSync(path.join(SRC, "brief-run"))).toEqual(["runner.ts"]);
+});
 
 it("no program of tools/ reaches the checks of the earlier forms", () => {
   const entries = readdirSync(path.join(ROOT, "tools"), { withFileTypes: true })

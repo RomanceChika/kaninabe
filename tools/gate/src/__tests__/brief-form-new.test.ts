@@ -1,10 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { briefForm, readBrief } from "../brief-form.ts";
-import { briefScope } from "../brief-scope.ts";
 import { light } from "./brief-light-fixture.ts";
 import { BRIEF, briefText } from "./judge-repo.ts";
-import { tree } from "./brief-run-support.ts";
 import { input } from "./support.ts";
 
 // ST-108: the new form of a brief has nine required items and an optional Facts. The old form with twelve items is read as before.
@@ -128,20 +126,8 @@ describe("the new form is read (ST-108)", () => {
     expect(entries.map((e) => [e.item, e.number, e.command])).toEqual([[8, 1, "npm test"]]);
   });
 
-  it.each([["with Facts", withFacts], ["without Facts", noFacts]])("runs item 8 of a new form %s with brief-run", (_name, value) => {
-    const t = tree(value.replace("`npm test`", "`true`").replace("expected: green", "expected: exit 0"));
-    t.check(t.run([t.file, "--items", "8"]), 0, [["8.1", "green", 0, ""]]);
-  });
-
   it("reports the head of the new form as before", () => {
     expect(rules(noFacts.replace("Version 1.", "Version x"))).toEqual(["brief-form-head line 2"]);
-  });
-
-  it("is read by brief-scope as before", () => {
-    const changes = [BRIEF, "records/ST-99.json", "tools/gate/src/a.ts"].map((path) => ({ path, status: "A" as const }));
-    const run = (text: string) => briefScope(input({ kind: "stopper", unit: "ST-99", paths: [], briefScope: { text, changes } })).map((f) => f.rule);
-    expect(run(old)).toEqual(run(noFacts));
-    expect(run(noFacts.replace("## 4. Scope", "## 4. Scoped"))).toEqual(["brief-unreadable"]);
   });
 });
 

@@ -1,0 +1,14 @@
+brief: 1
+id: ST-240
+parent: 519
+kind: stopper
+goal:
+  - 古い形の brief の command を走らせる code と、範囲を読む code が消えている
+  - 残る検査が使う code の振る舞いは変わらない
+scope:
+  touches:
+    - tools/gate/src/**
+  not_ours:
+    - ST-239
+stops:
+  - 今の形の PR の判定を変えないと進めない

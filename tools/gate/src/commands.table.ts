@@ -4,8 +4,7 @@ import type { CommandRow } from "../../shared/src/commands.ts";
 export const commands = [
   { name: "freeze", summary: "Judges the paths of a change against the freeze list of the base checkout.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
   { name: "pr-scope", summary: "Judges the scope of a change: its kind, its place, the sizes of its parts.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["ci"] },
-  { name: "brief-scope", summary: "Checks the changed paths and change types of a pull request against item 4 (Scope) of its brief.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
-  { name: "brief-form", summary: "Checks the form of the unit brief and compares its Kind and Cast with the pull request record.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
+  { name: "brief-scope", summary: "Checks that every path of a pull request is inside `scope.touches` of the brief of its unit, or is a paper of the unit.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
   { name: "unit-form", summary: "Checks that each brief and plan that a pull request changes, and those of its unit, are of the form of the schema and name what is there, and that no brief stands in another place.", args: [{ name: "input.json", summary: "the scope input of the change" }], when: ["part"] },
   { name: "unit", summary: "Checks the form of the brief of a unit, and of its plan when there is one, in the work tree, and prints the SHA-256 of each; while `questions` of the plan holds one, it prints `open` and exits 1.", args: [{ name: "unit", summary: "the id of the unit" }], when: ["hand"] },
   { name: "keys", summary: "Prints the tables of the keys of a brief and a plan, as brief-writing.md and plan-writing.md hold them.", args: [], when: ["hand"] },
@@ -22,19 +21,6 @@ export const commands = [
     when: ["hand"],
   },
   {
-    name: "brief-run",
-    summary: "Runs the commands of the item Done when of a brief file and of the item Facts when it has one, prints one line per entry (green, red or unjudged) and writes the output of each to a log; the caller holds the brief and calls it by hand.",
-    args: [{ name: "brief path", summary: "the path of the brief file, read from where the call is made" }],
-    options: [
-      { name: "--items", summary: "run only the entries of item 7 or of item 8", value: "7|8" },
-      { name: "--when", summary: "run only the entries of item 8 with this when:", value: "planning|before the push|on the PR" },
-      { name: "--only", summary: "run only one entry of the item that --items names", value: "number" },
-      { name: "--var", summary: "give a value to a variable name of the commands (repeat for several)", value: "NAME=value" },
-      { name: "--timeout", summary: "stop a command after this many seconds (default 600)", value: "seconds" },
-    ],
-    when: ["hand"],
-  },
-  {
     name: "results",
     summary:
       "Judges the results of the checks of a pull request, from the base checkout alone: each job that the policy of the base names for the kind must be a success of the pull_request event, of this base and this head, from a workflow file that the head leaves as the base has it (exit 2 when the kind is missing).",
@@ -44,7 +30,7 @@ export const commands = [
   { name: "review-record", summary: "Judges the review record of a pull request against the casts and the per-role namings of bindings.yaml.", args: [{ name: "input.json", summary: "the facts of the pull request that collect wrote" }], when: ["part"] },
   { name: "basis", summary: "Judges the order of the basis commits and the implementation commits of a change.", args: [{ name: "input.json", summary: "the facts of the pull request that collect wrote" }], when: ["part"] },
   { name: "collect", summary: "Reads the facts of a pull request from git and writes them to the place its request names, with the scope input when the head holds a record of the right form.", args: [{ name: "input.json", summary: "the request: base, head, repository, pull request number and output place" }], when: ["part"] },
-  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, brief-form and carry only when collect wrote the scope input) and prints one verdict; when the request says the pull request is a draft, a finding that comes only from a round of reviewer-b that is not there yet is a wait, and the verdict can be green.", args: [{ name: "input.json", summary: "the request, as for collect, with an optional field draft (true or false) that says whether the pull request is a draft" }], when: ["ci", "hand"] },
+  { name: "judge", summary: "Runs collect and the judging commands in turn (freeze, pr-scope, brief-scope, unit-form and carry only when collect wrote the scope input) and prints one verdict; when the request says the pull request is a draft, a finding that comes only from a round of reviewer-b that is not there yet is a wait, and the verdict can be green.", args: [{ name: "input.json", summary: "the request, as for collect, with an optional field draft (true or false) that says whether the pull request is a draft" }], when: ["ci", "hand"] },
   {
     name: "local-pass run",
     summary: "Runs the list of checks of the v3 tree once before a push and records the result.",

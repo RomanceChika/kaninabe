@@ -2,18 +2,17 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REASONS } from "../collect/reasons.ts";
 import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
-import { briefText, judged, pr, tables } from "./judge-repo.ts";
+import { judged, pr, tables, unitBrief } from "./judge-repo.ts";
 
 // `gate judge` on a pull request that is a draft (ST-116): a finding that comes only from a round of reviewer-b that is not there yet is a wait; every other finding is red.
 const make = repos();
 const DRAFT = { req: { draft: true } };
 const WAIT_FULL = "waiting full-round reviewer-b: reviewer-b has no clear full round on the reviewed point";
 const WAIT_INTENT = "waiting intent-round reviewer-b: reviewer-b has no clear intent round on the reviewed point";
-const WAIT_BRIEF = "waiting brief-round reviewer-b: reviewer-b has no clear brief round on the brief";
 const WAIT_LINES = "waiting reviewers (pr): stopper needs 2 reviewer lines";
 const summary = (n: number): string => `gate judge: waiting for the reviewer-b rounds of a draft pull request (${n} finding(s) held back; this green is not a pass to merge)`;
 const OTHER_GREEN = ["gate basis: green", "gate freeze: green"];
-const SCOPE_GREEN = ["gate brief-scope: green", "gate brief-form: green", "gate carry: green"];
+const SCOPE_GREEN = ["gate brief-scope: green", "gate unit-form: green", "gate carry: green"];
 
 describe("gate judge with a draft pull request that has no round of reviewer-b yet (ST-116)", () => {
   it("is a wait that ends green, says what it waits for, and exits 0", () => {
@@ -65,20 +64,6 @@ describe("gate judge with a draft pull request that has no round of reviewer-b y
     expect(a.code).toBe(0);
   });
 
-  it("is a wait for the brief round of reviewer-b too, when it follows only from the missing intent round (the last brief round is clear, on an earlier version)", () => {
-    const repo = make();
-    tables(repo);
-    const [base, head] = pr(repo, { without: "reviewer-b", briefB: "earlier" });
-    const a = judged(repo, base, head, DRAFT);
-    expect(a.out.filter((l) => l.startsWith("waiting "))).toEqual([WAIT_FULL, WAIT_INTENT, WAIT_BRIEF, WAIT_LINES]);
-    expect(a.out.at(-2)).toBe(summary(4));
-    expect(a.out.at(-1)).toBe("gate judge: green");
-    expect(a.code).toBe(0);
-    const notDraft = judged(repo, base, head, { req: { out: path.join(repo.outs, "second") } });
-    expect(notDraft.out).toContain("brief-round reviewer-b: reviewer-b has no clear brief round on the brief");
-    expect(notDraft.code).toBe(1);
-  });
-
   it.each([
     ["a clear round of reviewer-b on an earlier point", "earlier"],
     ["a round of reviewer-b with findings on an earlier point", "earlier-findings"],
@@ -111,7 +96,8 @@ describe("gate judge with a draft pull request stays red when anything else is a
   const RED = "gate judge: red";
   it.each([
     ["a full round of reviewer-a is missing", { without: "full-a" }, /^full-round reviewer-a: /],
-    ["a brief round of reviewer-a is missing", { noBriefA: true }, /^brief-round reviewer-a: /],
+    ["no reviewer accepted the brief", { unread: "brief" }, /^brief-round \(pr\): /],
+    ["no reviewer accepted the plan, beside the rounds that are not there yet", { without: "reviewer-b", unread: "plan" }, /^plan-round \(pr\): /],
     ["reviewer-b gave findings on the reviewed point (full round)", { findingsB: "full" }, /^full-round reviewer-b: /],
     ["reviewer-b gave findings on the reviewed point (intent round)", { findingsB: "intent" }, /^intent-round reviewer-b: /],
     ["reviewer-b gave clear rounds on the reviewed point and then clear rounds on an earlier point (a round on the point is there, so nothing waits, and the last round is not clear on the point)", { roundsB: "point-clear-then-earlier" }, /^full-round reviewer-b: /],
@@ -120,10 +106,7 @@ describe("gate judge with a draft pull request stays red when anything else is a
     ["the commits are in the wrong order, beside the rounds that are not there yet", { without: "reviewer-b", early: true }, /^implementation-before-basis /],
     ["the rounds before are not kept, beside the rounds that are not there yet", { without: "reviewer-b", rewrite: true }, /^record-rewritten [0-9a-f]{8}: /],
     ["a frozen path is in the pull request, beside the rounds that are not there yet", { without: "reviewer-b", basis: { "README.md": "changed\n" } }, /^frozen-path README\.md: /],
-    ["a path is outside item 4 of the brief, beside the rounds that are not there yet", { without: "reviewer-b", basis: { "tools/gate/src/__tests__/outside.test.ts": "// test\n" } }, /^brief-outside /],
-    ["a brief round of reviewer-a is missing, beside a brief round of reviewer-b that is not there yet", { without: "reviewer-b", briefB: "earlier", noBriefA: true }, /^brief-round reviewer-a: /],
-    ["the last brief round of reviewer-b is findings and the intent round is not there", { without: "reviewer-b", briefB: "earlier-findings" }, /^brief-round reviewer-b: /],
-    ["reviewer-b has no brief round and the intent round is not there", { without: "reviewer-b", briefB: "none" }, /^brief-round reviewer-b: /],
+    ["a path is outside the scope of the brief, beside the rounds that are not there yet", { without: "reviewer-b", basis: { "tools/metrics/src/__tests__/outside.test.ts": "// test\n" } }, /^brief-outside /],
   ] as const)("%s", (_name, variant, finding) => {
     const repo = make();
     tables(repo);
@@ -169,9 +152,9 @@ describe("gate judge with a draft pull request stays red when anything else is a
   it("is red when the brief has a form that is not the rule's, beside the rounds that are not there yet", () => {
     const repo = make();
     tables(repo);
-    const [base, head] = pr(repo, { without: "reviewer-b", brief: briefText().replace("`git status`", "git status") });
+    const [base, head] = pr(repo, { without: "reviewer-b", brief: unitBrief().replace("stops: []", "stops: []\nfacts: []") });
     const a = judged(repo, base, head, DRAFT);
-    expect(a.out).toContain("gate brief-form: 1 finding(s)");
+    expect(a.out).toContain("gate unit-form: 2 finding(s)");
     expect(a.out.at(-1)).toBe(RED);
     expect(a.code).toBe(1);
   });
@@ -184,7 +167,7 @@ describe("gate judge with a draft pull request stays red when anything else is a
     const a = judged(repo, base, none, DRAFT);
     expect(a.out).toEqual([
       LINE_NO_RECORD, expect.stringMatching(/^record-count \(pr\): /), expect.stringMatching(/^record-malformed \(pr\): /), "gate review-record: 2 finding(s)", "gate basis: green",
-      "gate freeze: not run (no scope)", "gate pr-scope: not run (no scope)", "gate brief-scope: not run (no scope)", "gate brief-form: not run (no scope)", "gate carry: not run (no scope)", RED,
+      "gate freeze: not run (no scope)", "gate pr-scope: not run (no scope)", "gate brief-scope: not run (no scope)", "gate unit-form: not run (no scope)", "gate carry: not run (no scope)", RED,
     ]);
     expect(a.code).toBe(1);
     const other = make();

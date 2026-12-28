@@ -1,6 +1,6 @@
 {
   "command": "brief-form",
-  "exit": 1,
+  "exit": 2,
   "findings": [
     {
       "rule": "brief-form-cast",

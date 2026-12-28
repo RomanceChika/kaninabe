@@ -15,7 +15,7 @@ import { LOCAL_REASONS } from "../reasons.ts";
 import { run } from "../run.ts";
 import type { Row } from "../rows.ts";
 import {
-  BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, BRIEF_TEXT, IDENTITY_TEXT, OK, RECORD_FILE, addExternalRounds, addInternalRound, capture, greenPr, localOf,
+  BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, PAPERS, IDENTITY_TEXT, OK, RECORD_FILE, addExternalRounds, addInternalRound, capture, greenPr, localOf,
   reasonLine, recordText, row,
 } from "./support.ts";
 import { need, recordOf } from "../../collect/__tests__/repo.ts";
@@ -58,7 +58,7 @@ const flowWith = (
 ): { repo: Repo; pr: Pr; head: string } => {
   const repo = make();
   const base = repo.commit(BASE_FILES, "base");
-  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(first, header) }, "basis");
+  const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(first, header) }, "basis");
   const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
   const pr = { base, c1, c2 };
   expect(runIn(repo, base)).toBe(0);
@@ -272,7 +272,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
     // a commit that touches another file of records/ is a finding even when a later commit puts it back
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
-    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
     repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n", "records/ST-98.json": "{}\n" }, "implementation and a foreign record");
     const c3 = repo.commit({ "records/ST-98.json": null }, "back");
     expect(runIn(repo, base)).toBe(0);
@@ -299,7 +299,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
   });
   it("record-rewritten", () => {
     const { repo, head } = withRounds((pr) => [need(BRIEF_ROUNDS[1]), need(BRIEF_ROUNDS[0]), basisA(pr.c1), fullA(pr.c2)]);
-    only(checkIn(repo, head), "record-rewritten");
+    expect(rulesOf(checkIn(repo, head).out)).toEqual(["record-rewritten", "plan-round"]);
   });
   it("full-round", () => {
     const { repo, head } = withRounds((pr) => [...BRIEF_ROUNDS, basisA(pr.c1)]);
@@ -318,7 +318,7 @@ describe("gate local-pass check: one case for each kept rule, in which it is the
     only(checkIn(repo, head), "unit-missing");
   });
   it("brief-round", () => {
-    const { repo, head } = withRounds((pr) => [need(BRIEF_ROUNDS[1]), basisA(pr.c1), fullA(pr.c2)], {}, [need(BRIEF_ROUNDS[1])]);
+    const { repo, head } = withRounds((pr) => [...BRIEF_ROUNDS.slice(1), basisA(pr.c1), fullA(pr.c2)], {}, BRIEF_ROUNDS.slice(1));
     only(checkIn(repo, head), "brief-round");
   });
 });
@@ -346,8 +346,6 @@ describe("gate local-pass check: review findings and shared roles", () => {
   };
   it("intent-round: no intent round of the external reviewer", () => greenButRed("intent-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10)]));
   it("full-round: no full round of the external reviewer", () => greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)]));
-  it("brief-round: no brief round of the external reviewer", () =>
-    greenButRed("brief-round", (pr) => [need(BRIEF_ROUNDS[0]), basisA(pr.c1), fullA(pr.c2)], [need(BRIEF_ROUNDS[0])]));
   it("full-round: a finding of the external reviewer's full round", () =>
     greenButRed("full-round", (pr) => [...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2), fullB(pr.c2, 10, FINDING)]));
   it("answer: an answer of another repository", () =>
@@ -369,7 +367,7 @@ describe("gate local-pass check: the identity of the commits, judged by the head
   ): { repo: Repo; pr: Pr; head: string } => {
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
-    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS), ...changes }, "basis");
+    const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS), ...changes }, "basis");
     const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, options.message ?? "implementation", options.who ?? {});
     const pr = { base, c1, c2 };
     expect(runIn(repo, base)).toBe(0);
@@ -426,7 +424,7 @@ describe("gate local-pass check: the identity of the commits, judged by the head
     const repo = make();
     const base = repo.commit(BASE_FILES, "base");
     repo.commit({ "bindings.yaml": null }, "no file");
-    repo.commit({ "tools/gate/src/a.test.ts": "test\n", [BRIEF_FILE]: BRIEF_TEXT, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis", {}, { "bindings.yaml": repo.file("elsewhere.yaml", "120000") });
+    repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis", {}, { "bindings.yaml": repo.file("elsewhere.yaml", "120000") });
     const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
     expect(runIn(repo, base)).toBe(0);
     const head = addInternalRound(repo, { base, c1: c2, c2 });

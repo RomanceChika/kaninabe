@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import { briefRun } from "../brief-run/run.ts";
 import { deadline, execute } from "../brief-run/runner.ts";
 import { realLocal } from "../local-pass/local.ts";
-import { main } from "../main.ts";
 import type { Io } from "../main.ts";
 import { brief, facts, touch, tree } from "./brief-run-support.ts";
 import { GATE_USAGE } from "./usage.ts";
@@ -38,19 +37,11 @@ describe("brief-run in process (ST-56, item 9)", () => {
     expect(spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: tmpdir(), encoding: "utf8" }).stdout.trim()).not.toBe("true");
   });
 
-  it.each(["local", "runner"])("prints usage without the %s", async (missing) => {
-    const t = fixture(brief([["true"]]), false);
-    const code = await main(["brief-run", t.file], t.io, undefined,
-      missing === "local" ? undefined : t.local, undefined, missing === "runner" ? undefined : briefRun);
-    expect(code).toBe(2);
-    expect(t.lines).toEqual(GATE_USAGE);
-  });
-
-  it("dispatches through main and cancels a deadline beyond Node's single timer limit", async () => {
+  it("cancels a deadline beyond Node's single timer limit", async () => {
     const t = fixture(brief([["echo $SKIP"]], [["false"], ['sleep 0.05; echo "${A}:$B"']]));
-    const args = ["brief-run", t.file, "--items", "8", "--only", "2", "--when", "planning",
+    const args = [t.file, "--items", "8", "--only", "2", "--when", "planning",
       "--var", "A=b=c", "--var", "B=", "--timeout", "2147484"];
-    expect(await main(args, t.io, undefined, t.local, undefined, briefRun)).toBe(0);
+    expect(await briefRun(args, t.local, t.io)).toBe(0);
     expect(t.lines).toEqual([t.digest, "8.2 green 0 1 " + t.logs + "/8.2.log"]);
     expect(readFileSync(t.log("8.2"), "utf8")).toBe("b=c:\n");
   });

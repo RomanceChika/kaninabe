@@ -56,7 +56,7 @@ describe("the lines and the size class (brief S0-2b3b, 4.4)", () => {
     writeFileSync(path.join(repo.dir, "architecture.json"), "{}\n");
     repo.git("add", "-f", "architecture.json");
     const head = repo.commit({
-      [RECORD]: recordFile(), [CODE]: lines(2, "c"), "docs/handoffs/ST-99.md": lines(3, "b"), "compiler/expr/tsconfig.json": lines(2, "g"), "package-lock.json": lines(4, "l"),
+      [RECORD]: recordFile(), [CODE]: lines(2, "c"), "plan/briefs/ST-99.yaml": lines(3, "b"), "compiler/expr/tsconfig.json": lines(2, "g"), "package-lock.json": lines(4, "l"),
     });
     expect(repo.git("diff", "--name-only", base, head).split("\n")).toContain("architecture.json");
     const a = attempt(repo, base, head);
@@ -64,7 +64,7 @@ describe("the lines and the size class (brief S0-2b3b, 4.4)", () => {
   });
 
   it("gives a PR of never-counted paths alone 0 lines and the class documents", () => {
-    expect(sizeOf({ "docs/handoffs/ST-99.md": lines(3, "b"), "compiler/expr/tsconfig.json": lines(2, "g"), "package-lock.json": lines(4, "l") })).toEqual({
+    expect(sizeOf({ "plan/briefs/ST-99.yaml": lines(3, "b"), "compiler/expr/tsconfig.json": lines(2, "g"), "package-lock.json": lines(4, "l") })).toEqual({
       changedLines: 0, sizeClass: "documents",
     });
   });
@@ -86,7 +86,7 @@ describe("the lines and the size class (brief S0-2b3b, 4.4)", () => {
   it("gives the whole scope for a PR of code and a deleted file", () => {
     const repo = make();
     const [b, h] = recordPr(repo, { [CODE]: lines(3, "c"), "old.txt": null }, { "old.txt": lines(4, "o") });
-    expect(scopeOf(attempt(repo, b, h))).toEqual({
+    expect(scopeOf(attempt(repo, b, h))).toMatchObject({
       kind: "stopper", paths: [CODE, "old.txt", RECORD], bookSections: [], changedLines: 7, reviewerLines: 0, sizeClass: "normal", released: [],
     });
   });

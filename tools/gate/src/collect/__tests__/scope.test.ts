@@ -21,7 +21,7 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
     const text = readFileSync(path.join(a.dest, "scope.json"), "utf8");
     expect(text.endsWith("}\n")).toBe(true);
     expect(scopeInputSchema.safeParse(JSON.parse(text)).success).toBe(true);
-    expect(scopeOf(a)).toEqual({ kind: "stopper", paths: [RECORD, "src/f.ts"], bookSections: [], changedLines: 1, reviewerLines: 0, sizeClass: "normal", released: [] });
+    expect(scopeOf(a)).toMatchObject({ kind: "stopper", paths: [RECORD, "src/f.ts"], bookSections: [], changedLines: 1, reviewerLines: 0, sizeClass: "normal", released: [] });
   });
 
   const BOOK = "arch/v3/interfaces.md";
@@ -93,7 +93,7 @@ describe("kind, place and unit (brief S0-2b3b, 4.2)", () => {
   it("gives a scope without place and unit when the header has none", () => {
     const repo = make();
     const [b, h] = recordPr(repo, {});
-    expect(Object.keys(scopeOf(attempt(repo, b, h))).sort()).toEqual(["bookSections", "changedLines", "kind", "paths", "released", "reviewerLines", "sizeClass"]);
+    expect(Object.keys(scopeOf(attempt(repo, b, h))).sort()).toEqual(["bookSections", "changedLines", "kind", "papers", "paths", "released", "reviewerLines", "sizeClass"]);
   });
 });
 
@@ -185,7 +185,7 @@ describe("released and the gates that read the scope (brief S0-2b3b, 4.2)", () =
 
   it("prints nothing of the PR: a marker in a file name and in the record is in the files only", () => {
     const repo = make();
-    const [b, h] = recordPr(repo, { [`src/${MARKER}.ts`]: "x\n" }, {}, { place: MARKER });
+    const [b, h] = recordPr(repo, { [`src/${MARKER}.ts`]: "x\n" }, {}, { kind: "module", place: MARKER });
     const a = attempt(repo, b, h);
     expect(a.out).toEqual([LINE_BOTH]);
     expect(JSON.stringify(scopeOf(a))).toContain(MARKER);

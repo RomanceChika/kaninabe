@@ -76,12 +76,11 @@ scope:
 ${touches.map((entry) => `    - ${entry}\n`).join("")}  not_ours: []
 stops: []
 `;
-export const unitPlan = (root = "tools/gate/src"): string => `plan: 1
+export const unitPlan = (root = "tools/gate/src", more: readonly string[] = []): string => `plan: 1
 brief: ${UNIT}
 design_changes: []
 content_at:
-  - ${root}/__tests__/a.test.ts
-done_when:
+${[`${root}/__tests__/a.test.ts`, `${root}/a.ts`, ...more].map((entry) => `  - ${entry}\n`).join("")}done_when:
   - check: v3:test
 questions: []
 `;
@@ -93,6 +92,7 @@ const recordText = (rounds: readonly object[], header: object): string => `${JSO
 
 interface Variant {
   readonly brief?: string;
+  readonly plan?: string;
   readonly cast?: string;
   /** A round of the final record commit that is left out: one `full` or the `intent` round, or both rounds of reviewer-b that a draft pull request has not asked for yet. */
   readonly without?: "full-a" | "intent" | "full-b" | "reviewer-b";
@@ -106,18 +106,20 @@ interface Variant {
   readonly roundsB?: "earlier" | "earlier-findings" | "unknown" | "point-then-earlier" | "point-clear-then-earlier";
   /** The record names this kind (a frozen-security-fix needs its reviewer lines from the scope and from the freeze). */
   readonly kind?: string;
-  /** The brief rounds of reviewer-b: on an earlier version only (clear), on an earlier version only (findings), or none. The default is a clear round on the version of the brief. */
-  readonly briefB?: "earlier" | "earlier-findings" | "none";
-  /** The brief round of reviewer-a is left out. */
-  readonly noBriefA?: true;
+  /** The round of this scope is left out. */
+  readonly unread?: "brief" | "plan";
   /** The final record commit does not keep the first round of the commit before it. */
   readonly rewrite?: true;
+  /** Paths that a test adds by itself, for the plan to name. */
+  readonly adds?: readonly string[];
   /** Files of the basis commit besides its own. */
   readonly basis?: Files;
   /** The implementation commit comes before the basis commit. */
   readonly early?: boolean;
   /** A module PR of the module `base`, whose brief is in the base commit: the PR has no path outside the module, and no reviewer line is asked of it. */
   readonly module?: true;
+  /** A sample PR of the place `labs`. */
+  readonly sample?: true;
   /** The identity that the implementation commit is made under (the git environment of the repository when it is left out). */
   readonly who?: Who;
 }
@@ -157,28 +159,38 @@ const finalRounds = (variant: Variant, implemented: string, earlier: string): ob
   ];
 };
 
-/** The brief rounds of the record: reviewer-a on the version of the brief unless the variant leaves it out, and reviewer-b as the variant has it. */
-const briefRoundsOf = (variant: Variant, digest: string): object[] => {
-  const earlier = "f".repeat(64);
-  const briefB = variant.briefB === undefined ? [{ scope: "brief", role: "reviewer-b", verdict: "clear", brief: digest }] : variant.briefB === "none" ? [] : [{ scope: "brief", role: "reviewer-b", ...verdictFields(variant.briefB === "earlier-findings" ? "findings" : "clear"), brief: earlier }];
-  return [...(variant.noBriefA === true ? [] : [{ scope: "brief", role: "reviewer-a", verdict: "clear", brief: digest }]), ...briefB];
-};
+/** The clear rounds of both reviewers on one paper. */
+export const both = (scope: "brief" | "plan", digests: object): object[] => [{ scope, role: "reviewer-a", verdict: "clear", ...digests }, { scope, role: "reviewer-b", verdict: "clear", ...digests, answer: link(scope === "brief" ? 3 : 4) }];
+/** The rounds of the record on the brief and on the plan, less the one that the variant leaves out. */
+const paperRounds = (variant: Variant, brief: string, plan: string): object[] => [
+  ...(variant.unread === "brief" ? [] : both("brief", { brief })),
+  ...(variant.unread === "plan" ? [] : both("plan", { brief, plan })),
+];
+const digestOf = (text: string): string => createHash("sha256").update(text).digest("hex");
 
 /** The kind that the variant names over the header's own, if it names one. */
-const kindOf = (variant: Variant): object => (variant.kind === undefined ? {} : { kind: variant.kind });
+const kindOf = (variant: Variant): object => ({ ...(variant.kind === undefined ? {} : { kind: variant.kind }), ...(variant.sample === true ? { place: "labs" } : {}) });
+
+/** The folder of the source files of the variant. */
+const rootOf = ({ module, sample }: Variant): string => (module === true ? "compiler/base/src" : sample === true ? "labs/a" : "tools/gate/src");
+
+/** The brief and the plan of the variant, as files; the plan names what the basis commit adds. */
+const papersOf = (variant: Variant, root: string): Record<string, string> => ({
+  [BRIEF_FILE]: variant.brief ?? unitBrief(variant.module === true ? "module" : variant.kind),
+  [PLAN_FILE]: variant.plan ?? unitPlan(root, variant.adds),
+});
 
 /** A PR of a basis commit, a record commit, an implementation commit and the final record commit. Returns the base and the head. */
 export const pr = (repo: Repo, variant: Variant = {}): [string, string] => {
   const module = variant.module === true;
-  const text = variant.brief ?? briefText(module);
-  const digest = createHash("sha256").update(text).digest("hex");
-  const briefRounds = briefRoundsOf(variant, digest);
-  const base = repo.commit({ "base.txt": "b\n", ...(module ? { [BRIEF]: text } : {}) });
+  const root = rootOf(variant);
+  const papers = papersOf(variant, root);
+  const briefRounds = paperRounds(variant, digestOf(String(papers[BRIEF_FILE])), digestOf(String(papers[PLAN_FILE])));
+  const base = repo.commit({ "base.txt": "b\n", "README.md": "r\n", [`${root}/base.ts`]: "export const b = 1;\n", ...(module ? papers : {}) });
   const header = { ...(module ? MODULE : STOPPER), ...kindOf(variant), cast: variant.cast };
-  const root = module ? "compiler/base/src" : "tools/gate/src";
   const source = { [`${root}/a.ts`]: `export const a = "${MARKER}";\n` };
   if (variant.early === true) repo.commit(source);
-  const first = repo.commit({ ...(module ? {} : { [BRIEF]: text }), [`${root}/__tests__/a.test.ts`]: `// ${MARKER}\n`, [RECORD]: recordText(briefRounds, header), ...variant.basis });
+  const first = repo.commit({ ...(module ? {} : papers), [`${root}/__tests__/a.test.ts`]: `// ${MARKER}\n`, [RECORD]: recordText(briefRounds, header), ...variant.basis });
   repo.commit({ [RECORD]: recordText([...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }], header) });
   const implemented = variant.early === true ? first : repo.commit(source, undefined, variant.who);
   const rounds = [...briefRounds, { scope: "basis", role: "reviewer-a", verdict: "clear", commit: first }, ...finalRounds(variant, implemented, first)];
@@ -197,10 +209,11 @@ const TABLES: Readonly<Record<string, string>> = {
   "basis-paths.tsv": readRoot("basis-paths.tsv"),
   "arch/v3/rider-paths.json": readRoot("arch/v3/rider-paths.json"),
   "arch/v3/interfaces.md": readRoot("arch/v3/interfaces.md"),
+  "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/work-units.json": "{}",
 };
 
 export const tables = (repo: Repo, over: Readonly<Record<string, string | Buffer | null>> = {}): void => {
-  appendFileSync(path.join(repo.gitDir, "info", "exclude"), "bindings.yaml\nbasis-paths.tsv\ntools/gate/ai-tool-config.tsv\ntools/gate/security-paths.tsv\narch/\n");
+  appendFileSync(path.join(repo.gitDir, "info", "exclude"), "bindings.yaml\nbasis-paths.tsv\ntools/gate/ai-tool-config.tsv\ntools/gate/security-paths.tsv\narch/\nplan/pbis.yaml\n");
   for (const [name, text] of Object.entries({ ...TABLES, ...over })) {
     const target = path.join(repo.dir, name);
     mkdirSync(path.dirname(target), { recursive: true });

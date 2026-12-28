@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { briefText } from "../../__tests__/judge-repo.ts";
+import { unitBrief } from "../../__tests__/judge-repo.ts";
 import { outputText, scopeText } from "../collect.ts";
 import { REASONS } from "../reasons.ts";
 import type { Sys } from "../sys.ts";
@@ -483,7 +483,7 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     const repo = make();
     const b0 = repo.commit({ "base.txt": "b\n" });
     const record = JSON.stringify({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", rounds: [] });
-    repo.commit({ [P]: record, "docs/handoffs/ST-99.md": briefText() });
+    repo.commit({ [P]: record, "plan/briefs/ST-99.yaml": unitBrief() });
     const head = repo.commit({ "more.txt": "m\n" });
     const calls: string[] = [];
     const reads = (r: GitRead): Partial<GitRead> => ({
@@ -494,11 +494,11 @@ describe("failures that leave the output side as it was (brief S0-2b3a, 4.1)", (
     });
     expect(attempt(repo, b0, head, { reads }).code).toBe(0);
     const rec = repo.entry(head, P).object;
-    const brief = repo.entry(head, "docs/handoffs/ST-99.md").object;
+    const brief = repo.entry(head, "plan/briefs/ST-99.yaml").object;
     const first = need(repo.chain[1]).sha;
     expect(calls).toEqual([
       "size " + rec, "size " + rec, "blob " + rec, "blob " + rec, "size " + brief, "blob " + brief,
-      "size " + first, "commit " + first, "size " + head, "commit " + head,
+      "size " + first, "commit " + first, "size " + head, "commit " + head, "size " + brief, "blob " + brief,
     ]);
   });
 });

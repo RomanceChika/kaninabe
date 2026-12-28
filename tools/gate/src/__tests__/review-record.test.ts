@@ -1,3 +1,4 @@
+import { KINDS } from "../input.ts";
 import { describe, expect, it } from "vitest";
 import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
@@ -7,8 +8,8 @@ import { factsSchema } from "../facts.ts";
 import { main } from "../main.ts";
 import { reviewRecord, reviewRuleIds } from "../review-record.ts";
 import {
-  BRIEF, FINDING, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, castsText, clearSteps, serviceBlock,
-  diffA, facts, fake, fullA, fullB, green, identityBlock, intentB, linkA, linkB, plain, rd, rec,
+  BRIEF, PLAN, FINDING, GAP, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, papers, planA, planB, castsText, clearSteps, serviceBlock,
+  diffA, facts, fake, fullA, fullB, green, identityBlock, intentB, plain, rd, rec,
 } from "./support.ts";
 import type { CastSpec, Raw } from "./support.ts";
 import { listOf, rawOf } from "./present.ts";
@@ -57,19 +58,12 @@ const bindingsText = (...more: readonly CastSpec[]): string => castsText([{ name
 const withoutActor = (text: string, actor: string): Bindings => readBindings(text.replace(`actor-${actor}:`, "actor-spare:"));
 const sha8 = (n: number): string => H(n).slice(0, 8);
 const without = (rounds: readonly Raw[], index: number): Raw[] => rounds.filter((_r, i) => i !== index);
-const bA = briefA();
-const bB = briefB();
+const [bA = {}, bB = {}, pA = {}, pB = {}] = papers();
 const basis = basisA(H(1));
 const fA = fullA(H(2));
 const fB = fullB(H(2), 10);
 const iB = intentB(H(2), 11);
 const g = green;
-const V0 = "c".repeat(64);
-const V1 = OLD_BRIEF;
-/** The rounds after the brief rounds; the cases that are red for the second reviewer hold no clear intent round (brief ST-50, item 9). */
-const REST = g().slice(2);
-const REST_NO_INTENT = REST.slice(0, 3);
-const NO_INTENT = "intent-round reviewer-b";
 const fullBwith = (answer: string): Raw => rd("full", "reviewer-b", { commit: H(2), answer });
 const intentBwith = (answer: string): Raw => rd("intent", "reviewer-b", { commit: H(2), answer });
 const src = (n: number): string[] => [`tools/gate/src/c${n}.ts`];
@@ -116,7 +110,7 @@ const Y = rec;
 const WITH_SRC = (n: number): string[] => [...src(n), RECORD_PATH];
 
 const cases: readonly Case[] = [
-  { name: "baseline: a record that is complete", given: plain(g()), expected: [], silent: ["record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range", "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "commit-identity"] },
+  { name: "baseline: a record that is complete", given: plain(g()), expected: [], silent: ["record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range", "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "answer", "binding-cast", "commit-identity"] },
   { name: "the clear chain of the fixture", given: facts(clearSteps()), expected: [], silent: ["record-count", "record-rewritten", "full-round", "intent-round"] },
   // 1 record-count
   { name: "no record entry", given: plain(g(), { over: { records: [] } }), expected: ["record-count (pr)"] },
@@ -146,12 +140,6 @@ const cases: readonly Case[] = [
   },
   { name: "an id that is not the id of the file", given: plain(g(), { header: { id: "ST-98", unit: "ST-98" } }), expected: ["record-name (record)"] },
   { name: "a unit that differs from the id", given: plain(g(), { header: { unit: "ST-98" } }), expected: ["record-name (record)"], silent: ["unit-missing"] },
-  {
-    name: "kind docs with no unit: nothing about the unit, the intent round and the brief rounds",
-    given: plain([fA, fB], { header: { kind: "docs", unit: undefined }, over: { brief: null } }),
-    expected: [],
-    silent: ["record-name", "unit-missing", "intent-round", "brief-round"],
-  },
   // 3 record-removed
   {
     name: "a commit that removes the record file, and the record returns as it was",
@@ -191,47 +179,47 @@ const cases: readonly Case[] = [
   },
   {
     name: "a malformed middle version is skipped",
-    given: facts([{ paths: WITH_SRC(1), record: X }, { paths: [RECORD_PATH], record: "{" }, { paths: WITH_SRC(3), record: Y([...green(3), rd("question", "implementer", { brief: BRIEF })]) }]),
+    given: facts([{ paths: WITH_SRC(1), record: X }, { paths: [RECORD_PATH], record: "{" }, { paths: WITH_SRC(3), record: Y([...green(3), intentB(H(3), 12)]) }]),
     expected: [],
     silent: ["record-malformed", "record-rewritten"],
   },
   // 5 record-rewritten
   {
     name: "two rounds in another order",
-    given: three([X, Y([bB, bA, ...green(3).slice(2)]), Y([bB, bA, ...green(3).slice(2)])], [WITH_SRC(1), [RECORD_PATH], src(3)]),
+    given: three([X, Y([bB, bA, pA, pB, ...green(3).slice(4)]), Y([bB, bA, pA, pB, ...green(3).slice(4)])], [WITH_SRC(1), [RECORD_PATH], src(3)]),
     expected: [`record-rewritten ${sha8(2)}`],
   },
   {
     name: "a round edited",
-    given: three([X, Y([bA, bB, basisA(H(1), FINDING), ...green(3).slice(3)]), Y([bA, bB, basisA(H(1), FINDING), ...green(3).slice(3)])], [WITH_SRC(1), [RECORD_PATH], src(3)]),
+    given: three([X, Y([...papers(), basisA(H(1), FINDING), ...green(3).slice(5)]), Y([...papers(), basisA(H(1), FINDING), ...green(3).slice(5)])], [WITH_SRC(1), [RECORD_PATH], src(3)]),
     expected: [`record-rewritten ${sha8(2)}`],
   },
   {
     name: "the last round dropped",
-    given: three([X, Y(green(3).slice(0, 5)), Y(green(3).slice(0, 5))], [WITH_SRC(1), [RECORD_PATH], src(3)]),
+    given: three([X, Y(green(3).slice(0, 7)), Y(green(3).slice(0, 7))], [WITH_SRC(1), [RECORD_PATH], src(3)]),
     expected: [`record-rewritten ${sha8(2)}`, "intent-round reviewer-b"],
   },
   {
     name: "a malformed version between is skipped and the versions around it are still compared",
-    given: three([X, "{", Y(green(3).slice(0, 5))], [WITH_SRC(1), [RECORD_PATH], WITH_SRC(3)]),
+    given: three([X, "{", Y(green(3).slice(0, 7))], [WITH_SRC(1), [RECORD_PATH], WITH_SRC(3)]),
     expected: [`record-rewritten ${sha8(3)}`, "intent-round reviewer-b"],
   },
   // 6 full-round
-  { name: "no full round of the first reviewer", given: plain(without(g(), 3)), expected: ["full-round reviewer-a"] },
-  { name: "no full round of the second reviewer", given: plain(without(g(), 4)), expected: ["full-round reviewer-b"], silent: ["intent-round"] },
+  { name: "no full round of the first reviewer", given: plain(without(g(), 5)), expected: ["full-round reviewer-a"] },
+  { name: "no full round of the second reviewer", given: plain(without(g(), 6)), expected: ["full-round reviewer-b"], silent: ["intent-round"] },
   { name: "a findings full round after a clear one", given: plain([...g(), fullA(H(2), FINDING)]), expected: ["full-round reviewer-a"] },
   { name: "a findings full round of the second reviewer after a clear one", given: plain([...g(), fullB(H(2), 12, FINDING)]), expected: ["full-round reviewer-b"] },
   { name: "a findings full round that is history", given: plain([...g(), fullA(H(777), FINDING), fullB(H(777), 12, FINDING)]), expected: [], silent: ["full-round"] },
   { name: "a clear full round on the reviewed point, then a valid clear one that names an older commit", given: plain([...g(), fullA(H(1))]), expected: ["full-round reviewer-a"] },
   { name: "the same for the second reviewer", given: plain([...g(), fullB(H(1), 12)]), expected: ["full-round reviewer-b"] },
   { name: "the same for the intent round", given: plain([...g(), intentB(H(1), 12)]), expected: ["intent-round reviewer-b"] },
-  { name: "a full round that names a commit outside the PR is no round", given: plain([bA, bB, basis, fullA(H(777)), fB, iB]), expected: ["full-round reviewer-a"] },
+  { name: "a full round that names a commit outside the PR is no round", given: plain([...papers(), basis, fullA(H(777)), fB, iB]), expected: ["full-round reviewer-a"] },
   { name: "full rounds that name the record-only head stand on the reviewed point", given: facts(clearSteps(5)), expected: [], silent: ["full-round", "intent-round"] },
   // 7 diff-open, 8 diff-range
   { name: "a diff round with findings after the full round", given: plain([...g(), diffA(H(2), H(1), FINDING)]), expected: ["diff-open reviewer-a"] },
   { name: "two diff rounds with findings after the full round are one finding", given: plain([...g(), diffA(H(2), H(1), FINDING), diffA(H(2), MERGE_BASE, FINDING)]), expected: ["diff-open reviewer-a"] },
-  { name: "a diff round with findings before the full round", given: plain([bA, bB, basis, diffA(H(2), H(1), FINDING), fA, fB, iB]), expected: [], silent: ["diff-open"] },
-  { name: "a diff round with findings and no full round at all", given: plain([bA, bB, basis, diffA(H(2), H(1), FINDING), fB, iB]), expected: ["full-round reviewer-a", "diff-open reviewer-a"] },
+  { name: "a diff round with findings before the full round", given: plain([...papers(), basis, diffA(H(2), H(1), FINDING), fA, fB, iB]), expected: [], silent: ["diff-open"] },
+  { name: "a diff round with findings and no full round at all", given: plain([...papers(), basis, diffA(H(2), H(1), FINDING), fB, iB]), expected: ["full-round reviewer-a", "diff-open reviewer-a"] },
   { name: "a clear diff round after the full round", given: plain([...g(), diffA(H(2), H(1))]), expected: [], silent: ["diff-open", "diff-range"] },
   { name: "a clear diff round since the merge base, and since a commit before", given: plain([...g(), diffA(H(2), MERGE_BASE), diffA(H(2), H(1))]), expected: [], silent: ["diff-range"] },
   { name: "a diff round with findings and a wrong range reads red for both rules", given: plain([...g(), diffA(H(2), H(2), FINDING)]), expected: ["diff-open reviewer-a", "diff-range reviewer-a"] },
@@ -239,7 +227,7 @@ const cases: readonly Case[] = [
   { name: "a clear diff round since the commit itself", given: plain([...g(), diffA(H(2), H(2))]), expected: ["diff-range reviewer-a"] },
   { name: "a clear diff round since a later commit", given: plain([...g(), diffA(H(1), H(2))]), expected: ["diff-range reviewer-a"] },
   { name: "a clear diff round since a sha outside the chain", given: plain([...g(), diffA(H(2), H(777))]), expected: ["diff-range reviewer-a"] },
-  { name: "a diff round with no full round before it and a wrong range", given: plain([bA, bB, basis, diffA(H(2), H(2)), fB, iB]), expected: ["full-round reviewer-a", "diff-range reviewer-a"] },
+  { name: "a diff round with no full round before it and a wrong range", given: plain([...papers(), basis, diffA(H(2), H(2)), fB, iB]), expected: ["full-round reviewer-a", "diff-range reviewer-a"] },
   { name: "a further clear diff round with a legal range does not silence the wrong one", given: plain([...g(), diffA(H(2), H(2)), diffA(H(2), H(1))]), expected: ["diff-range reviewer-a"] },
   { name: "two wrong ranges are two findings", given: plain([...g(), diffA(H(2), H(2)), diffA(H(1), H(2))]), expected: ["diff-range reviewer-a", "diff-range reviewer-a"] },
   { name: "a full round after the wrong range supersedes it", given: plain([...g(), diffA(H(2), H(2)), diffA(H(2), H(1)), fullA(H(2))]), expected: [], silent: ["diff-range", "diff-open"] },
@@ -247,68 +235,50 @@ const cases: readonly Case[] = [
   { name: "a full round that names an older commit supersedes it and is itself red", given: plain([...g(), diffA(H(2), H(2), FINDING), fullA(H(1))]), expected: ["full-round reviewer-a"], silent: ["diff-open", "diff-range"] },
   { name: "a wrong range after the full round is red again", given: plain([...g(), diffA(H(2), H(2)), fullA(H(2)), diffA(H(2), H(777))]), expected: ["diff-range reviewer-a"] },
   // 9 intent-round
-  { name: "no intent round of a stopper PR", given: plain(without(g(), 5)), expected: ["intent-round reviewer-b"] },
-  { name: "an intent round with findings", given: plain([...without(g(), 5), intentB(H(2), 12, FINDING)]), expected: ["intent-round reviewer-b"] },
-  { name: "an intent round that is history", given: plain([...without(g(), 5), intentB(H(777), 12)]), expected: ["intent-round reviewer-b"] },
-  ...(["module", "contract"] as const).map((kind) => ({ name: `no intent round of kind ${kind}`, given: plain(without(g(), 5), { header: { kind } }), expected: ["intent-round reviewer-b"] })),
-  ...(["gate-hotfix", "sample", "docs", "wiring"] as const).map((kind) => ({ name: `no intent round of kind ${kind} is nothing`, given: plain(without(g(), 5), { header: { kind } }), expected: [], silent: ["intent-round"] })),
+  { name: "no intent round of a stopper PR", given: plain(without(g(), 7)), expected: ["intent-round reviewer-b"] },
+  { name: "an intent round with findings", given: plain([...without(g(), 7), intentB(H(2), 12, FINDING)]), expected: ["intent-round reviewer-b"] },
+  { name: "an intent round that is history", given: plain([...without(g(), 7), intentB(H(777), 12)]), expected: ["intent-round reviewer-b"] },
+  ...(["module", "contract"] as const).map((kind) => ({ name: `no intent round of kind ${kind}`, given: plain(without(g(), 7), { header: { kind } }), expected: ["intent-round reviewer-b"] })),
+  ...(["gate-hotfix", "sample", "docs", "wiring"] as const).map((kind) => ({ name: `no intent round of kind ${kind} is nothing`, given: plain(without(g(), 7), { header: { kind } }), expected: [], silent: ["intent-round"] })),
   // 10 unit-missing
-  { name: "a stopper record without a unit", given: plain(g(), { header: { unit: undefined }, over: { brief: null } }), expected: ["unit-missing (record)"] },
-  { name: "a record without a unit and a path that fails the name", given: plain(g(), { path: sub, header: { unit: undefined }, over: { brief: null } }), expected: ["record-name (pr)", "unit-missing (pr)"] },
-  // 11 brief-round
-  { name: "(a) no brief although the record has a unit", given: plain(g(), { over: { brief: null } }), expected: ["brief-round (pr)"] },
-  { name: "no brief round of the first reviewer", given: plain(without(g(), 0)), expected: ["brief-round reviewer-a"] },
-  { name: "brief rounds of the first reviewer on another text only", given: plain([briefA(OLD_BRIEF), ...g().slice(1)]), expected: ["brief-round reviewer-a"] },
-  { name: "a brief round with findings after a clear one", given: plain([...g(), briefA(BRIEF, FINDING)]), expected: ["brief-round reviewer-a"] },
-  { name: "a brief round with findings after a clear one, of the second reviewer", given: plain([...g(), briefB(BRIEF, FINDING)]), expected: ["brief-round reviewer-b"] },
-  { name: "a clear brief round after findings is the last", given: plain([briefA(BRIEF, FINDING), ...g()]), expected: [], silent: ["brief-round"] },
-  { name: "the second reviewer read an earlier text and the stopper PR has a clear intent round", given: plain([bA, briefB(OLD_BRIEF), ...g().slice(2)]), expected: [], silent: ["brief-round"] },
-  { name: "kind docs with a unit: the second reviewer's brief round on the final text", given: plain(g(), { header: { kind: "docs" } }), expected: [], silent: ["brief-round"] },
-  { name: "kind docs with a unit: the second reviewer's brief round on an earlier text", given: plain([bA, briefB(OLD_BRIEF), ...g().slice(2)], { header: { kind: "docs" } }), expected: ["brief-round reviewer-b"] },
-  { name: "an earlier text and no intent round", given: plain([bA, briefB(OLD_BRIEF), basis, fA, fB]), expected: ["intent-round reviewer-b", "brief-round reviewer-b"] },
-  { name: "no brief round of the second reviewer at all", given: plain(without(g(), 1)), expected: ["brief-round reviewer-b"] },
-  { name: "a last earlier brief round with findings", given: plain([bA, briefB(OLD_BRIEF), briefB(OLD_BRIEF, FINDING), ...g().slice(2)]), expected: ["brief-round reviewer-b"] },
-  { name: "a clear earlier brief round followed by one with findings", given: plain([bA, briefB(OLD_BRIEF), briefB("c".repeat(64), FINDING), ...g().slice(2)]), expected: ["brief-round reviewer-b"] },
-  { name: "an earlier brief round with findings followed by a clear one", given: plain([bA, briefB(OLD_BRIEF, FINDING), briefB(OLD_BRIEF), ...g().slice(2)]), expected: [], silent: ["brief-round"] },
-  // 11b brief-round: the chain of a revision that only rewords (brief ST-50)
-  { name: "chain: first reviewer findings then clear on the next version with from, second reviewer clear on the first", given: plain([briefA(V1, FINDING), briefB(V1), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT], silent: ["brief-round", "record-malformed"] },
-  { name: "chain: the same with the two roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
-  { name: "chain: two links of the first reviewer", given: plain([briefA(V0, FINDING), briefB(V0), linkA(V1, V0), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT], silent: ["brief-round", "record-malformed"] },
-  { name: "chain: two links of the second reviewer", given: plain([briefB(V0, FINDING), briefA(V0), linkB(V1, V0), linkB(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
-  { name: "chain: a link of the first reviewer and then a link of the second", given: plain([briefA(V0, FINDING), briefB(V0), linkA(V1, V0), linkB(BRIEF, V1), ...REST]), expected: [], silent: ["brief-round", "record-malformed"] },
-  { name: "chain: a link of the second reviewer and then a link of the first", given: plain([briefB(V0, FINDING), briefA(V0), linkB(V1, V0), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT], silent: ["brief-round", "record-malformed"] },
-  { name: "chain: the from version is covered for neither reviewer (both findings)", given: plain([briefA(V1, FINDING), briefB(V1, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: the same with the two roles swapped", given: plain([briefA(V1, FINDING), briefB(V1, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
-  { name: "chain: the from version has no round of either reviewer", given: plain([linkA(BRIEF, V0), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: the from version has no round of either reviewer, roles swapped", given: plain([linkB(BRIEF, V0), ...REST]), expected: ["brief-round reviewer-a"] },
-  { name: "chain: a chain that returns to a version already taken (first reviewer links)", given: plain([linkA(V1, BRIEF), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: a chain that returns to a version already taken (second reviewer links)", given: plain([linkB(V1, BRIEF), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
-  { name: "chain: from equal to the version of the same round (first reviewer)", given: plain([linkA(BRIEF, BRIEF), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: from equal to the version of the same round (second reviewer)", given: plain([linkB(BRIEF, BRIEF), ...REST]), expected: ["brief-round reviewer-a"] },
-  { name: "chain: the last round of the second reviewer on the from version is findings after a clear one", given: plain([briefA(V1), briefB(V1), briefB(V1, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: the last round of the first reviewer on the from version is findings after a clear one", given: plain([briefB(V1), briefA(V1), briefA(V1, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
-  { name: "chain: the second reviewer's last round on the committed version is findings and the first reviewer's link names a version clear for the second", given: plain([briefB(V1), briefA(V1), briefB(BRIEF, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: the first reviewer's last round on the committed version is findings and the second reviewer's link names a version clear for the first", given: plain([briefA(V1), briefB(V1), briefA(BRIEF, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
-  { name: "chain: a link followed by a round of the same reviewer without from", given: plain([briefA(V1, FINDING), briefB(V1), linkA(BRIEF, V1), briefA(BRIEF), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: a link followed by a round of the same reviewer without from, roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF), ...REST]), expected: ["brief-round reviewer-a"] },
-  { name: "chain: a link followed by a round of the same reviewer with findings", given: plain([briefA(V1, FINDING), briefB(V1), linkA(BRIEF, V1), briefA(BRIEF, FINDING), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-a", "brief-round reviewer-b"] },
-  { name: "chain: a link followed by a round of the same reviewer with findings, roles swapped", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF, FINDING), ...REST]), expected: ["brief-round reviewer-a", "brief-round reviewer-b"] },
-  { name: "chain: a link followed by a round of the same reviewer with findings, roles swapped, no intent round", given: plain([briefB(V1, FINDING), briefA(V1), linkB(BRIEF, V1), briefB(BRIEF, FINDING), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-a", "brief-round reviewer-b"] },
-  { name: "chain: a middle version on which the second reviewer's last round is findings", given: plain([briefB(V0), briefA(V0), linkA(V1, V0), briefB(V1, FINDING), linkA(BRIEF, V1), ...REST_NO_INTENT]), expected: [NO_INTENT, "brief-round reviewer-b"] },
-  { name: "chain: a middle version on which the first reviewer's last round is findings", given: plain([briefA(V0), briefB(V0), linkB(V1, V0), briefA(V1, FINDING), linkB(BRIEF, V1), ...REST]), expected: ["brief-round reviewer-a"] },
+  { name: "a stopper record without a unit", given: plain(g(), { header: { unit: undefined }, over: { brief: null, plan: null } }), expected: ["unit-missing (record)"] },
+  { name: "a record of kind docs without a unit", given: plain(g(), { header: { kind: "docs", unit: undefined }, over: { brief: null, plan: null } }), expected: ["unit-missing (record)"] },
+  { name: "a record without a unit and a path that fails the name", given: plain(g(), { path: sub, header: { unit: undefined }, over: { brief: null, plan: null } }), expected: ["record-name (pr)", "unit-missing (pr)"] },
+  // 11 brief-round and plan-round: what is accepted is the file as it is now, the brief first
+  { name: "no brief although the record has a unit", given: plain(g(), { over: { brief: null } }), expected: ["brief-round (pr)", "plan-round (pr)"] },
+  { name: "no plan although the record has a unit", given: plain(g(), { over: { plan: null } }), expected: ["plan-round (pr)"] },
+  ...["brief", "brief", "plan", "plan"].map((scope, i) => ({ name: `no ${scope} round of one reviewer (${i})`, given: plain(without(g(), i)), expected: [`${scope}-round (pr)`] })),
+  { name: "a brief that was changed after it was accepted: the plan was accepted for the earlier one", given: plain([briefA(OLD_BRIEF), briefB(OLD_BRIEF), planA(PLAN, undefined, OLD_BRIEF), planB(PLAN, undefined, OLD_BRIEF), ...g().slice(4)]), expected: ["brief-round (pr)", "plan-round (pr)"] },
+  { name: "a brief that was changed and that one reviewer has read since", given: plain([...papers(), briefA(OLD_BRIEF), ...g().slice(4)], { over: { brief: { sha256: OLD_BRIEF } } }), expected: ["brief-round (pr)", "plan-round (pr)"] },
+  { name: "a plan that was changed after it was accepted", given: plain([bA, bB, planA(OLD_BRIEF), planB(OLD_BRIEF), ...g().slice(4)]), expected: ["plan-round (pr)"] },
+  { name: "a plan that was accepted before its brief", given: plain([bA, pA, pB, bB, ...g().slice(4)]), expected: ["plan-round (pr)"] },
+  { name: "findings on an earlier brief and plan, and both accepted anew", given: plain([{ ...briefA(OLD_BRIEF, GAP), at: ["stops[0]"] }, { ...planB(PLAN, GAP, OLD_BRIEF), answer: answerLink(5, "issues"), at: ["done_when[0].check"] }, ...g()], { over: { pointed: [{ sha256: OLD_BRIEF, at: ["stops[0]"] }, { sha256: PLAN, at: ["done_when[0].check"] }] } }), expected: [], silent: ["brief-round", "plan-round"] },
+  { name: "the last round on the brief has findings", given: plain([...g(), { ...briefA(BRIEF, GAP), at: ["goal[0]"] }]), expected: ["brief-round (pr)"] },
+  { name: "the last round of the other reviewer on the plan has findings", given: plain([...g(), { ...planB(PLAN, GAP), answer: answerLink(5, "issues"), at: ["done_when[0].check"] }]), expected: ["plan-round (pr)"] },
+  { name: "a round of reviewer-b that links the answer of its round before", given: plain([{ ...briefB(BRIEF, GAP), answer: answerLink(3), at: ["goal[0]"] }, ...g()]), expected: ["answer rounds[2]"] },
+  ...KINDS.map((kind) => ({ name: `kind ${kind} needs the brief and the plan`, given: plain(g().slice(4), { header: { kind } }), expected: ["brief-round (pr)", "plan-round (pr)"] })),
+  { name: "findings that name a key", given: plain([{ ...briefA(BRIEF, GAP), at: ["goal[0]"] }, ...g()]), expected: [], silent: ["round-at"] },
+  { name: "a finding about a goal that the brief does not hold", given: plain([{ ...briefA(BRIEF, GAP), at: ["goal[2]"] }, ...g()]), expected: ["round-at rounds[0]"] },
+  { name: "a finding about a version that no commit has", given: plain([{ ...briefA(OLD_BRIEF, GAP), at: ["goal[0]"] }, ...g()]), expected: ["round-at rounds[0]"] },
+  { name: "fewer keys than findings", given: plain([{ ...briefA(BRIEF, { "brief-gap": 3 }), at: ["goal[0]"] }, ...g()]), expected: ["round-at rounds[0]"] },
+  { name: "a question about the brief in the record", given: plain([...g(), rd("question", "implementer", { brief: BRIEF }, { "design-error": 3 })]), expected: ["round-at rounds[8]"] },
+  { name: "a finding about the brief in a full round", given: plain([...g(), fullA(H(2), { "brief-gap": 1 }), fullA(H(2))]), expected: ["round-at rounds[8]"] },
+  { name: "words as the paths of a full round that a later one replaces", given: plain([...g(), { ...fullA(H(2)), config: ["first/read/the/old/notes"] }, fullA(H(2))]), expected: ["round-at rounds[8]"] },
+  { name: "findings that name no key", given: plain([briefA(BRIEF, FINDING), ...g()]), expected: ["round-at rounds[0]"] },
   // 12 answer
-  { name: "a full round answer in another repository", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", "other/name")), iB]), expected: ["answer (pr)"] },
-  { name: "a full round answer on another number", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", REPO, 81)), iB]), expected: ["answer (pr)"] },
-  { name: "an intent round answer on another number", given: plain([bA, bB, basis, fA, fB, intentBwith(answerLink(11, "pull", REPO, 81))]), expected: ["answer (pr)"] },
-  { name: "a brief round answer in another repository", given: plain([bA, rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", "other/name") }), ...g().slice(2)]), expected: ["answer (pr)"] },
-  { name: "a brief round answer on an issue of this repository with another number", given: plain([bA, rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", REPO, 7) }), ...g().slice(2)]), expected: [], silent: ["answer"] },
-  { name: "a plan round answer on an issue, in no order with those of the pull request", given: plain([rd("plan", "reviewer-b", { brief: BRIEF, plan: BRIEF, answer: answerLink(99, "issues", REPO, 7) }), ...g()]), expected: [], silent: ["answer"] },
-  { name: "comment ids that are equal", given: plain([...without(g(), 5), intentB(H(2), 10)]), expected: ["answer (pr)"] },
-  { name: "comment ids that decrease", given: plain([...without(g(), 5), intentB(H(2), 9)]), expected: ["answer (pr)"] },
-  { name: "comment ids in the array order, the intent round first", given: plain([bA, bB, basis, fA, intentB(H(2), 10), fullB(H(2), 11)]), expected: [], silent: ["answer"] },
-  { name: "the repository in another letter case", given: plain([bA, bB, basis, fA, fullBwith(answerLink(10, "pull", "OWNER/Name")), iB]), expected: [], silent: ["answer"] },
+  { name: "a full round answer in another repository", given: plain([...papers(), basis, fA, fullBwith(answerLink(10, "pull", "other/name")), iB]), expected: ["answer (pr)"] },
+  { name: "a full round answer on another number", given: plain([...papers(), basis, fA, fullBwith(answerLink(10, "pull", REPO, 81)), iB]), expected: ["answer (pr)"] },
+  { name: "an intent round answer on another number", given: plain([...papers(), basis, fA, fB, intentBwith(answerLink(11, "pull", REPO, 81))]), expected: ["answer (pr)"] },
+  { name: "a brief round answer in another repository", given: plain([rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", "other/name") }), bA, pA, pB, ...g().slice(4)]), expected: ["answer (pr)"] },
+  { name: "a plan round answer on an issue of this repository with another number", given: plain([bA, bB, pA, { ...pB, answer: answerLink(5, "issues", REPO, 8) }, ...g().slice(4)]), expected: ["answer (pr)"] },
+  { name: "a round of a plan, and a full one, with the answer of an earlier round", given: plain([bA, bB, pA, { ...pB, answer: bB["answer"] }, basis, fA, fullB(H(2), 3), iB]), expected: ["answer rounds[3]", "answer rounds[6]"] },
+  { name: "a brief round answer on the issue of the parent", given: plain([rd("brief", "reviewer-b", { brief: BRIEF, answer: answerLink(3, "issues", REPO, 1) }), bA, pA, pB, ...g().slice(4)]), expected: [], silent: ["answer"] },
+  { name: "comment ids that are equal", given: plain([...without(g(), 7), intentB(H(2), 10)]), expected: ["answer (pr)"] },
+  { name: "comment ids that decrease", given: plain([...without(g(), 7), intentB(H(2), 9)]), expected: ["answer (pr)"] },
+  { name: "comment ids in the array order, the intent round first", given: plain([...papers(), basis, fA, intentB(H(2), 10), fullB(H(2), 11)]), expected: [], silent: ["answer"] },
+  { name: "the repository in another letter case", given: plain([...papers(), basis, fA, fullBwith(answerLink(10, "pull", "OWNER/Name")), iB]), expected: [], silent: ["answer"] },
   { name: "an answer of a round that is history is read too", given: plain([...g(), rd("full", "reviewer-b", { commit: H(777), answer: answerLink(12, "pull", "other/name") })]), expected: ["answer (pr)"] },
-  { name: "several answers wrong are one finding", given: plain([bA, bB, basis, fA, fB, intentBwith(answerLink(5, "pull", "other/name", 1))]), expected: ["answer (pr)"] },
+  { name: "several answers wrong are one finding", given: plain([...papers(), basis, fA, fB, intentBwith(answerLink(5, "pull", "other/name", 1))]), expected: ["answer (pr)"] },
   { name: "one actor declared separately for all four roles", given: plain(g()), bindings: oneActor(), expected: [] },
   // Separate actors may share a name, a model, a service or both model and service.
   { name: "the second reviewer shares only the name of the implementer", given: plain(g()), bindings: readBindings(bindingsText().replace('name: "default-reviewer-b"', 'name: "default-implementer"')), expected: [] },
@@ -345,7 +315,7 @@ const cases: readonly Case[] = [
   { name: "earlier second and head third that the bindings lack: the finding of step 3 and no other", given: casted(["second", "third"]), casts: [named("second", "active")], expected: ["binding-cast (record)"] },
   { name: "earlier second and head third whose block is malformed: the finding of step 3 and no stop", given: casted(["second", "third"]), casts: [named("second", "active")], bindings: withoutActor(bindingsText(named("second", "active"), named("third", "active")), "third-implementer"), expected: ["binding-cast (record)"] },
   { name: "a head without a well-formed record after an earlier version that names an absent cast: the default cast is judged", given: casted(["zzz", "{"]), roles: SHARED, expected: ["record-malformed (record)"], silent: ["binding-cast"] },
-  { name: "a finding of the chain rules stands before the finding of binding-cast", given: plain(without(g(), 3), { header: { cast: "third" } }), expected: ["full-round reviewer-a", "binding-cast (record)"] },
+  { name: "a finding of the chain rules stands before the finding of binding-cast", given: plain(without(g(), 5), { header: { cast: "third" } }), expected: ["full-round reviewer-a", "binding-cast (record)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: a cast that is not active", given: plain(g(), { path: sub, header: { cast: "second" } }), casts: [named("second", "candidate")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json: the cast changed", given: casted([undefined, "second"], sub), casts: [named("second", "active")], expected: ["record-name (pr)", "binding-cast (pr)"] },
   { name: "the path of binding-cast is (pr) for a record path that is not records/<id>.json", given: plain(g(), { path: sub, header: { cast: "third" } }), expected: ["record-name (pr)", "binding-cast (pr)"] },
@@ -371,7 +341,7 @@ const cases: readonly Case[] = [
   { name: "a naming that leaves a role out is malformed: the default cast is judged", given: plain(g(), { header: { cast: "planner=default-planner,implementer=default-implementer,reviewer-a=default-reviewer-a" } }), expected: ["record-malformed (record)"], silent: ["binding-cast"] },
   { name: "a naming with the roles in another order is malformed", given: plain(g(), { header: { cast: "implementer=default-implementer,planner=default-planner,reviewer-a=default-reviewer-a,reviewer-b=default-reviewer-b" } }), expected: ["record-malformed (record)"], silent: ["binding-cast"] },
   { name: "a naming that names a role twice is malformed", given: plain(g(), { header: { cast: `${OF_DEFAULT},planner=default-planner` } }), expected: ["record-malformed (record)"], silent: ["binding-cast"] },
-  { name: "a finding of the chain rules stands before the finding of binding-cast of a naming", given: plain(without(g(), 3), { header: { cast: naming("a", "b", "c", "d") } }), expected: ["full-round reviewer-a", "binding-cast (record)"] },
+  { name: "a finding of the chain rules stands before the finding of binding-cast of a naming", given: plain(without(g(), 5), { header: { cast: naming("a", "b", "c", "d") } }), expected: ["full-round reviewer-a", "binding-cast (record)"] },
   // 16 commit-identity (ST-33, 4.5)
   { name: "every commit plain, both identities equal, other keys present: nothing", given: edit(plain(g()), { 0: { keys: ["feat", "other-key"] }, 1: { keys: ["fix"] } }), expected: [], silent: [OTHER] },
   { name: "a commit not in the plain form", given: edit(plain(g()), { 1: { form: "other", author: who("", ""), committer: who("", ""), keys: [] } }), expected: [`${OTHER} ${sha8(2)}`] },
@@ -385,10 +355,10 @@ const cases: readonly Case[] = [
   { name: "an address with a trailing space", given: edit(plain(g()), { 0: { committer: who(IDENTITY.name, `${IDENTITY.email} `) } }), expected: [`${OTHER} ${sha8(1)}`] },
   { name: "author and committer both differ: one finding", given: edit(plain(g()), { 0: { author: who("u"), committer: who("v") } }), expected: [`${OTHER} ${sha8(1)}`] },
   { name: "three commits of which the first and the third are at fault: two findings in the order of the chain", given: edit(THREE(), { 0: { author: who("u") }, 2: { keys: ["co-authored-by"] } }), expected: [`${OTHER} ${sha8(1)}`, `${OTHER} ${sha8(3)}`] },
-  { name: "the order: a finding of the chain rules then commit-identity", given: edit(plain(without(g(), 3)), { 0: { author: who("u") } }), roles: SHARED, expected: ["full-round reviewer-a", `${OTHER} ${sha8(1)}`] },
+  { name: "the order: a finding of the chain rules then commit-identity", given: edit(plain(without(g(), 5)), { 0: { author: who("u") } }), roles: SHARED, expected: ["full-round reviewer-a", `${OTHER} ${sha8(1)}`] },
   { name: "the order: binding-cast and commit-identity", given: edit(plain(g(), { header: { cast: "third" } }), { 0: { author: who("u") } }), expected: ["binding-cast (record)", `${OTHER} ${sha8(1)}`] },
   { name: "the order: a head with a malformed record, then commit-identity", given: edit(plain("{"), { 0: { author: who("u") } }), expected: ["record-malformed (record)", `${OTHER} ${sha8(1)}`] },
-  { name: "a finding of the chain rules does not hide commit-identity", given: edit(plain(without(g(), 3)), { 1: { keys: ["co-authored-by"] } }), expected: ["full-round reviewer-a", `${OTHER} ${sha8(2)}`] },
+  { name: "a finding of the chain rules does not hide commit-identity", given: edit(plain(without(g(), 5)), { 1: { keys: ["co-authored-by"] } }), expected: ["full-round reviewer-a", `${OTHER} ${sha8(2)}`] },
 ];
 
 const NOT_WELL_FORMED = "bindings.yaml: the default cast is not well formed";
@@ -431,10 +401,10 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
     expect([...red, ...silent].filter((id) => !reviewRuleIds.some((rule) => rule === id))).toEqual([]);
   });
 
-  it("has the 14 rules in order, with commit-identity last", () => {
+  it("has the 16 rules in order, with commit-identity last", () => {
     expect(reviewRuleIds).toEqual([
       "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-      "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "commit-identity",
+      "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "answer", "binding-cast", "commit-identity",
     ]);
   });
 });
@@ -446,7 +416,7 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
   });
 
   it("prints one line per finding, then the count, and exits 1", () => {
-    expect(go(inFile(plain(without(g(), 3))))).toEqual({
+    expect(go(inFile(plain(without(g(), 5))))).toEqual({
       code: 1,
       out: [expect.stringMatching(/^full-round reviewer-a: \S/), "gate review-record: 1 finding(s)"],
     });
@@ -505,9 +475,9 @@ describe("gate review-record on the command line (brief S0-2b1, 4.8)", () => {
   });
 
   it.each([
-    ["a record that names a cast whose block is malformed, with a finding of the chain rules", plain(without(g(), 3), { header: { cast: "second" } }), { "bindings.yaml": bindingsText(named("second", "active")).replace("actor-second-implementer:", "actor-spare:") }, "bindings.yaml: the cast is not well formed"],
+    ["a record that names a cast whose block is malformed, with a finding of the chain rules", plain(without(g(), 5), { header: { cast: "second" } }), { "bindings.yaml": bindingsText(named("second", "active")).replace("actor-second-implementer:", "actor-spare:") }, "bindings.yaml: the cast is not well formed"],
     ["a default cast that is not well formed while the record names an absent cast", plain(g(), { header: { cast: "third" } }), { "bindings.yaml": STANDARD_BINDINGS.replace("cast-default:", "cast-other:") }, NOT_WELL_FORMED],
-    ["a commit at fault, a finding of the chain rules and an identity block with a key missing: the stop and nothing else", edit(plain(without(g(), 3)), { 0: { author: who("u") } }), { "bindings.yaml": STANDARD_BINDINGS.replace('  author_name: "t"\n', "") }, IDENTITY_STOP],
+    ["a commit at fault, a finding of the chain rules and an identity block with a key missing: the stop and nothing else", edit(plain(without(g(), 5)), { 0: { author: who("u") } }), { "bindings.yaml": STANDARD_BINDINGS.replace('  author_name: "t"\n', "") }, IDENTITY_STOP],
     ["a default cast that is not well formed and no identity block: the reason of the default cast", plain(g()), { "bindings.yaml": STANDARD_BINDINGS.replace("cast-default:", "cast-other:").replace("\nidentity:\n", "\nidentity-x:\n") }, NOT_WELL_FORMED],
     ["an identity block that is not well formed and a record that names a cast whose block is malformed: the reason of the identity block", plain(g(), { header: { cast: "second" } }), { "bindings.yaml": bindingsText(named("second", "active")).replace("actor-second-implementer:", "actor-spare:").replace('  author_name: "t"\n', "") }, IDENTITY_STOP],
   ])("exits 2 for %s, and prints nothing else (ST-32, 4.3)", (_name, given, extra, reason) => {
@@ -526,8 +496,8 @@ describe("nothing a PR chose reaches the output (brief S0-2b1, done-when 4)", ()
   const pathOf = `records/${MARKER}.json`;
 
   it.each([
-    ["the place of a record", plain(g(), { header: { place: MARKER } }), 0],
-    ["an owner in a link", plain([...without(g(), 4), rd("full", "reviewer-b", { commit: H(2), answer: answerLink(10, "pull", `${MARKER}/name`) })]), 1],
+    ["the place of a record", plain(g(), { header: { kind: "module", place: MARKER } }), 0],
+    ["an owner in a link", plain([...without(g(), 6), rd("full", "reviewer-b", { commit: H(2), answer: answerLink(10, "pull", `${MARKER}/name`) })]), 1],
     ["an unknown key of a record", plain(JSON.stringify({ ...rec(g()), [MARKER]: 1 })), 1],
     ["a malformed version", plain(`{${MARKER}`), 1],
     ["the unit of a record that differs from its id", plain(g(), { header: { unit: MARKER } }), 1],
@@ -630,10 +600,10 @@ describe("the rule commit-identity: the messages, the paths, and no value in an 
 
 describe("two small cases of the rules", () => {
   it("reports the findings of one rule in the order first reviewer, second reviewer", () => {
-    expect(run(plain([bA, bB, basis, iB]))).toEqual(["full-round reviewer-a", "full-round reviewer-b"]);
+    expect(run(plain([...papers(), basis, iB]))).toEqual(["full-round reviewer-a", "full-round reviewer-b"]);
   });
 
-  it("takes a brief round without an answer, for a review made outside the repository", () => {
-    expect(run(plain(g()))).toEqual([]);
+  it("asks reviewer-b for the link of its answer on a brief and on a plan, and reviewer-a for none", () => {
+    for (const n of [1, 3]) expect(run(plain(g().map((round, i) => (i === n ? { ...round, answer: undefined } : round))))).toEqual([`answer rounds[${n}]`]);
   });
 });

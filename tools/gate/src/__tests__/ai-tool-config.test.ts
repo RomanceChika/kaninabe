@@ -8,6 +8,7 @@ import { LINE_BOTH, LINE_NO_RECORD, RECORD, REPOSITORY, recordFile } from "../co
 import type { Files } from "../collect/__tests__/repo.ts";
 import { main } from "../main.ts";
 import { globMatches } from "../glob.ts";
+import { BRIEF_ROUNDS, PAPERS } from "../local-pass/__tests__/support.ts";
 import { judged as judgeRepo, tables } from "./judge-repo.ts";
 import { FINDING, STANDARD_BINDINGS, answerLink, fake, fullA, green, plain, rd } from "./support.ts";
 
@@ -18,7 +19,7 @@ const A = "AGENTS.md";
 const B = "nested/CLAUDE.md";
 const text = "instructions\n";
 const both = { [A]: text, [B]: text };
-const record = (rounds: object[]) => recordFile({ kind: "docs", rounds });
+const record = (rounds: object[]) => recordFile({ kind: "docs", unit: "ST-99", rounds: [...BRIEF_ROUNDS, ...rounds] });
 const full = (commit: string, a?: readonly string[], b?: readonly string[]) => [
   { ...fullA(commit), config: a },
   rd("full", "reviewer-b", { commit, answer: answerLink(10, "pull", REPOSITORY, 7), config: b }),
@@ -49,7 +50,7 @@ const review = (files: Files, options: Change = {}) => {
   const repo = make();
   const links = options.baseLink ? { [options.baseLink]: repo.file("elsewhere", "120000") } : {};
   const base = repo.commit({ [LIST]: options.list === undefined ? realList : options.list, ...options.before }, "base", {}, links);
-  const first = repo.commit({ [RECORD]: record([]), ...files });
+  const first = repo.commit({ [RECORD]: record([]), ...PAPERS, ...files });
   const point = options.change?.(repo, first) ?? first;
   const head = repo.commit({ [RECORD]: record(options.rounds?.(point, first) ?? full(point)) }, "review");
   return judged(repo, base, head);

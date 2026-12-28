@@ -2,18 +2,22 @@
   "kind": "stopper",
   "unit": "ST-99",
   "paths": [
-    "docs/handoffs/ST-99.md",
+    "plan/briefs/ST-99.yaml",
+    "plan/plans/ST-99.yaml",
     "records/ST-99.json",
     "tools/gate/src/a.ts"
   ],
   "bookSections": [],
   "changedLines": 15,
   "reviewerLines": 2,
-  "briefScope": {
-    "text": "## 4. Scope\n\n- may change: `tools/gate/src/`\n- must not change: none\n- named:\n\n| path | change | why named |\n|---|---|---|\n| docs/handoffs/ST-99.md | add | the brief |\n| records/ST-99.json | add | the record |\n",
+  "papers": {
     "changes": [
       {
-        "path": "docs/handoffs/ST-99.md",
+        "path": "plan/briefs/ST-99.yaml",
+        "status": "A"
+      },
+      {
+        "path": "plan/plans/ST-99.yaml",
         "status": "A"
       },
       {
@@ -24,6 +28,17 @@
         "path": "tools/gate/src/a.ts",
         "status": "A"
       }
-    ]
+    ],
+    "files": [
+      {
+        "path": "plan/briefs/ST-99.yaml",
+        "text": "brief: 1\nid: ST-99\nparent: 398\nkind: stopper\ngoal:\n  - The gate reads one form\nscope:\n  touches:\n    - tools/gate/src/\n  not_ours: []\nstops: []\n"
+      },
+      {
+        "path": "plan/plans/ST-99.yaml",
+        "text": "plan: 1\nbrief: ST-99\ndesign_changes: []\ncontent_at:\n  - tools/gate/src/__tests__/\ndone_when:\n  - check: v3:test\nquestions: []\n"
+      }
+    ],
+    "sections": [], "missing": [], "misplaced": [], "changedSections": []
   }
 }

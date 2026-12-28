@@ -1,0 +1,19 @@
+brief: 1
+id: ST-238
+parent: 519
+kind: stopper
+goal:
+  - gate は brief と plan を新しい形だけで判定し、古い形の検査を呼ばない
+  - 形に無いことを書いた PR と、形に無いことを求めた指摘は赤になる
+  - 両方の reviewer が今の版の brief と plan を認めるまで、PR は赤になる
+scope:
+  touches:
+    - tools/gate/**
+    - tools/README.md
+    - tests/pr-gate/wiring.test.mjs
+    - docs/handoffs/ST-238.md
+  not_ours:
+    - ST-237
+stops:
+  - merge の条件を緩めないと進めない
+  - 実装から merge までの段を変えないと進めない

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LINE_BOTH, repos } from "../collect/__tests__/repo.ts";
 import type { Repo } from "../collect/__tests__/repo.ts";
 import { KINDS } from "../input.ts";
-import { BRIEF, judged, pr, tables } from "./judge-repo.ts";
+import { BRIEF_FILE, judged, pr, tables } from "./judge-repo.ts";
 
 const make = repos();
 const DIR = "tools/gate/src/__tests__";
@@ -15,10 +15,13 @@ const GOOD = `${DIR}/b.ts`;
 const changing = (repo: Repo, change: (dir: string) => void): Repo => ({
   ...repo,
   commit: (files, message, who) => {
-    if (files?.[BRIEF] !== undefined) change(repo.dir);
+    if (files?.[BRIEF_FILE] !== undefined) change(repo.dir);
     return repo.commit(files, message, who);
   },
 });
+
+/** The lines about the plan: a path that no plan can name is not in it. */
+const UNIT_FORM = /^(?:unit-place |unit-ref |gate unit-form)/;
 
 const add = (name: string) => (dir: string): void => {
   mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
@@ -31,7 +34,7 @@ const judge = (inBase: readonly string[], change: (dir: string) => void): { out:
   const repo = make();
   tables(repo);
   if (inBase.length > 0) repo.commit(Object.fromEntries(inBase.map((name) => [name, "a\n"])));
-  return judged(repo, ...pr(changing(repo, change)));
+  return judged(repo, ...pr(changing(repo, change), { adds: [GOOD] }));
 };
 
 describe("gate judge is red on a file of the v3 tree without one of its forms, however the diff changes it (ST-221)", () => {
@@ -46,10 +49,11 @@ describe("gate judge is red on a file of the v3 tree without one of its forms, h
     ["changed in its mode only", [FILE], FILE, (dir: string) => { chmodSync(path.join(dir, FILE), 0o755); }],
   ])("%s", (_how, inBase, name, change) => {
     const a = judge(inBase, change);
-    expect(a.out).toEqual([
+    expect(a.out.filter((line) => !UNIT_FORM.test(line))).toEqual([
       LINE_BOTH, "gate review-record: green", "gate basis: green",
       `tree-file ${name}: ${name} has none of the forms that a file of the v3 tree may have (tools/gate/src/tree-files.ts)`, "gate freeze: 1 finding(s)",
-      "gate pr-scope: green", "gate brief-scope: green", "gate brief-form: green", "gate carry: green", "gate judge: red",
+      "gate pr-scope: green", "gate brief-scope: green",
+      "gate carry: green", "gate judge: red",
     ]);
     expect(a.code).toBe(1);
   });

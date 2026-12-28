@@ -6,14 +6,14 @@
   "reviewerLines": 2,
   "sizeClass": "carry",
   "paths": [
-    "docs/handoffs/KR-1.md",
+    "plan/briefs/KR-1.yaml",
     "records/KR-1.json",
     "tools/closed-surface/closed-surface.mts"
   ],
   "carry": {
     "changes": [
       {
-        "path": "docs/handoffs/KR-1.md",
+        "path": "plan/briefs/KR-1.yaml",
         "status": "A",
         "mode": "100644",
         "object": "2222222222222222222222222222222222222222"

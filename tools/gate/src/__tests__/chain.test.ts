@@ -68,7 +68,6 @@ describe("the record over the commits (brief S0-2b1, 4.3)", () => {
 
   it.each([
     ["kind", { kind: "docs" }],
-    ["place, added", { place: "tools/gate" }],
     ["unit, changed", { unit: "ST-98" }],
     ["unit, dropped", { unit: undefined }],
     ["id", { id: "ST-98" }],
@@ -77,9 +76,11 @@ describe("the record over the commits (brief S0-2b1, 4.3)", () => {
     expect(pointOf(chain, H(2))).toBe(H(2));
   });
 
-  it("takes a commit that drops place, or adds unit, for a header change; an absent key equals only an absent one", () => {
-    const withPlace = rec([briefA()], { place: "tools/gate" });
-    const dropped = chainFor([{ paths: SRC(1), record: withPlace }, { paths: [RECORD_PATH], record: R }]);
+  it("takes a commit that adds or drops place, or adds unit, for a header change; an absent key equals only an absent one", () => {
+    const module = rec([briefA()], { kind: "module" });
+    const withPlace = rec([briefA()], { kind: "module", place: "tools/gate" });
+    expect(pointOf(chainFor([{ paths: SRC(1), record: module }, { paths: [RECORD_PATH], record: withPlace }]), H(2))).toBe(H(2));
+    const dropped = chainFor([{ paths: SRC(1), record: withPlace }, { paths: [RECORD_PATH], record: module }]);
     expect(pointOf(dropped, H(2))).toBe(H(2));
     const added = chainFor([{ paths: SRC(1), record: rec([briefA()], { unit: undefined }) }, { paths: [RECORD_PATH], record: R }]);
     expect(pointOf(added, H(2))).toBe(H(2));

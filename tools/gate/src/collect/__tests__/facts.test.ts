@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { briefText } from "../../__tests__/judge-repo.ts";
+import { unitBrief } from "../../__tests__/judge-repo.ts";
 import { factsSchema } from "../../facts.ts";
 import { main } from "../../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "../../__tests__/support.ts";
@@ -11,9 +11,9 @@ import type { Attempt } from "./repo.ts";
 
 const make = repos();
 const P = "records/ST-99.json";
-const BRIEF_PATH = "docs/handoffs/ST-99.md";
+const BRIEF_PATH = "plan/briefs/ST-99.yaml";
 const recordText = (place: string, extra: Record<string, unknown> = {}): string =>
-  JSON.stringify({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", place, rounds: [], ...extra });
+  JSON.stringify({ record: 1, id: "ST-99", unit: "ST-99", kind: "module", place, rounds: [], ...extra });
 const textOrNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const NO_KEYS: string[] = [];
 /** What the facts hold of the form and the identity of an ordinary commit of the test repositories (ST-33). */
@@ -21,7 +21,7 @@ const PLAIN = { form: "plain", author: { ...IDENTITY }, committer: { ...IDENTITY
 const step = (sha: string, parent: string, paths: string[], record: string | null = null) => ({ sha, parents: [parent], paths, record, ...PLAIN });
 const regular = (path: string) => ({ path, mode: "100644" });
 const facts = (base: string, head: string, mergeBase: string, commits: unknown[], netDiff: { path: string; mode: string }[], more: Record<string, unknown> = {}) => ({
-  base, head, mergeBase, repository: REPOSITORY, pr: 7, records: [], commits, netDiff, brief: null, ...more,
+  base, head, mergeBase, repository: REPOSITORY, pr: 7, records: [], commits, netDiff, brief: null, plan: null, pointed: [], ...more,
 });
 const ok = (a: Attempt, last = LINE_NO_RECORD): void => {
   expect(a.out).toEqual([last]);
@@ -248,15 +248,25 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
   const briefOf = (a: Attempt): unknown => recordOf(written(a)).brief;
   const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
-  it("gives the sha256 of the brief file of the unit of the head's record, up to 1,048,576 bytes", () => {
-    for (const size of [5, 1048576]) {
+  it("gives the sha256 of the brief file of the unit of the head's record, up to 65,536 bytes", () => {
+    for (const size of [5, 65536]) {
       const bytes = Buffer.alloc(size, 0x62);
       expect(briefOf(withBrief(bytes).a)).toEqual({ sha256: sha256(bytes) });
     }
   });
 
-  it("gives null for a file above 1,048,576 bytes, a head record without a unit, and a malformed head record", () => {
-    expect(briefOf(withBrief(Buffer.alloc(1048577)).a)).toBeNull();
+  it("gives the places that hold something in the brief of the merge base and in that of each commit", () => {
+    const repo = make();
+    const [first, second, third] = ["docs", "wiring", "carry"].map((kind) => unitBrief(kind, ["README.md"]));
+    const round = { scope: "brief", role: "reviewer-a", verdict: "findings", causes: { "brief-gap": 1 }, brief: "1".repeat(64), at: ["goal[0]"] };
+    const base = repo.commit({ [BRIEF_PATH]: String(first) });
+    repo.commit({ [BRIEF_PATH]: String(second), [P]: recordText("base", { rounds: [round] }) });
+    const head = repo.commit({ [BRIEF_PATH]: String(third) });
+    expect(recordOf(written(attempt(repo, base, head))).pointed).toEqual([first, second, third].map((text) => ({ sha256: sha256(Buffer.from(String(text))), at: ["goal[0]"] })));
+  });
+
+  it("gives null for a file above 65,536 bytes, a head record without a unit, and a malformed head record", () => {
+    expect(briefOf(withBrief(Buffer.alloc(65537)).a)).toBeNull();
     expect(briefOf(withBrief(Buffer.from("x"), JSON.stringify({ record: 1, id: "ST-99", kind: "stopper", rounds: [] })).a)).toBeNull();
     const wrongShape = withBrief(Buffer.from("x"), JSON.stringify({ record: 2 }));
     expect(briefOf(wrongShape.a)).toBeNull();
@@ -269,8 +279,8 @@ describe("the brief (brief S0-2b3a, 4.3 point 9)", () => {
   it("prints nothing of a record text or of the name of a brief", () => {
     const repo = make();
     const b0 = repo.commit({ "base.txt": "b\n" });
-    const text = briefText().replaceAll("ST-99", MARKER);
-    const c1 = repo.commit({ [P]: recordText(MARKER, { unit: MARKER }), [`docs/handoffs/${MARKER}.md`]: text });
+    const text = unitBrief().replaceAll("ST-99", MARKER);
+    const c1 = repo.commit({ [P]: recordText(MARKER, { unit: MARKER }), [`plan/briefs/${MARKER}.yaml`]: text });
     const a = attempt(repo, b0, c1);
     ok(a, LINE_BOTH);
     expect(a.out.join("\n")).not.toContain(MARKER);

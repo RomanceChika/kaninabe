@@ -208,6 +208,21 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "8a5784effe6e0f00f88105c4519fba9695736873"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "c02641e57407e3876406a3c9ee470982fc377c5f"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "dd37819e93463151bc0cf708a9bf2d9969bb8440"
     }
   ]
 }

@@ -4,8 +4,6 @@ import { architectureSchema } from "../../shared/src/schemas.ts";
 import { ZodError } from "zod";
 import { basisFindings } from "./basis-input.ts";
 import { BOOK } from "./book-rule.ts";
-import { briefForm } from "./brief-form.ts";
-import { briefScope } from "./brief-scope.ts";
 import { carryFindings } from "./carry/judge.ts";
 import { CARRY_LIST, carryListSchema } from "./carry/list.ts";
 import { commands } from "./commands.table.ts";
@@ -22,9 +20,10 @@ import { riderPathsSchema } from "./riders.ts";
 import { unitForm } from "./unit-form/check.ts";
 import type { BaseTexts } from "./unit-form/check.ts";
 import { PBIS } from "./unit-form/papers.ts";
+import { unitScope } from "./unit-form/scope.ts";
 
 /** The commands that read one input file and answer with findings. */
-export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "brief-form" | "unit-form" | "review-record" | "basis" | "carry";
+export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "unit-form" | "review-record" | "basis" | "carry";
 
 const RIDERS = "arch/v3/rider-paths.json";
 
@@ -48,11 +47,10 @@ const carryCommand = (file: string, io: Io): Finding[] => {
 export const baseTexts = (io: Io): BaseTexts => ({ pbis: io.read(PBIS, true), book: need(io, BOOK), units: need(io, "arch/v3/work-units.json") });
 
 export const findingsOf = (command: FindingCommand, file: string, io: Io): Finding[] => {
-  if (command === "brief-scope" || command === "brief-form") {
+  if (command === "brief-scope" || command === "unit-form") {
     const input = scopeInputSchema.parse(jsonOf(io, file));
-    return command === "brief-scope" ? briefScope(input) : briefForm(input);
+    return command === "brief-scope" ? unitScope(input) : unitForm(input, baseTexts(io));
   }
-  if (command === "unit-form") return unitForm(scopeInputSchema.parse(jsonOf(io, file)), baseTexts(io));
   if (command === "review-record") return reviewRecordFindings(file, io);
   if (command === "carry") return carryCommand(file, io);
   return command === "basis" ? basisFindings(file, io) : scopeFindings(command, file, io);

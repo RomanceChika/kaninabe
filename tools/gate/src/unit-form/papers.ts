@@ -12,8 +12,8 @@ export const recordPath = (unit: string): string => `records/${unit}.json`;
 /** Whether the path is the brief or the plan of the unit. */
 export const isUnitForm = (unit: string | undefined, path: string): boolean => unit !== undefined && [briefPath(unit), planPath(unit)].includes(path);
 
-/** Whether the path is the brief, the plan or the record of the unit, or its brief in the earlier form. */
-export const isOwnPaper = (unit: string | undefined, path: string): boolean => unit !== undefined && [briefPath(unit), planPath(unit), recordPath(unit), `${OLD}${unit}.md`].includes(path);
+/** Whether the path is the brief, the plan or the record of the unit. */
+export const isOwnPaper = (unit: string | undefined, path: string): boolean => unit !== undefined && [briefPath(unit), planPath(unit), recordPath(unit)].includes(path);
 
 /** The unit that a file of the two folders is about, with its form; undefined for any other path. */
 export const paperOf = (path: string): { readonly form: "brief" | "plan"; readonly unit: string } | undefined => {

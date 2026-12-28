@@ -6,7 +6,9 @@ import { changedSections, sectionsOf } from "../unit-form/check.ts";
 import { PBIS, briefPath, planPath } from "../unit-form/papers.ts";
 import { misplaced } from "../unit-form/places.ts";
 import { admits } from "../unit-form/touches.ts";
-import { namedIn } from "../unit-form/typed.ts";
+import type { RecordFile } from "../record.ts";
+import { holdsAt } from "../unit-form/read.ts";
+import { namedIn, readBrief } from "../unit-form/typed.ts";
 import { blobBytes, entryAt, textOf, versionOfEntry } from "./facts.ts";
 import { required } from "./read.ts";
 
@@ -35,11 +37,27 @@ export const paperAt = (git: GitRead, head: string, path: string): { readonly di
   return { digest: bytes.length === 0 ? null : { sha256: createHash("sha256").update(bytes).digest("hex") }, text: textOf(bytes) };
 };
 
-/** The digests of the brief and the plan of a unit at the head, and the text of its brief. */
+/** The digests of the brief and the plan of a unit at the head, the parent that the brief names, and the text of its brief. */
 export const digestsOf = (git: GitRead, head: string, unit: string | undefined) => {
   if (unit === undefined) return { brief: null, plan: null, briefText: undefined };
   const brief = paperAt(git, head, briefPath(unit));
-  return { brief: brief.digest, plan: paperAt(git, head, planPath(unit)).digest, briefText: brief.text };
+  const read = readBrief(brief.text ?? "");
+  return { brief: brief.digest === null || "errors" in read ? brief.digest : { ...brief.digest, parent: read.value.parent }, plan: paperAt(git, head, planPath(unit)).digest, briefText: brief.text };
+};
+
+/** For each version of the brief and the plan of the unit that a commit has, the places that the rounds of the record point at and that hold something in it. */
+export const pointedAt = (git: GitRead, commits: readonly string[], record: RecordFile | undefined): { readonly sha256: string; readonly at: string[] }[] => {
+  const asked = [...new Set(record?.rounds.flatMap((round) => round.at ?? []))];
+  const unit = record?.unit;
+  if (unit === undefined || asked.length === 0) return [];
+  const held = new Map(
+    (["brief", "plan"] as const).flatMap((form) =>
+      commits.flatMap((commit): [string, string[]][] => {
+        const { digest, text = "" } = paperAt(git, commit, form === "brief" ? briefPath(unit) : planPath(unit));
+        return digest === null ? [] : [[digest.sha256, asked.filter((at) => holdsAt(form, text, at))]];
+      })),
+  );
+  return [...held].map(([sha256, at]) => ({ sha256, at }));
 };
 
 const pathsAt = (git: GitRead, commit: string): readonly string[] => required(git.treeListing(commit)).map((entry) => entry.path);

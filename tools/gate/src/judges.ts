@@ -61,8 +61,8 @@ const stopperJudge: Judge = (path, context) =>
     ? []
     : one("class-not-allowed", path, `${path} is of a class that a stopper PR may not change`);
 
-const hotfixJudge: Judge = (path) =>
-  GATE_PATHS.some((g) => globMatches(g, path)) ? [] : one("not-gate-path", path, `${path} is not a gate path`);
+const hotfixJudge = (unit: string | undefined): Judge => (path) =>
+  GATE_PATHS.some((g) => globMatches(g, path)) || isOwnPaper(unit, path) ? [] : one("not-gate-path", path, `${path} is not a gate path`);
 
 /** A frozen-security-fix PR may change the frozen paths, tests, and the papers of its own unit; no other brief. */
 const fixJudge = (unit: string | undefined): Judge => (path, context) =>
@@ -88,7 +88,7 @@ const carryJudge: Judge = () => [];
 const SAMPLE_TREES: Readonly<Record<string, string>> = { labs: "labs/", samples: "samples/" };
 
 /**
- * A sample PR (ST-171): the files of its own place, and the brief of its own unit (an add, which `pr-scope` admits before it asks a judge).
+ * A sample PR (ST-171): the files of its own place, and the papers of its own unit (which `pr-scope` admits before it asks a judge).
  * A module's files and the other tree of samples are `outside-scope`; a stopper path is `stopper-path`, as for a module PR.
  */
 const sampleJudge = (place: string | undefined): Judge => {
@@ -103,7 +103,6 @@ const sampleJudge = (place: string | undefined): Judge => {
 
 const plain: Readonly<Partial<Record<Kind, Judge>>> = {
   stopper: stopperJudge,
-  "gate-hotfix": hotfixJudge,
   carry: carryJudge,
 };
 
@@ -116,5 +115,6 @@ export const judgeOf = (kind: Kind, place: string | undefined, architecture: Arc
   if (kind === "module") return moduleJudge(resolvePlace(place, architecture));
   if (kind === "contract") return contractJudge(resolvePlace(place, architecture));
   if (kind === "sample") return sampleJudge(place);
+  if (kind === "gate-hotfix") return hotfixJudge(unit);
   return kind === "frozen-security-fix" ? fixJudge(unit) : plain[kind];
 };

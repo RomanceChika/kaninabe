@@ -13,12 +13,12 @@ import type { ChainFacts, Facts } from "./facts.ts";
 import { stop } from "./load-facts.ts";
 import { answerParts } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
-import { answersInOrder } from "./round-order.ts";
+import { answersInOrder, isPaperRound } from "./round-order.ts";
 
 /** The record and bindings rules, before the separate checks of the base config list. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
   "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-  "intent-round", "unit-missing", "brief-round", "answer", "binding-cast", "commit-identity",
+  "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "answer", "binding-cast", "commit-identity",
 ] as const;
 type RuleId = (typeof reviewRuleIds)[number];
 
@@ -113,44 +113,59 @@ const diffRounds = (chain: Chain, rounds: readonly Round[]): Finding[] => {
 const intentRed = (chain: Chain, record: RecordFile, rounds: readonly Round[]): boolean =>
   WITH_INTENT.includes(record.kind) && !closes(chain, lastOf(chain, rounds, { scope: "intent", role: "reviewer-b" }));
 
-/** The last brief round of a role on one version of the brief (any version: the chain walks the earlier ones). */
-const lastOn = (rounds: readonly Round[], role: string, version: string): Last =>
-  rounds.filter((r) => r.scope === "brief" && r.role === role && r.brief === version).at(-1);
-
 /**
- * Whether `role` is covered for a version of the brief (brief ST-50): its own last round on the version is clear, or it has no round
- * on the version and the last round of one of the two roles on it is clear and carries `from`, and the version `from` names covers
- * the role in the same way. A version is taken once; a role whose last round on a version is findings is not covered by the chain.
+ * The place, among the rounds, of the round that completes the acceptance of the brief or the plan as it is now, or -1: the last round of that scope
+ * of each reviewer is clear, on that file. The rounds of a plan come after its brief is accepted (`since`). A round names the hash of what was read,
+ * so a brief or a plan that is changed afterwards is accepted no more.
  */
-const covers = (rounds: readonly Round[], role: string, version: string, taken: readonly string[]): boolean => {
-  if (taken.includes(version)) return false;
-  const own = lastOn(rounds, role, version);
-  if (own !== undefined) return own.verdict === "clear";
-  return REVIEWERS.some((other) => {
-    const link = lastOn(rounds, other, version);
-    return link !== undefined && link.verdict === "clear" && link.from !== "" && covers(rounds, role, link.from, [...taken, version]);
+const acceptedAt = (chain: Chain, rounds: readonly Round[], scope: "brief" | "plan", since = -1): number => {
+  const accepts = (round: Last): boolean => round !== undefined && round.verdict === "clear" && isValid(chain, round);
+  const last = REVIEWERS.map((role) => rounds.findLastIndex((round) => round.scope === scope && round.role === role));
+  return last.every((i) => i > since && accepts(rounds[i])) ? Math.max(...last) : -1;
+};
+
+const GAP = "brief-gap";
+const numberOf = (round: Round): number => Object.values({ ...round.causes }).reduce((sum, n) => sum + n, 0);
+
+/** A full round that a later one replaces names as `config` only paths that a commit of the pull request changes; the last one is judged by `configRound`. */
+const strangePaths = (chain: Chain, rounds: readonly Round[]): Finding[] => {
+  const last = REVIEWERS.map((role) => lastOf(chain, rounds, { scope: "full", role }));
+  const changed = new Set(chain.facts.commits.flatMap((commit) => commit.paths));
+  return rounds.flatMap((round, i) => (!last.includes(round) && round.config?.every((path) => changed.has(path)) === false ? [red("round-at", `rounds[${i}]`, "`config` names a path that no commit changes")] : []));
+};
+
+/** What is wrong with a round of a brief or a plan: its findings point at a key each, and the second reviewer reads from outside, so its rounds link its answers. */
+const paperFinding = (round: Round, place: string): Finding[] => {
+  if (round.role === "reviewer-b" && round.answer === "") return [red("answer", place, "a round of reviewer-b on a brief or a plan links its answer")];
+  return round.verdict === "clear" || round.at?.length === numberOf(round) ? [] : [red("round-at", place, "a round of a brief or a plan names in `at` the key of each finding")];
+};
+
+/** Each finding about a brief or a plan points at a key that its reader is asked about, and no other round has a finding about them: what has no key cannot be asked for. */
+export const paperFindings = (rounds: readonly Round[]): Finding[] =>
+  rounds.flatMap((round, i) => {
+    const place = `rounds[${i}]`;
+    if (round.answer !== "" && rounds.slice(0, i).some((other) => other.answer !== "" && (isPaperRound(round) || isPaperRound(other)) && answerParts(other.answer).id === answerParts(round.answer).id)) return [red("answer", place, "an earlier round links the same answer")];
+    if (round.scope === "question") return [red("round-at", place, "a question about the brief is one of `questions` of the plan")];
+    if (isPaperRound(round)) return paperFinding(round, place);
+    return round.causes?.[GAP] === undefined ? [] : [red("round-at", place, "a finding about the brief is one of a round of the brief or the plan")];
   });
-};
 
-type IntentRound = "missing" | "there";
+/** A finding points at something that the version of the brief or the plan holds that its reader read, and a commit has that version. */
+const emptyPoints = (chain: Chain, rounds: readonly Round[]): Finding[] =>
+  rounds.flatMap(({ scope, brief, plan, at = [] }, i) => {
+    const held = chain.facts.pointed.find(({ sha256 }) => sha256 === (scope === "plan" ? plan : brief))?.at ?? [];
+    return at.every((place) => held.includes(place)) ? [] : [red("round-at", `rounds[${i}]`, "`at` names a key that holds nothing in the version that was read, or no commit has that version")];
+  });
 
-/**
- * Whether reviewer-b is covered for the brief (ST-50): the version is covered, or it has no round on the version and its last brief round
- * is clear and the intent round is there (reviewer-b reads the last brief by its intent round). `intent` says whether that round is missing.
- */
-const bBriefOk = (rounds: readonly Round[], record: RecordFile, version: string, intent: IntentRound): boolean => {
-  const earlier = rounds.filter((r) => r.scope === "brief" && r.role === "reviewer-b").at(-1);
-  return covers(rounds, "reviewer-b", version, []) ||
-    (lastOn(rounds, "reviewer-b", version) === undefined && WITH_INTENT.includes(record.kind) && intent === "there" && earlier?.verdict === "clear");
-};
-
-const briefRounds = (chain: Chain, record: RecordFile, rounds: readonly Round[]): Finding[] => {
-  if (record.unit === undefined) return [];
-  const text = chain.facts.brief;
-  if (text === null) return [red("brief-round", PR, "the unit has no brief file")];
+/** A pull request needs a unit, its brief and its plan, each accepted, the brief first. */
+const paperRounds = (chain: Chain, record: RecordFile, label: string): Finding[] => {
+  const { facts } = chain;
+  if (record.unit === undefined) return [red("unit-missing", label, "the change needs a unit")];
+  const brief = acceptedAt(chain, record.rounds, "brief");
+  const plan = acceptedAt(chain, record.rounds, "plan", brief);
   return [
-    ...(covers(rounds, "reviewer-a", text.sha256, []) ? [] : [red("brief-round", "reviewer-a", "reviewer-a has no clear brief round on the brief")]),
-    ...(bBriefOk(rounds, record, text.sha256, intentRed(chain, record, rounds) ? "missing" : "there") ? [] : [red("brief-round", "reviewer-b", "reviewer-b has no clear brief round on the brief")]),
+    ...(facts.brief === null ? [red("brief-round", PR, "the unit has no brief file")] : brief < 0 ? [red("brief-round", PR, "the last round of a reviewer on the brief as it is now is not there or not clear")] : []),
+    ...(facts.plan === null ? [red("plan-round", PR, "the unit has no plan file")] : plan < 0 ? [red("plan-round", PR, "the last round of a reviewer on the plan as it is now, after the brief, is not there or not clear")] : []),
   ];
 };
 
@@ -162,18 +177,9 @@ const notYet = (chain: Chain, rounds: readonly Round[], scope: "full" | "intent"
   return !rounds.some((r) => r.scope === scope && r.role === "reviewer-b" && isValid(chain, r) && stands(chain, r));
 };
 
-/** Whether the finding of reviewer-b about the brief follows only from the missing intent round: the brief has a version, and reviewer-b would be covered if the intent round were there. */
-const briefWaits = (chain: Chain, record: RecordFile): boolean => {
-  const version = chain.facts.brief?.sha256;
-  if (record.unit === undefined || version === undefined) return false;
-  return !bBriefOk(record.rounds, record, version, "missing") && bBriefOk(record.rounds, record, version, "there");
-};
-
 /**
  * The rules whose finding about reviewer-b comes only from a round of reviewer-b that is not there yet on the reviewed point (ST-116): `full-round` and
- * `intent-round` when reviewer-b has no valid round of that scope on the point (an earlier point's round, clear or with findings, is not on it), and
- * `brief-round` when that finding follows only from the missing intent round (reviewer-b has no round on this version, its last brief round is clear,
- * and with an intent round it would be covered). A round of reviewer-b with findings on the point, any other state, and a head without a well-formed
+ * `intent-round` when reviewer-b has no valid round of that scope on the point (an earlier point's round, clear or with findings, is not on it). A round of reviewer-b with findings on the point, any other state, and a head without a well-formed
  * record hold nothing back.
  */
 export const waitingRules = (facts: ChainFacts): readonly RuleId[] => {
@@ -181,7 +187,7 @@ export const waitingRules = (facts: ChainFacts): readonly RuleId[] => {
   const record = chain.versions.at(-1);
   if (typeof record !== "object" || record === null) return [];
   const intent = WITH_INTENT.includes(record.kind) && notYet(chain, record.rounds, "intent");
-  return [...(notYet(chain, record.rounds, "full") ? (["full-round"] as const) : []), ...(intent ? (["intent-round"] as const) : []), ...(intent && briefWaits(chain, record) ? (["brief-round"] as const) : [])];
+  return [...(notYet(chain, record.rounds, "full") ? (["full-round"] as const) : []), ...(intent ? (["intent-round"] as const) : [])];
 };
 
 /** Whether the reviewer lines of the scope wait only for the full round of reviewer-b: it is not there yet on the point, and the full round of reviewer-a is clear on it. */
@@ -195,9 +201,9 @@ export const waitsForLines = (facts: ChainFacts): boolean => {
 const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {
   const given = rounds.filter((r) => r.answer !== "").map((r) => ({ r, parts: answerParts(r.answer) }));
   const place = given.some(({ parts }) => `${parts.owner}/${parts.name}`.toLowerCase() !== facts.repository.toLowerCase());
-  const number = given.some(({ r, parts }) => r.scope !== "brief" && r.scope !== "plan" && parts.number !== String(facts.pr));
+  const number = given.some(({ r, parts }) => parts.number !== String(facts.pr) && !(isPaperRound(r) && parts.number === (facts.brief?.parent ?? parts.number)));
   const order = !answersInOrder(rounds);
-  return place || number || order ? [red("answer", PR, "an answer is of another repository or pull request, or the comments are not in order")] : [];
+  return place || number || order ? [red("answer", PR, "an answer is not on this pull request (one on the brief or the plan may be on the issue of `parent`), or the comments are not in order")] : [];
 };
 
 /** The rules of one well-formed record, in order; the rule `answer` is added by the caller that has the identity of the PR. */
@@ -208,8 +214,10 @@ const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Fact
     ...fullRounds(chain, rounds, paths),
     ...diffRounds(chain, rounds),
     ...(intent ? [red("intent-round", "reviewer-b", "reviewer-b has no clear intent round on the reviewed point")] : []),
-    ...(WITH_INTENT.includes(record.kind) && record.unit === undefined ? [red("unit-missing", label, "the kind needs a unit")] : []),
-    ...briefRounds(chain, record, rounds),
+    ...paperRounds(chain, record, label),
+    ...paperFindings(rounds),
+    ...emptyPoints(chain, rounds),
+    ...strangePaths(chain, rounds),
     ...(whole === undefined ? [] : answers(whole, rounds)),
   ];
 };
@@ -300,7 +308,7 @@ export const reviewRecord = (facts: Facts, bindings: Bindings, paths?: ReadonlyS
 
 /**
  * The findings a head must be free of before a push (ST-26, 4.6): the rules of `reviewRecord` without the config checks, the rule `answer`, the rules of the
- * bindings and every finding of the external reviewer. It needs neither the identity of the PR nor the bindings. The rule of the commits' identity
+ * bindings and every finding named `reviewer-b`. It needs neither the identity of the PR nor the bindings. The rule of the commits' identity
  * is not among its rules: its caller, the check before a push, adds it by the head's own block.
  */
 export const pushRules = (facts: ChainFacts): Finding[] => chainRules(facts, undefined).filter((f) => f.path !== "reviewer-b");

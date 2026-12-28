@@ -35,7 +35,10 @@ export const chainFactsSchema = z
     records: z.array(z.strictObject({ path: inRecords, status: z.enum(["added", "modified", "deleted"]) })),
     netDiff: z.array(z.strictObject({ path: z.string().min(1), mode: z.string().regex(/^[0-7]{6}$/) })),
     commits: z.array(commitSchema).min(1),
-    brief: z.strictObject({ sha256 }).nullable(),
+    brief: z.strictObject({ sha256, parent: z.string().exactOptional() }).nullable(),
+    plan: z.strictObject({ sha256 }).nullable(),
+    /** For each version of the brief and the plan in the commits, the places that rounds point at and that hold something in it. */
+    pointed: z.array(z.strictObject({ sha256, at: z.array(z.string()) })).default([]),
   })
   .refine(hasRecordPath);
 export type ChainFacts = z.infer<typeof chainFactsSchema>;
@@ -55,6 +58,8 @@ export const factsSchema = z
     commits: chain.commits,
     netDiff: chain.netDiff,
     brief: chain.brief,
+    plan: chain.plan,
+    pointed: chain.pointed,
   })
   .refine(hasRecordPath);
 export type Facts = z.infer<typeof factsSchema>;

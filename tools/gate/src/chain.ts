@@ -1,5 +1,5 @@
 import type { ChainFacts } from "./facts.ts";
-import { recordSchema } from "./record.ts";
+import { readRecord } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 
 /** What a commit holds of the record: a well-formed version, a malformed one, or none. */
@@ -15,15 +15,7 @@ export interface Chain {
   readonly recordOnly: readonly boolean[];
 }
 
-const versionOf = (text: string | null): Version => {
-  if (text === null) return null;
-  try {
-    const parsed = recordSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : "malformed";
-  } catch {
-    return "malformed";
-  }
-};
+const versionOf = (text: string | null): Version => (text === null ? null : (readRecord(text) ?? "malformed"));
 
 const sameHeader = (a: RecordFile, b: RecordFile): boolean =>
   a.record === b.record && a.id === b.id && a.unit === b.unit && a.kind === b.kind && a.place === b.place && a.cast === b.cast;
@@ -64,7 +56,9 @@ export const headPoint = (chain: Chain): string | undefined => pointOf(chain, ch
 
 /** A round is valid when what it names exists now; otherwise it is history. */
 export const isValid = (chain: Chain, round: Round): boolean =>
-  round.scope === "brief" || round.scope === "question" ? chain.facts.brief?.sha256 === round.brief : indexOf(chain, round.commit) >= 0;
+  round.scope === "plan"
+    ? chain.facts.brief?.sha256 === round.brief && chain.facts.plan?.sha256 === round.plan
+    : round.scope === "brief" || round.scope === "question" ? chain.facts.brief?.sha256 === round.brief : indexOf(chain, round.commit) >= 0;
 
 /** A round stands on the reviewed point of the PR. */
 export const stands = (chain: Chain, round: Round): boolean => {

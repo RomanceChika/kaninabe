@@ -36,6 +36,8 @@ const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonl
   "intent/reviewer-b": { need: ["commit", "answer"], may: [] },
 };
 
+const CONFIG_PATH = /^[A-Za-z0-9._/-]{1,160}$/;
+
 const roundShape = z.strictObject({
   scope: z.enum(["brief", "plan", "question", "basis", "diff", "full", "intent"]),
   role: z.enum(["implementer", "reviewer-a", "reviewer-b"]),
@@ -49,7 +51,7 @@ const roundShape = z.strictObject({
   at: z.array(z.string()).min(1).optional(),
   commit: optional(sha),
   since: optional(sha),
-  config: z.array(z.string().min(1)).min(1).refine((paths) => new Set(paths).size === paths.length).optional(),
+  config: z.array(z.string().regex(CONFIG_PATH)).min(1).refine((paths) => new Set(paths).size === paths.length).optional(),
   answer: optional(z.string().regex(ANY)),
 });
 type Shaped = z.infer<typeof roundShape>;
@@ -91,7 +93,7 @@ export const recordSchema = z.strictObject({
   cast: castSchema.optional(),
   place: z.string().min(1).optional(),
   rounds: z.array(roundSchema),
-});
+}).refine((record) => record.place === undefined || record.kind === "module" || record.kind === "contract" || record.kind === "sample", { path: ["place"], message: "only a module, a contract or a sample has a place" });
 export type RecordFile = z.infer<typeof recordSchema>;
 
 /** Whether the text of a record is what its value is written as, so that nothing stands in it that a reader of the value does not see (a key that is written twice). */

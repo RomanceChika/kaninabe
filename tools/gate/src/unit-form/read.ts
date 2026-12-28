@@ -116,5 +116,5 @@ export const holdsAt = (name: "brief" | "plan", text: string, at: string): boole
   const read = readForm(name, text);
   if ("errors" in read || !isKeyPath(name, at)) return false;
   const steps = [...at.matchAll(/[a-z_]+|[0-9]+/g)].map(([step]) => step);
-  return steps.reduce<Value | undefined>((value, step) => (value === undefined || typeof value === "string" ? undefined : Object.entries(value).find(([key]) => key === step)?.[1]), read.value) !== undefined;
+  return Object.keys(steps.reduce<Value | undefined>((value, step) => (value === undefined || typeof value === "string" ? undefined : Object.entries(value).find(([key]) => key === step)?.[1]), read.value) ?? "").length > 0;
 };

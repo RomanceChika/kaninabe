@@ -1,7 +1,6 @@
 import { splitArguments } from "../../../shared/src/commands.ts";
 import { times } from "../brief-form.ts";
 
-/** The syntax of the old command; no table names it any more. */
 const row = {
   name: "brief-run",
   summary: "",

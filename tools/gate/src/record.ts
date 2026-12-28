@@ -36,7 +36,7 @@ const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonl
   "intent/reviewer-b": { need: ["commit", "answer"], may: [] },
 };
 
-const CONFIG_PATH = /^[A-Za-z0-9._/-]{1,160}$/;
+const CONFIG_PATH = /^[A-Za-z0-9._/@()[\]-]{1,160}$/;
 
 const roundShape = z.strictObject({
   scope: z.enum(["brief", "plan", "question", "basis", "diff", "full", "intent"]),
@@ -97,7 +97,7 @@ export const recordSchema = z.strictObject({
 export type RecordFile = z.infer<typeof recordSchema>;
 
 /** Whether the text of a record is what its value is written as, so that nothing stands in it that a reader of the value does not see (a key that is written twice). */
-export const isWrittenForm = (text: string, json: unknown): boolean => [0, 1, 2].some((indent) => text.replace(/\n$/, "") === JSON.stringify(json, null, indent));
+export const isWrittenForm = (text: string, json: unknown): boolean => !text.includes('"__proto__"') && [0, 1, 2].some((indent) => text.replace(/\n$/, "") === JSON.stringify(json, null, indent));
 
 /** The record that a text is, or undefined. */
 export const readRecord = (text: string): RecordFile | undefined => {

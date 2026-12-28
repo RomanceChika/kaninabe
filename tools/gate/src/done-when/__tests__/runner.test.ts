@@ -1,8 +1,9 @@
 import { ChildProcess } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
-import { closeSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { deadline, execute } from "../../brief-run/runner.ts";
 
@@ -30,12 +31,22 @@ describe("execute", () => {
 
   it("stops the whole group at the deadline, so that a child does not write later", async () => {
     const dir = folder();
-    expect(await go("(sleep 2; echo late) & wait", { timeout: 1, dir })).toEqual({ code: 124, lines: 0, failure: "timeout" });
-    expect(readFileSync(path.join(dir, "log"), "utf8")).toBe("");
+    expect(await go("(sleep 2; touch late) & wait", { timeout: 1, dir })).toEqual({ code: 124, lines: 0, failure: "timeout" });
+    await setTimeout(2000);
+    expect(readdirSync(dir)).toEqual(["log"]);
   });
 
   it("returns at the deadline when the shell has ended and a process that left the group holds the pipe", async () => {
-    expect(await go("setsid sleep 1.3 &", { timeout: 1 })).toEqual({ code: 124, lines: 0, failure: "timeout" });
+    const start = performance.now();
+    expect(await go("setsid sleep 4 &", { timeout: 1 })).toEqual({ code: 124, lines: 0, failure: "timeout" });
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+
+  it("closes the input, and leaves no timer behind that would keep the program alive", async () => {
+    const timers = () => process.getActiveResourcesInfo().filter((name) => name === "Timeout").length;
+    const before = timers();
+    expect(await go("cat", { timeout: 60 })).toEqual({ code: 0, lines: 0 });
+    expect(timers()).toBe(before);
   });
 
   it.each([{ PATH: "missing" }, { A: "bad\0value" }])("reports a shell that does not start: %j", async (env) => {

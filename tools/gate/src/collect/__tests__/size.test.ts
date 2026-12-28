@@ -30,6 +30,8 @@ describe("the lines and the size class (brief S0-2b3b, 4.4)", () => {
 
   it("gives documents alone their lines and the class documents", () => {
     expect(sizeOf({ [DESIGN]: lines(3, "d"), [SPEC]: lines(4, "s") })).toEqual({ changedLines: 7, sizeClass: "documents" });
+    const papers = { "plan/briefs/ST-1.yaml": lines(9, "b"), "plan/plans/ST-1.yaml": lines(9, "p") }; // the YAML brief and plan are not counted, and nothing else there is free
+    expect(sizeOf({ ...papers, "plan/briefs/a.md": lines(2, "a"), "plan/plans/b.yml": lines(4, "b"), "plan/briefs/c/ST-1.yaml": lines(8, "c") })).toEqual({ changedLines: 14, sizeClass: "documents" });
   });
 
   it("gives data alone its lines and the class data", () => {

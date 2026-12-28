@@ -19,9 +19,12 @@ import { prScope } from "./pr-scope.ts";
 import { jsonOf, need } from "./read-json.ts";
 import { reviewRecordFindings } from "./review-input.ts";
 import { riderPathsSchema } from "./riders.ts";
+import { unitForm } from "./unit-form/check.ts";
+import type { BaseTexts } from "./unit-form/check.ts";
+import { PBIS } from "./unit-form/papers.ts";
 
 /** The commands that read one input file and answer with findings. */
-export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "brief-form" | "review-record" | "basis" | "carry";
+export type FindingCommand = "freeze" | "pr-scope" | "brief-scope" | "brief-form" | "unit-form" | "review-record" | "basis" | "carry";
 
 const RIDERS = "arch/v3/rider-paths.json";
 
@@ -41,11 +44,15 @@ const carryCommand = (file: string, io: Io): Finding[] => {
   return input.kind === "carry" ? carryFindings(input, carryListSchema.parse(jsonOf(io, CARRY_LIST))) : [];
 };
 
+/** What the judge of the forms reads from the base. */
+export const baseTexts = (io: Io): BaseTexts => ({ pbis: io.read(PBIS, true), book: need(io, BOOK), units: need(io, "arch/v3/work-units.json") });
+
 export const findingsOf = (command: FindingCommand, file: string, io: Io): Finding[] => {
   if (command === "brief-scope" || command === "brief-form") {
     const input = scopeInputSchema.parse(jsonOf(io, file));
     return command === "brief-scope" ? briefScope(input) : briefForm(input);
   }
+  if (command === "unit-form") return unitForm(scopeInputSchema.parse(jsonOf(io, file)), baseTexts(io));
   if (command === "review-record") return reviewRecordFindings(file, io);
   if (command === "carry") return carryCommand(file, io);
   return command === "basis" ? basisFindings(file, io) : scopeFindings(command, file, io);

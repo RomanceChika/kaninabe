@@ -62,6 +62,29 @@ export const briefText = (module = false): string => withScope([
   ...(module ? [] : [`| ${BRIEF} | add | ${MARKER} |`]),
   `| ${RECORD} | add | ${MARKER} |`,
 ].join("\n"), module ? "module" : "stopper");
+/** The brief, the plan and the list of the parents of the unit, in the form of `unit-form/`. */
+export const BRIEF_FILE = `plan/briefs/${UNIT}.yaml`;
+export const PLAN_FILE = `plan/plans/${UNIT}.yaml`;
+export const unitBrief = (kind = "stopper", touches: readonly string[] = kind === "module" ? ["compiler/base/src/"] : ["README.md", "tools/gate/src/"]): string => `brief: 1
+id: ${UNIT}
+parent: 1
+kind: ${kind}
+goal:
+  - The pull request is judged
+scope:
+  touches:
+${touches.map((entry) => `    - ${entry}\n`).join("")}  not_ours: []
+stops: []
+`;
+export const unitPlan = (root = "tools/gate/src"): string => `plan: 1
+brief: ${UNIT}
+design_changes: []
+content_at:
+  - ${root}/__tests__/a.test.ts
+done_when:
+  - check: v3:test
+questions: []
+`;
 const link = (n: number): string => `https://github.com/${REPOSITORY}/pull/7#issuecomment-${n}`;
 /** The header of a record: a stopper PR with a unit and a brief, or a module PR of the module `base` with a unit whose brief is in the base commit. */
 const STOPPER = { unit: UNIT, kind: "stopper" };

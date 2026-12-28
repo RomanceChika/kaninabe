@@ -7,7 +7,7 @@ import type { Round } from "./record.ts";
  * push (ST-114) all use this one function, so that they cannot differ about the order.
  */
 export const answersInOrder = (rounds: readonly Round[]): boolean => {
-  const ids = rounds.filter((round) => round.scope !== "brief" && round.answer !== "").map((round) => answerParts(round.answer).id);
+  const ids = rounds.filter((round) => round.scope !== "brief" && round.scope !== "plan" && round.answer !== "").map((round) => answerParts(round.answer).id);
   return ids.every((id, i) => ids.slice(0, i).every((earlier) => earlier < id));
 };
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KINDS } from "../input.ts";
-import { CAUSES, answerParts, recordSchema } from "../record.ts";
-import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, linkA, linkB, rd, rec } from "./support.ts";
+import { CAUSES, answerParts, readRecord, recordSchema } from "../record.ts";
+import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, linkA, linkB, planA, rd, rec } from "./support.ts";
 import type { Raw } from "./support.ts";
 
 const REPO_FOR_TEST = "owner/name";
@@ -9,6 +9,7 @@ const ok = (value: unknown): boolean => recordSchema.safeParse(value).success;
 const withRound = (round: Raw): Raw => rec([round]);
 const everyScope: Raw[] = [
   briefA(), briefB(OLD_BRIEF, FINDING), rd("brief", "reviewer-b", { brief: OLD_BRIEF, answer: answerLink(5, "issues") }),
+  planA(), { ...planA(undefined, { "brief-gap": 1 }), at: ["done_when[0].check"] },
   rd("question", "implementer", { brief: OLD_BRIEF }, { "brief-gap": 1 }),
   basisA(H(1)), diffA(H(2), H(1), { "implementation-defect": 2 }), fullA(H(2)), fullB(H(2), 10), intentB(H(2), 11),
 ];
@@ -187,6 +188,7 @@ describe("the field from of a brief round (brief ST-50)", () => {
     ["a brief round of the first reviewer with findings", rd("brief", "reviewer-a", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkA(OLD_BRIEF, "c".repeat(64))],
     ["a brief round of the second reviewer with findings", rd("brief", "reviewer-b", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkB(OLD_BRIEF, "c".repeat(64))],
     ["a question round", rd("question", "implementer", { brief: OLD_BRIEF, from: "c".repeat(64) }), rd("question", "implementer", { brief: OLD_BRIEF })],
+    ["a plan round", { ...planA(), from: "c".repeat(64) }, planA()],
     ["a basis round", rd("basis", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), basisA(H(1))],
     ["a diff round", rd("diff", "reviewer-a", { commit: H(2), since: H(1), from: "c".repeat(64) }), diffA(H(2), H(1))],
     ["a full round of the first reviewer", rd("full", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), fullA(H(1))],
@@ -231,5 +233,33 @@ describe("(l) config in the record schema (ST-63)", () => {
     for (const round of [fullA(H(2)), fullB(H(2), 10)]) {
       expect(recordSchema.safeParse(rec([{ ...round, config }])).success).toBe(false);
     }
+  });
+});
+
+describe("the place that a finding about a brief or a plan points at", () => {
+  const gap = { "brief-gap": 1 };
+  it("is a key of the form of the file", () => {
+    expect(ok(withRound({ ...briefA(OLD_BRIEF, gap), at: ["goal[2]", "scope.not_ours"] }))).toBe(true);
+    expect(ok(withRound({ ...planA(undefined, gap), at: ["design_changes[7].decides"] }))).toBe(true);
+  });
+
+  /** A key that the form does not have, one of the other form, one beyond the most of a list, one that the machine judges, one under a text, the whole of a map, words after a key, no key, one key twice, and one in another. */
+  it.each([["facts"], ["done_when[0].check"], ["goal[3]"], ["parent"], ["goal[0].why"], ["scope"], ["goal[0] says too little"], [], ["goal[0]", "goal[0]"], ["goal[0]", "goal"], ["scope.not_ours", "scope.not_ours[1]"]].map((at) => [at]))("is not %j", (at) => {
+    expect(ok(withRound({ ...briefA(OLD_BRIEF, gap), at }))).toBe(false);
+  });
+
+  it("stands in no clear round, in none of another scope, and with no other cause", () => {
+    for (const round of [briefA(), fullA(H(1), gap), briefA(OLD_BRIEF, { "brief-gap": 1, process: 1 }), planA(undefined, { "implementation-defect": 1 })]) expect(ok(withRound({ ...round, at: ["goal[0]"] }))).toBe(false);
+  });
+
+  it("reads a record only as it is written: a key that stands twice is not one", () => {
+    const text = JSON.stringify(rec([]), null, 2);
+    expect(readRecord(`${text}\n`)).toBeDefined();
+    expect(readRecord(text.replace('"id"', '"id": "more words",\n  "id"'))).toBeUndefined();
+    expect(readRecord("{")).toBeUndefined();
+  });
+
+  it("refuses a round of a plan that does not name the brief", () => {
+    expect(ok(withRound(rd("plan", "reviewer-a", { plan: OLD_BRIEF })))).toBe(false);
   });
 });

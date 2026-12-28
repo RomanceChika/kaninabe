@@ -95,6 +95,7 @@ export const baseFiles = (): Record<string, string> => ({
   "tools/gate/fixtures/carry-moves.json": readRoot("tools/gate/fixtures/carry-moves.json"),
   "tools/gate/ai-tool-config.tsv": readRoot("tools/gate/ai-tool-config.tsv"),
   "basis-paths.tsv": readRoot("basis-paths.tsv"),
+  "plan/pbis.yaml": readRoot("plan/pbis.yaml"), "arch/v3/work-units.json": readRoot("arch/v3/work-units.json"),
 });
 
 // ---- the review record: builders of facts, records and rounds (brief S0-2b1). Plain data only; no module of the unit is imported. ----
@@ -105,6 +106,7 @@ export type Raw = Record<string, unknown>;
 export const H = (n: number): string => `${n.toString(16).padStart(8, "0")}${"0".repeat(32)}`;
 export const BRIEF = "e".repeat(64);
 export const OLD_BRIEF = "d".repeat(64);
+export const PLAN = "c".repeat(64);
 export const REPO = "owner/name";
 const PR_NUMBER = 80;
 export const RECORD_PATH = "records/ST-99.json";
@@ -126,6 +128,7 @@ export const briefB = (text = BRIEF, causes?: Raw): Raw => rd("brief", "reviewer
 /** A clear brief round that carries `from`: the version it follows (brief ST-50). */
 export const linkA = (text: string, from: string): Raw => rd("brief", "reviewer-a", { brief: text, from });
 export const linkB = (text: string, from: string): Raw => rd("brief", "reviewer-b", { brief: text, from });
+export const planA = (text = PLAN, causes?: Raw, brief = BRIEF): Raw => rd("plan", "reviewer-a", { brief, plan: text }, causes);
 export const basisA = (commit: string, causes?: Raw): Raw => rd("basis", "reviewer-a", { commit }, causes);
 export const diffA = (commit: string, since: string, causes?: Raw): Raw => rd("diff", "reviewer-a", { commit, since }, causes);
 export const fullA = (commit: string, causes?: Raw): Raw => rd("full", "reviewer-a", { commit }, causes);

@@ -48,6 +48,7 @@ const BOOK = "arch/v3/interfaces.md";
 
 const byPlace = (path: string): PathClassName | undefined => {
   if (path === BOOK) return "book";
+  if (/^plan\/(?:briefs|plans)\/[A-Za-z0-9-]+\.yaml$/.test(path)) return "brief";
   return TREES.find(([dir]) => under(path, dir))?.[1];
 };
 

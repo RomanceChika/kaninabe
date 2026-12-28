@@ -100,6 +100,11 @@ describe("gate pr-scope: a sample PR changes the files of its own place and the 
     expect(judge("labs", [...prototype, BRIEF, RECORD])).toEqual([]);
   });
 
+  it("takes the YAML brief and the plan of its own unit, added or edited, and no other", () => {
+    expect(judge("labs", [`plan/briefs/${UNIT}.yaml`, [`plan/plans/${UNIT}.yaml`, "M"]])).toEqual([]);
+    for (const status of ["A", "M"] as const) expect(judge("labs", [["plan/briefs/LAB-2.yaml", status]])).toEqual(["outside-scope plan/briefs/LAB-2.yaml"]);
+  });
+
   it("takes the brief of its own unit when it is added, and no other brief", () => {
     expect(judge("labs", [BRIEF])).toEqual([]);
     expect(judge("labs", [[BRIEF, "M"]])).toEqual([`outside-scope ${BRIEF}`]);

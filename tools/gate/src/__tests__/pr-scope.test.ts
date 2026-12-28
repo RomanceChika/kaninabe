@@ -685,6 +685,11 @@ const otherKindCases: readonly Case[] = [
     red: ["wiring-step-row"],
   },
   {
+    name: "a wiring PR with the YAML brief and the plan of its unit, and those of another",
+    given: input({ kind: "wiring", unit: "W-1", paths: ["plan/briefs/W-1.yaml", "plan/plans/W-1.yaml", "plan/briefs/W-2.yaml"] }),
+    expected: ["wiring-path plan/briefs/W-2.yaml"],
+  },
+  {
     name: "a wiring PR may touch no other path: not the node, another unit's brief or record, or the registry directory itself",
     given: input({ kind: "wiring", unit: "W-1", paths: ["compiler/cli/src/node/a.ts", "tools/gate/src/a.ts", "docs/handoffs/W-2.md", "records/W-2.json", "compiler/cli/src/registry"] }),
     expected: [
@@ -885,6 +890,11 @@ describe("a frozen-security-fix PR and the brief of its own unit (ST-111, item 1
     expect(fix([FROZEN, TEST, "docs/handoffs/ST-900.md", "records/ST-900.json"])).toEqual([]);
   });
 
+  it("allows the YAML brief and the plan of the unit of the PR, and of no other", () => {
+    expect(fix([FROZEN, TEST, "plan/briefs/ST-900.yaml", "plan/plans/ST-900.yaml"])).toEqual([]);
+    expect(fix([FROZEN, TEST, "plan/briefs/ST-901.yaml"])).toEqual(["fix-scope plan/briefs/ST-901.yaml"]);
+  });
+
   it("names the brief of another unit", () => {
     expect(fix([FROZEN, TEST, "docs/handoffs/ST-901.md"])).toEqual(["fix-scope docs/handoffs/ST-901.md"]);
   });
@@ -1007,6 +1017,13 @@ describe("a module or contract PR carries the brief of its own unit and a new kn
     it("names the brief of an unknown unit: a record with no unit takes no brief", () => {
       for (const path of [BRIEF, "docs/handoffs/ST-901.md", "docs/handoffs/undefined.md"]) {
         expect(judge(kind, [[path, "A"]], { unit: undefined })).toEqual([`${rule} ${path}`]);
+      }
+    });
+    it("takes the YAML brief and the plan of its own unit, added or edited", () => {
+      for (const path of [`plan/briefs/${UNIT}.yaml`, `plan/plans/${UNIT}.yaml`]) {
+        expect([judge(kind, [[path, "A"]]), judge(kind, [[path, "M"]])]).toEqual([[], []]);
+        expect(judge(kind, [[path, "D"]])).toEqual([`${rule} ${path}`]);
+        for (const status of ["A", "M"] as const) expect(judge(kind, [[path, status]], { unit: "ST-901" })).toEqual([`${rule} ${path}`]);
       }
     });
     it("takes a new known gap without a unit: only the brief needs the unit", () => {

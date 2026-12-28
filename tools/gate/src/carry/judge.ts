@@ -1,6 +1,7 @@
 import { PR, finding } from "../finding.ts";
 import type { Finding } from "../finding.ts";
 import type { ScopeInput } from "../input.ts";
+import { isOwnPaper } from "../unit-form/papers.ts";
 import { within } from "./list.ts";
 import type { CarryList, CarryMove, CarryPart } from "./list.ts";
 
@@ -24,7 +25,7 @@ const ownerOf = (list: CarryList, path: string): { move: CarryMove; part: CarryP
 
 /** The findings about one path of the diff: whether it may be in a carry PR at all, and whether it is only an addition. */
 const pathFinding = (path: string, status: string, list: CarryList, unit: string | undefined, occupied: ReadonlySet<string>): Finding[] => {
-  if (unit !== undefined && (path === `docs/handoffs/${unit}.md` || path === `records/${unit}.json`)) return [];
+  if (isOwnPaper(unit, path)) return [];
   if (list.moves.some((m) => m.parts.some((p) => within(path, p.from)))) {
     return [finding("carry-source-changed", path, `${path} is in a source tree of the list; a carry PR leaves its sources as they are`)];
   }

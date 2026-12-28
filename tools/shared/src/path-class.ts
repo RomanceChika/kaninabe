@@ -37,6 +37,8 @@ const under = (path: string, dir: string): boolean => path === dir || path.start
 const TREES: readonly (readonly [dir: string, cls: PathClassName])[] = [
   ["arch/v3", "design"],
   ["docs/handoffs", "brief"],
+  ["plan/briefs", "brief"],
+  ["plan/plans", "brief"],
   ["plan", "plan"],
   ["docs/rules", "rules-doc"],
   ["labs", "data"],

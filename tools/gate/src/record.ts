@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { castSchema, KINDS } from "./input.ts";
+import { isKeyPath } from "./unit-form/schema.ts";
 
 /** The causes of a finding, in the order in which a finding is given its one cause. */
 export const CAUSES = [
@@ -18,13 +19,15 @@ const ANY = new RegExp(`^${LINK}$`);
 // A string field a round does not have reads as "": no commit, brief text or link is ever empty, so it can never match one.
 const optional = (field: z.ZodString) => field.default("");
 
-const FIELDS = ["brief", "from", "commit", "since", "answer", "config"] as const;
+const FIELDS = ["brief", "plan", "from", "commit", "since", "answer", "config"] as const;
 type Field = (typeof FIELDS)[number];
 
 /** Which fields each scope and role have: the required ones, and those that may be there. */
 const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonly may: readonly Field[] }>> = {
   "brief/reviewer-a": { need: ["brief"], may: ["answer", "from"] },
   "brief/reviewer-b": { need: ["brief"], may: ["answer", "from"] },
+  "plan/reviewer-a": { need: ["brief", "plan"], may: ["answer"] },
+  "plan/reviewer-b": { need: ["brief", "plan"], may: ["answer"] },
   "question/implementer": { need: ["brief"], may: [] },
   "basis/reviewer-a": { need: ["commit"], may: [] },
   "diff/reviewer-a": { need: ["commit", "since"], may: [] },
@@ -34,13 +37,16 @@ const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonl
 };
 
 const roundShape = z.strictObject({
-  scope: z.enum(["brief", "question", "basis", "diff", "full", "intent"]),
+  scope: z.enum(["brief", "plan", "question", "basis", "diff", "full", "intent"]),
   role: z.enum(["implementer", "reviewer-a", "reviewer-b"]),
   verdict: z.enum(["clear", "findings"]),
   causes: z.partialRecord(z.enum(CAUSES), z.number().int().positive()).optional(),
   brief: optional(sha256),
+  plan: optional(sha256),
   /** The version a revision that only rewords follows (brief ST-50): only a clear brief round has it. */
   from: optional(sha256),
+  /** Where each finding of a brief or a plan round points: a place that the schema of the file has. `gate review-record` asks for it. */
+  at: z.array(z.string()).min(1).optional(),
   commit: optional(sha),
   since: optional(sha),
   config: z.array(z.string().min(1)).min(1).refine((paths) => new Set(paths).size === paths.length).optional(),
@@ -54,12 +60,16 @@ const fieldsFit = (round: Shaped, shape: { readonly need: readonly Field[]; read
   return present.every((field) => shape.need.includes(field) || shape.may.includes(field)) && shape.need.every((field) => present.includes(field));
 };
 
+/** Only a round of a brief or a plan with findings says where they point, and each place is one of the schema. */
+const pointsFit = ({ scope, verdict, at }: Shaped): boolean =>
+  at === undefined || ((scope === "brief" || scope === "plan") && verdict === "findings" && at.every((path) => isKeyPath(scope, path)));
+
 /** Whether the answer link, the causes and the `from` of a round are consistent with its scope and verdict. */
 const answersFit = (round: Shaped): boolean => {
-  const link = round.answer === "" || round.scope === "brief" || PULL.test(round.answer);
+  const link = round.answer === "" || round.scope === "brief" || round.scope === "plan" || PULL.test(round.answer);
   const causes = round.causes === undefined ? round.verdict === "clear" : round.verdict === "findings" && Object.keys(round.causes).length > 0;
   const follows = round.from === "" || round.verdict === "clear";
-  return link && causes && follows;
+  return link && causes && follows && pointsFit(round);
 };
 
 const fits = (round: Shaped): boolean => {
@@ -83,6 +93,20 @@ export const recordSchema = z.strictObject({
   rounds: z.array(roundSchema),
 });
 export type RecordFile = z.infer<typeof recordSchema>;
+
+/** Whether the text of a record is what its value is written as, so that nothing stands in it that a reader of the value does not see (a key that is written twice). */
+export const isWrittenForm = (text: string, json: unknown): boolean => [0, 1, 2].some((indent) => text.replace(/\n$/, "") === JSON.stringify(json, null, indent));
+
+/** The record that a text is, or undefined. */
+export const readRecord = (text: string): RecordFile | undefined => {
+  try {
+    const json: unknown = JSON.parse(text);
+    const parsed = recordSchema.safeParse(json);
+    return parsed.success && isWrittenForm(text, json) ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 /** The parts of an answer link; the schema has checked its form. */
 export const answerParts = (link: string): { owner: string; name: string; number: string; id: bigint } => {

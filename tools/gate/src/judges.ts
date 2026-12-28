@@ -6,6 +6,7 @@ import type { Finding } from "./finding.ts";
 import { globMatches, isTestPath } from "./glob.ts";
 import type { Kind } from "./input.ts";
 import { resolvePlace } from "./place.ts";
+import { isOwnPaper } from "./unit-form/papers.ts";
 import type { Place } from "./place.ts";
 
 /** What a judge may look at: the table. Judges are pure functions of one path. */
@@ -63,9 +64,9 @@ const stopperJudge: Judge = (path, context) =>
 const hotfixJudge: Judge = (path) =>
   GATE_PATHS.some((g) => globMatches(g, path)) ? [] : one("not-gate-path", path, `${path} is not a gate path`);
 
-/** A frozen-security-fix PR may change the frozen paths, tests, and the brief of its own unit (`docs/handoffs/<unit>.md`, the unit taken as a text); no other brief. */
+/** A frozen-security-fix PR may change the frozen paths, tests, and the papers of its own unit; no other brief. */
 const fixJudge = (unit: string | undefined): Judge => (path, context) =>
-  classify(path, context.table).class === "frozen" || isTestPath(path) || (unit !== undefined && path === `docs/handoffs/${unit}.md`)
+  classify(path, context.table).class === "frozen" || isTestPath(path) || isOwnPaper(unit, path)
     ? []
     : one("fix-scope", path, `${path} is neither a frozen path, nor a test, nor the brief of the unit`);
 
@@ -75,7 +76,7 @@ const STEP_ROW_FILES = ["architecture.json", "arch/v3/gate-data.json"];
 /** A wiring PR (R45): the registry, the brief of its unit and the record of its unit. The rows of the stages are out of its reach. */
 const wiringJudge = (unit: string | undefined): Judge => (path) => {
   if (path.startsWith(REGISTRY)) return [];
-  if (unit !== undefined && (path === `docs/handoffs/${unit}.md` || path === `records/${unit}.json`)) return [];
+  if (isOwnPaper(unit, path)) return [];
   if (STEP_ROW_FILES.includes(path)) return one("wiring-step-row", path, `${path} holds the rows of the stages; a wiring PR may not edit them`);
   return one("wiring-path", path, `${path} is neither a path of the registry nor the brief or the record of the unit of this wiring PR`);
 };

@@ -4,12 +4,15 @@ import { collect } from "./collect/collect.ts";
 import type { Made } from "./collect/collect.ts";
 import type { Sys } from "./collect/sys.ts";
 import { findingsOf, reasonOf, report } from "./commands.ts";
-import type { FindingCommand } from "./commands.ts";
+import type { FindingCommand as AnyCommand } from "./commands.ts";
 import type { Finding } from "./finding.ts";
 import { loadFacts } from "./load-facts.ts";
 import type { Io } from "./main.ts";
 import { reviewRecordWaiting } from "./review-input.ts";
 import { securityPaths } from "./security-paths.ts";
+
+/** The judging commands that `judge` runs. `unit-form` is not one of them yet. */
+type FindingCommand = Exclude<AnyCommand, "unit-form">;
 
 /** What one gate came to: no finding, a finding, could not run, or was not asked for. */
 export type Step = "green" | "red" | "could-not-run" | "not-run";

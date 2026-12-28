@@ -11,6 +11,7 @@ import { BOOK, bookJudgement } from "./book-rule.ts";
 import { resolvePlace } from "./place.ts";
 import type { Place } from "./place.ts";
 import { securityFixFindings } from "./security-fix.ts";
+import { isOwnPaper, isUnitForm } from "./unit-form/papers.ts";
 
 /** Every rule id `gate pr-scope` can answer with. Each has a red and a silent case in the tests. */
 export const scopeRuleIds = [
@@ -82,15 +83,16 @@ const contractBookJudged = (path: string, input: ScopeInput): Judged | undefined
 const GAPS = "docs/known-gaps/";
 
 /**
- * A module or contract PR carries the brief of its own unit (`docs/handoffs/<unit>.md`, the unit of its record) and a new known gap
+ * A module or contract PR carries the brief of its own unit and its plan (the unit of its record) and a new known gap
  * (a `.md` file directly in `docs/known-gaps/`, which is a stopper path); a sample PR carries the brief of its own unit only (ST-171).
- * Only an add (status `A`) counts, and a PR with no file changes keeps the answer of its kind (ST-142).
+ * An add (status `A`) counts, and an edit of the brief or the plan, and a PR with no file changes keeps the answer of its kind (ST-142).
  */
 const ownPaper = (path: string, run: Run): boolean => {
   const { input } = run;
-  if ((input.kind !== "module" && input.kind !== "contract" && input.kind !== "sample") || statusOf(input, path) !== "A") return false;
-  const brief = input.unit !== undefined && path === `docs/handoffs/${input.unit}.md`;
-  return brief || (input.kind !== "sample" && path.startsWith(GAPS) && classify(path, run.context.table).class === "stopper");
+  if (input.kind !== "module" && input.kind !== "contract" && input.kind !== "sample") return false;
+  if (statusOf(input, path) === "M") return isUnitForm(input.unit, path);
+  if (statusOf(input, path) !== "A") return false;
+  return isOwnPaper(input.unit, path) || (input.kind !== "sample" && path.startsWith(GAPS) && classify(path, run.context.table).class === "stopper");
 };
 
 const judgePath = (path: string, run: Run): Judged => {

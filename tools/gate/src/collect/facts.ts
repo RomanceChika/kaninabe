@@ -80,7 +80,8 @@ const versionAt = (git: GitRead, sha: string, target: string, most: number): Ver
 };
 
 export const blobBytes = (git: GitRead, object: string): Buffer => required(git.blobBytes(object));
-const textOf = (bytes: Buffer): string => {
+/** The text of a blob; empty when it is not UTF-8. */
+export const textOf = (bytes: Buffer): string => {
   try {
     return UTF8.decode(bytes);
   } catch {

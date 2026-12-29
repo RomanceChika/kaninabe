@@ -94,6 +94,14 @@ describe("refusals", () => {
     ["unknown cause", JSON.stringify(record("A", [{ ...full, ...findings({ other: 1 }) }]))],
     ["id mismatch", JSON.stringify({ ...record("A"), id: "B" })],
     ["unit mismatch", JSON.stringify({ ...record("A"), unit: "B" })],
+    // Until ST-245 only a clear brief round could have `from`, and only a sha256.
+    ["from on the record", JSON.stringify({ ...record("A"), from: "9".repeat(64) })],
+    ["from on a brief round with findings", JSON.stringify(record("A", [{ ...brief(1), ...findings({ process: 1 }), from: "9".repeat(64) }]))],
+    ["from on a full round", JSON.stringify(record("A", [{ ...full, from: "9".repeat(64) }]))],
+    ["from that is longer than a sha256", JSON.stringify(record("A", [{ ...brief(1), from: "9".repeat(65) }]))],
+    ["from in upper case", JSON.stringify(record("A", [{ ...brief(1), from: "A".repeat(64) }]))],
+    ["__proto__ beside from", JSON.stringify(record("A", [{ ...brief(1), from: "9".repeat(64), ["__proto__"]: { extra: 1 } }]))],
+    ["from that starts with another character", JSON.stringify(record("A", [{ ...brief(1), from: "x" + "9".repeat(64) }]))],
   ])("stops on %s", (_name, text) => {
     const r = repo();
     r.write("records/A.json", text);

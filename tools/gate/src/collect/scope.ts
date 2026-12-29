@@ -20,7 +20,6 @@ import type { Sys } from "./sys.ts";
 interface ScopeSources {
   readonly facts: Facts;
   readonly record: RecordFile;
-  readonly briefText: string | undefined;
   readonly read: (field: Buffer) => string;
   readonly table: PathTable;
   /** The list of carry moves of the base; a carry PR needs it. */
@@ -42,7 +41,7 @@ const changesOf = (git: GitRead, facts: Facts, paths: readonly string[]): NonNul
 
 /** The scope input of a PR (brief S0-2b3b, 4.2): the header of the record, and what git and the base's tables say. Nothing here is a verdict. */
 export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): ScopeInput => {
-  const { facts, record, briefText, table } = sources;
+  const { facts, record, table } = sources;
   const paths = facts.netDiff.map(({ path }) => path);
   const sections = paths.includes(BOOK) ? bookSections(git, facts) : [];
   const size = sizeOf(git, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
@@ -55,7 +54,7 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
     ...(record.place === undefined ? {} : { place: record.place }),
     ...(record.unit === undefined ? {} : { unit: record.unit }),
     paths,
-    ...(briefText === undefined ? {} : { briefScope: { text: briefText, changes } }),
+    briefScope: { changes },
     papers: papersOf(git, facts, record.unit, changes),
     ...(carry === undefined ? {} : { carry }),
     bookSections: sections,

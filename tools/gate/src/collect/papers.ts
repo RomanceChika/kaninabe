@@ -37,12 +37,12 @@ export const paperAt = (git: GitRead, head: string, path: string): { readonly di
   return { digest: bytes.length === 0 ? null : { sha256: createHash("sha256").update(bytes).digest("hex") }, text: textOf(bytes) };
 };
 
-/** The digests of the brief and the plan of a unit at the head, the parent that the brief names, and the text of its brief. */
+/** The digests of the brief and the plan of a unit at the head and the parent that the brief names. */
 export const digestsOf = (git: GitRead, head: string, unit: string | undefined) => {
-  if (unit === undefined) return { brief: null, plan: null, briefText: undefined };
+  if (unit === undefined) return { brief: null, plan: null };
   const brief = paperAt(git, head, briefPath(unit));
   const read = readBrief(brief.text ?? "");
-  return { brief: brief.digest === null || "errors" in read ? brief.digest : { ...brief.digest, parent: read.value.parent }, plan: paperAt(git, head, planPath(unit)).digest, briefText: brief.text };
+  return { brief: brief.digest === null || "errors" in read ? brief.digest : { ...brief.digest, parent: read.value.parent }, plan: paperAt(git, head, planPath(unit)).digest };
 };
 
 /** For each version of the brief and the plan of the unit that a commit has, the places that the rounds of the record point at and that hold something in it. */

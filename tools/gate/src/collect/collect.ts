@@ -98,7 +98,7 @@ export const collect = (file: string, io: Io, sys: Sys, architecture: () => Arch
   const { base, head, repository, pr } = given;
   const made = prFacts(sys, { base, head, repository, pr }, past, git);
   const facts = checkedFacts(made.facts);
-  const scope = made.record === undefined ? undefined : scopeText(scopeOf(sys, { facts, record: made.record, briefText: made.briefText, read: made.read, table, ...(made.record.kind === "carry" ? { carryList: carryListSchema.parse(jsonOf(io, CARRY_LIST)) } : {}) }, git));
+  const scope = made.record === undefined ? undefined : scopeText(scopeOf(sys, { facts, record: made.record, read: made.read, table, ...(made.record.kind === "carry" ? { carryList: carryListSchema.parse(jsonOf(io, CARRY_LIST)) } : {}) }, git));
   publish(sys, place.parent, place.name, { "facts.json": outputText(facts), ...(scope === undefined ? {} : { "scope.json": scope }) });
   try {
     io.out(scope === undefined ? "gate collect: wrote facts.json (no scope: the head has no well-formed record)" : "gate collect: wrote facts.json and scope.json");

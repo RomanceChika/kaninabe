@@ -78,6 +78,12 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "aa932acc3ebbe70db50aebda7821ce2a60fa9208"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "806f60142cc11ab07e64f0e6d84cb80799c5f25a"
     }
   ]
 }

@@ -23,6 +23,7 @@ const go = (command: string, { env = process.env, timeout = 5, dir = folder() } 
 describe("execute", () => {
   it.each([
     ["counts a last line without its end", "printf 'one\\ntwo'; exit 5", { code: 5, lines: 2 }, "one\ntwo"],
+    ["counts a line that comes in two parts once", "printf o; sleep 0.2; echo ne", { code: 0, lines: 1 }, "one\n"],
     ["reads both outputs, and keeps each part of them in the log", "echo a; sleep 0.2; echo b >&2", { code: 0, lines: 2 }, "a\nb\n"],
     ["names the signal", "kill -TERM $$", { code: 143, lines: 0, failure: "SIGTERM" }, ""],
   ])("%s", async (_name, command, result, log) => {

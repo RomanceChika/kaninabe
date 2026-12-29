@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
@@ -29,4 +30,19 @@ it("no program of tools/ reaches the checks of the earlier forms", () => {
 it("no hook, workflow, npm script or script names them", () => {
   const texts = [".githooks", ".github/workflows", "scripts"].flatMap((folder) => readdirSync(path.join(ROOT, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name)));
   for (const file of [...texts, path.join(ROOT, "package.json")]) expect(readFileSync(file, "utf8"), file).not.toMatch(/\bbrief-(?:run|form|light|plan|text)\b/);
+});
+
+// CI runs the gate where only the packages of tools/package.json are installed.
+it("the command reaches only gate, shared, built-in modules and zod", () => {
+  const reached = new Set([path.join(SRC, "cli.ts")]);
+  const other: string[] = [];
+  for (const file of reached) {
+    for (const { fileName } of ts.preProcessFile(readFileSync(file, "utf8"), true, true).importedFiles) {
+      const target = path.resolve(path.dirname(file), fileName);
+      if (fileName.startsWith(".") && /^tools\/(?:gate|shared)\//.test(path.relative(ROOT, target))) reached.add(target);
+      else if (!isBuiltin(fileName) && fileName !== "zod") other.push(`${path.relative(ROOT, file)} ${fileName}`);
+    }
+  }
+  expect(reached).toContain(path.join(SRC, "judge.ts"));
+  expect(other).toEqual([]);
 });

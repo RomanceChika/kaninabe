@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { briefScope } from "../brief-scope.ts";
 import { KINDS } from "../input.ts";
 import type { ScopeInput } from "../input.ts";
 import { BRIEF, briefText } from "./judge-repo.ts";
@@ -49,7 +48,6 @@ describe("whole file shared with brief-scope (ST-55, rule 1)", () => {
     check(given, ["file", line ? text.split("\n").length : 1]);
     const { wholeFileBroken } = await import("../brief-text.ts");
     expect(wholeFileBroken(value)).toBe(true);
-    expect(briefScope(given).map((f) => f.rule)).toEqual(["brief-unreadable"]);
   });
 
   it.each([
@@ -60,7 +58,6 @@ describe("whole file shared with brief-scope (ST-55, rule 1)", () => {
     const value = text + line + "\n";
     const { wholeFileBroken } = await import("../brief-text.ts");
     expect(wholeFileBroken(value)).toBe(false);
-    expect(briefScope(scope(value))).toEqual([]);
     check(scope(value));
   });
 

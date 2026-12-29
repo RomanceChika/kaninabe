@@ -1,4 +1,3 @@
-import { briefLines } from "./brief-text.ts";
 import type { BriefLine } from "./brief-text.ts";
 
 /** The light form, the plan of an SBI, or one of the two forms that have the items in full (the old and the new one). */
@@ -47,18 +46,6 @@ export const expectedHeadings = (found: readonly string[]): string[] => {
 /** The lines that are headings of items (`## ` and a bare `##`), each with its place among the lines. */
 export const headingLines = (lines: readonly BriefLine[]): (BriefLine & { readonly index: number })[] =>
   lines.flatMap((line, index) => (line.text === "##" || line.text.startsWith("## ") ? [{ ...line, index }] : []));
-
-/** The form that the text of a brief is read as: undefined when the text cannot be read as a whole. */
-const formOfText = (text: string): Form | undefined => {
-  const lines = briefLines(text);
-  return typeof lines === "number" ? undefined : formOfHeadings(headingLines(lines).map((h) => h.text));
-};
-
-/** Whether the text of a brief is one that is read as the light form. */
-export const isLightBrief = (text: string): boolean => formOfText(text) === "light";
-
-/** Whether the text of a brief is one that is read as the plan of an SBI. */
-export const isPlanBrief = (text: string): boolean => formOfText(text) === "plan";
 
 const ID = /^[A-Za-z0-9-]+$/;
 

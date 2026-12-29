@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import { nodeIo } from "../../node-io.ts";
 const make = repos();
 const packageOf = (more: Record<string, string>): string => JSON.stringify({ scripts: { "v3:test": "echo ran", "v3:lint": "exit 3", ...more } });
 /** A tree whose npm scripts stand for the checks: `v3:test` prints a line and `v3:lint` fails. Its `vitest` prints its words. */
-const run = async (plan: string, words: readonly string[] = ["ST-99"], brief: string | null = unitBrief(), after: Record<string, string> = {}) => {
+const run = async (plan: string, words: readonly string[] = ["ST-99"], brief: string | null = unitBrief(), after: Record<string, string> = {}, prepare: (dir: string) => void = () => undefined) => {
   const repo = make();
   repo.commit({
     [BRIEF_FILE]: brief, [PLAN_FILE]: plan, "README.md": "r\n", "tools/gate/src/a.ts": "", "plan/pbis.yaml": "pbis:\n  - issue: 1\n    title: The gate\n", "arch/v3/interfaces.md": "# Book\n", "arch/v3/work-units.json": "{}",
@@ -25,6 +25,7 @@ const run = async (plan: string, words: readonly string[] = ["ST-99"], brief: st
   if (Object.keys(after).length > 0) repo.commit(after);
   mkdirSync(path.join(repo.dir, "node_modules/.bin"), { recursive: true });
   writeFileSync(path.join(repo.dir, "node_modules/.bin/vitest"), '#!/bin/sh\necho "$@"\n', { mode: 0o755 });
+  prepare(repo.dir);
   const out: string[] = [];
   const io = { ...nodeIo(repo.dir), out: (line: string) => void out.push(line) };
   const code = await main(["done-when", ...words], io, undefined, realLocal(repo.dir, process.env), undefined, doneWhen);
@@ -37,6 +38,14 @@ describe("gate done-when", () => {
     expect(out.slice(1)).toEqual(["done_when[0] v3:lint red 3 .build/logs/done-when/ST-99/0.log", "done_when[1] v3:test green 0 .build/logs/done-when/ST-99/1.log"]);
     expect(readFileSync(path.join(dir, ".build/logs/done-when/ST-99/1.log"), "utf8")).toContain("ran\n");
     expect(code).toBe(1);
+  });
+
+  it("is red for a check that ends with 0 and whose log could not be written", async () => {
+    const { code, out } = await run(unitPlan(), undefined, undefined, undefined, (dir) => {
+      mkdirSync(path.join(dir, ".build/logs/done-when/ST-99"), { recursive: true });
+      symlinkSync("/dev/full", path.join(dir, ".build/logs/done-when/ST-99/0.log"));
+    });
+    expect([code, out[1]]).toEqual([1, "done_when[0] v3:test red 0 .build/logs/done-when/ST-99/0.log"]);
   });
 
   it.each([{ "package.json": packageOf({ "v3:test": "echo other" }) }, { "package.json": packageOf({ "prev3:test": "echo before" }) }, { "package.json": packageOf({ "postv3:test": "echo after" }) }])("does not run a check whose scripts are not those of the base: %j", async (after) => {

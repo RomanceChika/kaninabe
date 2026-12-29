@@ -34,10 +34,10 @@ const causes = (counts: Counts): string =>
 
 type StoredRecord = ReturnType<typeof recordSchema.parse>;
 
-/** The record of a unit, or undefined when its file cannot be read or does not pass the schema. */
+/** The record of a unit, or undefined when its file cannot be read or does not pass the schema. The field `from`, which rounds could have until ST-245, is not read. */
 const readRecord = (root: string, id: string): StoredRecord | undefined => {
   try {
-    return recordSchema.parse(JSON.parse(readFileSync(path.join(root, "records", `${id}.json`), "utf8")));
+    return recordSchema.parse(JSON.parse(readFileSync(path.join(root, "records", `${id}.json`), "utf8"), (key, value: unknown) => (key === "from" ? undefined : value)));
   } catch {
     return undefined;
   }

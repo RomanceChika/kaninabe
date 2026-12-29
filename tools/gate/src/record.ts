@@ -19,16 +19,15 @@ const ANY = new RegExp(`^${LINK}$`);
 // A string field a round does not have reads as "": no commit, brief text or link is ever empty, so it can never match one.
 const optional = (field: z.ZodString) => field.default("");
 
-const FIELDS = ["brief", "plan", "from", "commit", "since", "answer", "config"] as const;
+const FIELDS = ["brief", "plan", "commit", "since", "answer", "config"] as const;
 type Field = (typeof FIELDS)[number];
 
 /** Which fields each scope and role have: the required ones, and those that may be there. */
 const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonly may: readonly Field[] }>> = {
-  "brief/reviewer-a": { need: ["brief"], may: ["answer", "from"] },
-  "brief/reviewer-b": { need: ["brief"], may: ["answer", "from"] },
+  "brief/reviewer-a": { need: ["brief"], may: ["answer"] },
+  "brief/reviewer-b": { need: ["brief"], may: ["answer"] },
   "plan/reviewer-a": { need: ["brief", "plan"], may: ["answer"] },
   "plan/reviewer-b": { need: ["brief", "plan"], may: ["answer"] },
-  "question/implementer": { need: ["brief"], may: [] },
   "basis/reviewer-a": { need: ["commit"], may: [] },
   "diff/reviewer-a": { need: ["commit", "since"], may: [] },
   "full/reviewer-a": { need: ["commit"], may: ["config"] },
@@ -39,14 +38,12 @@ const SHAPES: Readonly<Record<string, { readonly need: readonly Field[]; readonl
 const CONFIG_PATH = /^[A-Za-z0-9._/@()[\]-]{1,160}$/;
 
 const roundShape = z.strictObject({
-  scope: z.enum(["brief", "plan", "question", "basis", "diff", "full", "intent"]),
-  role: z.enum(["implementer", "reviewer-a", "reviewer-b"]),
+  scope: z.enum(["brief", "plan", "basis", "diff", "full", "intent"]),
+  role: z.enum(["reviewer-a", "reviewer-b"]),
   verdict: z.enum(["clear", "findings"]),
   causes: z.partialRecord(z.enum(CAUSES), z.number().int().positive()).optional(),
   brief: optional(sha256),
   plan: optional(sha256),
-  /** The version a revision that only rewords follows (brief ST-50): only a clear brief round has it. */
-  from: optional(sha256),
   /** Where each finding of a brief or a plan round points: a place that the schema of the file has. `gate review-record` asks for it. */
   at: z.array(z.string()).min(1).optional(),
   commit: optional(sha),
@@ -66,12 +63,11 @@ const fieldsFit = (round: Shaped, shape: { readonly need: readonly Field[]; read
 const pointsFit = ({ scope, verdict, at, causes = {} }: Shaped): boolean =>
   at === undefined || ((scope === "brief" || scope === "plan") && verdict === "findings" && at.every((path, i) => isKeyPath(scope, path) && !at.some((other, j) => i !== j && `${other}[`.startsWith(`${path}[`))) && Object.keys(causes).every((cause) => cause === "brief-gap"));
 
-/** Whether the answer link, the causes and the `from` of a round are consistent with its scope and verdict. */
+/** Whether the answer link and the causes of a round are consistent with its scope and verdict. */
 const answersFit = (round: Shaped): boolean => {
   const link = round.answer === "" || round.scope === "brief" || round.scope === "plan" || PULL.test(round.answer);
   const causes = round.causes === undefined ? round.verdict === "clear" : round.verdict === "findings" && Object.keys(round.causes).length > 0;
-  const follows = round.from === "" || round.verdict === "clear";
-  return link && causes && follows && pointsFit(round);
+  return link && causes && pointsFit(round);
 };
 
 const fits = (round: Shaped): boolean => {

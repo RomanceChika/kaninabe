@@ -58,7 +58,7 @@ export const headPoint = (chain: Chain): string | undefined => pointOf(chain, ch
 export const isValid = (chain: Chain, round: Round): boolean =>
   round.scope === "plan"
     ? chain.facts.brief?.sha256 === round.brief && chain.facts.plan?.sha256 === round.plan
-    : round.scope === "brief" || round.scope === "question" ? chain.facts.brief?.sha256 === round.brief : indexOf(chain, round.commit) >= 0;
+    : round.scope === "brief" ? chain.facts.brief?.sha256 === round.brief : indexOf(chain, round.commit) >= 0;
 
 /** A round stands on the reviewed point of the PR. */
 export const stands = (chain: Chain, round: Round): boolean => {

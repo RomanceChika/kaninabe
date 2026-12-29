@@ -70,6 +70,36 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "22ac2caef6dce6c426e7040a68472f9cf7062989"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "84a4e5201598b10b74a92f6e38b9ac93370b9667"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 1
+      },
+      "commit": "84a4e5201598b10b74a92f6e38b9ac93370b9667"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "d524b1e52664571d134bcc7bbeaf936d90c0a4ad"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "d524b1e52664571d134bcc7bbeaf936d90c0a4ad"
     }
   ]
 }

@@ -12,6 +12,7 @@ it("the checks of the earlier forms of a brief are gone, with their tests and fi
   expect(briefFiles("src")).toEqual(["brief-run"]);
   expect(readdirSync(path.join(GATE, "src/brief-run"))).toEqual(["runner.ts"]);
   expect(briefFiles("src/__tests__")).toEqual(["brief-form-fixtures"]); // one sample, which ST-245 deletes
+  expect(briefFiles("src/collect/__tests__")).toEqual(["brief-scope-status.test.ts"]);
   expect(briefFiles("fixtures")).toEqual(["brief-inside", "brief-outside"]);
 });
 

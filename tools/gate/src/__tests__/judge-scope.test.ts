@@ -22,6 +22,16 @@ describe("gate judge holds the paths of a pull request against the brief of the 
     expect(a.code).toBe(1);
   });
 
+  it("is red when brief-scope alone is red", () => {
+    const repo = make();
+    const file = "tools/other/src/__tests__/b.test.ts";
+    repo.commit({ [file]: "// a\n" });
+    tables(repo);
+    const a = judged(repo, ...pr(repo, { basis: { [file]: "// b\n" }, brief: unitBrief("stopper", ["tools/gate/src/"]) }));
+    expect(a.out.filter((line) => /^gate .*(?:finding|: red$)/.test(line))).toEqual(["gate brief-scope: 1 finding(s)", "gate judge: red"]);
+    expect(a.code).toBe(1);
+  });
+
   it("reads the head, not the checkout of the base with another brief and an extra path", () => {
     const repo = ready();
     const [fork, head] = pr(repo);

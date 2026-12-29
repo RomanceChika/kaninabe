@@ -100,6 +100,18 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "d524b1e52664571d134bcc7bbeaf936d90c0a4ad"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "e8c4b4a5018c45d3b22bdcf5fb3c16a59a403a24"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "e8c4b4a5018c45d3b22bdcf5fb3c16a59a403a24"
     }
   ]
 }

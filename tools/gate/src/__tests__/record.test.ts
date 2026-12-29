@@ -4,15 +4,12 @@ import { CAUSES, answerParts, readRecord, recordSchema } from "../record.ts";
 import { FINDING, H, OLD_BRIEF, answerLink, basisA, briefA, briefB, diffA, fullA, fullB, intentB, planA, rd, rec } from "./support.ts";
 import type { Raw } from "./support.ts";
 
-const linkA = (brief: string, from: string): Raw => rd("brief", "reviewer-a", { brief, from });
-const linkB = (brief: string, from: string): Raw => rd("brief", "reviewer-b", { brief, from });
 const REPO_FOR_TEST = "owner/name";
 const ok = (value: unknown): boolean => recordSchema.safeParse(value).success;
 const withRound = (round: Raw): Raw => rec([round]);
 const everyScope: Raw[] = [
   briefA(), briefB(OLD_BRIEF, FINDING), rd("brief", "reviewer-b", { brief: OLD_BRIEF, answer: answerLink(5, "issues") }),
   planA(), { ...planA(undefined, { "brief-gap": 1 }), at: ["done_when[0].check"] },
-  rd("question", "implementer", { brief: OLD_BRIEF }, { "brief-gap": 1 }),
   basisA(H(1)), diffA(H(2), H(1), { "implementation-defect": 2 }), fullA(H(2)), fullB(H(2), 10), intentB(H(2), 11),
 ];
 
@@ -103,7 +100,6 @@ describe("the record (brief S0-2b1, 4.1)", () => {
   it.each([
     ["brief", "implementer", { brief: OLD_BRIEF }],
     ["brief", "owner", { brief: OLD_BRIEF }],
-    ["question", "reviewer-a", { brief: OLD_BRIEF }],
     ["basis", "reviewer-b", { commit: H(1) }],
     ["diff", "reviewer-b", { commit: H(1), since: H(2) }],
     ["full", "implementer", { commit: H(1) }],
@@ -115,8 +111,6 @@ describe("the record (brief S0-2b1, 4.1)", () => {
   it.each([
     ["a brief round without brief", rd("brief", "reviewer-a")],
     ["a brief round with a commit", rd("brief", "reviewer-a", { brief: OLD_BRIEF, commit: H(1) })],
-    ["a question round with an answer", rd("question", "implementer", { brief: OLD_BRIEF, answer: answerLink(1) })],
-    ["a question round without brief", rd("question", "implementer")],
     ["a diff round with an answer", rd("diff", "reviewer-a", { commit: H(1), since: H(2), answer: answerLink(1) })],
     ["an intent round with since", rd("intent", "reviewer-b", { commit: H(1), since: H(2), answer: answerLink(1) })],
     ["a full round without commit", rd("full", "reviewer-a")],
@@ -132,6 +126,8 @@ describe("the record (brief S0-2b1, 4.1)", () => {
     ["a commit that is short", basisA("abc")],
     ["a commit in upper case", basisA("A".repeat(40))],
     ["a brief text of 40 digits", briefA("a".repeat(40))],
+    ["a brief text in upper case", briefA("A".repeat(64))],
+    ["a basis round with an empty brief", { ...basisA(H(1)), brief: "" }],
   ])("refuses %s", (_name, round) => {
     expect(ok(withRound(round))).toBe(false);
   });
@@ -179,45 +175,18 @@ describe("the record (brief S0-2b1, 4.1)", () => {
   });
 });
 
-describe("the field from of a brief round (brief ST-50)", () => {
+describe("what a round could have until ST-245", () => {
   it.each([
-    ["a clear brief round of the first reviewer", linkA(OLD_BRIEF, "c".repeat(64))],
-    ["a clear brief round of the second reviewer", linkB(OLD_BRIEF, "c".repeat(64))],
-    ["a clear brief round of the second reviewer with an answer", rd("brief", "reviewer-b", { brief: OLD_BRIEF, from: "c".repeat(64), answer: answerLink(7, "issues") })],
-  ])("accepts from on %s", (_name, round) => {
-    expect(ok(withRound(round))).toBe(true);
-  });
-
-  it.each([
-    ["a brief round of the first reviewer with findings", rd("brief", "reviewer-a", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkA(OLD_BRIEF, "c".repeat(64))],
-    ["a brief round of the second reviewer with findings", rd("brief", "reviewer-b", { brief: OLD_BRIEF, from: "c".repeat(64) }, FINDING), linkB(OLD_BRIEF, "c".repeat(64))],
-    ["a question round", rd("question", "implementer", { brief: OLD_BRIEF, from: "c".repeat(64) }), rd("question", "implementer", { brief: OLD_BRIEF })],
-    ["a plan round", { ...planA(), from: "c".repeat(64) }, planA()],
-    ["a basis round", rd("basis", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), basisA(H(1))],
-    ["a diff round", rd("diff", "reviewer-a", { commit: H(2), since: H(1), from: "c".repeat(64) }), diffA(H(2), H(1))],
-    ["a full round of the first reviewer", rd("full", "reviewer-a", { commit: H(1), from: "c".repeat(64) }), fullA(H(1))],
-    ["a full round of the second reviewer", rd("full", "reviewer-b", { commit: H(1), answer: answerLink(1), from: "c".repeat(64) }), fullB(H(1), 1)],
-    ["an intent round", rd("intent", "reviewer-b", { commit: H(1), answer: answerLink(1), from: "c".repeat(64) }), intentB(H(1), 1)],
-  ])("refuses from on %s, and accepts the round without it and a clear brief round with from", (_name, withFrom, without) => {
-    expect(ok(withRound(withFrom))).toBe(false);
-    expect(ok(withRound(without))).toBe(true);
-    expect(ok(withRound(linkA(OLD_BRIEF, "c".repeat(64))))).toBe(true);
-  });
-
-  it.each([
-    ["40 digits", "c".repeat(40)],
-    ["upper case", "C".repeat(64)],
-    ["an empty text", ""],
-  ])("refuses a from of %s, and accepts one of 64 lower-case digits", (_name, from) => {
-    expect(ok(withRound(linkA(OLD_BRIEF, from)))).toBe(false);
-    expect(ok(withRound(linkA(OLD_BRIEF, "c".repeat(64))))).toBe(true);
+    ["the field from", rd("brief", "reviewer-a", { brief: OLD_BRIEF, from: "c".repeat(64) })],
+    ["the scope question", rd("question", "implementer", { brief: OLD_BRIEF })],
+  ])("refuses %s", (_name, round) => {
+    expect(ok(withRound(round))).toBe(false);
   });
 });
 
 describe("(l) config in the record schema (ST-63)", () => {
   it.each([
     ["brief", briefA()],
-    ["question", rd("question", "implementer", { brief: OLD_BRIEF })],
     ["basis", basisA(H(1))],
     ["diff", diffA(H(2), H(1))],
     ["intent", intentB(H(2), 10)],

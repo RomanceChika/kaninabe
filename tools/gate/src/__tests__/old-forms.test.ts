@@ -11,7 +11,7 @@ const briefFiles = (folder: string): string[] => readdirSync(path.join(GATE, fol
 it("the checks of the earlier forms of a brief are gone, with their tests and fixtures; only the runner of gate done-when has a name of theirs", () => {
   expect(briefFiles("src")).toEqual(["brief-run"]);
   expect(readdirSync(path.join(GATE, "src/brief-run"))).toEqual(["runner.ts"]);
-  expect(briefFiles("src/__tests__")).toEqual(["brief-form-fixtures"]); // one sample, which ST-245 deletes
+  expect(briefFiles("src/__tests__")).toEqual([]);
   expect(briefFiles("src/collect/__tests__")).toEqual(["brief-scope-status.test.ts"]);
   expect(briefFiles("fixtures")).toEqual(["brief-inside", "brief-outside"]);
 });

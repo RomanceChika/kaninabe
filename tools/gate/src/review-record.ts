@@ -145,7 +145,6 @@ export const paperFindings = (rounds: readonly Round[]): Finding[] =>
   rounds.flatMap((round, i) => {
     const place = `rounds[${i}]`;
     if (round.answer !== "" && rounds.slice(0, i).some((other) => other.answer !== "" && (isPaperRound(round) || isPaperRound(other)) && answerParts(other.answer).id === answerParts(round.answer).id)) return [red("answer", place, "an earlier round links the same answer")];
-    if (round.scope === "question") return [red("round-at", place, "a question about the brief is one of `questions` of the plan")];
     if (isPaperRound(round)) return paperFinding(round, place);
     return round.causes?.[GAP] === undefined ? [] : [red("round-at", place, "a finding about the brief is one of a round of the brief or the plan")];
   });

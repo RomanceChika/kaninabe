@@ -1,0 +1,15 @@
+brief: 1
+id: ST-245
+parent: 519
+kind: stopper
+goal:
+  - gate が受ける記録の round から、欄 from と scope の question が消えている
+  - 古い形の brief の見本の file が消えている
+  - 前からある記録の集計は変わらない
+scope:
+  touches:
+    - tools/gate/src/**
+    - tools/metrics/src/**
+  not_ours: []
+stops:
+  - 今の形の記録の判定をほかに変えないと進めない

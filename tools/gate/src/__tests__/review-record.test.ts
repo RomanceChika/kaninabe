@@ -148,7 +148,7 @@ const cases: readonly Case[] = [
   },
   {
     name: "the record returns with fewer rounds",
-    given: three([Y([...green(3), rd("question", "implementer", { brief: BRIEF })]), null, X], [WITH_SRC(1), [RECORD_PATH], WITH_SRC(3)]),
+    given: three([Y([...green(3), briefA()]), null, X], [WITH_SRC(1), [RECORD_PATH], WITH_SRC(3)]),
     expected: [`record-removed ${sha8(2)}`, `record-rewritten ${sha8(3)}`],
   },
   {
@@ -262,7 +262,6 @@ const cases: readonly Case[] = [
   { name: "a finding about a goal that the brief does not hold", given: plain([{ ...briefA(BRIEF, { "brief-gap": 2 }), at: ["goal[0]", "goal[2]"] }, ...g()]), expected: ["round-at rounds[0]"] },
   { name: "a finding about a version that no commit has", given: plain([{ ...briefA(OLD_BRIEF, GAP), at: ["goal[0]"] }, ...g()]), expected: ["round-at rounds[0]"] },
   ...[1, 3].map((n) => ({ name: `two keys for ${n} finding(s)`, given: plain([{ ...briefA(BRIEF, { "brief-gap": n }), at: ["goal[0]", "stops[0]"] }, ...g()], { over: { pointed: [{ sha256: BRIEF, at: ["goal[0]", "stops[0]"] }] } }), expected: ["round-at rounds[0]"] })),
-  { name: "a question about the brief in the record", given: plain([...g(), rd("question", "implementer", { brief: BRIEF }, { "design-error": 3 })]), expected: ["round-at rounds[8]"] },
   { name: "a finding about the brief in a full, a basis, a diff and an intent round", given: plain([...g(), fullA(H(2), GAP), basisA(H(1), GAP), diffA(H(2), H(1), GAP), fullA(H(2)), intentB(H(2), 12, GAP), intentB(H(2), 13)]), expected: [8, 9, 10, 12].map((n) => `round-at rounds[${n}]`) },
   { name: "words as the paths of a full round that a later one replaces", given: plain([...g(), { ...fullA(H(2)), config: ["tools/gate/src/c1.ts", "first/read/the/old/notes", "app/(one)/@two/[id]/".padEnd(160, "a")] }, fullA(H(2))]), expected: ["round-at rounds[8]"] },
   { name: "findings that name no key", given: plain([briefA(BRIEF, FINDING), ...g()]), expected: ["round-at rounds[0]"] },

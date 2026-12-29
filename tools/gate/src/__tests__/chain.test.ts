@@ -133,10 +133,10 @@ describe("a round is valid or history, stands, has a legal range (brief S0-2b1, 
     expect([basisA(H(777)), diffA(H(777), H(1)), fullA(MERGE_BASE), rd("intent", "reviewer-b", { commit: H(777), answer: "https://github.com/o/n/pull/1#issuecomment-1" })].map((r) => isValid(chain, roundOf(r)))).toEqual([false, false, false, false]);
   });
 
-  it("is valid when the brief of a brief or question round is the facts' text", () => {
+  it("is valid when the brief of a brief round is the facts' text", () => {
     const chain = chainFor(clearSteps());
-    expect([briefA(), rd("question", "implementer", { brief: BRIEF })].map((r) => isValid(chain, roundOf(r)))).toEqual([true, true]);
-    expect([briefA(OLD_BRIEF), rd("question", "implementer", { brief: OLD_BRIEF })].map((r) => isValid(chain, roundOf(r)))).toEqual([false, false]);
+    expect([briefA()].map((r) => isValid(chain, roundOf(r)))).toEqual([true]);
+    expect([briefA(OLD_BRIEF)].map((r) => isValid(chain, roundOf(r)))).toEqual([false]);
   });
 
   it("takes no brief round for valid when the facts have no brief", () => {

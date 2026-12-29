@@ -37,12 +37,11 @@ type StoredRecord = ReturnType<typeof recordSchema.parse>;
 
 /** The rounds that could have the field `from` until ST-245: the clear ones of a brief. */
 const following = z.looseObject({ scope: z.literal("brief"), verdict: z.literal("clear"), from: z.string().regex(/^[0-9a-f]{64}$/) });
+const isFollowing = (value: unknown): value is object => following.safeParse(value).success;
 
-/** Reads such a round without its `from`; a `from` anywhere else stays, and the schema refuses it. */
-const withoutFrom = (_key: string, value: unknown): unknown => {
-  const round = following.safeParse(value);
-  return round.success ? Object.fromEntries(Object.entries(round.data).filter(([key]) => key !== "from")) : value;
-};
+/** Reads such a round without its `from` and with every other key as it was written; a `from` anywhere else stays, and the schema refuses it. */
+const withoutFrom = (_key: string, value: unknown): unknown =>
+  isFollowing(value) ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "from")) : value;
 
 /** The record of a unit, or undefined when its file cannot be read or does not pass the schema. */
 const readRecord = (root: string, id: string): StoredRecord | undefined => {

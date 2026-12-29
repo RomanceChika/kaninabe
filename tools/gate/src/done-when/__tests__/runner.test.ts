@@ -1,6 +1,6 @@
 import { ChildProcess } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
-import { closeSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -22,11 +22,12 @@ const go = (command: string, { env = process.env, timeout = 5, dir = folder() } 
 
 describe("execute", () => {
   it.each([
-    ["counts a last line without its end", "printf 'one\\ntwo'; exit 5", { code: 5, lines: 2 }],
-    ["reads both outputs", "echo a; echo b >&2", { code: 0, lines: 2 }],
-    ["names the signal", "kill -TERM $$", { code: 143, lines: 0, failure: "SIGTERM" }],
-  ])("%s", async (_name, command, result) => {
-    expect(await go(command)).toEqual(result);
+    ["counts a last line without its end", "printf 'one\\ntwo'; exit 5", { code: 5, lines: 2 }, "one\ntwo"],
+    ["reads both outputs, and keeps each part of them in the log", "echo a; sleep 0.2; echo b >&2", { code: 0, lines: 2 }, "a\nb\n"],
+    ["names the signal", "kill -TERM $$", { code: 143, lines: 0, failure: "SIGTERM" }, ""],
+  ])("%s", async (_name, command, result, log) => {
+    const dir = folder();
+    expect([await go(command, { dir }), readFileSync(path.join(dir, "log"), "utf8")]).toEqual([result, log]);
   });
 
   it("stops the whole group at the deadline, so that a child does not write later", async () => {

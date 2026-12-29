@@ -30,6 +30,13 @@ describe("execute", () => {
     expect([await go(command, { dir }), readFileSync(path.join(dir, "log"), "utf8")]).toEqual([result, log]);
   });
 
+  it("keeps the end of a large output, and what the command writes to stderr after it", async () => {
+    const dir = folder();
+    const result = await go("head -c 1100000 /dev/zero | tr '\\000' x; echo tail; sleep 0.2; printf problem >&2", { dir });
+    const log = readFileSync(path.join(dir, "log"), "utf8");
+    expect([result, log.length, log.slice(-13), log.startsWith("x".repeat(1_100_000))]).toEqual([{ code: 0, lines: 2 }, 1_100_012, "xtail\nproblem", true]);
+  });
+
   it("stops the whole group at the deadline, so that a child does not write later", async () => {
     const dir = folder();
     expect(await go("(sleep 2; touch late) & wait", { timeout: 1, dir })).toEqual({ code: 124, lines: 0, failure: "timeout" });

@@ -19,7 +19,7 @@ describe("feedback-loop.md report", () => {
     const r = repo();
     r.unit("ST-1", started, [
       { ...brief(1), ...findings({ process: 2 }) },
-      brief(1, role),
+      { ...brief(1, role), from: "9".repeat(64) }, // the records before ST-245 have it
       brief(2, "reviewer-b"),
       full,
       { ...full, role: "reviewer-b", answer, ...findings({ process: 1 }) },
@@ -31,16 +31,17 @@ describe("feedback-loop.md report", () => {
     ));
   });
 
-  it("counts causes from every scope in CAUSES order, skipping zeros and excluding questions from brief versions", () => {
+  it("counts causes from every scope in CAUSES order, skipping zeros, and no plan round as a brief version", () => {
     const r = repo();
     r.unit("ST-2", started, [
-      { scope: "question", role: "implementer", brief: "e".repeat(64), ...findings({ "code-rule": 2 }) },
+      { ...full, ...findings({ "code-rule": 2 }) },
+      { ...brief(1), scope: "plan", plan: "2".repeat(64) },
       { ...full, scope: "basis", ...findings({ "test-gap": 3, process: 1 }) },
       { ...full, scope: "diff", since: "b".repeat(40), ...findings({ external: 2 }) },
       { ...full, scope: "intent", role: "reviewer-b", answer, ...findings({ withdrawn: 1, process: 4 }) },
     ]);
     expect(run(r.cwd)).toEqual(report(
-      "ST-2 brief-versions 0 full-rounds 0 lead-time unknown over-target no causes withdrawn=1,external=2,process=5,test-gap=3,code-rule=2",
+      "ST-2 brief-versions 0 full-rounds 1 lead-time unknown over-target no causes withdrawn=1,external=2,process=5,test-gap=3,code-rule=2",
       "total causes withdrawn=1,external=2,process=5,test-gap=3,code-rule=2",
       "over-target none",
     ));

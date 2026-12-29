@@ -12,56 +12,6 @@ import { nodeIo } from "../node-io.ts";
 // Support of the tests of `gate judge` (brief S0-2b4a, 4.6): a repository with a PR that every gate calls green, and its variants.
 const UNIT = "ST-99";
 export const BRIEF = `docs/handoffs/${UNIT}.md`;
-export const withScope = (scope: string, kind = "stopper"): string => `# Brief ${UNIT}: ${MARKER}
-Version 1.
-Started: 2026-12-14T00:55Z
-Kind: ${kind}
-
-## 1. Goal
-- Check the pull request.
-## 2. Base
-- dev: 0123456789abcdef0123456789abcdef01234567
-- needs: none
-## 3. Read
-- none
-${scope}
-
-## 5. Commits
-
-- Add tests before the implementation.
-## 6. Procedure
-- none
-## 7. Facts
-- command: \`git status\`
-  expected: clean
-  measured: clean
-## 8. Done when
-1. command: \`npm test\`
-   expected: green
-   fails when: a test fails
-   when: before the push
-## 9. Review points
-- none
-## 10. Left to the implementer
-- none
-## 11. Not in this unit
-- none
-## 12. Stops
-- none
-`;
-
-export const briefText = (module = false): string => withScope([
-  "## 4. Scope",
-  "",
-  module ? "- may change: `compiler/base/src/`" : "- may change: `tools/gate/src/**`, `README.md`",
-  `- must not change: \`${MARKER}/**\`, \`tools/gate/src/__tests__/outside.test.ts\``,
-  "- named:",
-  "",
-  "| path | change | why named |",
-  "|---|---|---|",
-  ...(module ? [] : [`| ${BRIEF} | add | ${MARKER} |`]),
-  `| ${RECORD} | add | ${MARKER} |`,
-].join("\n"), module ? "module" : "stopper");
 /** The brief, the plan and the list of the parents of the unit, in the form of `unit-form/`. */
 export const BRIEF_FILE = `plan/briefs/${UNIT}.yaml`;
 export const PLAN_FILE = `plan/plans/${UNIT}.yaml`;

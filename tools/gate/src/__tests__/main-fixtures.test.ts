@@ -2,8 +2,6 @@ import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { readBindings } from "../../../shared/src/bindings.ts";
-import { briefForm } from "../brief-form.ts";
-import { scopeInputSchema } from "../input.ts";
 import { main } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
 
@@ -21,7 +19,7 @@ describe("the recorded fixtures through the command line", () => {
   it("has these fixtures and no other", () => {
     expect(names).toEqual([
       "basis-contract", "basis-mixed", "basis-pairs", "basis-rebuilt", "basis-src-first", "basis-test-only-fix", "basis-unreviewed",
-      "brief-form-cast", "brief-form-new", "brief-form-valid", "brief-inside", "brief-outside", "carry-edited", "carry-legal",
+      "brief-inside", "brief-outside", "carry-edited", "carry-legal",
       "contract-illegal", "contract-legal", "contract-registry", "contract-registry-outside", "module-registry",
       "record-brief-edited", "record-brief-unreviewed", "record-cast-absent", "record-cast-second", "record-clear", "record-diff-only", "record-foreign", "record-full-older",
       "record-header-changed", "record-identity", "record-rebuilt", "record-roles-actor-absent", "record-roles-direct", "record-roles-unfit", "record-same-model",
@@ -33,11 +31,6 @@ describe("the recorded fixtures through the command line", () => {
     const path = `tools/gate/fixtures/${name}`;
     const expected: unknown = JSON.parse(readRoot(`${path}/expected.json`));
     if (!isExpected(expected)) throw new Error(`${path}/expected.json does not fit`);
-    if (expected.command === "brief-form") { // the check of the earlier form, which no command runs any more
-      const input = scopeInputSchema.parse(JSON.parse(readRoot(`${path}/input.json`)));
-      expect(briefForm(input).map(({ rule, path: at }) => ({ rule, path: at }))).toEqual(expected.findings);
-      return;
-    }
     const own = existsSync(new URL(`${name}/bindings.yaml`, dir)) ? readRoot(`${path}/bindings.yaml`) : STANDARD_BINDINGS;
     if (name === "record-same-model") {
       expect(readBindings(own)).toMatchObject({

@@ -86,14 +86,14 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
 describe("kind, place and unit (brief S0-2b3b, 4.2)", () => {
   it("copies them from the header of the record", () => {
     const repo = make();
-    const [b, h] = recordPr(repo, { "src/f.ts": "x\n" }, {}, { kind: "module", place: "expr", unit: "ST-99" });
-    expect(scopeOf(attempt(repo, b, h))).toMatchObject({ kind: "module", place: "expr", unit: "ST-99" });
+    const [b, h] = recordPr(repo, { "src/f.ts": "x\n" }, {}, { kind: "module", cast: "astraimpl", place: "expr", unit: "ST-99" });
+    expect(scopeOf(attempt(repo, b, h))).toMatchObject({ kind: "module", cast: "astraimpl", place: "expr", unit: "ST-99" });
   });
 
   it("gives a scope without place and unit when the header has none", () => {
     const repo = make();
     const [b, h] = recordPr(repo, {});
-    expect(Object.keys(scopeOf(attempt(repo, b, h))).sort()).toEqual(["bookSections", "changedLines", "kind", "papers", "paths", "released", "reviewerLines", "sizeClass"]);
+    expect(Object.keys(scopeOf(attempt(repo, b, h))).sort()).toEqual(["bookSections", "briefScope", "changedLines", "kind", "papers", "paths", "released", "reviewerLines", "sizeClass"]);
   });
 });
 

@@ -24,7 +24,6 @@ const collect = (listing: string) => {
   return scopeOf(sys, {
     facts: factsSchema.parse(plain([], { over: { netDiff: [{ path: RECORD_PATH, mode: "100644" }] } })),
     record: recordSchema.parse(rec([], { unit: undefined })),
-    briefText: "## 4. Scope\n",
     read: pathReader(),
     table: pathTableOf(architecture),
   });

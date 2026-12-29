@@ -4,7 +4,7 @@ import { brief, input, scope } from "./support.ts";
 
 /** What git says of the paths of a PR: `A` unless a row names another status. */
 type Row = string | readonly [string, "A" | "M" | "D" | "T"];
-const changes = (rows: readonly Row[]) => ({ text: "", changes: rows.map((r) => (typeof r === "string" ? { path: r, status: "A" as const } : { path: r[0], status: r[1] })) });
+const changes = (rows: readonly Row[]) => ({ changes: rows.map((r) => (typeof r === "string" ? { path: r, status: "A" as const } : { path: r[0], status: r[1] })) });
 
 const UNIT = "LAB-1";
 const BRIEF = `plan/briefs/${UNIT}.yaml`;

@@ -20,14 +20,14 @@ const at = (files: Files, before: Files = {}) => {
 
 it("gives the digests of the brief and the plan as they are at the head, and none for what is not there or is empty", () => {
   const { git, shas } = at({ [BRIEF_FILE]: unitBrief(), [PLAN_FILE]: "" });
-  expect(digestsOf(git, shas.head, "ST-99")).toEqual({ brief: { sha256: sha(unitBrief()), parent: "1" }, plan: null, briefText: unitBrief() });
-  expect(digestsOf(git, shas.head, "ST-98")).toEqual({ brief: null, plan: null, briefText: undefined });
-  expect(digestsOf(git, shas.head, undefined)).toEqual({ brief: null, plan: null, briefText: undefined });
+  expect(digestsOf(git, shas.head, "ST-99")).toEqual({ brief: { sha256: sha(unitBrief()), parent: "1" }, plan: null });
+  expect(digestsOf(git, shas.head, "ST-98")).toEqual({ brief: null, plan: null });
+  expect(digestsOf(git, shas.head, undefined)).toEqual({ brief: null, plan: null });
 });
 
-it("gives an empty text for a paper that is too large", () => {
+it("gives no digest of a paper that is too large", () => {
   const { git, shas } = at({ [BRIEF_FILE]: "a".repeat(64 * 1024 + 1) });
-  expect(digestsOf(git, shas.head, "ST-99")).toEqual({ brief: null, plan: null, briefText: "" });
+  expect(digestsOf(git, shas.head, "ST-99")).toEqual({ brief: null, plan: null });
 });
 
 it("gives the text of each paper that changes and of those of the unit, the sections of a changed book, and the entries that name nothing", () => {

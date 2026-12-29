@@ -5,6 +5,7 @@ import type { Facts } from "../facts.ts";
 import type { ScopeInput } from "../input.ts";
 import { stop } from "../load-facts.ts";
 import type { RecordFile } from "../record.ts";
+import { briefPath } from "../unit-form/papers.ts";
 import { fullRounds } from "../review-record.ts";
 import { bookSections } from "./book.ts";
 import { carryOf } from "./carry.ts";
@@ -47,6 +48,8 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
   const size = sizeOf(git, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
   const carry = record.kind === "carry" ? carryOf(git, facts, paths, sources.carryList) : undefined;
   const changes = changesOf(git, facts, paths);
+  const papers = papersOf(git, facts, record.unit, changes);
+  const brief = record.unit === undefined ? undefined : briefPath(record.unit);
   const open = fullRounds(chainOf(facts), record.rounds).length;
   return {
     kind: record.kind,
@@ -54,8 +57,8 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
     ...(record.place === undefined ? {} : { place: record.place }),
     ...(record.unit === undefined ? {} : { unit: record.unit }),
     paths,
-    briefScope: { changes },
-    papers: papersOf(git, facts, record.unit, changes),
+    ...(papers.files.some(({ path }) => path === brief) ? { briefScope: { changes } } : {}),
+    papers,
     ...(carry === undefined ? {} : { carry }),
     bookSections: sections,
     ...size,

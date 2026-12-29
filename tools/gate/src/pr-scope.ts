@@ -109,7 +109,7 @@ const judgePath = (path: string, run: Run): Judged => {
  * The hash list is admitted, whatever the kind, when the PR changes (status `M`, both) a design file that the scope of its kind allows (a path of
  * `arch/v3/` other than the list that is judged without a finding): no design file changed, a changed one the scope refuses, and a delete, an add,
  * a type change or an unknown status of the list itself, whatever the kind allows, are `design-hash-change` (ST-132). A PR that carries no file
- * changes at all keeps the answer of its kind: the list is not admitted by a rule it cannot check.
+ * changes at all (no brief) keeps the answer of its kind: the list is not admitted by a rule it cannot check.
  */
 const hashAdmitted = (input: ScopeInput, judged: readonly Judged[]): Judged[] => {
   const fixed = input.paths.some((p, i) => p !== HASHES && p.startsWith(DESIGN) && statusOf(input, p) === "M" && judged[i]?.found.length === 0);

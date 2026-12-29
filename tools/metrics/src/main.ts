@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { z } from "zod";
 import { CAUSES, recordSchema } from "../../gate/src/record.ts";
 import type { Handlers } from "../../shared/src/commands.ts";
 import { matchCommand, splitArguments, usageLines } from "../../shared/src/commands.ts";
@@ -34,10 +35,19 @@ const causes = (counts: Counts): string =>
 
 type StoredRecord = ReturnType<typeof recordSchema.parse>;
 
-/** The record of a unit, or undefined when its file cannot be read or does not pass the schema. The field `from`, which rounds could have until ST-245, is not read. */
+/** The rounds that could have the field `from` until ST-245: the clear ones of a brief. */
+const following = z.looseObject({ scope: z.literal("brief"), verdict: z.literal("clear"), from: z.string().regex(/^[0-9a-f]{64}$/) });
+
+/** Reads such a round without its `from`; a `from` anywhere else stays, and the schema refuses it. */
+const withoutFrom = (_key: string, value: unknown): unknown => {
+  const round = following.safeParse(value);
+  return round.success ? Object.fromEntries(Object.entries(round.data).filter(([key]) => key !== "from")) : value;
+};
+
+/** The record of a unit, or undefined when its file cannot be read or does not pass the schema. */
 const readRecord = (root: string, id: string): StoredRecord | undefined => {
   try {
-    return recordSchema.parse(JSON.parse(readFileSync(path.join(root, "records", `${id}.json`), "utf8"), (key, value: unknown) => (key === "from" ? undefined : value)));
+    return recordSchema.parse(JSON.parse(readFileSync(path.join(root, "records", `${id}.json`), "utf8"), withoutFrom));
   } catch {
     return undefined;
   }

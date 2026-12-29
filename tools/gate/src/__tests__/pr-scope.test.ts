@@ -34,7 +34,6 @@ const preSplitUnreleased = (module: string, release: string) => {
 const src = (dir: string, rest: string): string => `${dir}/src/${rest}`;
 /** What git says of the paths of a PR (the brief's file changes): the status of each path, "M" by default. */
 const changes = (...rows: readonly (string | readonly [string, "A" | "M" | "D" | "T"])[]) => ({
-  text: "",
   changes: rows.map((r) => (typeof r === "string" ? { path: r, status: "M" as const } : { path: r[0], status: r[1] })),
 });
 

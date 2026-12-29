@@ -1,0 +1,10 @@
+plan: 1
+brief: ST-241
+design_changes: []
+content_at: []
+done_when:
+  - check: v3:test
+  - check: v3:typecheck
+  - check: v3:lint
+  - check: v3:arch
+questions: []

@@ -95,8 +95,6 @@ interface PrFacts {
   readonly facts: Record<string, unknown>;
   /** The head's version of the record when it is well-formed. */
   readonly record: RecordFile | undefined;
-  /** Absent for a missing brief, empty for an entry that cannot be read as text. */
-  readonly briefText: string | undefined;
   /** The reader of paths of this run, which holds the total of the path lists so far. */
   readonly read: (field: Buffer) => string;
 }
@@ -118,12 +116,12 @@ export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, 
   const only = records.length === 1 && records[0]?.status === "added" ? records[0].path : undefined;
   const texts = only === undefined ? past.commits.map(() => null) : recordTexts(git, past.commits, only);
   const record = recordOf(texts.at(-1) ?? null);
-  const { briefText, ...digests } = digestsOf(git, request.head, record?.unit);
+  const digests = digestsOf(git, request.head, record?.unit);
   // The objects of the commits come after every other call, one commit at a time (brief ST-33, 4.3).
   const objects = past.commits.map((commit) => objectFactsOf(sys, commit.sha, commit.parents, git));
   const commits = past.commits.map((commit, i) => ({ ...commit, paths: paths[i], record: texts[i], ...objects[i] }));
   const facts = { ...request, mergeBase: past.mergeBase, ...(only === undefined ? {} : { recordPath: only }), records, commits, netDiff, ...digests, pointed: pointedAt(git, [past.mergeBase, ...past.commits.map(({ sha }) => sha)], record) };
-  return { facts, record, briefText, read };
+  return { facts, record, read };
 };
 
 /** The PR facts from git for a proven history: the chain facts and the two keys that say whose PR it is. */

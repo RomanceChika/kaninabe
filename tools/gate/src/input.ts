@@ -27,10 +27,7 @@ export const scopeInputSchema = z.strictObject({
   place: z.string().min(1).optional(),
   unit: z.string().min(1).optional(),
   paths: z.array(z.string().min(1)),
-  briefScope: z.strictObject({
-    text: z.string(),
-    changes: z.array(z.strictObject({ path: z.string().min(1), status: z.enum(["A", "M", "D", "T"]) })),
-  }).optional(),
+  briefScope: z.strictObject({ changes: z.array(z.strictObject({ path: z.string().min(1), status: z.enum(["A", "M", "D", "T"]) })) }).optional(),
   /** The files that units write about themselves: every path of the diff with its status, the text of the brief and the plan of the unit and of the changed list of the parents, the numbers of the sections of the book of the head when the diff changes it, the sections of the book that the diff changes, the entries of the brief and the plan of the unit that name nothing (`missing`), and those that name a place that cannot be there (`misplaced`). */
   papers: z.strictObject({
     changes: z.array(z.strictObject({ path: z.string().min(1), status: z.enum(["A", "M", "D", "T"]) })),

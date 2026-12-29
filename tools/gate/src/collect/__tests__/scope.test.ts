@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { BRIEF_FILE } from "../../__tests__/judge-repo.ts";
 import { baseFiles, fake, STANDARD_BINDINGS } from "../../__tests__/support.ts";
 import { REASONS } from "../reasons.ts";
 import { scopeInputSchema } from "../../input.ts";
@@ -86,8 +87,8 @@ describe("the two outputs (brief S0-2b3b, 4.1)", () => {
 describe("kind, place and unit (brief S0-2b3b, 4.2)", () => {
   it("copies them from the header of the record", () => {
     const repo = make();
-    const [b, h] = recordPr(repo, { "src/f.ts": "x\n" }, {}, { kind: "module", place: "expr", unit: "ST-99" });
-    expect(scopeOf(attempt(repo, b, h))).toMatchObject({ kind: "module", place: "expr", unit: "ST-99" });
+    const [b, h] = recordPr(repo, { "src/f.ts": "x\n" }, {}, { kind: "module", cast: "astraimpl", place: "expr", unit: "ST-99" });
+    expect(scopeOf(attempt(repo, b, h))).toMatchObject({ kind: "module", cast: "astraimpl", place: "expr", unit: "ST-99" });
   });
 
   it("gives a scope without place and unit when the header has none", () => {
@@ -95,6 +96,15 @@ describe("kind, place and unit (brief S0-2b3b, 4.2)", () => {
     const [b, h] = recordPr(repo, {});
     expect(Object.keys(scopeOf(attempt(repo, b, h))).sort()).toEqual(["bookSections", "changedLines", "kind", "papers", "paths", "released", "reviewerLines", "sizeClass"]);
   });
+});
+
+it("gives the status of each path when the unit has a brief, though one that cannot be read, and no status when it has none", () => {
+  const repo = make();
+  const [b, h] = recordPr(repo, { "gone.txt": null, "kept.txt": "2\n", [BRIEF_FILE]: "a".repeat(64 * 1024 + 1) }, { "gone.txt": "1\n", "kept.txt": "1\n" }, { unit: "ST-99" });
+  expect(scopeOf(attempt(repo, b, h)).briefScope).toEqual({ changes: [{ path: "gone.txt", status: "D" }, { path: "kept.txt", status: "M" }, { path: BRIEF_FILE, status: "A" }, { path: RECORD, status: "A" }] });
+  const none = make();
+  const [from, to] = recordPr(none, { "a.txt": "1\n" }, {}, { unit: "ST-99" });
+  expect(scopeOf(attempt(none, from, to))).not.toHaveProperty("briefScope");
 });
 
 describe("the paths (brief S0-2b3b, 4.2)", () => {

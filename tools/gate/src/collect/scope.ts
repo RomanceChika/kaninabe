@@ -5,6 +5,7 @@ import type { Facts } from "../facts.ts";
 import type { ScopeInput } from "../input.ts";
 import { stop } from "../load-facts.ts";
 import type { RecordFile } from "../record.ts";
+import { briefPath } from "../unit-form/papers.ts";
 import { fullRounds } from "../review-record.ts";
 import { bookSections } from "./book.ts";
 import { carryOf } from "./carry.ts";
@@ -20,7 +21,6 @@ import type { Sys } from "./sys.ts";
 interface ScopeSources {
   readonly facts: Facts;
   readonly record: RecordFile;
-  readonly briefText: string | undefined;
   readonly read: (field: Buffer) => string;
   readonly table: PathTable;
   /** The list of carry moves of the base; a carry PR needs it. */
@@ -42,12 +42,14 @@ const changesOf = (git: GitRead, facts: Facts, paths: readonly string[]): NonNul
 
 /** The scope input of a PR (brief S0-2b3b, 4.2): the header of the record, and what git and the base's tables say. Nothing here is a verdict. */
 export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): ScopeInput => {
-  const { facts, record, briefText, table } = sources;
+  const { facts, record, table } = sources;
   const paths = facts.netDiff.map(({ path }) => path);
   const sections = paths.includes(BOOK) ? bookSections(git, facts) : [];
   const size = sizeOf(git, { mergeBase: facts.mergeBase, head: facts.head, paths, recordPath: facts.recordPath, kind: record.kind, table });
   const carry = record.kind === "carry" ? carryOf(git, facts, paths, sources.carryList) : undefined;
   const changes = changesOf(git, facts, paths);
+  const papers = papersOf(git, facts, record.unit, changes);
+  const brief = record.unit === undefined ? undefined : briefPath(record.unit);
   const open = fullRounds(chainOf(facts), record.rounds).length;
   return {
     kind: record.kind,
@@ -55,8 +57,8 @@ export const scopeOf = (sys: Sys, sources: ScopeSources, git = gitReader(sys)): 
     ...(record.place === undefined ? {} : { place: record.place }),
     ...(record.unit === undefined ? {} : { unit: record.unit }),
     paths,
-    ...(briefText === undefined ? {} : { briefScope: { text: briefText, changes } }),
-    papers: papersOf(git, facts, record.unit, changes),
+    ...(papers.files.some(({ path }) => path === brief) ? { briefScope: { changes } } : {}),
+    papers,
     ...(carry === undefined ? {} : { carry }),
     bookSections: sections,
     ...size,

@@ -171,9 +171,23 @@ describe('word_list_read: how the counting program is run', () => {
       const found = { status: 1, out: 'word list: pull request title or body\nscan-pr-text: FAILED\n' };
       const stopped = { status: 2, out: `scan-pr-text: the word list ${NO_WORD}\nscan-pr-text: ERROR\n` };
       for (const input of ['', `${WORD}\n`, `@docs/ ${WORD}\n`]) {
-        assert.deepEqual(scan(`${WORD}\n`, input), found);
         assert.deepEqual(scan('  \n', input), stopped);
         assert.deepEqual(scan('  \n@docs/\n', input), stopped);
+        assert.deepEqual(scan(`${WORD}\n`, input), found);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('reads both files it wrote when their relative paths would be assignments to awk: a word in either of them is a word', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
+    try {
+      mkdirSync(path.join(dir, 'a=b'));
+      const statusOf = (list, input) => {
+        writeFileSync(path.join(dir, 'list'), list);
+        const program = '. "$1/neutral-git.sh"; grep_failed() { exit 2; }; word_list_read "$2/list" a=b/patterns a=b/scoped';
+        return spawnSync('/bin/sh', ['-c', program, 'sh', realScripts, dir], { cwd: dir, input, env: { PATH: SYSTEM } }).status;
+      };
+      for (const input of ['', `${WORD}\n`, `@docs/ ${WORD}\n`]) {
+        assert.deepEqual([' \n', ' \n@docs/\n', `${WORD}\n`, `@docs/ ${WORD}\n`].map((list) => statusOf(list, input)), [1, 1, 0, 0]);
       }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });

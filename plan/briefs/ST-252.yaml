@@ -1,0 +1,14 @@
+brief: 1
+id: ST-252
+parent: 519
+kind: stopper
+goal:
+  - 特権の workflow の表に、gate を走り直す workflow の行が在る
+scope:
+  touches:
+    - scripts/privileged-workflows.tsv
+    - tests/pr-gate/
+  not_ours: []
+stops:
+  - 検査を緩めないと進めない
+  - 走り直す workflow の review の前に merge することになる

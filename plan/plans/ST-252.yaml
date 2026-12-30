@@ -1,0 +1,7 @@
+plan: 1
+brief: ST-252
+design_changes: []
+content_at: []
+done_when:
+  - check: test:bin
+questions: []

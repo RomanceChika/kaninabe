@@ -4,6 +4,7 @@ import { guarded } from "../commands.ts";
 import { globMatches, isTestPath } from "../glob.ts";
 import { stop } from "../load-facts.ts";
 import type { Io } from "../main.ts";
+import { mergeBase } from "./base.ts";
 import type { Hook } from "./hook.ts";
 import { recordShape } from "./record-shape.ts";
 import { ROWS } from "./rows.ts";
@@ -12,7 +13,6 @@ import { notAsStaged, stagedPaths, unstagedLines } from "./staged.ts";
 
 const LOGS = ".build/logs/pre-commit";
 const MOST_PATHS = 1000;
-const BASE_REF = "refs/remotes/origin/dev";
 const BASIS_LIST = "basis-paths.tsv";
 const TEST_FIRST = "skipped (test code is staged and no implementation: judged at the implementation commit and before the push)";
 const TABLE_FIRST = "skipped (a definition table of the tools is staged and no implementation: judged at the commit of the code and before the push)";
@@ -45,8 +45,7 @@ const ended = (started: ReturnType<Hook["start"]>): boolean => started.kind === 
  * read, gives none: the exception is then not opened.
  */
 const addedRecords = (hook: Hook): string[] => {
-  const merged = hook.git(["merge-base", "--all", "HEAD", BASE_REF]);
-  const base = merged.kind === "done" && merged.status === 0 ? /^([0-9a-f]{40})\n$/.exec(merged.stdout.toString("utf8"))?.[1] : undefined;
+  const base = mergeBase(hook);
   if (base === undefined) return [];
   const added = hook.git(["diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=A", base, "--", "records/"]);
   const text = added.kind === "done" && added.status === 0 ? added.stdout.toString("utf8") : "";

@@ -72,7 +72,7 @@ const FIXED_DIFF = [
 const range = (base: string, head: string) => ["--end-of-options", head, `^${base}`, "--"];
 const success = (_bytes: Buffer, status: number) => status === 0;
 
-export const gitReader = (source: Sys | Local): GitRead => {
+export const gitReader = (source: Pick<Sys, "git"> | Local): GitRead => {
   const sys = "sys" in source ? source.sys : source;
   const plain = (args: string[], input?: Buffer): GitOutcome =>
     "gitPlain" in source ? source.gitPlain(args, input) : { kind: "not-started" };

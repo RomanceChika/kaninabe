@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { castSchema, KINDS } from "./input.ts";
+import { zeroWords } from "./ready.table.ts";
 import { isKeyPath } from "./unit-form/schema.ts";
 
 /** The causes of a finding, in the order in which a finding is given its one cause. */
@@ -81,6 +82,16 @@ const fits = (round: Shaped): boolean => {
 const roundSchema = roundShape.refine(fits);
 export type Round = z.infer<typeof roundSchema>;
 
+const count = z.number().int().nonnegative();
+/** What the maker of a PR checked on one commit (ST-260). `evidence` is the sha256 of the file that shows it; `none` says why nothing was found, and only then. */
+const readySchema = z.union([
+  z
+    .strictObject({ item: z.enum(["same-words", "inputs", "mutants"]), commit: sha, found: count, judged: count, left: count, evidence: sha256, minutes: count, none: z.enum(zeroWords).optional() })
+    .refine((entry) => (entry.found === 0) === (entry.none !== undefined), { path: ["none"], message: "the reason is there when nothing was found, and only then" }),
+  z.strictObject({ item: z.literal("read"), commit: sha, findings: count, kept: count, minutes: count }),
+]);
+export type Ready = z.infer<typeof readySchema>;
+
 /** The record of one PR: what it declares about itself and every round of review (brief S0-2b1, 4.1). */
 export const recordSchema = z.strictObject({
   record: z.literal(1),
@@ -91,6 +102,8 @@ export const recordSchema = z.strictObject({
   cast: castSchema.optional(),
   place: z.string().min(1).optional(),
   rounds: z.array(roundSchema),
+  /** What the maker checked before asking for the rounds; `ready.ts` says when a round needs it. */
+  ready: z.array(readySchema).optional(),
 }).refine((record) => record.place === undefined || record.kind === "module" || record.kind === "contract" || record.kind === "sample", { path: ["place"], message: "only a module, a contract or a sample has a place" });
 export type RecordFile = z.infer<typeof recordSchema>;
 

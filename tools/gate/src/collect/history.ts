@@ -24,7 +24,7 @@ const mergeBaseOf = (git: GitRead, base: string, head: string): string => {
 };
 
 /** The commits of the first-parent path from the merge base to the head, oldest first, proven complete and a chain (brief S0-2b3a, 4.3 points 1 to 5). */
-export const history = (sys: Sys, base: string, head: string, git = gitReader(sys)): { readonly mergeBase: string; readonly commits: Commit[] } => {
+export const history = (sys: Pick<Sys, "git">, base: string, head: string, git = gitReader(sys)): { readonly mergeBase: string; readonly commits: Commit[] } => {
   if (required(git.repoShallow(), REASONS.shallow)) return stop(REASONS.shallow);
   if (![base, head].every((sha) => required(git.commitKind(sha)))) return stop(REASONS.notCommit);
   const mergeBase = mergeBaseOf(git, base, head);

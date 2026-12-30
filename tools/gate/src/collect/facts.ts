@@ -108,7 +108,7 @@ const recordTexts = (git: GitRead, commits: readonly Commit[], target: string): 
 };
 
 /** The chain facts from git for a proven history (brief S0-2b3a, 4.3 points 6 to 10, without the identity of the PR: ST-26, 4.6). */
-export const chainFactsOf = (sys: Sys, request: { base: string; head: string }, past: { mergeBase: string; commits: Commit[] }, git = gitReader(sys)): PrFacts => {
+export const chainFactsOf = (sys: Pick<Sys, "git">, request: { base: string; head: string }, past: { mergeBase: string; commits: Commit[] }, git = gitReader(sys)): PrFacts => {
   const read = pathReader();
   const paths = past.commits.map((commit) => changedPaths(git, read, String(commit.parents[0]), commit.sha));
   const netDiff = diffOf(git, read, past.mergeBase, request.head);

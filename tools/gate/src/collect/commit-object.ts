@@ -63,7 +63,7 @@ const peopleOf = (header: readonly string[], parents: readonly string[]): { auth
 };
 
 /** An oversized object is other and its bytes are never requested. */
-export const objectFactsOf = (sys: Sys, sha: string, parents: readonly string[], git = gitReader(sys)): ObjectFacts => {
+export const objectFactsOf = (sys: Pick<Sys, "git">, sha: string, parents: readonly string[], git = gitReader(sys)): ObjectFacts => {
   if (required(git.commitObjectSize(sha)) > MOST_OBJECT) return OTHER;
   const text = textOf(required(git.commitObjectBytes(sha)));
   const split = text === undefined ? -1 : text.indexOf("\n\n");

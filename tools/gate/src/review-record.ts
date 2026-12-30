@@ -14,12 +14,13 @@ import { stop } from "./load-facts.ts";
 import { answerParts } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 import { answersInOrder, isPaperRound } from "./round-order.ts";
+import { readyFindings } from "./ready.ts";
 import { rulingFindings } from "./round-ruling.ts";
 
 /** The record and bindings rules, before the separate checks of the base config list. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
   "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-  "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "round-ruling", "answer", "binding-cast", "commit-identity",
+  "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "round-ruling", "ready", "answer", "binding-cast", "commit-identity",
 ] as const;
 type RuleId = (typeof reviewRuleIds)[number];
 
@@ -80,12 +81,13 @@ const removed = (chain: Chain): Finding[] => {
 };
 
 const rewritten = (chain: Chain): Finding[] => {
-  let before: readonly Round[] = [];
+  let before: Pick<RecordFile, "rounds" | "ready"> = { rounds: [] };
   return chain.entries.flatMap(({ sha, version }) => {
     if (version === null || version === "malformed") return [];
-    const kept = before.every((round, n) => isDeepStrictEqual(round, version.rounds[n]));
-    before = version.rounds;
-    return kept ? [] : [red("record-rewritten", sha8(sha), "the rounds before are not kept as they were")];
+    const rounds = before.rounds.every((round, n) => isDeepStrictEqual(round, version.rounds[n]));
+    const ready = (before.ready ?? []).every((entry, n) => isDeepStrictEqual(entry, version.ready?.[n]));
+    before = version;
+    return [...(rounds ? [] : ["rounds"]), ...(ready ? [] : ["entries of `ready`"])].map((what) => red("record-rewritten", sha8(sha), `the ${what} before are not kept as they were`));
   });
 };
 
@@ -222,6 +224,7 @@ const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Fact
     ...emptyPoints(chain, rounds),
     ...strangePaths(chain, rounds),
     ...rulingFindings(rounds),
+    ...readyFindings(chain, record),
     ...(whole === undefined ? [] : answers(whole, rounds)),
   ];
 };

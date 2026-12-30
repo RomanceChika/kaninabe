@@ -3,21 +3,25 @@ import { reasonOf } from "../commands.ts";
 import { isWrittenForm, recordSchema } from "../record.ts";
 import type { RecordFile } from "../record.ts";
 import { answersInOrder } from "../round-order.ts";
+import type { Finding } from "../finding.ts";
 import type { Hook } from "./hook.ts";
 import { paperFindings } from "../review-record.ts";
 import { rulingFindings } from "../round-ruling.ts";
 import { addedRoundFinding } from "./record-rounds.ts";
+import { addedReadyFindings } from "./record-ready.ts";
 import { gitBytes, textFields } from "./staged.ts";
 
 const RECORD_PATH = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
 
 /** What is wrong with a well-formed record at its path, or undefined. */
-const contentFinding = (hook: Hook, path: string, { id, unit, rounds }: RecordFile, name: string): string | undefined => {
+const contentFinding = (hook: Hook, path: string, record: RecordFile, name: string): string | undefined => {
+  const { id, unit, rounds } = record;
   if (id !== name || (unit !== undefined && unit !== id)) return "the id and the unit of the record are the id of its file";
   if (!answersInOrder(rounds)) return "the comments of the answers are not in the order of the rounds";
+  const said = ({ path: place, message }: Finding): string => `${place}: ${message}`;
   const [first] = [...paperFindings(rounds), ...rulingFindings(rounds)];
-  if (first !== undefined) return `${first.path}: ${first.message}`;
-  return addedRoundFinding(hook, path, rounds);
+  if (first !== undefined) return said(first);
+  return addedRoundFinding(hook, path, rounds) ?? addedReadyFindings(hook, record).map(said)[0];
 };
 
 /** The one finding of a staged record, or undefined: the checks in this order, the first that holds (ST-40, 4.3 step 4; the last two are ST-114's). */

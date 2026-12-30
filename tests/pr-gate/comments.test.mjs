@@ -81,6 +81,12 @@ describe('the comments step: what is read', () => {
       .map((place) => `api --method GET --paginate --slurp repos/${REPO}/${place}?per_page=100`));
   });
 
+  it('reads every place when gh reads its standard input: the list of the places is not there', () => {
+    const r = run({ gh: `cat > /dev/null\n${GH}` });
+    comments(r);
+    assert.equal(r.leftFiles['gh-calls'].split('\n').length - 1, 5);
+  });
+
   it('gives gh the token of the run, and no other step that runs a command has it', () => {
     const r = run({ gh: `echo "$GH_TOKEN" > "$RUNNER_TEMP/token"; ${GH}` });
     assert.equal(r.leftFiles.token, `${TOKEN}\n`);
@@ -153,6 +159,14 @@ describe('the comments step: what cannot be read in whole is "could not run", an
   it('gh is not there', () => stopped(run({ gh: 'exit 127' }), 'cannot get the comments'));
   it('gh ends well and writes nothing', () => stopped(run({ answers: { 'pulls/42/reviews': '' } }), 'an answer about the comments is empty'));
 
+  it('an answer that holds only white space, and one that holds two values', () => {
+    for (const pages of ['\n', ' \n', '[[]]\n[[]]\n']) stopped(run({ answers: { 'pulls/42/reviews': pages } }), 'the comments have another form', JSON.stringify(pages));
+  });
+
+  it('a review without a time', () => {
+    stopped(run({ answers: { 'pulls/42/reviews': [[{ id: 9, html_url: 'x', body: '', user: { id: 6 } }]] } }), 'the comments have another form');
+  });
+
   describe('an answer of another form', () => {
     const forms = {
       'not JSON': 'qjmarker',
@@ -187,7 +201,8 @@ describe('the comments step: what cannot be read in whole is "could not run", an
   });
 
   it('plan/pbis.yaml is not there, has no issue, or has an issue in another form', () => {
-    const texts = [null, '', 'pbis: []\n', 'pbis:\n  - issue: 07\n', 'pbis:\n  - issue: 7 # x\n', 'pbis:\n  - issue: 7\r\n', 'pbis:\n  - issue: 7/../../x\n', 'pbis:\n  - issue: 7\n    title: a\n  - issue: x\n', 'pbis:\n  - issue: 7\n  - title: a\n    issue: 8\n'];
+    const texts = [null, '', 'pbis: []\n', 'pbis:\n  - issue: 07\n', 'pbis:\n  - issue: 7 # x\n', 'pbis:\n  - issue: 7\r\n', 'pbis:\n  - issue: 7/../../x\n', 'pbis:\n  - issue: 7\n    title: a\n  - issue: x\n', 'pbis:\n  - issue: 7\n  - title: a\n    issue: 8\n',
+      'pbis:\n  - issue: 7\n  - "issue": 8\n', 'pbis:\n  - issue: 7\n  - {issue: 8, title: b}\n', 'pbis:\n  - issue: 7\n    title: a\n    "issue": 8\n', 'pbis:\n  - issue: 7\n\n'];
     for (const pbis of texts) {
       const r = run({ pbis });
       assert.equal(r.status, 2, JSON.stringify(pbis));
@@ -222,13 +237,14 @@ describe('the judging step: the gate finds the file through GATE_COMMENTS', () =
   const fakeGate = ({ runnerTemp }) => {
     const dir = path.join(runnerTemp, 'gate-node/bin');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, 'node'), '#!/bin/sh\necho called > "$RUNNER_TEMP/gate-called"\ncat "$GATE_COMMENTS" > "$RUNNER_TEMP/gate-got"\necho "${GH_TOKEN-none}" > "$RUNNER_TEMP/gate-token"\necho "gate judge: green"\n');
+    writeFileSync(path.join(dir, 'node'), '#!/bin/sh\necho called > "$RUNNER_TEMP/gate-called"\ncat "$GATE_COMMENTS" > "$RUNNER_TEMP/gate-got"\necho "${GH_TOKEN-none}" > "$RUNNER_TEMP/gate-token"\necho "${GATE_COMMENTS-none}" > "$RUNNER_TEMP/gate-path"\necho "gate judge: green"\n');
     chmodSync(path.join(dir, 'node'), 0o755);
   };
 
   it('gets the file that the comments step made, and not the token; nothing of the comments is printed', () => {
     const r = run({ list: steps.filter((s) => isComments(s) || isJudge(s)), pre: fakeGate, answers: { 'issues/42/comments': [[comment(1, { body: 'qjmarker' })]] } });
     assert.equal(r.status, 0, r.out);
+    assert.match(r.leftFiles['gate-path'], /^\/.*\/gate-comments\.json\n$/);
     assert.deepEqual(JSON.parse(r.leftFiles['gate-got']), { comments: [given(1, { body: 'qjmarker' })] });
     assert.equal(r.leftFiles['gate-token'], 'none\n');
     assert.equal(r.out, 'gate> gate judge: green\n');

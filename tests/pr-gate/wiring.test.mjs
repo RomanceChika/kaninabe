@@ -174,14 +174,14 @@ const COMMENTS_STEP_LINES = [
   'raw="$RUNNER_TEMP/gate-comments-raw"; places="$RUNNER_TEMP/gate-comments-places"; log="$RUNNER_TEMP/gate-comments-log"',
   'mkdir "$raw" || stop "cannot make the directory of the comments"',
   'printf \'%s\\n\' "issues/$n/comments" "pulls/$n/comments" "pulls/$n/reviews" > "$places" || stop "cannot write the places of the comments"',
-  'awk \'/^  - issue: [1-9][0-9]*$/ { print "issues/" $3 "/comments"; n++; next } /^[ -]*issue/ { bad = 1 } END { exit (bad || !n) }\' plan/pbis.yaml >> "$places" || stop "cannot read the parent issues"',
+  'awk \'/^  - issue: [1-9][0-9]*$/ { print "issues/" $3 "/comments"; n++; next } !/^(pbis:|    title: .*)$/ { bad = 1 } END { exit (bad || !n) }\' plan/pbis.yaml >> "$places" || stop "cannot read the parent issues"',
   'k=0',
   'while IFS= read -r place; do',
   'k=$((k + 1))',
   'gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/$place?per_page=100" < /dev/null > "$raw/$k.json" 2>> "$log" || stop "cannot get the comments"',
   '[ -s "$raw/$k.json" ] || stop "an answer about the comments is empty"',
   'done < "$places"',
-  'jq -s \'def is(t): select(type == t) // error("form"); {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (.updated_at // .submitted_at | is("string")), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}\' "$raw"/*.json > "$RUNNER_TEMP/gate-comments.json" 2>> "$log" || stop "the comments have another form"',
+  'jq -s --argjson k "$k" \'def is(t): select(type == t) // error("form"); if length != $k then error("form") else . end | {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (.updated_at // .submitted_at | is("string")), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}\' "$raw"/*.json > "$RUNNER_TEMP/gate-comments.json" 2>> "$log" || stop "the comments have another form"',
 ];
 /** The one line that calls gh: it reads (GET) a place of this repository, every page, and its output goes to files. */
 const GH_LINE = COMMENTS_STEP_LINES.find((l) => l.startsWith('gh '));

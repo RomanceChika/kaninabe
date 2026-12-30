@@ -83,6 +83,21 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "9ff77ad4dbf7e4c719642f0c3b772569df75603d"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "9580ff589e3c9869fd2bd137661d626566aec07d"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "9580ff589e3c9869fd2bd137661d626566aec07d"
     }
   ]
 }

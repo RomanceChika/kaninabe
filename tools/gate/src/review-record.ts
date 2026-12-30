@@ -14,11 +14,12 @@ import { stop } from "./load-facts.ts";
 import { answerParts } from "./record.ts";
 import type { RecordFile, Round } from "./record.ts";
 import { answersInOrder, isPaperRound } from "./round-order.ts";
+import { rulingFindings } from "./round-ruling.ts";
 
 /** The record and bindings rules, before the separate checks of the base config list. Each has a red and a silent case in the tests. */
 export const reviewRuleIds = [
   "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-  "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "answer", "binding-cast", "commit-identity",
+  "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "round-ruling", "answer", "binding-cast", "commit-identity",
 ] as const;
 type RuleId = (typeof reviewRuleIds)[number];
 
@@ -198,11 +199,14 @@ export const waitsForLines = (facts: ChainFacts): boolean => {
 };
 
 const answers = (facts: Facts, rounds: readonly Round[]): Finding[] => {
-  const given = rounds.filter((r) => r.answer !== "").map((r) => ({ r, parts: answerParts(r.answer) }));
+  const given = rounds
+    .flatMap((r) => [{ link: r.answer, onIssue: isPaperRound(r) }, { link: r.ruling, onIssue: true }])
+    .filter(({ link }) => link !== "")
+    .map(({ link, onIssue }) => ({ onIssue, parts: answerParts(link) }));
   const place = given.some(({ parts }) => `${parts.owner}/${parts.name}`.toLowerCase() !== facts.repository.toLowerCase());
-  const number = given.some(({ r, parts }) => parts.number !== String(facts.pr) && !(isPaperRound(r) && parts.number === (facts.brief?.parent ?? parts.number)));
+  const number = given.some(({ onIssue, parts }) => parts.number !== String(facts.pr) && !(onIssue && parts.number === (facts.brief?.parent ?? parts.number)));
   const order = !answersInOrder(rounds);
-  return place || number || order ? [red("answer", PR, "an answer is not on this pull request (one on the brief or the plan may be on the issue of `parent`), or the comments are not in order")] : [];
+  return place || number || order ? [red("answer", PR, "an answer or a ruling is not on this pull request (a ruling, and an answer on the brief or the plan, may be on the issue of `parent`), or the comments are not in order")] : [];
 };
 
 /** The rules of one well-formed record, in order; the rule `answer` is added by the caller that has the identity of the PR. */
@@ -217,6 +221,7 @@ const roundRules = (chain: Chain, record: RecordFile, label: string, whole: Fact
     ...paperFindings(rounds),
     ...emptyPoints(chain, rounds),
     ...strangePaths(chain, rounds),
+    ...rulingFindings(rounds),
     ...(whole === undefined ? [] : answers(whole, rounds)),
   ];
 };

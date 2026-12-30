@@ -5,7 +5,7 @@
 # the commit title and message explicitly (the repository's default squash message is not relied on).
 # The trailer GitHub appends for co-authors is not in this text: scan-public.sh checks authors and committers instead.
 # Output names only the rule that failed, never a matched line (the logs of a public repository are public).
-# Usage: scan-pr-text.sh <file>   (word list: $SCAN_WORDS_FILE, as in scan-public.sh)
+# Usage: scan-pr-text.sh <file>   (word list: $SCAN_WORDS_FILE; it must hold a word outside its @ lines)
 set -eu
 . "$(dirname "$0")/scan-rules.sh"
 scan_name=scan-pr-text
@@ -19,6 +19,13 @@ if [ -n "${SCAN_WORDS_FILE:-}" ]; then
   [ -s "$SCAN_WORDS_FILE" ] || { echo "scan-pr-text: the word list is missing or empty"; echo "scan-pr-text: ERROR"; exit 2; }
   pat=$(mktemp); scoped=$(mktemp)
   word_list_read "$SCAN_WORDS_FILE" "$pat" "$scoped" || { echo "scan-pr-text: the word list $wl_err"; echo "scan-pr-text: ERROR"; exit 2; }
+  # The @ lines are for files and never apply to this text: with no word outside them, nothing of the list would be searched for.
+  wl_rc=0; word_list_effective "$pat" || wl_rc=$?
+  case $wl_rc in
+    0) ;;
+    1) echo "scan-pr-text: the word list has no word for this text (only @ lines hold one)"; echo "scan-pr-text: ERROR"; exit 2 ;;
+    *) echo "scan-pr-text: the word list could not be read"; echo "scan-pr-text: ERROR"; exit 2 ;;
+  esac
   scan_check_patterns "$pat"
   if [ -s "$pat" ] && scan_grep -qiE -f "$pat" "$f"; then echo "word list: pull request title or body"; fail=1; fi
 fi

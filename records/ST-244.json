@@ -1,0 +1,28 @@
+{
+  "record": 1,
+  "id": "ST-244",
+  "unit": "ST-244",
+  "kind": "stopper",
+  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "at": [
+        "scope.touches"
+      ],
+      "brief": "2105f8680013ac54f6d4b5a57103e3f91e37d4ae170db0ea2c9521ceded451cf"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "2105f8680013ac54f6d4b5a57103e3f91e37d4ae170db0ea2c9521ceded451cf",
+      "plan": "e0c7c39666a12eb8f83c26287d800243e7eace89840a6634c0089c43e6fc88b6"
+    }
+  ]
+}

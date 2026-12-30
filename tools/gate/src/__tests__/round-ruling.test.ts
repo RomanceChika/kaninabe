@@ -39,6 +39,7 @@ describe("the fourth round after three with something left to fix (ST-253)", () 
     ["a ruling that is the answer of an earlier round", with3(redA, clearAfter(answerLink(3, "issues", REPO, 1))), [`${RULED} rounds[8]`]],
     ["a ruling that is the answer of a later round", with3(redA, clearAfter(91)), [`${RULED} rounds[8]`]],
     ["a ruling that is the answer of a round between the last with findings and it", with3([...redA, fullB(H(1), 60)], clearAfter(60)), [`${RULED} rounds[9]`]],
+    ["a ruling that is the answer of a round of the other role with findings", with3([...redA, fullB(H(1), 60, FINDING)], clearAfter(60)), [`${RULED} rounds[9]`]],
     ["a ruling that is the answer of the round itself", with3([...times(3, (i) => fullB(H(1), 20 + i, FINDING)), by(fullB(H(1), 40), 40)], [fullA(H(2)), by(fullB(H(2), 90), 50), intentB(H(2), 91)]), [`${RULED} rounds[8]`]],
     ["a ruling that no round needs yet is allowed", with3([], clearAfter(50)), []],
   ] as const)("%s", (_name, given, expected) => {
@@ -127,6 +128,29 @@ describe("the fourth round after three with something left to fix (ST-253)", () 
     ["nor does a ruling of the other role after it", [...redA, by(fullA(H(1)), 50), by(fullB(H(1), 60), 55)], clearAfter(50), []],
   ] as const)("compares with every link up to the last round with findings, and with none after it: %s", (_name, rounds, last, expected) => {
     expect(judge(with3(rounds, last)).filter((line) => line.startsWith(RULED))).toEqual(expected.map((at) => `${RULED} ${at}`));
+  });
+
+  const EACH = [
+    ["brief of reviewer-a", (id: number) => ({ ...briefA(), answer: answerLink(id, "issues", REPO, 1) })],
+    ["brief of reviewer-b", (id: number) => ({ ...briefB(), answer: answerLink(id, "issues", REPO, 1) })],
+    ["plan of reviewer-a", (id: number) => ({ ...planA(), answer: answerLink(id, "issues", REPO, 1) })],
+    ["plan of reviewer-b", (id: number) => ({ ...planB(), answer: answerLink(id, "issues", REPO, 1) })],
+    ["full of reviewer-b", (id: number) => fullB(H(1), id)],
+    ["intent of reviewer-b", (id: number) => intentB(H(1), id)],
+  ] as const;
+  it.each(EACH)("no answer is a ruling, and a ruling is newer than each link before it: %s", (_name, round) => {
+    const found = (rounds: readonly Raw[], ruling: number): string[] => judge(with3(rounds, clearAfter(ruling))).filter((line) => line.startsWith(RULED));
+    // the answer of that round, after the last round with findings
+    expect(found([...redA, round(60)], 60)).toEqual([`${RULED} rounds[9]`]);
+    expect(found([...redA, round(60)], 61)).toEqual([]);
+    // an answer, and a ruling, that the round links before it
+    expect(found([round(60), ...redA], 59)).toEqual([`${RULED} rounds[9]`]);
+    expect(found([by(round(30), 60), ...redA], 59)).toEqual([`${RULED} rounds[9]`]);
+    expect(found([by(round(30), 60), ...redA], 61)).toEqual([]);
+  });
+  it.each([["basis", () => basisA(H(1))], ["diff", () => diffA(H(1), H(1))], ["full", () => fullA(H(1))]] as const)("a ruling is newer than the ruling that a %s round of reviewer-a links before it", (_name, round) => {
+    const found = (ruling: number): string[] => judge(with3([by(round(), 60), ...redA], clearAfter(ruling))).filter((line) => line.startsWith(RULED));
+    expect([found(59), found(60), found(61)]).toEqual([[`${RULED} rounds[9]`], [`${RULED} rounds[9]`], []]);
   });
 
   it("says what is wrong, and names no value of the record", () => {

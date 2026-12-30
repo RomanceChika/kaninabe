@@ -4,5 +4,34 @@
   "unit": "ST-254",
   "kind": "frozen-security-fix",
   "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
-  "rounds": []
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "at": [
+        "scope.touches[3]"
+      ],
+      "brief": "93368812836791d4c6599a13868fd99ca2af4b9db66a32570787f08d674fa2f4"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "93368812836791d4c6599a13868fd99ca2af4b9db66a32570787f08d674fa2f4",
+      "plan": "8b2f9798d3d1cdd96facc6cf22456684b253e8edcf0064905e608c57de406d9b"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 4
+      },
+      "commit": "21d2af87cad5b02a28fb718101ee78f5ef0784ec"
+    }
+  ]
 }

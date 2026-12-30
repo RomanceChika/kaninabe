@@ -1,0 +1,8 @@
+{
+  "record": 1,
+  "id": "ST-253",
+  "unit": "ST-253",
+  "kind": "stopper",
+  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+  "rounds": []
+}

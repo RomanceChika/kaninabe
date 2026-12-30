@@ -8,7 +8,7 @@ name: pr-gate
 #     tables are the base's own files. It needs the head's commits, which the fetch step before it has fetched.
 # `pull_request_target` runs this workflow and its scripts from the base branch, so a pull request cannot switch the
 # gate off by editing it. The pull request's code is never checked out or run here: the event's title, body and head sha, and
-# the comments of the pull request, are read, as data. A change to this file or to the scripts takes effect once it is on the base branch.
+# the comments of the pull request and of the parent issues, are read, as data. A change to this file or to the scripts takes effect once it is on the base branch.
 # The fetch step brings the head's commits, as data and nothing else: the checkout has the whole history of the base (its
 # fetch depth is zero, meaning all), and the step fetches the head commit by its sha with one `git fetch` whose output goes
 # to a file that is never printed. Nothing of the head is checked out, merged, applied or run. The scripts and the tables are
@@ -176,10 +176,16 @@ jobs:
           PATH="$node:$PATH" "$node/npm" ci --ignore-scripts --prefix tools > "$log" 2>&1 || stop "cannot install the dependencies of the gate"
       # The comments of the pull request (its conversation, its lines, its reviews) and of the issues that plan/pbis.yaml of the base names (the
       # parent of a unit is one of them), read through the API as data and given to the gate as one file: {"comments": [...]}, each with id,
-      # html_url, created_at, updated_at, body, app (the slug of the app that posted it; null when the answer names no app, and the API names none for
-      # a comment on a line or a review, whoever posted it) and author (the numeric id of the account; null when it is gone). A review has one time, submitted_at, which stands for both. Anyone may comment on a public repository: nothing here acts on a
-      # comment, and neither the file nor the output of gh is printed. Of the steps that run a command only this one has the token, and the token can only read. Whatever cannot
-      # be read, in whole and in this form, is "could not run": there is no file with a part of the comments.
+      # html_url, created_at, updated_at, body, app and author. `app` is the slug of the app that posted it; it is null when the answer names no
+      # app, and the API names none for a comment on a line or a review, whoever posted it. `author` is the numeric id of the account, null when it
+      # is gone. A review has one time, submitted_at, which is its created_at; its updated_at is null, because a review can be edited later and
+      # the REST API does not say when. `body` is the text as gh gives it: gh writes the control characters that have no short escape in JSON, and
+      # the written escape of one, as `^` and another character. Anyone may comment on a public repository: nothing here acts on a comment, and
+      # neither the file nor the output of gh is printed. Of the steps that run a command only this one has the token, and the token can only read.
+      # Whatever cannot be read, in whole and in this form, is "could not run", and then there is no file. The pages of an answer are numbered,
+      # so a comment that is deleted between two pages moves a later one out of both. Everything is therefore read twice, and a comment of the
+      # first reading that the second does not have stops the step: the lists are oldest first and a new comment comes at the end, so when none is
+      # gone, nothing was moved, and the first reading is whole.
       - name: The comments of the pull request and of the parent issues, as data
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,13 +199,18 @@ jobs:
           mkdir "$raw" || stop "cannot make the directory of the comments"
           printf '%s\n' "issues/$n/comments" "pulls/$n/comments" "pulls/$n/reviews" > "$places" || stop "cannot write the places of the comments"
           awk '/^  - issue: [1-9][0-9]*$/ { print "issues/" $3 "/comments"; n++; next } !/^(pbis:|    title: .*)$/ { bad = 1 } END { exit (bad || !n) }' plan/pbis.yaml >> "$places" || stop "cannot read the parent issues"
-          k=0
-          while IFS= read -r place; do
-            k=$((k + 1))
-            gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/$place?per_page=100" < /dev/null > "$raw/$k.json" 2>> "$log" || stop "cannot get the comments"
-            [ -s "$raw/$k.json" ] || stop "an answer about the comments is empty"
-          done < "$places"
-          jq -s --argjson k "$k" 'def is(t): select(type == t) // error("form"); if length != $k then error("form") else . end | {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (.updated_at // .submitted_at | is("string")), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}' "$raw"/*.json > "$RUNNER_TEMP/gate-comments.json" 2>> "$log" || stop "the comments have another form"
+          for reading in 1 2; do
+            mkdir "$raw/$reading" || stop "cannot make the directory of the comments"
+            k=0
+            while IFS= read -r place; do
+              k=$((k + 1))
+              gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/$place?per_page=100" < /dev/null > "$raw/$reading/$k.json" 2>> "$log" || stop "cannot get the comments"
+              [ -s "$raw/$reading/$k.json" ] || stop "an answer about the comments is empty"
+            done < "$places"
+            jq -s --argjson k "$k" 'def is(t): select(type == t) // error("form"); if length != $k then error("form") else . end | {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (if has("submitted_at") then null else .updated_at | is("string") end), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}' "$raw/$reading"/*.json > "$raw/$reading.json" 2>> "$log" || stop "the comments have another form"
+          done
+          jq -e -s 'map(.comments | map(.html_url)) | .[0] - .[1] == []' "$raw/1.json" "$raw/2.json" > "$raw/same" 2>> "$log" || stop "a comment went away while the comments were read"
+          mv "$raw/1.json" "$RUNNER_TEMP/gate-comments.json" || stop "cannot give the comments to the gate"
       # The v3 gates judge the pull request: `gate judge` of the checkout's own code (the base's) on a request made of validated values. The step passes only
       # with status 0 and the last line `gate judge: green`; everything else is red (status 1 and the red line) or "could not run". What
       # reaches the log of its output is made safe here: every byte but a line feed and the printable ASCII is `?`, every `##[` gets a

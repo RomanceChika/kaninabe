@@ -1,0 +1,10 @@
+plan: 1
+brief: ST-266
+design_changes: []
+content_at:
+  - .github/workflows/gate-rerun.yml
+  - docs/known-gaps/comment-rerun-old-green.md
+  - tests/pr-gate/gate-rerun.test.mjs
+done_when:
+  - check: test:bin
+questions: []

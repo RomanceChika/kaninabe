@@ -1,0 +1,18 @@
+brief: 1
+id: ST-266
+parent: 519
+kind: stopper
+goal:
+  - 持ち主が open の PR の会話に comment を付けると、最新の gate が同じ commit で走り直る
+  - 回数が尽きた時も含めて走り直せない時は、fail で終わり、前の緑が残りうると log で知らせる
+scope:
+  touches:
+    - .github/workflows/
+    - tests/pr-gate/
+    - docs/known-gaps/
+  not_ours: []
+stops:
+  - 持ち主の設定を変えないと進めない
+  - GitHub の上で試す前に push する物を strategist に見せる
+  - gate の判定を変えないと進めない
+  - 前の緑を取り消す所を足さないと進めない

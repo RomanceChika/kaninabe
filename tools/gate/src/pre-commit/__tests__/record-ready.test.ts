@@ -96,6 +96,20 @@ describe("a staged round and what its maker checked (ST-260)", () => {
     expect(stage(clone, rounds)).toEqual(GREEN);
   });
 
+  it("says nothing where the ref of dev is older than the branch, so that a record of another pull request is among its commits", () => {
+    const repo = make();
+    const old = repo.commit(BASE_FILES, "base");
+    const merged = repo.commit({ "records/ST-50.json": recordText(BRIEF_ROUNDS, { id: "ST-50", unit: "ST-50" }) }, "another pull request");
+    repo.git("update-ref", DEV, old);
+    const c1 = repo.commit({ ...TESTS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
+    repo.commit({ [RECORD_FILE]: recordText(BRIEF_ROUNDS, { ready: ready(c1) }) }, "record");
+    expect(stage(repo.dir, [...BRIEF_ROUNDS, basisA(c1)], ready(c1))).toEqual(GREEN);
+    repo.git("reset", "-q", "--hard", c1);
+    expect(stage(repo.dir, [...BRIEF_ROUNDS, basisA(c1)])).toEqual(GREEN);
+    repo.git("update-ref", DEV, merged);
+    expect(stage(repo.dir, [...BRIEF_ROUNDS, basisA(c1)])).toEqual(red("rounds[4]", "inputs"));
+  });
+
   it.each(["--is-shallow-repository", "--first-parent", "--raw"])("stops the command when git cannot be read: %s", (word) => {
     const { repo, c1 } = opened();
     stage(repo.dir, [...BRIEF_ROUNDS, basisA(c1)]);
@@ -104,6 +118,7 @@ describe("a staged round and what its maker checked (ST-260)", () => {
     expect(preCommit({ ...real, git: (args) => (args.includes(word) ? done("", 1) : real.git(args)) }, io.io)).toBe(2);
     expect(io.out).toEqual(["gate: could not run (git could not be read)"]);
   });
+
   it("judges every round of a staged record of another file than the one at HEAD", () => {
     const { repo, c1 } = opened();
     const rounds = [...BRIEF_ROUNDS, basisA(c1)];
@@ -112,6 +127,7 @@ describe("a staged round and what its maker checked (ST-260)", () => {
     repo.git("add", "-A");
     expect(verdict(repo.dir)).toEqual(red("rounds[4]", "inputs", "records/ST-98.json"));
   });
+
   it("asks git nothing more when no round reads a commit, or when the unit is not asked", () => {
     const run = (record: Raw, file: string): { readonly out: string[]; readonly calls: readonly string[] } => {
       const io = fakeIo();

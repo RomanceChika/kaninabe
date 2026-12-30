@@ -10,7 +10,6 @@ scope:
     - scripts/neutral-git.sh
     - scripts/push-gate.sh
     - scripts/scan-public.sh
-    - .githooks/commit-msg
     - tests/push-gate/
   not_ours: []
 stops:

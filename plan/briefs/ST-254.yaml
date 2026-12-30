@@ -1,0 +1,18 @@
+brief: 1
+id: ST-254
+parent: 519
+kind: frozen-security-fix
+goal:
+  - 語の一覧を読む共通の所は、効く語が無い一覧を受け取ると止まる
+  - 効く語が在る一覧での判定は変わらない
+scope:
+  touches:
+    - scripts/neutral-git.sh
+    - scripts/push-gate.sh
+    - scripts/scan-public.sh
+    - .githooks/commit-msg
+    - tests/push-gate/
+  not_ours: []
+stops:
+  - 一覧の file の形を変えないと進めない
+  - workflow を変えないと進めない

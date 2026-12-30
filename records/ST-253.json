@@ -84,6 +84,22 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "afef0df8f0be3ef335cacc32e757f906492ea215"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "4b8155004c16b4c76bf81c2896617ce3d7e1c8a0"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "4b8155004c16b4c76bf81c2896617ce3d7e1c8a0",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/review.md"
+      ]
     }
   ]
 }

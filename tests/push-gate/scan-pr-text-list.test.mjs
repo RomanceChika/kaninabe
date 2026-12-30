@@ -28,15 +28,15 @@ beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'scan-pr-text-list-'));
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Runs the scan on `text` with the list `list` (a string, written byte for byte), or without a list when it is undefined. */
-const scan = (list, text, { searchPath = SYSTEM } = {}) => {
+const scan = (list, text, { searchPath = SYSTEM, locale = 'C.UTF-8' } = {}) => {
   const [listFile, textFile] = [path.join(dir, 'list'), path.join(dir, 'text')];
   writeFileSync(textFile, text);
   if (list !== undefined) writeFileSync(listFile, list);
-  const r = spawnSync('/bin/sh', [script, textFile], { encoding: 'utf8', env: { PATH: searchPath, TMPDIR: dir, LC_ALL: 'C.UTF-8', ...(list === undefined ? {} : { SCAN_WORDS_FILE: listFile }) } });
+  const r = spawnSync('/bin/sh', [script, textFile], { encoding: 'utf8', env: { PATH: searchPath, TMPDIR: dir, LC_ALL: locale, ...(list === undefined ? {} : { SCAN_WORDS_FILE: listFile }) } });
   return { status: r.status, out: r.stdout + r.stderr };
 };
-/** A text that a general rule finds as well: a scan that read it before it stopped would say so. (Built here, so that this file does not hold a path.) */
-const TEXT = `a title\n\na text with ${WORD} and ${['', 'home', 'someone', ''].join('/')}\n`;
+/** A text that the general rules find as well: a scan that read it before it stopped would say so. (Built here, so that this file does not hold a path, an address or a trailer.) */
+const TEXT = [`a title with ${WORD}`, '', ['', 'home', 'someone', ''].join('/'), ['someone', 'mail.invalid'].join('@'), ['co', 'authored', 'by: someone'].join('-'), ''].join('\n');
 /** The scan stopped before the text was read, and no part of a line of the list was printed. */
 const isStopped = (r, name) => {
   assert.equal(r.status, 2, `${name}: ${r.out}`);
@@ -81,6 +81,11 @@ describe('a list that holds no word for the text stops the scan', () => {
     it(name, () => isStopped(scan(list, TEXT), name));
   }
 
+  it('in the C locale too', () => {
+    for (const list of ['  \n', '\u00a0\n', `\u3000# ${WORD}\n`]) isStopped(scan(list, TEXT, { locale: 'C' }), list);
+    assert.deepEqual(scan(`\u3000\n${WORD}\n`, `a ${WORD}\n`, { locale: 'C' }), found);
+  });
+
   it('each end of each range of blank and invisible characters', () => {
     for (const code of new Set(BLANK.flat())) isStopped(scan(`${String.fromCodePoint(code)}\n`, TEXT), named(code));
   });
@@ -114,6 +119,19 @@ describe('a list that holds a word is used as it is written', () => {
     });
   }
 
+  it('a word is found in any case, and a line is an extended expression', () => {
+    assert.deepEqual(scan(`${WORD}\n`, `a ${WORD.toUpperCase()}\n`), found);
+    assert.deepEqual(scan('zz(list|x)word\n', 'a zzlistword\n'), found);
+    assert.deepEqual(scan('zz(list|x)word\n', 'a zz(list|x)word\n'), clean);
+  });
+
+  it('any word of the list, in any line of the text, and the general rules beside it', () => {
+    for (const word of ['firstword', 'lastword']) for (const text of [`${word}\n\na text\n`, `a title\n\na text\n${word}`]) assert.deepEqual(scan('firstword\nmiddle\nlastword\n', text), found);
+    const general = ['attribution line', 'local path or key shape', 'email-like string'].map((rule) => `${rule}: pull request title or body\n`).join('');
+    assert.deepEqual(scan(`${WORD}\n`, TEXT), { status: 1, out: FOUND.replace('\n', `\n${general}`) });
+    assert.deepEqual(scan('otherword\n', TEXT), { status: 1, out: `${general}scan-pr-text: FAILED\n` });
+  });
+
   it('a word with a blank before, in or after it keeps the blank', () => {
     for (const [list, hit, miss] of [[` ${WORD}\n`, `a ${WORD}\n`, `a-${WORD}\n`], ['zz zz\n', 'zz zz\n', 'zzzz\n'], [`${WORD} \n`, `${WORD} a\n`, `${WORD}a\n`]]) {
       assert.deepEqual(scan(list, hit), found);
@@ -122,7 +140,7 @@ describe('a list that holds a word is used as it is written', () => {
   });
 
   it('a line without a word beside a word is still a pattern of its own', () => {
-    for (const line of ['   ', '\t', '\u00a0', '\u3000', '\u200b', '  # b', '\t@docs/ x']) {
+    for (const line of ['   ', '\t', '\u00a0', '\u3000', '\u200b', '\u2800', '  # b', '\u00a0# b', '  @docs/ x', '\t@docs/ x']) {
       assert.deepEqual({ line, ...scan(`${line}\n${WORD}\n`, `a${line}title\n`) }, { line, ...found });
       assert.deepEqual({ line, ...scan(`${line}\n${WORD}\n`, 'a title\n') }, { line, ...clean });
     }

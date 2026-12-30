@@ -12,6 +12,8 @@ import { BRIEF_ROUNDS, PAPERS } from "../local-pass/__tests__/support.ts";
 import { judged as judgeRepo, tables } from "./judge-repo.ts";
 import { FINDING, STANDARD_BINDINGS, answerLink, fake, fullA, green, plain, rd } from "./support.ts";
 
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
+
 vi.mock("../git-read/reader.ts", () => ({ gitReader: vi.fn() }));
 const LIST = "tools/gate/ai-tool-config.tsv";
 const realList = readFileSync(new URL("../../ai-tool-config.tsv", import.meta.url));

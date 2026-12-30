@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readBindings } from "../../../shared/src/bindings.ts";
 import { factsSchema } from "../facts.ts";
 import { blob, done, fakeHook, fakeIo, listing, RECORDS, STAGED } from "../pre-commit/__tests__/support.ts";
@@ -7,6 +7,8 @@ import { recordSchema } from "../record.ts";
 import { pushRules, reviewRecord, waitingRules } from "../review-record.ts";
 import { BRIEF, FINDING, GAP, H, OLD_BRIEF, PLAN, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, diffA, facts, fullA, fullB, intentB, papers, plain, planA, planB, rec } from "./support.ts";
 import type { Raw } from "./support.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 /** ST-253: after three rounds of one role in one stage with something left to fix, every later round of them links the ruling to go on. */
 const RULED = "round-ruling";

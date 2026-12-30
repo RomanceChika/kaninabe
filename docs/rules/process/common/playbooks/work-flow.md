@@ -54,18 +54,18 @@ steps:
       - "直した後も同じ key に指摘が残る(足さずに strategist に戻す)"
   - id: implement
     by: "implementer"
-    do: "test を先に積み(basis)、reviewer-a の `basis` の round を記録だけの commit で足してから、実装を積む(development-flow.md の「進める順。」と「順番(関門が見るもの)。」。実装の commit を持たない PR(文書だけの変更)は basis の round を取らず、同じ節の「実装の commit を持たない PR の重さ。」に従う)。PR 本文の下書きを、`gate done-when <SBI>` の出力と、自分で決めたことから作る。手元の gate を回す(CI は PR を作ってから回す。reviewer-a の `full` の round が clear になるまで push しない)。同じ赤が 2 回続いたら planner に戻す。実装で plan の前提が違うと分かったのが 2 回目なら、strategist に戻す。"
+    do: "test を先に積み(basis)、作る側の確かめ(development-flow.md の「作る側の確かめ(`ready`)。」)を記録に足し、reviewer-a の `basis` の round を記録だけの commit で足してから、実装を積む(development-flow.md の「進める順。」と「順番(関門が見るもの)。」。実装の commit を持たない PR(文書だけの変更)は basis の round を取らず、同じ節の「実装の commit を持たない PR の重さ。」に従う)。PR 本文の下書きを、`gate done-when <SBI>` の出力と、自分で決めたことから作る。実装の後も同じ確かめを足してから、`full` の round を頼む。手元の gate を回す(CI は PR を作ってから回す。reviewer-a の `full` の round が clear になるまで push しない)。同じ赤が 2 回続いたら planner に戻す。実装で plan の前提が違うと分かったのが 2 回目なら、strategist に戻す。"
     done_when:
       - command: "node tools/gate/src/cli.ts local-pass run <base の branch の今の commit>"
         expect: "全部の step が通る"
   - id: post-planning
     by: "reviewer-a"
-    do: "reviewer-a の `full` の round として、PR を作る前に、implementer とは別の session が読む: `gate done-when <SBI>` が緑である / 差分が brief の goal を満たす / PR 本文の下書きが差分と一致する。差し戻しは planner が受ける。"
+    do: "作る側の確かめがそろった後に、reviewer-a の `full` の round として、PR を作る前に、implementer とは別の session が読む: `gate done-when <SBI>` が緑である / 差分が brief の goal を満たす / PR 本文の下書きが差分と一致する。差し戻しは planner が受ける。"
     done_when:
       - artifact: "report:{`gate done-when <SBI>` の出力と、reviewer-a の `full` の round の答え}@reply"
   - id: pr
     by: "implementer"
-    do: "work-item-forms.md の PR 本文の形に、development-flow.md の「書かれた手順に従う」の `## Procedure` を足して、PR を作る(触った file の一覧は差分から作る。AI が書くのは意図だけ)。CI を回し、review は台帳の行「review を頼み、指摘を裁く」「framework の PR を、記録の file を読む関門で review する」に従って頼み、merge は行「PR を merge まで運ぶ」に従う。往復の数え方と止まり方は development-flow.md の「収束しないとき。」が持つ。この手順書が足す狭める条件は 1 つだけ: reviewer-a の `full` の round で残った重大と普通の件数が、前の round より減らない round が 1 回あれば、3 往復を待たずに止めて strategist に戻す。PR review の後で直したら、ポスト planning をやり直す。PR の前後は、公開 repository の安全の手順・merge の条件・reviewer の人数と独立が、push-and-merge.md と development-flow.md の規則で先に効く。この手順書は置き換えない。"
+    do: "work-item-forms.md の PR 本文の形に、development-flow.md の「書かれた手順に従う」の `## Procedure` を足して、PR を作る(触った file の一覧は差分から作る。AI が書くのは意図だけ)。CI を回し、review は台帳の行「review を頼み、指摘を裁く」「framework の PR を、記録の file を読む関門で review する」に従って頼み、merge は行「PR を merge まで運ぶ」に従う。往復の数え方と止まり方は development-flow.md の「収束しないとき。」が持つ。この手順書が足す狭める条件は 1 つだけ: reviewer-a の `full` の round で残った重大と普通の件数が、前の round より減らない round が 1 回あれば、3 往復を待たずに止めて strategist に戻す。PR review の後で直したら、作る側の確かめと、ポスト planning をやり直す。PR の前後は、公開 repository の安全の手順・merge の条件・reviewer の人数と独立が、push-and-merge.md と development-flow.md の規則で先に効く。この手順書は置き換えない。"
     done_when:
       - artifact: "pr-section:## Procedure"
       - artifact: "by-request:reviewer-a:{PR review の clear な答え}"

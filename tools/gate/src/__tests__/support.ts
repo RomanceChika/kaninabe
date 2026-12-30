@@ -140,6 +140,13 @@ export const GAP: Raw = { "brief-gap": 1 };
 /** A record file: the header of a stopper PR with a unit, unless a case changes it (an `undefined` value drops the key). */
 export const rec = (rounds: readonly Raw[], header: Raw = {}): Raw => ({ record: 1, id: "ST-99", unit: "ST-99", kind: "stopper", ...header, rounds });
 
+/** An entry of `ready` about a commit: a finished one, unless `over` changes it. */
+export const entry = (item: string, commit: string, over: Raw = {}): Raw =>
+  item === "read" ? { item, commit, findings: 0, kept: 1, minutes: 2, ...over } : { item, commit, found: 3, judged: 3, left: 0, evidence: "a".repeat(64), minutes: 2, ...over };
+export const ITEMS = ["same-words", "inputs", "mutants", "read"] as const;
+/** Everything that the maker of a PR shows about a commit. */
+export const ready = (commit: string): Raw[] => ITEMS.map((item) => entry(item, commit));
+
 /** What one commit changes and the text of the record file as of that commit (an object is written as JSON; `null` is no file). */
 export interface Step {
   readonly paths: readonly string[];

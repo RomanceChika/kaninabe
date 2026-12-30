@@ -7,6 +7,8 @@ import { repos } from "../collect/__tests__/repo.ts";
 import { pr, tables, writeRequest } from "./judge-repo.ts";
 import { GATE_USAGE } from "./usage.ts";
 
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
+
 const argv = process.argv;
 
 afterEach(() => {

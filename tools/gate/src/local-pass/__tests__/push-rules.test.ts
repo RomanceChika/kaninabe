@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { chainFactsSchema, factsSchema } from "../../facts.ts";
 import { readBindings } from "../../../../shared/src/bindings.ts";
 import type { Bindings } from "../../../../shared/src/bindings.ts";
@@ -7,6 +7,8 @@ import { reviewRecord, pushRules } from "../../review-record.ts";
 import type { Roles } from "../../review-record.ts";
 import { FINDING, H, basisA, briefA, briefB, castsText, diffA, facts, fullA, fullB, green, intentB, plain, rd, rec } from "../../__tests__/support.ts";
 import type { Raw } from "../../__tests__/support.ts";
+
+vi.mock("../../ready.table.ts", async (load) => (await import("../../__tests__/not-asked.ts")).withMadeUp(await load<object>()));
 
 const FIXTURES = new URL("../../../fixtures/", import.meta.url);
 

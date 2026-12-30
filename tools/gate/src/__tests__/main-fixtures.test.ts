@@ -1,9 +1,11 @@
 import { existsSync, readdirSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { readBindings } from "../../../shared/src/bindings.ts";
 import { main } from "../main.ts";
 import { STANDARD_BINDINGS, baseFiles, fake } from "./support.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 type Expected = { command: string; exit: number; findings: { rule: string; path: string }[] };
 const hasString = (value: object, key: string): boolean => key in value && typeof Reflect.get(value, key) === "string";

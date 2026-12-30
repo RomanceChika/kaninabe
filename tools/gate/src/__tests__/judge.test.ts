@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GATE_USAGE } from "./usage.ts";
 import { REASONS } from "../collect/reasons.ts";
 import type { Sys } from "../collect/sys.ts";
@@ -11,6 +11,8 @@ import type { Io } from "../main.ts";
 import { sysWith } from "./support.ts";
 import { main } from "../main.ts";
 import { BRIEF_FILE, PLAN_FILE, judged, pr, tables, unitBrief, unitPlan } from "./judge-repo.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 const make = repos();
 

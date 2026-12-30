@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LINE_BOTH, MARKER, RECORD, recordPr, repos, scopeOf } from "../collect/__tests__/repo.ts";
 import { BRIEF_FILE, PLAN_FILE, judged, pr, tables, unitBrief, unitPlan } from "./judge-repo.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 const make = repos();
 const ready = () => {

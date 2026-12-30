@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { BRIEF_FILE, PLAN_FILE, unitBrief, unitPlan } from "../../__tests__/judge-repo.ts";
-import { basisA, briefA, briefB, planA, planB, fullA, fullB, rec } from "../../__tests__/support.ts";
+import { basisA, briefA, briefB, planA, planB, fullA, fullB, ready, rec } from "../../__tests__/support.ts";
 import type { Io } from "../../main.ts";
 import { IDENTITY, MARKER, need, repos } from "../../collect/__tests__/repo.ts";
 import type { Repo } from "../../collect/__tests__/repo.ts";
@@ -83,6 +83,13 @@ export const greenPr = (repo: Repo): Pr => {
   const c1 = repo.commit({ "tools/gate/src/a.test.ts": "test\n", ...PAPERS, [RECORD_FILE]: recordText(BRIEF_ROUNDS) }, "basis");
   const c2 = repo.commit({ "tools/gate/src/a.ts": "export const a = 1;\n" }, "implementation");
   return { base, c1, c2 };
+};
+
+/** The two record-only commits of a PR that holds its evidence: first what the maker checked on each commit, then the rounds of the internal reviewer. */
+export const addReadyRounds = (repo: Repo, pr: Pr): string => {
+  const held = { ready: [...ready(pr.c1), ...ready(pr.c2)] };
+  repo.commit({ [RECORD_FILE]: recordText(BRIEF_ROUNDS, held) }, "record: evidence");
+  return repo.commit({ [RECORD_FILE]: recordText([...BRIEF_ROUNDS, basisA(pr.c1), fullA(pr.c2)], held) }, "record: internal full round");
 };
 
 /** The record-only commit that adds the internal reviewer's basis round and the clear full round on the reviewed point. */

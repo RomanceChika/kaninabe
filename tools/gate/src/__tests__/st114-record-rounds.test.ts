@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BASE_FILES, BRIEF_FILE, BRIEF_ROUNDS, PAPERS, LIST_PATH, LIST_TEXT, OK, RECORD_FILE, capture, localOf, reasonLine, recordText } from "../local-pass/__tests__/support.ts";
 import { check } from "../local-pass/check.ts";
 import { run } from "../local-pass/run.ts";
@@ -14,6 +14,8 @@ import { basisA, briefB, diffA, facts as factsOf, fullA, fullB, intentB, FINDING
 import type { Files } from "../collect/__tests__/repo.ts";
 import { make, plan } from "./st98-fixture.ts";
 import type { Repo } from "./st98-fixture.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 /**
  * ST-114: the three mistakes that ST-94 made in the record of a PR — a round of reviewer-b that has no `config`, a round added later whose answer comment

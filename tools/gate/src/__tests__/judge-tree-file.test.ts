@@ -1,10 +1,12 @@
 import { chmodSync, mkdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LINE_BOTH, repos } from "../collect/__tests__/repo.ts";
 import type { Repo } from "../collect/__tests__/repo.ts";
 import { KINDS } from "../input.ts";
 import { BRIEF_FILE, judged, pr, tables } from "./judge-repo.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 const make = repos();
 const DIR = "tools/gate/src/__tests__";

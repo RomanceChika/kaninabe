@@ -2,7 +2,7 @@ import { expectedKey, make, placeOf, plan, type Repo } from "../../__tests__/st9
 import type { GitRead } from "../../git-read/reader.ts";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readBindings } from "../../../../shared/src/bindings.ts";
 import { REPO, basisA, castsText, diffA, fullA, fullB, intentB, FINDING, rd } from "../../__tests__/support.ts";
 import { chainFactsOf } from "../../collect/facts.ts";
@@ -21,6 +21,8 @@ import {
 import { need, recordOf } from "../../collect/__tests__/repo.ts";
 import type { Files, Who } from "../../collect/__tests__/repo.ts";
 import type { Pr } from "./support.ts";
+
+vi.mock("../../ready.table.ts", async (load) => (await import("../../__tests__/not-asked.ts")).withMadeUp(await load<object>()));
 
 const MISSING = "local-pass-missing (push): no local pass is recorded for this tree";
 const STALE = "local-pass-stale (push): the recorded local pass does not fit this head or the list of checks";

@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { listedPaths, parseGlobs } from "../ai-tool-config.ts";
 import { LINE_NO_RECORD, repos } from "../collect/__tests__/repo.ts";
@@ -8,6 +8,8 @@ import type { Files } from "../collect/__tests__/repo.ts";
 import { SECURITY_PATHS, securityPaths } from "../security-paths.ts";
 import { unitBrief, judged, pr, tables } from "./judge-repo.ts";
 import { fake } from "./support.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 const make = repos();
 const TABLE = "tools/gate/security-paths.tsv";

@@ -1620,9 +1620,11 @@ exit ${status}
  * (the scripts, the list of basis paths, the workflows). Steps A and B are not run: their effect is made by `pre` (a link to the Node that
  * runs this test, and a link to the node_modules of this repository's root, which holds zod; made in the work copy, never in a commit: a link
  * of that name is not ignored by git). The branches are built with records written by this test.
- *   green      basis commit (brief, record with a clear round of each, a test), record-only commit (a clear basis round), implementation
- *              commit (a workflow), record-only commit (clear full rounds of both reviewers and a clear intent round)
+ *   green      basis commit (brief, record with a clear round of each, a test), record-only commits (what the maker checked, then a clear basis
+ *              round), implementation commit (a workflow), record-only commits (what the maker checked, then clear full rounds of both reviewers
+ *              and a clear intent round)
  *   open       the same without the last commit
+ *   unready    green without what the maker checked on the implementation commit
  *   norecord   no record file at all
  *   notjson    the record file is not JSON at the head
  *   early      the implementation commit comes before the record-only commit of the basis round
@@ -1660,7 +1662,12 @@ const PAPERS = { [BRIEF_PATH]: BRIEF_TEXT, [PLAN_PATH]: PLAN_TEXT };
 const BRIEF_SHA = hexOf(BRIEF_TEXT);
 const PR_NUMBER = 42;
 const answer = (n) => `https://github.com/${REPO}/pull/${PR_NUMBER}#issuecomment-${n}`;
-const recordText = (rounds) => `${JSON.stringify({ record: 1, id: UNIT, unit: UNIT, kind: 'stopper', rounds }, null, 1)}\n`;
+const recordText = (rounds, ready) => `${JSON.stringify({ record: 1, id: UNIT, unit: UNIT, kind: 'stopper', rounds, ready }, null, 1)}\n`;
+/** What the maker checked on a commit, as entries of `ready`. */
+const checkedOn = (commit) => [
+  ...['same-words', 'inputs', 'mutants'].map((item) => ({ item, commit, found: 1, judged: 1, left: 0, evidence: 'a'.repeat(64), minutes: 1 })),
+  { item: 'read', commit, findings: 0, kept: 0, minutes: 1 },
+];
 const briefRounds = () => [{ scope: 'brief', brief: BRIEF_SHA }, { scope: 'plan', brief: BRIEF_SHA, plan: hexOf(PLAN_TEXT) }]
   .flatMap((round, i) => ['reviewer-a', 'reviewer-b'].map((role) => ({ ...round, role, verdict: 'clear', ...(role === 'reviewer-b' ? { answer: answer(i + 1) } : {}) })));
 const EXTRA_WORKFLOW = 'name: extra\non: pull_request\npermissions:\n  contents: read\njobs:\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n';
@@ -1706,10 +1713,16 @@ const real = () => {
   start('green');
   const first = commit({ ...PAPERS, [RECORD_PATH]: recordText(briefRounds()), 'tests/pr-gate/x.test.mjs': '// one line\n' });
   const basisRound = { scope: 'basis', role: 'reviewer-a', verdict: 'clear', commit: first };
-  commit({ [RECORD_PATH]: recordText([...briefRounds(), basisRound]) });
+  const before = checkedOn(first);
+  commit({ [RECORD_PATH]: recordText(briefRounds(), before) });
+  commit({ [RECORD_PATH]: recordText([...briefRounds(), basisRound], before) });
   const impl = commit({ '.github/workflows/extra.yml': EXTRA_WORKFLOW });
   heads.open = impl;
-  heads.green = commit({ [RECORD_PATH]: recordText([...briefRounds(), basisRound, ...full(impl)]) });
+  heads.unready = commit({ [RECORD_PATH]: recordText([...briefRounds(), basisRound, ...full(impl)], before) });
+  g(seed, 'checkout', '-q', '-B', 'green', heads.open);
+  const all = [...before, ...checkedOn(impl)];
+  commit({ [RECORD_PATH]: recordText([...briefRounds(), basisRound], all) });
+  heads.green = commit({ [RECORD_PATH]: recordText([...briefRounds(), basisRound, ...full(impl)], all) });
   // frozen and merged are made of green
   g(seed, 'checkout', '-q', '-b', 'frozen', heads.green);
   heads.frozen = commit({ 'legacy/x.txt': 'x\n' });
@@ -1773,6 +1786,13 @@ describe('pr-gate.yml: step C with the real gate, on a fixture base', () => {
     assert.equal(r.status, 1, r.out);
     assert.ok(said(r).includes('gate judge: red'), r.out);
     rules(r, ['full-round', 'intent-round', 'reviewers']);
+  });
+  it('the same without what the maker checked on the implementation commit: red, with the id ready and no other finding', () => {
+    const r = judge(real().heads.unready);
+    assert.equal(r.status, 1, r.out);
+    rules(r, ['ready']);
+    assert.deepEqual(said(r).filter((l) => /^gate [a-z-]+: (?!green$)/.test(l)), ['gate collect: wrote facts.json and scope.json', 'gate review-record: 16 finding(s)', 'gate judge: red'], r.out);
+    assert.equal(said(r).filter((l) => l.startsWith('ready ')).length, 16, r.out);
   });
   it('no record file: red, with the ids record-count and record-malformed', () => {
     const r = judge(real().heads.norecord);

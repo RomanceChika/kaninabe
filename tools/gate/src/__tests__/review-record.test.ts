@@ -1,5 +1,5 @@
 import { KINDS } from "../input.ts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GATE_USAGE } from "./usage.ts";
 import { readRoot } from "../../../shared/src/__tests__/read-root.ts";
 import { isBlock, readBindings } from "../../../shared/src/bindings.ts";
@@ -9,10 +9,12 @@ import { main } from "../main.ts";
 import { reviewRecord, reviewRuleIds } from "../review-record.ts";
 import {
   BRIEF, PLAN, FINDING, GAP, H, IDENTITY, MARKER, MERGE_BASE, OLD_BRIEF, RECORD_PATH, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, papers, planA, planB, castsText, clearSteps, serviceBlock,
-  diffA, facts, fake, fullA, fullB, green, identityBlock, intentB, plain, rd, rec,
+  diffA, facts, fake, fullA, fullB, green, identityBlock, intentB, plain, rd, rec, ready,
 } from "./support.ts";
 import type { CastSpec, Raw } from "./support.ts";
 import { listOf, rawOf } from "./present.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 const ROLES = {
   planner: { service: "service-one", model: "model-four" },
@@ -64,6 +66,13 @@ const fA = fullA(H(2));
 const fB = fullB(H(2), 10);
 const iB = intentB(H(2), 11);
 const g = green;
+/** A commit of documents of a unit that the rule `ready` asks, then what its maker checked, then the rounds that close it. */
+const documents = (given: readonly Raw[]): Raw => {
+  const recordPath = "records/ST-97.json";
+  const held = (rounds: readonly Raw[]): Raw => rec(rounds, { id: "ST-97", unit: "ST-97", ready: given });
+  const last = [...papers(), fullA(H(1)), fullB(H(1), 10), intentB(H(1), 11)];
+  return facts([{ paths: ["docs/a.md", recordPath], record: rec(papers(), { id: "ST-97", unit: "ST-97" }) }, { paths: [recordPath], record: held(papers()) }, { paths: [recordPath], record: held(last) }], { recordPath, records: [{ path: recordPath, status: "added" }] });
+};
 const fullBwith = (answer: string): Raw => rd("full", "reviewer-b", { commit: H(2), answer });
 const intentBwith = (answer: string): Raw => rd("intent", "reviewer-b", { commit: H(2), answer });
 const src = (n: number): string[] => [`tools/gate/src/c${n}.ts`];
@@ -268,7 +277,10 @@ const cases: readonly Case[] = [
   // 12 round-ruling (every case of it is in round-ruling.test.ts)
   { name: "a fourth round after three with findings, without a ruling", given: plain([...papers(), basis, ...[1, 2, 3].map(() => fullA(H(1), FINDING)), fA, fB, iB]), expected: ["round-ruling rounds[8]"] },
   { name: "a third round after two with findings", given: plain([...papers(), basis, ...[1, 2].map(() => fullA(H(1), FINDING)), fA, fB, iB]), expected: [], silent: ["round-ruling"] },
-  // 13 answer
+  // 13 ready (every case of it is in ready.test.ts)
+  { name: "a commit of documents without what its maker checked", given: documents([]), expected: ["rounds[4]", "rounds[5]", "rounds[6]", "(head)"].flatMap((at) => [`ready ${at}`, `ready ${at}`]) },
+  { name: "a commit of documents with it", given: documents(ready(H(1))), expected: [], silent: ["ready"] },
+  // 14 answer
   { name: "a full round answer in another repository", given: plain([...papers(), basis, fA, fullBwith(answerLink(10, "pull", "other/name")), iB]), expected: ["answer (pr)"] },
   { name: "a full round answer on another number", given: plain([...papers(), basis, fA, fullBwith(answerLink(10, "pull", REPO, 1)), iB]), expected: ["answer (pr)"] },
   { name: "an intent round answer on another number", given: plain([...papers(), basis, fA, fB, intentBwith(answerLink(11, "pull", REPO, 81))]), expected: ["answer (pr)"] },
@@ -404,10 +416,10 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
     expect([...red, ...silent].filter((id) => !reviewRuleIds.some((rule) => rule === id))).toEqual([]);
   });
 
-  it("has the 17 rules in order, with commit-identity last", () => {
+  it("has the 18 rules in order, with commit-identity last", () => {
     expect(reviewRuleIds).toEqual([
       "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-      "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "round-ruling", "answer", "binding-cast", "commit-identity",
+      "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "round-ruling", "ready", "answer", "binding-cast", "commit-identity",
     ]);
   });
 });

@@ -1,8 +1,10 @@
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { REASONS } from "../collect/reasons.ts";
 import { LINE_BOTH, LINE_NO_RECORD, MARKER, RECORD, repos } from "../collect/__tests__/repo.ts";
 import { judged, pr, tables, unitBrief } from "./judge-repo.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 // `gate judge` on a pull request that is a draft (ST-116): a finding that comes only from a round of reviewer-b that is not there yet is a wait; every other finding is red.
 const make = repos();

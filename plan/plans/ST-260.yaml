@@ -1,0 +1,35 @@
+plan: 1
+brief: ST-260
+design_changes:
+  - at: docs/rules/process/common/development-flow.md
+    decides: 作る側の確かめの項目と、残りが無いと言える条件
+  - at: docs/rules/process/common/development-flow.md
+    decides: 根拠を書く記録の欄と、round より前に足す順
+  - at: docs/rules/process/common/development-flow.md
+    decides: 変えた path から要る項目を決める表の読み方
+  - at: docs/rules/process/common/development-flow.md
+    decides: 根拠を求める unit と、求めない unit の境目
+  - at: docs/rules/process/common/development-flow.md
+    decides: 根拠の無い round を足した時の戻し方と、積み直しの時の根拠
+  - at: docs/rules/process/common/playbooks/work-flow.md
+    decides: 実装の段で、根拠をそろえてから round を頼む順
+  - at: docs/rules/process/common/standards/push-and-merge.md
+    decides: commit の前と push の前の検査が、根拠も見ること
+content_at:
+  - tools/gate/src/ready.ts
+  - tools/gate/src/ready.table.ts
+  - tools/gate/src/__tests__/
+  - tools/gate/src/__tests__/not-asked.ts
+  - tools/gate/src/pre-commit/__tests__/
+  - tools/gate/src/pre-commit/base.ts
+  - tools/gate/src/pre-commit/record-ready.ts
+  - docs/known-gaps/ready-numbers-not-recounted.md
+done_when:
+  - check: vitest
+    target: tools/gate/src/__tests__/ready.test.ts
+  - check: v3:test
+  - check: v3:typecheck
+  - check: v3:lint
+  - check: v3:arch
+  - check: test:bin
+questions: []

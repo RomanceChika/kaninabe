@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { repos } from "../collect/__tests__/repo.ts";
 import { judged, tables } from "./judge-repo.ts";
 import { LOCAL, ONE, PG, carryPr, carryTables } from "./carry-repo.ts";
 import type { Put } from "./carry-repo.ts";
+
+vi.mock("../ready.table.ts", async (load) => (await import("./not-asked.ts")).withMadeUp(await load<object>()));
 
 // `gate carry` on real git, through `gate judge` (collect, then every gate in one process): the verdict of a carry PR (brief GT-1, item 8.1).
 const make = repos();

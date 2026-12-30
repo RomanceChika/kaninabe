@@ -191,8 +191,9 @@ describe('word_list_read: how the counting program is run', () => {
       }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
-  // The path of the list itself: `a=b/list` and `a=b` would be assignments to awk, and `-` is the standard input to awk and grep.
-  for (const name of ['a=b/list', 'a=b', '-']) {
+  // The path of the list itself: `a=b/list` and `a=b` would be assignments to awk, `-` is the standard input to awk and grep,
+  // and grep takes a path that begins with `-` for its options.
+  for (const name of ['a=b/list', 'a=b', '-', '-v', '-d/list']) {
     it(`reads the list at the relative path ${name}, not the standard input`, () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
       try {
@@ -205,6 +206,8 @@ describe('word_list_read: how the counting program is run', () => {
         };
         for (const input of ['other\n', '@docs/ other\n', '']) {
           assert.deepEqual(read('  \n@docs/\n', input), { status: 1, out: `${NO_WORD}\n` });
+          assert.deepEqual(read(`\ufeff${WORD}\n`, input), { status: 1, out: 'begins a line with a byte order mark\n' });
+          assert.deepEqual(read(Buffer.from([0xe9, 0x7a, 0x0a]), input), { status: 1, out: 'is not valid UTF-8\n' });
           assert.deepEqual(read(`# c\n@docs/ x\n${WORD}\n`, input), { status: 0, out: `${WORD}\n@docs/ x\n` });
         }
       } finally { rmSync(dir, { recursive: true, force: true }); }

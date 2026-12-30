@@ -7,8 +7,8 @@ name: pr-gate
 #     names (scripts/required-contexts.tsv) and the closed list of privileged workflows (scripts/privileged-workflows.tsv); both
 #     tables are the base's own files. It needs the head's commits, which the fetch step before it has fetched.
 # `pull_request_target` runs this workflow and its scripts from the base branch, so a pull request cannot switch the
-# gate off by editing it. The pull request's code is never checked out or run here: only the event's title, body and
-# head sha are read, as data. A change to this file or to the scripts takes effect once it is on the base branch.
+# gate off by editing it. The pull request's code is never checked out or run here: the event's title, body and head sha, and
+# the comments of the pull request, are read, as data. A change to this file or to the scripts takes effect once it is on the base branch.
 # The fetch step brings the head's commits, as data and nothing else: the checkout has the whole history of the base (its
 # fetch depth is zero, meaning all), and the step fetches the head commit by its sha with one `git fetch` whose output goes
 # to a file that is never printed. Nothing of the head is checked out, merged, applied or run. The scripts and the tables are
@@ -25,8 +25,9 @@ name: pr-gate
 # is not a pass; see AGENTS.md). The hash is compared, not times: a re-run of an old run reuses that run's event, so it
 # can succeed on a body that is no longer the current one.
 # The v3 gates run between the fetch step and the workflow guard step:
-#   - one exact Node version (an archive whose sha256 is written in the step), named by its full path in the two steps after it
+#   - one exact Node version (an archive whose sha256 is written in the step), named by its full path in the steps that run it
 #   - the gate's dependencies (`npm ci --ignore-scripts --prefix tools`, from the base's manifest and lockfile)
+#   - the comments of the pull request and of the parent issues, in one file that the gate finds through GATE_COMMENTS
 #   - `gate judge` on a request made of validated values; the step passes only with status 0 and the last line `gate judge: green`
 # Nothing of the pull request is checked out or run by them either: the code, the tables and the lockfile are the base's own files, and
 # the head's commits are in the workspace's git only because the fetch step fetched them as data.
@@ -51,6 +52,8 @@ on:
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 
 concurrency:
   group: pr-gate-${{ github.event.pull_request.number }}
@@ -150,7 +153,7 @@ jobs:
           git fetch --no-tags --no-recurse-submodules origin "$HEAD_SHA" > "$fetchlog" 2>&1 || stop "cannot fetch the head commit"
       # Node for the v3 gates: one exact version, downloaded as an archive whose sha256 is written below and compared as bytes, through
       # files, before anything is unpacked. The output of curl and tar goes to files that are never printed. Node is not put on the path
-      # for later steps (the runner files stay unnamed in every run block): the next two steps name it by its full path.
+      # for later steps (the runner files stay unnamed in every run block): the steps that run it name it by its full path.
       - name: Node for the v3 gates (one exact version, its sha256 written here)
         run: |
           stop() { echo "pr-gate: could not run ($1)"; exit 2; }
@@ -171,6 +174,32 @@ jobs:
           umask 077
           node="$RUNNER_TEMP/gate-node/bin"; log="$RUNNER_TEMP/gate-install-log"
           PATH="$node:$PATH" "$node/npm" ci --ignore-scripts --prefix tools > "$log" 2>&1 || stop "cannot install the dependencies of the gate"
+      # The comments of the pull request (its conversation, its lines, its reviews) and of the issues that plan/pbis.yaml of the base names (the
+      # parent of a unit is one of them), read through the API as data and given to the gate as one file: {"comments": [...]}, each with id,
+      # html_url, created_at, updated_at, body, app (the slug of the app that posted it; null when the answer names no app, and the API names none for
+      # a comment on a line or a review, whoever posted it) and author (the numeric id of the account; null when it is gone). A review has one time, submitted_at, which stands for both. Anyone may comment on a public repository: nothing here acts on a
+      # comment, and neither the file nor the output of gh is printed. Of the steps that run a command only this one has the token, and the token can only read. Whatever cannot
+      # be read, in whole and in this form, is "could not run": there is no file with a part of the comments.
+      - name: The comments of the pull request and of the parent issues, as data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          stop() { echo "pr-gate: could not run ($1)"; exit 2; }
+          umask 077
+          n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"
+          case $n in ''|0*|*[!0-9]*) stop "the pull request number is not a number" ;; esac
+          case $GITHUB_REPOSITORY in ''|*[!A-Za-z0-9._/-]*) stop "the repository name has another form" ;; esac
+          raw="$RUNNER_TEMP/gate-comments-raw"; places="$RUNNER_TEMP/gate-comments-places"; log="$RUNNER_TEMP/gate-comments-log"
+          mkdir "$raw" || stop "cannot make the directory of the comments"
+          printf '%s\n' "issues/$n/comments" "pulls/$n/comments" "pulls/$n/reviews" > "$places" || stop "cannot write the places of the comments"
+          awk '/^  - issue: [1-9][0-9]*$/ { print "issues/" $3 "/comments"; n++; next } !/^(pbis:|    title: .*)$/ { bad = 1 } END { exit (bad || !n) }' plan/pbis.yaml >> "$places" || stop "cannot read the parent issues"
+          k=0
+          while IFS= read -r place; do
+            k=$((k + 1))
+            gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/$place?per_page=100" < /dev/null > "$raw/$k.json" 2>> "$log" || stop "cannot get the comments"
+            [ -s "$raw/$k.json" ] || stop "an answer about the comments is empty"
+          done < "$places"
+          jq -s --argjson k "$k" 'def is(t): select(type == t) // error("form"); if length != $k then error("form") else . end | {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (.updated_at // .submitted_at | is("string")), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}' "$raw"/*.json > "$RUNNER_TEMP/gate-comments.json" 2>> "$log" || stop "the comments have another form"
       # The v3 gates judge the pull request: `gate judge` of the checkout's own code (the base's) on a request made of validated values. The step passes only
       # with status 0 and the last line `gate judge: green`; everything else is red (status 1 and the red line) or "could not run". What
       # reaches the log of its output is made safe here: every byte but a line feed and the printable ASCII is `?`, every `##[` gets a
@@ -188,10 +217,11 @@ jobs:
           n=$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"
           case $n in ''|0*|*[!0-9]*) stop "the pull request number is not a number" ;; esac
           case $GITHUB_REPOSITORY in ''|*[!A-Za-z0-9._/-]*) stop "the repository name has another form" ;; esac
-          node="$RUNNER_TEMP/gate-node/bin/node"; request="$RUNNER_TEMP/gate-request.json"; out="$RUNNER_TEMP/gate-out"; text="$RUNNER_TEMP/gate-judge-out"
+          node="$RUNNER_TEMP/gate-node/bin/node"; request="$RUNNER_TEMP/gate-request.json"; out="$RUNNER_TEMP/gate-out"; text="$RUNNER_TEMP/gate-judge-out"; comments="$RUNNER_TEMP/gate-comments.json"
+          [ -s "$comments" ] || stop "the comments are missing"
           jq -n --arg base "$BASE_SHA" --arg head "$HEAD_SHA" --arg repository "$GITHUB_REPOSITORY" --argjson pr "$n" --arg out "$out" '{base: $base, head: $head, repository: $repository, pr: $pr, out: $out}' > "$request" || stop "cannot write the request"
           rc=0
-          "$node" tools/gate/src/cli.ts judge "$request" > "$text" 2> "$text.err" || rc=$?
+          GATE_COMMENTS="$comments" "$node" tools/gate/src/cli.ts judge "$request" > "$text" 2> "$text.err" || rc=$?
           LC_ALL=C tr -c '\n -~' '?' < "$text" > "$text.ascii" || stop "cannot make the output of the gate printable"
           sed -e 's/##\[/## [/g' -e 's/^/gate> /' -e '$a\' "$text.ascii" || stop "cannot print the output of the gate"
           [ ! -s "$text.err" ] || echo "pr-gate: the gate wrote to its error stream (kept in a file of the runner, not printed)"

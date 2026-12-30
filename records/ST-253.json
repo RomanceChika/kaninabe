@@ -44,6 +44,21 @@
       "brief": "4ba15be9a1f48d601b7aed3c336241e379b60bd03f1efec66acff3088c5afa60",
       "plan": "a664273813218c50b8f7a5edaf85b858a72e0d7a61b88375a8dbcc2262f64860",
       "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8209355780"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "4ba15be9a1f48d601b7aed3c336241e379b60bd03f1efec66acff3088c5afa60",
+      "plan": "e3cbd5a96276ba675a7bf2aca0fdf3eee36c184e06a917588d067935479d95c5"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "4ba15be9a1f48d601b7aed3c336241e379b60bd03f1efec66acff3088c5afa60",
+      "plan": "e3cbd5a96276ba675a7bf2aca0fdf3eee36c184e06a917588d067935479d95c5",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8209951293"
     }
   ]
 }

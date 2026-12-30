@@ -26,7 +26,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { COULD_NOT, FRAMEWORK_READER, PASSED, REAL, codeLines, continuationProblems, gitIn, hexOf, inspect, logicalLines, parseYaml, repoRoot, runJob as runJobWith, runnerFileProblems, withIdentity } from './harness.mjs';
+import { COULD_NOT, FRAMEWORK_READER, PASSED, REAL, codeLines, continuationProblems, gitIn, hexOf, inspect, logicalLines, parseYaml, repoRoot, runJob as runJobWith, runnerFileProblems, standInForMissingWorkflows, withIdentity } from './harness.mjs';
 
 // The detector, the YAML reader, the executor of run blocks and the git helpers are shared with the test of the product template: ./harness.mjs.
 const workflowText = readFileSync(path.join(repoRoot, '.github/workflows/pr-gate.yml'), 'utf8');
@@ -722,6 +722,7 @@ const FIX = (() => {
   cpSync(path.join(repoRoot, 'scripts'), path.join(seed, 'scripts'), { recursive: true });
   cpSync(path.join(repoRoot, 'basis-paths.tsv'), path.join(seed, 'basis-paths.tsv'));
   cpSync(path.join(repoRoot, '.github/workflows'), path.join(seed, '.github/workflows'), { recursive: true });
+  standInForMissingWorkflows(seed);
   mkdirSync(path.join(seed, 'docs'));
   writeFileSync(path.join(seed, 'docs/seed.md'), 'seed\n');
   for (const dir of ['plan', 'arch/v3']) mkdirSync(path.join(seed, dir), { recursive: true });
@@ -1679,6 +1680,7 @@ const real = () => {
     mkdirSync(path.dirname(path.join(seed, f)), { recursive: true });
     cpSync(path.join(repoRoot, f), path.join(seed, f), { recursive: true });
   }
+  standInForMissingWorkflows(seed);
   // the real gate judges the commits the fixtures make: the seed's block `identity` equals the identity of the harness
   writeFileSync(path.join(seed, 'bindings.yaml'), withIdentity(readFileSync(path.join(seed, 'bindings.yaml'), 'utf8')));
   mkdirSync(path.join(seed, 'docs'));

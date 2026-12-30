@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { readWorkflow } from '../../scripts/check-workflows.mjs';
-import { GIT_ENV, gitIn, repoRoot } from './harness.mjs';
+import { GIT_ENV, gitIn, repoRoot, standInForMissingWorkflows } from './harness.mjs';
 
 const SCRIPT = path.join(repoRoot, 'scripts/check-workflows.mjs');
 const CONTEXTS = path.join(repoRoot, 'scripts/required-contexts.tsv');
@@ -143,6 +143,7 @@ function fixture(changes = {}) {
   mkdirSync(path.join(dir, 'scripts'));
   for (const f of readdirSync(path.join(repoRoot, '.github/workflows'))) writeFileSync(path.join(dir, '.github/workflows', f), real(f));
   for (const f of ['required-contexts.tsv', 'privileged-workflows.tsv']) writeFileSync(path.join(dir, 'scripts', f), readFileSync(path.join(repoRoot, 'scripts', f)));
+  standInForMissingWorkflows(dir);
   gitIn(dir, 'add', '-A'); gitIn(dir, 'commit', '-q', '-m', 'base');
   for (const [p, c] of Object.entries(changes)) {
     const full = path.join(dir, p);
@@ -169,7 +170,7 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
   it('passes the real workflows, and says how many files it read and how many are privileged', () => {
     const r = guard(fixture());
     assert.equal(r.status, 0, r.out);
-    assert.ok(/^workflow-guard: passed \(3 workflow files, 2 on a privileged event\)$/m.test(r.out), r.out);
+    assert.ok(/^workflow-guard: passed \(4 workflow files, 3 on a privileged event\)$/m.test(r.out), r.out);
   });
 
   it('passes a head that adds a workflow with ordinary names and events', () => {
@@ -420,6 +421,11 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
       found(guard(fixture({ '.github/workflows/pr-gate.yml': real('pr-gate.yml').replace('permissions:\n  contents: read\n  issues: read\n  pull-requests: read\n\n', '') })), 'no permissions');
       found(guard(fixture({ '.github/workflows/tag.yml': real('tag.yml').replace('  contents: write', '  contents: write\n  pull-requests: write') })), 'tag.yml writes more than contents');
       found(guard(fixture({ '.github/workflows/tag.yml': real('tag.yml').replace('permissions:\n  contents: write\n\n', '') })), 'tag.yml with no permissions');
+    });
+    it('a listed workflow that is not in the head is a finding', () => {
+      const r = guard(fixture({ '.github/workflows/gate-rerun.yml': null }));
+      found(r, 'gate-rerun.yml removed');
+      assert.match(r.out, /^workflow-guard: \.github\/workflows\/gate-rerun\.yml is in the list of privileged workflows and is missing$/m);
     });
     it('a listed workflow that writes less than the table allows passes (the table is a ceiling, not a requirement)', () => {
       assert.equal(guard(fixture({ '.github/workflows/tag.yml': real('tag.yml').replace('  contents: write', '  contents: read') })).status, 0);

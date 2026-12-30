@@ -100,6 +100,22 @@
         "docs/rules/process/common/development-flow.md",
         "docs/rules/process/common/playbooks/review.md"
       ]
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "84756138ef3fb56b88f41e6ce7a1281a46537a91"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "84756138ef3fb56b88f41e6ce7a1281a46537a91",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/review.md"
+      ]
     }
   ]
 }

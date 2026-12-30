@@ -24,7 +24,7 @@ const contentFinding = (hook: Hook, path: string, record: RecordFile, name: stri
   return addedRoundFinding(hook, path, rounds) ?? addedReadyFindings(hook, record).map(said)[0];
 };
 
-/** The one finding of a staged record, or undefined: the checks in this order, the first that holds (ST-40, 4.3 step 4; the last two are ST-114's). */
+/** The one finding of a staged record, or undefined: the checks in this order, the first that holds (ST-40, 4.3 step 4; then those of ST-114 and ST-253, and the last is ST-260's). */
 const findingOf = (hook: Hook, path: string): string | undefined => {
   const named = RECORD_PATH.exec(path);
   if (named === null) return "the path is not records/<id>.json";

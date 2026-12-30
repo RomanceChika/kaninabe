@@ -77,7 +77,7 @@ steps:
       - command: "git show --remerge-diff <取り込みの merge commit の sha>"
         expect: "dev を取り込んだとき: merge commit ごとに、出た差分(衝突の解消)が、PR の側の変更とは別に、2 つの役に渡した範囲に入っている。取り込んでいないときは、この確かめは当てはまらない"
     stop_if:
-      - "直すもの(【重大】か【普通】)が残った往復が同じ役と 3 回あって、なお残る(4 回目を頼まずに strategist に報告する。development-flow.md の「review」の「収束しないとき。」)"
+      - "直すもの(【重大】か【普通】)が残った往復が、同じ役の同じ段で 3 回あって、なお残る(4 回目を頼まずに strategist に報告する。続ける裁定が出たら、その後の round の欄 `ruling` で指す。development-flow.md の「review」の「収束しないとき。」)"
       - "基準の commit の記録が無い PR で、前回見てもらった head が道の上に無い(git merge-base --is-ancestor が exit 1)。再 review の範囲は出典に無いので、docs/rules/process/common/playbooks/no-procedure.md に従って止まり、報告する"
   - id: converge
     by: "implementer"

@@ -50,6 +50,8 @@ const roundShape = z.strictObject({
   since: optional(sha),
   config: z.array(z.string().regex(CONFIG_PATH)).min(1).refine((paths) => new Set(paths).size === paths.length).optional(),
   answer: optional(z.string().regex(ANY)),
+  /** The comment that rules that the rounds of this role and stage go on; `round-ruling.ts` says when a round needs it. */
+  ruling: optional(z.string().regex(ANY)),
 });
 type Shaped = z.infer<typeof roundShape>;
 

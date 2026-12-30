@@ -5,6 +5,7 @@ import type { RecordFile } from "../record.ts";
 import { answersInOrder } from "../round-order.ts";
 import type { Hook } from "./hook.ts";
 import { paperFindings } from "../review-record.ts";
+import { rulingFindings } from "../round-ruling.ts";
 import { addedRoundFinding } from "./record-rounds.ts";
 import { gitBytes, textFields } from "./staged.ts";
 
@@ -14,8 +15,8 @@ const RECORD_PATH = /^records\/([A-Za-z0-9][A-Za-z0-9-]*)\.json$/;
 const contentFinding = (hook: Hook, path: string, { id, unit, rounds }: RecordFile, name: string): string | undefined => {
   if (id !== name || (unit !== undefined && unit !== id)) return "the id and the unit of the record are the id of its file";
   if (!answersInOrder(rounds)) return "the comments of the answers are not in the order of the rounds";
-  const [paper] = paperFindings(rounds);
-  if (paper !== undefined) return `${paper.path}: ${paper.message}`;
+  const [first] = [...paperFindings(rounds), ...rulingFindings(rounds)];
+  if (first !== undefined) return `${first.path}: ${first.message}`;
   return addedRoundFinding(hook, path, rounds);
 };
 

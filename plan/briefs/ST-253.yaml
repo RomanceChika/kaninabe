@@ -1,0 +1,17 @@
+brief: 1
+id: ST-253
+parent: 519
+kind: stopper
+goal:
+  - 同じ役の同じ段で直すものが三回残った後の round は、続ける裁定を指さなければ gate が赤にする
+scope:
+  touches:
+    - tools/gate/src/**
+    - docs/rules/process/common/development-flow.md
+    - docs/rules/process/common/playbooks/
+    - docs/known-gaps/
+  not_ours: []
+stops:
+  - merge の条件を緩めないと進めない
+  - 前の round を書き換えないと進めない
+  - workflow を変えないと進めない

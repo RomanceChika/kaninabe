@@ -1,0 +1,21 @@
+plan: 1
+brief: ST-253
+design_changes:
+  - at: docs/rules/process/common/development-flow.md
+    decides: 続ける裁定を残す所と、記録がそれを指す欄
+  - at: docs/rules/process/common/development-flow.md
+    decides: 裁定が要る round の数え方と、裁定の新しさ
+  - at: docs/rules/process/common/playbooks/review.md
+    decides: 続ける裁定が出た後の round の記録
+content_at:
+  - tools/gate/src/__tests__/
+  - tools/gate/src/round-ruling.ts
+  - docs/known-gaps/three-round-stop-not-checked.md
+done_when:
+  - check: vitest
+    target: tools/gate/src/__tests__/round-ruling.test.ts
+  - check: v3:test
+  - check: v3:typecheck
+  - check: v3:lint
+  - check: v3:arch
+questions: []

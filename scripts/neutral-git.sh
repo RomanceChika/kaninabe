@@ -106,11 +106,38 @@ grep_q() { gq_rc=0; grep "$@" || gq_rc=$?; case $gq_rc in 0 | 1) return "$gq_rc"
 # x_count <file>: prints the number of lines of a gitleaks report (an "x" per finding; blank lines are ignored). Fails (status 1)
 # for an empty report, a line that is not "x", or an awk that does not run: a result that cannot be read is never a count.
 x_count() { LC_ALL=C awk -v who=x_count '$0 == "" { next } $0 != "x" { bad = 1 } { n++ } END { if (bad || !n) exit 1; print n }' "$1"; }
+# word_list_effective <patterns> [<scoped>]: 0 when the two files that word_list_read writes hold at least one word, 1 when they hold none,
+# 2 when they cannot be read. A pattern line holds a word when, without the characters below, something is left that does not begin with
+# '#' or '@' (an indented comment or an indented @ line is not a word). An @ line holds a word when something is left of what follows its
+# first space (without a space it has no expression). Read byte by byte (LC_ALL=C), so that no locale decides what is blank. The characters
+# are the controls, White_Space and Default_Ignorable_Code_Point of Unicode, and the empty braille pattern:
+#   U+0001-0020; U+007F-00A0; U+00AD; U+034F; U+061C; U+115F-1160; U+1680; U+17B4-17B5; U+180B-180F; U+2000-200F; U+2028-202F;
+#   U+205F-206F; U+2800; U+3000; U+3164; U+FE00-FE0F; U+FEFF; U+FFA0; U+FFF0-FFF8; U+1BCA0-1BCA3; U+1D173-1D17A; U+E0000-E0FFF.
+# The lines are only counted here, never changed: a list that has a word is used exactly as it was written.
+# A relative path gets a leading ./, because awk reads an operand such as `a=b/list` as an assignment and the text from its standard input.
+word_list_effective() {
+  wle_p=$1; wle_s=${2:-/dev/null}
+  case $wle_p in /*) ;; *) wle_p=./$wle_p ;; esac
+  case $wle_s in /*) ;; *) wle_s=./$wle_s ;; esac
+  wle_n=$(LC_ALL=C awk -v who=WORDLIST-EFFECTIVE '
+    FILENAME == ARGV[2] { if (!(i = index($0, " "))) next; $0 = substr($0, i + 1) }
+    { gsub(/[\001-\040\177]/, ""); gsub(/\302[\200-\240\255]/, ""); gsub(/\315\217/, ""); gsub(/\330\234/, "")
+      gsub(/\341\205[\237\240]/, ""); gsub(/\341\232\200/, ""); gsub(/\341\236[\264\265]/, ""); gsub(/\341\240[\213-\217]/, "")
+      gsub(/\342\200[\200-\217\250-\257]/, ""); gsub(/\342\201[\237-\257]/, ""); gsub(/\342\240\200/, ""); gsub(/\343\200\200/, ""); gsub(/\343\205\244/, "")
+      gsub(/\357\270[\200-\217]/, ""); gsub(/\357\273\277/, ""); gsub(/\357\276\240/, ""); gsub(/\357\277[\260-\270]/, "")
+      gsub(/\360\233\262[\240-\243]/, ""); gsub(/\360\235\205[\263-\272]/, ""); gsub(/\363\240[\200-\277][\200-\277]/, "") }
+    $0 != "" && (FILENAME == ARGV[2] || !/^[#@]/) { n++ }
+    END { print n + 0 }' "$wle_p" "$wle_s" 2>/dev/null) || return 2
+  case $wle_n in '' | *[!0-9]*) return 2 ;; 0) return 1 ;; esac
+}
 # word_list_read <list> <pattern-out> <scoped-out>: the one reader of the word list. Lines that are not comments or blank and do
 # not begin with '@' go to <pattern-out>, the '@' lines to <scoped-out>. Every status is checked (no pipe), and a list with a NUL
 # byte, a CR in any line, a UTF-8 byte order mark at the start of a line or a line that is not valid UTF-8 is refused (a grep in a UTF-8 locale silently drops such a line, so it would leave the
-# list). On failure returns 1 with a fixed reason in $wl_err; a line of the list is never shown.
+# list). A list without a word (word_list_effective) is refused too: a scan with it would search for nothing and read as clean.
+# On failure returns 1 with a fixed reason in $wl_err; a line of the list is never shown.
+# A relative path of the list gets a leading ./ too: awk would take `a=b/list` for an assignment, and awk and grep `-` for the standard input.
 word_list_read() {
+  case $1 in /*) ;; *) set -- "./$1" "$2" "$3" ;; esac
   wl_err="could not be read"; wl_t=$2.chk
   [ -f "$1" ] && [ -r "$1" ] || return 1
   tr -d '\000' < "$1" > "$wl_t" 2>/dev/null || return 1
@@ -131,6 +158,8 @@ word_list_read() {
   case $wl_rc in 0) wl_err="is not valid UTF-8"; return 1 ;; 1) ;; *) return 1 ;; esac
   LC_ALL=C awk -v who=WORDLIST-READ '!/^#/ && !/^$/ && !/^@/' "$1" > "$2" 2>/dev/null || return 1
   LC_ALL=C awk -v who=WORDLIST-READ '/^@/' "$1" > "$3" 2>/dev/null || return 1
+  wl_rc=0; word_list_effective "$2" "$3" || wl_rc=$?
+  case $wl_rc in 0) ;; 1) wl_err="has no pattern (only comments and blank lines): nothing would be scanned"; return 1 ;; *) wl_err="could not be read"; return 1 ;; esac
   rm -f "$wl_t" || return 1
 }
 # guard_exit <status>: for an EXIT trap. A command that failed under `set -e` can exit 1, which these scripts use for "found

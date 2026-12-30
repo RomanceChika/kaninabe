@@ -1364,6 +1364,15 @@ describe('pre-push hook', () => {
     assert.ok(r.out.includes('push-gate: words mode needs the word list'), r.out);
   });
 
+  it('stops on a word list that holds no word, only blanks and an indented comment', () => {
+    record(head);
+    writeWords(sb, '  \n\t# a\n@docs/\n');
+    const r = runHook(sb, { lines: [pushLine(head)], env: words() });
+    assert.equal(r.status, 2, r.out);
+    assert.ok(r.out.includes('push-gate: the word list has no pattern'), r.out);
+    assert.deepEqual(sb.calls(), []);
+  });
+
   it('reads the word list and the owner from git config when the environment has none', () => {
     record(head);
     git(sb, 'config', 'kaninabe.scanWords', sb.words);

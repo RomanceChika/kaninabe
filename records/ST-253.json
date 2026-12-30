@@ -125,6 +125,22 @@
         "test-gap": 3
       },
       "commit": "84756138ef3fb56b88f41e6ce7a1281a46537a91"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "2052c187d82893ab729fc4637cc0764bf7a9cf4b"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "2052c187d82893ab729fc4637cc0764bf7a9cf4b",
+      "config": [
+        "docs/rules/process/common/development-flow.md",
+        "docs/rules/process/common/playbooks/review.md"
+      ]
     }
   ]
 }

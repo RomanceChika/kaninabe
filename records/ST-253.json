@@ -4,5 +4,18 @@
   "unit": "ST-253",
   "kind": "stopper",
   "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
-  "rounds": []
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "brief-gap": 1
+      },
+      "at": [
+        "scope.touches[2]"
+      ],
+      "brief": "a59f73862694f7e02f3a1d1bc4df6ea0bd6a47ed75042de91852af9682dbc553"
+    }
+  ]
 }

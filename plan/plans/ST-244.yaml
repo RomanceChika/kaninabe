@@ -1,0 +1,8 @@
+plan: 1
+brief: ST-244
+design_changes: []
+content_at:
+  - tests/push-gate/scan-pr-text-list.test.mjs
+done_when:
+  - check: test:bin
+questions: []

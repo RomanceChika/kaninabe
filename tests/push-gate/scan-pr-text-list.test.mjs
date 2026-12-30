@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +86,14 @@ describe('a list that holds no word for the text stops the scan', () => {
     assert.deepEqual(scan(`\u3000\n${WORD}\n`, `a ${WORD}\n`, { locale: 'C' }), found);
   });
 
+  it('the words are counted byte by byte, whatever the locale of the caller is', () => {
+    const bin = path.join(dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, 'awk'), `#!/bin/sh\ncase "$*" in *WORDLIST-EFFECTIVE*) [ "\${LC_ALL:-}" = C ] || exit 1 ;; esac\nPATH='${SYSTEM}' exec awk "$@"\n`);
+    chmodSync(path.join(bin, 'awk'), 0o755);
+    assert.deepEqual(scan(`${WORD}\n`, `a ${WORD}\n`, { searchPath: `${bin}:${SYSTEM}` }), found);
+  });
+
   it('each end of each range of blank and invisible characters', () => {
     for (const code of new Set(BLANK.flat())) isStopped(scan(`${String.fromCodePoint(code)}\n`, TEXT), named(code));
   });
@@ -146,6 +154,7 @@ describe('a list that holds a word is used as it is written', () => {
 
   it('the text is read in the locale of the caller: one character of it is one character of a pattern', () => {
     assert.deepEqual(scan('あ.う\n', 'あいう\n'), found);
+    assert.deepEqual(scan('あ.う\n', 'あいう\n', { locale: 'C' }), clean);
   });
 
   it('a temporary directory whose name reads as an assignment', () => {
@@ -163,7 +172,7 @@ describe('a list that holds a word is used as it is written', () => {
   });
 
   it('a word with a blank before, in or after it keeps the blank', () => {
-    for (const [list, hit, miss] of [[` ${WORD}\n`, `a ${WORD}\n`, `a-${WORD}\n`], ['zz zz\n', 'zz zz\n', 'zzzz\n'], [`${WORD} \n`, `${WORD} a\n`, `${WORD}a\n`]]) {
+    for (const [list, hit, miss] of [[` ${WORD}\n`, `a ${WORD}\n`, `a-${WORD}\n`], ['zz zz\n', 'zz zz\n', 'zzzz\n'], ['zz\u3000zz\n', 'zz\u3000zz\n', 'zzzz\n'], [`${WORD} \n`, `${WORD} a\n`, `${WORD}a\n`]]) {
       assert.deepEqual(scan(list, hit), found);
       assert.deepEqual(scan(list, miss), clean);
     }
@@ -193,6 +202,22 @@ describe('a list that holds a word is used as it is written', () => {
     assert.equal(r.status, 2);
     assert.match(r.out, /scan: grep failed \(exit 2\)/);
   });
+});
+
+/** The count itself, run as it stands in the script: the scan gives it no second file, so only a call can show what it does with one. */
+it('the count takes the lines of a second file by what follows the first space', () => {
+  const definition = /^word_list_effective\(\) \{\n[^]*?^\}$/m.exec(readFileSync(script, 'utf8'))?.[0];
+  assert.ok(definition, 'the script defines word_list_effective');
+  const count = (list, second) => {
+    writeFileSync(path.join(dir, 'a=list'), list);
+    writeFileSync(path.join(dir, 'b=second'), second);
+    return spawnSync('/bin/sh', ['-c', `${definition}\nword_list_effective "$1" "$2"`, 'sh', 'a=list', 'b=second'], { cwd: dir, encoding: 'utf8', input: '', env: { PATH: SYSTEM } }).status;
+  };
+  for (const second of [`@docs/ ${WORD}\n`, `@docs/ # ${WORD}\n`, `@docs/ @${WORD}\n`]) assert.equal(count('# a\n', second), 0, second);
+  for (const second of ['', '@docs/\n', '@docs/ \n', '@docs/ \u3000\n']) {
+    assert.equal(count('# a\n', second), 1, second);
+    assert.equal(count(`${WORD}\n`, second), 0, second);
+  }
 });
 
 it('without a list the scan runs with the general rules only', () => {

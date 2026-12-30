@@ -88,6 +88,18 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "1a1eabd77b48a97f3598233473fd8937089ac19a"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "implementation-defect": 3
+      },
+      "commit": "9b3bfd4af03495b112703c555df5de2946801853",
+      "config": [
+        ".github/workflows/pr-gate.yml"
+      ]
     }
   ]
 }

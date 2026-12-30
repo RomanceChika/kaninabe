@@ -11,6 +11,8 @@
 //    request and splice no expression into a `run:` body.
 // 3. Every workflow that is not listed declares `permissions` at the top and, at the top or in a job, grants no write to `checks` or
 //    `statuses` and no `write-all`: a check name given through the API (`gh api .../check-runs -f name=gate`) needs such a scope.
+// 4. Workflow names. A row on `workflow_run` lists the workflows that its file waits for, each as `name=owner file`. The file waits for
+//    exactly those names, the owner file holds its name at the top (`name:`), and no other file holds it.
 //
 // Both tables are the BASE's: the paths come from the caller (the base checkout's own files), so a pull request cannot widen them for
 // itself. The head's workflow files are read from the git object store as data (never checked out, never run), by a strict reader of the
@@ -284,24 +286,24 @@ function readWrites(valueText, body) {
   });
 }
 
-/** The ids of a job's `needs:` (a plain id, a flow list or a block list), sorted; refuses a form that holds anything but plain ids. */
-function readNeeds(key) {
+/** The ids of a job's `needs:`, or the names of a `workflows:` (a plain text, a flow list or a block list), sorted; refuses a form that holds anything but plain texts. */
+function readTexts(key) {
   const value = inline(key.value);
   let ids;
   if (value !== '') {
-    if (key.body.length > 0) refuse('needs: with a value and a body');
+    if (key.body.length > 0) refuse('list: with a value and a body');
     if (value[0] === '[') {
       const flow = readFlow(value);
-      if (flow.list === undefined) refuse('needs: flow');
-      ids = flow.list.map((item) => (item.scalar === undefined ? refuse('needs: nested') : item.scalar));
+      if (flow.list === undefined) refuse('list: flow');
+      ids = flow.list.map((item) => (item.scalar === undefined ? refuse('list: nested') : item.scalar));
     } else ids = [scalar(value)];
   } else {
-    if (key.body.length === 0) refuse('needs: empty');
+    if (key.body.length === 0) refuse('list: empty');
     const indent = Math.min(...key.body.map((l) => l.indent));
-    if (key.body.some((l) => l.indent !== indent || !/^-\s/.test(l.text))) refuse('needs: block list');
+    if (key.body.some((l) => l.indent !== indent || !/^-\s/.test(l.text))) refuse('list: block list');
     ids = key.body.map((l) => scalar(l.text.replace(/^-\s+/, '')));
   }
-  if (ids.some((id) => id === '' || id.includes('${{'))) refuse('needs: an id that is not a plain text');
+  if (ids.some((id) => id === '' || id.includes('${{'))) refuse('list: an id that is not a plain text');
   return [...new Set(ids)].sort();
 }
 
@@ -319,6 +321,24 @@ function entriesAt(lines, indent) {
     else if (line.indent > indent || /^-(\s|$)/.test(line.text)) out[out.length - 1].body.push(line);
   }
   return out;
+}
+
+/** The sorted names of the workflows that `on: workflow_run` waits for; `null` when it is not written as a block map with one `workflows` (a second key that differs only in case is one too many). */
+function readAfter(entry) {
+  if (inline(entry.value) !== '' || /^-(\s|$)/.test(entry.body[0].text)) return null;
+  const runs = entriesAt(entry.body, entry.body[0].indent).filter((e) => e.key.toLowerCase() === 'workflow_run');
+  if (runs.length !== 1 || runs[0].key !== 'workflow_run' || inline(runs[0].value) !== '' || runs[0].body.length === 0) return null;
+  const names = entriesAt(runs[0].body, runs[0].body[0].indent).filter((e) => e.key.toLowerCase() === 'workflows');
+  return names.length === 1 && names[0].key === 'workflows' ? readTexts(names[0]) : null;
+}
+
+/** The `name:` of a workflow (`null` when there is none); refuses one that is not a plain text on one line. */
+function readName(entry) {
+  if (entry === undefined) return null;
+  if (entry.body.length > 0 || inline(entry.value) === '') refuse('a workflow name that is not on one line');
+  const name = scalar(entry.value);
+  if (name === '' || name.includes('${{')) refuse('a workflow name that is not a plain text');
+  return name;
 }
 
 /**
@@ -355,7 +375,7 @@ function readJobs(entry) {
         if (key.body.length > 0) refuse('a job if that is not on one line');
         condition = scalar(key.value);
         if (condition === '') refuse('a job if that is empty');
-      } else if (key.key === 'needs' && strict) needs = readNeeds(key);
+      } else if (key.key === 'needs' && strict) needs = readTexts(key);
       else if (key.key === 'continue-on-error') continueOnError = true;
     }
     return { id: job.key, name, writes, uses, condition, needs, continueOnError };
@@ -363,12 +383,12 @@ function readJobs(entry) {
 }
 
 /**
- * Reads what the checks need of a workflow text: the events of `on:`, the write scopes at the top (`null` when there is no
+ * Reads what the checks need of a workflow text: its `name:` (or `null`), the events of `on:`, the names that `workflow_run` waits for (or `null`), the write scopes at the top (`null` when there is no
  * `permissions`), and the jobs (id, `name:`, write scopes or `null`). Refuses (throws) what it cannot read.
  *
  * @param {string} text the workflow file
  * @param {{ strictList?: boolean }} [options] `strictList: true` holds a file that owns a required check to the closed list; the default reads as it was read before the check of the jobs
- * @returns {{ events: string[], topWrites: string[] | null, jobs: { id: string, name: string | null, writes: string[] | null, uses: boolean, condition: string | null, needs: string[] | null, continueOnError: boolean }[] }}
+ * @returns {{ name: string | null, events: string[], after: string[] | null, topWrites: string[] | null, jobs: { id: string, name: string | null, writes: string[] | null, uses: boolean, condition: string | null, needs: string[] | null, continueOnError: boolean }[] }}
  */
 export function readWorkflow(text, { strictList = false } = {}) {
   const before = strict;
@@ -395,8 +415,11 @@ function readWorkflowText(text) {
   if (on === undefined) refuse('no on');
   if (jobs === undefined) refuse('no jobs');
   const perms = entries.find((e) => e.key === 'permissions');
+  const events = [...new Set(readEvents(on).map((e) => e.toLowerCase()))];
   return {
-    events: [...new Set(readEvents(on).map((e) => e.toLowerCase()))],
+    name: readName(entries.find((e) => e.key === 'name')),
+    events,
+    after: events.includes('workflow_run') ? readAfter(on) : null,
     topWrites: perms === undefined ? null : readWrites(perms.value, perms.body),
     jobs: readJobs(jobs),
   };
@@ -526,6 +549,16 @@ function readTable(file, widths, what) {
   return rows;
 }
 
+/** Reads the after column of a row on `workflow_run`: `name=owner file`, comma-separated, each name once whatever its case. A name starts with a letter: a parser reads digits as a number, which has many spellings. */
+function readAfterColumn(text) {
+  const after = text.split(',').map((part) => {
+    const m = /^([A-Za-z][A-Za-z0-9_-]*)=(\.github\/workflows\/[A-Za-z0-9._-]+\.ya?ml)$/.exec(part);
+    return m === null ? stop('a privileged workflow row has an after column that is not read') : { name: m[1], owner: m[2] };
+  });
+  if (new Set(after.map((a) => a.name.toLowerCase())).size !== after.length) stop('a privileged workflow row names a workflow twice');
+  return after;
+}
+
 function readTables(contextsFile, privilegedFile) {
   const contexts = readTable(contextsFile, [2, 4], 'required contexts').map(([context, owner, condition, needs]) => {
     if (condition === undefined) return { context, owner, shape: null };
@@ -534,11 +567,14 @@ function readTables(contextsFile, privilegedFile) {
     return { context, owner, shape: { condition: condition === '-' ? null : condition, needs: needs === '-' ? null : [...new Set(needs.split(','))].sort() } };
   });
   if (new Set(contexts.map((c) => c.context)).size !== contexts.length) stop('a context is in the table twice');
-  const privileged = readTable(privilegedFile, [3], 'privileged workflows').map(([file, event, write]) => ({ file, event: [...new Set(event.split(','))].sort(), write }));
+  const privileged = readTable(privilegedFile, [3, 4], 'privileged workflows').map(([file, event, write, after]) => ({ file, event: [...new Set(event.split(','))].sort(), write, after: after === undefined ? null : readAfterColumn(after) }));
   for (const row of privileged) {
     if (!/^[a-z_]+(,[a-z_]+)*$/.test(row.event)) stop('a privileged workflow row has an event column that is not read');
+    if (row.event.includes('workflow_run') !== (row.after !== null)) stop('a privileged workflow row has the after column exactly when it is on workflow_run');
     if (row.write !== 'none' && !/^[a-z-]+(,[a-z-]+)*$/.test(row.write)) stop('a privileged workflow row has a write column that is not read');
   }
+  const pairs = privileged.flatMap((r) => r.after ?? []);
+  if (pairs.some((a) => pairs.some((b) => a.name.toLowerCase() === b.name.toLowerCase() && (a.name !== b.name || a.owner !== b.owner)))) stop('two privileged workflow rows give one workflow name two owners');
   if (new Set(privileged.map((r) => r.file)).size !== privileged.length) stop('a workflow is in the privileged table twice');
   return { contexts, privileged };
 }
@@ -575,17 +611,19 @@ function readHeadFile(file, owners) {
 }
 
 /**
- * The findings of a listed workflow (one that is in the table of privileged workflows) against its row: all its events, its write
- * scopes, `permissions` at the top, no job that calls a reusable workflow, and the rules of {@link contentFindings}.
+ * The findings of a listed workflow (one that is in the table of privileged workflows) against its row: all its events, the names
+ * of the workflows that it waits for, its write scopes, `permissions` at the top, no job that calls a reusable workflow, and the rules of {@link contentFindings}.
  *
  * @param {string} text the workflow file
  * @param {ReturnType<typeof readWorkflow>} workflow what {@link readWorkflow} read of it
- * @param {{ file: string, event: string[], write: string }} row its row (`event`: the sorted events)
+ * @param {{ file: string, event: string[], write: string, after: { name: string, owner: string }[] | null }} row its row (`event`: the sorted events; `after`: the workflows that it waits for, `null` for none)
  * @returns {string[]} findings
  */
 export function listedFindings(text, workflow, row) {
   const findings = [];
   if (JSON.stringify([...workflow.events].sort()) !== JSON.stringify(row.event)) findings.push(`${row.file} does not run on exactly the events that the list declares (${row.event.join(', ')})`);
+  const names = row.after === null ? null : row.after.map((a) => a.name).sort();
+  if (JSON.stringify(workflow.after) !== JSON.stringify(names)) findings.push(`${row.file} does not wait for exactly the workflows that the list declares`);
   if (workflow.topWrites === null) findings.push(`${row.file} declares no permissions at the top`);
   const allowed = row.write === 'none' ? [] : row.write.split(',');
   const scopes = [...(workflow.topWrites ?? []), ...workflow.jobs.flatMap((j) => j.writes ?? [])];
@@ -616,7 +654,7 @@ function valueEndsOnItsLine(value) {
 }
 
 /**
- * Whether a workflow that defines a required check leaves the form that is read line by line the same way by this reader and by a YAML reader:
+ * Whether a workflow that defines a required check, or owns a workflow name that a listed workflow waits for, leaves the form that is read line by line the same way by this reader and by a YAML reader:
  * every line is `key: value`, `- key: value` or `- value` with a plain key (`[A-Za-z0-9_-]+`), a value that ends on its line, no anchor, alias or tag,
  * a block scalar only after `run` and only where a step is (`- run:` or deep in a job), a flow entry without a quote or a `#`, and no key-less line at the top. A form that is not on this list is not read, so it is a finding;
  * the list is closed (a form is read as long as the list names it), not a list of known ways out.
@@ -659,6 +697,15 @@ function shapeFindings(jobs, context, owner, shape) {
   return findings;
 }
 
+/** The findings of the workflow names that the listed workflows wait for: the owner file holds its name, and no other file does (blanks at the ends and letter cases aside). */
+function nameFindings(files, privileged) {
+  const same = (a, b) => a !== null && a.trim().toLowerCase() === b.toLowerCase();
+  return privileged.flatMap((row) => (row.after ?? []).flatMap(({ name, owner }) => [
+    ...(files.some((f) => f.path === owner && f.workflow.name === name) ? [] : [`${owner} does not hold the workflow name "${name}", which ${row.file} waits for (the file is missing, cannot be read, or has another name)`]),
+    ...files.filter((f) => f.path !== owner && same(f.workflow.name, name)).map((f) => `${safe(f.path)} holds the workflow name "${name}", which only ${owner} may hold`),
+  ]));
+}
+
 /** The findings of one head: lines, none of which repeats what the head decides apart from a safe path. */
 export function judge(files, { contexts, privileged }) {
   const findings = [];
@@ -674,7 +721,9 @@ export function judge(files, { contexts, privileged }) {
     if (own === undefined || !defines(own, context)) findings.push(`${owner} does not define the required check "${context}" (the file is missing, cannot be read, or has no such job)`);
     else findings.push(...shapeFindings(own.workflow.jobs.filter((j) => norm(j.id) === norm(context) || norm(j.name) === norm(context)), context, owner, shape));
   }
-  for (const f of ok) if (owners.has(f.path) && ownerShapeProblem(f.text)) findings.push(`${f.path} is written in a form that the scan does not read (a value that does not end on its line), so the jobs of the required checks cannot be judged`);
+  // the owner of a required check and the owner of a workflow name are both held to the closed list of line forms
+  const held = new Set([...owners, ...privileged.flatMap((r) => (r.after ?? []).map((a) => a.owner))]);
+  for (const f of ok) if (held.has(f.path) && ownerShapeProblem(f.text)) findings.push(`${f.path} is written in a form that the scan does not read (a value that does not end on its line), so its name and the jobs of the required checks cannot be judged`);
   for (const f of ok) {
     const row = privileged.find((r) => r.file === f.path);
     if (row === undefined) {
@@ -686,8 +735,9 @@ export function judge(files, { contexts, privileged }) {
     }
     findings.push(...listedFindings(f.text, f.workflow, row));
   }
+  findings.push(...nameFindings(ok, privileged));
   for (const row of privileged) if (!read.some((f) => f.path === row.file)) findings.push(`${row.file} is in the list of privileged workflows and is missing`);
-  return { findings, privilegedCount: ok.filter((f) => f.workflow.events.some(isPrivileged)).length };
+  return { findings: [...new Set(findings)], privilegedCount: ok.filter((f) => f.workflow.events.some(isPrivileged)).length };
 }
 
 function parseArgs(argv) {

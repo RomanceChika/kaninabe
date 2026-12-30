@@ -3,7 +3,8 @@
  * scripts/privileged-workflows.tsv (the table the gate reads from the base). They run with the base's rights, so the rules are about what a
  * pull request could steer: it never gets its code checked out or run, and nothing it names (branch, title, body) is spliced into a script.
  * The rules that the reader can judge run in the gate itself, from the base (scripts/check-workflows.mjs, `listedFindings`, and
- * tests/pr-gate/workflow-guard.test.mjs sees them on git fixtures): all events of the file equal the row, the write scopes (the table is a
+ * tests/pr-gate/workflow-guard.test.mjs sees them on git fixtures): all events of the file equal the row, the workflows it waits for
+ * equal the row (tests/pr-gate/workflow-names.test.mjs), the write scopes (the table is a
  * ceiling; `permissions` at the top), no job that calls a reusable workflow, no `ref:` / `repository:` from the pull request, no expression
  * in a `run:` body. This file runs those same functions on the real files and adds what only these two files can say, which runs from the
  * HEAD (a pull request can change this file in the same diff; review of `.github/**` is what stops that):
@@ -49,10 +50,10 @@ const ALLOWED_EXPRESSIONS = {
 const TAG_CONDITIONS = ["github.event.workflow_run.conclusion == 'success'", "github.event.workflow_run.event == 'push'", 'github.event.workflow_run.head_repository.full_name == github.repository', "github.event.workflow_run.head_branch == 'dev'"];
 
 /** The problems of one listed workflow (empty for the real ones): the gate's own rules, then what only this file pins. */
-function problems(file, text, [event, write]) {
+function problems(file, text, [event, write, after]) {
   let w;
   try { w = readWorkflow(text); } catch (e) { return [`${file}: cannot be read: ${e.message}`]; }
-  const out = listedFindings(text, w, { file, event: event.split(',').sort(), write });
+  const out = listedFindings(text, w, { file, event: event.split(',').sort(), write, after: after === undefined ? null : after.split(',').map((a) => ({ name: a.split('=')[0], owner: a.split('=')[1] })) });
   // 1: the checkouts are pinned exactly
   code(text).split('\n').forEach((l) => {
     const m = /^\s*(ref|repository):\s*(.*)$/.exec(l);
@@ -77,11 +78,11 @@ function problems(file, text, [event, write]) {
 
 describe('privileged workflows: the table and the files', () => {
   it('lists the two workflows that exist, once each', () => {
-    assert.deepEqual(rows.map((r) => r.join(' ')), ['.github/workflows/pr-gate.yml pull_request_target none', '.github/workflows/tag.yml workflow_run contents']);
+    assert.deepEqual(rows.map((r) => r.join(' ')), ['.github/workflows/pr-gate.yml pull_request_target none', '.github/workflows/tag.yml workflow_run contents ci=.github/workflows/ci.yml']);
   });
-  for (const [file, event, write] of rows) {
+  for (const [file, ...spec] of rows) {
     it(`${file}: the event, the write scopes, the checkout, the expressions and the fork stop follow the rules`, () => {
-      assert.deepEqual(problems(file, textOf(file), [event, write]), []);
+      assert.deepEqual(problems(file, textOf(file), spec), []);
     });
   }
 });
@@ -92,10 +93,11 @@ describe('privileged workflows: each rule sees its mutation', () => {
   const seen = (file, from, to, spec) => {
     const text = textOf(file);
     assert.ok(text.includes(from), `anchor not in ${file}: ${from}`);
+    assert.deepEqual(problems(file, text, spec), [], 'the real file has no problem with this spec');
     assert.ok(problems(file, text.replace(from, to), spec).length > 0, `not seen: ${to}`);
   };
   const G = ['pull_request_target', 'none'];
-  const T = ['workflow_run', 'contents'];
+  const T = ['workflow_run', 'contents', 'ci=.github/workflows/ci.yml'];
   it('checkout of the pull request: its ref, its repository, github.head_ref', () => {
     seen(gate, 'ref: ${{ github.sha }}', 'ref: ${{ github.event.pull_request.head.sha }}', G);
     seen(gate, 'ref: ${{ github.sha }}', 'ref: ${{ github.head_ref }}', G);

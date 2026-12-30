@@ -68,6 +68,28 @@ describe("the fourth round after three with something left to fix (ST-253)", () 
     expect(found(round(40))).toEqual([`${RULED} rounds[8]`]);
     expect(found(by(round(40), 21))).toEqual([`${RULED} rounds[8]`]);
     expect(found(by(round(40), 23))).toEqual([]);
+    expect(found(by(round(40), 19))).toEqual([`${RULED} rounds[8]`]);
+  });
+
+  it.each([
+    ["the first of the three", [30, 21, 22]],
+    ["the second", [20, 30, 22]],
+    ["the last", [20, 21, 30]],
+  ])("a ruling is newer than the newest answer, also when that is %s", (_name, ids) => {
+    const found = (ruling: number): string[] => {
+      const three = ids.map((id) => ({ ...briefB(BRIEF, GAP), at: ["goal[0]"], answer: answerLink(id) }));
+      return judge(with3([...three, by({ ...briefB(), answer: answerLink(40) }, ruling)])).filter((line) => line.startsWith(RULED));
+    };
+    expect([found(25), found(31)]).toEqual([[`${RULED} rounds[8]`], []]);
+  });
+
+  it("does not take the ruling of another role or stage from before, and takes one ruling for two roles", () => {
+    const threeB = times(3, (i) => fullB(H(1), 20 + i, FINDING));
+    const last = (ruling: number): Raw[] => [by(fullA(H(2)), ruling), by(fullB(H(2), 90), 60), intentB(H(2), 91)];
+    expect(judge(with3([...threeB, by(fullB(H(1), 40), 30), ...redA], last(30)))).toEqual([`${RULED} rounds[12]`]);
+    expect(judge(with3([...threeB, by(fullB(H(1), 40), 30), ...redA], last(35)))).toEqual([`${RULED} rounds[12]`]);
+    expect(judge(with3([...threeB, by(fullB(H(1), 40), 30), ...redA], last(60)))).toEqual([]);
+    expect(judge(with3([...redA, ...threeB], last(60)))).toEqual([]);
   });
 
   it("says what is wrong, and names no value of the record", () => {

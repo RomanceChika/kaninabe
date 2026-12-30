@@ -118,6 +118,12 @@
       "config": [
         ".github/workflows/pr-gate.yml"
       ]
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "6e97e9d5aa8cc7e9f23123543797d61adc5787b8"
     }
   ]
 }

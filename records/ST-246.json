@@ -79,6 +79,16 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "45473beb81d3df94ca4412c18addb170bbb44102"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "817192a3409f5dfecb92908902d6b1036e7a95a4",
+      "config": [
+        ".github/workflows/gate-rerun.yml",
+        "scripts/privileged-workflows.tsv"
+      ]
     }
   ]
 }

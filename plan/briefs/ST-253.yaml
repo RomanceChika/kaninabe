@@ -7,9 +7,8 @@ goal:
 scope:
   touches:
     - tools/gate/src/**
-    - tools/README.md
-    - docs/rules/process/common/
-    - docs/known-gaps.md
+    - docs/rules/process/common/development-flow.md
+    - docs/rules/process/common/playbooks/
     - docs/known-gaps/
   not_ours: []
 stops:

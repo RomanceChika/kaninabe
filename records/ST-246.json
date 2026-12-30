@@ -1,0 +1,78 @@
+{
+  "record": 1,
+  "id": "ST-246",
+  "unit": "ST-246",
+  "kind": "stopper",
+  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "4d4547aa465cf3ee94035d74d6d3707bf4abeed5e65d2014583579620cf2caf2"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "4d4547aa465cf3ee94035d74d6d3707bf4abeed5e65d2014583579620cf2caf2",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8209352373"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "4d4547aa465cf3ee94035d74d6d3707bf4abeed5e65d2014583579620cf2caf2",
+      "plan": "586f1d3818a2935554f93929b28068962dd80b9cbad6c093d3c59b9247b61911"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "4d4547aa465cf3ee94035d74d6d3707bf4abeed5e65d2014583579620cf2caf2",
+      "plan": "586f1d3818a2935554f93929b28068962dd80b9cbad6c093d3c59b9247b61911",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8209353590"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 4,
+        "failure-path": 1
+      },
+      "commit": "0f62d446bc8d5ea830e19bb90ede97ebebf855d7"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "test-gap": 3,
+        "failure-path": 1
+      },
+      "commit": "96be39a4037ada64b448132a0f9adc4b9e1ac75d"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "4ea11c9392309eb9bf70e22a59286111c1f4ff32"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "789d5fd4598dc2ca2aae33e3c2f18ad6f07ea241"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "process": 1
+      },
+      "commit": "8697a01fe4e26d791e8135954b1a9d11b27bc567"
+    }
+  ]
+}

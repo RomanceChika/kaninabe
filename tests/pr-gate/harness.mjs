@@ -10,7 +10,7 @@
  * What belongs to one workflow (its steps, its fixture repository, its pinned lines) stays in its own test file.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -41,6 +41,19 @@ export const FRAMEWORK_EXPRESSIONS = ['github.sha', 'github.event.pull_request.n
  * wiring.test.mjs holds that the job's value is exactly 10. The default of the reader stays 5 alone.
  */
 export const FRAMEWORK_READER = { pinned: { 'timeout-minutes': '10' } };
+
+/**
+ * Completes a fixture that holds this repository's workflows and its table of privileged workflows. The row of such a workflow is merged
+ * before its file (the gate reads the table of the base, so it refuses a file whose row is not there yet): until the file is in the tree,
+ * a plain workflow on the events of the row stands for it in the fixture.
+ */
+export function standInForMissingWorkflows(dir) {
+  const rows = readFileSync(path.join(dir, 'scripts/privileged-workflows.tsv'), 'utf8').split('\n').filter((l) => l !== '' && !l.startsWith('#')).map((l) => l.split('\t'));
+  for (const [file, event] of rows) {
+    if (existsSync(path.join(dir, file))) continue;
+    writeFileSync(path.join(dir, file), `name: stand-in\non: [${event}]\npermissions:\n  contents: read\njobs:\n  stand-in:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n`);
+  }
+}
 
 // ---- a parser for the YAML subset the workflow uses ----
 

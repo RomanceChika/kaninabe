@@ -94,6 +94,16 @@
    "role": "reviewer-a",
    "verdict": "clear",
    "commit": "eecfe50a2089e0b3809e30273f91395dae094c14"
+  },
+  {
+   "scope": "full",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "8470b669cdd1d286a7d2a7289781b3830293ac9d",
+   "config": [
+    "docs/rules/process/common/development-flow.md",
+    "docs/rules/process/common/standards/push-and-merge.md"
+   ]
   }
  ]
 }

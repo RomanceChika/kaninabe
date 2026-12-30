@@ -150,6 +150,13 @@
         "process": 1
       },
       "commit": "ae02c0e7b1617fea3f2516ff9aaa933d73ac8e69"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "a43d0a5edb4d41637f9d93f8a9a852929a16ca9d",
+      "ruling": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8219789841"
     }
   ]
 }

@@ -1,0 +1,37 @@
+{
+  "record": 1,
+  "id": "ST-252",
+  "unit": "ST-252",
+  "kind": "stopper",
+  "cast": "planner=opus,implementer=opus,reviewer-a=opus,reviewer-b=codex",
+  "rounds": [
+    {
+      "scope": "brief",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "6739c1378df386eafb3b7736e7ea63fede13f6edc75b27426b5c9645f808cc77"
+    },
+    {
+      "scope": "brief",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "6739c1378df386eafb3b7736e7ea63fede13f6edc75b27426b5c9645f808cc77",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8211773011"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "brief": "6739c1378df386eafb3b7736e7ea63fede13f6edc75b27426b5c9645f808cc77",
+      "plan": "2e5e8870126ffe8d306c4c1b61e90f376f9b4d3bb372b3d0ab4f25a7fbb1e4a5"
+    },
+    {
+      "scope": "plan",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "brief": "6739c1378df386eafb3b7736e7ea63fede13f6edc75b27426b5c9645f808cc77",
+      "plan": "2e5e8870126ffe8d306c4c1b61e90f376f9b4d3bb372b3d0ab4f25a7fbb1e4a5",
+      "answer": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8211773824"
+    }
+  ]
+}

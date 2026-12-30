@@ -185,7 +185,7 @@ const COMMENTS_STEP_LINES = [
   'done < "$places"',
   'jq -s --argjson k "$k" \'def is(t): select(type == t) // error("form"); if length != $k then error("form") else . end | {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (if has("submitted_at") then null else .updated_at | is("string") end), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}\' "$raw/$reading"/*.json > "$raw/$reading.json" 2>> "$log" || stop "the comments have another form"',
   'done',
-  'jq -e -s \'map(.comments | map(.html_url)) | .[0] - .[1] == []\' "$raw/1.json" "$raw/2.json" > "$raw/same" 2>> "$log" || stop "a comment went away while the comments were read"',
+  'jq -e -s \'map(.comments | map(.html_url)) | (.[0] | length == (unique | length)) and (.[0] - .[1] == [])\' "$raw/1.json" "$raw/2.json" > "$raw/same" 2>> "$log" || stop "the comments moved while they were read"',
   'mv "$raw/1.json" "$RUNNER_TEMP/gate-comments.json" || stop "cannot give the comments to the gate"',
 ];
 /** The one line that calls gh: it reads (GET) a place of this repository, every page, and its output goes to files. */

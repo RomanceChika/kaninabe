@@ -166,9 +166,20 @@ describe('the comments step: what cannot be read in whole is "could not run", an
     it('one deleted between two pages of the first reading, which moved a later one out of both: exit 2, and no file', () => {
       for (const place of Object.keys(PLACES)) {
         const r = run({ answers: { [place]: [[comment(1), comment(2)], [comment(4)]] }, later: { [place]: [[comment(2), comment(3)], [comment(4)]] } });
-        stopped(r, 'a comment went away while the comments were read', place);
+        stopped(r, 'the comments moved while they were read', place);
         assert.equal(r.leftFiles['gate-comments.json'], undefined);
       }
+    });
+
+    it('one that appeared in the middle of the first reading, which moved another into two pages, and went away again: exit 2', () => {
+      // 9 appears before 2 after the first page is read, and is deleted after the second one: 2 is read twice, and 4 never
+      const r = run({ answers: { 'issues/7/comments': [[comment(1), comment(2)], [comment(2), comment(3)], [comment(5)]] }, later: { 'issues/7/comments': [[comment(1), comment(2)], [comment(3), comment(4)], [comment(5)]] } });
+      stopped(r, 'the comments moved while they were read');
+      assert.equal(r.leftFiles['gate-comments.json'], undefined);
+    });
+
+    it('one that is edited between the two readings stops nothing, and the file has the first text', () => {
+      assert.deepEqual(comments(run({ answers: { 'issues/7/comments': [[comment(1)]] }, later: { 'issues/7/comments': [[comment(1, { body: 'other', updated_at: '2026-01-05T00:00:00Z' })]] } })), [given(1)]);
     });
 
     it('one that came after the first reading is not in the file, and stops nothing', () => {

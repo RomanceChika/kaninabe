@@ -81,7 +81,7 @@ describe('the comments step: what is read', () => {
       .map((place) => `api --method GET --paginate --slurp repos/${REPO}/${place}?per_page=100`));
   });
 
-  it('gives gh the token of the run, and no other step has it', () => {
+  it('gives gh the token of the run, and no other step that runs a command has it', () => {
     const r = run({ gh: `echo "$GH_TOKEN" > "$RUNNER_TEMP/token"; ${GH}` });
     assert.equal(r.leftFiles.token, `${TOKEN}\n`);
     assert.deepEqual(steps.filter((s) => JSON.stringify(s).includes('github.token')).map(isComments), [true]);
@@ -92,6 +92,12 @@ describe('the comments step: what is read', () => {
     const issues = [...real.matchAll(/issue: ([0-9]+)/g)].map((m) => m[1]);
     assert.ok(issues.length > 0);
     comments(run({ pbis: real, answers: Object.fromEntries(issues.map((n) => [`issues/${n}/comments`, [[]]])) }));
+  });
+
+  it('takes the comments of every place when there are more than nine', () => {
+    const issues = [11, 12, 13, 14, 15, 16, 17, 18];
+    const r = run({ pbis: `pbis:\n${issues.map((n) => `  - issue: ${n}\n    title: a\n`).join('')}`, answers: Object.fromEntries(issues.map((n) => [`issues/${n}/comments`, [[comment(n)]]])) });
+    assert.deepEqual(comments(r).map((c) => c.id).sort(), issues);
   });
 
   it('a title that speaks of an issue is no issue', () => {
@@ -122,7 +128,7 @@ describe('the comments step: the form of the file', () => {
     ]);
   });
 
-  it('has null for the app of a comment that no app posted, and for the author of an account that is gone', () => {
+  it('has null for the app when the answer names none, and for the author of an account that is gone', () => {
     assert.deepEqual(comments(run({ answers: { 'issues/42/comments': [[comment(1, { performed_via_github_app: null, user: null })]] } })), [given(1, { app: null, author: null })]);
   });
 
@@ -165,6 +171,8 @@ describe('the comments step: what cannot be read in whole is "could not run", an
       'a body that is null': [[comment(1, { body: null })]],
       'an app that is a string': [[comment(1, { performed_via_github_app: 'an-app' })]],
       'a slug that is a number': [[comment(1, { performed_via_github_app: { slug: 1 } })]],
+      'an app without a slug': [[comment(1, { performed_via_github_app: { id: 9 } })]],
+      'an author without an id': [[comment(1, { user: { login: 'octo' } })]],
       'an author whose id is a string': [[comment(1, { user: { id: '5' } })]],
       'one bad comment after a good one': [[comment(1)], [comment(2, { body: 3 })]],
     };

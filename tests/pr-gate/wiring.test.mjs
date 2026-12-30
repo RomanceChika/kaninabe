@@ -16,7 +16,7 @@
  * `|` literal blocks, flow sequences of plain words, and plain scalars of a closed form (a small character set, no indicator
  * at the start, no `:` or ` #`, no tab); a word or number that YAML would type (true, no, null, 5 ...) is accepted only where
  * this workflow has exactly that (`persist-credentials: false`, `cancel-in-progress: true`, `timeout-minutes: 10`, the key `on`);
- * an expression is accepted only if it is one of the known six; a quoted scalar, an anchor, a tag, a folded block or a flow map
+ * an expression is accepted only if it is one of the known five; a quoted scalar, an anchor, a tag, a folded block or a flow map
  * is refused. Anything else throws, so a new shape stops the test instead of being skipped. What this test checks: the key sets
  * of the file, its wiring, the class rule on its shell, and the behaviour of the extracted shell.
  */
@@ -181,7 +181,7 @@ const COMMENTS_STEP_LINES = [
   'gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/$place?per_page=100" < /dev/null > "$raw/$k.json" 2>> "$log" || stop "cannot get the comments"',
   '[ -s "$raw/$k.json" ] || stop "an answer about the comments is empty"',
   'done < "$places"',
-  'jq -s \'def is(t): select(type == t) // error("form"); def maybe(t): if . == null then null else is(t) end; {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (.updated_at // .submitted_at | is("string")), body: (.body | is("string")), app: (.performed_via_github_app | maybe("object") | .slug | maybe("string")), author: (.user | maybe("object") | .id | maybe("number"))}]}\' "$raw"/*.json > "$RUNNER_TEMP/gate-comments.json" 2>> "$log" || stop "the comments have another form"',
+  'jq -s \'def is(t): select(type == t) // error("form"); {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (.updated_at // .submitted_at | is("string")), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}\' "$raw"/*.json > "$RUNNER_TEMP/gate-comments.json" 2>> "$log" || stop "the comments have another form"',
 ];
 /** The one line that calls gh: it reads (GET) a place of this repository, every page, and its output goes to files. */
 const GH_LINE = COMMENTS_STEP_LINES.find((l) => l.startsWith('gh '));
@@ -507,7 +507,7 @@ describe('pr-gate.yml: wiring', () => {
     assert.equal(job.env ?? null, null);
   });
 
-  it('has no expression inside any run block, and the expressions it has are exactly the known six (the head sha is read three times: by the fetch, judge and workflow guard steps; github.sha twice: the checkout and the judge; the token once: the step that reads the comments)', () => {
+  it('has no expression inside any run block, and the expressions it has are exactly the known five (the head sha is read three times: by the fetch, judge and workflow guard steps; github.sha twice: the checkout and the judge; the token once: the step that reads the comments)', () => {
     // An expression is substituted into the script text before the shell runs, so one that holds text from the pull request
     // (a branch name, a label) is script injection in a job that runs with the base repository's rights.
     for (const s of runs) assert.ok(!s.run.includes('${{'), `the run block of "${s.name}" holds an expression`);

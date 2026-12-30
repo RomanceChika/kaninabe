@@ -8,9 +8,8 @@ goal:
 scope:
   touches:
     - .github/workflows/
-    - templates/workflows/
-    - scripts/privileged-workflows.tsv
     - tests/pr-gate/
+    - docs/known-gaps/
   not_ours: []
 stops:
   - 持ち主の設定を変えないと進めない

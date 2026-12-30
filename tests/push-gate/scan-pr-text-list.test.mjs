@@ -27,12 +27,12 @@ let dir;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'scan-pr-text-list-')); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-/** Runs the scan on `text` with the list `list` (a string, written byte for byte), or without a list when it is undefined. */
-const scan = (list, text, { searchPath = SYSTEM, locale = 'C.UTF-8' } = {}) => {
+/** Runs the scan on `text` with the list `list` (a string, written byte for byte), without a list when it is undefined, or with what is at the path of the list when it is null. */
+const scan = (list, text, { searchPath = SYSTEM, locale = 'C.UTF-8', temporary = dir } = {}) => {
   const [listFile, textFile] = [path.join(dir, 'list'), path.join(dir, 'text')];
   writeFileSync(textFile, text);
-  if (list !== undefined) writeFileSync(listFile, list);
-  const r = spawnSync('/bin/sh', [script, textFile], { encoding: 'utf8', env: { PATH: searchPath, TMPDIR: dir, LC_ALL: locale, ...(list === undefined ? {} : { SCAN_WORDS_FILE: listFile }) } });
+  if (typeof list === 'string') writeFileSync(listFile, list);
+  const r = spawnSync('/bin/sh', [script, textFile], { cwd: dir, encoding: 'utf8', env: { PATH: searchPath, TMPDIR: temporary, LC_ALL: locale, ...(list === undefined ? {} : { SCAN_WORDS_FILE: listFile }) } });
   return { status: r.status, out: r.stdout + r.stderr };
 };
 /** A text that the general rules find as well: a scan that read it before it stopped would say so. (Built here, so that this file does not hold a path, an address or a trailer.) */
@@ -95,6 +95,18 @@ describe('a list that holds no word for the text stops the scan', () => {
     isStopped(scan(`${every.join('\n')}\n`, TEXT), 'every character');
   });
 
+  it('a list of no byte, a list that is not there and a list that is a folder', () => {
+    const listFile = path.join(dir, 'list');
+    const missing = { status: 2, out: 'scan-pr-text: the word list is missing or empty\nscan-pr-text: ERROR\n' };
+    assert.deepEqual(scan('', TEXT), missing);
+    rmSync(listFile);
+    assert.deepEqual(scan(null, TEXT), missing);
+    mkdirSync(listFile);
+    const folder = scan(null, TEXT);
+    assert.equal(folder.status, 2, folder.out);
+    assert.match(folder.out, /^scan-pr-text: the word list [^\n]*\nscan-pr-text: ERROR\n$/);
+  });
+
   it('the count of the words that cannot be made is a stop too', () => {
     const bin = path.join(dir, 'bin');
     mkdirSync(bin);
@@ -123,6 +135,24 @@ describe('a list that holds a word is used as it is written', () => {
     assert.deepEqual(scan(`${WORD}\n`, `a ${WORD.toUpperCase()}\n`), found);
     assert.deepEqual(scan('zz(list|x)word\n', 'a zzlistword\n'), found);
     assert.deepEqual(scan('zz(list|x)word\n', 'a zz(list|x)word\n'), clean);
+  });
+
+  it('a comment and an @ line beside a word are not patterns', () => {
+    for (const list of [`${WORD}\n# a\n@docs/ x\n`, `# a\n@docs/ x\n${WORD}\n`]) {
+      for (const text of ['a title\n\n# a b\n', 'a title\n\nsee @docs/ x\n', 'a title\n\nx\n']) assert.deepEqual(scan(list, text), clean);
+      assert.deepEqual(scan(list, `a ${WORD}\n`), found);
+    }
+  });
+
+  it('the text is read in the locale of the caller: one character of it is one character of a pattern', () => {
+    assert.deepEqual(scan('あ.う\n', 'あいう\n'), found);
+  });
+
+  it('a temporary directory whose name reads as an assignment', () => {
+    mkdirSync(path.join(dir, 'a=b'));
+    assert.deepEqual(scan(`${WORD}\n`, `a ${WORD}\n`, { temporary: 'a=b' }), found);
+    assert.deepEqual(scan(`${WORD}\n`, 'a title\n', { temporary: 'a=b' }), clean);
+    isStopped(scan('  \n', TEXT, { temporary: 'a=b' }), 'a blank line');
   });
 
   it('any word of the list, in any line of the text, and the general rules beside it', () => {

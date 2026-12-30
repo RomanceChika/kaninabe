@@ -92,10 +92,24 @@ describe("the fourth round after three with something left to fix (ST-253)", () 
     expect(judge(with3([...redA, ...threeB], last(60)))).toEqual([]);
   });
 
+  it.each([
+    ["the ruling of the basis stage of the same role, and no answer between", [...times(3, () => basisA(H(1), FINDING)), by(basisA(H(1)), 50), ...redA], clearAfter(50), ["rounds[12]"]],
+    ["a newer one after it", [...times(3, () => basisA(H(1), FINDING)), by(basisA(H(1)), 50), ...redA], clearAfter(51), []],
+    ["the ruling of a brief round of the same role", [by(briefA(), 50), ...redA], clearAfter(50), ["rounds[9]"]],
+    ["the ruling of a brief round of the other role", [by(briefB(), 50), ...redA], clearAfter(50), ["rounds[9]"]],
+    ["one that is older than an answer on the plan", [{ ...planB(), answer: answerLink(60) }, ...redA], clearAfter(50), ["rounds[9]"]],
+    ["one that is older than the answer of a clear round between the three", [...times(2, () => fullA(H(1), FINDING)), fullB(H(1), 60), fullA(H(1), FINDING)], clearAfter(50), ["rounds[9]"]],
+    ["an answer after the last round with findings does not end the ruling", [...redA, by(fullA(H(1)), 50), fullB(H(1), 60)], clearAfter(50), []],
+    ["nor does an answer before the first round that needs it", [...redA, fullB(H(1), 60)], clearAfter(50), []],
+    ["nor does a ruling of the other role after it", [...redA, by(fullA(H(1)), 50), by(fullB(H(1), 60), 55)], clearAfter(50), []],
+  ] as const)("compares with every link up to the last round with findings, and with none after it: %s", (_name, rounds, last, expected) => {
+    expect(judge(with3(rounds, last)).filter((line) => line.startsWith(RULED))).toEqual(expected.map((at) => `${RULED} ${at}`));
+  });
+
   it("says what is wrong, and names no value of the record", () => {
     const messages = (given: Raw): string[] => reviewRecord(factsSchema.parse(given), readBindings(STANDARD_BINDINGS)).map((f) => f.message);
     expect(messages(with3(redA))).toEqual(["three rounds of this role and stage had something left to fix: the round links the ruling to go on"]);
-    expect(messages(with3(redA, clearAfter(3)))).toEqual(["the ruling is an answer of a reviewer, or is not newer than the round with findings that it rules on"]);
+    expect(messages(with3(redA, clearAfter(3)))).toEqual(["the ruling is an answer of a reviewer, or is not newer than every comment that the record links up to the round with findings that it rules on"]);
     expect(messages(with3(redA, clearAfter(answerLink(50, "issues", REPO, 8))))).toEqual(["an answer or a ruling is not on this pull request (a ruling, and an answer on the brief or the plan, may be on the issue of `parent`), or the comments are not in order"]);
   });
 

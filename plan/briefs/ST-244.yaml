@@ -3,12 +3,11 @@ id: ST-244
 parent: 519
 kind: stopper
 goal:
-  - 語の一覧の走査は、効く語が無い一覧を受け取ると、走査せずに止まる
+  - PR の文の走査は、効く語が無い一覧を受け取ると、走査せずに止まる
   - 効く語が在る一覧での判定は変わらない
 scope:
   touches:
     - scripts/scan-pr-text.sh
-    - tests/pr-gate/
     - tests/push-gate/
   not_ours: []
 stops:

@@ -1,0 +1,18 @@
+brief: 1
+id: ST-250
+parent: 519
+kind: stopper
+goal:
+  - gate の step は、PR と親の Issue の comment を file で受け取る
+  - comment を取れなかった時は、gate が赤になる
+scope:
+  touches:
+    - .github/workflows/
+    - templates/workflows/
+    - scripts/privileged-workflows.tsv
+    - tests/pr-gate/
+  not_ours: []
+stops:
+  - 持ち主の設定を変えないと進めない
+  - gate の判定を変えないと進めない
+  - workflow の権限を、読むことより広げないと進めない

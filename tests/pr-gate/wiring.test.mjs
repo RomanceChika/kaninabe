@@ -16,7 +16,7 @@
  * `|` literal blocks, flow sequences of plain words, and plain scalars of a closed form (a small character set, no indicator
  * at the start, no `:` or ` #`, no tab); a word or number that YAML would type (true, no, null, 5 ...) is accepted only where
  * this workflow has exactly that (`persist-credentials: false`, `cancel-in-progress: true`, `timeout-minutes: 10`, the key `on`);
- * an expression is accepted only if it is one of the known four; a quoted scalar, an anchor, a tag, a folded block or a flow map
+ * an expression is accepted only if it is one of the known six; a quoted scalar, an anchor, a tag, a folded block or a flow map
  * is refused. Anything else throws, so a new shape stops the test instead of being skipped. What this test checks: the key sets
  * of the file, its wiring, the class rule on its shell, and the behaviour of the extracted shell.
  */
@@ -165,6 +165,26 @@ const INSTALL_STEP_LINES = [
   'node="$RUNNER_TEMP/gate-node/bin"; log="$RUNNER_TEMP/gate-install-log"',
   'PATH="$node:$PATH" "$node/npm" ci --ignore-scripts --prefix tools > "$log" 2>&1 || stop "cannot install the dependencies of the gate"',
 ];
+const COMMENTS_STEP_LINES = [
+  'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
+  'umask 077',
+  'n=$(jq -r \'.pull_request.number\' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"',
+  'case $n in \'\'|0*|*[!0-9]*) stop "the pull request number is not a number" ;; esac',
+  'case $GITHUB_REPOSITORY in \'\'|*[!A-Za-z0-9._/-]*) stop "the repository name has another form" ;; esac',
+  'raw="$RUNNER_TEMP/gate-comments-raw"; places="$RUNNER_TEMP/gate-comments-places"; log="$RUNNER_TEMP/gate-comments-log"',
+  'mkdir "$raw" || stop "cannot make the directory of the comments"',
+  'printf \'%s\\n\' "issues/$n/comments" "pulls/$n/comments" "pulls/$n/reviews" > "$places" || stop "cannot write the places of the comments"',
+  'awk \'/^  - issue: [1-9][0-9]*$/ { print "issues/" $3 "/comments"; n++; next } /^[ -]*issue/ { bad = 1 } END { exit (bad || !n) }\' plan/pbis.yaml >> "$places" || stop "cannot read the parent issues"',
+  'k=0',
+  'while IFS= read -r place; do',
+  'k=$((k + 1))',
+  'gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/$place?per_page=100" < /dev/null > "$raw/$k.json" 2>> "$log" || stop "cannot get the comments"',
+  '[ -s "$raw/$k.json" ] || stop "an answer about the comments is empty"',
+  'done < "$places"',
+  'jq -s \'def is(t): select(type == t) // error("form"); def maybe(t): if . == null then null else is(t) end; {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (.updated_at // .submitted_at | is("string")), body: (.body | is("string")), app: (.performed_via_github_app | maybe("object") | .slug | maybe("string")), author: (.user | maybe("object") | .id | maybe("number"))}]}\' "$raw"/*.json > "$RUNNER_TEMP/gate-comments.json" 2>> "$log" || stop "the comments have another form"',
+];
+/** The one line that calls gh: it reads (GET) a place of this repository, every page, and its output goes to files. */
+const GH_LINE = COMMENTS_STEP_LINES.find((l) => l.startsWith('gh '));
 const JUDGE_STEP_LINES = [
   'stop() { echo "pr-gate: could not run ($1)"; exit 2; }',
   'is_hex() { case $1 in \'\'|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = "$2" ]; }',
@@ -174,10 +194,11 @@ const JUDGE_STEP_LINES = [
   'n=$(jq -r \'.pull_request.number\' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"',
   'case $n in \'\'|0*|*[!0-9]*) stop "the pull request number is not a number" ;; esac',
   'case $GITHUB_REPOSITORY in \'\'|*[!A-Za-z0-9._/-]*) stop "the repository name has another form" ;; esac',
-  'node="$RUNNER_TEMP/gate-node/bin/node"; request="$RUNNER_TEMP/gate-request.json"; out="$RUNNER_TEMP/gate-out"; text="$RUNNER_TEMP/gate-judge-out"',
+  'node="$RUNNER_TEMP/gate-node/bin/node"; request="$RUNNER_TEMP/gate-request.json"; out="$RUNNER_TEMP/gate-out"; text="$RUNNER_TEMP/gate-judge-out"; comments="$RUNNER_TEMP/gate-comments.json"',
+  '[ -s "$comments" ] || stop "the comments are missing"',
   'jq -n --arg base "$BASE_SHA" --arg head "$HEAD_SHA" --arg repository "$GITHUB_REPOSITORY" --argjson pr "$n" --arg out "$out" \'{base: $base, head: $head, repository: $repository, pr: $pr, out: $out}\' > "$request" || stop "cannot write the request"',
   'rc=0',
-  '"$node" tools/gate/src/cli.ts judge "$request" > "$text" 2> "$text.err" || rc=$?',
+  'GATE_COMMENTS="$comments" "$node" tools/gate/src/cli.ts judge "$request" > "$text" 2> "$text.err" || rc=$?',
   'LC_ALL=C tr -c \'\\n -~\' \'?\' < "$text" > "$text.ascii" || stop "cannot make the output of the gate printable"',
   'sed -e \'s/##\\[/## [/g\' -e \'s/^/gate> /\' -e \'$a\\\' "$text.ascii" || stop "cannot print the output of the gate"',
   '[ ! -s "$text.err" ] || echo "pr-gate: the gate wrote to its error stream (kept in a file of the runner, not printed)"',
@@ -194,23 +215,25 @@ const JUDGE_STEP_LINES = [
 
 const NODE_PIN = pinned('Node for the v3 gates (one exact version, its sha256 written here)', undefined, NODE_STEP_LINES);
 const INSTALL_PIN = pinned('The dependencies of the v3 gates (the lockfile, no script of any package)', undefined, INSTALL_STEP_LINES);
+const COMMENTS_PIN = pinned('The comments of the pull request and of the parent issues, as data', { GH_TOKEN: '${{ github.token }}' }, COMMENTS_STEP_LINES);
 const JUDGE_PIN = pinned('The v3 gates judge the pull request', { BASE_SHA: '${{ github.sha }}', HEAD_SHA: '${{ github.event.pull_request.head.sha }}' }, JUDGE_STEP_LINES);
 
-/** The eleven pinned run steps, in the order of the workflow. */
-const PINS = [NAME_PIN, FORK_PIN, ASIDE_PIN, SCAN_PIN, TEXT_PIN, FETCH_PIN, NODE_PIN, INSTALL_PIN, JUDGE_PIN, GUARD_PIN, TIE_PIN];
-const V3_PINS = [NODE_PIN, INSTALL_PIN, JUDGE_PIN];
-/** What marks each of the three new steps: a piece of text that is in the step of that pin and in no other step. */
-const MARKS = [['gate-node.tar.xz', NODE_PIN], ['/npm" ci', INSTALL_PIN], ['cli.ts judge', JUDGE_PIN]];
+/** The twelve pinned run steps, in the order of the workflow. */
+const PINS = [NAME_PIN, FORK_PIN, ASIDE_PIN, SCAN_PIN, TEXT_PIN, FETCH_PIN, NODE_PIN, INSTALL_PIN, COMMENTS_PIN, JUDGE_PIN, GUARD_PIN, TIE_PIN];
+const V3_PINS = [NODE_PIN, INSTALL_PIN, COMMENTS_PIN, JUDGE_PIN];
+/** What marks each of the four v3 steps: a piece of text that is in the step of that pin and in no other step. */
+const MARKS = [['gate-node.tar.xz', NODE_PIN], ['/npm" ci', INSTALL_PIN], ['gh api', COMMENTS_PIN], ['cli.ts judge', JUDGE_PIN]];
 const isNode = (s) => (s.run ?? '').includes(MARKS[0][0]);
 const isInstall = (s) => (s.run ?? '').includes(MARKS[1][0]);
-const isJudge = (s) => (s.run ?? '').includes(MARKS[2][0]);
-const isV3 = (s) => isNode(s) || isInstall(s) || isJudge(s);
+const isComments = (s) => (s.run ?? '').includes(MARKS[2][0]);
+const isJudge = (s) => (s.run ?? '').includes(MARKS[3][0]);
+const isV3 = (s) => isNode(s) || isInstall(s) || isComments(s) || isJudge(s);
 /** A pin as a step (the run text is its lines, each followed by a line feed, as the fetch step is built). */
 const stepOf = (pin) => ({ name: pin.name, ...(pin.env === undefined ? {} : { env: { ...pin.env } }), run: `${pin.lines.join('\n')}\n` });
 const sameStep = (s, pin) => s.name === pin.name && JSON.stringify(s.env ?? null) === JSON.stringify(pin.env ?? null) && JSON.stringify(codeLines(s.run)) === JSON.stringify(pin.lines);
 const CHECKOUT = steps.find((s) => 'uses' in s);
 /**
- * The reference list: the eleven pinned run steps (name, env, run text) in the order of the workflow, with a copy of the real workflow's one
+ * The reference list: the twelve pinned run steps (name, env, run text) in the order of the workflow, with a copy of the real workflow's one
  * `uses` step at the second place; then `mutate(copy)`. Every mutation case of the closed shape is made on this list, never on the real steps.
  */
 const referenceList = (mutate = () => {}) => {
@@ -238,6 +261,7 @@ const KINDS = [
   ['fetch', (s) => s.run?.includes('git fetch')],
   ['Node', isNode],
   ['install', isInstall],
+  ['comments', isComments],
   ['judge', isJudge],
   ['workflow guard', (s) => s.run?.includes('scripts/check-workflows.mjs')],
   ['tie', (s) => s.run?.includes('pr-gate: passed')],
@@ -255,14 +279,14 @@ const orderProblems = (list) => {
 
 /** The one line that runs node: the workflow guard, with the base's own two tables. */
 const GUARD_CALL = 'node scripts/check-workflows.mjs --head "$HEAD_SHA" --contexts scripts/required-contexts.tsv --privileged scripts/privileged-workflows.tsv || rc=$?';
-/** The words that no line of a run block of the gate may hold, unless the step is exactly one of the three pins of the v3 steps (or it is the guard call). */
+/** The words that no line of a run block of the gate may hold, unless the step is exactly one of the four pins of the v3 steps (or it is the guard call). */
 const FORBIDDEN_WORDS = /\b(tar|unzip|bash|source|eval|exec|curl|wget|gh|node|python3?|perl|ruby|xargs|nohup)\b|\/(sh|dash|zsh|ksh|busybox)(?![\w.-])/;
 
 /** What is wrong with the run blocks of a list of steps (empty when the shape is the closed one). */
 function runClosureProblems(list) {
   const out = [];
   const rs = list.filter((s) => s.run !== undefined);
-  // every run step is one of the eleven pinned ones, once, with its pinned env and code lines
+  // every run step is one of the twelve pinned ones, once, with its pinned env and code lines
   for (const pin of PINS) {
     const found = rs.filter((s) => s.name === pin.name);
     if (found.length !== 1) out.push(`${found.length} steps are named "${pin.name}"`);
@@ -308,7 +332,7 @@ describe('the YAML subset parser fails loudly on what it does not understand', (
       ['a single-quoted value', "a: 'b'\n"], ['a double-quoted value', 'a: "b"\n'], ['a double-quoted value with an escape', 'a: "b\\n"\n'], ['a quoted value and a comment', 'a: "b" # c\n'],
       ['a flow map', 'a: {b: c}\n'], ['a flow sequence with a quote', 'a: ["b"]\n'], ['an unclosed flow sequence', 'a: [b\n'], ['a flow sequence with a nested one', 'a: [[b]]\n'],
       ['true', 'a: true\n'], ['yes', 'a: yes\n'], ['no', 'a: no\n'], ['off', 'a: off\n'], ['null', 'a: null\n'], ['a tilde', 'a: ~\n'], ['False', 'a: False\n'], ['a number', 'a: 1\n'], ['a float', 'a: 1.5\n'], ['a hex number', 'a: 0x1f\n'],
-      ['a character outside the set', 'a: b;c\n'], ['a pipe inside', 'a: b|c\n'], ['a backslash inside', 'a: b\\c\n'], ['an unknown expression', 'a: ${{ github.token }}\n'], ['an unbalanced expression', 'a: ${{ github.sha\n'], ['a bare dollar brace', 'a: x}\n'],
+      ['a character outside the set', 'a: b;c\n'], ['a pipe inside', 'a: b|c\n'], ['a backslash inside', 'a: b\\c\n'], ['an unknown expression', 'a: ${{ github.actor }}\n'], ['an unbalanced expression', 'a: ${{ github.sha\n'], ['a bare dollar brace', 'a: x}\n'],
       ['an expression with other spacing', 'a: ${{github.sha}}\n'], ['a trailing blank', 'a: b \n'],
       ['the wrong value for a pinned key', 'timeout-minutes: 6\n'], ['a fetch depth of 1', 'fetch-depth: 1\n'], ['a fetch depth of 0 in another form', 'fetch-depth: 00\n'], ['the right word in another case for a pinned key', 'persist-credentials: False\n'], ['yes for a pinned key', 'persist-credentials: no\n'], ['quoted for a pinned key', 'cancel-in-progress: "true"\n'],
       ['a key YAML types', 'yes: b\n'], ['a numeric key', '1: b\n'], ['a null key', 'null: b\n'],
@@ -366,7 +390,9 @@ function shapeProblems(doc) {
     } else {
       sameKeys(st, ['name', 'run', 'env'], where, out);
       required(st, ['name', 'run'], where);
-      sameKeys(st.env ?? {}, ['SCAN_WORDS', 'HEAD_SHA', 'BASE_SHA'], `${where} env`, out);
+      sameKeys(st.env ?? {}, ['SCAN_WORDS', 'HEAD_SHA', 'BASE_SHA', 'GH_TOKEN'], `${where} env`, out);
+      // the token of the run is only in the step that reads the comments
+      if (st.env && 'GH_TOKEN' in st.env && !(isComments(st) && st.env.GH_TOKEN === '${{ github.token }}')) out.push(`${where} env: GH_TOKEN is only ever \`github.token\`, and only in the step that reads the comments`);
       // BASE_SHA is the base commit of the run, and only the step that judges has it
       if (st.env && 'BASE_SHA' in st.env && !(isJudge(st) && st.env.BASE_SHA === '${{ github.sha }}')) out.push(`${where} env: BASE_SHA is only ever \`github.sha\`, and only in the step that judges`);
     }
@@ -392,6 +418,8 @@ describe('pr-gate.yml: the shape is closed (only allowed keys)', () => {
     ['a key nobody listed on the job', '    timeout-minutes: 10\n', '    timeout-minutes: 10\n    outputs:\n      x: val\n'],
     ['BASE_SHA of the judging step given the head sha', '          BASE_SHA: ${{ github.sha }}\n', '          BASE_SHA: ${{ github.event.pull_request.head.sha }}\n'],
     ['a BASE_SHA added to the fetch step', '      - name: Fetch the head commit, as data\n        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n', '      - name: Fetch the head commit, as data\n        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n          BASE_SHA: ${{ github.sha }}\n'],
+    ['the token given to the judging step', '          BASE_SHA: ${{ github.sha }}\n', '          BASE_SHA: ${{ github.sha }}\n          GH_TOKEN: ${{ github.token }}\n'],
+    ['another value as the token', '          GH_TOKEN: ${{ github.token }}\n', '          GH_TOKEN: ${{ secrets.SCAN_WORDS }}\n'],
     ['an env name that is not allowed', '          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n', '          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n          TITLE: x\n'],
     ['a with key that is not allowed', '          persist-credentials: false\n', '          persist-credentials: false\n          submodules: val\n'],
     ['a second job', 'jobs:\n', 'jobs:\n  other:\n    runs-on: ubuntu-latest\n    steps:\n      - name: x\n        run: |\n          true\n'],
@@ -433,8 +461,8 @@ describe('pr-gate.yml: wiring', () => {
     assert.deepEqual(wf.on.pull_request_target, { types: ['opened', 'edited', 'synchronize', 'reopened', 'ready_for_review'] });
   });
 
-  it('has top-level permissions of exactly contents: read, and no job widens them', () => {
-    assert.deepEqual(wf.permissions, { contents: 'read' });
+  it('has top-level permissions of exactly three scopes at read (contents, issues, pull-requests), and no job widens them', () => {
+    assert.deepEqual(wf.permissions, { contents: 'read', issues: 'read', 'pull-requests': 'read' });
     assert.equal(job.permissions, undefined);
     assert.equal(Object.keys(wf.jobs).length, 1);
     assert.deepEqual(Object.keys(wf.jobs), ['gate']);
@@ -479,13 +507,13 @@ describe('pr-gate.yml: wiring', () => {
     assert.equal(job.env ?? null, null);
   });
 
-  it('has no expression inside any run block, and the expressions it has are exactly the known five (the head sha is read three times: by the fetch, judge and workflow guard steps; github.sha twice: the checkout and the judge)', () => {
+  it('has no expression inside any run block, and the expressions it has are exactly the known six (the head sha is read three times: by the fetch, judge and workflow guard steps; github.sha twice: the checkout and the judge; the token once: the step that reads the comments)', () => {
     // An expression is substituted into the script text before the shell runs, so one that holds text from the pull request
     // (a branch name, a label) is script injection in a job that runs with the base repository's rights.
     for (const s of runs) assert.ok(!s.run.includes('${{'), `the run block of "${s.name}" holds an expression`);
     const code = workflowText.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
     const found = [...code.matchAll(/\$\{\{\s*(.*?)\s*\}\}/g)].map((m) => m[1]).sort();
-    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha', 'github.sha', 'secrets.SCAN_WORDS']);
+    assert.deepEqual(found, ['github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.head.sha', 'github.event.pull_request.number', 'github.sha', 'github.sha', 'github.token', 'secrets.SCAN_WORDS']);
     assert.equal(code.split('${{').length - 1, found.length, 'an expression that the pattern did not read');
   });
 
@@ -496,7 +524,7 @@ describe('pr-gate.yml: wiring', () => {
     assert.deepEqual(parseYaml('name: x\njobs:\n  gate:\n    steps: [opened, edited]\n').jobs.gate.steps, ['opened', 'edited']);
   });
 
-  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, text, fetch, Node, install, judge, workflow guard, tie (twelve kinds; the passed line is printed last)', () => {
+  it('has the steps in this order: name, checkout, fork, set aside the signature block, scan, text, fetch, Node, install, comments, judge, workflow guard, tie (thirteen kinds; the passed line is printed last)', () => {
     assert.deepEqual(orderProblems(steps), []);
   });
 
@@ -510,9 +538,9 @@ describe('pr-gate.yml: wiring', () => {
     for (const sub of ['show', 'checkout', 'switch', 'worktree', 'reset', 'merge', 'apply', 'restore', 'read-tree', 'submodule', 'clone', 'pull', 'cat-file', 'diff', 'log', 'rev-parse']) {
       assert.ok(!code.some((l) => new RegExp(`\\bgit\\s+(-\\S+\\s+)*${sub}\\b`).test(l)), `git ${sub}`);
     }
-    // on the raw text of the run blocks, comment lines included: no gh, no wget, and curl on one line, the pinned download of the Node archive
+    // on the raw text of the run blocks, comment lines included: no wget, gh on one line, the pinned read of the comments, and curl on one line, the pinned download of the Node archive
     const raw = runs.flatMap((s) => s.run.split('\n'));
-    assert.deepEqual(raw.filter((l) => /\bgh\b|\bwget\b/.test(l)), [], 'no other way to reach the head');
+    assert.deepEqual(raw.filter((l) => /\bgh\b|\bwget\b/.test(l)).map((l) => l.trim()), [GH_LINE], 'no other way to reach the head');
     assert.deepEqual(raw.filter((l) => /\bcurl\b/.test(l)).map((l) => l.trim()), [NODE_STEP_LINES[4]]);
   });
 
@@ -521,7 +549,7 @@ describe('pr-gate.yml: wiring', () => {
     assert.ok(steps.at(-1).run.includes('printf \'pr-gate: passed pr %s head %s base %s text sha256 %s\\n\' "$n" "$head" "$GITHUB_SHA" "$hash"'));
   });
 
-  it('has run blocks of the closed shape: every step is one of the eleven pinned ones, git is on one line, and nothing unpacks or runs other code', () => {
+  it('has run blocks of the closed shape: every step is one of the twelve pinned ones, git is on one line, and nothing unpacks or runs other code', () => {
     assert.deepEqual(runClosureProblems(steps), []);
   });
 
@@ -741,16 +769,18 @@ function event({ title = TITLE, body = BODY, number = 42, head = HEAD, repo = RE
  * pre, rawEvent, runnerName as there. The steps run in `work`, a copy of the fixture base checkout; with `all`, a copy of a plain
  * clone that has every branch; with `workFrom`, a copy of that directory. Two more options: `repo` (GITHUB_REPOSITORY) and `list` (the
  * steps, for a case that changes one).
- * The workflow guard step runs only when asked for (`guard`). The three v3 steps run only when named in `v3`, a list out of 'node',
- * 'install' and 'judge' (the default is the empty list); `only` applies beside it. No test reaches the network: in every run a shim named
+ * The workflow guard step runs only when asked for (`guard`). The four v3 steps run only when named in `v3`, a list out of 'node',
+ * 'install', 'comments' and 'judge' (the default is the empty list); `only` applies beside it. When 'judge' is named without 'comments', the file
+ * of the comments is made here, with none in it (the step that makes it has its own test file, comments.test.mjs). No test reaches the network: in every run a shim named
  * curl is first on the path, and unless a case gives its own it prints a line and ends with 97.
  */
-const V3_BY_NAME = { node: isNode, install: isInstall, judge: isJudge };
+const V3_BY_NAME = { node: isNode, install: isInstall, comments: isComments, judge: isJudge };
 function runJob({ ev = event(), words = LIST, base = BASE, shims = {}, only = () => true, pre = () => {}, rawEvent, runnerName = 'runner-temp', all = false, guard = false, v3 = [], repo = REPO, list = steps, workFrom } = {}) {
   // the workflow guard step runs only when asked for (`guard`): the head commit is in the workspace only after the fetch step has run
   return runJobWith({
     steps: list, ev, base, repo, shims: { curl: 'echo "the test reached curl"; exit 97', node: `exec "${process.execPath}" "$@"`, ...shims },
-    only: (s) => (guard || !isGuard(s)) && (!isV3(s) || v3.some((k) => V3_BY_NAME[k](s))) && only(s), pre, rawEvent, runnerName,
+    only: (s) => (guard || !isGuard(s)) && (!isV3(s) || v3.some((k) => V3_BY_NAME[k](s))) && only(s), rawEvent, runnerName,
+    pre: (d) => { if (v3.includes('judge') && !v3.includes('comments')) writeFileSync(path.join(d.runnerTemp, 'gate-comments.json'), '{"comments":[]}\n'); pre(d); },
     ctx: { 'secrets.SCAN_WORDS': words, 'github.event.pull_request.head.sha': ev.pull_request?.head?.sha ?? '', 'github.sha': base },
     makeWork: (dir) => { const work = path.join(dir, 'work'); cpSync(workFrom ?? (all ? FIX.workAll : FIX.work), work, { recursive: true, verbatimSymlinks: true }); return work; },
   });
@@ -979,7 +1009,7 @@ describe('pr-gate.yml: the run blocks, executed', () => {
         const good = runJob({ shims: { jq: `echo x >> "${countFile}"; exec ${REAL.jq} "$@"` } });
         assert.equal(good.status, 0, good.out);
         const count = readFileSync(countFile, 'utf8').split('\n').filter((l) => l === 'x').length;
-        // the run blocks that were run: the local executor leaves the workflow guard and the three v3 steps out unless asked
+        // the run blocks that were run: the local executor leaves the workflow guard and the four v3 steps out unless asked
         const executed = runs.filter((x) => !isGuard(x) && !isV3(x)).length;
         assert.ok(count >= executed, `a full run calls jq at least once per step (saw ${count} calls, ${executed} steps)`);
         for (let n = 1; n <= count; n++) {
@@ -1063,13 +1093,15 @@ describe('pr-gate.yml: the run blocks, executed', () => {
 const SIG = `\n\n---\n_${'Generated'} by [Claude Code](https://claude.ai/code)_`;
 
 describe('pr-gate.yml: wiring of the trailing signature block', () => {
-  it('has no write permission and no way to edit the description: contents: read only, no gh or API call, and one curl line (the download of Node)', () => {
-    assert.deepEqual(wf.permissions, { contents: 'read' });
+  it('has no write permission and no way to edit the description: every scope is read, one gh line (a GET of the comments), and one curl line (the download of Node)', () => {
+    assert.deepEqual([...new Set(Object.values(wf.permissions))], ['read']);
     assert.equal(job.permissions, undefined);
     const raw = runs.map((s) => s.run).join('\n');
-    assert.ok(!/\bgh\b|\bwget\b|api\.github\.com|PATCH/.test(raw));
+    assert.ok(!/\bwget\b|api\.github\.com|PATCH|POST|PUT|DELETE/.test(raw));
+    assert.deepEqual(raw.split('\n').filter((l) => /\bgh\b/.test(l)).map((l) => l.trim()), [GH_LINE]);
+    assert.ok(GH_LINE.startsWith('gh api --method GET '));
     assert.deepEqual(raw.split('\n').filter((l) => /\bcurl\b/.test(l)).map((l) => l.trim()), [NODE_STEP_LINES[4]], 'curl is on one line: the pinned download of Node');
-    assert.ok(!/GITHUB_TOKEN|github\.token/.test(workflowText.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')));
+    assert.deepEqual(workflowText.split('\n').filter((l) => !l.trim().startsWith('#') && /TOKEN|github\.token/i.test(l)).map((l) => l.trim()), ['GH_TOKEN: ${{ github.token }}']);
   });
 
   it('has exactly one step that calls the script, after the fork step and before the scan, whose only input is the event file', () => {
@@ -1202,7 +1234,7 @@ describe('pr-gate.yml: the workflow guard step', () => {
   });
 });
 
-// ---- 6. the three steps of the v3 gates (brief S0-2b4b): held as text ----
+// ---- 6. the four steps of the v3 gates (brief S0-2b4b): held as text ----
 
 /** The problems of the class rule on the text of one run block: the detector, `$(...)` in an argument of echo or printf, and the runner files. */
 const classProblems = (run) => {
@@ -1221,8 +1253,8 @@ const classProblems = (run) => {
 /** The lines of a text that are not printable ASCII (a carriage return, a form feed, a blank that is not ASCII ...). */
 const printableProblems = (text) => text.split('\n').flatMap((l, n) => (/^[\x20-\x7e]*$/.test(l) ? [] : [`line ${n + 1}`]));
 
-describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
-  it('has each pinned list of the three steps free of every finding of the class rule (the detector, `$(...)` in an echo, the runner files)', () => {
+describe('pr-gate.yml: the four steps of the v3 gates, held as text', () => {
+  it('has each pinned list of the four steps free of every finding of the class rule (the detector, `$(...)` in an echo, the runner files)', () => {
     for (const pin of V3_PINS) assert.deepEqual(classProblems(stepOf(pin).run), [], pin.name);
     assert.ok(classProblems('x=$(a | b)').length > 0 && classProblems('echo "$(date)"').length > 0 && classProblems('echo x >> "$GITHUB_PATH"').length > 0, 'the rules are live');
   });
@@ -1258,7 +1290,7 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
     assert.deepEqual(workflowText.split('\n').filter((l) => !l.trim().startsWith('#') && l.includes('secrets.')).map((l) => l.trim()), ['SCAN_WORDS: ${{ secrets.SCAN_WORDS }}']);
   });
 
-  describe('the closed shape sees a change of each of the three steps, of each old step, and of what hides a line from the pins (made on the reference list)', () => {
+  describe('the closed shape sees a change of each of the four steps, of each old step, and of what hides a line from the pins (made on the reference list)', () => {
     it('finds nothing on the reference list, and the order function finds nothing on it', () => {
       assert.deepEqual(runClosureProblems(referenceList()), []);
       assert.deepEqual(orderProblems(referenceList()), []);
@@ -1279,6 +1311,14 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
       ['judge replaced by another command', JUDGE_PIN, (r) => r.replace(' judge "$request"', ' freeze "$request"')],
       ['the case gaining 1) exit 0', JUDGE_PIN, (r) => r.replace('2) exit 2 ;;', '2) exit 2 ;;\n1) exit 0 ;;')],
       ['a leading zero accepted in the pull request number', JUDGE_PIN, (r) => r.replace("''|0*|*[!0-9]*", "''|*[!0-9]*")],
+      ['another method of the API', COMMENTS_PIN, (r) => r.replace('--method GET', '--method POST')],
+      ['only the first page', COMMENTS_PIN, (r) => r.replace(' --paginate', '')],
+      ['another repository', COMMENTS_PIN, (r) => r.replace('repos/$GITHUB_REPOSITORY/', 'repos/octo/other/')],
+      ['the errors of gh in the log', COMMENTS_PIN, (r) => r.replace('"$raw/$k.json" 2>> "$log"', '"$raw/$k.json"')],
+      ['a failure of gh that is passed over', COMMENTS_PIN, (r) => r.replace(' || stop "cannot get the comments"', ' || rc=$?')],
+      ['the comments printed', COMMENTS_PIN, (r) => `${r}cat "$RUNNER_TEMP/gate-comments.json"\n`],
+      ['the gate not told where the comments are', JUDGE_PIN, (r) => r.replace('GATE_COMMENTS="$comments" ', '')],
+      ['the gate run without the file of the comments', JUDGE_PIN, (r) => r.replace(/\[ -s "\$comments" \].*\n/, '')],
     ];
     for (const [what, pin, edit] of edits) {
       it(`${what}`, () => {
@@ -1291,9 +1331,9 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
       assert.ok(runnerFileProblems(stepNamed(list, NODE_PIN).run).length > 0);
       assert.ok(runClosureProblems(list).some((p) => p.includes(`"${NODE_PIN.name}"`)));
     });
-    it('the same three steps moved before the fork step are seen by the order function', () => {
-      const list = mutatedList((l) => { const three = l.splice(7, 3); l.splice(2, 0, ...three); });
-      assert.equal(list.length, 12);
+    it('the same four steps moved before the fork step are seen by the order function', () => {
+      const list = mutatedList((l) => { const four = l.splice(7, 4); l.splice(2, 0, ...four); });
+      assert.equal(list.length, 13);
       assert.ok(orderProblems(list).length > 0);
     });
     it('one changed character in each of the eight old steps', () => {
@@ -1322,7 +1362,7 @@ describe('pr-gate.yml: the three steps of the v3 gates, held as text', () => {
         }
       }
     });
-    it('a comment line that ends with a backslash, followed by a line with a command, in the fetch step and in each of the three new steps', () => {
+    it('a comment line that ends with a backslash, followed by a line with a command, in the fetch step and in each of the four v3 steps', () => {
       for (const pin of [FETCH_PIN, ...V3_PINS]) {
         const list = mutatedList((l) => { const st = stepNamed(l, pin); st.run = `# a comment \\\ncurl x\n${st.run}`; });
         assert.ok(runClosureProblems(list).some((p) => p.includes('ends with a backslash') && p.startsWith(`${pin.name}:`)), pin.name);
@@ -1342,7 +1382,7 @@ describe('ci.yml: the trial job is gone', () => {
   });
 });
 
-// ---- 8. the three steps, executed (no network: the tools they call are shims or fakes) ----
+// ---- 8. three of the four steps, executed (the comments step has its own test file) (no network: the tools they call are shims or fakes) ----
 
 describe('pr-gate.yml: step A, the Node archive', () => {
   // a small archive built here: one directory at the top and a file bin/marker in it, as the archive of Node is shaped

@@ -43,7 +43,7 @@ const expressionsOf = (text) => [...code(text).matchAll(/\$\{\{\s*(.*?)\s*\}\}/g
 
 /** What each listed file may splice in as an expression. A new expression is a change to this table, which a review sees. */
 const ALLOWED_EXPRESSIONS = {
-  '.github/workflows/pr-gate.yml': ['github.sha', 'github.event.pull_request.number', 'github.event.pull_request.head.sha', 'secrets.SCAN_WORDS'],
+  '.github/workflows/pr-gate.yml': ['github.sha', 'github.event.pull_request.number', 'github.event.pull_request.head.sha', 'secrets.SCAN_WORDS', 'github.token'],
   '.github/workflows/tag.yml': ['github.event.workflow_run.head_sha', 'github.event.workflow_run.conclusion', 'github.event.workflow_run.event', 'github.event.workflow_run.head_repository.full_name', 'github.repository', 'github.event.workflow_run.head_branch'],
 };
 const TAG_CONDITIONS = ["github.event.workflow_run.conclusion == 'success'", "github.event.workflow_run.event == 'push'", 'github.event.workflow_run.head_repository.full_name == github.repository', "github.event.workflow_run.head_branch == 'dev'"];
@@ -134,8 +134,10 @@ describe('privileged workflows: each rule sees its mutation', () => {
     seen(gate, 'HEAD_SHA: ${{ github.event.pull_request.head.sha }}', 'HEAD_SHA: ${{ github.event.pull_request.title }}', G);
   });
   it('permissions: absent, widened, or a job that writes', () => {
-    seen(gate, 'permissions:\n  contents: read\n', '', G);
-    seen(gate, 'permissions:\n  contents: read\n', 'permissions:\n  contents: write\n', G);
+    // the whole block, and every scope that is in it
+    const block = textOf(gate).match(/^permissions:\n((?:  [a-z-]+: read\n)+)/m);
+    seen(gate, block[0], '', G);
+    for (const line of block[1].match(/.+\n/g)) seen(gate, line, line.replace('read', 'write'), G);
     seen(tag, 'permissions:\n  contents: write\n', 'permissions:\n  contents: write\n  actions: write\n', T);
   });
   it('the fork stop removed or weakened', () => {

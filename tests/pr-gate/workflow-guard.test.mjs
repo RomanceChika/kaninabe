@@ -416,8 +416,8 @@ describe('check-workflows: the verdicts on a head commit (the mutations)', () =>
     it('a listed workflow whose write scopes differ from the table is a finding: more, a job-level write, write-all, no permissions at all', () => {
       found(guard(fixture({ '.github/workflows/pr-gate.yml': real('pr-gate.yml').replace('permissions:\n  contents: read', 'permissions:\n  contents: write') })), 'pr-gate.yml writes contents');
       found(guard(fixture({ '.github/workflows/pr-gate.yml': real('pr-gate.yml').replace('    runs-on: ubuntu-latest\n', '    runs-on: ubuntu-latest\n    permissions:\n      pull-requests: write\n') })), 'a job-level write in pr-gate.yml');
-      found(guard(fixture({ '.github/workflows/pr-gate.yml': real('pr-gate.yml').replace('permissions:\n  contents: read', 'permissions: write-all') })), 'write-all');
-      found(guard(fixture({ '.github/workflows/pr-gate.yml': real('pr-gate.yml').replace('permissions:\n  contents: read\n\n', '') })), 'no permissions');
+      found(guard(fixture({ '.github/workflows/pr-gate.yml': real('pr-gate.yml').replace('permissions:\n  contents: read\n  issues: read\n  pull-requests: read', 'permissions: write-all') })), 'write-all');
+      found(guard(fixture({ '.github/workflows/pr-gate.yml': real('pr-gate.yml').replace('permissions:\n  contents: read\n  issues: read\n  pull-requests: read\n\n', '') })), 'no permissions');
       found(guard(fixture({ '.github/workflows/tag.yml': real('tag.yml').replace('  contents: write', '  contents: write\n  pull-requests: write') })), 'tag.yml writes more than contents');
       found(guard(fixture({ '.github/workflows/tag.yml': real('tag.yml').replace('permissions:\n  contents: write\n\n', '') })), 'tag.yml with no permissions');
     });

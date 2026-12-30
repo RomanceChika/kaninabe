@@ -88,6 +88,12 @@
     "failure-path": 1
    },
    "commit": "5c5b0b7099da82af20f596a9d6f1e69a9cdfc429"
+  },
+  {
+   "scope": "basis",
+   "role": "reviewer-a",
+   "verdict": "clear",
+   "commit": "eecfe50a2089e0b3809e30273f91395dae094c14"
   }
  ]
 }

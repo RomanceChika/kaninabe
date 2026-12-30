@@ -179,13 +179,13 @@ jobs:
       # html_url, created_at, updated_at, body, app and author. `app` is the slug of the app that posted it; it is null when the answer names no
       # app, and the API names none for a comment on a line or a review, whoever posted it. `author` is the numeric id of the account, null when it
       # is gone. A review has one time, submitted_at, which is its created_at; its updated_at is null, because a review can be edited later and
-      # the REST API does not say when. `body` is the text as gh gives it: gh writes the control characters that have no short escape in JSON, and
-      # the written escape of one, as `^` and another character. Anyone may comment on a public repository: nothing here acts on a comment, and
-      # neither the file nor the output of gh is printed. Of the steps that run a command only this one has the token, and the token can only read.
-      # Whatever cannot be read, in whole and in this form, is "could not run", and then there is no file. The pages of an answer are numbered,
-      # so a comment that is deleted between two pages moves a later one out of both. Everything is therefore read twice, and a comment of the
-      # first reading that the second does not have stops the step: the lists are oldest first and a new comment comes at the end, so when none is
-      # gone, nothing was moved, and the first reading is whole.
+      # the REST API does not say when. `body` is the text as gh gives it: gh writes most of the control characters that have no short escape in
+      # JSON, and the written escape of one, as `^` and another character. Anyone may comment on a public repository: nothing here acts on a
+      # comment, and neither the file nor the output of gh is printed. Of the steps that run a command only this one has the token, and the token
+      # can only read. Whatever cannot be read, in whole and in this form, is "could not run", and then there is no file. The pages of an answer
+      # are numbered, so a comment that is deleted between two pages moves a later one out of both. Everything is therefore read twice, and the
+      # first reading is given when nothing that it took was moved: a comment that was deleted is not in the second reading, and one that appeared before the
+      # place of the reading (a new one comes at the end, where it moves nothing) moved another into two pages. Either of them stops the step.
       - name: The comments of the pull request and of the parent issues, as data
         env:
           GH_TOKEN: ${{ github.token }}
@@ -209,7 +209,7 @@ jobs:
             done < "$places"
             jq -s --argjson k "$k" 'def is(t): select(type == t) // error("form"); if length != $k then error("form") else . end | {comments: [.[] | is("array") | if . == [] then error("form") else .[] end | is("array")[] | is("object") | {id: (.id | is("number")), html_url: (.html_url | is("string")), created_at: (.created_at // .submitted_at | is("string")), updated_at: (if has("submitted_at") then null else .updated_at | is("string") end), body: (.body | is("string")), app: (.performed_via_github_app | if . == null then null else is("object") | .slug | is("string") end), author: (.user | if . == null then null else is("object") | .id | is("number") end)}]}' "$raw/$reading"/*.json > "$raw/$reading.json" 2>> "$log" || stop "the comments have another form"
           done
-          jq -e -s 'map(.comments | map(.html_url)) | .[0] - .[1] == []' "$raw/1.json" "$raw/2.json" > "$raw/same" 2>> "$log" || stop "a comment went away while the comments were read"
+          jq -e -s 'map(.comments | map(.html_url)) | (.[0] | length == (unique | length)) and (.[0] - .[1] == [])' "$raw/1.json" "$raw/2.json" > "$raw/same" 2>> "$log" || stop "the comments moved while they were read"
           mv "$raw/1.json" "$RUNNER_TEMP/gate-comments.json" || stop "cannot give the comments to the gate"
       # The v3 gates judge the pull request: `gate judge` of the checkout's own code (the base's) on a request made of validated values. The step passes only
       # with status 0 and the last line `gate judge: green`; everything else is red (status 1 and the red line) or "could not run". What

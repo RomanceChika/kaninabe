@@ -1,6 +1,7 @@
 /**
  * Tests of .githooks/commit-msg (brief ST-41, 4.1): the word list, then the object that is about to be made (the staged tree, HEAD, the
  * message up to the scissors line, the author and the committer that git would use), then the scan and `gate commit-identity` on it.
+ * The reader of the word list (scripts/neutral-git.sh) is the real one, copied beside the hook.
  * Each case makes a repository in a throwaway directory with real git, copies the hook into it and starts it with `sh` and a PATH that
  * holds two directories of the case only: stub programs (`node`, and a stub `scripts/scan-public.sh` inside the repository) and links to
  * the core tools the hook itself needs. The PATH of the machine is not handed on, so that a real node is never found. A stub records its
@@ -15,7 +16,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const hookFile = fileURLToPath(new URL('../../.githooks/commit-msg', import.meta.url));
-const CORE = ['sh', 'git', 'sed', 'grep', 'mktemp', 'rm', 'dirname'];
+const readerFile = fileURLToPath(new URL('../../scripts/neutral-git.sh', import.meta.url));
+const CORE = ['sh', 'git', 'sed', 'grep', 'mktemp', 'rm', 'dirname', 'awk', 'tr', 'wc'];
 const SYSTEM = '/usr/bin:/bin:/usr/local/bin';
 const find = (name) => {
   const r = spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8', env: { PATH: SYSTEM } });
@@ -126,6 +128,8 @@ beforeEach(() => {
   hook = path.join(repo, '.githooks/commit-msg');
   mkdirSync(path.dirname(hook), { recursive: true });
   copyFileSync(hookFile, hook);
+  mkdirSync(path.join(repo, 'scripts'), { recursive: true });
+  copyFileSync(readerFile, path.join(repo, 'scripts/neutral-git.sh'));
   git('init', '-q', '-b', 'main');
   stage('one.txt', 'one\n');
   git('commit', '-q', '-m', 'first');
@@ -175,6 +179,59 @@ describe('.githooks/commit-msg', () => {
     const r = run([messageFile('m\n')], { SCAN_WORDS_FILE: comments });
     assert.equal(r.status, 1);
     assert.match(r.err, /commit-msg: the word list has no pattern/);
+    assert.deepEqual(starts(scan), []);
+    assert.deepEqual(starts(node), []);
+  });
+
+  describe('3a. a list that holds no word, and a list that the reader refuses: exit 1, the reason, neither stub started, no file left', () => {
+    const noWord = /^commit-msg: the word list has no pattern /m;
+    const cases = {
+      'spaces': ['   \n', noWord],
+      'a tab': ['\t\n', noWord],
+      'a no-break space': ['\u00a0\n', noWord],
+      'a comment behind spaces': ['  # a comment\n', noWord],
+      'an @ line with a path only': ['@docs/\n', noWord],
+      'an @ line with a path and a space': ['@docs/ \n', noWord],
+      'a carriage return': ['zzqx-pattern\r\n', /^commit-msg: the word list contains a carriage return/m],
+      'a NUL byte': ['zzqx\0pattern\n', /^commit-msg: the word list contains a NUL byte/m],
+      'a line that is not UTF-8': [Buffer.from([0x63, 0xe9, 0x0a]), /^commit-msg: the word list is not valid UTF-8/m],
+    };
+    for (const [name, [text, reason]] of Object.entries(cases)) {
+      it(name, () => {
+        const scan = scanStub(0);
+        const node = nodeStub(0);
+        const file = path.join(dir, 'other.txt');
+        writeFileSync(file, text);
+        stage('two.txt', 'two\n');
+        const r = run([messageFile('m\n')], { SCAN_WORDS_FILE: file });
+        assert.equal(r.status, 1);
+        assert.match(r.err, reason);
+        assert.deepEqual(starts(scan), []);
+        assert.deepEqual(starts(node), []);
+        assert.deepEqual(listing(tmp), []);
+      });
+    }
+  });
+
+  it('3b. a list whose only word is in an @ line is a list: both stubs start', () => {
+    const scan = scanStub(0);
+    const node = nodeStub(0);
+    writeFileSync(list, '@docs/ zzqx-pattern\n');
+    stage('two.txt', 'two\n');
+    assert.equal(run([messageFile('m\n')]).status, 0);
+    assert.equal(starts(scan).length, 1);
+    assert.equal(starts(node).length, 1);
+    assert.deepEqual(listing(tmp), []);
+  });
+
+  it('3c. a search of the list that fails is not "found nothing": exit 1, neither stub started', () => {
+    const scan = scanStub(0);
+    const node = nodeStub(0);
+    stub(path.join(bin, 'grep'), 'exit 2');
+    stage('two.txt', 'two\n');
+    const r = run([messageFile('m\n')]);
+    assert.equal(r.status, 1);
+    assert.match(r.err, /^commit-msg: the word list /m);
     assert.deepEqual(starts(scan), []);
     assert.deepEqual(starts(node), []);
   });

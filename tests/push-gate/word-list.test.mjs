@@ -1,0 +1,185 @@
+/**
+ * The one reader of the word list (word_list_read in scripts/neutral-git.sh) refuses a list that holds no word, and the three programs
+ * that read the list with it before a commit or a push stop on such a list: scan-public.sh, push-gate.sh and .githooks/commit-msg (the last
+ * is in commit-msg-hook.test.mjs). A list that holds a word is used as it is written.
+ *
+ * The characters are named here by code point, with both ends of every range and the neighbour on each side, so that a range that is too
+ * narrow or too wide is red.
+ */
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { harness, realScripts } from './harness.mjs';
+
+const WORD = 'zzlistwordzz';
+const NO_WORD = 'has no pattern (only comments and blank lines): nothing would be scanned';
+const SYSTEM = '/usr/bin:/bin';
+
+/** Reads every list of `lists` (name -> text) with the real reader, in one shell. Returns name -> { status, why, patterns, scoped }. */
+const readLists = (lists, searchPath = SYSTEM) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
+  try {
+    const names = Object.keys(lists);
+    names.forEach((name, i) => writeFileSync(path.join(dir, `${i}.list`), lists[name]));
+    const program = `set -u; . "$1/neutral-git.sh"; grep_failed() { exit 2; }
+      i=0; while [ "$i" -lt "$3" ]; do
+        wl_err=; rc=0; word_list_read "$2/$i.list" "$2/$i.pat" "$2/$i.scoped" || rc=$?
+        [ "$rc" = 0 ] && wl_err=
+        printf '%s %s\\n' "$rc" "$wl_err"; i=$((i + 1)); done`;
+    const r = spawnSync('/bin/sh', ['-c', program, 'sh', realScripts, dir, String(names.length)], { encoding: 'utf8', env: { PATH: searchPath } });
+    assert.equal(r.stderr, '');
+    const lines = r.stdout.split('\n').slice(0, -1);
+    assert.equal(lines.length, names.length);
+    return Object.fromEntries(names.map((name, i) => {
+      const at = lines[i].indexOf(' ');
+      const status = Number(lines[i].slice(0, at));
+      const text = (kind) => (status === 0 ? readFileSync(path.join(dir, `${i}.${kind}`), 'utf8') : null);
+      return [name, { status, why: lines[i].slice(at + 1), patterns: text('pat'), scoped: text('scoped') }];
+    }));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+};
+const refused = { status: 1, why: NO_WORD, patterns: null, scoped: null };
+const accepted = (patterns, scoped = '') => ({ status: 0, why: '', patterns, scoped });
+const mapped = (lists, value) => Object.fromEntries(Object.keys(lists).map((name) => [name, value(name)]));
+
+/** The characters that leave a line without a word, as [first, last]. A line break ends a line; a NUL, a CR and a leading U+FEFF are refused for reasons of their own. */
+const BLANK = [
+  [0x01, 0x09], [0x0b, 0x0c], [0x0e, 0x20], [0x7f, 0xa0], [0xad, 0xad], [0x34f, 0x34f], [0x61c, 0x61c], [0x115f, 0x1160], [0x1680, 0x1680], [0x17b4, 0x17b5],
+  [0x180b, 0x180f], [0x2000, 0x200f], [0x2028, 0x202f], [0x205f, 0x206f], [0x2800, 0x2800], [0x3000, 0x3000], [0x3164, 0x3164], [0xfe00, 0xfe0f],
+  [0xffa0, 0xffa0], [0xfff0, 0xfff8], [0x1bca0, 0x1bca3], [0x1d173, 0x1d17a], [0xe0000, 0xe0fff],
+];
+const NEIGHBOURS = [
+  0x21, 0x7e, 0xa1, 0xac, 0xae, 0x34e, 0x350, 0x61b, 0x61d, 0x115e, 0x1161, 0x167f, 0x1681, 0x17b3, 0x17b6, 0x180a, 0x1810, 0x1fff, 0x2010, 0x2027, 0x2030,
+  0x205e, 0x2070, 0x27ff, 0x2801, 0x2fff, 0x3001, 0x3163, 0x3165, 0xfdff, 0xfe10, 0xfefe, 0xff00, 0xff9f, 0xffa1, 0xffef, 0xfff9, 0x1bc9f, 0x1bca4,
+  0x1d172, 0x1d17b, 0xdffff, 0xe1000,
+];
+const named = (code) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
+
+/** Lists that hold no word: none of them may be used for a scan. */
+const WITHOUT = {
+  'an empty line': '\n',
+  'a comment': `# ${WORD}\n`,
+  'spaces': '  \n',
+  'spaces without a line break at the end': '   ',
+  'a tab': '\t\n',
+  'a no-break space': '\u00a0\n',
+  'different blank characters in one line': ' \t\u00a0\u3000\u200b \n',
+  'a zero width no-break space behind a space': ' \ufeff\n',
+  'a comment behind spaces': `  # ${WORD}\n`,
+  'a comment behind a no-break space': `\u00a0# ${WORD}\n`,
+  'an @ line behind a tab': `\t@docs/ ${WORD}\n`,
+  'an @ line with a path only': '@docs/\n',
+  'an @ line with a path and a space': '@docs/ \n',
+  'an @ line with a path and blank characters': '@docs/ \t\u00a0\u3000\n',
+  'an @ line with a tab before the word': `@docs/\t${WORD}\n`,
+  'every kind of line without a word': `# a\n\n   \n\t\n\u00a0\n  # b\n\t@docs/ ${WORD}\n@docs/\n@docs/  \n`,
+};
+
+describe('word_list_read: a list that holds no word is refused with a fixed reason', () => {
+  const read = readLists(WITHOUT);
+  for (const name of Object.keys(WITHOUT)) it(name, () => assert.deepEqual(read[name], refused));
+
+  it('each end of each range of blank and invisible characters, as a pattern and as the expression of an @ line', () => {
+    const lists = Object.fromEntries([...new Set(BLANK.flat())].flatMap((code) => {
+      const c = String.fromCodePoint(code);
+      return [[named(code), `${c}\n`], [`@ ${named(code)}`, `@docs/ ${c}\n`]];
+    }));
+    assert.deepEqual(readLists(lists), mapped(lists, () => refused));
+  });
+
+  it('every character of the ranges, all in one list', () => {
+    const every = BLANK.flatMap(([first, last]) => Array.from({ length: last - first + 1 }, (_, i) => String.fromCodePoint(first + i)));
+    assert.deepEqual(readLists({ every: `${every.join('\n')}\n` }).every, refused);
+  });
+});
+
+describe('word_list_read: a list that holds a word is accepted, and its lines are handed on as they are written', () => {
+  const cases = {
+    'the word alone': [`${WORD}\n`, `${WORD}\n`, ''],
+    'a word with blanks around it': [`  ${WORD}\t\n`, `  ${WORD}\t\n`, ''],
+    'a blank line beside a word stays a pattern': [`   \n${WORD}\n`, `   \n${WORD}\n`, ''],
+    'an indented comment beside a word stays a pattern': [`${WORD}\n  # b\n`, `${WORD}\n  # b\n`, ''],
+    'a word that holds # and @ inside': ['a#b@c\n', 'a#b@c\n', ''],
+    'an @ line alone': [`@docs/ ${WORD}\n`, '', `@docs/ ${WORD}\n`],
+    'an @ line whose expression begins with #': ['@docs/ #x\n', '', '@docs/ #x\n'],
+    'an @ line whose expression begins with @': ['@docs/ @x\n', '', '@docs/ @x\n'],
+    'an @ line with a word behind two spaces': [`@docs/  ${WORD}\n`, '', `@docs/  ${WORD}\n`],
+    'an @ line without a word beside a word': [`@docs/\n${WORD}\n`, `${WORD}\n`, '@docs/\n'],
+    'a blank line beside an @ line with a word': [` \n@docs/ ${WORD}\n`, ' \n', `@docs/ ${WORD}\n`],
+  };
+  const read = readLists(Object.fromEntries(Object.entries(cases).map(([name, [list]]) => [name, list])));
+  for (const [name, [, patterns, scoped]] of Object.entries(cases)) it(name, () => assert.deepEqual(read[name], accepted(patterns, scoped)));
+
+  it('one visible character is a word: the neighbours of every range', () => {
+    const lists = Object.fromEntries(NEIGHBOURS.map((code) => [named(code), `${String.fromCodePoint(code)}\n`]));
+    assert.deepEqual(readLists(lists), mapped(lists, (name) => accepted(lists[name])));
+  });
+});
+
+describe('word_list_read: words that cannot be counted are not "no word" and not "a word"', () => {
+  for (const [name, body] of [['fails', 'exit 1'], ['says nothing', 'exit 0'], ['says no number', 'echo x; exit 0']]) {
+    it(`the counting program ${name}`, () => {
+      const bin = mkdtempSync(path.join(tmpdir(), 'word-list-bin-'));
+      try {
+        writeFileSync(path.join(bin, 'awk'), `#!/bin/sh\ncase "$*" in *WORDLIST-EFFECTIVE*) ${body} ;; esac\nPATH='${SYSTEM}' exec awk "$@"\n`);
+        chmodSync(path.join(bin, 'awk'), 0o755);
+        assert.deepEqual(readLists({ one: `${WORD}\n` }, `${bin}:${SYSTEM}`).one, { ...refused, why: 'could not be read' });
+      } finally { rmSync(bin, { recursive: true, force: true }); }
+    });
+  }
+});
+
+it('every script that defines word_list_effective defines it with the same bytes', () => {
+  const bodies = readdirSync(realScripts).filter((f) => f.endsWith('.sh'))
+    .flatMap((f) => readFileSync(path.join(realScripts, f), 'utf8').match(/^word_list_effective\(\) \{\n[^]*?^\}$/gm) ?? []);
+  assert.ok(bodies.length >= 1);
+  assert.equal(new Set(bodies).size, 1);
+});
+
+describe('the programs that read the list before a push', () => {
+  let paths = {};
+  const { commit, gateRun, scanPublic, env } = harness({ get: () => paths, set: (p) => { paths = p; } });
+  const listOf = (text) => { const f = path.join(paths.dir, 'list'); writeFileSync(f, text); return { SCAN_WORDS_FILE: f }; };
+  const scanWith = (text, ...args) => {
+    const r = spawnSync('/bin/sh', [path.join(paths.gscripts, 'scan-public.sh'), ...args], { cwd: paths.repo, encoding: 'utf8', env: env(listOf(text)) });
+    return { status: r.status, out: r.stdout + r.stderr };
+  };
+  const samples = ['an empty line', 'spaces', 'a no-break space', 'a comment behind spaces', 'an @ line with a path only', 'every kind of line without a word'];
+  beforeEach(() => { mkdirSync(path.join(paths.repo, 'docs')); commit({ 'a.txt': `a ${WORD}\n`, 'docs/b.txt': 'plain\n' }); });
+
+  for (const name of samples) {
+    it(`scan-public.sh and push-gate.sh stop on a list that holds ${name}, and on an empty range too`, () => {
+      const stopped = { status: 2, out: `scan: the word list ${NO_WORD}\nscan-public: ERROR\n` };
+      assert.deepEqual(scanWith(WITHOUT[name]), stopped);
+      assert.deepEqual(scanWith(WITHOUT[name], 'HEAD'), stopped);
+      for (const range of [['--all'], ['--base', 'HEAD']]) {
+        assert.deepEqual(gateRun(['--mode', 'words', ...range], listOf(WITHOUT[name])), { status: 2, out: `push-gate: the word list ${NO_WORD}\n` });
+      }
+    });
+  }
+
+  it('a word beside lines without a word is searched for as before, by both', () => {
+    const found = scanWith(`# a\n\n@docs/\n${WORD}\n`);
+    assert.equal(found.status, 1);
+    assert.match(found.out, /^word list: 1 file\(s\) in /m);
+    assert.equal(scanWith(`# a\n\n@docs/\nzznotherezz\n`).status, 0);
+    assert.equal(gateRun(['--mode', 'words', '--all'], listOf(`# a\n${WORD}\n`)).status, 1);
+    assert.equal(gateRun(['--mode', 'words', '--all'], listOf('# a\nzznotherezz\n')).status, 0);
+  });
+
+  it('a list with a word in an @ line only is a list, by both', () => {
+    assert.equal(scanWith('@docs/ zznotherezz\n').status, 0);
+    const found = scanWith('@docs/ plain\n');
+    assert.equal(found.status, 1);
+    assert.match(found.out, /^scoped word list: 1 file\(s\) under docs\/ in /m);
+    assert.equal(gateRun(['--mode', 'words', '--all'], listOf('@docs/ plain\n')).status, 1);
+  });
+
+  it('without a list scan-public.sh runs the general rules, and general mode does not read a list that holds no word', () => {
+    assert.equal(scanPublic().status, 0);
+    assert.equal(gateRun(['--mode', 'general', '--all'], listOf(WITHOUT.spaces)).status, 0);
+  });
+});

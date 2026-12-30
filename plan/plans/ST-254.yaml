@@ -1,0 +1,8 @@
+plan: 1
+brief: ST-254
+design_changes: []
+content_at:
+  - tests/push-gate/word-list.test.mjs
+done_when:
+  - check: test:bin
+questions: []

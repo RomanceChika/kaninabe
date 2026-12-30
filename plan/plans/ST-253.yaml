@@ -10,6 +10,7 @@ design_changes:
 content_at:
   - tools/gate/src/__tests__/
   - tools/gate/src/round-ruling.ts
+  - docs/known-gaps/three-round-stop-not-checked.md
 done_when:
   - check: vitest
     target: tools/gate/src/__tests__/round-ruling.test.ts

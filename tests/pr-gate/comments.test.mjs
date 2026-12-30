@@ -2,7 +2,7 @@
  * Tests of the step of .github/workflows/pr-gate.yml that gives the gate the comments of the pull request and of the parent issues, and of how the
  * judging step hands the file on. The two run blocks are executed the way Actions runs them (./harness.mjs), with a fake `gh` that
  * answers from files, so no test reaches the network. What is held here: the places that are read, the form of the file, that a comment is
- * only ever data (its bytes arrive as they were and nothing of them is printed or run), and that whatever cannot be read in whole is
+ * only ever data (the body that gh gives arrives as it was and nothing of it is printed or run), and that whatever cannot be read in whole is
  * "could not run" and leaves no file for the gate. The text of the steps is pinned in wiring.test.mjs.
  */
 import assert from 'node:assert/strict';
@@ -32,17 +32,20 @@ const given = (id, more = {}) => ({
 /** The answers of the API by place, each a list of pages; a case changes some. */
 const PLACES = { 'issues/42/comments': [[]], 'pulls/42/comments': [[]], 'pulls/42/reviews': [[]], 'issues/7/comments': [[]], 'issues/19/comments': [[]] };
 
-/** A gh that records its arguments and answers with the file of the place; it ends with 1 when there is none. */
+/**
+ * A gh that records its arguments and answers with the file of the place; it ends with 1 when there is none. Everything is read twice: from the
+ * second time on that a place is asked for, the answer is the file of the place in `later`, when there is one.
+ */
 const GH = `echo "$*" >> "$RUNNER_TEMP/gh-calls"
 for a in "$@"; do last=$a; done
 place=\${last#repos/${REPO}/}; place=\${place%%[?]*}
-cat "$RUNNER_TEMP/answers/$place"`;
+if [ -f "$RUNNER_TEMP/later/$place" ] && [ "$(grep -c -F "/$place?" "$RUNNER_TEMP/gh-calls")" -gt 1 ]; then cat "$RUNNER_TEMP/later/$place"; else cat "$RUNNER_TEMP/answers/$place"; fi`;
 
 /**
- * Runs the step (or, with `list`, other steps). `answers` changes the pages of a place (a string is written as it is), `pbis` is the text of
+ * Runs the step (or, with `list`, other steps). `answers` changes the pages of a place (a string is written as it is), `later` those of the second reading, `pbis` is the text of
  * plan/pbis.yaml (null: no file), `gh` another shim.
  */
-const run = ({ answers = {}, pbis = PBIS, gh = GH, number = 42, repo = REPO, list = steps.filter(isComments), pre = () => {}, shims = {} } = {}) => runJob({
+const run = ({ answers = {}, later = {}, pbis = PBIS, gh = GH, number = 42, repo = REPO, list = steps.filter(isComments), pre = () => {}, shims = {} } = {}) => runJob({
   steps: list, ev: { pull_request: { number, head: { sha: SHA } } }, base: SHA, repo, shims: { gh, ...shims },
   ctx: { 'github.token': TOKEN, 'github.sha': SHA, 'github.event.pull_request.head.sha': SHA },
   makeWork: (dir) => {
@@ -52,9 +55,8 @@ const run = ({ answers = {}, pbis = PBIS, gh = GH, number = 42, repo = REPO, lis
     return work;
   },
   pre: (d) => {
-    for (const [place, pages] of Object.entries({ ...PLACES, ...answers })) {
-      if (pages === undefined) continue;
-      const file = path.join(d.runnerTemp, 'answers', place);
+    for (const [dir, place, pages] of [...Object.entries({ ...PLACES, ...answers }).map((e) => ['answers', ...e]), ...Object.entries(later).map((e) => ['later', ...e])]) {
+      const file = path.join(d.runnerTemp, dir, place);
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, typeof pages === 'string' ? pages : JSON.stringify(pages));
     }
@@ -74,17 +76,18 @@ const stopped = (r, why, what = why) => {
 };
 
 describe('the comments step: what is read', () => {
-  it('reads the conversation, the lines and the reviews of the pull request and the conversation of every issue of plan/pbis.yaml: GET, every page, a hundred at a time', () => {
+  it('reads the conversation, the lines and the reviews of the pull request and the conversation of every issue of plan/pbis.yaml: GET, every page, a hundred at a time, and all of it twice', () => {
     const r = run();
     assert.deepEqual(comments(r), []);
-    assert.deepEqual(r.leftFiles['gh-calls'].split('\n').slice(0, -1), ['issues/42/comments', 'pulls/42/comments', 'pulls/42/reviews', 'issues/7/comments', 'issues/19/comments']
-      .map((place) => `api --method GET --paginate --slurp repos/${REPO}/${place}?per_page=100`));
+    const once = ['issues/42/comments', 'pulls/42/comments', 'pulls/42/reviews', 'issues/7/comments', 'issues/19/comments']
+      .map((place) => `api --method GET --paginate --slurp repos/${REPO}/${place}?per_page=100`);
+    assert.deepEqual(r.leftFiles['gh-calls'].split('\n').slice(0, -1), [...once, ...once]);
   });
 
   it('reads every place when gh reads its standard input: the list of the places is not there', () => {
     const r = run({ gh: `cat > /dev/null\n${GH}` });
     comments(r);
-    assert.equal(r.leftFiles['gh-calls'].split('\n').length - 1, 5);
+    assert.equal(r.leftFiles['gh-calls'].split('\n').length - 1, 10);
   });
 
   it('gives gh the token of the run, and no other step that runs a command has it', () => {
@@ -109,7 +112,7 @@ describe('the comments step: what is read', () => {
   it('a title that speaks of an issue is no issue', () => {
     const r = run({ pbis: 'pbis:\n  - issue: 7\n    title: The issue of issue 8\n' });
     comments(r);
-    assert.equal(r.leftFiles['gh-calls'].split('\n').length - 1, 4);
+    assert.equal(r.leftFiles['gh-calls'].split('\n').length - 1, 8);
   });
 });
 
@@ -121,7 +124,7 @@ describe('the comments step: the form of the file', () => {
     assert.deepEqual(Object.keys(got[0]), ['id', 'html_url', 'created_at', 'updated_at', 'body', 'app', 'author']);
   });
 
-  it('has the comments on lines, and the reviews with the time they were submitted as both times, an empty body kept', () => {
+  it('has the comments on lines, and the reviews with the time they were submitted, no time of a change, and an empty body kept', () => {
     const line = `https://github.com/${REPO}/pull/42#discussion_r8`;
     const review = `https://github.com/${REPO}/pull/42#pullrequestreview-9`;
     const r = run({ answers: {
@@ -130,7 +133,7 @@ describe('the comments step: the form of the file', () => {
     } });
     assert.deepEqual(comments(r), [
       given(8, { html_url: line, app: null }),
-      { id: 9, html_url: review, created_at: '2026-01-03T00:00:00Z', updated_at: '2026-01-03T00:00:00Z', body: '', app: null, author: 6 },
+      { id: 9, html_url: review, created_at: '2026-01-03T00:00:00Z', updated_at: null, body: '', app: null, author: 6 },
     ]);
   });
 
@@ -138,8 +141,8 @@ describe('the comments step: the form of the file', () => {
     assert.deepEqual(comments(run({ answers: { 'issues/42/comments': [[comment(1, { performed_via_github_app: null, user: null })]] } })), [given(1, { app: null, author: null })]);
   });
 
-  it('keeps the body as it was, runs nothing of it and prints nothing of it', () => {
-    const body = '日本語 — "q" \'s\' \\n $(touch qjran) `touch qjran`\r\n::error::x\n##[error]\u200b\u0000\n\n';
+  it('keeps the body as gh gives it, runs nothing of it and prints nothing of it', () => {
+    const body = '日本語 — "q" \'s\' \\n $(touch qjran) `touch qjran`\r\n::error::x\n##[error]\u200b^@\n\n';
     const r = run({ answers: { 'issues/42/comments': [[comment(1, { body })]] } });
     assert.equal(comments(r)[0].body, body);
     assert.equal(r.out, '');
@@ -159,12 +162,31 @@ describe('the comments step: what cannot be read in whole is "could not run", an
   it('gh is not there', () => stopped(run({ gh: 'exit 127' }), 'cannot get the comments'));
   it('gh ends well and writes nothing', () => stopped(run({ answers: { 'pulls/42/reviews': '' } }), 'an answer about the comments is empty'));
 
+  describe('a comment that goes away or comes while the step reads', () => {
+    it('one deleted between two pages of the first reading, which moved a later one out of both: exit 2, and no file', () => {
+      for (const place of Object.keys(PLACES)) {
+        const r = run({ answers: { [place]: [[comment(1), comment(2)], [comment(4)]] }, later: { [place]: [[comment(2), comment(3)], [comment(4)]] } });
+        stopped(r, 'a comment went away while the comments were read', place);
+        assert.equal(r.leftFiles['gate-comments.json'], undefined);
+      }
+    });
+
+    it('one that came after the first reading is not in the file, and stops nothing', () => {
+      assert.deepEqual(comments(run({ answers: { 'issues/7/comments': [[comment(1)]] }, later: { 'issues/7/comments': [[comment(1)], [comment(2)]] } })), [given(1)]);
+    });
+
+    it('a second reading that fails or has another form is no second reading', () => {
+      stopped(run({ gh: `[ "$(grep -c . "$RUNNER_TEMP/gh-calls" 2> /dev/null)" != 9 ] || exit 1; ${GH}` }), 'cannot get the comments');
+      stopped(run({ later: { 'issues/7/comments': [{ message: 'qjmarker' }] } }), 'the comments have another form');
+    });
+  });
+
   it('an answer that holds only white space, and one that holds two values', () => {
     for (const pages of ['\n', ' \n', '[[]]\n[[]]\n']) stopped(run({ answers: { 'pulls/42/reviews': pages } }), 'the comments have another form', JSON.stringify(pages));
   });
 
   it('a review without a time', () => {
-    stopped(run({ answers: { 'pulls/42/reviews': [[{ id: 9, html_url: 'x', body: '', user: { id: 6 } }]] } }), 'the comments have another form');
+    for (const more of [{}, { submitted_at: null }]) stopped(run({ answers: { 'pulls/42/reviews': [[{ id: 9, html_url: 'x', body: '', user: { id: 6 }, ...more }]] } }), 'the comments have another form');
   });
 
   describe('an answer of another form', () => {
@@ -194,8 +216,7 @@ describe('the comments step: what cannot be read in whole is "could not run", an
       it(`${what}`, () => {
         const r = run({ answers: { 'issues/42/comments': pages } });
         stopped(r, 'the comments have another form');
-        // the judging step must not take what is left for an answer
-        assert.equal(r.leftFiles['gate-comments.json'], '');
+        assert.equal(r.leftFiles['gate-comments.json'], undefined);
       });
     }
   });

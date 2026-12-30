@@ -34,10 +34,10 @@ export const inspect = (() => {
 })();
 
 /** The expressions the framework's own gate may hold. A workflow with other expressions passes its own list to parseYaml. */
-export const FRAMEWORK_EXPRESSIONS = ['github.sha', 'github.event.pull_request.number', 'github.event.pull_request.head.sha', 'secrets.SCAN_WORDS'];
+export const FRAMEWORK_EXPRESSIONS = ['github.sha', 'github.event.pull_request.number', 'github.event.pull_request.head.sha', 'secrets.SCAN_WORDS', 'github.token'];
 
 /**
- * The options of the reader for the framework's own gate: its job has 10 minutes (the three v3 steps need them). Only 10 is accepted; a case of
+ * The options of the reader for the framework's own gate: its job has 10 minutes (the v3 steps need them). Only 10 is accepted; a case of
  * wiring.test.mjs holds that the job's value is exactly 10. The default of the reader stays 5 alone.
  */
 export const FRAMEWORK_READER = { pinned: { 'timeout-minutes': '10' } };

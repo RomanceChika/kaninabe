@@ -1,0 +1,9 @@
+plan: 1
+brief: ST-250
+design_changes: []
+content_at:
+  - docs/known-gaps/unreadable-parent-issue.md
+  - tests/pr-gate/comments.test.mjs
+done_when:
+  - check: test:bin
+questions: []

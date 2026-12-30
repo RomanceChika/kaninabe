@@ -67,6 +67,16 @@
         "implementation-defect": 1
       },
       "commit": "9d732f92072bbc0d8fe7344ccb291eebae808ece"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "findings",
+      "causes": {
+        "withdrawn": 1,
+        "test-gap": 1
+      },
+      "commit": "ff6727b316d9caacd491feb6a6fa7946dbd67035"
     }
   ]
 }

@@ -114,7 +114,11 @@ x_count() { LC_ALL=C awk -v who=x_count '$0 == "" { next } $0 != "x" { bad = 1 }
 #   U+0001-0020; U+007F-00A0; U+00AD; U+034F; U+061C; U+115F-1160; U+1680; U+17B4-17B5; U+180B-180F; U+2000-200F; U+2028-202F;
 #   U+205F-206F; U+2800; U+3000; U+3164; U+FE00-FE0F; U+FEFF; U+FFA0; U+FFF0-FFF8; U+1BCA0-1BCA3; U+1D173-1D17A; U+E0000-E0FFF.
 # The lines are only counted here, never changed: a list that has a word is used exactly as it was written.
+# A relative path gets a leading ./, because awk reads an operand such as `a=b/list` as an assignment and the text from its standard input.
 word_list_effective() {
+  wle_p=$1; wle_s=${2:-/dev/null}
+  case $wle_p in /*) ;; *) wle_p=./$wle_p ;; esac
+  case $wle_s in /*) ;; *) wle_s=./$wle_s ;; esac
   wle_n=$(LC_ALL=C awk -v who=WORDLIST-EFFECTIVE '
     FILENAME == ARGV[2] { if (!(i = index($0, " "))) next; $0 = substr($0, i + 1) }
     { gsub(/[\001-\040\177]/, ""); gsub(/\302[\200-\240\255]/, ""); gsub(/\315\217/, ""); gsub(/\330\234/, "")
@@ -123,7 +127,7 @@ word_list_effective() {
       gsub(/\357\270[\200-\217]/, ""); gsub(/\357\273\277/, ""); gsub(/\357\276\240/, ""); gsub(/\357\277[\260-\270]/, "")
       gsub(/\360\233\262[\240-\243]/, ""); gsub(/\360\235\205[\263-\272]/, ""); gsub(/\363\240[\200-\277][\200-\277]/, "") }
     $0 != "" && (FILENAME == ARGV[2] || !/^[#@]/) { n++ }
-    END { print n + 0 }' "$1" "${2:-/dev/null}" 2>/dev/null) || return 2
+    END { print n + 0 }' "$wle_p" "$wle_s" 2>/dev/null) || return 2
   case $wle_n in '' | *[!0-9]*) return 2 ;; 0) return 1 ;; esac
 }
 # word_list_read <list> <pattern-out> <scoped-out>: the one reader of the word list. Lines that are not comments or blank and do

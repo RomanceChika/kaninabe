@@ -158,6 +158,25 @@ describe('word_list_read: how the counting program is run', () => {
   it('runs it in the C locale, whatever the caller has: its byte ranges are not read as characters', () => {
     assert.deepEqual(readWith('[ "${LC_ALL-}" = C ] || exit 2', { one: `${WORD}\n` }).one, accepted(`${WORD}\n`));
   });
+  it('reads the files of a temporary directory whose relative path awk would take for an assignment, not the standard input', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
+    try {
+      mkdirSync(path.join(dir, 'a=b'));
+      writeFileSync(path.join(dir, 'text'), `a ${WORD}\n`);
+      const scan = (list, input) => {
+        writeFileSync(path.join(dir, 'list'), list);
+        const r = spawnSync('/bin/sh', [path.join(realScripts, 'scan-pr-text.sh'), 'text'], { cwd: dir, input, encoding: 'utf8', env: { PATH: SYSTEM, TMPDIR: 'a=b', SCAN_WORDS_FILE: path.join(dir, 'list') } });
+        return { status: r.status, out: r.stdout + r.stderr };
+      };
+      const found = { status: 1, out: 'word list: pull request title or body\nscan-pr-text: FAILED\n' };
+      const stopped = { status: 2, out: `scan-pr-text: the word list ${NO_WORD}\nscan-pr-text: ERROR\n` };
+      for (const input of ['', `${WORD}\n`, `@docs/ ${WORD}\n`]) {
+        assert.deepEqual(scan(`${WORD}\n`, input), found);
+        assert.deepEqual(scan('  \n', input), stopped);
+        assert.deepEqual(scan('  \n@docs/\n', input), stopped);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('word_list_effective without the second file counts the first one', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
     try {

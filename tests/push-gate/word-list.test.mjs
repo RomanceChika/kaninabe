@@ -1,7 +1,7 @@
 /**
  * The one reader of the word list (word_list_read in scripts/neutral-git.sh) refuses a list that holds no word, and the three programs
- * that read the list with it before a commit or a push stop on such a list: scan-public.sh, push-gate.sh and .githooks/commit-msg (the last
- * is in commit-msg-hook.test.mjs). A list that holds a word is used as it is written.
+ * that read the list with it before a commit or a push stop on such a list: scan-public.sh, push-gate.sh and .githooks/commit-msg.
+ * A list that holds a word is used as it is written.
  *
  * The characters are named here by code point, with both ends of every range and the neighbour on each side, so that a range that is too
  * narrow or too wide is red.
@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { harness, realScripts } from './harness.mjs';
@@ -51,6 +51,7 @@ const BLANK = [
   [0x180b, 0x180f], [0x2000, 0x200f], [0x2028, 0x202f], [0x205f, 0x206f], [0x2800, 0x2800], [0x3000, 0x3000], [0x3164, 0x3164], [0xfe00, 0xfe0f],
   [0xffa0, 0xffa0], [0xfff0, 0xfff8], [0x1bca0, 0x1bca3], [0x1d173, 0x1d17a], [0xe0000, 0xe0fff],
 ];
+/** The neighbours that count as a word. U+FFF9 is a format character, but not one of Default_Ignorable_Code_Point, which is where the line is drawn. */
 const NEIGHBOURS = [
   0x21, 0x7e, 0xa1, 0xac, 0xae, 0x34e, 0x350, 0x61b, 0x61d, 0x115e, 0x1161, 0x167f, 0x1681, 0x17b3, 0x17b6, 0x180a, 0x1810, 0x1fff, 0x2010, 0x2027, 0x2030,
   0x205e, 0x2070, 0x27ff, 0x2801, 0x2fff, 0x3001, 0x3163, 0x3165, 0xfdff, 0xfe10, 0xfefe, 0xff00, 0xff9f, 0xffa1, 0xffef, 0xfff9, 0x1bc9f, 0x1bca4,
@@ -92,13 +93,17 @@ describe('word_list_read: a list that holds no word is refused with a fixed reas
 
   it('every character of the ranges, all in one list', () => {
     const every = BLANK.flatMap(([first, last]) => Array.from({ length: last - first + 1 }, (_, i) => String.fromCodePoint(first + i)));
-    assert.deepEqual(readLists({ every: `${every.join('\n')}\n` }).every, refused);
+    const lists = { patterns: `${every.join('\n')}\n`, scoped: every.map((c) => `@docs/ ${c}\n`).join('') };
+    assert.deepEqual(readLists(lists), mapped(lists, () => refused));
   });
 });
 
 describe('word_list_read: a list that holds a word is accepted, and its lines are handed on as they are written', () => {
   const cases = {
     'the word alone': [`${WORD}\n`, `${WORD}\n`, ''],
+    'the word without a line break at the end': [WORD, `${WORD}\n`, ''],
+    'an ideographic space inside a word': ['\u56f3\u3000\u66f8\n', '\u56f3\u3000\u66f8\n', ''],
+    'an ideographic space inside the expression of an @ line': ['@docs/ \u56f3\u3000\u66f8\n', '', '@docs/ \u56f3\u3000\u66f8\n'],
     'a word with blanks around it': [`  ${WORD}\t\n`, `  ${WORD}\t\n`, ''],
     'a blank line beside a word stays a pattern': [`   \n${WORD}\n`, `   \n${WORD}\n`, ''],
     'an indented comment beside a word stays a pattern': [`${WORD}\n  # b\n`, `${WORD}\n  # b\n`, ''],
@@ -120,7 +125,7 @@ describe('word_list_read: a list that holds a word is accepted, and its lines ar
 });
 
 describe('word_list_read: words that cannot be counted are not "no word" and not "a word"', () => {
-  for (const [name, body] of [['fails', 'exit 1'], ['says nothing', 'exit 0'], ['says no number', 'echo x; exit 0']]) {
+  for (const [name, body] of [['fails', 'exit 1'], ['says nothing', 'exit 0'], ['says no number', 'echo x; exit 0'], ['counts and then fails', 'echo 1; exit 2'], ['counts none and then fails', 'echo 0; exit 2']]) {
     it(`the counting program ${name}`, () => {
       const bin = mkdtempSync(path.join(tmpdir(), 'word-list-bin-'));
       try {
@@ -132,6 +137,7 @@ describe('word_list_read: words that cannot be counted are not "no word" and not
   }
 });
 
+// A script that scans a text by itself may hold its own copy of the count; two copies that differ would judge one list in two ways.
 it('every script that defines word_list_effective defines it with the same bytes', () => {
   const bodies = readdirSync(realScripts).filter((f) => f.endsWith('.sh'))
     .flatMap((f) => readFileSync(path.join(realScripts, f), 'utf8').match(/^word_list_effective\(\) \{\n[^]*?^\}$/gm) ?? []);
@@ -176,6 +182,42 @@ describe('the programs that read the list before a push', () => {
     assert.equal(found.status, 1);
     assert.match(found.out, /^scoped word list: 1 file\(s\) under docs\/ in /m);
     assert.equal(gateRun(['--mode', 'words', '--all'], listOf('@docs/ plain\n')).status, 1);
+  });
+
+  describe('.githooks/commit-msg, with the real scan and a stand-in for the check of the identity', () => {
+    /** Runs the hook on the staged tree with the list `text`; the message holds no word. */
+    const hookWith = (text) => {
+      mkdirSync(path.join(paths.dir, '.githooks'));
+      const hook = path.join(paths.dir, '.githooks/commit-msg');
+      copyFileSync(path.join(realScripts, '../.githooks/commit-msg'), hook);
+      symlinkSync(paths.gscripts, path.join(paths.dir, 'scripts'));
+      writeFileSync(path.join(paths.bin, 'node'), '#!/bin/sh\nexit 0\n');
+      chmodSync(path.join(paths.bin, 'node'), 0o755);
+      const message = path.join(paths.dir, 'message');
+      writeFileSync(message, 'a message\n');
+      const tmp = path.join(paths.dir, 'tmp');
+      mkdirSync(tmp);
+      const who = Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((r) => [[`GIT_${r}_NAME`, 'Tester'], [`GIT_${r}_EMAIL`, 'tester@users.noreply.github.com']]));
+      const r = spawnSync('/bin/sh', [hook, message], { cwd: paths.repo, encoding: 'utf8', env: env({ ...listOf(text), ...who, TMPDIR: tmp }) });
+      return { status: r.status, out: r.stdout + r.stderr, left: readdirSync(tmp) };
+    };
+    for (const name of samples) {
+      it(`refuses the commit with a list that holds ${name}, and leaves no file`, () => {
+        const r = hookWith(WITHOUT[name]);
+        assert.equal(r.status, 1);
+        assert.match(r.out, /the word list has no pattern/);
+        assert.deepEqual(r.left, []);
+      });
+    }
+    it('lets a commit through with a list whose word is not in it', () => {
+      const r = hookWith('# a\n \u00a0\nzznotherezz\n');
+      assert.deepEqual({ status: r.status, left: r.left }, { status: 0, left: [] }, r.out);
+    });
+    it('refuses a commit that holds the word', () => {
+      const r = hookWith(`${WORD}\n`);
+      assert.equal(r.status, 1);
+      assert.match(r.out, /^word list: 1 file\(s\) in /m);
+    });
   });
 
   it('without a list scan-public.sh runs the general rules, and general mode does not read a list that holds no word', () => {

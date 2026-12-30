@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { readBindings } from "../../../shared/src/bindings.ts";
+import { factsSchema } from "../facts.ts";
+import { blob, done, fakeHook, fakeIo, listing, RECORDS, STAGED } from "../pre-commit/__tests__/support.ts";
+import { preCommit } from "../pre-commit/run.ts";
+import { recordSchema } from "../record.ts";
+import { pushRules, reviewRecord } from "../review-record.ts";
+import { BRIEF, FINDING, GAP, H, PLAN, REPO, STANDARD_BINDINGS, answerLink, basisA, brief, briefA, briefB, diffA, fullA, fullB, intentB, papers, plain, planA, planB, rec } from "./support.ts";
+import type { Raw } from "./support.ts";
+
+/** ST-253: after three rounds of one role in one stage with something left to fix, every later round of them links the ruling to go on. */
+const RULED = "round-ruling";
+const by = (round: Raw, id: number, link = answerLink(id)): Raw => ({ ...round, ruling: link });
+const times = (n: number, round: (i: number) => Raw): Raw[] => Array.from({ length: n }, (_, i) => round(i));
+/** A record that is complete but for `rounds`, which stand after the papers and before the last rounds; its places start at 5. */
+const with3 = (rounds: readonly Raw[], last: readonly Raw[] = [fullA(H(2)), fullB(H(2), 90), intentB(H(2), 91)]): Raw => plain([...papers(), basisA(H(1)), ...rounds, ...last]);
+const judge = (given: Raw): string[] => brief(reviewRecord(factsSchema.parse(given), readBindings(STANDARD_BINDINGS)));
+const redA = times(3, () => fullA(H(1), FINDING));
+const clearAfter = (ruling: number | string): Raw[] => [by(fullA(H(2)), 0, typeof ruling === "string" ? ruling : answerLink(ruling)), fullB(H(2), 90), intentB(H(2), 91)];
+
+describe("the fourth round after three with something left to fix (ST-253)", () => {
+  it.each([
+    ["two rounds with findings, then a clear one", with3(times(2, () => fullA(H(1), FINDING))), []],
+    ["three with findings, then a clear round without a ruling", with3(redA), [`${RULED} rounds[8]`]],
+    ["three with findings, then a clear round with one", with3(redA, clearAfter(50)), []],
+    ["clear rounds between the three do not start the count again", with3(times(3, () => fullA(H(1), FINDING)).flatMap((round) => [round, fullA(H(1))])), [`${RULED} rounds[10]`, `${RULED} rounds[11]`]],
+    ["rounds on commits that are not in the pull request count", with3(times(3, () => fullA(H(777), FINDING))), [`${RULED} rounds[8]`]],
+    ["a finding that was withdrawn counts", with3(times(3, () => fullA(H(1), { withdrawn: 1 }))), [`${RULED} rounds[8]`]],
+    ["every later round asks for one, not only the fourth", with3([...redA, by(fullA(H(1)), 50)]), [`${RULED} rounds[9]`]],
+    ["a ruling serves every round until one has findings", with3([...redA, by(fullA(H(1)), 50)], clearAfter(50)), []],
+    ["a ruling does not serve after a round with findings that it let go on", with3([...redA, by(fullA(H(1), FINDING), 50)], clearAfter(50)), [`${RULED} rounds[9]`]],
+    ["the same comment under the other kind of link is the same ruling", with3([...redA, by(fullA(H(1), FINDING), 50)], clearAfter(answerLink(50, "issues", REPO, 1))), [`${RULED} rounds[9]`]],
+    ["a new ruling after it does", with3([...redA, by(fullA(H(1), FINDING), 50)], clearAfter(51)), []],
+    ["one that is older than the ruling before it does not", with3([...redA, by(fullA(H(1), FINDING), 50)], clearAfter(49)), [`${RULED} rounds[9]`]],
+    ["a ruling on the issue of the parent", with3(redA, clearAfter(answerLink(50, "issues", REPO, 1))), []],
+    ["a ruling on another number", with3(redA, clearAfter(answerLink(50, "issues", REPO, 8))), ["answer (pr)"]],
+    ["a ruling in another repository", with3(redA, clearAfter(answerLink(50, "pull", "other/name"))), ["answer (pr)"]],
+    ["a ruling that is the answer of an earlier round", with3(redA, clearAfter(answerLink(3, "issues", REPO, 1))), [`${RULED} rounds[8]`]],
+    ["a ruling that is the answer of a later round", with3(redA, clearAfter(91)), [`${RULED} rounds[8]`]],
+    ["a ruling that no round needs yet is allowed", with3([], clearAfter(50)), []],
+  ] as const)("%s", (_name, given, expected) => {
+    expect(judge(given)).toEqual(expected);
+  });
+
+  it("counts for each role and stage alone", () => {
+    const mixed = [...times(2, () => fullA(H(1), FINDING)), ...times(2, () => basisA(H(1), FINDING)), ...times(2, (i) => fullB(H(1), 20 + 2 * i, FINDING)), basisA(H(1))];
+    expect(judge(with3(mixed))).toEqual([]);
+  });
+
+  it.each([
+    ["basis", times(3, () => basisA(H(1), FINDING)), basisA(H(1)), []],
+    ["the other reviewer's full", times(3, (i) => fullB(H(1), 20 + i, FINDING)), fullB(H(2), 40), [10]],
+    ["intent", times(3, (i) => intentB(H(1), 20 + i, FINDING)), intentB(H(2), 40), [11]],
+    ["a diff round after full ones", redA, diffA(H(2), H(1)), [9]],
+    ["a full round after diff ones", times(3, () => diffA(H(1), H(1), FINDING)), fullA(H(2)), [9]],
+  ] as const)("asks it in the stage %s", (_name, three, next, more) => {
+    expect(judge(with3([...three, next])).filter((line) => line.startsWith(RULED))).toEqual([8, ...more].map((n) => `${RULED} rounds[${n}]`));
+  });
+
+  it.each([
+    ["brief", "reviewer-a", (id: number, causes?: Raw) => ({ ...briefA(BRIEF, causes), answer: answerLink(id) })],
+    ["brief", "reviewer-b", (id: number, causes?: Raw) => ({ ...briefB(BRIEF, causes), answer: answerLink(id) })],
+    ["plan", "reviewer-a", (id: number, causes?: Raw) => ({ ...planA(PLAN, causes), answer: answerLink(id) })],
+    ["plan", "reviewer-b", (id: number, causes?: Raw) => ({ ...planB(PLAN, causes), answer: answerLink(id) })],
+  ] as const)("asks it of a %s round of %s, and a ruling is newer than the answers it rules on", (scope, _role, round) => {
+    const at = [scope === "brief" ? "goal[0]" : "done_when[0].check"];
+    const found = (last: Raw): string[] => judge(with3([...times(3, (i) => ({ ...round(20 + i, GAP), at })), last])).filter((line) => line.startsWith(RULED));
+    expect(found(round(40))).toEqual([`${RULED} rounds[8]`]);
+    expect(found(by(round(40), 21))).toEqual([`${RULED} rounds[8]`]);
+    expect(found(by(round(40), 23))).toEqual([]);
+  });
+
+  it("says what is wrong, and names no value of the record", () => {
+    const messages = (given: Raw): string[] => reviewRecord(factsSchema.parse(given), readBindings(STANDARD_BINDINGS)).map((f) => f.message);
+    expect(messages(with3(redA))).toEqual(["three rounds of this role and stage had something left to fix: the round links the ruling to go on"]);
+    expect(messages(with3(redA, clearAfter(3)))).toEqual(["the ruling is an answer of a reviewer, or is not newer than the round with findings that it rules on"]);
+    expect(messages(with3(redA, clearAfter(answerLink(50, "issues", REPO, 8))))).toEqual(["an answer or a ruling is not on this pull request (a ruling, and an answer on the brief or the plan, may be on the issue of `parent`), or the comments are not in order"]);
+  });
+
+  it("stops the push too", () => {
+    const { repository: _repository, pr: _pr, ...chain } = factsSchema.parse(with3(redA));
+    expect([_repository, _pr]).toEqual([REPO, 80]);
+    expect(brief(pushRules(chain))).toEqual([`${RULED} rounds[8]`]);
+  });
+
+  it("stops the commit too", () => {
+    const path = "records/ST-99.json";
+    const commit = (last: Raw): string[] => {
+      const text = JSON.stringify(rec([...times(3, () => ({ ...briefA(BRIEF, GAP), at: ["goal[0]"] })), last]));
+      const io = fakeIo({});
+      preCommit(fakeHook({ [STAGED]: done(listing(path)), [RECORDS]: done(listing(path)), [blob(path)]: done(text) }, {}).hook, io.io);
+      return io.out;
+    };
+    expect(commit(briefA())[0]).toMatch(/^record-shape records\/ST-99\.json: rounds\[3\]: three rounds /);
+    expect(commit(by(briefA(), 50))).toEqual(["record: green", "gate pre-commit: green"]);
+  });
+
+  it.each([
+    ["a link to a comment of a pull request or an issue", answerLink(50), true],
+    ["a link to an issue", answerLink(50, "issues", REPO, 1), true],
+    ["words", "the strategist said to go on", false],
+    ["a link with words after it", `${answerLink(50)} go on`, false],
+    ["a link that is no comment", `https://github.com/${REPO}/pull/80`, false],
+    ["a number", 50, false],
+  ])("the field `ruling` of a round: %s", (_name, ruling, fits) => {
+    for (const round of [briefA(), briefB(), planA(), planB(), basisA(H(1)), diffA(H(2), H(1)), fullA(H(1)), fullB(H(1), 10), intentB(H(1), 11)]) {
+      expect(recordSchema.safeParse(rec([{ ...round, ruling }])).success).toBe(fits);
+    }
+  });
+});

@@ -265,7 +265,10 @@ const cases: readonly Case[] = [
   { name: "a finding about the brief in a full, a basis, a diff and an intent round", given: plain([...g(), fullA(H(2), GAP), basisA(H(1), GAP), diffA(H(2), H(1), GAP), fullA(H(2)), intentB(H(2), 12, GAP), intentB(H(2), 13)]), expected: [8, 9, 10, 12].map((n) => `round-at rounds[${n}]`) },
   { name: "words as the paths of a full round that a later one replaces", given: plain([...g(), { ...fullA(H(2)), config: ["tools/gate/src/c1.ts", "first/read/the/old/notes", "app/(one)/@two/[id]/".padEnd(160, "a")] }, fullA(H(2))]), expected: ["round-at rounds[8]"] },
   { name: "findings that name no key", given: plain([briefA(BRIEF, FINDING), ...g()]), expected: ["round-at rounds[0]"] },
-  // 12 answer
+  // 12 round-ruling (every case of it is in round-ruling.test.ts)
+  { name: "a fourth round after three with findings, without a ruling", given: plain([...papers(), basis, ...[1, 2, 3].map(() => fullA(H(1), FINDING)), fA, fB, iB]), expected: ["round-ruling rounds[8]"] },
+  { name: "a third round after two with findings", given: plain([...papers(), basis, ...[1, 2].map(() => fullA(H(1), FINDING)), fA, fB, iB]), expected: [], silent: ["round-ruling"] },
+  // 13 answer
   { name: "a full round answer in another repository", given: plain([...papers(), basis, fA, fullBwith(answerLink(10, "pull", "other/name")), iB]), expected: ["answer (pr)"] },
   { name: "a full round answer on another number", given: plain([...papers(), basis, fA, fullBwith(answerLink(10, "pull", REPO, 1)), iB]), expected: ["answer (pr)"] },
   { name: "an intent round answer on another number", given: plain([...papers(), basis, fA, fB, intentBwith(answerLink(11, "pull", REPO, 81))]), expected: ["answer (pr)"] },
@@ -401,10 +404,10 @@ describe("gate review-record, the rules (brief S0-2b1, 4.4)", () => {
     expect([...red, ...silent].filter((id) => !reviewRuleIds.some((rule) => rule === id))).toEqual([]);
   });
 
-  it("has the 16 rules in order, with commit-identity last", () => {
+  it("has the 17 rules in order, with commit-identity last", () => {
     expect(reviewRuleIds).toEqual([
       "record-count", "record-name", "record-removed", "record-malformed", "record-rewritten", "full-round", "diff-open", "diff-range",
-      "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "answer", "binding-cast", "commit-identity",
+      "intent-round", "unit-missing", "brief-round", "plan-round", "round-at", "round-ruling", "answer", "binding-cast", "commit-identity",
     ]);
   });
 });

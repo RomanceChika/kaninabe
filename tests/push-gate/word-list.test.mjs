@@ -191,6 +191,39 @@ describe('word_list_read: how the counting program is run', () => {
       }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+  // The path of the list itself: `a=b/list` and `a=b` would be assignments to awk, and `-` is the standard input to awk and grep.
+  for (const name of ['a=b/list', 'a=b', '-']) {
+    it(`reads the list at the relative path ${name}, not the standard input`, () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
+      try {
+        mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+        const read = (list, input) => {
+          writeFileSync(path.join(dir, name), list);
+          const program = '. "$1/neutral-git.sh"; grep_failed() { exit 2; }; word_list_read "$2" "$3/patterns" "$3/scoped" || { echo "$wl_err"; exit 1; }; cat "$3/patterns" "$3/scoped"';
+          const r = spawnSync('/bin/sh', ['-c', program, 'sh', realScripts, name, dir], { cwd: dir, input, encoding: 'utf8', env: { PATH: SYSTEM } });
+          return { status: r.status, out: r.stdout + r.stderr };
+        };
+        for (const input of ['other\n', '@docs/ other\n', '']) {
+          assert.deepEqual(read('  \n@docs/\n', input), { status: 1, out: `${NO_WORD}\n` });
+          assert.deepEqual(read(`# c\n@docs/ x\n${WORD}\n`, input), { status: 0, out: `${WORD}\n@docs/ x\n` });
+        }
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    });
+  }
+  it('a list at a relative path that awk would take for an assignment gives scan-pr-text.sh its verdict, whatever the standard input holds', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
+    try {
+      mkdirSync(path.join(dir, 'a=b'));
+      writeFileSync(path.join(dir, 'text'), `a ${WORD}\n`);
+      const scan = (list) => {
+        writeFileSync(path.join(dir, 'a=b/list'), list);
+        const r = spawnSync('/bin/sh', [path.join(realScripts, 'scan-pr-text.sh'), 'text'], { cwd: dir, input: 'other\n', encoding: 'utf8', env: { PATH: SYSTEM, TMPDIR: dir, SCAN_WORDS_FILE: 'a=b/list' } });
+        return { status: r.status, out: r.stdout + r.stderr };
+      };
+      assert.deepEqual(scan('  \n'), { status: 2, out: `scan-pr-text: the word list ${NO_WORD}\nscan-pr-text: ERROR\n` });
+      assert.deepEqual(scan(`${WORD}\n`), { status: 1, out: 'word list: pull request title or body\nscan-pr-text: FAILED\n' });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('word_list_effective without the second file counts the first one', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
     try {

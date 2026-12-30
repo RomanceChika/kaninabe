@@ -124,6 +124,15 @@
       "role": "reviewer-a",
       "verdict": "clear",
       "commit": "6e97e9d5aa8cc7e9f23123543797d61adc5787b8"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "febc97bf817e26632621b7de5bed757f4d621c5a",
+      "config": [
+        ".github/workflows/pr-gate.yml"
+      ]
     }
   ]
 }

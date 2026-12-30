@@ -1,0 +1,157 @@
+/**
+ * scripts/scan-pr-text.sh with a word list that is named but holds no word for the text: the scan stops (exit 2) with a fixed reason
+ * before it reads the text, instead of reading as clean. A list that holds a word is used as it is written.
+ *
+ * What holds no word: comments, blank lines and @ lines (they are for files, not for this text), also behind blank characters, and
+ * lines of blank or invisible characters only. The characters are named here by code point, with both ends of every range and the
+ * neighbour on each side, so that a range that is too narrow or too wide is red.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('../../scripts/scan-pr-text.sh', import.meta.url));
+const SYSTEM = '/usr/bin:/bin';
+const WORD = 'zzlistwordzz';
+/** The reason names what is missing; the two wordings are the reader's and the scan's own. */
+const NO_WORD = /^scan-pr-text: the word list has no (?:word for this text|pattern) \([^\n]*\)[^\n]*\nscan-pr-text: ERROR\n$/;
+const FOUND = 'word list: pull request title or body\nscan-pr-text: FAILED\n';
+const CLEAN = 'scan-pr-text: clean\n';
+
+let dir;
+beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'scan-pr-text-list-')); });
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+/** Runs the scan on `text` with the list `list` (a string, written byte for byte), or without a list when it is undefined. */
+const scan = (list, text, { searchPath = SYSTEM } = {}) => {
+  const [listFile, textFile] = [path.join(dir, 'list'), path.join(dir, 'text')];
+  writeFileSync(textFile, text);
+  if (list !== undefined) writeFileSync(listFile, list);
+  const r = spawnSync('/bin/sh', [script, textFile], { encoding: 'utf8', env: { PATH: searchPath, TMPDIR: dir, LC_ALL: 'C.UTF-8', ...(list === undefined ? {} : { SCAN_WORDS_FILE: listFile }) } });
+  return { status: r.status, out: r.stdout + r.stderr };
+};
+const isStopped = (r, name) => {
+  assert.equal(r.status, 2, `${name}: ${r.out}`);
+  assert.match(r.out, NO_WORD, name);
+};
+const found = { status: 1, out: FOUND };
+const clean = { status: 0, out: CLEAN };
+
+/** The ranges of characters that leave a line without a word, as [first, last]. A line break ends a line, a NUL and a CR are refused by the reader. */
+const BLANK = [
+  [0x01, 0x09], [0x0b, 0x0c], [0x0e, 0x20], [0x7f, 0x7f], [0x80, 0xa0], [0xad, 0xad], [0x34f, 0x34f], [0x61c, 0x61c], [0x115f, 0x1160], [0x1680, 0x1680],
+  [0x17b4, 0x17b5], [0x180b, 0x180f], [0x2000, 0x200f], [0x2028, 0x202f], [0x205f, 0x206f], [0x2800, 0x2800], [0x3000, 0x3000], [0x3164, 0x3164],
+  [0xfe00, 0xfe0f], [0xffa0, 0xffa0], [0xfff0, 0xfff8], [0x1bca0, 0x1bca3], [0x1d173, 0x1d17a], [0xe0000, 0xe0fff],
+];
+const VISIBLE_NEIGHBOURS = [
+  0x21, 0x7e, 0xa1, 0xac, 0xae, 0x34e, 0x350, 0x61b, 0x61d, 0x115e, 0x1161, 0x167f, 0x1681, 0x17b3, 0x17b6, 0x180a, 0x1810, 0x1fff, 0x2010, 0x2027, 0x2030,
+  0x205e, 0x2070, 0x27ff, 0x2801, 0x2fff, 0x3001, 0x3163, 0x3165, 0xfdff, 0xfe10, 0xfefe, 0xff00, 0xff9f, 0xffa1, 0xffef, 0xfff9, 0x1bc9f, 0x1bca4, 0x1d172, 0x1d17b, 0xdffff, 0xe1000,
+];
+const named = (code) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
+
+describe('a list that holds no word for the text stops the scan', () => {
+  const lists = {
+    'an empty line': '\n',
+    'a comment': '# a comment\n',
+    'an @ line': `@docs/ ${WORD}\n`,
+    'a comment, an empty line and an @ line': `# a comment\n\n@docs/ ${WORD}\n`,
+    'two spaces': '  \n',
+    'one space, which is in the text': ' \n',
+    'spaces without a line break at the end': '   ',
+    'a tab': '\t\n',
+    'different blank characters in one line': ' \t\u00a0\u3000\u200b \n',
+    'a comment behind spaces': `  # ${WORD}\n`,
+    'a comment behind a no-break space': `\u00a0# ${WORD}\n`,
+    'an @ line behind a tab': `\t@docs/ ${WORD}\n`,
+    'every kind of line without a word': `# a\n\n   \n\t\n\u00a0\n  # b\n@docs/ ${WORD}\n`,
+    'a zero width no-break space behind a space': ' \ufeff\n',
+  };
+  for (const [name, list] of Object.entries(lists)) {
+    it(name, () => isStopped(scan(list, `a title\n\na text with ${WORD}\n`), name));
+  }
+
+  it('each end of each range of blank and invisible characters', () => {
+    for (const code of new Set(BLANK.flat())) isStopped(scan(`${String.fromCodePoint(code)}\n`, 'a title\n'), named(code));
+  });
+
+  it('every character of the ranges, all in one list', () => {
+    const every = BLANK.flatMap(([first, last]) => Array.from({ length: last - first + 1 }, (_, i) => String.fromCodePoint(first + i)));
+    isStopped(scan(`${every.join('\n')}\n`, 'a title\n'), 'every character');
+  });
+
+  it('the @ lines given beside the patterns count by what follows the first space', () => {
+    const source = /^word_list_effective\(\) \{\n[\s\S]*?^\}\n/m.exec(readFileSync(script, 'utf8'))?.[0] ?? 'word_list_effective() { return 9; }\n';
+    const [patterns, scoped] = [path.join(dir, 'patterns'), path.join(dir, 'scoped')];
+    const count = (first, second) => {
+      writeFileSync(patterns, first);
+      writeFileSync(scoped, second);
+      return spawnSync('/bin/sh', ['-c', `${source}word_list_effective "$1" "$2"`, 'sh', patterns, scoped], { env: { PATH: SYSTEM } }).status;
+    };
+    for (const [first, second, status] of [
+      ['', '@docs/ word\n', 0], ['', '@docs/ #word\n', 0], ['', '@docs/ \t\n@docs/ word\n', 0], ['word\n', '', 0], ['word\n', '@docs/ \t\n', 0],
+      ['', '', 1], ['', '@docs/\n', 1], ['', '@docs/ \n', 1], ['', '@docs/  \t\u00a0\n', 1], ['\t\n', '@docs/ \u200b\n', 1],
+    ]) assert.deepEqual({ first, second, status: count(first, second) }, { first, second, status });
+  });
+
+  it('the count of the words that cannot be made is a stop too', () => {
+    const bin = path.join(dir, 'bin');
+    mkdirSync(bin);
+    for (const [name, body] of [['fails', 'exit 1'], ['says nothing', 'exit 0'], ['says no number', 'echo x; exit 0']]) {
+      writeFileSync(path.join(bin, 'awk'), `#!/bin/sh\ncase "$*" in *WORDLIST-EFFECTIVE*) ${body} ;; esac\nPATH='${SYSTEM}' exec awk "$@"\n`);
+      chmodSync(path.join(bin, 'awk'), 0o755);
+      assert.deepEqual({ name, ...scan(`${WORD}\n`, 'a title\n', { searchPath: `${bin}:${SYSTEM}` }) }, { name, status: 2, out: 'scan-pr-text: the word list could not be read\nscan-pr-text: ERROR\n' });
+    }
+  });
+});
+
+describe('a list that holds a word is used as it is written', () => {
+  for (const [name, list] of Object.entries({
+    'the word alone': `${WORD}\n`,
+    'without a line break at the end': WORD,
+    'after lines without a word': `# a\n\n\t\n\u00a0\n  # b\n@docs/ x\n${WORD}\n`,
+    'before lines without a word': `${WORD}\n# a\n\n\t\n\u00a0\n  # b\n@docs/ x\n`,
+  })) {
+    it(name, () => {
+      assert.deepEqual(scan(list, `a title\n\na text with ${WORD}\n`), found);
+      assert.deepEqual(scan(list, 'a title\n\na text\n'), clean);
+    });
+  }
+
+  it('a word with a blank before, in or after it keeps the blank', () => {
+    for (const [list, hit, miss] of [[` ${WORD}\n`, `a ${WORD}\n`, `a-${WORD}\n`], ['zz zz\n', 'zz zz\n', 'zzzz\n'], [`${WORD} \n`, `${WORD} a\n`, `${WORD}a\n`]]) {
+      assert.deepEqual(scan(list, hit), found);
+      assert.deepEqual(scan(list, miss), clean);
+    }
+  });
+
+  it('a blank line beside a word is still a pattern of its own', () => {
+    assert.deepEqual(scan(`   \n${WORD}\n`, 'a   title\n'), found);
+    assert.deepEqual(scan(`   \n${WORD}\n`, 'a title\n'), clean);
+  });
+
+  it('a word that begins with # or @ inside the line is a word', () => {
+    for (const word of ['a#b', 'a@b']) assert.deepEqual(scan(`${word}\n`, `x ${word}\n`), found);
+  });
+
+  it('one visible character is a word: the neighbours of every range', () => {
+    for (const code of VISIBLE_NEIGHBOURS) {
+      const char = String.fromCodePoint(code);
+      assert.deepEqual({ code: named(code), ...scan(`${char}\n`, `x${char}x\n`) }, { code: named(code), ...found });
+      assert.deepEqual({ code: named(code), ...scan(`${char}\n`, 'a title\n') }, { code: named(code), ...clean });
+    }
+  });
+
+  it('a pattern that is not a valid expression still stops the scan', () => {
+    const r = scan('(\n', 'a title\n');
+    assert.equal(r.status, 2);
+    assert.match(r.out, /scan: grep failed \(exit 2\)/);
+  });
+});
+
+it('without a list the scan runs with the general rules only', () => {
+  assert.deepEqual(scan(undefined, `a title with ${WORD}\n`), clean);
+});

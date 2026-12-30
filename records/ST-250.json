@@ -133,6 +133,32 @@
       "config": [
         ".github/workflows/pr-gate.yml"
       ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "febc97bf817e26632621b7de5bed757f4d621c5a",
+      "config": [
+        ".github/workflows/pr-gate.yml"
+      ]
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "febc97bf817e26632621b7de5bed757f4d621c5a",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/529#issuecomment-8212404342",
+      "config": [
+        ".github/workflows/pr-gate.yml"
+      ]
+    },
+    {
+      "scope": "intent",
+      "role": "reviewer-b",
+      "verdict": "clear",
+      "commit": "febc97bf817e26632621b7de5bed757f4d621c5a",
+      "answer": "https://github.com/RomanceChika/kaninabe/pull/529#issuecomment-8212405297"
     }
   ]
 }

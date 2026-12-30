@@ -37,7 +37,7 @@ pat=; scoped=; commits=; gg_out=; ng_work=
 trap 'rc=$?; scan_cleanup; guard_exit "$rc"' EXIT
 pat=$(mktemp); scoped=$(mktemp)
 # A list that is named (SCAN_WORDS_FILE set and not empty) must be a readable, non-empty file that word_list_read accepts: a list
-# that cannot be read is exit 2, never a scan without it. No name = a scan without a list (the generic checks only).
+# that cannot be read, or that holds no word, is exit 2, never a scan without it. No name = a scan without a list (the generic checks only).
 if [ -n "${SCAN_WORDS_FILE:-}" ]; then
   [ -s "$SCAN_WORDS_FILE" ] || { echo "scan: the word list is missing or empty"; echo "scan-public: ERROR"; exit 2; }
   word_list_read "$SCAN_WORDS_FILE" "$pat" "$scoped" || { echo "scan: the word list $wl_err"; echo "scan-public: ERROR"; exit 2; }

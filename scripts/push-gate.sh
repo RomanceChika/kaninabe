@@ -91,9 +91,8 @@ hist_keys=$tmp/excl.keys
 if [ "$mode" = words ]; then
   if [ -n "${SCAN_WORDS_FILE:-}" ] && [ -f "$SCAN_WORDS_FILE" ] && [ -r "$SCAN_WORDS_FILE" ] && [ -s "$SCAN_WORDS_FILE" ]; then :
   else die "words mode needs the word list (SCAN_WORDS_FILE is unset, empty or unreadable)"; fi
-  # scan-public.sh takes every line that is not a comment or blank as a pattern; with none, nothing would be scanned.
+  # A list without a word is refused by the reader (word_list_read): nothing would be scanned.
   word_list_read "$SCAN_WORDS_FILE" "$tmp/wl.pat" "$tmp/wl.scoped" || die "the word list $wl_err"
-  [ -s "$tmp/wl.pat" ] || [ -s "$tmp/wl.scoped" ] || die "the word list has no pattern (only comments and blank lines): nothing would be scanned"
 else
   unset SCAN_WORDS_FILE
 fi

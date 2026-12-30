@@ -135,7 +135,9 @@ word_list_effective() {
 # byte, a CR in any line, a UTF-8 byte order mark at the start of a line or a line that is not valid UTF-8 is refused (a grep in a UTF-8 locale silently drops such a line, so it would leave the
 # list). A list without a word (word_list_effective) is refused too: a scan with it would search for nothing and read as clean.
 # On failure returns 1 with a fixed reason in $wl_err; a line of the list is never shown.
+# A relative path of the list gets a leading ./ too: awk would take `a=b/list` for an assignment, and awk and grep `-` for the standard input.
 word_list_read() {
+  case $1 in /*) ;; *) set -- "./$1" "$2" "$3" ;; esac
   wl_err="could not be read"; wl_t=$2.chk
   [ -f "$1" ] && [ -r "$1" ] || return 1
   tr -d '\000' < "$1" > "$wl_t" 2>/dev/null || return 1

@@ -506,13 +506,27 @@ describe('gate-rerun: what starts it, and what it may do', () => {
       if (all[1] === '{') assert.ok(after === '}' || (name === 'BASH_REMATCH' && after === '['), `the variable ${all}`);
     }
     assert.ok(!code.includes('`'), 'a backquote');
-    const bare = code.replace(/'[^'\n]*'/g, ' ').replace(/"[^"\n]*"/g, (x) => { assert.ok(!x.includes('$('), `a command in ${x}`); return ' '; }).replace(/\[\[ .* =~ .* \]\]/g, ' ');
+    // what is quoted is taken out from left to right, so that a quote inside of the other kind opens nothing
+    const bare = code
+      .replace(/\\\n/g, ' ')
+      .replace(/'[^'\n]*'|"[^"\n]*"/g, (x) => { assert.ok(x[0] === "'" || !x.includes('$('), `a command in ${x}`); return '@'; })
+      // the pattern of a match: one word, with a | only between its brackets
+      .replace(/(^|\s)\[\[ \$\w+ =~ (?:\\ |\([^()\s;&$`<>]*\)|[^\s\\()|;&$`<>'"@]|\$(?= \]\]))+ \]\](?=\s|$)/gm, '$1true');
+    assert.ok(!/['"]/.test(bare), 'a quote that is not closed on its line');
+    assert.ok(!/[<>]/.test(bare), 'something is read from a file or written to one');
     for (const [, flag, word] of bare.matchAll(/(--?|\$\{?)?\b([A-Za-z_]\w*)/g)) {
       if (flag?.startsWith('$') || variables.includes(word)) continue;
       assert.ok(flag ? ['jq', 'silent', 'X', 'lt', 'gt', 'ge', 'z'].includes(word) : [...words, 'POST'].includes(word), `the word ${word}`);
     }
+    // a command that is quoted, or that comes out of a variable, has no word to look at: the first word of every command is one of these
+    const commands = bare.replace(/\$\(\(\w+ \+ 1\)\)|\$\{[^}\n]*\}/g, '$1').split(/[\n;&|(){}]|\b(?:if|then|while|do)\b/);
+    for (const c of commands) {
+      const first = c.trim().split(/\s+/).find((w) => !/^[A-Za-z_]\w*=/.test(w)) ?? '';
+      assert.ok(['', '[', '$', 'fi', 'done', 'true', 'return', 'exit', 'echo', 'timeout', 'sleep', 'stop', 'done_with', 'look'].includes(first), `the command ${c.trim()}`);
+    }
     const calls = [...code.matchAll(/timeout 30 gh api (-X POST )?"([^"]*)"/g)];
     assert.equal([...code.matchAll(/\bgh\b/g)].length, calls.length, 'every gh is a call of this form');
+    assert.equal([...code.matchAll(/\btimeout\b/g)].length, calls.length, 'every timeout is one of a call');
     assert.equal([...code.matchAll(/-X/g)].length, 1);
     assert.deepEqual(calls.map(([, method, address]) => `${method ?? ''}${address.split('?')[0]}`), ['$repo/pulls/$PR', '$repo/actions/workflows/pr-gate.yml/runs', '$repo/actions/runs/$id/attempts/$attempt/jobs', '-X POST $repo/actions/runs/$id/rerun']);
   });

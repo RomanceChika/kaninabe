@@ -4,7 +4,7 @@
 
 - **A comment on a line of the diff, and a review.** They do not start the workflow. Their events run the definition of the pull request itself, so a workflow on them may not hold the write right that a re-run needs ([development-flow.md](../rules/process/common/development-flow.md), "何から守るか").
 - **A comment that somebody else wrote, a closed pull request, a pull request from a fork, and a head without a run of the gate.** Nothing runs again. The reviewers answer with the account of the owner; a pull request that is opened again gets a new run; the gate refuses a fork.
-- **The re-runs are used up.** GitHub runs a run again 50 times at most. The workflow then ends red, and an older green stays.
+- **GitHub no longer runs the run again.** It does so 50 times at most, and for 30 days after the run first started. The workflow then ends red, and an older green stays.
 - **The red of the workflow is not on the pull request.** It is in the list of the runs of the default branch, and its log says that an older green may still stand. This holds for every end where the gate could not be run again.
 - **The list of the runs is behind.** A run that started before the comment and is not in the list yet when the workflow looks first counts as a run of after the comment, or, when the list is empty, as no run. A newer run that is not in the list yet can be cancelled by the re-run of the one before it; the result of the re-run stands then.
 - **The workflow is stopped from outside.** A runner that fails, a cancel by hand and the time limit of the job end it without its words.

@@ -1,6 +1,6 @@
 /**
- * The one reader of the word list (word_list_read in scripts/neutral-git.sh) refuses a list that holds no word, and the three programs
- * that read the list with it before a commit or a push stop on such a list: scan-public.sh, push-gate.sh and .githooks/commit-msg.
+ * The one reader of the word list (word_list_read in scripts/neutral-git.sh) refuses a list that holds no word, and the programs
+ * that read the list with it stop on such a list: scan-public.sh, scan-pr-text.sh, push-gate.sh and .githooks/commit-msg.
  * A list that holds a word is used as it is written.
  *
  * The characters are named here by code point, with both ends of every range and the neighbour on each side, so that a range that is too
@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { harness, realScripts } from './harness.mjs';
@@ -137,6 +137,39 @@ describe('word_list_read: words that cannot be counted are not "no word" and not
   }
 });
 
+describe('word_list_read: how the counting program is run', () => {
+  /** Reads `lists` with an awk that runs `body` first when it is the one that counts the words, and is the real awk after that. */
+  const readWith = (body, lists) => {
+    const bin = mkdtempSync(path.join(tmpdir(), 'word-list-bin-'));
+    try {
+      writeFileSync(path.join(bin, 'awk'), `#!/bin/sh\ncase "$*" in *WORDLIST-EFFECTIVE*) ${body} ;; esac\nPATH='${SYSTEM}' exec awk "$@"\n`);
+      chmodSync(path.join(bin, 'awk'), 0o755);
+      return readLists(lists, `${bin}:${SYSTEM}`);
+    } finally { rmSync(bin, { recursive: true, force: true }); }
+  };
+  it('counts what was read, not the list again: a word that comes into the list after the reading does not make it a list', () => {
+    const lateWord = `for a in "$@"; do :; done; echo ${WORD} > "\${a%.scoped}.list"`;
+    assert.deepEqual(readWith(lateWord, { one: '  \n' }).one, refused);
+  });
+  it('shows nothing of what the counting program says when it fails', () => {
+    // (readLists asserts that nothing is written to stderr)
+    assert.deepEqual(readWith(`echo ${WORD} >&2; exit 2`, { one: `${WORD}\n` }).one, { ...refused, why: 'could not be read' });
+  });
+  it('runs it in the C locale, whatever the caller has: its byte ranges are not read as characters', () => {
+    assert.deepEqual(readWith('[ "${LC_ALL-}" = C ] || exit 2', { one: `${WORD}\n` }).one, accepted(`${WORD}\n`));
+  });
+  it('word_list_effective without the second file counts the first one', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'word-list-'));
+    try {
+      const statusOf = (text) => {
+        writeFileSync(path.join(dir, 'pat'), text);
+        return spawnSync('/bin/sh', ['-c', 'set -u; . "$1/neutral-git.sh"; word_list_effective "$2"', 'sh', realScripts, path.join(dir, 'pat')], { env: { PATH: SYSTEM } }).status;
+      };
+      assert.deepEqual([statusOf(`${WORD}\n`), statusOf(' \n')], [0, 1]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
 // A script that scans a text by itself may hold its own copy of the count; two copies that differ would judge one list in two ways.
 it('every script that defines word_list_effective defines it with the same bytes', () => {
   const bodies = readdirSync(realScripts).filter((f) => f.endsWith('.sh'))
@@ -147,7 +180,7 @@ it('every script that defines word_list_effective defines it with the same bytes
 
 describe('the programs that read the list before a push', () => {
   let paths = {};
-  const { commit, gateRun, scanPublic, env } = harness({ get: () => paths, set: (p) => { paths = p; } });
+  const { commit, gateRun, scanPublic, scanPrText, env } = harness({ get: () => paths, set: (p) => { paths = p; } });
   const listOf = (text) => { const f = path.join(paths.dir, 'list'); writeFileSync(f, text); return { SCAN_WORDS_FILE: f }; };
   const scanWith = (text, ...args) => {
     const r = spawnSync('/bin/sh', [path.join(paths.gscripts, 'scan-public.sh'), ...args], { cwd: paths.repo, encoding: 'utf8', env: env(listOf(text)) });
@@ -182,6 +215,27 @@ describe('the programs that read the list before a push', () => {
     assert.equal(found.status, 1);
     assert.match(found.out, /^scoped word list: 1 file\(s\) under docs\/ in /m);
     assert.equal(gateRun(['--mode', 'words', '--all'], listOf('@docs/ plain\n')).status, 1);
+  });
+
+  for (const name of samples) {
+    it(`scan-pr-text.sh stops on a list that holds ${name}`, () => {
+      assert.deepEqual(scanPrText('a title\n', listOf(WITHOUT[name])), { status: 2, out: `scan-pr-text: the word list ${NO_WORD}\nscan-pr-text: ERROR\n` });
+    });
+  }
+  it('scan-pr-text.sh searches for a word beside lines without a word as before', () => {
+    const list = `# a\n  # b\n@docs/\n${WORD}\n`;
+    assert.deepEqual(scanPrText(`a ${WORD}\n`, listOf(list)), { status: 1, out: 'word list: pull request title or body\nscan-pr-text: FAILED\n' });
+    assert.deepEqual(scanPrText('a title\n', listOf(list)), { status: 0, out: 'scan-pr-text: clean\n' });
+  });
+  it('a list that loses its word after push-gate.sh has read it stops the scan of the gate', () => {
+    const list = listOf('zznotherezz\n');
+    const real = readlinkSync(path.join(paths.bin, 'gitleaks'));
+    rmSync(path.join(paths.bin, 'gitleaks'));
+    writeFileSync(path.join(paths.bin, 'gitleaks'), `#!/bin/sh\nprintf '  \\n' > '${list.SCAN_WORDS_FILE}'\nexec '${real}' "$@"\n`);
+    chmodSync(path.join(paths.bin, 'gitleaks'), 0o755);
+    const r = gateRun(['--mode', 'words', '--all'], list);
+    assert.equal(r.status, 2, r.out);
+    assert.match(r.out, /^push-gate: step scan-public could not run \(exit 2\)$/m);
   });
 
   describe('.githooks/commit-msg, with the real scan and a stand-in for the check of the identity', () => {

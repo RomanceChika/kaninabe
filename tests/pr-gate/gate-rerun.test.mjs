@@ -194,7 +194,8 @@ class GitHub {
       if (Object.keys(given).some((k) => !['event', 'head_sha', 'per_page'].includes(k)) || size !== 100) return strange('a parameter');
       const list = this.runs.filter((r) => (given.event === undefined || r.event === given.event) && (given.head_sha === undefined || r.head === given.head_sha));
       // a list that is behind shows what was `lag` seconds ago
-      const then = this.t - this.c.lag;
+      // one that goes back shows, for a while, what was before the newest attempt that it has shown already
+      const then = this.t - (this.troubled('list') === 'back' ? 150 : this.c.lag);
       const shown = list.map((r) => ({ r, begun: r.attempts.filter((a) => a.begins <= then) })).filter((x) => x.begun.length)
         .map(({ r, begun }) => ({ id: r.id, name: 'pr-gate', event: r.event, head_sha: r.head, run_attempt: begun.length, ...this.state(begun.at(-1), then) }));
       return { name: 'list', json: { total_count: shown.length, workflow_runs: [...shown].sort((a, b) => (a.id % 7) - (b.id % 7)).slice(0, size) } };
@@ -223,7 +224,7 @@ class GitHub {
     if (this.t < last.ends) return 1; // under way
     // it was needed when it is the newest run and its result can be of before the comment (the step knows only what it has seen since it looked first)
     const fresh = last.begins > this.looked && last.jobAt !== null && last.result !== 'cancelled';
-    if (!this.c.lag && this.troubled('jobs') !== 'null' && (id !== newest?.id || fresh) && !this.justNow()) this.wasted.push(`a re-run of ${id} that was not needed`);
+    if (!this.c.lag && this.troubled('jobs') !== 'null' && this.c.trouble?.how !== 'back' && (id !== newest?.id || fresh) && !this.justNow()) this.wasted.push(`a re-run of ${id} that was not needed`);
     if (run.attempts.length > 50) return 1; // used up
     const plan = RERUNS[this.c.reruns];
     const what = plan[Math.min(this.taken, plan.length - 1)];
@@ -514,7 +515,7 @@ describe('gate-rerun: what starts it, and what it may do', () => {
     // read from its first character to its last, one whole command after the other, and what has none of the forms below is refused.
     assert.match(text, /^[\n\x20-\x7e]*$/, 'a character that a shell and a reader of this file may take in two ways');
     assert.ok(!step.run.includes('${{'), 'an expression in the command, or in a comment of it');
-    const code = step.run.split('\n').filter((l) => !/^ *#/.test(l)).join('\n');
+    const code = step.run.split('\n').filter((l) => !/^ *#/.test(l)).map((l) => l.trim()).join('\n');
     // every call as a whole: what is asked for, and what is taken from the answer. The model says of each what the script makes of it.
     const PULL = `timeout 30 gh api "$repo/pulls/$PR" --jq '[.state, .head.repo.id == .base.repo.id, .head.sha] | join(" ")'`;
     const LIST = `timeout 30 gh api "$repo/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=100" --jq '.workflow_runs | if length == 0 then "none" else max_by(.id) | [.id, .run_attempt, .status] | join(" ") end'`;
@@ -524,18 +525,30 @@ describe('gate-rerun: what starts it, and what it may do', () => {
     const either = (...x) => `(?:${x.join('|')})`;
     const SEEN = either('\\$(?:pr|head|run|first|first_attempt|id|attempt|status|gate)', '\\$\\{BASH_REMATCH\\[[1-9]\\]\\}');
     const WORDS = either('[^"\\\\`$\\n]', '\\$(?:1|PR)', SEEN);
-    const SET = either(`(?:head|first|first_attempt|id|attempt|status)=${SEEN}`, 'asked=0', 'asked=\\$\\(\\(asked \\+ 1\\)\\)', 'repo="repos/\\$GITHUB_REPOSITORY"');
+    const SET = either(`(?:first|first_attempt|id|attempt|status)=${SEEN}`, 'asked=0', 'asked=\\$\\(\\(asked \\+ 1\\)\\)', 'repo="repos/\\$GITHUB_REPOSITORY"');
+    // an end that is green stands only behind these questions, each of them put to an answer whose form was just looked at
+    const GREEN = [
+      `[[ $pr =~ ^(open|closed)\\ (true|false)\\ ([0-9a-f]{40})$ ]] || return 0
+head=\${BASH_REMATCH[3]}
+[ "\${BASH_REMATCH[1]}" = open ] || done_with "is not open"
+[ "\${BASH_REMATCH[2]}" = true ] || done_with "is from a fork, which the gate refuses"`,
+      '[ "$run$first" != none ] || done_with "head $head has no run of the gate yet"',
+      `if [ "$id" -gt "$first" ] || [ "$attempt" -gt "$first_attempt" ]; then
+gate=$(${JOBS}) || true
+[ "$gate" != true ] || done_with "head $head run $id attempt $attempt"`,
+    ];
     const COMMAND = either(
+      ...GREEN.map(exactly),
       'true', 'look', 'fi', 'done', 'return 0', 'sleep 10',
-      `(?:stop|done_with|echo) "${WORDS}*"`,
+      `(?:stop|echo) "${WORDS}*"`,
       `\\[ "${SEEN}+" !?= ${either('open', 'none', 'true', 'false', 'completed')} \\]`,
       `\\[ "${SEEN}" -(?:lt|le|gt|ge) "${SEEN}" \\]`,
       '\\[ "\\$asked" -lt \\d+ \\]', // nothing else is held against a number: no list of cases has every number
       `\\[ -[zn] "${SEEN}" \\]`,
       // nor is a form that some ids or commits have and others have not
-      ...['$PR =~ ^[1-9][0-9]*$', '$pr =~ ^(open|closed)\\ (true|false)\\ ([0-9a-f]{40})$', '$run =~ ^([1-9][0-9]*)\\ ([1-9][0-9]*)\\ ([a-z_]+)$'].map((x) => exactly(`[[ ${x} ]]`)),
+      ...['$PR =~ ^[1-9][0-9]*$', '$run =~ ^([1-9][0-9]*)\\ ([1-9][0-9]*)\\ ([a-z_]+)$'].map((x) => exactly(`[[ ${x} ]]`)),
       `${SET}(?: ${SET})*`,
-      `pr=\\$\\(${exactly(PULL)}\\)`, `run=\\$\\(${exactly(LIST)}\\)`, `gate=\\$\\(${exactly(JOBS)}\\)`, exactly(RERUN),
+      `pr=\\$\\(${exactly(PULL)}\\)`, `run=\\$\\(${exactly(LIST)}\\)`, exactly(RERUN),
     );
     // between two commands; a command always has one of the first four behind it
     const BETWEEN = either(
@@ -543,13 +556,14 @@ describe('gate-rerun: what starts it, and what it may do', () => {
       // the two ends and the only look at the clock, which are held against the cases as they are and stand nowhere else
       `stop\\(\\) \\{ echo "${WORDS}*"; exit 2; \\}(?=\\n)`, `done_with\\(\\) \\{ echo "${WORDS}*"; exit 0; \\}(?=\\n)`, 'while \\[ "\\$SECONDS" -lt 900 \\](?=;)',
     );
-    const next = new RegExp(`${BETWEEN}|${COMMAND}(?=\\n|;| && | \\|\\| |$)`, 'y');
+    const next = new RegExp(`${COMMAND}(?=\\n|;| && | \\|\\| |$)|${BETWEEN}`, 'y');
     while (next.lastIndex < code.length) {
       const at = next.lastIndex;
       assert.ok(next.test(code), `not one of the commands: ${code.slice(at).split('\n')[0]}`);
     }
     for (const call of [PULL, LIST, JOBS, RERUN]) assert.equal(code.split(call).length, 2, `once: ${call}`);
     for (const part of ['exit', 'while', 'SECONDS', 'stop()', 'done_with()', 'look()']) assert.equal(code.split(part).length, part === 'exit' ? 3 : 2, `how often: ${part}`);
+    for (const name of ['first', 'first_attempt', 'id', 'attempt', 'status']) assert.equal([...code.matchAll(new RegExp(`(?<![$\\w])${name}=`, 'g'))].length, 1, `given once: ${name}`);
   });
   it('the smallest number of a pull request is one', async () => {
     assert.ok(PLACES.some(([, pr]) => pr === '1'));
@@ -567,10 +581,16 @@ describe('gate-rerun: what starts it, and what it may do', () => {
 
 describe('gate-rerun: every case is held against the same rules', () => {
   it('the newest run, its attempt, what GitHub does with a re-run, and what else happens', async () => {
-    await hold({ start: Object.keys(STARTS), attempt: [1, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [0, 25] });
+    await hold({ start: Object.keys(STARTS), attempt: [1, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS) });
+  });
+  it('the same while the list of the runs is behind', async () => {
+    await hold({ start: ['none', 'success', 'cancelled before its job', 'in_progress', 'in_progress without an end'], attempt: [1, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [25] });
   });
   it('a call goes wrong: which one, from when, how long and how', async () => {
     await hold({ start: ['success', 'in_progress', 'cancelled before its job'], reruns: ['taken', 'no job once'], event: ['nothing', 'an edit soon, and its gate is red'], trouble: product({ on: ENDPOINTS, from: [0, 12, 25], for: [20, Infinity], how: TROUBLES }) });
+  });
+  it('the list of the runs goes back to an older attempt for a while', async () => {
+    await hold({ start: ['success', 'failure', 'in_progress', 'cancelled before its job'], attempt: [2, 50], reruns: Object.keys(RERUNS), event: ['nothing', 'an edit soon, and its gate is red'], trouble: product({ on: ['list'], from: [6, 12, 25], for: [10, 30], how: ['back'] }) });
   });
   it('one value of an answer has another form', async () => {
     await hold({ start: ['success', 'in_progress'], reruns: ['taken', 'no job once'], trouble: product({ on: ['pull', 'list'], from: [0, 12], for: [20, Infinity], how: Object.keys(FORMS) }) });

@@ -516,7 +516,9 @@ function pairs(axes) {
     names.forEach((m, i) => names.slice(i + 1).forEach((n) => open.delete(key(m, at[m], n, at[n]))));
     cases.push(Object.fromEntries(names.map((n) => [n, axes[n][at[n]]])));
   }
-  return { cases, all };
+  const index = (n, v) => axes[n].indexOf(v);
+  const held = new Set(cases.flatMap((c) => names.flatMap((a, i) => names.slice(i + 1).map((b) => key(a, index(a, c[a]), b, index(b, c[b]))))));
+  return { cases, all, held: held.size };
 }
 
 /** Runs every case to the last one, says how many there were, and names the first five that break a rule. */
@@ -560,13 +562,14 @@ describe('gate-rerun: what starts it, and what it may do', () => {
     assert.deepEqual(Object.keys(workflow.jobs), ['rerun']);
     assert.equal(workflow.jobs.rerun.steps.length, 1);
   });
-  it('is made of these lines, each of them once, also where no case comes by', () => {
+  it('is made of these lines in this order, also where no case comes by', () => {
     // What a line does that no case reaches (behind a condition on something that only a real runner has, say) is seen only here. So a line
-    // that is not in this list is refused, whatever it is; what the lines do together, and in which order, is held against the cases below.
+    // that is not in this list is refused, whatever it is. That the lines are the right ones is what the cases below are for.
     assert.match(text, /^[\n\x20-\x7e]*$/, 'a character that a shell and a reader of this file may take in two ways');
+    assert.ok(!/ $/m.test(text), 'a line that ends with a space: one with nothing else can end the block for a reader of this file, or be an error');
     assert.ok(!step.run.includes('${{'), 'an expression in the command, or in a comment of it');
     const lines = step.run.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
-    assert.deepEqual(lines.toSorted(), String.raw`
+    assert.deepEqual(lines, String.raw`
 stop() { echo "gate-rerun: could not run the gate again ($1); an older green of the gate may still stand: edit the description of the pull request to start a new run"; exit 2; }
 done_with() { echo "gate-rerun: pr $PR $1"; exit 0; }
 [[ $PR =~ ^[1-9][0-9]*$ ]] || stop "the pull request number is not a number"
@@ -599,7 +602,7 @@ look
 sleep 10
 done
 stop "out of time"
-`.trim().replaceAll('@{', '${').split('\n').toSorted()); // `@{` is `${`, which a template would take for itself
+`.trim().replaceAll('@{', '${').split('\n')); // `@{` is `${`, which a template would take for itself
   });
   it('the smallest number of a pull request is one', async () => {
     assert.ok(PLACES.some(([, pr]) => pr === '1'));
@@ -663,11 +666,12 @@ describe('gate-rerun: every case is held against the same rules', () => {
     await hold(t, product({ start: ['success', 'in_progress', 'in_progress without an end'], reruns: ['taken', 'no job once', 'refused always'], two: [true], event: two.flatMap((x) => [[12, 24], [40, 52]].map(([a, b]) => [...HAPPENINGS[x.a](a), ...HAPPENINGS[x.b](b)])) }));
   });
   it('every pair of values of any two axes', async (t) => {
-    const { cases, all } = pairs({
+    const { cases, all, held } = pairs({
       start: Object.keys(STARTS), attempt: [1, 2, 49, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [0, 25], pull: ['open', 'closed', 'fork', 'gone fork'],
       on: ENDPOINTS, from: [0, 12, 25], for: [0, 20, Infinity], how: [...TROUBLES, ...Object.keys(FORMS)],
     });
-    t.diagnostic(`pairs: ${all}, in no case: 0`);
+    t.diagnostic(`pairs: ${all}, in no case: ${all - held}`);
+    assert.equal(held, all);
     await hold(t, cases.map(({ on, from, for: long, how, ...c }) => ({ ...c, trouble: long ? { on, from, for: long, how } : null })));
   });
 });

@@ -14,10 +14,11 @@
 # (the real repository is $ng_repo, set by the caller)
 # neutral_git_setup <dir>   prepares <dir>/neutral.git; on failure prints the reason in $ng_error and returns 1
 # neutral_git <args...>     runs git (read-only use: grep, ls-tree) against the commits of the real repository
-# neutral_adds_text <sha>   succeeds when the commit adds at least one line of text (a changed-line count above 0 in
-#                           `git diff-tree --numstat`, merges against each parent, renames followed as git log does); returns 1
-#                           when it adds none (a binary file, a deletion, a mode change, an empty file, a pure rename) and 2
-#                           when the patch could not be read
+# neutral_adds_text <list> <with> <without>   splits the commit ids of <list>: the ones that add at least one line of text (a changed-line
+#                           count above 0 in `git diff-tree --numstat`, merges against each parent, renames followed as git log does) go
+#                           to <with>, the others (a binary file, a deletion, a mode change, an empty file, a pure rename) to <without>.
+#                           One git reads all of them. Returns 1 when a patch could not be read or a commit of the list did not come out
+# neutral_layers <list> <work>   puts every distinct file (mode, blob, path) of the trees of the commits in <list> into a few trees; see the function
 # neutral_commit_text <sha> <out>  writes the text of a commit into <out>: the raw object (`git cat-file commit`: tree, parents, author,
 #                           committer, every other header such as mergetag and gpgsig, and the whole message) with NUL turned into a
 #                           line break (a message is cut at a NUL by the formats of git log). Not re-encoded: the bytes are the object's.
@@ -25,8 +26,8 @@
 # now_secs                 sets $now_t to the clock in whole seconds; returns 1 when `date +%s` fails or prints anything but digits
 #                           (what it printed is never shown)
 # log_has_error <log>       succeeds when a gitleaks log holds an error line (ERR, FTL or PNC; colour codes ignored)
-# scan_history <list> <report-args...>  `gitleaks git` over the neutral repository, ONE COMMIT AT A TIME, for the commit ids in
-#                           <list>; the caller defines gl <subcommand> <args...> (gitleaks with the fixed flags). Sets $hist_n to the
+# scan_history <list> <report-args...>  `gitleaks git` over the neutral repository for the commit ids in <list>, at most 100 of them per
+#                           start; the caller defines gl <subcommand> <args...> (gitleaks with the fixed flags). Sets $hist_n to the
 #                           number of findings, and on failure returns 2 with the reason in $hist_err. See the function.
 # neutral_export <sha> <dir> writes the files of the commit into <dir> exactly as committed (no export-ignore, no
 #                           export-subst, no end-of-line or filter conversion)
@@ -72,10 +73,25 @@ neutral_export() {
 }
 neutral_adds_text() {
   nat_raw=$ng_dir/numstat.raw
-  neutral_git diff-tree --root -m -M --numstat -z --no-ext-diff --no-textconv --no-color "$1" > "$nat_raw" 2>/dev/null || return 2
-  tr '\000' '\n' < "$nat_raw" > "$nat_raw.t" 2>/dev/null || return 2
-  nat_rc=0; awk -F'\t' '$1 ~ /^[0-9]+$/ && $1 > 0 { f = 1 } END { exit f ? 0 : 1 }' "$nat_raw.t" || nat_rc=$?
-  case $nat_rc in 0 | 1) return "$nat_rc" ;; *) return 2 ;; esac
+  : > "$2" && : > "$3" || return 1
+  neutral_git diff-tree --stdin --always --root -m -M --numstat -z --no-ext-diff --no-textconv --no-color < "$1" > "$nat_raw" 2>/dev/null || return 1
+  # (every record ends with a NUL. A record is the id of a commit (once per parent), or `added TAB deleted TAB path`; with an empty path it is a
+  # rename and the two names follow as records of their own, which are skipped by count, whatever they look like.)
+  tr '\n\000' '\001\n' < "$nat_raw" > "$nat_raw.t" 2>/dev/null || return 1
+  LC_ALL=C awk -v with="$2" -v without="$3" '
+    FILENAME == ARGV[1] { id[++n] = $0; known[$0] = 1; next }
+    skip { skip--; next }
+    { t = index($0, "\t")
+      if (!t) { if (!($0 in known)) { bad = 1; exit 1 } cur = $0; seen[cur] = 1; next }
+      if (cur == "") { bad = 1; exit 1 }
+      added = substr($0, 1, t - 1); rest = substr($0, t + 1); u = index(rest, "\t")
+      if (!u) { bad = 1; exit 1 }
+      if (added ~ /^[0-9]+$/ && added + 0 > 0) text[cur] = 1
+      if (substr(rest, u + 1) == "") skip = 2 }
+    END { if (bad || skip) exit 1
+      for (i = 1; i <= n; i++) if (!(id[i] in seen)) exit 1
+      for (i = 1; i <= n; i++) if (id[i] in text) print id[i] > with; else print id[i] > without }
+  ' "$1" "$nat_raw.t" || return 1
 }
 neutral_commit_text() {
   neutral_git cat-file commit "$1" > "$2.raw" 2>/dev/null || return 1
@@ -90,6 +106,10 @@ wc_num() {
   while :; do case $wc_v in ' '*) wc_v=${wc_v# } ;; *) break ;; esac; done
   case $wc_v in '' | *[!0-9]*) return 1 ;; esac
 }
+# nl_lines <file>: git's NUL-ended output as lines in <file>.l (a line break inside a name becomes \001, a control character that the readers
+# look for), with their number in $wc_v. Not every awk can split at a NUL.
+# A reader that makes a list from it compares the lines it saw with this count, so an awk that reads less is a failed step. Returns 1 when a step fails.
+nl_lines() { tr '\n\000' '\001\n' < "$1" > "$1.l" 2>/dev/null && wc_num -l "$1.l"; }
 # wc_lines <file>: sets $wc_v to the number of lines of a LIST, counting an unterminated last line too (`wc -l` counts line breaks, and
 # `read` drops an unterminated last line, so counting with wc would make a loop and its expected count agree on a skipped entry).
 # A list loop compares the lines it processed with this count: a list whose last line has no line break is a difference (exit 2).
@@ -180,45 +200,155 @@ gl_scanned() {
   case $gl_n in '' | *[!0-9]*) return 1 ;; esac
 }
 # scan_history <list> <template-file> <tmp>: (the template writes `x TAB commit TAB file` per finding; see report_read and keys_count)
-# why one commit at a time: gitleaks cuts large input (`stdin`, `dir`) into chunks and
-# loses a secret that straddles a boundary; `git` reads a patch whole. Each commit is also checked on its own, so that "the patch
-# was readable and gitleaks read it" is confirmed per commit: (a) neutral_adds_text (status checked); (b) gitleaks git with
-# --log-opts="-1 -m <id>" (ids only, never names; the info log goes to a private file and is never printed); (c) its "N commits
-# scanned" must be a number: 1 when (a) found text, 0 or 1 otherwise. Findings (exit 99) must come with a readable report (an x per
+# why `gitleaks git`: gitleaks cuts large input (`stdin`, `dir`) into chunks and loses a secret that straddles a boundary; `git` reads the
+# patch of each file of each commit whole, however many commits one start is given. One start loads the rules once (about 0.4 s), so a start
+# reads up to 100 commits. That "the patches were readable and gitleaks read them" is still confirmed for every commit: (a) neutral_adds_text
+# splits the list into the commits that add text and the ones that do not, and the two kinds never share a start; (b) gitleaks git with
+# --log-opts="--no-walk=unsorted -m <ids>" (ids only, never names; the info log goes to a private file and is never printed); (c) its "N commits
+# scanned", which counts distinct commits, must be a number: exactly the number of ids for the first kind (one commit fewer is a
+# commit that was not read), at most that number for the second. Findings (exit 99) must come with a readable report (an x per
 # finding) and are summed in $hist_n. Any other status, an error line in the log, a patch that cannot be read, or a count that does
 # not fit returns 2 with the reason in $hist_err.
 scan_history() {
   hist_n=0; hist_err=
   # This function is called under `||`, where set -e is off: a list that cannot be opened would make the loop below not run and
-  # the function return 0 ("no findings"). So the list is checked first, and the lines the loop processed are counted against
+  # the function return 0 ("no findings"). So the list is checked first, and the lines the loops processed are counted against
   # the lines of the list, an unterminated last line counted (wc_lines): a read that fails midway, or a last line without a line break, is a difference.
   [ -f "$1" ] && [ -r "$1" ] || { hist_err="could not run (the list of commits cannot be read)"; return 2; }
   wc_lines "$1" || { hist_err="could not run (could not count the list of commits)"; return 2; }
   sh_expect=$wc_v; sh_seen=0
-  while IFS= read -r sh_c; do
-    sh_seen=$((sh_seen + 1))
-    [ -n "$sh_c" ] || continue
-    sh_t=0; neutral_adds_text "$sh_c" || sh_t=$?
-    [ "$sh_t" != 2 ] || { hist_err="could not run (could not read the patch of a commit)"; return 2; }
-    rm -f "$3/hist.out" || { hist_err="could not run (could not clear a result file)"; return 2; }
-    sh_rc=0; gl_level=info
-    gl git --report-format template --report-template "$2" --report-path "$3/hist.out" --log-opts="-1 -m $sh_c" "$ng_dir" > /dev/null 2> "$3/hist.log" || sh_rc=$?
-    gl_level=error
-    case $sh_rc in 0 | 99) ;; *) hist_err="could not run (exit $sh_rc)"; return 2 ;; esac
-    if log_has_error "$3/hist.log"; then hist_err="could not run (it logged an error)"; return 2; fi
-    if [ "$sh_rc" = 99 ]; then
-      # a finding is silenced only by a `keys` entry of the exclusion list (hist_keys: lines `path TAB blob id`) for that path and that blob
-      report_read "$3/hist.out" "$3/hist.agg" || { hist_err="could not read the result"; return 2; }
-      keys_count "$3/hist.agg" "${hist_keys:-/dev/null}" "$3/hist.kw" || { hist_err="could not read the result"; return 2; }
-      hist_n=$((hist_n + kc_n))
-    fi
-    gl_scanned "$3/hist.log" || { hist_err="could not confirm what it scanned"; return 2; }
-    sh_n=$gl_n
-    if [ "$sh_t" = 0 ]; then [ "$sh_n" -eq 1 ] || { hist_err="could not confirm what it scanned"; return 2; }
-    else [ "$sh_n" -le 1 ] || { hist_err="could not confirm what it scanned"; return 2; }; fi
-  done < "$1"
+  neutral_adds_text "$1" "$3/hist.text" "$3/hist.none" || { hist_err="could not run (could not read the patch of a commit)"; return 2; }
+  for sh_kind in text none; do
+    sh_ids=; sh_k=0
+    while IFS= read -r sh_c; do
+      is_id40 "$sh_c" || { hist_err="could not run (the list of commits cannot be read)"; return 2; }
+      sh_seen=$((sh_seen + 1)); sh_k=$((sh_k + 1)); sh_ids="$sh_ids $sh_c"
+      if [ "$sh_k" = 100 ]; then scan_history_start "$sh_kind" "$2" "$3" || return 2; sh_ids=; sh_k=0; fi
+    done < "$3/hist.$sh_kind"
+    if [ "$sh_k" != 0 ]; then scan_history_start "$sh_kind" "$2" "$3" || return 2; fi
+  done
   [ "$sh_seen" = "$sh_expect" ] || { hist_err="could not run (the list of commits was not read to the end)"; return 2; }
   return 0
+}
+# scan_history_start <text|none> <template-file> <tmp>: one start of gitleaks for the $sh_k ids in $sh_ids (each with a blank before it).
+scan_history_start() {
+  rm -f "$3/hist.out" || { hist_err="could not run (could not clear a result file)"; return 2; }
+  sh_rc=0; gl_level=info
+  gl git --report-format template --report-template "$2" --report-path "$3/hist.out" --log-opts="--no-walk=unsorted -m$sh_ids" "$ng_dir" > /dev/null 2> "$3/hist.log" || sh_rc=$?
+  gl_level=error
+  case $sh_rc in 0 | 99) ;; *) hist_err="could not run (exit $sh_rc)"; return 2 ;; esac
+  if log_has_error "$3/hist.log"; then hist_err="could not run (it logged an error)"; return 2; fi
+  if [ "$sh_rc" = 99 ]; then
+    # a finding is silenced only by a `keys` entry of the exclusion list (hist_keys: lines `path TAB blob id`) for that path and that blob
+    report_read "$3/hist.out" "$3/hist.agg" || { hist_err="could not read the result"; return 2; }
+    keys_count "$3/hist.agg" "${hist_keys:-/dev/null}" "$3/hist.kw" || { hist_err="could not read the result"; return 2; }
+    hist_n=$((hist_n + kc_n))
+  fi
+  gl_scanned "$3/hist.log" || { hist_err="could not confirm what it scanned"; return 2; }
+  if [ "$1" = text ]; then [ "$gl_n" -eq "$sh_k" ] || { hist_err="could not confirm what it scanned"; return 2; }
+  else [ "$gl_n" -le "$sh_k" ] || { hist_err="could not confirm what it scanned"; return 2; }; fi
+}
+# is_id40 <value>: 40 lowercase hex digits.
+is_id40() { case $1 in '' | *[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = 40 ]; }
+
+# neutral_layers <list> <work>: what the file scans read. The trees of consecutive commits are almost the same, so reading every tree of every
+# commit reads the same files again and again (commits x files). Here every DISTINCT file (mode, blob, path) of all those trees is read once:
+# the files are put into as few trees as it takes to hold each version of each path ("layers"), at their own paths, so that a path rule
+# (a scoped word, a `mail` entry) means what it means in the tree of a commit. Nothing is left out: a file of a commit is either in the tree
+# of its parent (already counted there, when the parent is in the list too) or in the diff against that parent; a commit with no parent in
+# the list gives its whole tree. Regular files only (`git grep` reads no symlink and no submodule).
+# Writes <work>.trees (the tree ids, one per line: line k is layer k), <work>.entries (`layer TAB mode blob TAB path`) and <work>.intro
+# (`commit TAB mode blob TAB path`: which commits brought a file in). Sets $nl_n to the number of layers.
+# Returns 1 when a step fails, or when the layers do not hold every distinct file (counted back from the written trees), and 3 for a file name with
+# a control character (it could not be written in these lists; the gate refuses such a name as well).
+neutral_layers() {
+  nl_n=0
+  : > "$2.pairs" && : > "$2.full" && : > "$2.intro" && : > "$2.trees" || return 1
+  neutral_git rev-list --no-walk=unsorted --parents --stdin < "$1" > "$2.parents" 2>/dev/null || return 1
+  LC_ALL=C awk -v pairs="$2.pairs" -v full="$2.full" '
+    FILENAME == ARGV[1] { n++; listed[$0] = 1; next }
+    { m++; if (!($1 in listed)) { bad = 1; exit 1 }
+      for (i = 2; i <= NF; i++) if ($i in listed) { print $1 " " $i > pairs; next }
+      print $1 > full }
+    END { if (bad || m != n) exit 1 }
+  ' "$1" "$2.parents" || return 1
+  wc_lines "$2.pairs" || return 1
+  if [ "$wc_v" != 0 ]; then
+    neutral_git diff-tree --stdin --always -r -z --raw --no-renames --no-abbrev --no-ext-diff < "$2.pairs" > "$2.raw" 2>/dev/null || return 1
+    nl_want=$wc_v; nl_lines "$2.raw" || return 1; nl_rc=0
+    LC_ALL=C awk -v want="$nl_want" -v lines="$wc_v" '
+      meta != "" { if ($0 ~ /[\001-\037\177]/) { bad = 3; exit 3 }
+        if (split(meta, a, " ") != 5) { bad = 4; exit 4 }
+        if (substr(a[2], 1, 3) == "100") print c "\t" a[2] " " a[4] "\t" $0
+        meta = ""; next }
+      substr($0, 1, 1) == ":" { if (c == "") { bad = 4; exit 4 } meta = $0; next }
+      { if (length($0) != 40 || $0 !~ /^[0-9a-f]+$/) { bad = 4; exit 4 } c = $0; seen++ }
+      END { if (!bad && (meta != "" || seen != want || NR != lines)) exit 4 }
+    ' "$2.raw.l" >> "$2.intro" || nl_rc=$?
+    case $nl_rc in 0) ;; 3) return 3 ;; *) return 1 ;; esac
+  fi
+  wc_lines "$2.full" || return 1; nl_expect=$wc_v; nl_seen=0
+  while IFS= read -r nl_c; do
+    nl_seen=$((nl_seen + 1))
+    neutral_git ls-tree -r -z "$nl_c" > "$2.raw" 2>/dev/null || return 1
+    # (an empty listing is believed only of a commit whose tree is the empty tree)
+    if [ ! -s "$2.raw" ]; then
+      nl_tree=$(neutral_git rev-parse --verify -q "$nl_c^{tree}" 2>/dev/null) || return 1
+      [ "$nl_tree" = "$ng_empty" ] || return 1
+    fi
+    nl_lines "$2.raw" || return 1; nl_rc=0
+    LC_ALL=C awk -v c="$nl_c" -v lines="$wc_v" '
+      { i = index($0, "\t"); p = substr($0, i + 1)
+        if (!i || split(substr($0, 1, i - 1), a, " ") != 3) { bad = 4; exit 4 }
+        if (p ~ /[\001-\037\177]/) { bad = 3; exit 3 }
+        if (substr(a[1], 1, 3) == "100") print c "\t" a[1] " " a[3] "\t" p }
+      END { if (!bad && NR != lines) exit 4 }
+    ' "$2.raw.l" >> "$2.intro" || nl_rc=$?
+    case $nl_rc in 0) ;; 3) return 3 ;; *) return 1 ;; esac
+  done < "$2.full"
+  [ "$nl_seen" = "$nl_expect" ] || return 1
+  # The k-th version of a path goes to the k-th layer. A path that is a file in one commit and a directory in another cannot share a tree with
+  # what is under it: such files get layers of their own, one set per depth (two of them at the same depth are never one inside the other).
+  LC_ALL=C awk -F'\t' '
+    { key = $2 "\t" $3
+      if (key in have) next
+      have[key] = 1; e[++n] = key; path[n] = $3; ver[n] = ++count[$3]
+      p = $3
+      while (match(p, "/[^/]*$")) { p = substr(p, 1, RSTART - 1); if (p in dir) break; dir[p] = 1 } }
+    END { for (i = 1; i <= n; i++) {
+        d = 0; if (path[i] in dir) d = split(path[i], a, "/")
+        l = d "." ver[i]; if (!(l in num)) num[l] = ++layers
+        print num[l] "\t" e[i] } }
+  ' "$2.intro" > "$2.unsorted" || return 1
+  LC_ALL=C sort -s -t "$(printf '\t')" -k1,1n "$2.unsorted" > "$2.entries" || return 1
+  wc_lines "$2.entries" || return 1; nl_files=$wc_v
+  [ "$nl_files" != 0 ] || return 0
+  LC_ALL=C awk -F'\t' -v out="$2.layer." '
+    $1 != cur { if (cur != "") close(out cur); if ($1 != cur + 1) exit 1; cur = $1 }
+    { print $2 "\t" $3 > (out cur) }
+    END { print cur + 0 }
+  ' "$2.entries" > "$2.count" || return 1
+  nl_n=$(cat "$2.count") || return 1
+  case $nl_n in '' | 0 | *[!0-9]*) return 1 ;; esac
+  nl_k=0
+  while [ "$nl_k" -lt "$nl_n" ]; do
+    nl_k=$((nl_k + 1))
+    tr '\n' '\000' < "$2.layer.$nl_k" > "$2.info" || return 1
+    rm -f "$ng_dir/nl-index" "$2.layer.$nl_k" || return 1
+    ng_env GIT_DIR="$ng_dir" GIT_INDEX_FILE="$ng_dir/nl-index" git update-index -z --add --index-info < "$2.info" > /dev/null 2>&1 || return 1
+    nl_tree=$(ng_env GIT_DIR="$ng_dir" GIT_INDEX_FILE="$ng_dir/nl-index" git write-tree 2>/dev/null) || return 1
+    printf '%s\n' "$nl_tree" >> "$2.trees" || return 1
+  done
+  # read back: every distinct file is in the trees that were written
+  LC_ALL=C awk -v e="$ng_empty" '{ print e " " $0 }' "$2.trees" > "$2.pairs" || return 1
+  neutral_git diff-tree --stdin -r -z --raw --no-renames --no-abbrev --no-ext-diff < "$2.pairs" > "$2.raw" 2>/dev/null || return 1
+  nl_lines "$2.raw" || return 1
+  LC_ALL=C awk -v want="$nl_files" '
+    name { name = 0; next }
+    { sub(/^[^\001]*\001/, "") }   # (the line `empty-tree layer` that comes before the first file of a layer)
+    substr($0, 1, 1) == ":" { n++; name = 1 }
+    END { if (n != want) exit 1 }
+  ' "$2.raw.l" || return 1
 }
 
 # ---- the exclusion list (scripts/scan-exclusions.tsv) and the checks that read it ----
@@ -321,8 +451,8 @@ keys_count() {
 # be read, 3 for a file name that cannot be named.
 unr_commit_cands() {
   neutral_git diff-tree -c --root -r --no-renames -z --no-commit-id --no-ext-diff "$1" > "$2.raw" 2>/dev/null || return 2
-  uc_rc=0
-  LC_ALL=C awk -v RS='\0' -v c="$1" -v nf="$2.names" '
+  nl_lines "$2.raw" || return 2; uc_rc=0
+  LC_ALL=C awk -v c="$1" -v nf="$2.names" -v lines="$wc_v" '
     NR % 2 == 1 { meta = $0; next }
     { if ($0 ~ /[\001-\037\177]/) { bad = 1; exit 3 }
       print $0 >> nf
@@ -332,15 +462,15 @@ unr_commit_cands() {
       mode = a[nc + 1]
       if (mode == "000000" || mode == "120000" || mode == "160000") next
       print c "\t" a[2 * nc + 2] "\t" $0 }
-    END { if (!bad && NR % 2 != 0) exit 4 }
-  ' "$2.raw" >> "$2" || uc_rc=$?
+    END { if (!bad && (NR % 2 != 0 || NR != lines)) exit 4 }
+  ' "$2.raw.l" >> "$2" || uc_rc=$?
   case $uc_rc in 0) return 0 ;; 3) return 3 ;; *) return 2 ;; esac
 }
 # unr_tree_cands <tree> <cands>: appends `tree TAB blob TAB path` for every regular file of the tree. Returns 2 / 3 as above.
 unr_tree_cands() {
   neutral_git ls-tree -r -z "$1" > "$2.raw" 2>/dev/null || return 2
-  uc_rc=0
-  LC_ALL=C awk -v RS='\0' -v nf="$2.names" '
+  nl_lines "$2.raw" || return 2; uc_rc=0
+  LC_ALL=C awk -v nf="$2.names" -v lines="$wc_v" '
     { i = index($0, "\t")
       if (!i) { bad = 2; exit 4 }
       p = substr($0, i + 1)
@@ -349,7 +479,8 @@ unr_tree_cands() {
       if (split(substr($0, 1, i - 1), a, " ") != 3) { bad = 2; exit 4 }
       if (a[2] != "blob" || a[1] == "120000") next
       print "tree\t" a[3] "\t" p }
-  ' "$2.raw" >> "$2" || uc_rc=$?
+    END { if (!bad && NR != lines) exit 4 }
+  ' "$2.raw.l" >> "$2" || uc_rc=$?
   case $uc_rc in 0) return 0 ;; 3) return 3 ;; *) return 2 ;; esac
 }
 # unr_names_utf8 <names>: the names that the two readers above wrote (one per line, no control character in any): returns 0 when every

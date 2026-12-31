@@ -51,9 +51,12 @@ if [ "${name}" = gitleaks ]; then
   [ -z "\${SHIM_STDERR_gitleaks:-}" ] || printf '%b\\n' "\${SHIM_STDERR_gitleaks}" >&2
   # the stdin of a run that has a report path (the batches of commit texts) is appended to a file for the test to read
   if [ "$1" = stdin ] && [ -n "\${SHIM_STDIN_DUMP:-}" ]; then case "$*" in *--report-path*) cat >> "$SHIM_STDIN_DUMP" ;; esac; fi
-  # a history run (gitleaks git) says how many commits it scanned, as the real tool does at info level; SHIM_SCANNED sets the
-  # number ("none" prints no such line)
-  if [ "$1" = git ] && [ "\${SHIM_SCANNED:-1}" != none ]; then printf '%s\\n' "6:02PM INF \${SHIM_SCANNED:-1} commits scanned." >&2; fi
+  # a history run (gitleaks git) says how many commits it scanned, as the real tool does at info level: the ids in its --log-opts.
+  # SHIM_SCANNED sets another number ("none" prints no such line)
+  if [ "$1" = git ] && [ "\${SHIM_SCANNED:-}" != none ]; then
+    ids=0; for a in "$@"; do case $a in --log-opts=*) for w in \${a#--log-opts=}; do case $w in -*) ;; *) ids=$((ids + 1)) ;; esac; done ;; esac; done
+    printf '%s\\n' "6:02PM INF \${SHIM_SCANNED:-$ids} commits scanned." >&2
+  fi
 fi
 if [ -n "\${SHIM_REPORT_${name}:-}" ]; then prev=; for a in "$@"; do [ "$prev" != --report-path ] || printf '%s' "\${SHIM_REPORT_${name}}" > "$a"; prev=$a; done; fi
 exit "\${${exitVar}:-0}"
@@ -478,17 +481,15 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
     assert.deepEqual(sb.calls(), []);
   });
 
-  it('runs gitleaks git once per listed commit, each with that commit only (ids, never names), plus the texts of the commits (one batch) and the tree of HEAD', () => {
+  it('runs gitleaks git over every listed commit exactly once (ids, never names), plus the texts of the commits (one batch) and the tree of HEAD', () => {
     const r = runGate(sb, ['--mode', 'words', '--all'], words());
     assert.equal(r.status, 0, r.out);
     const calls = sb.calls();
     const ids = git(sb, 'rev-list', 'HEAD').split('\n');
     const histories = calls.filter((l) => l.startsWith('gitleaks git'));
-    // one run per commit of the list, and one more for the tree of HEAD (read as a synthetic root commit, never by `gitleaks dir`)
-    assert.equal(histories.length, ids.length + 1, calls.join('\n'));
-    for (const id of ids) {
-      assert.equal(histories.filter((l) => l.includes(`--log-opts=-1 -m ${id} `)).length, 1, `no run for ${id}: ${histories.join('\n')}`);
-    }
+    // one start for the commits of the list (up to 100 of them), and one more for the tree of HEAD (read as a synthetic root commit, never by `gitleaks dir`)
+    assert.equal(histories.length, 2, calls.join('\n'));
+    assert.equal(histories.filter((l) => l.includes(`--log-opts=--no-walk=unsorted -m ${ids.join(' ')} `)).length, 1, histories.join('\n'));
     assert.equal(calls.filter((l) => l.startsWith('gitleaks stdin')).length, 1, 'one batch for the texts of all the commits');
     assert.equal(calls.filter((l) => l.startsWith('gitleaks dir')).length, 0, `the tree is read like a commit, not by gitleaks dir: ${calls.join('\n')}`);
   });
@@ -500,7 +501,7 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
     assert.equal(r.status, 0, r.out);
     const histories = sb.calls().filter((l) => l.startsWith('gitleaks git'));
     assert.equal(histories.length, 2, `one run for the commit of the range and one for the tree of HEAD: ${histories.join('\n')}`);
-    assert.equal(histories.filter((l) => l.includes(`-m ${git(sb, 'rev-parse', 'HEAD')} `)).length, 1, histories.join('\n'));
+    assert.equal(histories.filter((l) => l.includes(`--log-opts=--no-walk=unsorted -m ${git(sb, 'rev-parse', 'HEAD')} `)).length, 1, histories.join('\n'));
     assert.equal(histories.filter((l) => l.includes(before)).length, 0, histories.join('\n'));
   });
 
@@ -590,11 +591,11 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
     };
     it('the word-list check on commit text: scan-public exits 2 (ERROR), and so does the gate', () => {
       shimGrep(); writeWords(sb);
-      const r = spawnSync('/bin/sh', [path.join(scripts, 'scan-public.sh')], { cwd: sb.repo, encoding: 'utf8', env: sb.env({ ...words(), SHIM_GREP_FAIL: '-qiE -f' }) });
+      const r = spawnSync('/bin/sh', [path.join(scripts, 'scan-public.sh')], { cwd: sb.repo, encoding: 'utf8', env: sb.env({ ...words(), SHIM_GREP_FAIL: '-aniE -f' }) });
       assert.equal(r.status, 2, r.stdout + r.stderr);
       assert.ok((r.stdout + r.stderr).includes('scan: grep failed (exit 2)'), r.stdout + r.stderr);
       assert.ok(!(r.stdout + r.stderr).includes('scan-public: clean'), r.stdout + r.stderr);
-      stops(runGate(sb, ['--mode', 'words', '--all'], { ...words(), SHIM_GREP_FAIL: '-qiE -f' }), 2, 'push-gate: step scan-public could not run (exit 2)');
+      stops(runGate(sb, ['--mode', 'words', '--all'], { ...words(), SHIM_GREP_FAIL: '-aniE -f' }), 2, 'push-gate: step scan-public could not run (exit 2)');
     });
     it('the check of gitleaks\' log for an error line: the gate exits 2', () => {
       shimGrep();
@@ -641,9 +642,9 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
     }
   });
 
-  describe('what gitleaks says it scanned is checked, commit by commit (review round 11, P1)', () => {
-    it('a commit that adds text must be reported as 1 scanned: 0, 2, and no number all stop the gate (2)', () => {
-      for (const scanned of ['0', '2', 'none']) {
+  describe('what gitleaks says it scanned is checked against the number of commits it was given (review round 11, P1)', () => {
+    it('two commits that add text must be reported as 2 scanned: one fewer, one more, 0 and no number all stop the gate (2)', () => {
+      for (const scanned of ['1', '3', '0', 'none']) {
         const r = runGate(sb, ['--mode', 'words', '--all'], { ...words(), SHIM_SCANNED: scanned });
         stops(r, 2, 'push-gate: step gitleaks could not confirm what it scanned');
         assert.ok(!r.out.includes('push-gate: passed'), r.out);
@@ -702,7 +703,7 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
     const r = runGate(sb, ['--mode', 'words', '--all'], { ...words(), GITLEAKS_CONFIG: '/nonexistent/allow.toml', GITLEAKS_CONFIG_TOML: 'x' });
     assert.equal(r.status, 0, r.out);
     const calls = sb.calls().filter((l) => l.startsWith('gitleaks '));
-    assert.equal(calls.length, 4, 'git x2 (the commits), git x1 (the tree of HEAD), stdin x1 (the texts)');
+    assert.equal(calls.length, 3, 'git x1 (the commits), git x1 (the tree of HEAD), stdin x1 (the texts)');
     assert.equal(calls.filter((l) => l.startsWith('gitleaks dir')).length, 0);
     for (const call of calls) {
       assert.ok(call.includes('--config') && call.includes('push-gate.gitleaks.toml'), `no fixed config: ${call}`);
@@ -722,7 +723,7 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
   it('says how much gitleaks found without printing any of it: counts, and the commits of messages', () => {
     const r = runGate(sb, ['--mode', 'words', '--all'], { ...words(), SHIM_GITLEAKS_EXIT: '99', SHIM_REPORT_gitleaks: HIT });
     assert.equal(r.status, 1, r.out);
-    assert.ok(r.out.includes('push-gate: step gitleaks: FAILED (2 finding(s) in patches, 1 in commit messages, 1 in the tree of HEAD)'), r.out);
+    assert.ok(r.out.includes('push-gate: step gitleaks: FAILED (1 finding(s) in patches, 1 in commit messages, 1 in the tree of HEAD)'), r.out);
     assert.ok(!/commit message of/.test(r.out), 'a count, no ids');
   });
 
@@ -1089,7 +1090,7 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
       writeWords(sb);
       const p = spawnSync('/bin/sh', [scanPublic], { cwd: sb.repo, encoding: 'utf8', env: sb.env({ SCAN_WORDS_FILE: sb.words }) });
       assert.equal(p.status, 2, p.stdout + p.stderr);
-      said(p, 'scan: could not read the list of commits');
+      said(p, 'scan: could not read the files of the commits');
       assert.ok(!(p.stdout + p.stderr).includes('scan-public: clean'), p.stdout + p.stderr);
     });
     it('scan-public: a sed that fails while the hits of a file are filtered is exit 2, not "no hits"', () => {
@@ -1129,7 +1130,10 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
         stops(runGate(sb, ['--mode', 'general', '--all']), 2, 'push-gate: could not count the commits');
       });
       it('a wc -l that fails inside the scan-public step stops the gate with that step named', () => {
-        shimFail('wc', '-l', 1);
+        // (the steps before it count with wc too: only a count of a list that scan-public made fails)
+        rmSync(path.join(sb.bin, 'wc'), { force: true });
+        writeFileSync(path.join(sb.bin, 'wc'), `#!/bin/sh\ncase "$(${which('readlink')} /proc/$$/fd/0)" in */layers.raw.l) exit 1 ;; esac\nexec ${which('wc')} "$@"\n`);
+        chmodSync(path.join(sb.bin, 'wc'), 0o755);
         stops(runGate(sb, ['--mode', 'general', '--all']), 2, 'push-gate: step scan-public could not run (exit 2)');
       });
       it('a wc that fails on the size of a commit text does not bypass the 64 KiB bound: the gate exits 2', () => {
@@ -1141,7 +1145,7 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
         shimFail('wc', '-l', 1);
         const p = spawnSync('/bin/sh', [scanPublic], { cwd: sb.repo, encoding: 'utf8', env: sb.env({ SCAN_WORDS_FILE: sb.words }) });
         assert.equal(p.status, 2, p.stdout + p.stderr);
-        said(p, 'scan: could not count lines');
+        said(p, 'scan: could not read the files of the commits');
         said(p, 'scan-public: ERROR');
       });
     });
@@ -1177,18 +1181,17 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
           assert.ok(out.includes('err=could not run (the list of commits cannot be read)'), out); // (the same reason for both)
         }
       });
-      it('scan_history: a list that cannot be opened by the loop is rc=2 (the check and the loop can disagree)', () => {
+      it('scan_history: a split that loses a commit of the list is rc=2 (the count of the list and the loops can disagree)', () => {
         const list = path.join(sb.dir, 'one-commit');
         writeFileSync(list, 'a'.repeat(40) + '\n');
-        // the list is checked, then the loop's own redirect fails: simulated by a function that removes the file after the check
-        const out = history(`"${list}"`, `wc_lines() { wc_v=1; rm -f "${list}"; }\nneutral_adds_text() { return 1; }\n${stub}`);
+        const out = history(`"${list}"`, `wc_lines() { wc_v=1; }\nneutral_adds_text() { : > "$2"; : > "$3"; }\n${stub}`);
         assert.match(out, /rc=2/, out);
         assert.ok(out.includes('err=could not run (the list of commits was not read to the end)'), out);
       });
       it('scan_history: a list whose last line has no line break is rc=2 (the unread last entry is counted), never rc=0', () => {
         const list = path.join(sb.dir, 'unterminated');
         writeFileSync(list, 'a'.repeat(40) + '\n' + 'b'.repeat(40));
-        const out = history(`"${list}"`, `neutral_adds_text() { return 1; }\n${stub}`);
+        const out = history(`"${list}"`, `neutral_adds_text() { : > "$2"; cp "$1" "$3"; }\n${stub}`);
         assert.match(out, /rc=2/, out);
         assert.ok(out.includes('err=could not run (the list of commits was not read to the end)'), out);
       });
@@ -1202,8 +1205,8 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
       });
       it('scan_history: a list whose line count differs from the lines processed is rc=2', () => {
         const list = path.join(sb.dir, 'two-commits');
-        writeFileSync(list, 'a'.repeat(40) + '\nb'.repeat(1) + '\n');
-        const out = history(`"${list}"`, `wc_lines() { wc_v=5; }\nneutral_adds_text() { return 1; }\n${stub}`);
+        writeFileSync(list, `${'a'.repeat(40)}\n${'b'.repeat(40)}\n`);
+        const out = history(`"${list}"`, `wc_lines() { wc_v=5; }\nneutral_adds_text() { : > "$2"; cp "$1" "$3"; }\n${stub}`);
         assert.match(out, /rc=2/, out);
         assert.ok(out.includes('err=could not run (the list of commits was not read to the end)'), out);
       });
@@ -1265,7 +1268,7 @@ describe('push-gate.sh: review round 1 (what gitleaks reads, quiet logs, failure
     });
     it('scan-public prints its final ERROR line on the grep-failed path too', () => {
       writeWords(sb);
-      shimFail('grep', '-qiE -f');
+      shimFail('grep', '-aniE -f');
       const p = spawnSync('/bin/sh', [scanPublic], { cwd: sb.repo, encoding: 'utf8', env: sb.env({ SCAN_WORDS_FILE: sb.words }) });
       assert.equal(p.status, 2, p.stdout + p.stderr);
       said(p, 'scan: grep failed (exit 2)');
@@ -1805,7 +1808,7 @@ describe('push-gate.sh: a result that cannot be read is not "zero findings", and
       SHIM_OUT_actionlint: '.github/workflows/ci.yml:3: [Evil Kind!]|.github/workflows/ci.yml:4: [syntax-check]|',
     }));
     assert.equal(r.status, 1, r.out);
-    assert.ok(r.out.includes('(4 finding(s) in patches, 2 in commit messages, 2 in the tree of HEAD)'), r.out);
+    assert.ok(r.out.includes('(2 finding(s) in patches, 2 in commit messages, 2 in the tree of HEAD)'), r.out);
     assert.ok(r.out.includes('push-gate: step workflows: FAILED (2 problem(s))'), r.out);
     for (const leak of ['Evil', 'syntax-check', 'rule ', 'ci.yml']) assert.ok(!r.out.includes(leak), `"${leak}" reached the public output: ${r.out}`);
   });

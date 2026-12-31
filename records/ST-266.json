@@ -79,6 +79,15 @@
       "verdict": "clear",
       "commit": "fdd6fcac82260609c5e217d127e3ee7de2a11ce6",
       "ruling": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8240196505"
+    },
+    {
+      "scope": "full",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "d82bf3588e0a534f27df4ddfecad9432511f7247",
+      "config": [
+        ".github/workflows/gate-rerun.yml"
+      ]
     }
   ]
 }

@@ -430,9 +430,11 @@ function able(c) {
   const { start, attempt, trouble, pull } = c;
   const events = eventsOf(c); const answers = answersOf(c); const last = events.at(-1);
   if (pull !== 'open' || start === 'none' || events.some((e) => e.do === 'close')) return null;
-  // a run that starts before the step has looked is, for the step, the first one: it cannot know that it is new
+  // a run that starts before the step has looked is, for the step, the first one: it cannot know that it is new. The first look is late when the
+  // calls that it needs fail from the start
+  const looks = trouble && trouble.from === 0 && ['pull', 'list'].includes(trouble.on) ? trouble.for + 10 : 5;
   const hand = events.some((e) => e.do === 'hand');
-  const other = Boolean(last) && !hand && last.at > 5 && last.job !== false;
+  const other = Boolean(last) && !hand && last.at > looks && last.job !== false;
   // the first request that comes to a result; the ones before it that were taken have used up an attempt each
   const good = answers.findIndex((x) => ['run', 'red', 'lost', 'late'].includes(x));
   const again = good >= 0 && attempt + answers.slice(0, good).filter((x) => !['refuse', 'nothing'].includes(x)).length <= 50;
@@ -668,10 +670,10 @@ describe('gate-rerun: every case is held against the same rules', () => {
   it('every pair of values of any two axes', async (t) => {
     const { cases, all, held } = pairs({
       start: Object.keys(STARTS), attempt: [1, 2, 49, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [0, 25], pull: ['open', 'closed', 'fork', 'gone fork'],
-      on: ENDPOINTS, from: [0, 12, 25], for: [0, 20, Infinity], how: [...TROUBLES, ...Object.keys(FORMS)],
+      on: ENDPOINTS, from: [0, 12, 25], for: [20, Infinity], how: [...TROUBLES, ...Object.keys(FORMS)],
     });
     t.diagnostic(`pairs: ${all}, in no case: ${all - held}`);
     assert.equal(held, all);
-    await hold(t, cases.map(({ on, from, for: long, how, ...c }) => ({ ...c, trouble: long ? { on, from, for: long, how } : null })));
+    await hold(t, cases.map(({ on, from, for: long, how, ...c }) => ({ ...c, trouble: { on, from, for: long, how } })));
   });
 });

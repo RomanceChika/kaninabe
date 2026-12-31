@@ -2,8 +2,9 @@
  * .github/workflows/gate-rerun.yml: what a comment of the owner starts.
  *
  * The step runs as Actions runs it (`bash -e`), against a model of GitHub that lives in this file: runs, attempts, jobs, a clock, and the
- * concurrency group of the gate. Nothing here says what a single case must do. The cases are the products of the lists in AXES, and every
- * case is held against the same rules (`broken`), which read the model and not the script:
+ * concurrency group of the gate. Nothing here says what a single case must do. The cases are products of the lists below, all orders of two
+ * things, every second of a minute, and every pair of values of two axes; what GitHub documents is on an axis, whole. Every case is held
+ * against the same rules (`broken`), which read the model and not the script:
  *   - an end that is not red leaves no check `gate` of before the comment, and the newest run of the head comes to a result (goal 1);
  *   - any other end is status 2, in time, with the words that an older green may still stand (goal 2);
  *   - where GitHub lets the gate run again, it does (the end is not red), and nothing is run again that did not need it;
@@ -40,6 +41,12 @@ const PLACES = [['owner-name/repo-name', '1234'], ['Another.Owner/r', '1'], ['o/
 const COMMENT = -5; // the comment is written five seconds before the step starts
 const FIRST = 99_999_999_950; // the newest run at the start; the id of a run that comes later has one digit more
 
+/** Every value that GitHub documents for a run (the parameter `workflow-run-status` of its published REST description). */
+const DOCUMENTED = {
+  status: ['queued', 'in_progress', 'requested', 'waiting', 'pending', 'completed'],
+  conclusion: ['action_required', 'cancelled', 'failure', 'neutral', 'skipped', 'stale', 'success', 'timed_out'],
+};
+
 /** What the newest run looks like when the step starts. `ends`: when it ends (a number below the comment: it has ended). */
 const STARTS = {
   'none': null,
@@ -47,6 +54,9 @@ const STARTS = {
   'failure': { ends: -100, result: 'failure' },
   'timed_out': { ends: -100, result: 'timed_out' },
   'action_required': { ends: -100, result: 'action_required' },
+  'neutral': { ends: -100, result: 'neutral' },
+  'skipped': { ends: -100, result: 'skipped' },
+  'stale': { ends: -100, result: 'stale' },
   'cancelled with its job': { ends: -100, result: 'cancelled' },
   'cancelled before its job': { ends: -100, result: 'cancelled', job: false },
   'startup_failure': { ends: -100, result: 'startup_failure', job: false },
@@ -86,10 +96,24 @@ const EVENTS = {
   'run again by hand when it ends, and no job': [{ at: 40, do: 'hand' }],
 };
 
+/** The same things as single steps, for every order of two of them: what the first and the second request come to, and what happens at two times. */
+const ANSWERS = ['run', 'red', 'lost', 'refuse', 'no job', 'nothing', 'late', 'cancelled'];
+const HAPPENINGS = {
+  edit: (at) => [{ at, do: 'edit' }],
+  'edit, red': (at) => [{ at, do: 'edit', result: 'failure' }],
+  'edit, no job': (at) => [{ at, do: 'edit', result: 'startup_failure', job: false }],
+  push: (at) => [{ at, do: 'push' }, { at: at + 8, do: 'run' }],
+  back: (at) => [{ at, do: 'back' }, { at: at + 8, do: 'run' }],
+  hand: (at) => [{ at, do: 'hand' }],
+  close: (at) => [{ at, do: 'close' }],
+};
+const answersOf = (c) => (Array.isArray(c.reruns) ? c.reruns : RERUNS[c.reruns]);
+const eventsOf = (c) => (Array.isArray(c.event) ? c.event : EVENTS[c.event]);
+
 const ENDPOINTS = ['pull', 'list', 'jobs', 'rerun'];
 /** How a call goes wrong. */
 const TROUBLES = ['status', 'empty', 'hang', 'page', 'null'];
-/** An answer that is right but for one value, which has more in front, behind, or in it. */
+/** An answer that is right but for one value, which has more in front, more behind, one character too many, or one too few or a zero in front. */
 const FORMS = {
   front: (x) => { if (x.head) x.state = `x ${x.state}`; else x.id = `x ${x.id}`; },
   behind: (x) => { if (x.head) x.head.sha += ' x'; else x.status += ' x'; },
@@ -110,7 +134,7 @@ class GitHub {
     this.asked = 0;
     this.taken = 0;
     this.pull = { state: this.c.pull === 'closed' ? 'closed' : 'open', head: HEAD };
-    this.events = EVENTS[this.c.event].map((e) => ({ ...e }));
+    this.events = eventsOf(this.c).map((e) => ({ ...e }));
     this.runs = [];
     const s = STARTS[this.c.start];
     // an older run of the same head, one of another head, and one of another event, all green: none of them is the one to run again
@@ -159,7 +183,7 @@ class GitHub {
       if (run?.attempts.at(-1).ends <= this.t && run.attempts.length <= 50) this.begin(run, { begins: e.at, ends: e.at + 4, result: 'startup_failure', jobAt: null });
     }
     if (e.do === 'edit' || e.do === 'run') {
-      const run = { id: FIRST + 100, head: this.pull.head, event: 'pull_request_target', attempts: [] };
+      const run = { id: FIRST + 100 + this.runs.length, head: this.pull.head, event: 'pull_request_target', attempts: [] };
       this.begin(run, { begins: e.at, ends: e.at + 30, result: e.result ?? 'success', jobAt: e.job === false ? null : e.at + 3 });
       this.runs.push(run);
     }
@@ -218,15 +242,15 @@ class GitHub {
     this.asked++;
     const run = this.runs.find((r) => r.id === id);
     if (!run) { this.unknown.push(`a re-run of a run that is not there: ${id}`); return 1; }
-    if (this.pull.state !== 'open' || this.c.pull !== 'open') this.wasted.push('a re-run for a pull request that is closed or from a fork');
+    if ((this.pull.state !== 'open' || this.c.pull !== 'open') && !this.justNow()) this.wasted.push('a re-run for a pull request that is closed or from a fork');
     const newest = this.of(this.pull.head).at(-1);
     const last = run.attempts.at(-1);
     if (this.t < last.ends) return 1; // under way
     // it was needed when it is the newest run and its result can be of before the comment (the step knows only what it has seen since it looked first)
     const fresh = last.begins > this.looked && last.jobAt !== null && last.result !== 'cancelled';
-    if (!this.c.lag && this.troubled('jobs') !== 'null' && this.c.trouble?.how !== 'back' && (id !== newest?.id || fresh) && !this.justNow()) this.wasted.push(`a re-run of ${id} that was not needed`);
+    if (!this.c.lag && !['null', ...Object.keys(FORMS)].includes(this.troubled('jobs')) && this.c.trouble?.how !== 'back' && (id !== newest?.id || fresh) && !this.justNow()) this.wasted.push(`a re-run of ${id} that was not needed`);
     if (run.attempts.length > 50) return 1; // used up
-    const plan = RERUNS[this.c.reruns];
+    const plan = answersOf(this.c);
     const what = plan[Math.min(this.taken, plan.length - 1)];
     this.taken++;
     if (what === 'refuse') return 1;
@@ -242,7 +266,7 @@ class GitHub {
   }
 
   /** Something happened on the pull request in the last seconds, so the step could not know it when it asked. */
-  justNow() { return EVENTS[this.c.event].some((e) => e.at <= this.t && e.at > this.t - 5); }
+  justNow() { return eventsOf(this.c).some((e) => e.at <= this.t && e.at > this.t - 5); }
 
   troubled(name) {
     const x = this.c.trouble;
@@ -316,6 +340,7 @@ async function gh(g, argv, limit) {
   if (how === 'page') return { code: 0, out: '<html>\n' };
   const nulled = (x) => (Array.isArray(x) ? x.map(nulled) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, nulled(y)])) : null);
   if (how in FORMS) [a.json, ...(a.json.workflow_runs ?? [])].forEach((x, k) => { if (x.head || k > 0) FORMS[how](x); });
+  if (how in FORMS && a.name === 'jobs') for (const x of a.json.jobs) if (x.name === 'gate') x.name = { front: 'x gate', behind: 'gate x', longer: 'gatea', zero: 'ate' }[how];
   return jq(filter, how === 'null' ? nulled(a.json) : a.json);
 }
 
@@ -401,25 +426,26 @@ const LINES = [
 ];
 
 /** Whether GitHub, as the case sets it up, lets the gate run again: read from the case, not from the script. Null: both ends are right. */
-function able({ start, attempt, reruns, event, trouble, pull }) {
-  if (pull !== 'open' || start === 'none') return null;
+function able(c) {
+  const { start, attempt, trouble, pull } = c;
+  const events = eventsOf(c); const answers = answersOf(c); const last = events.at(-1);
+  if (pull !== 'open' || start === 'none' || events.some((e) => e.do === 'close')) return null;
   // a run that starts before the step has looked is, for the step, the first one: it cannot know that it is new
-  const hand = EVENTS[event].some((e) => e.do === 'hand');
-  const other = event !== 'nothing' && !hand && EVENTS[event].at(-1).at > 5 && EVENTS[event].at(-1).job !== false;
+  const hand = events.some((e) => e.do === 'hand');
+  const other = Boolean(last) && !hand && last.at > 5 && last.job !== false;
   // the first request that comes to a result; the ones before it that were taken have used up an attempt each
-  const good = RERUNS[reruns].findIndex((x) => ['run', 'red', 'lost', 'late'].includes(x));
-  const again = good >= 0 && attempt + RERUNS[reruns].slice(0, good).filter((x) => x !== 'refuse').length <= 50;
-  if (event === 'closed') return null;
+  const good = answers.findIndex((x) => ['run', 'red', 'lost', 'late'].includes(x));
+  const again = good >= 0 && attempt + answers.slice(0, good).filter((x) => !['refuse', 'nothing'].includes(x)).length <= 50;
   if (trouble && trouble.for === Infinity) {
     if (trouble.from > 0) return null; // it may be done by then
     return trouble.on === 'rerun' && other ? null : false;
   }
   // only a new run ends the one that has no end of its own
-  if (STARTS[start].ends > TIME) return event === 'nothing' || hand ? false : other || null;
-  if (hand && attempt >= 50) return null; // it can be the last one that GitHub takes
+  if (STARTS[start].ends > TIME) return events.every((e) => e.do === 'hand') ? false : other || null;
+  if (hand && attempt + events.length > 50) return null; // it can be the last one that GitHub takes
   if (again) return true;
-  // a re-run that GitHub takes, and that comes to nothing, can cancel the new run
-  if (event !== 'nothing' && !hand && (!other || reruns === 'no job ever')) return null;
+  // a re-run that GitHub takes, and that comes to nothing, can cancel the new run; and of two new runs either can be cancelled
+  if (events.some((e) => e.do !== 'hand') && (!other || answers[0] === 'no job' || c.two)) return null;
   return other;
 }
 
@@ -441,11 +467,17 @@ function broken({ c, g, status, out, err, ended }) {
     if (possible === false) bad.push('a green end where the gate cannot run again');
     const newest = g.of(g.pull.head).at(-1);
     const judged = g.pull.state === 'open' && g.c.pull === 'open' && !(g.c.start === 'none' && g.asked === 0);
+    const none = / has no run of the gate yet$/.test(last);
+    // the last line names an attempt that is there and that began after the comment
+    const said = /^gate-rerun: pr 0 head ([0-9a-f]{40}) run (\d+) attempt (\d+)$/.exec(last);
+    const named = said && g.of(said[1]).find((x) => x.id === Number(said[2]))?.attempts[Number(said[3]) - 1]?.begins > COMMENT;
     if (judged) {
       const seen = g.of(g.pull.head).flatMap((r) => r.attempts).filter((a) => a.jobAt !== null && a.jobAt <= g.t).sort((a, b) => a.jobAt - b.jobAt).at(-1);
       const own = newest?.attempts.filter((a) => a.jobAt !== null && a.jobAt <= g.t).at(-1);
-      if (!(seen?.begins > COMMENT)) bad.push('the last check `gate` is of before the comment');
-      if (own ? !(own.begins > COMMENT) : !g.c.lag) bad.push('the check `gate` of the newest run is of before the comment');
+      // a new head has no check at all until its run starts, so no older green either
+      if (newest && !(seen?.begins > COMMENT)) bad.push('the last check `gate` is of before the comment');
+      if (none && newest) bad.push('there is a run of the gate');
+      if (newest && (own ? !(own.begins > COMMENT) : !g.c.lag)) bad.push('the check `gate` of the newest run is of before the comment');
       g.over = true;
       g.pass(2000);
       const end = g.of(g.pull.head).at(-1)?.attempts.at(-1);
@@ -453,29 +485,46 @@ function broken({ c, g, status, out, err, ended }) {
       // while the list is behind, a re-run can cancel a newer run that the step could not see; the re-run has the result then
       if (!g.c.lag && !comes(end)) bad.push('the newest run comes to no result');
       if (!g.of(g.pull.head).some((x) => x.attempts.some((a) => a.begins > COMMENT && comes(a)))) bad.push('no run comes to a result of after the comment');
-      // the last line names an attempt that is there and that began after the comment
-      const said = /^gate-rerun: pr 0 head ([0-9a-f]{40}) run (\d+) attempt (\d+)$/.exec(last);
-      if (!(said && g.of(said[1]).find((x) => x.id === Number(said[2]))?.attempts[Number(said[3]) - 1]?.begins > COMMENT)) bad.push(`the last line: ${last}`);
-    } else if (!/^gate-rerun: pr 0 (is not open|is from a fork, which the gate refuses|head [0-9a-f]{40} has no run of the gate yet)$/.test(last)) bad.push(`the last line: ${last}`);
+      if (!none && !named) bad.push(`the last line: ${last}`);
+    } else if (!(named && g.justNow()) && !/^gate-rerun: pr 0 (is not open|is from a fork, which the gate refuses|head [0-9a-f]{40} has no run of the gate yet)$/.test(last)) bad.push(`the last line: ${last}`);
   } else {
     if (status !== 2) bad.push(`the status ${status}`);
     if (!RED.test(last)) bad.push(`the words of a red end: ${last}`);
     if (possible === true) bad.push('a red end where the gate can run again');
-    if (g.c.pull !== 'open') bad.push('a red end for a pull request that the gate does not judge');
+    if (g.c.pull !== 'open' && !(g.c.trouble?.on === 'pull' && g.c.trouble.for === Infinity)) bad.push('a red end for a pull request that the gate does not judge');
   }
   return bad;
 }
 
 const product = (axes) => Object.entries(axes).reduce((all, [k, values]) => all.flatMap((c) => values.map((v) => ({ ...c, [k]: v }))), [{}]);
-const named = (c) => Object.entries(c).map(([k, v]) => `${k}: ${v && typeof v === 'object' ? Object.values(v).join(' ') : v}`).join(', ');
+const word = (v) => (Array.isArray(v) ? v.map(word).join(' + ') : v && typeof v === 'object' ? Object.values(v).join(' ') : v);
+const named = (c) => Object.entries(c).map(([k, v]) => `${k}: ${word(v)}`).join(', ');
 
-/** Runs every case of a product; it stops after five that break a rule, and names them. */
-async function hold(axes) {
-  const cases = product(axes);
+/** Every pair of values of two axes is in one of these cases at least: the case that has the most new pairs is taken, one after the other. */
+function pairs(axes) {
+  const names = Object.keys(axes);
+  const key = (a, x, b, y) => `${a} ${x} ${b} ${y}`;
+  const open = new Set();
+  names.forEach((a, i) => names.slice(i + 1).forEach((b) => axes[a].forEach((_, x) => axes[b].forEach((__, y) => open.add(key(a, x, b, y))))));
+  const all = open.size;
+  const cases = [];
+  while (open.size) {
+    const [a, x, b, y] = open.values().next().value.split(' ');
+    const at = { [a]: Number(x), [b]: Number(y) };
+    const isNew = (n, v) => names.filter((m) => m in at && m !== n).filter((m) => open.has(names.indexOf(m) < names.indexOf(n) ? key(m, at[m], n, v) : key(n, v, m, at[m]))).length;
+    for (const n of names) if (!(n in at)) at[n] = axes[n].map((_, v) => [isNew(n, v), v]).reduce((p, q) => (q[0] > p[0] ? q : p))[1];
+    names.forEach((m, i) => names.slice(i + 1).forEach((n) => open.delete(key(m, at[m], n, at[n]))));
+    cases.push(Object.fromEntries(names.map((n) => [n, axes[n][at[n]]])));
+  }
+  return { cases, all };
+}
+
+/** Runs every case to the last one, says how many there were, and names the first five that break a rule. */
+async function hold(t, cases) {
   const failed = [];
   let next = 0; let ran = 0;
   const worker = async () => {
-    while (next < cases.length && failed.length < 5) {
+    while (next < cases.length) {
       const c = cases[next++];
       const r = await play(c);
       ran++;
@@ -484,8 +533,9 @@ async function hold(axes) {
     }
   };
   await Promise.all(Array.from({ length: availableParallelism() * 2 }, worker));
-  assert.equal(failed.length, 0, `${failed.length} of the ${ran} cases that ran:\n${failed.join('\n')}`);
-  assert.equal(ran, Object.values(axes).reduce((k, v) => k * v.length, 1), 'every case of the product ran');
+  t.diagnostic(`cases made: ${cases.length}, run: ${ran}, that break a rule: ${failed.length}`);
+  assert.equal(failed.length, 0, `${failed.length} of ${ran} cases:\n${failed.slice(0, 5).join('\n')}`);
+  assert.ok(ran > 0 && ran === cases.length, 'every case ran');
 }
 
 
@@ -510,64 +560,50 @@ describe('gate-rerun: what starts it, and what it may do', () => {
     assert.deepEqual(Object.keys(workflow.jobs), ['rerun']);
     assert.equal(workflow.jobs.rerun.steps.length, 1);
   });
-  it('is made of these commands and no other, also where no case comes by', () => {
-    // A line that no case reaches (behind a condition on something that only a real runner has, say) is seen only here. So the command is
-    // read from its first character to its last, one whole command after the other, and what has none of the forms below is refused.
+  it('is made of these lines, each of them once, also where no case comes by', () => {
+    // What a line does that no case reaches (behind a condition on something that only a real runner has, say) is seen only here. So a line
+    // that is not in this list is refused, whatever it is; what the lines do together, and in which order, is held against the cases below.
     assert.match(text, /^[\n\x20-\x7e]*$/, 'a character that a shell and a reader of this file may take in two ways');
     assert.ok(!step.run.includes('${{'), 'an expression in the command, or in a comment of it');
-    const code = step.run.split('\n').filter((l) => !/^ *#/.test(l)).map((l) => l.trim()).join('\n');
-    // every call as a whole: what is asked for, and what is taken from the answer. The model says of each what the script makes of it.
-    const PULL = `timeout 30 gh api "$repo/pulls/$PR" --jq '[.state, .head.repo.id == .base.repo.id, .head.sha] | join(" ")'`;
-    const LIST = `timeout 30 gh api "$repo/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=100" --jq '.workflow_runs | if length == 0 then "none" else max_by(.id) | [.id, .run_attempt, .status] | join(" ") end'`;
-    const JOBS = `timeout 30 gh api "$repo/actions/runs/$id/attempts/$attempt/jobs?per_page=100" --jq 'any(.jobs[]; .name == "gate" and .conclusion != "cancelled")'`;
-    const RERUN = 'timeout 30 gh api -X POST "$repo/actions/runs/$id/rerun" --silent';
-    const exactly = (x) => x.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-    const either = (...x) => `(?:${x.join('|')})`;
-    const SEEN = either('\\$(?:pr|head|run|first|first_attempt|id|attempt|status|gate)', '\\$\\{BASH_REMATCH\\[[1-9]\\]\\}');
-    const WORDS = either('[^"\\\\`$\\n]', '\\$(?:1|PR)', SEEN);
-    const SET = either(`(?:first|first_attempt|id|attempt|status)=${SEEN}`, 'asked=0', 'asked=\\$\\(\\(asked \\+ 1\\)\\)', 'repo="repos/\\$GITHUB_REPOSITORY"');
-    // an end that is green stands only behind these questions, each of them put to an answer whose form was just looked at
-    const GREEN = [
-      `[[ $pr =~ ^(open|closed)\\ (true|false)\\ ([0-9a-f]{40})$ ]] || return 0
-head=\${BASH_REMATCH[3]}
-[ "\${BASH_REMATCH[1]}" = open ] || done_with "is not open"
-[ "\${BASH_REMATCH[2]}" = true ] || done_with "is from a fork, which the gate refuses"`,
-      '[ "$run$first" != none ] || done_with "head $head has no run of the gate yet"',
-      `if [ "$id" -gt "$first" ] || [ "$attempt" -gt "$first_attempt" ]; then
-gate=$(${JOBS}) || true
-[ "$gate" != true ] || done_with "head $head run $id attempt $attempt"`,
-    ];
-    const COMMAND = either(
-      ...GREEN.map(exactly),
-      'true', 'look', 'fi', 'done', 'return 0', 'sleep 10',
-      `(?:stop|echo) "${WORDS}*"`,
-      `\\[ "${SEEN}+" !?= ${either('open', 'none', 'true', 'false', 'completed')} \\]`,
-      `\\[ "${SEEN}" -(?:lt|le|gt|ge) "${SEEN}" \\]`,
-      '\\[ "\\$asked" -lt \\d+ \\]', // nothing else is held against a number: no list of cases has every number
-      `\\[ -[zn] "${SEEN}" \\]`,
-      // nor is a form that some ids or commits have and others have not
-      ...['$PR =~ ^[1-9][0-9]*$', '$run =~ ^([1-9][0-9]*)\\ ([1-9][0-9]*)\\ ([a-z_]+)$'].map((x) => exactly(`[[ ${x} ]]`)),
-      `${SET}(?: ${SET})*`,
-      `pr=\\$\\(${exactly(PULL)}\\)`, `run=\\$\\(${exactly(LIST)}\\)`, exactly(RERUN),
-    );
-    // between two commands; a command always has one of the first four behind it
-    const BETWEEN = either(
-      '\\n', ';', ' && ', ' \\|\\| ', ' ', '\\{(?=[ \\n])', '\\}(?=\\n|$)', '(?:if|then|do)(?=[ \\n])', 'look\\(\\)(?= \\{)',
-      // the two ends and the only look at the clock, which are held against the cases as they are and stand nowhere else
-      `stop\\(\\) \\{ echo "${WORDS}*"; exit 2; \\}(?=\\n)`, `done_with\\(\\) \\{ echo "${WORDS}*"; exit 0; \\}(?=\\n)`, 'while \\[ "\\$SECONDS" -lt 900 \\](?=;)',
-    );
-    const next = new RegExp(`${COMMAND}(?=\\n|;| && | \\|\\| |$)|${BETWEEN}`, 'y');
-    while (next.lastIndex < code.length) {
-      const at = next.lastIndex;
-      assert.ok(next.test(code), `not one of the commands: ${code.slice(at).split('\n')[0]}`);
-    }
-    for (const call of [PULL, LIST, JOBS, RERUN]) assert.equal(code.split(call).length, 2, `once: ${call}`);
-    for (const part of ['exit', 'while', 'SECONDS', 'stop()', 'done_with()', 'look()']) assert.equal(code.split(part).length, part === 'exit' ? 3 : 2, `how often: ${part}`);
-    for (const name of ['first', 'first_attempt', 'id', 'attempt', 'status']) assert.equal([...code.matchAll(new RegExp(`(?<![$\\w])${name}=`, 'g'))].length, 1, `given once: ${name}`);
+    const lines = step.run.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
+    assert.deepEqual(lines.toSorted(), String.raw`
+stop() { echo "gate-rerun: could not run the gate again ($1); an older green of the gate may still stand: edit the description of the pull request to start a new run"; exit 2; }
+done_with() { echo "gate-rerun: pr $PR $1"; exit 0; }
+[[ $PR =~ ^[1-9][0-9]*$ ]] || stop "the pull request number is not a number"
+repo="repos/$GITHUB_REPOSITORY"
+asked=0
+look() {
+pr=$(timeout 30 gh api "$repo/pulls/$PR" --jq '[.state, .head.repo.id == .base.repo.id, .head.sha] | join(" ")') || true
+[[ $pr =~ ^(open|closed)\ (true|false)\ ([0-9a-f]{40})$ ]] || return 0
+head=@{BASH_REMATCH[3]}
+[ "@{BASH_REMATCH[1]}" = open ] || done_with "is not open"
+[ "@{BASH_REMATCH[2]}" = true ] || done_with "is from a fork, which the gate refuses"
+run=$(timeout 30 gh api "$repo/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=100" --jq '.workflow_runs | if length == 0 then "none" else max_by(.id) | [.id, .run_attempt, .status] | join(" ") end') || true
+[ "$run$first" != none ] || done_with "head $head has no run of the gate yet"
+[[ $run =~ ^([1-9][0-9]*)\ ([1-9][0-9]*)\ ([a-z_]+)$ ]] || return 0
+id=@{BASH_REMATCH[1]} attempt=@{BASH_REMATCH[2]} status=@{BASH_REMATCH[3]}
+if [ -z "$first" ]; then first=$id first_attempt=$attempt; fi
+[ "$id" -ge "$first" ] || return 0
+if [ "$id" -gt "$first" ] || [ "$attempt" -gt "$first_attempt" ]; then
+gate=$(timeout 30 gh api "$repo/actions/runs/$id/attempts/$attempt/jobs?per_page=100" --jq 'any(.jobs[]; .name == "gate" and .conclusion != "cancelled")') || true
+[ "$gate" != true ] || done_with "head $head run $id attempt $attempt"
+[ "$gate" = false ] || return 0
+fi
+[ "$status" = completed ] || return 0
+[ "$asked" -lt 10 ] || stop "GitHub does not run it again"
+asked=$((asked + 1))
+timeout 30 gh api -X POST "$repo/actions/runs/$id/rerun" --silent || echo "gate-rerun: the re-run of the run $id was not taken"
+}
+while [ "$SECONDS" -lt 900 ]; do
+look
+sleep 10
+done
+stop "out of time"
+`.trim().replaceAll('@{', '${').split('\n').toSorted()); // `@{` is `${`, which a template would take for itself
   });
   it('the smallest number of a pull request is one', async () => {
     assert.ok(PLACES.some(([, pr]) => pr === '1'));
-    for (const c of PLACES) assert.deepEqual(broken(await play({}, {})), [], c.join(' '));
+    for (const _ of PLACES) { const r = await play({}); assert.deepEqual(broken(r), [], `${r.g.repo} ${r.g.pr}`); }
   });
   it('a number of the pull request that is not one is not used', async () => {
     for (const bad of ['', '0', '07', '-7', '7/../8', '7?x=1', '7\n8', 'x']) {
@@ -580,22 +616,58 @@ gate=$(${JOBS}) || true
 });
 
 describe('gate-rerun: every case is held against the same rules', () => {
-  it('the newest run, its attempt, what GitHub does with a re-run, and what else happens', async () => {
-    await hold({ start: Object.keys(STARTS), attempt: [1, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS) });
+  const BUSY = ['none', 'success', 'cancelled with its job', 'cancelled before its job', 'in_progress', 'in_progress for ten minutes', 'in_progress without an end', 'requested'];
+  const OTHERS = Object.keys(STARTS).filter((x) => !BUSY.includes(x));
+  it('the axes hold every value that GitHub documents, and every value of the lists above', (t) => {
+    const starts = Object.values(STARTS).filter(Boolean);
+    const missing = [
+      ...DOCUMENTED.status.filter((x) => !(x === 'completed' ? starts.some((s) => s.ends < 0) : starts.some((s) => s.shown === x))),
+      ...DOCUMENTED.conclusion.filter((x) => !starts.some((s) => s.ends < 0 && s.result === x)),
+      ...ANSWERS.filter((x) => !Object.values(RERUNS).flat().includes(x)),
+      ...Object.values(RERUNS).flat().filter((x) => !ANSWERS.includes(x)),
+    ];
+    t.diagnostic(`values that are in a list and on no axis: ${missing.length}`);
+    assert.deepEqual(missing, []);
   });
-  it('the same while the list of the runs is behind', async () => {
-    await hold({ start: ['none', 'success', 'cancelled before its job', 'in_progress', 'in_progress without an end'], attempt: [1, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [25] });
+  it('the newest run, its attempt, what GitHub does with a re-run, and what else happens', async (t) => {
+    await hold(t, product({ start: BUSY, attempt: [1, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS) }));
   });
-  it('a call goes wrong: which one, from when, how long and how', async () => {
-    await hold({ start: ['success', 'in_progress', 'cancelled before its job'], reruns: ['taken', 'no job once'], event: ['nothing', 'an edit soon, and its gate is red'], trouble: product({ on: ENDPOINTS, from: [0, 12, 25], for: [20, Infinity], how: TROUBLES }) });
+  it('the other states and results that the newest run can have', async (t) => {
+    await hold(t, product({ start: OTHERS, attempt: [1, 2, 50, 51], reruns: Object.keys(RERUNS), event: ['nothing', 'an edit soon, and its gate is red'] }));
   });
-  it('the list of the runs goes back to an older attempt for a while', async () => {
-    await hold({ start: ['success', 'failure', 'in_progress', 'cancelled before its job'], attempt: [2, 50], reruns: Object.keys(RERUNS), event: ['nothing', 'an edit soon, and its gate is red'], trouble: product({ on: ['list'], from: [6, 12, 25], for: [10, 30], how: ['back'] }) });
+  it('the list of the runs is behind', async (t) => {
+    await hold(t, product({ start: ['none', 'success', 'cancelled before its job', 'in_progress', 'in_progress without an end'], attempt: [1, 50], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [25] }));
   });
-  it('one value of an answer has another form', async () => {
-    await hold({ start: ['success', 'in_progress'], reruns: ['taken', 'no job once'], trouble: product({ on: ['pull', 'list'], from: [0, 12], for: [20, Infinity], how: Object.keys(FORMS) }) });
+  it('the list of the runs goes back to an older attempt for a while', async (t) => {
+    await hold(t, product({ start: ['success', 'failure', 'in_progress', 'cancelled before its job'], attempt: [2, 50], reruns: Object.keys(RERUNS), event: ['nothing', 'an edit soon, and its gate is red'], trouble: product({ on: ['list'], from: [6, 12, 25], for: [10, 30], how: ['back'] }) }));
   });
-  it('a pull request that the gate does not judge, or that is closed', async () => {
-    await hold({ start: Object.keys(STARTS), pull: ['closed', 'fork', 'gone fork'] });
+  it('a call goes wrong: which one, from when, how long and how', async (t) => {
+    await hold(t, product({ start: ['success', 'in_progress', 'cancelled before its job'], reruns: ['taken', 'no job once'], event: ['nothing', 'an edit soon, and its gate is red'], trouble: product({ on: ENDPOINTS, from: [0, 12], for: [20, Infinity], how: TROUBLES }) }));
+  });
+  it('one value of an answer has another form', async (t) => {
+    await hold(t, product({ start: ['success', 'in_progress'], reruns: ['taken', 'no job once'], trouble: product({ on: ['pull', 'list'], from: [0, 12], for: [20, Infinity], how: Object.keys(FORMS) }) }));
+  });
+  it('a pull request that the gate does not judge, or that is closed', async (t) => {
+    await hold(t, product({ start: Object.keys(STARTS), pull: ['closed', 'fork', 'gone fork'] }));
+  });
+  it('every order of two answers to the requests', async (t) => {
+    await hold(t, product({ start: ['success', 'in_progress'], attempt: [1, 49, 50], reruns: product({ a: ANSWERS, b: ANSWERS }).map((x) => [x.a, x.b]) }));
+  });
+  it('every second of the first minute in which something else happens', async (t) => {
+    const at = Array.from({ length: 60 }, (_, k) => k + 1);
+    await hold(t, product({ start: ['success', 'in_progress'], event: product({ what: ['edit', 'edit, red', 'edit, no job', 'push', 'close'], at }).map((x) => HAPPENINGS[x.what](x.at)) }));
+  });
+  it('every order of two other things that happen', async (t) => {
+    const once = ['push', 'back', 'close'];
+    const two = product({ a: Object.keys(HAPPENINGS), b: Object.keys(HAPPENINGS) }).filter((x) => x.a !== x.b || !once.includes(x.a));
+    await hold(t, product({ start: ['success', 'in_progress', 'in_progress without an end'], reruns: ['taken', 'no job once', 'refused always'], two: [true], event: two.flatMap((x) => [[12, 24], [40, 52]].map(([a, b]) => [...HAPPENINGS[x.a](a), ...HAPPENINGS[x.b](b)])) }));
+  });
+  it('every pair of values of any two axes', async (t) => {
+    const { cases, all } = pairs({
+      start: Object.keys(STARTS), attempt: [1, 2, 49, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [0, 25], pull: ['open', 'closed', 'fork', 'gone fork'],
+      on: ENDPOINTS, from: [0, 12, 25], for: [0, 20, Infinity], how: [...TROUBLES, ...Object.keys(FORMS)],
+    });
+    t.diagnostic(`pairs: ${all}, in no case: 0`);
+    await hold(t, cases.map(({ on, from, for: long, how, ...c }) => ({ ...c, trouble: long ? { on, from, for: long, how } : null })));
   });
 });

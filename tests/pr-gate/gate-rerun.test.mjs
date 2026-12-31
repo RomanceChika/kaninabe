@@ -33,10 +33,10 @@ const step = workflow.jobs?.rerun?.steps?.[0] ?? {};
 
 // ---- the model of GitHub ----
 
-const HEAD = 'a'.repeat(40);
-const NEXT = 'b'.repeat(40);
-const REPO = 'owner-name/repo-name';
-const PR = 1234;
+const HEAD = '0123456789abcdef'.repeat(3).slice(0, 40); // one begins with a digit, one with a letter
+const NEXT = 'fedcba9876543210'.repeat(3).slice(0, 40);
+/** Where the comment is. The cases take turns, so what holds for one repository or for one number does not hold for every case. */
+const PLACES = [['owner-name/repo-name', '1234'], ['Another.Owner/r', '1'], ['o/Repo_2.x', '50']];
 const COMMENT = -5; // the comment is written five seconds before the step starts
 const FIRST = 99_999_999_950; // the newest run at the start; the id of a run that comes later has one digit more
 
@@ -52,6 +52,7 @@ const STARTS = {
   'startup_failure': { ends: -100, result: 'startup_failure', job: false },
   'in_progress': { ends: 40, result: 'success', shown: 'in_progress' },
   'in_progress for ten minutes': { ends: 590, result: 'success', shown: 'in_progress' },
+  'in_progress without an end': { ends: 5000, result: 'success', shown: 'in_progress' },
   'queued': { ends: 40, result: 'success', shown: 'queued' },
   'waiting': { ends: 40, result: 'success', shown: 'waiting' },
   'requested': { ends: 40, result: 'failure', shown: 'requested', job: false },
@@ -77,11 +78,12 @@ const EVENTS = {
   'nothing': [],
   'an edit at once': [{ at: 1, do: 'edit' }],
   'an edit soon, and its gate is red': [{ at: 14, do: 'edit', result: 'failure' }],
-  'an edit later': [{ at: 45, do: 'edit' }],
+  'an edit later, and its run has no job': [{ at: 45, do: 'edit', result: 'startup_failure', job: false }],
   'a push': [{ at: 13, do: 'push' }, { at: 24, do: 'run' }],
   'a push, and its run at once': [{ at: 3, do: 'push' }, { at: 3, do: 'run' }],
   'back to an older commit': [{ at: 13, do: 'back' }, { at: 30, do: 'run' }],
   'closed': [{ at: 12, do: 'close' }],
+  'run again by hand when it ends, and no job': [{ at: 40, do: 'hand' }],
 };
 
 const ENDPOINTS = ['pull', 'list', 'jobs', 'rerun'];
@@ -96,7 +98,9 @@ const FORMS = {
 };
 
 class GitHub {
-  constructor(c) {
+  constructor(c, [repo, pr]) {
+    this.repo = repo;
+    this.pr = pr;
     this.c = { attempt: 1, start: 'success', reruns: 'taken', event: 'nothing', lag: 0, trouble: null, pull: 'open', ...c };
     this.t = 0;
     this.looked = Infinity;
@@ -141,6 +145,8 @@ class GitHub {
   }
 
   happen(e) {
+    // after the end of the step nobody runs again what comes to no job: that is not a comment
+    if (this.over && (e.do === 'hand' || e.job === false)) return;
     if (e.do === 'push') this.pull.head = NEXT;
     if (e.do === 'back') {
       this.pull.head = 'e'.repeat(40);
@@ -148,9 +154,13 @@ class GitHub {
       this.add({ id: FIRST - 60, head: this.pull.head, number: 60, attempt: { begins: -390, ends: -350, result: 'success' } });
     }
     if (e.do === 'close') this.pull.state = 'closed';
+    if (e.do === 'hand') {
+      const run = this.of(this.pull.head).at(-1);
+      if (run?.attempts.at(-1).ends <= this.t && run.attempts.length <= 50) this.begin(run, { begins: e.at, ends: e.at + 4, result: 'startup_failure', jobAt: null });
+    }
     if (e.do === 'edit' || e.do === 'run') {
       const run = { id: FIRST + 100, head: this.pull.head, event: 'pull_request_target', attempts: [] };
-      this.begin(run, { begins: e.at, ends: e.at + 30, result: e.result ?? 'success', jobAt: e.at + 3 });
+      this.begin(run, { begins: e.at, ends: e.at + 30, result: e.result ?? 'success', jobAt: e.job === false ? null : e.at + 3 });
       this.runs.push(run);
     }
   }
@@ -171,9 +181,9 @@ class GitHub {
     const url = new URL(address, 'https://api.invalid/');
     const query = [...url.searchParams].map(([k, v]) => `${k}=${v}`).sort().join('&');
     const at = url.pathname.slice(1);
-    const base = `repos/${REPO}`;
+    const base = `repos/${this.repo}`;
     const strange = (why) => { this.unknown.push(`${why}: ${method} ${address}`); return { fail: 1, name: null }; };
-    if (method === 'GET' && at === `${base}/pulls/${PR}`) {
+    if (method === 'GET' && at === `${base}/pulls/${this.pr}`) {
       if (query !== '') return strange('a parameter');
       const other = this.c.pull === 'fork' ? { id: 2 } : this.c.pull === 'gone fork' ? null : { id: 1 };
       return { name: 'pull', json: { state: this.pull.state, head: { sha: this.pull.head, repo: other }, base: { sha: 'f'.repeat(40), repo: { id: 1 } } } };
@@ -327,7 +337,7 @@ IFS= read -r -d '' -u 3 code; IFS= read -r -d '' -u 3 out
 printf '%s' "$out"
 exit "$code"
 `;
-// read by the shell before it is restricted: the clock of the shell is the model's, and a command that is not found is written down
+// read by the shell before it is restricted: the clock of the shell is set to the model's after every sleep, and a command that is not found is written down
 const PRELUDE = `sleep() { SECONDS=$(command sleep "$@"); }
 command_not_found_handle() { unknown "$@"; return 127; }
 SECONDS=0
@@ -361,10 +371,10 @@ after(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
 
 /** Runs the step on one case. */
 function play(c, env = {}) {
-  const g = new GitHub(c);
   const id = String(++n);
+  const g = new GitHub(c, PLACES[n % PLACES.length]);
   return new Promise((resolve) => {
-    const values = { GH_TOKEN: 'the-token', PR: String(PR), GITHUB_REPOSITORY: REPO, ...env };
+    const values = { GH_TOKEN: 'the-token', PR: g.pr, GITHUB_REPOSITORY: g.repo, ...env };
     const p = spawn('/bin/bash', ['--restricted', '-e', path.join(dir, 'step')], {
       cwd: dir, env: { ...values, PATH: path.join(dir, 'bin'), BASH_ENV: path.join(dir, 'prelude'), MODEL_PORT: String(server.address().port), MODEL_CASE: id }, stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -381,19 +391,20 @@ function play(c, env = {}) {
 const TIME = Number(workflow.jobs?.rerun?.['timeout-minutes']) * 60;
 const REASONS = ['out of time', 'GitHub does not run it again', 'the pull request number is not a number'];
 const RED = new RegExp(`^gate-rerun: could not run the gate again \\((${REASONS.join('|')})\\); an older green of the gate may still stand: edit the description of the pull request to start a new run$`);
-/** Every line that the step may print. */
+/** Every line that the step may print; `pr 0` stands for the number of the case. */
 const LINES = [
   RED,
   /^gate-rerun: the re-run of the run [1-9]\d* was not taken$/,
-  /^gate-rerun: pr 1234 (is not open|is from a fork, which the gate refuses)$/,
-  /^gate-rerun: pr 1234 head [0-9a-f]{40} (has no run of the gate yet|run [1-9]\d* attempt [1-9]\d*)$/,
+  /^gate-rerun: pr 0 (is not open|is from a fork, which the gate refuses)$/,
+  /^gate-rerun: pr 0 head [0-9a-f]{40} (has no run of the gate yet|run [1-9]\d* attempt [1-9]\d*)$/,
 ];
 
 /** Whether GitHub, as the case sets it up, lets the gate run again: read from the case, not from the script. Null: both ends are right. */
 function able({ start, attempt, reruns, event, trouble, pull }) {
   if (pull !== 'open' || start === 'none') return null;
   // a run that starts before the step has looked is, for the step, the first one: it cannot know that it is new
-  const other = event !== 'nothing' && EVENTS[event].at(-1).at > 5;
+  const hand = EVENTS[event].some((e) => e.do === 'hand');
+  const other = event !== 'nothing' && !hand && EVENTS[event].at(-1).at > 5 && EVENTS[event].at(-1).job !== false;
   // the first request that comes to a result; the ones before it that were taken have used up an attempt each
   const good = RERUNS[reruns].findIndex((x) => ['run', 'red', 'lost', 'late'].includes(x));
   const again = good >= 0 && attempt + RERUNS[reruns].slice(0, good).filter((x) => x !== 'refuse').length <= 50;
@@ -402,9 +413,12 @@ function able({ start, attempt, reruns, event, trouble, pull }) {
     if (trouble.from > 0) return null; // it may be done by then
     return trouble.on === 'rerun' && other ? null : false;
   }
+  // only a new run ends the one that has no end of its own
+  if (STARTS[start].ends > TIME) return event === 'nothing' || hand ? false : other || null;
+  if (hand && attempt >= 50) return null; // it can be the last one that GitHub takes
   if (again) return true;
   // a re-run that GitHub takes, and that comes to nothing, can cancel the new run
-  if (event !== 'nothing' && (!other || reruns === 'no job ever')) return null;
+  if (event !== 'nothing' && !hand && (!other || reruns === 'no job ever')) return null;
   return other;
 }
 
@@ -413,7 +427,7 @@ function broken({ c, g, status, out, err, ended }) {
   const bad = g.unknown.map((x) => `not known: ${x}`);
   if (err !== '') bad.push(`the error stream: ${err.trim()}`);
   if (g.wasted.length) bad.push(...g.wasted);
-  const lines = out.trimEnd().split('\n');
+  const lines = out.trimEnd().split('\n').map((l) => l.replace(new RegExp(`^gate-rerun: pr ${g.pr} `), 'gate-rerun: pr 0 '));
   const last = lines.at(-1);
   if (lines.some((l) => !LINES.some((x) => x.test(l)))) bad.push(`the output: ${out}`);
   if (ended >= TIME) bad.push(`it takes ${ended} seconds, and the job has ${TIME}`);
@@ -431,6 +445,7 @@ function broken({ c, g, status, out, err, ended }) {
       const own = newest?.attempts.filter((a) => a.jobAt !== null && a.jobAt <= g.t).at(-1);
       if (!(seen?.begins > COMMENT)) bad.push('the last check `gate` is of before the comment');
       if (own ? !(own.begins > COMMENT) : !g.c.lag) bad.push('the check `gate` of the newest run is of before the comment');
+      g.over = true;
       g.pass(2000);
       const end = g.of(g.pull.head).at(-1)?.attempts.at(-1);
       const comes = (a) => a && a.jobAt !== null && a.result !== 'cancelled';
@@ -438,9 +453,9 @@ function broken({ c, g, status, out, err, ended }) {
       if (!g.c.lag && !comes(end)) bad.push('the newest run comes to no result');
       if (!g.of(g.pull.head).some((x) => x.attempts.some((a) => a.begins > COMMENT && comes(a)))) bad.push('no run comes to a result of after the comment');
       // the last line names an attempt that is there and that began after the comment
-      const said = new RegExp(`^gate-rerun: pr ${PR} head ([0-9a-f]{40}) run (\\d+) attempt (\\d+)$`).exec(last);
+      const said = /^gate-rerun: pr 0 head ([0-9a-f]{40}) run (\d+) attempt (\d+)$/.exec(last);
       if (!(said && g.of(said[1]).find((x) => x.id === Number(said[2]))?.attempts[Number(said[3]) - 1]?.begins > COMMENT)) bad.push(`the last line: ${last}`);
-    } else if (!/^gate-rerun: pr 1234 (is not open|is from a fork, which the gate refuses|head [0-9a-f]{40} has no run of the gate yet)$/.test(last)) bad.push(`the last line: ${last}`);
+    } else if (!/^gate-rerun: pr 0 (is not open|is from a fork, which the gate refuses|head [0-9a-f]{40} has no run of the gate yet)$/.test(last)) bad.push(`the last line: ${last}`);
   } else {
     if (status !== 2) bad.push(`the status ${status}`);
     if (!RED.test(last)) bad.push(`the words of a red end: ${last}`);
@@ -494,45 +509,51 @@ describe('gate-rerun: what starts it, and what it may do', () => {
     assert.deepEqual(Object.keys(workflow.jobs), ['rerun']);
     assert.equal(workflow.jobs.rerun.steps.length, 1);
   });
-  it('names no command and no variable but these, also where no case comes by', () => {
-    // a condition on something that only a real runner has would keep a line out of every case below
+  it('is made of these commands and no other, also where no case comes by', () => {
+    // A line that no case reaches (behind a condition on something that only a real runner has, say) is seen only here. So the command is
+    // read from its first character to its last, one whole command after the other, and what has none of the forms below is refused.
+    assert.match(text, /^[\n\x20-\x7e]*$/, 'a character that a shell and a reader of this file may take in two ways');
     assert.ok(!step.run.includes('${{'), 'an expression in the command, or in a comment of it');
-    const code = step.run.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
-    const variables = ['1', 'PR', 'GITHUB_REPOSITORY', 'SECONDS', 'BASH_REMATCH', 'repo', 'pr', 'head', 'run', 'first', 'first_attempt', 'id', 'attempt', 'status', 'gate', 'asked'];
-    const words = ['if', 'then', 'fi', 'while', 'do', 'done', 'true', 'return', 'exit', 'echo', 'timeout', 'gh', 'api', 'sleep', 'stop', 'done_with', 'look', 'open', 'none', 'completed', 'false', 'closed'];
-    for (const [all, , name, after] of code.matchAll(/\$(\{?)([A-Za-z_]\w*|.)(.?)/g)) {
-      if (all.startsWith('$(') || (name === ' ' && all.startsWith('$ '))) continue;
-      assert.ok(variables.includes(name), `the variable ${all}`);
-      if (all[1] === '{') assert.ok(after === '}' || (name === 'BASH_REMATCH' && after === '['), `the variable ${all}`);
+    const code = step.run.split('\n').filter((l) => !/^ *#/.test(l)).join('\n');
+    // every call as a whole: what is asked for, and what is taken from the answer. The model says of each what the script makes of it.
+    const PULL = `timeout 30 gh api "$repo/pulls/$PR" --jq '[.state, .head.repo.id == .base.repo.id, .head.sha] | join(" ")'`;
+    const LIST = `timeout 30 gh api "$repo/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=100" --jq '.workflow_runs | if length == 0 then "none" else max_by(.id) | [.id, .run_attempt, .status] | join(" ") end'`;
+    const JOBS = `timeout 30 gh api "$repo/actions/runs/$id/attempts/$attempt/jobs?per_page=100" --jq 'any(.jobs[]; .name == "gate" and .conclusion != "cancelled")'`;
+    const RERUN = 'timeout 30 gh api -X POST "$repo/actions/runs/$id/rerun" --silent';
+    const exactly = (x) => x.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+    const either = (...x) => `(?:${x.join('|')})`;
+    const SEEN = either('\\$(?:pr|head|run|first|first_attempt|id|attempt|status|gate)', '\\$\\{BASH_REMATCH\\[[1-9]\\]\\}');
+    const WORDS = either('[^"\\\\`$\\n]', '\\$(?:1|PR)', SEEN);
+    const SET = either(`(?:head|first|first_attempt|id|attempt|status)=${SEEN}`, 'asked=0', 'asked=\\$\\(\\(asked \\+ 1\\)\\)', 'repo="repos/\\$GITHUB_REPOSITORY"');
+    const COMMAND = either(
+      'true', 'look', 'fi', 'done', 'return 0', 'sleep 10',
+      `(?:stop|done_with|echo) "${WORDS}*"`,
+      `\\[ "${SEEN}+" !?= ${either('open', 'none', 'true', 'false', 'completed')} \\]`,
+      `\\[ "${SEEN}" -(?:lt|le|gt|ge) "${SEEN}" \\]`,
+      '\\[ "\\$asked" -lt \\d+ \\]', // nothing else is held against a number: no list of cases has every number
+      `\\[ -[zn] "${SEEN}" \\]`,
+      // nor is a form that some ids or commits have and others have not
+      ...['$PR =~ ^[1-9][0-9]*$', '$pr =~ ^(open|closed)\\ (true|false)\\ ([0-9a-f]{40})$', '$run =~ ^([1-9][0-9]*)\\ ([1-9][0-9]*)\\ ([a-z_]+)$'].map((x) => exactly(`[[ ${x} ]]`)),
+      `${SET}(?: ${SET})*`,
+      `pr=\\$\\(${exactly(PULL)}\\)`, `run=\\$\\(${exactly(LIST)}\\)`, `gate=\\$\\(${exactly(JOBS)}\\)`, exactly(RERUN),
+    );
+    // between two commands; a command always has one of the first four behind it
+    const BETWEEN = either(
+      '\\n', ';', ' && ', ' \\|\\| ', ' ', '\\{(?=[ \\n])', '\\}(?=\\n|$)', '(?:if|then|do)(?=[ \\n])', 'look\\(\\)(?= \\{)',
+      // the two ends and the only look at the clock, which are held against the cases as they are and stand nowhere else
+      `stop\\(\\) \\{ echo "${WORDS}*"; exit 2; \\}(?=\\n)`, `done_with\\(\\) \\{ echo "${WORDS}*"; exit 0; \\}(?=\\n)`, 'while \\[ "\\$SECONDS" -lt 900 \\](?=;)',
+    );
+    const next = new RegExp(`${BETWEEN}|${COMMAND}(?=\\n|;| && | \\|\\| |$)`, 'y');
+    while (next.lastIndex < code.length) {
+      const at = next.lastIndex;
+      assert.ok(next.test(code), `not one of the commands: ${code.slice(at).split('\n')[0]}`);
     }
-    assert.ok(!code.includes('`'), 'a backquote');
-    // what is quoted is taken out from left to right, so that a quote inside of the other kind opens nothing
-    const bare = code
-      .replace(/\\\n/g, ' ')
-      .replace(/'[^'\n]*'|"[^"\n]*"/g, (x) => { assert.ok(x[0] === "'" || !x.includes('$('), `a command in ${x}`); return '@'; })
-      // the pattern of a match: one word, with a | only between its brackets
-      .replace(/(^|\s)\[\[ \$\w+ =~ (?:\\ |\([^()\s;&$`<>]*\)|[^\s\\()|;&$`<>'"@]|\$(?= \]\]))+ \]\](?=\s|$)/gm, '$1true');
-    assert.ok(!/['"]/.test(bare), 'a quote that is not closed on its line');
-    assert.ok(!/[<>]/.test(bare), 'something is read from a file or written to one');
-    for (const [, flag, word] of bare.matchAll(/(--?|\$\{?)?\b([A-Za-z_]\w*)/g)) {
-      if (flag?.startsWith('$') || variables.includes(word)) continue;
-      assert.ok(flag ? ['jq', 'silent', 'X', 'lt', 'gt', 'ge', 'z'].includes(word) : [...words, 'POST'].includes(word), `the word ${word}`);
-    }
-    // a command that is quoted, or that comes out of a variable, has no word to look at: the first word of every command is one of these
-    const commands = bare.replace(/\$\(\(\w+ \+ 1\)\)|\$\{[^}\n]*\}/g, '$1').split(/[\n;&|(){}]|\b(?:if|then|while|do)\b/);
-    for (const c of commands) {
-      const first = c.trim().split(/\s+/).find((w) => !/^[A-Za-z_]\w*=/.test(w)) ?? '';
-      assert.ok(['', '[', '$', 'fi', 'done', 'true', 'return', 'exit', 'echo', 'timeout', 'sleep', 'stop', 'done_with', 'look'].includes(first), `the command ${c.trim()}`);
-    }
-    const calls = [...code.matchAll(/timeout 30 gh api (-X POST )?"([^"]*)"/g)];
-    assert.equal([...code.matchAll(/\bgh\b/g)].length, calls.length, 'every gh is a call of this form');
-    assert.equal([...code.matchAll(/\btimeout\b/g)].length, calls.length, 'every timeout is one of a call');
-    assert.equal([...code.matchAll(/-X/g)].length, 1);
-    assert.deepEqual(calls.map(([, method, address]) => `${method ?? ''}${address.split('?')[0]}`), ['$repo/pulls/$PR', '$repo/actions/workflows/pr-gate.yml/runs', '$repo/actions/runs/$id/attempts/$attempt/jobs', '-X POST $repo/actions/runs/$id/rerun']);
+    for (const call of [PULL, LIST, JOBS, RERUN]) assert.equal(code.split(call).length, 2, `once: ${call}`);
+    for (const part of ['exit', 'while', 'SECONDS', 'stop()', 'done_with()', 'look()']) assert.equal(code.split(part).length, part === 'exit' ? 3 : 2, `how often: ${part}`);
   });
   it('the smallest number of a pull request is one', async () => {
-    const { g } = await play({}, { PR: '1' });
-    assert.ok(g.calls > 0);
+    assert.ok(PLACES.some(([, pr]) => pr === '1'));
+    for (const c of PLACES) assert.deepEqual(broken(await play({}, {})), [], c.join(' '));
   });
   it('a number of the pull request that is not one is not used', async () => {
     for (const bad of ['', '0', '07', '-7', '7/../8', '7?x=1', '7\n8', 'x']) {
@@ -546,7 +567,7 @@ describe('gate-rerun: what starts it, and what it may do', () => {
 
 describe('gate-rerun: every case is held against the same rules', () => {
   it('the newest run, its attempt, what GitHub does with a re-run, and what else happens', async () => {
-    await hold({ start: Object.keys(STARTS), attempt: [9, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [0, 25] });
+    await hold({ start: Object.keys(STARTS), attempt: [1, 50, 51], reruns: Object.keys(RERUNS), event: Object.keys(EVENTS), lag: [0, 25] });
   });
   it('a call goes wrong: which one, from when, how long and how', async () => {
     await hold({ start: ['success', 'in_progress', 'cancelled before its job'], reruns: ['taken', 'no job once'], event: ['nothing', 'an edit soon, and its gate is red'], trouble: product({ on: ENDPOINTS, from: [0, 12, 25], for: [20, Infinity], how: TROUBLES }) });

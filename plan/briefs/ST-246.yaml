@@ -1,0 +1,20 @@
+brief: 1
+id: ST-246
+parent: 519
+kind: stopper
+goal:
+  - PR に comment が付くと、必須の check の gate が同じ commit で走り直る
+  - 走り直しの回数が尽きても、前の緑が残らない
+scope:
+  touches:
+    - .github/workflows/
+    - scripts/privileged-workflows.tsv
+    - tests/pr-gate/
+    - docs/known-gaps.md
+    - docs/known-gaps/
+  not_ours: []
+stops:
+  - 持ち主の設定を変えないと進めない
+  - GitHub に push して確かめる前に strategist に見せる
+  - gate の判定を変えないと進めない
+  - 走り直せないと分かった

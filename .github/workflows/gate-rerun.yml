@@ -1,0 +1,141 @@
+name: gate-rerun
+
+# When the owner of the repository adds, edits or deletes a comment on a pull request, the newest pr-gate run of its head runs again: the same
+# run and the same commit, one attempt more. While it runs, the required check `gate` is not completed, and afterwards it says what the gate
+# says with the comments as they are then.
+# `issue_comment` runs this file from the default branch with write rights, so: nothing of the pull request is checked out or run, the comment
+# is not read (only the ids of its author and of the owner are compared, in expressions), and what the API answers is used only after its form
+# is checked. `actions: write` is what a re-run and a cancel need; `pull-requests: read` reads the head.
+# Only the owner's comments start it: the reviewers answer with that account, and nobody else can use up the re-runs. The group holds that
+# comparison: a run that waits in a group is replaced by the next one, and a comment that starts nothing may not replace one that does.
+# GitHub re-runs a run at most 50 times. Near that limit the run is run again and cancelled as soon as its job `gate` is there, until the
+# job of the last attempt is red or cancelled, so no green is left that later comments could not renew. The job is read and not the run: a
+# run that is cancelled before its job is there leaves the check of the attempt before. An edit of the description starts a new run, whose
+# count starts again.
+# What this does not close is in docs/known-gaps/comment-rerun-old-green.md.
+on:
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  actions: write
+  pull-requests: read
+
+concurrency:
+  group: gate-rerun-${{ github.event.issue.number }}-${{ github.event.comment.user.id == github.event.repository.owner.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    if: github.event.issue.pull_request && github.event.comment.user.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run the newest pr-gate run of the head again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          stop() { echo "gate-rerun: could not run ($1); an older green of the gate may still stand"; exit 2; }
+          is_number() { case $1 in ''|0*|*[!0-9]*) return 1 ;; esac; }
+          is_sha() { case $1 in ''|*[!0-9a-f]*) return 1 ;; esac; [ "${#1}" = 40 ]; }
+          repo="repos/$GITHUB_REPOSITORY"
+          # waits; all waits together stay below the time that the job has, so that it ends with its own words
+          waited=0
+          pause() {
+            waited=$((waited + $1))
+            [ "$waited" -le 420 ] || stop "out of time"
+            sleep "$1"
+          }
+          # a call of the API, tried four times; its answer is in `answer`
+          ask() {
+            for wait in 2 5 15 end; do
+              if answer=$(gh api "$@"); then return 0; fi
+              [ "$wait" = end ] || pause "$wait"
+            done
+            return 1
+          }
+          # the newest pr-gate run of the head: its id, or `none`
+          newest() {
+            ask "$repo/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=100" --jq '[.workflow_runs[].id] | if . == [] then "none" else max end' || stop "cannot list the runs of the gate"
+            [ "$answer" = none ] || is_number "$answer" || stop "the id of a run is not a number"
+          }
+          # the state of the run: `attempt` and `status`
+          look() {
+            ask "$repo/actions/runs/$id" --jq '"\(.run_attempt) \(.status)"' || stop "cannot read the run"
+            read -r attempt status <<< "$answer"
+            is_number "$attempt" || stop "the attempt of the run is not a number"
+          }
+          # what the job `gate` of the last attempt says: its conclusion, its status while it has none, or `none` when there is no job
+          read_gate() {
+            ask "$repo/actions/runs/$id/attempts/$attempt/jobs?per_page=100" --jq '[.jobs[] | select(.name == "gate") | .conclusion // .status] | first // "none"' || stop "cannot read the job of the gate"
+            gate=$answer
+          }
+          # cancels the run and waits until it is completed; a cancel that is refused is made again while the run is under way
+          end() {
+            cancelled=no
+            for _ in $(seq 40); do
+              look
+              [ "$status" != completed ] || return 0
+              if [ "$cancelled" = no ] && gh api -X POST "$repo/actions/runs/$id/cancel" > /dev/null; then cancelled=yes; fi
+              pause 3
+            done
+            stop "the run does not end"
+          }
+          # one attempt more, seen in the run itself
+          again() {
+            before=$attempt
+            # refused or not, the attempt says whether it runs again (an answer can be lost after the call was done)
+            ask -X POST "$repo/actions/runs/$id/rerun" || echo "gate-rerun: the re-run was refused"
+            for _ in $(seq 20); do
+              look
+              [ "$attempt" -le "$before" ] || return 0
+              pause 3
+            done
+            stop "the run did not start again"
+          }
+          # waits until the job `gate` of the attempt is there, or the run is completed
+          appear() {
+            for _ in $(seq 20); do
+              read_gate
+              [ "$gate" = none ] || return 0
+              look
+              [ "$status" != completed ] || return 0
+              pause 3
+            done
+          }
+
+          n=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH") || stop "cannot read the pull request number"
+          is_number "$n" || stop "the pull request number is not a number"
+          ask "$repo/pulls/$n" --jq '"\(.state) \(.head.sha) \(.head.repo.full_name)"' || stop "cannot read the pull request"
+          read -r state head from <<< "$answer"
+          is_sha "$head" || stop "the head sha is not 40 hex characters"
+          case $state in open) ;; closed) echo "gate-rerun: pr $n is not open"; exit 0 ;; *) stop "the state of the pull request is not known" ;; esac
+          [ "$from" = "$GITHUB_REPOSITORY" ] || { echo "gate-rerun: pr $n is from a fork, which the gate refuses"; exit 0; }
+
+          newest
+          for _ in 1 2 3; do
+            id=$answer
+            [ "$id" != none ] || { echo "gate-rerun: pr $n head $head has no run of the gate yet"; exit 0; }
+            look
+            [ "$status" = completed ] || end
+            if [ "$attempt" -lt 45 ]; then
+              again
+              said="run $id attempt $attempt"
+            else
+              read_gate
+              while :; do
+                case $gate in failure|cancelled|timed_out) break ;; esac
+                [ "$attempt" -le 50 ] || stop "the re-runs are used up and the last one says $gate"
+                again
+                appear
+                end
+                read_gate
+              done
+              said="run $id is near the limit of re-runs and is left $gate: edit the description to start a new run"
+            fi
+            # a run that an event started in the meantime is newer: it is the one to run again
+            newest
+            [ "$answer" != "$id" ] || break
+          done
+          [ "$answer" = "$id" ] || stop "newer runs keep starting"
+          echo "gate-rerun: pr $n head $head $said"

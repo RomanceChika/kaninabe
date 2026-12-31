@@ -72,6 +72,13 @@
         "test-gap": 1
       },
       "commit": "4d88c9afad3e735af25271b472fa8b75fab81118"
+    },
+    {
+      "scope": "basis",
+      "role": "reviewer-a",
+      "verdict": "clear",
+      "commit": "fdd6fcac82260609c5e217d127e3ee7de2a11ce6",
+      "ruling": "https://github.com/RomanceChika/kaninabe/issues/519#issuecomment-8240196505"
     }
   ]
 }

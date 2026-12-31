@@ -1,0 +1,74 @@
+name: gate-rerun
+
+# When a comment of the owner of the repository is written, edited or deleted in the conversation of an open pull request, the newest pr-gate
+# run of its head runs again: the same run and the same commit, one attempt more. The gate then judges with the comments as they are now.
+# `issue_comment` runs this file from the default branch, with a token that can write. So nothing of the pull request is checked out or run, the
+# comment is not read (only the ids of its author and of the owner are compared, in an expression), and what an answer of the API holds is used
+# only after its whole form is checked. `actions: write` is what a re-run needs; `pull-requests: read` reads the state and the head.
+# The group holds the comparison of the author too: a run that waits in a group is replaced by the next one, and a comment that starts nothing
+# may not replace one that does. The last comment always gets a run of its own, which starts after it.
+#
+# There is nothing to run again when the pull request is not open, is from a fork, or has no run of the gate: the step says so and ends well.
+# Otherwise it looks again and again, and ends well only when it has seen what it wants: the newest run of the head is another one, or has
+# more attempts, than when it looked first, and it has a job `gate` that was not cancelled. Until then a run that is under way is waited for
+# (a gate takes less than a minute; cancelling it could leave the pull request without a result), and a run that is completed is run again. A
+# call that fails is the same as a look that saw nothing. Every other end of its own is red and says that an older green may still stand: it
+# is out of time, or it has asked for a re-run ten times (GitHub refuses one that is too old, for example, or whose re-runs are used up).
+# What this does not reach is in docs/known-gaps/comment-rerun-old-green.md.
+on:
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  actions: write
+  pull-requests: read
+
+concurrency:
+  group: gate-rerun-${{ github.event.issue.number }}-${{ github.event.comment.user.id == github.event.repository.owner.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    if: github.event.issue.pull_request && github.event.comment.user.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Run the newest pr-gate run of the head again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          stop() { echo "gate-rerun: could not run the gate again ($1); an older green of the gate may still stand: edit the description of the pull request to start a new run"; exit 2; }
+          done_with() { echo "gate-rerun: pr $PR $1"; exit 0; }
+          [[ $PR =~ ^[1-9][0-9]*$ ]] || stop "the pull request number is not a number"
+          repo="repos/$GITHUB_REPOSITORY"
+          asked=0
+          # one look at the pull request and its newest run, and at most one re-run; the answer of a call that failed has not the form that is checked
+          look() {
+            pr=$(timeout 30 gh api "$repo/pulls/$PR" --jq '[.state, .head.repo.id == .base.repo.id, .head.sha] | join(" ")') || true
+            [[ $pr =~ ^(open|closed)\ (true|false)\ ([0-9a-f]{40})$ ]] || return 0
+            head=${BASH_REMATCH[3]}
+            [ "${BASH_REMATCH[1]}" = open ] || done_with "is not open"
+            [ "${BASH_REMATCH[2]}" = true ] || done_with "is from a fork, which the gate refuses"
+            run=$(timeout 30 gh api "$repo/actions/workflows/pr-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=100" --jq '.workflow_runs | if length == 0 then "none" else max_by(.id) | [.id, .run_attempt, .status] | join(" ") end') || true
+            [ "$run$first" != none ] || done_with "head $head has no run of the gate yet"
+            [[ $run =~ ^([1-9][0-9]*)\ ([1-9][0-9]*)\ ([a-z_]+)$ ]] || return 0
+            id=${BASH_REMATCH[1]} attempt=${BASH_REMATCH[2]} status=${BASH_REMATCH[3]}
+            if [ -z "$first" ]; then first=$id first_attempt=$attempt; fi
+            # a list that is behind, or a head that went back to an older commit whose new run is not there yet
+            [ "$id" -ge "$first" ] || return 0
+            if [ "$id" -gt "$first" ] || [ "$attempt" -gt "$first_attempt" ]; then
+              gate=$(timeout 30 gh api "$repo/actions/runs/$id/attempts/$attempt/jobs?per_page=100" --jq 'any(.jobs[]; .name == "gate" and .conclusion != "cancelled")') || true
+              [ "$gate" != true ] || done_with "head $head run $id attempt $attempt"
+              [ "$gate" = false ] || return 0
+            fi
+            [ "$status" = completed ] || return 0
+            [ "$asked" -lt 10 ] || stop "GitHub does not run it again"
+            asked=$((asked + 1))
+            timeout 30 gh api -X POST "$repo/actions/runs/$id/rerun" --silent || echo "gate-rerun: the re-run of the run $id was not taken"
+          }
+          while [ "$SECONDS" -lt 900 ]; do
+            look
+            sleep 10
+          done
+          stop "out of time"
